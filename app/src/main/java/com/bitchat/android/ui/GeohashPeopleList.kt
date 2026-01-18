@@ -261,6 +261,7 @@ internal fun sectionGeohashPeople(
     }
     val ordered = displayedPeople.sortedWith(
         compareByDescending<GeoPerson>(::isSelf)
+            .thenBy { it.displayName == "${it.id.take(8)}..." }
             .thenByDescending { it.lastSeen }
     )
     return GeohashPeopleSections(
