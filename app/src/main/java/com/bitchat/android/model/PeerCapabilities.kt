@@ -34,6 +34,7 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
         val GATEWAY = PeerCapabilities(1L shl 2)
         val GROUPS = PeerCapabilities(1L shl 3)
         val BOARD = PeerCapabilities(1L shl 4)
+        /** Transitive verification attestations over authenticated Noise. */
         val VOUCH = PeerCapabilities(1L shl 5)
         val MESH_DIAGNOSTICS = PeerCapabilities(1L shl 6)
         val BRIDGE = PeerCapabilities(1L shl 7)
@@ -47,7 +48,7 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
         val NON_DESTRUCTIVE_NOISE_REPLACEMENT = PeerCapabilities(1L shl 10)
 
         /** Capabilities implemented by this Android build. */
-        val LOCAL_SUPPORTED = PRIVATE_MEDIA
+        val LOCAL_SUPPORTED = PeerCapabilities(PRIVATE_MEDIA.rawValue or VOUCH.rawValue)
 
         /**
          * Decode the low 64 bits and ignore any future extension bytes, which
