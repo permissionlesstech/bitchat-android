@@ -9,7 +9,10 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
 import kotlinx.coroutines.CoroutineScope
@@ -26,11 +29,11 @@ import okhttp3.Request
 object RelayDirectory {
 
     private const val TAG = "RelayDirectory"
-    private const val ASSET_FILE_URL = "https://raw.githubusercontent.com/permissionlesstech/georelays/refs/heads/main/nostr_relays.csv"
+    private const val ASSET_FILE_URL = "https://raw.githubusercontent.com/permissionlesstech/bitchat/refs/heads/main/relays/online_relays_gps.csv"
     private const val ASSET_FILE = "nostr_relays.csv"
-    private const val DOWNLOADED_FILE = "nostr_relays_latest.csv"
+    private const val DOWNLOADED_FILE = "nostr_relays_reviewed.csv"
     private const val PREFS_NAME = "relay_directory_prefs"
-    private const val KEY_LAST_UPDATE_MS = "last_update_ms"
+    private const val KEY_LAST_UPDATE_MS = "reviewed_last_update_ms"
     private val ONE_DAY_MS = TimeUnit.DAYS.toMillis(1)
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -48,7 +51,7 @@ object RelayDirectory {
 
     private val relays: MutableList<RelayInfo> = mutableListOf()
     private val relaysLock = Any()
-    private val refreshListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    private val refreshListeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun addRefreshListener(listener: () -> Unit) {
         refreshListeners.addIfAbsent(listener)
@@ -58,11 +61,34 @@ object RelayDirectory {
         refreshListeners.remove(listener)
     }
 
+    internal fun addChangeListener(listener: () -> Unit) {
+        addRefreshListener(listener)
+    }
+
+    internal fun removeChangeListener(listener: () -> Unit) {
+        removeRefreshListener(listener)
+    }
+
     private fun notifyRefreshed() {
         refreshListeners.forEach { listener ->
             runCatching { listener() }
         }
     }
+
+    internal fun replaceRelays(entries: List<RelayInfo>) {
+        val changed = synchronized(relaysLock) {
+            if (relays == entries) false else {
+                relays.clear()
+                relays.addAll(entries)
+                true
+            }
+        }
+        if (changed) notifyRefreshed()
+    }
+
+    /** Warm backups must be used in both directions, including by healthy peers. */
+    fun routingRelaysForGeohash(geohash: String, nRelays: Int = 5): List<String> =
+        closestRelaysForGeohash(geohash, nRelays.coerceIn(0, 5) * 2)
 
     fun initialize(application: Application) {
         if (initialized) return
@@ -111,7 +137,7 @@ object RelayDirectory {
     }
 
     /**
-     * Same distance order as iOS, with the host as the tie-break, after
+     * Same distance order as iOS, with the host/URL as the tie-break, after
      * `host` and `host:443` have been collapsed to one URL.
      */
     internal fun selectClosest(
@@ -126,6 +152,7 @@ object RelayDirectory {
             .sortedWith(
                 compareBy<RelayInfo> { haversineMeters(lat, lon, it.latitude, it.longitude) }
                     .thenBy { relaySortKey(it.url) }
+                    .thenBy { it.url }
             )
             .forEach { entry ->
                 if (entry.url.isNotEmpty()) seen.add(entry.url)
@@ -149,14 +176,14 @@ object RelayDirectory {
         if (trimmed.isEmpty()) return trimmed
         val withScheme = if ("://" in trimmed) trimmed else "wss://$trimmed"
         return try {
-            val uri = java.net.URI(withScheme)
-            val scheme = (uri.scheme ?: "wss").lowercase(java.util.Locale.ROOT)
+            val uri = URI(withScheme)
+            val scheme = (uri.scheme ?: "wss").lowercase(Locale.ROOT)
             val rawPath = uri.rawPath ?: ""
             val pathPart = if (rawPath == "/") "" else rawPath
             val queryPart = uri.rawQuery?.let { "?$it" } ?: ""
-            val host = uri.host?.lowercase(java.util.Locale.ROOT)
+            val host = uri.host?.lowercase(Locale.ROOT)
             if (host == null) {
-                val authority = uri.rawAuthority?.lowercase(java.util.Locale.ROOT)
+                val authority = uri.rawAuthority?.lowercase(Locale.ROOT)
                     ?: return withScheme
                 return "$scheme://$authority$pathPart$queryPart"
             }
@@ -168,6 +195,25 @@ object RelayDirectory {
         } catch (_: Exception) {
             withScheme
         }
+    }
+
+    private fun normalizeDirectoryRelayUrl(raw: String): String? {
+        return runCatching {
+            val value = raw.trim()
+            val uri = URI(if ("://" in value) value else "wss://$value")
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+            if (uri.scheme.lowercase(Locale.ROOT) !in setOf("wss", "https") || uri.rawUserInfo != null ||
+                uri.rawQuery != null || uri.rawFragment != null || uri.path.orEmpty() !in setOf("", "/") ||
+                (uri.port != -1 && uri.port !in 1..65535)
+            ) return null
+            val labels = host.split('.')
+            if (host.length > 253 || labels.size < 2 || labels.all { it.all(Char::isDigit) } ||
+                host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") ||
+                labels.any { it.length !in 1..63 || it.startsWith('-') || it.endsWith('-') ||
+                    !it.matches(Regex("[a-z0-9-]+")) }
+            ) return null
+            "wss://$host" + if (uri.port == -1 || uri.port == 443) "" else ":${uri.port}"
+        }.getOrNull()
     }
 
     private fun relaySortKey(url: String): String =
@@ -255,15 +301,11 @@ object RelayDirectory {
             val hash = fileSha256Hex(dest)
             val entries = parsed.size
 
-            synchronized(relaysLock) {
-                relays.clear()
-                relays.addAll(parsed)
-            }
-
             getPrefs(application).edit().putLong(KEY_LAST_UPDATE_MS, System.currentTimeMillis()).apply()
 
+            replaceRelays(parsed)
+
             Log.i(TAG, "✅ Using downloaded relay list (${dest.absolutePath}), entries=$entries, sha256=$hash, updatedAtMs=${getPrefs(application).getLong(KEY_LAST_UPDATE_MS, 0L)}")
-            notifyRefreshed()
             true
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch and swap relay list: ${e.message}")
@@ -300,10 +342,7 @@ object RelayDirectory {
                 Log.w(TAG, "${sourceLabel} relay CSV has 0 entries; ignoring")
                 false
             } else {
-                synchronized(relaysLock) {
-                    relays.clear()
-                    relays.addAll(list)
-                }
+                replaceRelays(list)
                 val hash = fileSha256Hex(file)
                 Log.i(TAG, "📄 Loaded ${list.size} relay entries from ${sourceLabel} file (${file.absolutePath}), sha256=$hash")
                 true
@@ -321,10 +360,7 @@ object RelayDirectory {
             Log.e(TAG, "Failed to open asset $ASSET_FILE: ${e.message}")
             emptyList()
         }
-        synchronized(relaysLock) {
-            relays.clear()
-            relays.addAll(list)
-        }
+        replaceRelays(list)
         // Compute asset hash for logging
         val hash = try {
             application.assets.open(ASSET_FILE).use { input ->
@@ -337,28 +373,31 @@ object RelayDirectory {
     }
 
     internal fun parseCsv(input: InputStream): List<RelayInfo> {
-        val result = mutableListOf<RelayInfo>()
-        val seen = mutableSetOf<String>()
+        val entries = linkedMapOf<String, RelayInfo>()
         BufferedReader(InputStreamReader(input)).use { reader ->
-            var line: String?
-            while (true) {
-                line = reader.readLine()
-                if (line == null) break
-                val trimmed = line!!.trim()
-                if (trimmed.isEmpty()) continue
-                if (trimmed.lowercase().startsWith("relay url")) continue
-                val parts = trimmed.split(",")
-                if (parts.size < 3) continue
-                val url = normalizeRelayUrl(parts[0].trim())
-                val lat = parts[1].trim().toDoubleOrNull()
-                val lon = parts[2].trim().toDoubleOrNull()
-                if (url.isEmpty() || lat == null || lon == null) continue
-                if (seen.add(url)) {
-                    result.add(RelayInfo(url = url, latitude = lat, longitude = lon))
+            var headerSeen = false
+            reader.lineSequence().forEach { line ->
+                if (line.isBlank()) return@forEach
+                val parts = line.split(",").map(String::trim)
+                if (!headerSeen) {
+                    val header = parts.map { it.lowercase(Locale.ROOT) }
+                    if (header !in listOf(listOf("relay url", "latitude", "longitude"), listOf("relay url", "lat", "lon"))) {
+                        return emptyList()
+                    }
+                    headerSeen = true
+                    return@forEach
                 }
+                if (parts.size != 3) return emptyList()
+                val url = normalizeDirectoryRelayUrl(parts[0]) ?: return emptyList()
+                val lat = parts[1].toDoubleOrNull() ?: return emptyList()
+                val lon = parts[2].toDoubleOrNull() ?: return emptyList()
+                if (!lat.isFinite() || lat !in -90.0..90.0 || !lon.isFinite() || lon !in -180.0..180.0) return emptyList()
+                val entry = RelayInfo(url, lat, lon)
+                if (entries[url]?.let { it != entry } == true) return emptyList()
+                entries[url] = entry
             }
         }
-        return result
+        return entries.values.sortedBy { it.url }
     }
 
     private fun fileSha256Hex(file: File): String = try {
