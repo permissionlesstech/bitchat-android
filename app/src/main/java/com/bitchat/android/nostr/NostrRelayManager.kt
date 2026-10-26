@@ -670,29 +670,31 @@ class NostrRelayManager internal constructor(
         // Privacy revocation purges live entries synchronously. This operation
         // only changes destinations; every actual write rechecks its token.
         val pending = synchronized(subscriptionLock) { messageQueue.rerouteGeohashEvents(::relaysForRoute) }
-        val retained = geohashToRelays.values.flatMapTo(mutableSetOf()) { it }
-        activeSubscriptions.values.forEach { retained.addAll(it.targetRelayUrls.orEmpty()) }
-        ownerRelayLeases.values.forEach { retained.addAll(it.relayUrls) }
-        synchronized(ephemeralUplinkRelays) { retained.addAll(ephemeralUplinkRelays.keys) }
-        synchronized(directMessageExtraRelayUrls) { retained.addAll(directMessageExtraRelayUrls.keys) }
-        retained.addAll(pending)
-        retained.addAll(messageQueue.pendingRelayUrls())
-        retained.addAll(Companion.defaultRelays())
-        val removed = oldTargets - retained
-        removed.forEach { url ->
-            backgroundThrottledRelays.remove(url)
-            reconnectJobs.remove(url)?.cancel()
-            connections.remove(url)?.let { socket ->
-                socketRoutes.remove(socket)
-                socket.close(1000, "Relay directory changed")
+        synchronized(subscriptionLock) {
+            val retained = geohashToRelays.values.flatMapTo(mutableSetOf()) { it }
+            activeSubscriptions.values.forEach { retained.addAll(it.targetRelayUrls.orEmpty()) }
+            ownerRelayLeases.values.forEach { retained.addAll(it.relayUrls) }
+            synchronized(ephemeralUplinkRelays) { retained.addAll(ephemeralUplinkRelays.keys) }
+            synchronized(directMessageExtraRelayUrls) { retained.addAll(directMessageExtraRelayUrls.keys) }
+            retained.addAll(pending)
+            retained.addAll(messageQueue.pendingRelayUrls())
+            retained.addAll(Companion.defaultRelays())
+            val removed = oldTargets - retained
+            removed.forEach { url ->
+                backgroundThrottledRelays.remove(url)
+                reconnectJobs.remove(url)?.cancel()
+                connections.remove(url)?.let { socket ->
+                    socketRoutes.remove(socket)
+                    socket.close(1000, "Relay directory changed")
+                }
+                publishConfirmations.onRelayGone(url)
+                subscriptions.remove(url)
+                nonLiveRelayUrls.remove(url)
+                liveLocationRelayTokens.remove(url)
             }
-            publishConfirmations.onRelayGone(url)
-            subscriptions.remove(url)
-            nonLiveRelayUrls.remove(url)
-            liveLocationRelayTokens.remove(url)
-        }
-        synchronized(relaysList) {
-            relaysList.removeAll { it.url in removed }
+            synchronized(relaysList) {
+                relaysList.removeAll { it.url in removed }
+            }
         }
         updateRelaysList()
         updateConnectionStatus()
