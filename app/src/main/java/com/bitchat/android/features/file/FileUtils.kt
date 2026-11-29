@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Environment
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -197,7 +199,9 @@ object FileUtils {
     ): String {
         val lowerMime = file.mimeType.lowercase()
         val isImage = lowerMime.startsWith("image/")
-        val baseDir = context.filesDir
+        // FIX: Use cacheDir instead of filesDir to prevent storage exhaustion attacks (Issue #592)
+        // Files in cacheDir are eligible for automatic system cleanup when space is low
+        val baseDir = context.cacheDir
         val subdir = if (isImage) "images/incoming" else "files/incoming"
         val dir = java.io.File(baseDir, subdir).apply { mkdirs() }
 
@@ -270,5 +274,146 @@ object FileUtils {
             lower.startsWith("audio/") -> com.bitchat.android.model.BitchatMessageType.Audio
             else -> com.bitchat.android.model.BitchatMessageType.File
         }
+    }
+
+    /**
+     * Recursively delete all media files (incoming and outgoing)
+     * Used for Panic Mode cleanup
+     */
+    /** Returns true only when every media directory and the cache directory are gone. */
+    fun clearAllMedia(context: Context): Boolean {
+        var cleared = true
+        try {
+            // Clear files dir subdirectories (legacy storage and outgoing)
+            val filesDir = context.filesDir
+            val dirsToClear = listOf(
+                "files/incoming",
+                "files/outgoing",
+                "images/incoming",
+                "images/outgoing",
+                "voicenotes"
+            )
+
+            dirsToClear.forEach { subDir ->
+                val dir = File(filesDir, subDir)
+                if (dir.exists()) {
+                    if (dir.deleteRecursively()) {
+                        Log.d(TAG, "Deleted media directory from filesDir: $subDir")
+                    } else {
+                        Log.e(TAG, "Failed to delete media directory from filesDir: $subDir")
+                        cleared = false
+                    }
+                }
+            }
+            
+            // Clear cache dir subdirectories (new incoming storage)
+            // Note: cacheDir.deleteRecursively() below would handle this, but being explicit ensures these
+            // specific media folders are targeted even if full cache clear fails or is modified later.
+            val cacheDir = context.cacheDir
+            val cacheDirsToClear = listOf(
+                "files/incoming",
+                "images/incoming"
+            )
+            
+            cacheDirsToClear.forEach { subDir ->
+                val dir = File(cacheDir, subDir)
+                if (dir.exists()) {
+                    if (dir.deleteRecursively()) {
+                        Log.d(TAG, "Deleted media directory from cacheDir: $subDir")
+                    } else {
+                        Log.e(TAG, "Failed to delete media directory from cacheDir: $subDir")
+                        cleared = false
+                    }
+                }
+            }
+            
+            // Also clear entire cache dir as a catch-all
+            if (context.cacheDir.deleteRecursively()) {
+                Log.d(TAG, "Cleared entire cache directory")
+            } else {
+                Log.e(TAG, "Failed to clear entire cache directory")
+                cleared = false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear media files", e)
+            cleared = false
+        }
+        return cleared
+    }
+
+    /**
+     * Delete app-owned media referenced only by the conversation being removed.
+     *
+     * Canonical-path checks prevent message content from turning this into an arbitrary-file
+     * deletion primitive. Shared paths remain intact while any retained message still references
+     * them.
+     */
+    fun deleteConversationMedia(
+        context: Context,
+        deletedMessages: Collection<BitchatMessage>,
+        retainedMessages: Collection<BitchatMessage>
+    ) {
+        val mediaTypes = setOf(
+            BitchatMessageType.Audio,
+            BitchatMessageType.Image,
+            BitchatMessageType.File
+        )
+        val roots = listOf(context.filesDir, context.cacheDir)
+            .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+        val retainedPaths = retainedMessages
+            .asSequence()
+            .filter { it.type in mediaTypes }
+            .mapNotNull { message ->
+                runCatching { File(message.content.trim()).canonicalPath }.getOrNull()
+            }
+            .toSet()
+
+        deletedMessages
+            .asSequence()
+            .filter { it.type in mediaTypes }
+            .mapNotNull { message ->
+                runCatching { File(message.content.trim()).canonicalFile }.getOrNull()
+            }
+            .distinctBy(File::getPath)
+            .filter { file ->
+                file.path !in retainedPaths &&
+                    roots.any { root ->
+                        file.path == root.path ||
+                            file.path.startsWith(root.path + File.separator)
+                    }
+            }
+            .forEach { file ->
+                runCatching {
+                    if (file.isFile && !file.delete()) {
+                        Log.w(TAG, "Unable to delete conversation media")
+                    }
+                }
+            }
+    }
+
+    /**
+     * Deletes paths proven by the conversation database to have no remaining message reference.
+     * The same canonical-root boundary as explicit conversation deletion prevents arbitrary paths
+     * from being removed even if persisted metadata is malformed.
+     */
+    fun deleteStoredMediaPaths(context: Context, paths: Collection<String>) {
+        val roots = listOf(context.filesDir, context.cacheDir)
+            .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+        paths.asSequence()
+            .mapNotNull { runCatching { File(it).canonicalFile }.getOrNull() }
+            .distinctBy(File::getPath)
+            .filter { file ->
+                roots.any { root ->
+                    file.path == root.path ||
+                        file.path.startsWith(root.path + File.separator)
+                }
+            }
+            .forEach { file ->
+                runCatching {
+                    if (file.isFile && !file.delete()) {
+                        Log.w(TAG, "Unable to delete unreferenced conversation media")
+                    }
+                }
+            }
     }
 }

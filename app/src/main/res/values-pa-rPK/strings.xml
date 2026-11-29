@@ -46,7 +46,7 @@
     <string name="notification_summary_more">تے %1$d ہور</string>
     <string name="notification_messages_from_people">%2$d لوکان کولوں %1$d پیغام</string>
     <string name="notification_more_conversations">تے %1$d ہور گلاں</string>
-    <string name="notification_active_peers_title">👥 نیڑے bitchatter!</string>
+    <string name="notification_active_peers_title">نیڑے bitchatter!</string>
     <string name="notification_active_peers_one">نیڑے 1 بندہ</string>
     <string name="notification_active_peers_many">نیڑے %1$d بندے</string>
     <string name="notification_new_messages">نویں پیغام</string>
@@ -70,15 +70,11 @@
     <string name="cd_remove_favorite">پسندیدہ توں ہٹاؤ</string>
     <string name="cd_add_bookmark">بُک مارک پاؤ</string>
 
-    <!-- چیٹ ہیڈر & رسائی پذیری -->
-    <string name="chat_back">واپس</string>
-    <string name="chat_channel_prefix">چینل: %1$s</string>
-    <string name="chat_leave">باہر آؤ</string>
+    <!-- چیٹ ہیڈر &amp; رسائی پذیری -->
     <string name="cd_nostr_reachable">Nostr راہین پہنچ ممکن اے</string>
     <string name="cd_unread_private_messages">انہ پڑھیا ذاتی پیغام</string>
-    <string name="cd_toggle_bookmark">بُک مارک ٹوگل کرو</string>
     <string name="cd_teleported">ٹیلپورٹ کیتا گیا</string>
-    <string name="cd_tor_status">Tor حالت</string>
+    <string name="cd_open_location_channels">مقام تے چینل دیاں ترتیباں کھولو</string>
     <string name="cd_connected_peers">جُڑے پیئر</string>
     <string name="cd_geohash_participants">geohash شریک</string>
     <string name="cd_ready_for_handshake">ہینڈشیک لئی تیار</string>
@@ -96,14 +92,12 @@
     <string name="pick_image">تصویر چُنو</string>
 
     <!-- بارے شیٹ -->
-    <string name="about_tagline">اینڈ ٹو اینڈ انکرپشن نال غیر مرکزی میش چیٹ</string>
     <string name="about_offline_mesh_title">آف لائن میش چیٹ</string>
     <string name="about_offline_mesh_desc">انٹرنیٹ یا سرور توں بغیر Bluetooth LE راہین سیدھا رابطہ کرو۔ رینج ودھاؤن لئی پیغام نیڑے ڈیوائساں راہین ریلے ہوندے نیں۔</string>
     <string name="about_online_geohash_title">آن لائن geohash چینل</string>
     <string name="about_online_geohash_desc">geohash بیسڈ چینلاں راہین اپنے علاقے دے لوکاں نال جڑو۔ پبلک انٹرنیٹ ریلے راہین میش نوں وسیع کرو۔</string>
     <string name="about_e2e_title">اینڈ ٹو اینڈ انکرپشن</string>
     <string name="about_e2e_desc">ذاتی پیغام انکرپٹڈ ہوندے نیں۔ چینل پیغام پبلک ہوندے نیں۔</string>
-    <string name="about_appearance">دِکھ</string>
     <string name="about_system">سسٹم</string>
     <string name="about_light">ہلکا</string>
     <string name="about_dark">گھُپ</string>
@@ -127,7 +121,6 @@
     <string name="about_tor_status">Tor حالت: %1$s، بوٹ اسٹرَیپ %2$d%%</string>
     <string name="about_last">آخری: %1$s</string>
     <string name="about_emergency_title">ایمرجنسی ڈیٹا صاف</string>
-    <string name="about_emergency_tip">ٹِپ: سارے محفوظ ڈیٹا (پیغام، کُنجیاں، سیٹنگا) مٹاؤن لئی ایپ دے عنوان تے تین وار ٹیپ کرو۔</string>
     <string name="about_debug_settings">ڈی بگ سیٹنگا</string>
     <string name="about_footer">اوپن سورس • پرائیویسی پہلے • غیر مرکزی</string>
     <string name="close_plain">بند کرو</string>
@@ -147,13 +140,11 @@
     <string name="cd_open_map">نقشہ کھولو</string>
     <string name="cd_remove_bookmark">بُک مارک ہٹاؤ</string>
     <string name="cd_teleport">ٹیلپورٹ</string>
-    <string name="cd_selected">چُنے ہوۓ</string>
     <string name="cd_leave_channel">چینل چھوڑو</string>
     <string name="cd_reachable_via_nostr">Nostr راہین پہنچ ممکن اے</string>
     <string name="cd_offline_favorite">پسندیدہ (آف لائن)</string>
     <string name="cd_decrease_precision">درستگی گھٹاؤ</string>
     <string name="cd_increase_precision">درستگی وداؤ</string>
-    <string name="cd_select_geohash">geohash چُنو</string>
     <string name="cd_scroll_to_bottom">تھلے سکرول کرو</string>
     <string name="cd_file">فائل</string>
     <string name="cd_image">تصویر</string>
@@ -170,7 +161,7 @@
     <string name="cd_online_geohash_channels">آن لائن geohash چینل</string>
     <string name="cd_end_to_end_encryption">اینڈ ٹو اینڈ انکرپشن</string>
 
-    <!-- تصویراں & فائلز -->
+    <!-- تصویراں &amp; فائلز -->
     <string name="image_page_of">تصویر %1$d وچوں %2$d</string>
     <string name="image_unavailable">تصویر دستیاب نئیں</string>
     <string name="image_saved_to_downloads">تصویر \"Downloads\" وچ سیو ہو گئی</string>
@@ -286,14 +277,10 @@
     <string name="permissions_header">اجازتاں</string>
     <string name="grant_permissions">اجازت دو</string>
     <string name="location_tracking_warning">bitchat توانڈی لوکیشن نئیں ٹریک کردا</string>
-    <string name="geohash_people_header">لوگ</string>
     <string name="nobody_around">کوئی وی نیڑے نئیں …</string>
     <string name="you_suffix"> (تُسی)</string>
-    <string name="pan_zoom_instruction">geohash چُنن لئی پین تے زوم کرو</string>
-    <string name="select">چُنو</string>
     <string name="type_a_message_placeholder">پیغام لکھو …</string>
     <string name="mention">ذکر</string>
-    <string name="pow_time_estimate">(~%1$s)</string>
     <string name="version_prefix">v%1$s</string>
     <string name="image_star">image/*</string>
     <string name="media_type_image">تصویر</string>
@@ -307,11 +294,6 @@
     <!-- وائس پلیئر رسائی پذیری -->
     <string name="cd_play_voice">چلاؤ</string>
     <string name="cd_pause_voice">روکੋ</string>
-    <string name="cd_mining_pow">PoW مائننگ</string>
-    <string name="cd_pow_enabled">PoW چالو</string>
-    <string name="cd_proof_of_work">Proof of Work</string>
-    <string name="pow_mining_ellipsis">مائننگ …</string>
-    <string name="pow_label_format">pow: %1$dbit</string>
 
     <!-- اجازت دیاں وضاحتاں -->
     <string name="perm_nearby_devices_desc">بلوٹوتھ راہین bitchat یوزر لبھن لئی ضروری</string>
@@ -349,4 +331,62 @@
         <item quantity="other">%d بندے</item>
     </plurals>
 
+    <string name="bluetooth_recommended">Bluetooth Recommended</string>
+    <string name="mesh_service_notification_content">میش چل رہا ہے — %1$d ساتھی</string>
+
+  <string name="verify_title">verify</string>
+  <string name="verify_my_qr_title">scan to verify me</string>
+  <string name="verify_scan_prompt_friend">scan someone elses qr</string>
+  <string name="verify_scan_someone">scan someone elses qr</string>
+  <string name="verify_show_my_qr">show my qr</string>
+  <string name="verify_remove">remove verification</string>
+  <string name="verify_qr_unavailable">qr unavailable</string>
+  <string name="verify_camera_permission">camera permission is needed to scan qr codes</string>
+  <string name="verify_request_camera">enable camera</string>
+  <string name="verify_paste_label">paste verification url</string>
+  <string name="verify_validate">validate</string>
+  <string name="verify_scanned">verification requested</string>
+  <string name="security_verification_title">security verification</string>
+  <string name="fingerprint_their">their fingerprint</string>
+  <string name="fingerprint_yours">your fingerprint</string>
+  <string name="fingerprint_pending">handshake pending</string>
+  <string name="fingerprint_no_peer">open a private chat to view fingerprints</string>
+  <string name="fingerprint_status_verified">encrypted &amp; verified</string>
+  <string name="fingerprint_status_encrypted">encrypted</string>
+  <string name="fingerprint_status_handshaking">handshaking</string>
+  <string name="fingerprint_status_failed">handshake failed</string>
+  <string name="fingerprint_status_uninitialized">not encrypted</string>
+  <string name="fingerprint_verified_label">verified</string>
+  <string name="fingerprint_verified_message">you have verified this persons identity.</string>
+  <string name="fingerprint_not_verified_label">not verified</string>
+  <string name="fingerprint_not_verified_message_fmt">compare these fingerprints with %1$s using a secure channel.</string>
+  <string name="fingerprint_mark_verified">mark as verified</string>
+  <string name="fingerprint_start_handshake">start handshake</string>
+  <string name="fingerprint_copy">copy</string>
+  <string name="verify_mutual_match_title">Mutual verification</string>
+  <string name="verify_mutual_match_body">You and %1$s verified each other</string>
+  <string name="verify_mutual_system_message">mutual verification with %1$s</string>
+  <string name="verify_success_title">Verified</string>
+  <string name="verify_success_body">You verified %1$s</string>
+  <string name="verify_success_system_message">verified %1$s</string>
+    <string name="cd_open_about">ایپ بارے کھولو</string>
+  <string name="nearby_notes_reveal">ایتھے چھڈے نوٹس ویکھو</string>
+  <string name="nearby_notes_one">ایتھے 1 نوٹ چھڈیا گیا — پڑھݨ لئی ٹیپ کرو</string>
+  <string name="nearby_notes_many">ایتھے %d نوٹس چھڈے گئے — پڑھݨ لئی ٹیپ کرو</string>
+    <string name="about_language">بولی</string>
+    <string name="about_app_language">ایپ دی بولی</string>
+    <string name="about_system_default">سسٹم دی ڈیفالٹ</string>
+    <string name="about_select_language">بولی چݨو</string>
+    <string name="about_spam_filter_title">سپیم فلٹر</string>
+    <string name="about_spam_filter_desc">اوہناں لوکاں دے عوامی پیغام لُکاؤ جو بہت تیزی نال پیغام بھیجدے، گلّاں دُہراوندے یا بہت سارے لنک بھیجدے نیں۔</string>
+    <string name="globe_live">لائیو</string>
+    <string name="globe_connecting">جڑ رہیا اے</string>
+    <string name="globe_offline">آف لائن</string>
+    <string name="globe_hint_drag">گھماؤ</string>
+    <string name="globe_hint_pinch">زوم</string>
+    <string name="globe_hint_tap">کسے بندو تے ٹیپ کرو</string>
+    <string name="globe_no_activity">کوئی تازہ سرگرمی نہیں</string>
+    <string name="cd_show_whole_globe">پورا گلوب وکھاؤ</string>
+    <string name="cd_globe_activity">%1$d فعال چیٹاں، %2$d لوک آن لائن</string>
+    <string name="cd_channel_activity">%1$d لوک، پچھلے گھنٹے وچ %2$d سنیہے</string>
 </resources>

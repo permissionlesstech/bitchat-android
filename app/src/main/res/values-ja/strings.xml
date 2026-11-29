@@ -46,7 +46,7 @@
     <string name="notification_summary_more">ほか %1$d 件</string>
     <string name="notification_messages_from_people">%2$d 人からの %1$d 件のメッセージ</string>
     <string name="notification_more_conversations">ほか %1$d 会話</string>
-    <string name="notification_active_peers_title">👥 近くに bitchatter ！</string>
+    <string name="notification_active_peers_title">近くに bitchatter ！</string>
     <string name="notification_active_peers_one">近くに 1 人</string>
     <string name="notification_active_peers_many">近くに %1$d 人</string>
     <string name="notification_new_messages">新着メッセージ</string>
@@ -70,15 +70,11 @@
     <string name="cd_remove_favorite">お気に入りから削除</string>
     <string name="cd_add_bookmark">ブックマークに追加</string>
 
-    <!-- チャットヘッダー & アクセシビリティ -->
-    <string name="chat_back">戻る</string>
-    <string name="chat_channel_prefix">チャンネル: %1$s</string>
-    <string name="chat_leave">退出</string>
+    <!-- チャットヘッダー &amp; アクセシビリティ -->
     <string name="cd_nostr_reachable">Nostr 経由で到達可能</string>
     <string name="cd_unread_private_messages">未読のプライベートメッセージ</string>
-    <string name="cd_toggle_bookmark">ブックマークを切り替え</string>
     <string name="cd_teleported">テレポート済み</string>
-    <string name="cd_tor_status">Tor ステータス</string>
+    <string name="cd_open_location_channels">位置情報とチャンネルの設定を開く</string>
     <string name="cd_connected_peers">接続中のピア</string>
     <string name="cd_geohash_participants">Geohash 参加者</string>
     <string name="cd_ready_for_handshake">ハンドシェイク準備完了</string>
@@ -96,14 +92,12 @@
     <string name="pick_image">画像を選択</string>
 
     <!-- 概要シート -->
-    <string name="about_tagline">分散型メッシュチャット・エンドツーエンド暗号化</string>
     <string name="about_offline_mesh_title">オフライン・メッシュチャット</string>
     <string name="about_offline_mesh_desc">インターネットやサーバーなしで、Bluetooth LE 経由で直接通信します。近隣のデバイスを経由してメッセージを中継し、到達範囲を広げます。</string>
     <string name="about_online_geohash_title">オンライン Geohash チャンネル</string>
     <string name="about_online_geohash_desc">Geohash ベースのチャンネルで近くの人々とつながります。公開インターネットのリレーを介してメッシュを拡張します。</string>
     <string name="about_e2e_title">エンドツーエンド暗号化</string>
     <string name="about_e2e_desc">プライベートメッセージは暗号化されます。チャンネルメッセージは公開です。</string>
-    <string name="about_appearance">表示</string>
     <string name="about_system">システム</string>
     <string name="about_light">ライト</string>
     <string name="about_dark">ダーク</string>
@@ -127,7 +121,6 @@
     <string name="about_tor_status">Tor ステータス: %1$s、ブートストラップ %2$d%%</string>
     <string name="about_last">最終: %1$s</string>
     <string name="about_emergency_title">緊急データ消去</string>
-    <string name="about_emergency_tip">ヒント: アプリタイトルを 3 回タップすると、メッセージ・鍵・設定を含む保存データをすべて消去します。</string>
     <string name="about_debug_settings">デバッグ設定</string>
     <string name="about_footer">オープンソース • プライバシーファースト • 分散型</string>
     <string name="close_plain">閉じる</string>
@@ -147,13 +140,11 @@
     <string name="cd_open_map">地図を開く</string>
     <string name="cd_remove_bookmark">ブックマークを削除</string>
     <string name="cd_teleport">テレポート</string>
-    <string name="cd_selected">選択済み</string>
     <string name="cd_leave_channel">チャンネルから退出</string>
     <string name="cd_reachable_via_nostr">Nostr 経由で到達可能</string>
     <string name="cd_offline_favorite">お気に入り (オフライン)</string>
     <string name="cd_decrease_precision">精度を下げる</string>
     <string name="cd_increase_precision">精度を上げる</string>
-    <string name="cd_select_geohash">Geohash を選択</string>
     <string name="cd_scroll_to_bottom">一番下へスクロール</string>
     <string name="cd_file">ファイル</string>
     <string name="cd_image">画像</string>
@@ -170,7 +161,7 @@
     <string name="cd_online_geohash_channels">オンライン Geohash チャンネル</string>
     <string name="cd_end_to_end_encryption">エンドツーエンド暗号化</string>
 
-    <!-- 画像 & ファイル -->
+    <!-- 画像 &amp; ファイル -->
     <string name="image_page_of">画像 %1$d / %2$d</string>
     <string name="image_unavailable">画像は利用できません</string>
     <string name="image_saved_to_downloads">画像を「ダウンロード」に保存しました</string>
@@ -286,14 +277,10 @@
     <string name="permissions_header">権限</string>
     <string name="grant_permissions">権限を付与</string>
     <string name="location_tracking_warning">bitchat はあなたの位置情報を追跡しません</string>
-    <string name="geohash_people_header">人々</string>
     <string name="nobody_around">誰もいません…</string>
     <string name="you_suffix"> (あなた)</string>
-    <string name="pan_zoom_instruction">パン/ズームして geohash を選択</string>
-    <string name="select">選択</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
-    <string name="pow_time_estimate">(~%1$s)</string>
     <string name="version_prefix">v%1$s</string>
     <string name="image_star">image/*</string>
     <string name="media_type_image">画像</string>
@@ -307,11 +294,6 @@
     <!-- ボイスプレイヤー アクセシビリティ -->
     <string name="cd_play_voice">再生</string>
     <string name="cd_pause_voice">一時停止</string>
-    <string name="cd_mining_pow">PoW をマイニング中</string>
-    <string name="cd_pow_enabled">PoW 有効</string>
-    <string name="cd_proof_of_work">Proof of Work</string>
-    <string name="pow_mining_ellipsis">マイニング中…</string>
-    <string name="pow_label_format">pow: %1$dbit</string>
 
     <!-- 権限の説明 -->
     <string name="perm_nearby_devices_desc">Bluetooth で bitchat ユーザーを検出するために必要です</string>
@@ -362,4 +344,62 @@
   <string name="location_notes_empty_desc">この場所の最初のメモを追加しましょう。</string>
   <string name="dismiss">閉じる</string>
   <string name="location_notes_input_placeholder">この場所へのメモを追加</string>
+    <string name="bluetooth_recommended">Bluetooth推奨</string>
+    <string name="mesh_service_notification_content">メッシュ実行中 — %1$d ピア</string>
+
+  <string name="verify_title">検証</string>
+  <string name="verify_my_qr_title">私を検証するためにスキャン</string>
+  <string name="verify_scan_prompt_friend">他人のQRをスキャン</string>
+  <string name="verify_scan_someone">他人のQRをスキャン</string>
+  <string name="verify_show_my_qr">QRコードを表示</string>
+  <string name="verify_remove">検証を削除</string>
+  <string name="verify_qr_unavailable">QR利用不可</string>
+  <string name="verify_camera_permission">QRスキャンにカメラ権限が必要です</string>
+  <string name="verify_request_camera">カメラを有効化</string>
+  <string name="verify_paste_label">検証URLを貼り付け</string>
+  <string name="verify_validate">検証する</string>
+  <string name="verify_scanned">検証をリクエストしました</string>
+  <string name="security_verification_title">セキュリティ検証</string>
+  <string name="fingerprint_their">相手の指紋</string>
+  <string name="fingerprint_yours">あなたの指紋</string>
+  <string name="fingerprint_pending">ハンドシェイク保留中</string>
+  <string name="fingerprint_no_peer">指紋を見るにはプライベートチャットを開いてください</string>
+  <string name="fingerprint_status_verified">暗号化＆検証済み</string>
+  <string name="fingerprint_status_encrypted">暗号化済み</string>
+  <string name="fingerprint_status_handshaking">ハンドシェイク中</string>
+  <string name="fingerprint_status_failed">ハンドシェイク失敗</string>
+  <string name="fingerprint_status_uninitialized">未暗号化</string>
+  <string name="fingerprint_verified_label">検証済み</string>
+  <string name="fingerprint_verified_message">この人物の身元を検証しました。</string>
+  <string name="fingerprint_not_verified_label">未検証</string>
+  <string name="fingerprint_not_verified_message_fmt">安全な経路で %1$s と指紋を比較してください。</string>
+  <string name="fingerprint_mark_verified">検証済みにする</string>
+  <string name="fingerprint_start_handshake">ハンドシェイク開始</string>
+  <string name="fingerprint_copy">コピー</string>
+  <string name="verify_mutual_match_title">相互検証</string>
+  <string name="verify_mutual_match_body">あなたと %1$s は相互に検証しました</string>
+  <string name="verify_mutual_system_message">%1$s と相互検証しました</string>
+  <string name="verify_success_title">検証済み</string>
+  <string name="verify_success_body">%1$s を検証しました</string>
+  <string name="verify_success_system_message">%1$s を検証しました</string>
+    <string name="cd_open_about">このアプリについてを開く</string>
+  <string name="nearby_notes_reveal">ここに残されたメモを確認</string>
+  <string name="nearby_notes_one">ここに1件のメモがあります — タップして読む</string>
+  <string name="nearby_notes_many">ここに%d件のメモがあります — タップして読む</string>
+    <string name="about_language">言語</string>
+    <string name="about_app_language">アプリの言語</string>
+    <string name="about_system_default">システムのデフォルト</string>
+    <string name="about_select_language">言語を選択</string>
+    <string name="about_spam_filter_title">スパムフィルター</string>
+    <string name="about_spam_filter_desc">短時間に大量のメッセージを送信したり、同じ内容を繰り返したり、リンクを大量に投稿したりする人の公開メッセージを非表示にします。</string>
+    <string name="globe_live">ライブ</string>
+    <string name="globe_connecting">接続中</string>
+    <string name="globe_offline">オフライン</string>
+    <string name="globe_hint_drag">回転</string>
+    <string name="globe_hint_pinch">ズーム</string>
+    <string name="globe_hint_tap">ドットをタップ</string>
+    <string name="globe_no_activity">最近のアクティビティなし</string>
+    <string name="cd_show_whole_globe">地球全体を表示</string>
+    <string name="cd_globe_activity">アクティブなチャット %1$d 件、オンライン %2$d 人</string>
+    <string name="cd_channel_activity">%1$d 人、過去1時間のメッセージ %2$d 件</string>
 </resources>

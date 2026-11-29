@@ -2,19 +2,23 @@ package com.bitchat.android.nostr
 
 import android.util.Base64
 import android.util.Log
+import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.services.ContactIdentityResolver
+import java.security.SecureRandom
 import java.util.*
 
 /**
  * BitChat-over-Nostr Adapter
- * Direct port from iOS implementation for 100% compatibility
  */
 object NostrEmbeddedBitChat {
     
     private const val TAG = "NostrEmbeddedBitChat"
+    private const val SENDER_ID_SIZE = 8
+    private val secureRandom = SecureRandom()
     
     /**
      * Build a `bitchat1:` base64url-encoded BitChat packet carrying a private message for Nostr DMs.
@@ -99,11 +103,11 @@ object NostrEmbeddedBitChat {
     
     /**
      * Build a `bitchat1:` ACK (delivered/read) without an embedded recipient peer ID (geohash DMs).
+     * The sender ID is random per envelope; see [unlinkableSenderID].
      */
     fun encodeAckForNostrNoRecipient(
         type: NoisePayloadType,
-        messageID: String,
-        senderPeerID: String
+        messageID: String
     ): String? {
         if (type != NoisePayloadType.DELIVERED && type != NoisePayloadType.READ_RECEIPT) {
             return null
@@ -118,7 +122,7 @@ object NostrEmbeddedBitChat {
             val packet = BitchatPacket(
                 version = 1u,
                 type = MessageType.NOISE_ENCRYPTED.value,
-                senderID = hexStringToByteArray(senderPeerID),
+                senderID = unlinkableSenderID(),
                 recipientID = null, // No recipient for geohash DMs
                 timestamp = System.currentTimeMillis().toULong(),
                 payload = payload,
@@ -136,11 +140,11 @@ object NostrEmbeddedBitChat {
     
     /**
      * Build a `bitchat1:` payload without an embedded recipient peer ID (used for geohash DMs).
+     * The sender ID is random per envelope; see [unlinkableSenderID].
      */
     fun encodePMForNostrNoRecipient(
         content: String,
-        messageID: String,
-        senderPeerID: String
+        messageID: String
     ): String? {
         try {
             val pm = PrivateMessagePacket(messageID = messageID, content = content)
@@ -153,7 +157,7 @@ object NostrEmbeddedBitChat {
             val packet = BitchatPacket(
                 version = 1u,
                 type = MessageType.NOISE_ENCRYPTED.value,
-                senderID = hexStringToByteArray(senderPeerID),
+                senderID = unlinkableSenderID(),
                 recipientID = null, // No recipient for geohash DMs
                 timestamp = System.currentTimeMillis().toULong(),
                 payload = payload,
@@ -170,29 +174,28 @@ object NostrEmbeddedBitChat {
     }
     
     /**
+     * Sender ID for the recipient-less envelopes above. They go out under a
+     * per-geohash identity (and as the acks for inbound account DMs), where no
+     * receiver reads this field: iOS and Android both key these conversations
+     * on the Nostr sender pubkey. The mesh peer ID must never go here: it is the
+     * stable Noise fingerprint prefix, so anyone who DMs a geohash identity (and
+     * gets the automatic DELIVERED ack back) could link that persona to the
+     * device and to its other geohash personas. Fresh random bytes per envelope
+     * keep even our own envelopes unlinkable.
+     */
+    private fun unlinkableSenderID(): ByteArray =
+        ByteArray(SENDER_ID_SIZE).also { secureRandom.nextBytes(it) }
+
+    /**
      * Normalize recipient peer ID (matches iOS implementation)
      */
     private fun normalizeRecipientPeerID(recipientPeerID: String): String {
-        try {
-            val maybeData = hexStringToByteArray(recipientPeerID)
-            return when (maybeData.size) {
-                32 -> {
-                    // Treat as Noise static public key; derive peerID from fingerprint
-                    // For now, return first 8 bytes as hex (simplified)
-                    maybeData.take(8).joinToString("") { "%02x".format(it) }
-                }
-                8 -> {
-                    // Already an 8-byte peer ID
-                    recipientPeerID
-                }
-                else -> {
-                    // Fallback: return as-is (expecting 16 hex chars)
-                    recipientPeerID
-                }
-            }
-        } catch (e: Exception) {
-            // Fallback: return as-is
-            return recipientPeerID
+        val clean = recipientPeerID.trim().lowercase()
+        return when {
+            ContactIdentityResolver.isNoiseKeyHex(clean) ->
+                ContactIdentityResolver.peerIdForNoiseKeyHex(clean) ?: clean
+            ContactIdentityResolver.isMeshPeerId(clean) -> clean
+            else -> recipientPeerID
         }
     }
     
@@ -210,25 +213,6 @@ object NostrEmbeddedBitChat {
     /**
      * Convert hex string to byte array
      */
-    private fun hexStringToByteArray(hexString: String): ByteArray {
-        if (hexString.length % 2 != 0) {
-            return ByteArray(8) // Return 8-byte array filled with zeros
-        }
-        
-        val result = ByteArray(8) { 0 } // Exactly 8 bytes like iOS
-        var tempID = hexString
-        var index = 0
-        
-        while (tempID.length >= 2 && index < 8) {
-            val hexByte = tempID.substring(0, 2)
-            val byte = hexByte.toIntOrNull(16)?.toByte()
-            if (byte != null) {
-                result[index] = byte
-            }
-            tempID = tempID.substring(2)
-            index++
-        }
-        
-        return result
-    }
+    private fun hexStringToByteArray(hexString: String): ByteArray =
+        MeshPacketUtils.hexStringToByteArray(hexString)
 }

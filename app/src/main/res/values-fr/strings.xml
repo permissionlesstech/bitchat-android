@@ -46,7 +46,7 @@
     <string name="notification_summary_more">et %1$d de plus</string>
     <string name="notification_messages_from_people">%1$d messages de %2$d personnes</string>
     <string name="notification_more_conversations">et %1$d conversations de plus</string>
-    <string name="notification_active_peers_title">👥 bitchatters à proximité !</string>
+    <string name="notification_active_peers_title">bitchatters à proximité !</string>
     <string name="notification_active_peers_one">1 personne à proximité</string>
     <string name="notification_active_peers_many">%1$d personnes à proximité</string>
     <string name="notification_new_messages">Nouveaux messages</string>
@@ -70,15 +70,11 @@
     <string name="cd_remove_favorite">Retirer des favoris</string>
     <string name="cd_add_bookmark">Ajouter un signet</string>
 
-    <!-- En‑tête de chat & accessibilité -->
-    <string name="chat_back">retour</string>
-    <string name="chat_channel_prefix">canal : %1$s</string>
-    <string name="chat_leave">quitter</string>
+    <!-- En‑tête de chat &amp; accessibilité -->
     <string name="cd_nostr_reachable">Joignable via Nostr</string>
     <string name="cd_unread_private_messages">Messages privés non lus</string>
-    <string name="cd_toggle_bookmark">Basculer le signet</string>
     <string name="cd_teleported">Téléporté</string>
-    <string name="cd_tor_status">Statut Tor</string>
+    <string name="cd_open_location_channels">Ouvrir les réglages de localisation et des canaux</string>
     <string name="cd_connected_peers">Pairs connectés</string>
     <string name="cd_geohash_participants">Participants geohash</string>
     <string name="cd_ready_for_handshake">Prêt pour l’échange de clés</string>
@@ -96,14 +92,12 @@
     <string name="pick_image">Choisir une image</string>
 
     <!-- Feuille À propos -->
-    <string name="about_tagline">messagerie mesh décentralisée avec chiffrement de bout en bout</string>
     <string name="about_offline_mesh_title">Chat Mesh hors‑ligne</string>
     <string name="about_offline_mesh_desc">Communique directement via Bluetooth LE sans internet ni serveurs. Les messages sont relayés par les appareils proches pour étendre la portée.</string>
     <string name="about_online_geohash_title">Canaux Geohash en ligne</string>
     <string name="about_online_geohash_desc">Discute avec des personnes proches via des canaux basés sur geohash. Étends le mesh grâce à des relais internet publics.</string>
     <string name="about_e2e_title">Chiffrement de bout en bout</string>
     <string name="about_e2e_desc">Les messages privés sont chiffrés. Les messages de canal sont publics.</string>
-    <string name="about_appearance">apparence</string>
     <string name="about_system">système</string>
     <string name="about_light">clair</string>
     <string name="about_dark">sombre</string>
@@ -127,7 +121,6 @@
     <string name="about_tor_status">statut Tor : %1$s, bootstrap %2$d%%</string>
     <string name="about_last">Dernier : %1$s</string>
     <string name="about_emergency_title">Suppression d’urgence des données</string>
-    <string name="about_emergency_tip">Astuce : tapote 3 fois le titre de l’app pour supprimer toutes les données (messages, clés, paramètres).</string>
     <string name="about_debug_settings">Paramètres de debug</string>
     <string name="about_footer">Open Source • Privacy First • Décentralisé</string>
     <string name="close_plain">Fermer</string>
@@ -147,13 +140,11 @@
     <string name="cd_open_map">Ouvrir la carte</string>
     <string name="cd_remove_bookmark">Retirer le signet</string>
     <string name="cd_teleport">Téléporter</string>
-    <string name="cd_selected">Sélectionné</string>
     <string name="cd_leave_channel">Quitter le canal</string>
     <string name="cd_reachable_via_nostr">Joignable via Nostr</string>
     <string name="cd_offline_favorite">Favori (hors‑ligne)</string>
     <string name="cd_decrease_precision">Diminuer la précision</string>
     <string name="cd_increase_precision">Augmenter la précision</string>
-    <string name="cd_select_geohash">Sélectionner le geohash</string>
     <string name="cd_scroll_to_bottom">Aller en bas</string>
     <string name="cd_file">Fichier</string>
     <string name="cd_image">Image</string>
@@ -165,7 +156,7 @@
     <string name="cd_online_geohash_channels">Canaux Geohash en ligne</string>
     <string name="cd_end_to_end_encryption">Chiffrement de bout en bout</string>
 
-    <!-- Images & fichiers -->
+    <!-- Images &amp; fichiers -->
     <string name="image_page_of">Image %1$d sur %2$d</string>
     <string name="image_unavailable">Image indisponible</string>
     <string name="image_saved_to_downloads">Image enregistrée dans "Téléchargements"</string>
@@ -281,18 +272,13 @@
     <string name="grant_permissions">Accorder les autorisations</string>
     <string name="location_tracking_warning">bitchat ne suit PAS ta position</string>
     <string name="at_symbol">@</string>
-    <string name="app_brand">komBLE/</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="geohash_people_header">PERSONNES</string>
     <string name="nobody_around">personne aux alentours…</string>
     <string name="you_suffix"> (toi)</string>
-    <string name="pan_zoom_instruction">déplacer et zoomer pour choisir un geohash</string>
-    <string name="select">sélectionner</string>
     <string name="type_a_message_placeholder">écrire un message…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">mention</string>
     <string name="image_counter">%1$d / %2$d</string>
-    <string name="pow_time_estimate">(~%1$s)</string>
     <string name="at_nickname">@%1$s</string>
     <string name="version_prefix">v%1$s</string>
     <string name="hash_symbol">#</string>
@@ -305,12 +291,6 @@
     <string name="media_type_file">Fichier</string>
 
     <!-- Statuts de message -->
-    <string name="status_sending">○</string>
-    <string name="status_pending">○</string>
-    <string name="status_sent">✓</string>
-    <string name="status_delivered">✓✓</string>
-    <string name="status_failed">⚠</string>
-    <string name="status_read">✓</string>
 
     <!-- Aide de texte de notification -->
     <string name="notification_sent_image">📷 a envoyé une image</string>
@@ -376,4 +356,62 @@
   <string name="location_notes_empty_desc">soyez le premier à en ajouter pour cet endroit.</string>
   <string name="dismiss">fermer</string>
   <string name="location_notes_input_placeholder">ajoutez une note pour cet endroit</string>
+    <string name="bluetooth_recommended">Bluetooth recommandé</string>
+    <string name="mesh_service_notification_content">Mesh actif — %1$d pairs</string>
+
+  <string name="verify_title">vérifier</string>
+  <string name="verify_my_qr_title">scanner pour me vérifier</string>
+  <string name="verify_scan_prompt_friend">scanner un autre qr</string>
+  <string name="verify_scan_someone">scanner un autre qr</string>
+  <string name="verify_show_my_qr">afficher mon qr</string>
+  <string name="verify_remove">supprimer la vérification</string>
+  <string name="verify_qr_unavailable">qr indisponible</string>
+  <string name="verify_camera_permission">permission caméra requise</string>
+  <string name="verify_request_camera">activer caméra</string>
+  <string name="verify_paste_label">coller url de vérification</string>
+  <string name="verify_validate">valider</string>
+  <string name="verify_scanned">vérification demandée</string>
+  <string name="security_verification_title">vérification de sécurité</string>
+  <string name="fingerprint_their">leur empreinte</string>
+  <string name="fingerprint_yours">votre empreinte</string>
+  <string name="fingerprint_pending">négociation en cours</string>
+  <string name="fingerprint_no_peer">ouvrir un chat privé</string>
+  <string name="fingerprint_status_verified">chiffré &amp; vérifié</string>
+  <string name="fingerprint_status_encrypted">chiffré</string>
+  <string name="fingerprint_status_handshaking">négociation</string>
+  <string name="fingerprint_status_failed">échec négociation</string>
+  <string name="fingerprint_status_uninitialized">non chiffré</string>
+  <string name="fingerprint_verified_label">vérifié</string>
+  <string name="fingerprint_verified_message">vous avez vérifié cette personne.</string>
+  <string name="fingerprint_not_verified_label">non vérifié</string>
+  <string name="fingerprint_not_verified_message_fmt">comparez avec %1$s via canal sûr.</string>
+  <string name="fingerprint_mark_verified">marquer vérifié</string>
+  <string name="fingerprint_start_handshake">lancer handshake</string>
+  <string name="fingerprint_copy">copier</string>
+  <string name="verify_mutual_match_title">Vérification mutuelle</string>
+  <string name="verify_mutual_match_body">Vous et %1$s êtes vérifiés</string>
+  <string name="verify_mutual_system_message">vérification mutuelle avec %1$s</string>
+  <string name="verify_success_title">Vérifié</string>
+  <string name="verify_success_body">Vous avez vérifié %1$s</string>
+  <string name="verify_success_system_message">vérifié %1$s</string>
+    <string name="cd_open_about">Ouvrir À propos</string>
+  <string name="nearby_notes_reveal">vérifier s\'il y a des notes laissées ici</string>
+  <string name="nearby_notes_one">1 note laissée ici — appuyez pour lire</string>
+  <string name="nearby_notes_many">%d notes laissées ici — appuyez pour lire</string>
+    <string name="about_language">Langue</string>
+    <string name="about_app_language">Langue de l’appli</string>
+    <string name="about_system_default">Langue du système</string>
+    <string name="about_select_language">Choisir la langue</string>
+    <string name="about_spam_filter_title">Filtre antispam</string>
+    <string name="about_spam_filter_desc">Masquer les messages publics des personnes qui publient trop vite, se répètent ou inondent le chat de liens.</string>
+    <string name="globe_live">en direct</string>
+    <string name="globe_connecting">connexion</string>
+    <string name="globe_offline">hors ligne</string>
+    <string name="globe_hint_drag">tourner</string>
+    <string name="globe_hint_pinch">zoomer</string>
+    <string name="globe_hint_tap">touchez un point</string>
+    <string name="globe_no_activity">aucune activité récente</string>
+    <string name="cd_show_whole_globe">Afficher tout le globe</string>
+    <string name="cd_globe_activity">%1$d discussions actives, %2$d personnes en ligne</string>
+    <string name="cd_channel_activity">%1$d personnes, %2$d messages au cours de la dernière heure</string>
 </resources>

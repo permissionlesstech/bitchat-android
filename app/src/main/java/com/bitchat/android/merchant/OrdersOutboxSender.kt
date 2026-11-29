@@ -3,7 +3,7 @@ package com.bitchat.android.merchant
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.db.AppDatabaseHelper
-import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.mesh.MeshService
 
 /**
  * Flush orders outbox rows via MessageRouter to the @phone peer when available.
@@ -11,7 +11,7 @@ import com.bitchat.android.mesh.BluetoothMeshService
 object OrdersOutboxSender {
     private const val TAG = "OrdersOutboxSender"
 
-    fun flush(context: Context, mesh: BluetoothMeshService, targetNickname: String = "@phone") {
+    fun flush(context: Context, mesh: MeshService, targetNickname: String = "@phone") {
         val db = AppDatabaseHelper(context)
         val pending = db.getOrdersOutbox(limit = 100)
         if (pending.isEmpty()) return
@@ -36,7 +36,7 @@ object OrdersOutboxSender {
         }
     }
 
-    private fun resolvePeerIdByNickname(mesh: BluetoothMeshService, nickname: String): String? {
+    private fun resolvePeerIdByNickname(mesh: MeshService, nickname: String): String? {
         return try {
             mesh.getPeerNicknames().entries.firstOrNull { it.value == nickname }?.key
         } catch (_: Exception) { null }

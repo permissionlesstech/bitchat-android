@@ -3,8 +3,14 @@ package com.bitchat.android.ui.debug
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.util.toHexString
 
 /**
  * Debug settings manager for controlling debug features and collecting debug data
@@ -36,6 +42,28 @@ class DebugSettingsManager private constructor() {
     private val _packetRelayEnabled = MutableStateFlow(true)
     val packetRelayEnabled: StateFlow<Boolean> = _packetRelayEnabled.asStateFlow()
 
+    // Master transport toggles
+    private val _bleEnabled = MutableStateFlow(true)
+    val bleEnabled: StateFlow<Boolean> = _bleEnabled.asStateFlow()
+
+    private val _wifiAwareEnabled = MutableStateFlow(false)
+    val wifiAwareEnabled: StateFlow<Boolean> = _wifiAwareEnabled.asStateFlow()
+
+    // Master transport toggles
+    private val _wifiAwareVerbose = MutableStateFlow(false)
+    val wifiAwareVerbose: StateFlow<Boolean> = _wifiAwareVerbose.asStateFlow()
+
+    // Visibility of the debug sheet; gates heavy work
+    private val _debugSheetVisible = MutableStateFlow(false)
+    val debugSheetVisible: StateFlow<Boolean> = _debugSheetVisible.asStateFlow()
+    fun setDebugSheetVisible(visible: Boolean) {
+        _debugSheetVisible.value = visible
+        if (visible) {
+            publishTotalsSnapshots()
+            updateRelayStatsFromTimestamps()
+        }
+    }
+
     // Connection limit overrides (debug)
     private val _maxConnectionsOverall = MutableStateFlow(8)
     val maxConnectionsOverall: StateFlow<Int> = _maxConnectionsOverall.asStateFlow()
@@ -54,6 +82,10 @@ class DebugSettingsManager private constructor() {
             _maxConnectionsOverall.value = DebugPreferenceManager.getMaxConnectionsOverall(8)
             _maxServerConnections.value = DebugPreferenceManager.getMaxConnectionsServer(8)
             _maxClientConnections.value = DebugPreferenceManager.getMaxConnectionsClient(8)
+            // Transport toggles
+            _bleEnabled.value = DebugPreferenceManager.getBleEnabled(true)
+            _wifiAwareEnabled.value = DebugPreferenceManager.getWifiAwareEnabled(false)
+            _wifiAwareVerbose.value = DebugPreferenceManager.getWifiAwareVerbose(false)
         } catch (_: Exception) {
             // Preferences not ready yet; keep defaults. They will be applied on first change.
         }
@@ -73,34 +105,175 @@ class DebugSettingsManager private constructor() {
     private val _relayStats = MutableStateFlow(PacketRelayStats())
     val relayStats: StateFlow<PacketRelayStats> = _relayStats.asStateFlow()
 
-    // Timestamps to compute rolling window stats
-    private val relayTimestamps = ConcurrentLinkedQueue<Long>()
+    /**
+     * Zero-allocation per-second circular ring buffer for rolling packet-rate windows.
+     * Recording costs a single synchronized array increment with zero boxing or queue allocations,
+     * keeping rolling 1m/15m counters accurate even while the debug sheet is closed.
+     */
+    private class RollingSecondCounter(private val windowSeconds: Int) {
+        private val epochs = LongArray(windowSeconds) { Long.MIN_VALUE }
+        private val counts = IntArray(windowSeconds)
+
+        @Synchronized
+        fun record(nowSec: Long) {
+            val idx = Math.floorMod(nowSec, windowSeconds.toLong()).toInt()
+            if (epochs[idx] != nowSec) {
+                epochs[idx] = nowSec
+                counts[idx] = 1
+            } else {
+                counts[idx]++
+            }
+        }
+
+        @Synchronized
+        fun sumLast(nowSec: Long, seconds: Int): Int {
+            val clamped = minOf(seconds, windowSeconds)
+            val cutoff = nowSec - clamped + 1
+            var total = 0
+            for (i in 0 until windowSeconds) {
+                val ep = epochs[i]
+                if (ep >= cutoff && ep <= nowSec) {
+                    total += counts[i]
+                }
+            }
+            return total
+        }
+
+        @Synchronized
+        fun hasRecent(nowSec: Long): Boolean = sumLast(nowSec, windowSeconds) > 0
+    }
+
+    // Rolling window ring buffers (15m global; 60s per-device/per-peer)
+    private val relayWindow = RollingSecondCounter(15 * 60)
+    private val incomingWindow = RollingSecondCounter(15 * 60)
+    private val outgoingWindow = RollingSecondCounter(15 * 60)
+    private val perDeviceRelayWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+    private val perPeerRelayWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+    private val perDeviceIncomingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+    private val perDeviceOutgoingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+    private val perPeerIncomingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+    private val perPeerOutgoingWindows = ConcurrentHashMap<String, RollingSecondCounter>()
+
+    // Expose current per-second rates (updated when logging/pruning occurs)
+    private val _perDeviceLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perDeviceLastSecond: StateFlow<Map<String, Int>> = _perDeviceLastSecond.asStateFlow()
+    private val _perPeerLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perPeerLastSecond: StateFlow<Map<String, Int>> = _perPeerLastSecond.asStateFlow()
+    // New flows used by UI for incoming/outgoing stacked plots
+    private val _perDeviceIncomingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perDeviceIncomingLastSecond: StateFlow<Map<String, Int>> = _perDeviceIncomingLastSecond.asStateFlow()
+    private val _perDeviceOutgoingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perDeviceOutgoingLastSecond: StateFlow<Map<String, Int>> = _perDeviceOutgoingLastSecond.asStateFlow()
+    private val _perPeerIncomingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perPeerIncomingLastSecond: StateFlow<Map<String, Int>> = _perPeerIncomingLastSecond.asStateFlow()
+    private val _perPeerOutgoingLastSecond: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perPeerOutgoingLastSecond: StateFlow<Map<String, Int>> = _perPeerOutgoingLastSecond.asStateFlow()
+
+    // Per-minute counts per key
+    private val _perDeviceIncomingLastMinute: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perDeviceIncomingLastMinute: StateFlow<Map<String, Int>> = _perDeviceIncomingLastMinute.asStateFlow()
+    private val _perDeviceOutgoingLastMinute: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perDeviceOutgoingLastMinute: StateFlow<Map<String, Int>> = _perDeviceOutgoingLastMinute.asStateFlow()
+    private val _perPeerIncomingLastMinute: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perPeerIncomingLastMinute: StateFlow<Map<String, Int>> = _perPeerIncomingLastMinute.asStateFlow()
+    private val _perPeerOutgoingLastMinute: MutableStateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+    val perPeerOutgoingLastMinute: StateFlow<Map<String, Int>> = _perPeerOutgoingLastMinute.asStateFlow()
+
+    // Totals per key (since app start) — thread-safe atomics, snapshotted only while debug sheet is visible
+    private val totalIncomingCountAtomic = AtomicLong(0L)
+    private val totalOutgoingCountAtomic = AtomicLong(0L)
+    private val deviceIncomingTotalsMap = ConcurrentHashMap<String, AtomicLong>()
+    private val deviceOutgoingTotalsMap = ConcurrentHashMap<String, AtomicLong>()
+    private val peerIncomingTotalsMap = ConcurrentHashMap<String, AtomicLong>()
+    private val peerOutgoingTotalsMap = ConcurrentHashMap<String, AtomicLong>()
+    private val _perDeviceIncomingTotalsFlow: MutableStateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    val perDeviceIncomingTotal: StateFlow<Map<String, Long>> = _perDeviceIncomingTotalsFlow.asStateFlow()
+    private val _perDeviceOutgoingTotalsFlow: MutableStateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    val perDeviceOutgoingTotal: StateFlow<Map<String, Long>> = _perDeviceOutgoingTotalsFlow.asStateFlow()
+    private val _perPeerIncomingTotalsFlow: MutableStateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    val perPeerIncomingTotal: StateFlow<Map<String, Long>> = _perPeerIncomingTotalsFlow.asStateFlow()
+    private val _perPeerOutgoingTotalsFlow: MutableStateFlow<Map<String, Long>> = MutableStateFlow(emptyMap())
+    val perPeerOutgoingTotal: StateFlow<Map<String, Long>> = _perPeerOutgoingTotalsFlow.asStateFlow()
+
+    private fun publishTotalsSnapshots() {
+        _perDeviceIncomingTotalsFlow.value = deviceIncomingTotalsMap.entries.associate { it.key to it.value.get() }
+        _perDeviceOutgoingTotalsFlow.value = deviceOutgoingTotalsMap.entries.associate { it.key to it.value.get() }
+        _perPeerIncomingTotalsFlow.value = peerIncomingTotalsMap.entries.associate { it.key to it.value.get() }
+        _perPeerOutgoingTotalsFlow.value = peerOutgoingTotalsMap.entries.associate { it.key to it.value.get() }
+    }
     
     // Internal data storage for managing debug data
     private val debugMessageQueue = ConcurrentLinkedQueue<DebugMessage>()
     private val scanResultsQueue = ConcurrentLinkedQueue<DebugScanResult>()
     
     private fun updateRelayStatsFromTimestamps() {
-        val now = System.currentTimeMillis()
-        // prune older than 15m
-        while (true) {
-            val head = relayTimestamps.peek() ?: break
-            if (now - head > 15 * 60 * 1000L) {
-                relayTimestamps.poll()
-            } else break
+        if (!_debugSheetVisible.value) return
+        val nowSec = System.currentTimeMillis() / 1_000L
+
+        fun snapshotAndPrune(
+            map: ConcurrentHashMap<String, RollingSecondCounter>,
+            windowSec: Int
+        ): Map<String, Int> {
+            val result = mutableMapOf<String, Int>()
+            val iterator = map.entries.iterator()
+            while (iterator.hasNext()) {
+                val (key, counter) = iterator.next()
+                val count = counter.sumLast(nowSec, windowSec)
+                if (count > 0) {
+                    result[key] = count
+                } else if (!counter.hasRecent(nowSec)) {
+                    iterator.remove()
+                }
+            }
+            return result
         }
-        val last1s = relayTimestamps.count { now - it <= 1_000L }
-        val last10s = relayTimestamps.count { now - it <= 10_000L }
-        val last1m = relayTimestamps.count { now - it <= 60_000L }
-        val last15m = relayTimestamps.size
-        val total = _relayStats.value.totalRelaysCount + 1
+
+        val perDevice1s = snapshotAndPrune(perDeviceRelayWindows, 1)
+        val perPeer1s = snapshotAndPrune(perPeerRelayWindows, 1)
+
+        _perDeviceLastSecond.value = perDevice1s
+        _perPeerLastSecond.value = perPeer1s
+        // Also compute incoming/outgoing per-key rates
+        _perDeviceIncomingLastSecond.value = snapshotAndPrune(perDeviceIncomingWindows, 1)
+        _perDeviceOutgoingLastSecond.value = snapshotAndPrune(perDeviceOutgoingWindows, 1)
+        _perPeerIncomingLastSecond.value = snapshotAndPrune(perPeerIncomingWindows, 1)
+        _perPeerOutgoingLastSecond.value = snapshotAndPrune(perPeerOutgoingWindows, 1)
+        _perDeviceIncomingLastMinute.value = snapshotAndPrune(perDeviceIncomingWindows, 60)
+        _perDeviceOutgoingLastMinute.value = snapshotAndPrune(perDeviceOutgoingWindows, 60)
+        _perPeerIncomingLastMinute.value = snapshotAndPrune(perPeerIncomingWindows, 60)
+        _perPeerOutgoingLastMinute.value = snapshotAndPrune(perPeerOutgoingWindows, 60)
+        val last1s = relayWindow.sumLast(nowSec, 1)
+        val last10s = relayWindow.sumLast(nowSec, 10)
+        val last1m = relayWindow.sumLast(nowSec, 60)
+        val last15m = relayWindow.sumLast(nowSec, 15 * 60)
+        // And incoming/outgoing counters
+        val last1sIncoming = incomingWindow.sumLast(nowSec, 1)
+        val last1sOutgoing = outgoingWindow.sumLast(nowSec, 1)
+        val last10sIncoming = incomingWindow.sumLast(nowSec, 10)
+        val last10sOutgoing = outgoingWindow.sumLast(nowSec, 10)
+        val last1mIncoming = incomingWindow.sumLast(nowSec, 60)
+        val last1mOutgoing = outgoingWindow.sumLast(nowSec, 60)
+        val last15mIncoming = incomingWindow.sumLast(nowSec, 15 * 60)
+        val last15mOutgoing = outgoingWindow.sumLast(nowSec, 15 * 60)
+        val totalIncoming = totalIncomingCountAtomic.get()
+        val totalOutgoing = totalOutgoingCountAtomic.get()
         _relayStats.value = PacketRelayStats(
-            totalRelaysCount = total,
+            totalRelaysCount = totalIncoming + totalOutgoing,
             lastSecondRelays = last1s,
             last10SecondRelays = last10s,
             lastMinuteRelays = last1m,
             last15MinuteRelays = last15m,
-            lastResetTime = _relayStats.value.lastResetTime
+            lastResetTime = _relayStats.value.lastResetTime,
+            lastSecondIncoming = last1sIncoming,
+            lastSecondOutgoing = last1sOutgoing,
+            last10SecondIncoming = last10sIncoming,
+            last10SecondOutgoing = last10sOutgoing,
+            lastMinuteIncoming = last1mIncoming,
+            lastMinuteOutgoing = last1mOutgoing,
+            last15MinuteIncoming = last15mIncoming,
+            last15MinuteOutgoing = last15mOutgoing,
+            totalIncomingCount = totalIncoming,
+            totalOutgoingCount = totalOutgoing
         )
     }
     
@@ -138,6 +311,30 @@ class DebugSettingsManager private constructor() {
         addDebugMessage(DebugMessage.SystemMessage(
             if (enabled) "📡 Packet relay enabled" else "🚫 Packet relay disabled"
         ))
+    }
+
+    fun setBleEnabled(enabled: Boolean) {
+        DebugPreferenceManager.setBleEnabled(enabled)
+        _bleEnabled.value = enabled
+        addDebugMessage(DebugMessage.SystemMessage(if (enabled) "🟢 BLE enabled" else "🔴 BLE disabled"))
+        try {
+            com.bitchat.android.service.MeshServiceHolder.meshService?.setBleTransportEnabled(enabled)
+        } catch (_: Exception) { }
+    }
+
+    fun setWifiAwareEnabled(enabled: Boolean) {
+        DebugPreferenceManager.setWifiAwareEnabled(enabled)
+        _wifiAwareEnabled.value = enabled
+        addDebugMessage(DebugMessage.SystemMessage(if (enabled) "🟢 Wi‑Fi Aware enabled" else "🔴 Wi‑Fi Aware disabled"))
+        try {
+            com.bitchat.android.wifiaware.WifiAwareController.setEnabled(enabled)
+        } catch (_: Exception) { }
+    }
+
+    fun setWifiAwareVerbose(enabled: Boolean) {
+        DebugPreferenceManager.setWifiAwareVerbose(enabled)
+        _wifiAwareVerbose.value = enabled
+        addDebugMessage(DebugMessage.SystemMessage(if (enabled) "🔊 Wi‑Fi Aware verbose logging enabled" else "🔇 Wi‑Fi Aware verbose logging disabled"))
     }
 
     fun setMaxConnectionsOverall(value: Int) {
@@ -179,6 +376,7 @@ class DebugSettingsManager private constructor() {
     }
     
     fun addScanResult(scanResult: DebugScanResult) {
+        if (!_debugSheetVisible.value) return
         // De-duplicate by device address; keep most recent
         if (scanResultsQueue.isNotEmpty()) {
             val toRemove = scanResultsQueue.filter { it.deviceAddress == scanResult.deviceAddress }
@@ -197,6 +395,16 @@ class DebugSettingsManager private constructor() {
     fun updateConnectedDevices(devices: List<ConnectedDevice>) {
         _connectedDevices.value = devices
     }
+
+    // Wi‑Fi Aware debug collections
+    private val _wifiAwareDiscovered = MutableStateFlow<Map<String, String>>(emptyMap()) // peerID->nickname
+    val wifiAwareDiscovered: StateFlow<Map<String, String>> = _wifiAwareDiscovered.asStateFlow()
+
+    private val _wifiAwareConnected = MutableStateFlow<Map<String, String>>(emptyMap()) // peerID->ip
+    val wifiAwareConnected: StateFlow<Map<String, String>> = _wifiAwareConnected.asStateFlow()
+
+    fun updateWifiAwareDiscovered(map: Map<String, String>) { _wifiAwareDiscovered.value = map }
+    fun updateWifiAwareConnected(map: Map<String, String>) { _wifiAwareConnected.value = map }
     
     fun updateRelayStats(stats: PacketRelayStats) {
         _relayStats.value = stats
@@ -296,9 +504,13 @@ class DebugSettingsManager private constructor() {
         toNickname: String?,
         toDeviceAddress: String?,
         ttl: UByte?,
-        isRelay: Boolean = true
+        isRelay: Boolean = true,
+        packetVersion: UByte = 1u,
+        routeInfo: String? = null
     ) {
-        // Build message only if verbose logging is enabled, but always update stats
+        // Fast path: do zero string formatting when verbose logging is off.
+        if (!verboseLoggingEnabled.value) return
+
         val senderLabel = when {
             !senderNickname.isNullOrBlank() && !senderPeerID.isNullOrBlank() -> "$senderNickname ($senderPeerID)"
             !senderNickname.isNullOrBlank() -> senderNickname
@@ -319,28 +531,127 @@ class DebugSettingsManager private constructor() {
         val fromAddr = fromDeviceAddress ?: "?"
         val toAddr = toDeviceAddress ?: "?"
         val ttlStr = ttl?.toString() ?: "?"
+        val routeStr = if (routeInfo != null) " $routeInfo" else ""
 
-        if (verboseLoggingEnabled.value) {
-            if (isRelay) {
-                addDebugMessage(
-                    DebugMessage.RelayEvent(
-                        "♻️ Relayed $packetType by $senderLabel from $fromName (${fromPeerID ?: "?"}, $fromAddr) to $toName (${toPeerID ?: "?"}, $toAddr) with TTL $ttlStr"
-                    )
-                )
-            } else {
-                addDebugMessage(
-                    DebugMessage.PacketEvent(
-                        "📤 Sent $packetType by $senderLabel to $toName (${toPeerID ?: "?"}, $toAddr) with TTL $ttlStr"
-                    )
-                )
-            }
-        }
-
-        // Update rolling statistics only for relays
         if (isRelay) {
-            relayTimestamps.offer(System.currentTimeMillis())
-            updateRelayStatsFromTimestamps()
+            // Relay: show [previousPeer] -> [nextPeer]
+            addDebugMessage(
+                DebugMessage.RelayEvent(
+                    "♻️ Relayed v$packetVersion $packetType by $senderLabel from $fromName (${fromPeerID ?: "?"}, $fromAddr) to $toName (${toPeerID ?: "?"}, $toAddr) with TTL $ttlStr$routeStr"
+                )
+            )
+        } else {
+            addDebugMessage(
+                DebugMessage.PacketEvent(
+                    "📤 Sent v$packetVersion $packetType by $senderLabel to $toName (${toPeerID ?: "?"}, $toAddr) with TTL $ttlStr$routeStr"
+                )
+            )
         }
+    }
+
+    // MARK: - Debug Events for Animation
+    sealed class MeshVisualEvent {
+        data class PacketActivity(val peerID: String) : MeshVisualEvent()
+        data class RouteActivity(val route: List<String>) : MeshVisualEvent()
+    }
+
+    private val _meshVisualEvents = kotlinx.coroutines.flow.MutableSharedFlow<MeshVisualEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
+    val meshVisualEvents: kotlinx.coroutines.flow.SharedFlow<MeshVisualEvent> = _meshVisualEvents.asSharedFlow()
+
+    fun emitVisualEvent(event: MeshVisualEvent) {
+        if (_debugSheetVisible.value) {
+            _meshVisualEvents.tryEmit(event)
+        }
+    }
+
+    // Peer nickname resolver
+    private var nicknameResolver: ((String) -> String?)? = null
+    fun setNicknameResolver(resolver: (String) -> String?) { nicknameResolver = resolver }
+    
+    // Explicit incoming/outgoing logging to avoid double counting
+    fun logIncoming(packet: BitchatPacket, fromPeerID: String, fromNickname: String?, fromDeviceAddress: String?, myPeerID: String) {
+        // Lightweight lock-free totals and zero-allocation ring buffers always stay accurate
+        // even when the debug sheet is closed (no UI StateFlow updates while hidden).
+        val nowSec = System.currentTimeMillis() / 1_000L
+        totalIncomingCountAtomic.incrementAndGet()
+        incomingWindow.record(nowSec)
+        fromDeviceAddress?.let {
+            deviceIncomingTotalsMap.computeIfAbsent(it) { AtomicLong(0L) }.incrementAndGet()
+            perDeviceIncomingWindows.computeIfAbsent(it) { RollingSecondCounter(60) }.record(nowSec)
+        }
+        peerIncomingTotalsMap.computeIfAbsent(fromPeerID) { AtomicLong(0L) }.incrementAndGet()
+        perPeerIncomingWindows.computeIfAbsent(fromPeerID) { RollingSecondCounter(60) }.record(nowSec)
+
+        val verbose = verboseLoggingEnabled.value
+        val visible = _debugSheetVisible.value
+        if (!verbose && !visible) return
+
+        val route = packet.route
+        if (verbose) {
+            val packetType = packet.type.toString()
+            val packetVersion = packet.version
+            val routeStr = if (!route.isNullOrEmpty()) " routed: ${route.size} hops" else ""
+            val resolvedNick = fromNickname ?: nicknameResolver?.invoke(fromPeerID) ?: "unknown"
+            val who = if (resolvedNick != "unknown") "$resolvedNick ($fromPeerID)" else fromPeerID
+            addDebugMessage(DebugMessage.PacketEvent("📥 Incoming v$packetVersion $packetType from $who (${fromDeviceAddress ?: "?"})$routeStr"))
+        }
+
+        if (!visible) return
+
+        emitVisualEvent(MeshVisualEvent.PacketActivity(fromPeerID))
+        if (!route.isNullOrEmpty()) {
+            val fullRoute = ArrayList<String>(route.size + 2)
+            fullRoute.add(packet.senderID.toHexString())
+            route.forEach { fullRoute.add(it.toHexString()) }
+            packet.recipientID?.let { fullRoute.add(it.toHexString()) }
+            emitVisualEvent(MeshVisualEvent.RouteActivity(fullRoute))
+        }
+
+        if (fromDeviceAddress != null) {
+            _perDeviceIncomingTotalsFlow.value = deviceIncomingTotalsMap.entries.associate { e -> e.key to e.value.get() }
+        }
+        _perPeerIncomingTotalsFlow.value = peerIncomingTotalsMap.entries.associate { e -> e.key to e.value.get() }
+        updateRelayStatsFromTimestamps()
+    }
+
+    fun logOutgoing(packetType: String, toPeerID: String?, toNickname: String?, toDeviceAddress: String?, previousHopPeerID: String? = null, packetVersion: UByte = 1u, routeInfo: String? = null) {
+        // Lightweight lock-free totals and zero-allocation ring buffers always stay accurate
+        // even when the debug sheet is closed (no UI StateFlow updates while hidden).
+        val nowSec = System.currentTimeMillis() / 1_000L
+        totalOutgoingCountAtomic.incrementAndGet()
+        outgoingWindow.record(nowSec)
+        toDeviceAddress?.let {
+            deviceOutgoingTotalsMap.computeIfAbsent(it) { AtomicLong(0L) }.incrementAndGet()
+            perDeviceOutgoingWindows.computeIfAbsent(it) { RollingSecondCounter(60) }.record(nowSec)
+        }
+        val peerKey = toPeerID ?: previousHopPeerID
+        peerKey?.let {
+            peerOutgoingTotalsMap.computeIfAbsent(it) { AtomicLong(0L) }.incrementAndGet()
+            perPeerOutgoingWindows.computeIfAbsent(it) { RollingSecondCounter(60) }.record(nowSec)
+        }
+
+        val verbose = verboseLoggingEnabled.value
+        val visible = _debugSheetVisible.value
+        if (!verbose && !visible) return
+
+        if (verbose) {
+            val who = toNickname ?: toPeerID ?: "unknown"
+            val routeStr = if (routeInfo != null) " $routeInfo" else ""
+            addDebugMessage(DebugMessage.PacketEvent("📤 Outgoing v$packetVersion $packetType to $who (${toPeerID ?: "?"}, ${toDeviceAddress ?: "?"})$routeStr"))
+        }
+
+        if (!visible) return
+
+        if (toDeviceAddress != null) {
+            _perDeviceOutgoingTotalsFlow.value = deviceOutgoingTotalsMap.entries.associate { e -> e.key to e.value.get() }
+        }
+        if (peerKey != null) {
+            _perPeerOutgoingTotalsFlow.value = peerOutgoingTotalsMap.entries.associate { e -> e.key to e.value.get() }
+        }
+        updateRelayStatsFromTimestamps()
     }
     
     // MARK: - Clear Data
@@ -407,5 +718,15 @@ data class PacketRelayStats(
     val last10SecondRelays: Int = 0,
     val lastMinuteRelays: Int = 0,
     val last15MinuteRelays: Int = 0,
-    val lastResetTime: Date = Date()
+    val lastResetTime: Date = Date(),
+    val lastSecondIncoming: Int = 0,
+    val lastSecondOutgoing: Int = 0,
+    val last10SecondIncoming: Int = 0,
+    val last10SecondOutgoing: Int = 0,
+    val lastMinuteIncoming: Int = 0,
+    val lastMinuteOutgoing: Int = 0,
+    val last15MinuteIncoming: Int = 0,
+    val last15MinuteOutgoing: Int = 0,
+    val totalIncomingCount: Long = 0,
+    val totalOutgoingCount: Long = 0
 )
