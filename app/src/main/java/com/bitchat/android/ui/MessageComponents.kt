@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -557,6 +560,22 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         modifier: Modifier = Modifier
     ) {
     val palette = LocalBitchatPalette.current
+
+    // KomBLE: CTA message, the text plus a button that opens its link in the in-app browser
+    if (message.type == BitchatMessageType.CTA) {
+        CtaMessageContent(
+            message = message,
+            currentUserNickname = currentUserNickname,
+            meshService = meshService,
+            colorScheme = colorScheme,
+            timeFormatter = timeFormatter,
+            showSender = showSender,
+            onNicknameClick = onNicknameClick,
+            onMessageLongPress = onMessageLongPress,
+            modifier = modifier
+        )
+        return
+    }
 
     // Image special rendering
     if (message.type == BitchatMessageType.Image) {
@@ -1331,4 +1350,89 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
             scaleY = scale.value
         }
     )
+}
+
+/** KomBLE: a CTA message, the text and a button that opens its link in [com.bitchat.android.ui.InAppWebViewActivity]. */
+@Composable
+private fun CtaMessageContent(
+    message: BitchatMessage,
+    currentUserNickname: String,
+    meshService: MeshService,
+    colorScheme: ColorScheme,
+    timeFormatter: SimpleDateFormat,
+    showSender: Boolean,
+    onNicknameClick: ((String) -> Unit)?,
+    onMessageLongPress: ((BitchatMessage) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalBitchatPalette.current
+    val haptic = LocalHapticFeedback.current
+    val isSelf = message.isFromSelf(currentUserNickname, meshService.myPeerID)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!isSelf) {
+            val headerText = formatMessageHeaderAnnotatedString(
+                message = message,
+                currentUserNickname = currentUserNickname,
+                myPeerID = meshService.myPeerID,
+                palette = palette,
+                contentColor = colorScheme.onSurface,
+                timeFormatter = timeFormatter,
+                includeSender = showSender
+            )
+            var headerLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            Text(
+                text = headerText,
+                fontFamily = BitchatFontFamily,
+                color = colorScheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentWidth(Alignment.Start)
+                    .pointerInput(message.id) {
+                        detectTapGestures(onTap = { pos ->
+                            val layout = headerLayout ?: return@detectTapGestures
+                            val offset = layout.getOffsetForPosition(pos)
+                            val ann = headerText.getStringAnnotations("nickname_click", offset, offset)
+                            if (ann.isNotEmpty() && onNicknameClick != null) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onNicknameClick.invoke(ann.first().item)
+                            }
+                        }, onLongPress = { onMessageLongPress?.invoke(message) })
+                    },
+                onTextLayout = { headerLayout = it }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (isSelf) Arrangement.End else Arrangement.Start
+        ) {
+            Surface(
+                color = colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 1.dp,
+                shadowElevation = 1.dp,
+                modifier = Modifier.widthIn(max = 320.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val bodyText = (message.ctaBody ?: message.content).trim()
+                    if (bodyText.isNotEmpty()) {
+                        Text(text = bodyText, fontFamily = BitchatFontFamily, color = colorScheme.onSurface)
+                    }
+                    val label = message.ctaLabel ?: "Open Link"
+                    val url = message.ctaUrl ?: message.content
+                    Button(onClick = {
+                        try {
+                            val resolved = if (url.startsWith("http://", true) || url.startsWith("https://", true)) url else "https://$url"
+                            val intent = Intent(context, com.bitchat.android.ui.InAppWebViewActivity::class.java)
+                            intent.putExtra("url", resolved)
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        } catch (_: Exception) { }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(text = label)
+                    }
+                }
+            }
+        }
+    }
 }

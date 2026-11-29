@@ -92,6 +92,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     // single tap, so a fumbled tap must never be able to wipe the device.
     var showPanicConfirmation by remember { mutableStateOf(false) }
     var showUserSheet by remember { mutableStateOf(false) }
+    var showAttachMenuSheet by remember { mutableStateOf(false) }
     var selectedUserForSheet by remember { mutableStateOf("") }
     var selectedMessageForSheet by remember { mutableStateOf<BitchatMessage?>(null) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
@@ -414,6 +415,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onSendFileNote = { peer, onionOrChannel, path ->
             viewModel.sendFileNote(peer, onionOrChannel, path)
         },
+        onShowAttachMenu = { showAttachMenuSheet = true },
         recorderFactory = viewModel::createVoiceRecorder,
         
         showCommandSuggestions = showCommandSuggestions,
@@ -541,6 +543,17 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onMeshPeerListDismiss = viewModel::hideMeshPeerList,
     )
 
+    // KomBLE: attach menu (CTA messages)
+    if (showAttachMenuSheet) {
+        AttachMenuSheet(
+            onDismiss = { showAttachMenuSheet = false },
+            onCreateCTA = { url, label, body ->
+                viewModel.sendCtaMessage(selectedPrivatePeer, currentChannel, url, label, body)
+                showAttachMenuSheet = false
+            }
+        )
+    }
+
     if (showPanicConfirmation) {
         AlertDialog(
             onDismissRequest = { showPanicConfirmation = false },
@@ -656,6 +669,8 @@ fun ChatInputSection(
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
+    /** KomBLE: opens the attach menu (CTA messages). */
+    onShowAttachMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -742,6 +757,7 @@ fun ChatInputSection(
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
             activePublicTalker = activePublicTalker,
+            onShowAttachMenu = onShowAttachMenu,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -901,7 +917,8 @@ private fun ChatDialogs(
     AboutSheet(
         isPresented = showAppInfo,
         onDismiss = onAppInfoDismiss,
-        onShowDebug = { showDebugSheet = true }
+        onShowDebug = { showDebugSheet = true },
+        viewModel = viewModel
     )
     if (showDebugSheet) {
         com.bitchat.android.ui.debug.DebugSettingsSheet(
@@ -976,5 +993,78 @@ private fun ChatDialogs(
                 viewModel.endPrivateChat()
             }
         )
+    }
+}
+
+/** KomBLE: the attach menu, where a CTA message (a link with a button) is written. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AttachMenuSheet(
+    onDismiss: () -> Unit,
+    onCreateCTA: (String, String, String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colorScheme = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            var ctaUrl by remember { mutableStateOf("") }
+            var ctaLabel by remember { mutableStateOf("") }
+            var ctaBody by remember { mutableStateOf("") }
+            Text(
+                text = "CTA message",
+                style = MaterialTheme.typography.titleSmall,
+                color = colorScheme.onSurface
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = ctaUrl,
+                onValueChange = { ctaUrl = it },
+                singleLine = true,
+                placeholder = { Text("Enter URL") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = ctaLabel,
+                onValueChange = { ctaLabel = it },
+                singleLine = true,
+                placeholder = { Text("Button label e.g. Contact Us") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = ctaBody,
+                onValueChange = { ctaBody = it },
+                singleLine = false,
+                placeholder = { Text("Message body") },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 4
+            )
+            Button(
+                onClick = {
+                    if (ctaUrl.isNotBlank()) {
+                        onCreateCTA(ctaUrl, ctaLabel.ifBlank { "Open Link" }, ctaBody)
+                        onDismiss()
+                    }
+                },
+                enabled = ctaUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Send CTA")
+            }
+
+            // Cancel
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = stringResource(com.bitchat.android.R.string.cancel_lower))
+            }
+        }
     }
 }

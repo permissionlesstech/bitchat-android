@@ -320,6 +320,8 @@ fun MessageInput(
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
+    /** KomBLE: opens the attach menu (CTA messages); null hides its button. */
+    onShowAttachMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
@@ -597,15 +599,27 @@ fun MessageInput(
                                         tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
                                     )
                             ) {
-                                ImagePickerButton(
-                                    onImageReady = { outPath ->
-                                        onSendImageNote(
-                                            latestSelectedPeer.value,
-                                            latestChannel.value,
-                                            outPath
-                                        )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // KomBLE: the attach menu (CTA messages)
+                                    if (onShowAttachMenu != null) {
+                                        IconButton(onClick = onShowAttachMenu) {
+                                            Icon(
+                                                imageVector = Icons.Filled.MoreHoriz,
+                                                contentDescription = stringResource(R.string.cd_pick_media),
+                                                tint = colorScheme.onSurface.copy(alpha = 0.6f)
+                                            )
+                                        }
                                     }
-                                )
+                                    ImagePickerButton(
+                                        onImageReady = { outPath ->
+                                            onSendImageNote(
+                                                latestSelectedPeer.value,
+                                                latestChannel.value,
+                                                outPath
+                                            )
+                                        }
+                                    )
+                                }
                             }
 
                             // The slide-to-cancel target sits well clear of the record

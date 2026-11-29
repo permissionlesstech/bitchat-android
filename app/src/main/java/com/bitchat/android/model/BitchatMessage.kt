@@ -12,7 +12,8 @@ enum class BitchatMessageType : Parcelable {
     Message,
     Audio,
     Image,
-    File
+    File,
+    CTA
 }
 
 /**
@@ -77,7 +78,11 @@ data class BitchatMessage(
      * surfaces color the sender by the same stable key while [senderPeerID] remains available for
      * mesh IDs and private-chat routing aliases.
      */
-    val senderNostrPubkey: String? = null
+    val senderNostrPubkey: String? = null,
+    // KomBLE: CTA-specific optional fields
+    val ctaLabel: String? = null,
+    val ctaUrl: String? = null,
+    val ctaBody: String? = null
 ) : Parcelable {
 
     /**
@@ -339,6 +344,9 @@ data class BitchatMessage(
         } else if (other.encryptedContent != null) return false
         if (isEncrypted != other.isEncrypted) return false
         if (deliveryStatus != other.deliveryStatus) return false
+        if (ctaLabel != other.ctaLabel) return false
+        if (ctaUrl != other.ctaUrl) return false
+        if (ctaBody != other.ctaBody) return false
 
         return true
     }
@@ -359,6 +367,9 @@ data class BitchatMessage(
         result = 31 * result + (encryptedContent?.contentHashCode() ?: 0)
         result = 31 * result + isEncrypted.hashCode()
         result = 31 * result + (deliveryStatus?.hashCode() ?: 0)
+        result = 31 * result + (ctaLabel?.hashCode() ?: 0)
+        result = 31 * result + (ctaUrl?.hashCode() ?: 0)
+        result = 31 * result + (ctaBody?.hashCode() ?: 0)
         return result
     }
 }

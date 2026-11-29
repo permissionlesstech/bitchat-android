@@ -68,6 +68,7 @@ class ChatViewModel(
     private var unifiedMeshService: MeshService = initialUnifiedMeshService
     private val mesh: MeshService
         get() = unifiedMeshService
+    private val appContext = application.applicationContext
     private val debugManager by lazy { try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
 
     companion object {
@@ -1122,8 +1123,127 @@ class ChatViewModel(
 
     // MARK: - Utility Functions
     
+    // KomBLE: CTA (button) messages
+    fun sendCtaMessage(toPeerIDOrNull: String?, channelOrNull: String?, url: String, label: String, body: String) {
+        try {
+            val normalizedUrl = url.trim()
+            var selectedPeer = toPeerIDOrNull
+            val currentChannelValue = channelOrNull ?: state.getCurrentChannelValue()
+
+            if (!normalizedUrl.isNotEmpty()) return
+
+            if (selectedPeer != null) {
+                selectedPeer = com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
+                    selectedPeerID = selectedPeer,
+                    connectedPeers = state.getConnectedPeersValue(),
+                    meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
+                    nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                    findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
+                ).also { canonical ->
+                    if (canonical != state.getSelectedPrivateChatPeerValue()) {
+                        privateChatManager.startPrivateChat(canonical, mesh)
+                    }
+                }
+                val recipientNickname = mesh.getPeerNicknames()[selectedPeer]
+                val message = BitchatMessage(
+                    sender = state.getNicknameValue() ?: mesh.myPeerID,
+                    content = body,
+                    type = com.bitchat.android.model.BitchatMessageType.CTA,
+                    timestamp = Date(),
+                    isRelay = false,
+                    isPrivate = true,
+                    recipientNickname = recipientNickname,
+                    senderPeerID = mesh.myPeerID,
+                    deliveryStatus = com.bitchat.android.model.DeliveryStatus.Sending,
+                    ctaLabel = label,
+                    ctaUrl = normalizedUrl,
+                    ctaBody = body
+                )
+                messageManager.addPrivateMessage(selectedPeer!!, message)
+                val router = com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh)
+                router.sendPrivate(normalizedUrl, selectedPeer!!, recipientNickname ?: "", message.id)
+            } else {
+                val selectedLocationChannel = state.selectedLocationChannel.value
+                if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
+                    geohashViewModel.sendGeohashMessage(
+                        body,
+                        selectedLocationChannel.channel,
+                        mesh.myPeerID,
+                        state.getNicknameValue(),
+                        type = com.bitchat.android.model.BitchatMessageType.CTA
+                    )
+                } else {
+                    val message = BitchatMessage(
+                        sender = state.getNicknameValue() ?: mesh.myPeerID,
+                        content = body,
+                        type = com.bitchat.android.model.BitchatMessageType.CTA,
+                        timestamp = Date(),
+                        isRelay = false,
+                        senderPeerID = mesh.myPeerID,
+                        channel = currentChannelValue,
+                        ctaLabel = label,
+                        ctaUrl = normalizedUrl,
+                        ctaBody = body
+                    )
+                    if (currentChannelValue != null) {
+                        channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
+                        mesh.sendMessage(normalizedUrl, emptyList(), currentChannelValue)
+                    } else {
+                        messageManager.addMessage(message)
+                        mesh.sendMessage(normalizedUrl, emptyList(), null)
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
     fun getPeerIDForNickname(nickname: String): String? {
         return mesh.getPeerNicknames().entries.find { it.value == nickname }?.key
+    }
+
+    // KomBLE: used after merchant login to message the merchant's phone
+    /**
+     * Send a private DM to a user by nickname, adding local echo and routing via MessageRouter.
+     */
+    fun sendPrivateDMToNickname(nickname: String, content: String) {
+        try {
+            val peerID = getPeerIDForNickname(nickname)
+            if (peerID == null) {
+                // System message feedback when target not found
+                messageManager.addMessage(
+                    BitchatMessage(
+                        sender = "system",
+                        content = "user '$nickname' not found",
+                        timestamp = java.util.Date(),
+                        isRelay = false
+                    )
+                )
+                return
+            }
+
+            // Ensure canonical ID if needed (Nostr/temp alias resolution)
+            val canonical = com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
+                selectedPeerID = peerID,
+                connectedPeers = state.getConnectedPeersValue(),
+                meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
+                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
+            ) ?: peerID
+
+            val recipientNickname = mesh.getPeerNicknames()[canonical]
+            privateChatManager.sendPrivateMessage(
+                content,
+                canonical,
+                recipientNickname,
+                state.getNicknameValue(),
+                mesh.myPeerID
+            ) { messageContent, toPeerID, recipientNicknameParam, messageId ->
+                val router = com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh)
+                router.sendPrivate(messageContent, toPeerID, recipientNicknameParam, messageId)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "sendPrivateDMToNickname failed: ${e.message}")
+        }
     }
     
     fun toggleFavorite(peerID: String) {
@@ -1470,6 +1590,12 @@ class ChatViewModel(
     
     override fun didUpdatePeerList(peers: List<String>) {
         meshDelegateHandler.didUpdatePeerList(peers)
+        // KomBLE: flush merchant orders outbox to @phone when peers update
+        try {
+            com.bitchat.android.merchant.OrdersOutboxSender.flush(appContext, mesh)
+        } catch (_: Exception) {
+            // Ignore flush errors
+        }
     }
 
     override fun didReceiveChannelLeave(channel: String, fromPeer: String) {

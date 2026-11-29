@@ -132,7 +132,7 @@ class GeohashViewModel(
         return identityCleared
     }
 
-    fun sendGeohashMessage(content: String, channel: com.bitchat.android.geohash.GeohashChannel, myPeerID: String, nickname: String?) {
+    fun sendGeohashMessage(content: String, channel: com.bitchat.android.geohash.GeohashChannel, myPeerID: String, nickname: String?, type: com.bitchat.android.model.BitchatMessageType = com.bitchat.android.model.BitchatMessageType.Message) {
         viewModelScope.launch {
             try {
                 val canUseChannel = locationChannelManager
@@ -152,6 +152,7 @@ class GeohashViewModel(
                     id = tempId,
                     sender = nickname ?: myPeerID,
                     content = content,
+                    type = type,
                     timestamp = Date(),
                     isRelay = false,
                     senderPeerID = "geohash:${channel.geohash}",

@@ -55,7 +55,7 @@
   <string name="verify_success_body">你已验证 %1$s</string>
   <string name="verify_success_system_message">已验证 %1$s</string>
 
-  <string name="app_name">bitchat</string>
+  <string name="app_name">KomBLE</string>
   <string name="permission_bluetooth_rationale">需要蓝牙权限才能在无网络的情况下进行点对点消息传输。</string>
   <string name="permission_location_rationale">需要位置权限才能通过蓝牙发现附近的设备。</string>
   <string name="permission_notification_rationale">需要通知权限才能提醒你收到新消息。</string>

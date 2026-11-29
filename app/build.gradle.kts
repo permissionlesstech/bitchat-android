@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -33,11 +34,12 @@ android {
     if (releaseUiTests) testBuildType = "release"
 
     defaultConfig {
-        applicationId = "com.bitchat.droid"
+        applicationId = "com.komble.mesh"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 42
-        versionName = "2.2.0"
+        // KomBLE's own versions (above both KomBLE 1.5.3 / 28 and bitchat 2.2.0 / 42, so Play accepts it as an update).
+        versionCode = 43
+        versionName = "1.6.0"
         buildConfigField(
             "String",
             "GITHUB_RELEASE_CERT_SHA256",
@@ -53,6 +55,31 @@ android {
         }
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    val keystoreProps = Properties()
+    val ksFile = rootProject.file("keystore.properties")
+    if (ksFile.exists()) {
+        ksFile.inputStream().use { keystoreProps.load(it) }
+    }
+    val ksPath = (keystoreProps["storeFile"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PATH")
+    val ksPass = (keystoreProps["storePassword"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val keyAliasVal = (keystoreProps["keyAlias"] as String?) ?: System.getenv("ANDROID_KEY_ALIAS")
+    val keyPass = (keystoreProps["keyPassword"] as String?) ?: System.getenv("ANDROID_KEY_PASSWORD")
+    if (listOf(ksPath, ksPass, keyAliasVal, keyPass).all { it != null }) {
+        signingConfigs {
+            create("upload") {
+                storeFile = file(ksPath!!)
+                storePassword = ksPass!!
+                keyAlias = keyAliasVal!!
+                keyPassword = keyPass!!
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig = signingConfigs.getByName("upload")
+            }
         }
     }
 
@@ -192,6 +219,9 @@ dependencies {
 
     // WorkManager for background APK downloads
     implementation(libs.androidx.work.runtime.ktx)
+
+    // ESC/POS Thermal Printer library (Bluetooth/TCP/USB) via JitPack
+    implementation("com.github.DantSu:ESCPOS-ThermalPrinter-Android:3.3.0")
 
     // HTTP Server for hotspot APK sharing
     implementation(libs.nanohttpd)

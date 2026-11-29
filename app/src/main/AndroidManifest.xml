@@ -105,6 +105,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- KomBLE: read-only ContentProvider exposing orders and order_items -->
+        <provider
+            android:name=".provider.OrdersProvider"
+            android:authorities="com.komble.mesh.orders"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+        <activity
+            android:name=".ui.InAppWebViewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.GeohashPickerActivity"
             android:exported="false"
@@ -167,5 +178,50 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- KomBLE: merchant printing -->
+        <activity
+            android:name=".merchant.MerchantPrintFailuresActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".merchant.MerchantPrintSuccessActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".merchant.MerchantAutoPrintIssuesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".komprint.KomPrintActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="komprint" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="komprint" android:host="print" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".komprint.KomPrintProgressActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BitchatAndroid"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" />
+        <service
+            android:name=".merchant.MerchantOrdersForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

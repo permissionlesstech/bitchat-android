@@ -80,5 +80,8 @@ class BitchatApplication : Application() {
         try { com.bitchat.android.service.MeshForegroundService.start(this) } catch (_: Exception) { }
 
         // TorManager already initialized above
+
+        // KomBLE: react to merchant login/logout (order polling and auto print)
+        try { com.bitchat.android.merchant.MerchantOrdersWorkScheduler.init(this) } catch (_: Exception) { }
     }
 }
