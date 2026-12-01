@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.Context
 import android.content.res.AssetManager
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.net.OkHttpProvider
 import java.io.File
@@ -77,12 +81,7 @@ class RelayDirectoryRefreshRobolectricTest {
         prefs.edit().clear().commit()
     }
 
-    private fun withResponse(code: Int, body: String, block: () -> Unit) {
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            requests++
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                .code(code).message("synthetic").body(body.toResponseBody()).build()
-        }.build()
+    private fun withClient(client: OkHttpClient, block: () -> Unit) {
         val field = OkHttpProvider::class.java.getDeclaredField("httpClientRef").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val reference = field.get(OkHttpProvider) as AtomicReference<OkHttpProvider.RoutedClient?>
@@ -96,25 +95,36 @@ class RelayDirectoryRefreshRobolectricTest {
         }
     }
 
+    private fun withResponse(code: Int, body: String, block: () -> Unit) {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            requests++
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(code).message("synthetic").body(body.toResponseBody()).build()
+        }.build()
+        withClient(client, block)
+    }
+
     private fun fetch(code: Int, body: String) = withResponse(code, body) {
         RelayDirectory::class.java.getDeclaredMethod("fetchAndMaybeSwap", Application::class.java, Function0::class.java)
             .apply { isAccessible = true }.invoke(RelayDirectory, application, { now })
     }
 
     @Test
-    fun `stale initialization uses one refresh worker and one request per interval`() {
+    fun `stale initialization uses one worker and upstream failure backoff`() {
         withResponse(503, "unavailable") {
             RelayDirectory.initialize(application, refreshScope) { now }
             RelayDirectory.initialize(application, refreshScope) { now }
             assertEquals(1, refreshScope.coroutineContext.job.children.count())
             scheduler.runCurrent()
             assertEquals(1, requests)
-            scheduler.advanceTimeBy(59_999)
-            scheduler.runCurrent()
-            assertEquals(1, requests)
-            scheduler.advanceTimeBy(1)
-            scheduler.runCurrent()
-            assertEquals(2, requests)
+            for ((index, minutes) in listOf(5L, 15L, 45L, 120L, 360L, 360L).withIndex()) {
+                scheduler.advanceTimeBy(minutes * 60_000 - 1)
+                scheduler.runCurrent()
+                assertEquals(index + 1, requests)
+                scheduler.advanceTimeBy(1)
+                scheduler.runCurrent()
+                assertEquals(index + 2, requests)
+            }
         }
     }
 
@@ -129,16 +139,33 @@ class RelayDirectoryRefreshRobolectricTest {
             assertEquals(clock, prefs.getLong("last_update_ms", 0L))
 
             clock = now + day - 1
-            scheduler.advanceTimeBy(60_000)
+            scheduler.advanceTimeBy(day - 1)
             scheduler.runCurrent()
             assertEquals("no refresh before the injected day boundary", 1, requests)
             assertEquals(now, prefs.getLong("last_update_ms", 0L))
 
             clock = now + day
-            scheduler.advanceTimeBy(60_000)
+            scheduler.advanceTimeBy(1)
             scheduler.runCurrent()
             assertEquals("refresh at the injected day boundary", 2, requests)
             assertEquals(clock, prefs.getLong("last_update_ms", 0L))
+        }
+    }
+
+    @Test
+    fun `validation rejection uses failure backoff without replacing state`() {
+        withResponse(200, "Relay URL,Latitude,Longitude\ninvalid.example,0,0\n") {
+            RelayDirectory.initialize(application, refreshScope) { now }
+            scheduler.runCurrent()
+            assertEquals(1, requests)
+            assertPrevious()
+            scheduler.advanceTimeBy(299_999)
+            scheduler.runCurrent()
+            assertEquals(1, requests)
+            scheduler.advanceTimeBy(1)
+            scheduler.runCurrent()
+            assertEquals(2, requests)
+            assertPrevious()
         }
     }
 
@@ -166,6 +193,63 @@ class RelayDirectoryRefreshRobolectricTest {
         fetch(503, "unavailable")
         assertPrevious()
         assertTrue(ShadowLog.getLogsForTag("RelayDirectory").any { it.msg.contains("HTTP 503") })
+    }
+
+    @Test
+    fun `HTTP redirect responses are refused without following Location`() {
+        val server = ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
+        val port = server.localPort
+        val requestCount = AtomicInteger(0)
+        val followedRedirect = AtomicBoolean(false)
+        val serverThread = Thread {
+            try {
+                repeat(2) {
+                    val socket = server.accept()
+                    socket.use { s ->
+                        s.soTimeout = 5_000
+                        val reader = s.getInputStream().bufferedReader()
+                        val requestLine = reader.readLine() ?: return@use
+                        while (!reader.readLine().isNullOrEmpty()) {
+                            // Drain HTTP request headers before writing response.
+                        }
+                        requestCount.incrementAndGet()
+                        val response = if (requestLine.startsWith("GET /redirect ")) {
+                            "HTTP/1.1 302 Found\r\n" +
+                                "Location: http://127.0.0.1:$port/target\r\n" +
+                                "Content-Length: 0\r\n" +
+                                "Connection: close\r\n\r\n"
+                        } else {
+                            followedRedirect.set(true)
+                            "HTTP/1.1 200 OK\r\n" +
+                                "Content-Length: ${update.toByteArray().size}\r\n" +
+                                "Connection: close\r\n\r\n" + update
+                        }
+                        s.getOutputStream().write(response.toByteArray())
+                        s.getOutputStream().flush()
+                    }
+                }
+            } catch (_: IOException) {
+                // Expected when server socket is closed after the single refused 302 response.
+            }
+        }.apply { isDaemon = true; start() }
+
+        val dest = File(cache, "redirect_download.csv")
+        try {
+            val client = OkHttpClient.Builder().followRedirects(true).followSslRedirects(true).build()
+            withClient(client) {
+                val ok = RelayDirectory::class.java
+                    .getDeclaredMethod("downloadToFile", String::class.java, File::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(RelayDirectory, "http://127.0.0.1:$port/redirect", dest) as Boolean
+                assertFalse("302 redirect must be rejected", ok)
+            }
+            assertEquals("must not issue a second request to the redirect target", 1, requestCount.get())
+            assertFalse("must not follow Location header", followedRedirect.get())
+            assertFalse("must not write redirected body", dest.exists() && dest.length() > 0L)
+        } finally {
+            server.close()
+            serverThread.join(2_000)
+        }
     }
 
     @Test
@@ -237,5 +321,4 @@ class RelayDirectoryRefreshRobolectricTest {
     fun `refresh accepts 50 rows retaining 26 of 51 baseline entries`() {
         checkRemoteAdmission(retained = 26, total = 50, accepted = true)
     }
-
 }

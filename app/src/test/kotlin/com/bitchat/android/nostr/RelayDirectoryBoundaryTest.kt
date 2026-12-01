@@ -10,21 +10,22 @@ class RelayDirectoryBoundaryTest {
     private fun validate(csv: String) = RelayDirectory.validatedEntries(csv.toByteArray(), 1)
 
     @Test
-    fun `escaped port digits reject otherwise retained updates`() {
+    fun `escaped port digits and host escapes reject otherwise retained updates`() {
         val rows = (0 until 50).map { "relay-$it.example,1,2" }
         val baseline = requireNotNull(validate(header + rows.joinToString("\n"))).toSet()
         for (address in listOf(
             "wss://relay-0.example:%34%34%33", "wss://relay-0.example:4%34%33",
-            "relay-0.example:%38%34%34%33", "https://relay-0.example:84%34%33/"
+            "relay-0.example:%38%34%34%33", "https://relay-0.example:84%34%33/",
+            "wss://%72elay-0.example:443", "%72elay-0.example:8443"
         )) {
             val csv = header + (listOf("$address,1,2") + rows.drop(1)).joinToString("\n")
             assertNull(address, RelayDirectory.validatedEntries(csv.toByteArray(), 50, baseline))
         }
         for ((address, key) in mapOf(
             "wss://relay-0.example:443" to "relay-0.example",
-            "wss://%72elay-0.example:443" to "relay-0.example",
+            "wss://RELAY-0.example:443/" to "relay-0.example",
             "https://relay-0.example:8443/" to "relay-0.example:8443",
-            "%72elay-0.example:8443" to "relay-0.example:8443"
+            "relay-0.example:8443" to "relay-0.example:8443"
         )) {
             assertEquals(address, key, RelayDirectory.validatedDirectoryAddress(address))
             val csv = header + (listOf("$address,1,2") + rows.drop(1)).joinToString("\n")
@@ -40,11 +41,12 @@ class RelayDirectoryBoundaryTest {
     }
 
     @Test
-    fun `literal schemes and escaped host letters retain their keys`() {
-        for (address in listOf("relay.example", "wss://relay.example", "HTTPS://relay.example/",
-            "WsS://re%6Cay.example:443", "a%2Eb.example:8443")) {
-            val expected = if (address.startsWith("a%")) "a.b.example:8443" else "relay.example"
-            assertEquals(address, expected, RelayDirectory.validatedDirectoryAddress(address))
+    fun `literal schemes retain their keys while percent-escaped hosts are rejected`() {
+        for (address in listOf("relay.example", "wss://relay.example", "HTTPS://relay.example/", "WsS://RELAY.example:443")) {
+            assertEquals(address, "relay.example", RelayDirectory.validatedDirectoryAddress(address))
+        }
+        for (address in listOf("WsS://re%6Cay.example:443", "a%2Eb.example:8443")) {
+            assertNull(address, RelayDirectory.validatedDirectoryAddress(address))
         }
     }
 
@@ -70,6 +72,17 @@ class RelayDirectoryBoundaryTest {
                 header + "$control\nrelay.example,0,0\n"
             )) assertNull("control ${control.code}", validate(csv))
             assertNull(RelayDirectory.validatedDirectoryAddress("${control}relay.example"))
+        }
+    }
+
+    @Test
+    fun `ascii control characters in coordinates are rejected and cannot bypass suffix checks`() {
+        for (number in listOf(
+            "\u00001.0", "1.0\u0000", "\u00071.0", "1.0\u001B", "1.0\u007F",
+            "1.5f\u0000", "2.0d\u0007", "0x1p0f\u001B", "0x1p0d\u0001", "\u00000x1p0f\u0000"
+        )) {
+            assertNull("lat=$number", validate(header + "relay.example,$number,0\n"))
+            assertNull("lon=$number", validate(header + "relay.example,0,$number\n"))
         }
     }
 
@@ -103,12 +116,13 @@ class RelayDirectoryBoundaryTest {
     fun `malformed spellings reject otherwise retained fifty entry updates`() {
         val rows = (0 until 50).map { "relay-$it.example,0,0" }
         val baseline = requireNotNull(validate(header + rows.joinToString("\n"))).toSet()
-        for (first in listOf("w%73s://relay-0.example,0,0", "relay-0.example\u001C,0,0", "relay-0.example,0x0p0f,0")) {
+        for (first in listOf("w%73s://relay-0.example,0,0", "relay-0.example\u001C,0,0", "relay-0.example,0x0p0f,0", "relay-0.example,1.0f\u0000,0")) {
             val csv = header + (listOf(first) + rows.drop(1)).joinToString("\n")
             assertNull(first, RelayDirectory.validatedEntries(csv.toByteArray(), 50, baseline))
         }
         assertNotNull(RelayDirectory.validatedEntries((header + rows.joinToString("\n")).toByteArray(), 50, baseline))
     }
+
     @Test
     fun `an oversized numeric port rejects the whole directory`() {
         val csv = "Relay URL,Latitude,Longitude\n" +
@@ -117,5 +131,4 @@ class RelayDirectoryBoundaryTest {
             "last.example:8443,3,4\n"
         assertNull(RelayDirectory.validatedEntries(csv.toByteArray(), minimumEntries = 1))
     }
-
 }

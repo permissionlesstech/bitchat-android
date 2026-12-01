@@ -52,13 +52,17 @@ class RelayDirectoryStartupRobolectricTest {
     private val initialized = RelayDirectory::class.java.getDeclaredField("initialized")
         .apply { isAccessible = true }
     private val bundled = "Relay URL,Latitude,Longitude\nbundled.example,0,0\n"
+    private lateinit var filesDir: File
+    private lateinit var cacheDir: File
 
     @Before
     fun setUp() {
         initialized.setBoolean(RelayDirectory, false)
+        filesDir = temporary.newFolder("files")
+        cacheDir = temporary.newFolder("cache")
         prefs.edit().clear().putLong("last_update_ms", 123L).commit()
-        whenever(application.filesDir).thenReturn(temporary.root)
-        whenever(application.cacheDir).thenReturn(temporary.root)
+        whenever(application.filesDir).thenReturn(filesDir)
+        whenever(application.cacheDir).thenReturn(cacheDir)
         whenever(application.getSharedPreferences("relay_directory_prefs", Context.MODE_PRIVATE)).thenReturn(prefs)
         whenever(application.assets).thenReturn(assets)
         whenever(assets.open("nostr_relays.csv")).thenAnswer { bundled.byteInputStream() }
@@ -71,12 +75,12 @@ class RelayDirectoryStartupRobolectricTest {
         assertEquals(0, refreshScope.coroutineContext.job.children.count())
         initialized.setBoolean(RelayDirectory, false)
         whenever(assets.open("nostr_relays.csv")).thenAnswer { ByteArray(0).inputStream() }
-        RelayDirectory.loadInitialDirectory(application, File(temporary.root, "absent"), prefs)
+        RelayDirectory.loadInitialDirectory(application, File(filesDir, "absent"), prefs)
         prefs.edit().clear().commit()
     }
 
     private fun cache(undeletable: Boolean = false, valid: Boolean = true): File {
-        val diskFile = File(temporary.root, "nostr_relays_latest.csv")
+        val diskFile = File(filesDir, "nostr_relays_latest.csv")
         diskFile.writeText(if (valid) "Relay URL,Latitude,Longitude\ncached.example,0,0\n" else "invalid")
         return if (undeletable) object : File(diskFile.path) {
             override fun delete() = false
@@ -86,29 +90,35 @@ class RelayDirectoryStartupRobolectricTest {
     private fun selected() = RelayDirectory.closestRelaysForGeohash("s0000", 5)
 
     @Test
-    fun `escaped port refreshes preserve the loaded directory cache and timestamp`() {
+    fun `escaped port and host refreshes preserve the loaded directory cache and timestamp`() {
         val header = "Relay URL,Latitude,Longitude\n"
         val rows = (0 until 50).map { "relay-$it.example,1,2" }
         val baseline = header + rows.joinToString("\n") + "\n"
-        val file = File(temporary.root, "nostr_relays_latest.csv")
+        val file = File(filesDir, "nostr_relays_latest.csv")
         file.writeText(baseline)
         prefs.edit().putString("source_url", RelayDirectory.ASSET_FILE_URL)
             .putLong("last_update_ms", 123L).commit()
         RelayDirectory.loadInitialDirectory(application, file, prefs)
         val previousSelection = RelayDirectory.closestRelaysForGeohash("s0000", 50)
         val previousPrefs = prefs.all.toMap()
-        for (port in listOf("%34%34%33", "4%34%33")) {
-            val update = header + (listOf("wss://updated.example:$port,1,2") + rows.drop(1)).joinToString("\n")
+        for (badAddress in listOf(
+            "wss://updated.example:%34%34%33",
+            "wss://updated.example:4%34%33",
+            "wss://%72elay-0.example:443"
+        )) {
+            val update = header + (listOf("$badAddress,1,2") + rows.drop(1)).joinToString("\n")
             fetchWithResponse(200, update)
-            assertEquals(port, previousSelection, RelayDirectory.closestRelaysForGeohash("s0000", 50))
-            assertEquals(port, baseline, file.readText())
-            assertEquals(port, previousPrefs, prefs.all)
+            assertEquals(badAddress, previousSelection, RelayDirectory.closestRelaysForGeohash("s0000", 50))
+            assertEquals(badAddress, baseline, file.readText())
+            assertEquals(badAddress, previousPrefs, prefs.all)
+            assertTrue(badAddress, cacheDir.list()!!.isEmpty())
         }
-        val control = header + (listOf("wss://%72elay-0.example:443,1,2") + rows.drop(1)).joinToString("\n")
+        val control = header + (listOf("wss://RELAY-0.example:443/,1,2") + rows.drop(1)).joinToString("\n")
         fetchWithResponse(200, control)
         assertEquals(control, file.readText())
         assertEquals(nowMillis, prefs.getLong("last_update_ms", 0L))
         assertEquals(previousSelection, RelayDirectory.closestRelaysForGeohash("s0000", 50))
+        assertTrue(cacheDir.list()!!.isEmpty())
     }
 
     @Test
@@ -153,6 +163,7 @@ class RelayDirectoryStartupRobolectricTest {
         assertEquals(listOf("wss://cached.example"), selected())
         assertEquals(123L, prefs.getLong("last_update_ms", 0L))
         assertEquals(previousContents, file.readText())
+        assertTrue(cacheDir.list()!!.isEmpty())
     }
 
     @Test
@@ -164,10 +175,22 @@ class RelayDirectoryStartupRobolectricTest {
     }
 
     @Test
-    fun `a missing cache loads bundled entries`() {
-        RelayDirectory.loadInitialDirectory(application, File(temporary.root, "absent"), prefs)
+    fun `an oversized current source cache is rejected before reading and falls back to bundled entries`() {
+        val diskFile = cache(valid = true)
+        val oversized = object : File(diskFile.path) {
+            override fun length(): Long = RelayDirectory.MAX_DIRECTORY_BYTES.toLong() + 1L
+        }
+        prefs.edit().putString("source_url", RelayDirectory.ASSET_FILE_URL).commit()
+        RelayDirectory.loadInitialDirectory(application, oversized, prefs)
         assertEquals(listOf("wss://bundled.example"), selected())
     }
+
+    @Test
+    fun `a missing cache loads bundled entries`() {
+        RelayDirectory.loadInitialDirectory(application, File(filesDir, "absent"), prefs)
+        assertEquals(listOf("wss://bundled.example"), selected())
+    }
+
     @Test
     fun `initialize loads a current source cache before returning`() {
         cache()
@@ -183,11 +206,11 @@ class RelayDirectoryStartupRobolectricTest {
             scheduler.runCurrent()
             assertEquals(0, requests)
             nowMillis += 86_399_999L
-            scheduler.advanceTimeBy(60_000)
+            scheduler.advanceTimeBy(86_399_999)
             scheduler.runCurrent()
             assertEquals(0, requests)
             nowMillis++
-            scheduler.advanceTimeBy(60_000)
+            scheduler.advanceTimeBy(1)
             scheduler.runCurrent()
             assertEquals(1, requests)
         }
@@ -235,6 +258,7 @@ class RelayDirectoryStartupRobolectricTest {
         assertFalse(prefs.contains("last_update_ms"))
         assertFalse(prefs.contains("source_url"))
         assertTrue(file.exists())
+        assertTrue(cacheDir.list()!!.isEmpty())
     }
 
     @Test
@@ -246,9 +270,9 @@ class RelayDirectoryStartupRobolectricTest {
         assertTrue(RelayDirectory.closestRelaysForGeohash("s0000", 50).contains("wss://updated-1.example"))
         assertEquals(RelayDirectory.ASSET_FILE_URL, prefs.getString("source_url", null))
         assertEquals(nowMillis, prefs.getLong("last_update_ms", 0L))
-        assertEquals(update, File(temporary.root, "nostr_relays_latest.csv").readText())
+        assertEquals(update, File(filesDir, "nostr_relays_latest.csv").readText())
+        assertTrue(cacheDir.list()!!.isEmpty())
     }
-
 
     private fun oversizedRefresh(declaredLength: Boolean) {
         val file = cache()
@@ -285,6 +309,8 @@ class RelayDirectoryStartupRobolectricTest {
         assertEquals(previousContents, file.readText())
         assertEquals(previousPrefs, prefs.all)
         assertEquals(previousSelection, selected())
+        assertTrue("aborted temporary download must be removed", cacheDir.list()!!.isEmpty())
+        assertEquals(listOf("nostr_relays_latest.csv"), filesDir.list()!!.toList())
     }
 
     @Test
@@ -296,7 +322,6 @@ class RelayDirectoryStartupRobolectricTest {
     fun `unknown length downloads stop after crossing the streaming byte cap`() {
         oversizedRefresh(declaredLength = false)
     }
-
 
     @Test
     fun `stale initialization starts one refresh worker`() {
@@ -311,7 +336,7 @@ class RelayDirectoryStartupRobolectricTest {
             assertEquals(0, requests)
             scheduler.runCurrent()
             assertEquals(1, requests)
-            scheduler.advanceTimeBy(59_999)
+            scheduler.advanceTimeBy(299_999)
             scheduler.runCurrent()
             assertEquals(1, requests)
             scheduler.advanceTimeBy(1)

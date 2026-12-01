@@ -40,22 +40,24 @@ class RelayDirectoryValidationTest {
 
     @Test
     fun `one leading byte order mark is accepted and two are rejected`() {
-        // The local Foundation comparison accepts one BOM and rejects two.
-        assertNotNull(validate("﻿" + header + "relay-a.example,1.0,2.0\n"))
-        assertNull(validate("﻿﻿" + header + "relay-a.example,1.0,2.0\n"))
+        // Foundation String(data:encoding:.utf8) strips one UTF-8 BOM and keeps a second.
+        assertNotNull(validate("\uFEFF" + header + "relay-a.example,1.0,2.0\n"))
+        assertNull(validate("\uFEFF\uFEFF" + header + "relay-a.example,1.0,2.0\n"))
     }
 
     @Test
-    fun `host percent-escape examples normalize or reject as expected`() {
-        assertEquals("relay.example", RelayDirectory.validatedDirectoryAddress("re%6Cay.example"))
-        assertEquals("a.b.example", RelayDirectory.validatedDirectoryAddress("a%2Eb.example"))
-        assertNull("invalid escape", RelayDirectory.validatedDirectoryAddress("wss://h%GGx.example"))
-        assertNull("truncated escape", RelayDirectory.validatedDirectoryAddress("wss://hx.example%2"))
-        assertNull("escape decoding to a query", RelayDirectory.validatedDirectoryAddress("wss://h%3Fx.example"))
-        assertNull("escape decoding to non-ascii", RelayDirectory.validatedDirectoryAddress("re%C3%A9seau.example"))
-        // iOS decodes after structural parsing, so a decoded colon stays in the
-        // host and fails the label screen; decoded first it would become a port.
-        assertNull("escape decoding to a colon", RelayDirectory.validatedDirectoryAddress("relay-a.example%3A8443"))
+    fun `percent-escaped hosts are rejected matching iOS strict ASCII host validation`() {
+        for (raw in listOf(
+            "re%6Cay.example",
+            "a%2Eb.example",
+            "wss://h%GGx.example",
+            "wss://hx.example%2",
+            "wss://h%3Fx.example",
+            "re%C3%A9seau.example",
+            "relay-a.example%3A8443"
+        )) {
+            assertNull(raw, RelayDirectory.validatedDirectoryAddress(raw))
+        }
     }
 
     @Test
@@ -77,28 +79,24 @@ class RelayDirectoryValidationTest {
     }
 
     @Test
-    fun `punycode host examples are rejected`() {
-        // Rejecting the label form is stricter than Foundation for some inputs.
-        assertNull(RelayDirectory.validatedDirectoryAddress("xn--bcher-kva.example"))
-        assertNull(RelayDirectory.validatedDirectoryAddress("xn--x.example"))
+    fun `ascii punycode host labels are accepted matching iOS`() {
+        assertEquals("xn--bcher-kva.example", RelayDirectory.validatedDirectoryAddress("xn--bcher-kva.example"))
+        assertEquals("xn--x.example", RelayDirectory.validatedDirectoryAddress("xn--x.example"))
     }
 
     @Test
-    fun `fallback accepts numeric-leading host label examples`() {
-        // These plain authorities exercise the fallback host and port screens.
+    fun `numeric-leading host labels are accepted while empty ports are rejected`() {
         assertEquals("b.08relay", RelayDirectory.validatedDirectoryAddress("https://b.08relay"))
-        assertEquals("relay.example.1", RelayDirectory.validatedDirectoryAddress("relay.example.1:"))
+        assertEquals("relay.example.1", RelayDirectory.validatedDirectoryAddress("relay.example.1"))
         assertEquals("d.7ex:8443", RelayDirectory.validatedDirectoryAddress("wss://d.7ex:8443"))
+        assertNull(RelayDirectory.validatedDirectoryAddress("relay.example.1:"))
     }
 
     @Test
-    fun `strict decoder and directory validator reject malformed utf8 example`() {
-        val decode = RelayDirectory::class.java.getDeclaredMethod("decodeUtf8Strict", ByteArray::class.java)
-            .apply { isAccessible = true }
+    fun `directory validator rejects malformed utf8 bytes`() {
         val valid = header + "relay-a.example,1,2\n"
-        assertEquals(valid, decode.invoke(RelayDirectory, valid.toByteArray()))
+        assertNotNull(RelayDirectory.validatedEntries(valid.toByteArray(), minimumEntries = 1))
         val malformed = valid.toByteArray() + byteArrayOf(0xFF.toByte())
-        assertNull(decode.invoke(RelayDirectory, malformed))
         assertNull(RelayDirectory.validatedEntries(malformed, minimumEntries = 1))
     }
 
@@ -112,12 +110,13 @@ class RelayDirectoryValidationTest {
     }
 
     @Test
-    fun `more rows than the row cap rejects the file`() {
-        val rows = buildString {
+    fun `row cap accepts the exact limit and rejects one row over`() {
+        val atLimit = buildString {
             append(header)
-            repeat(RelayDirectory.MAX_DIRECTORY_ROWS + 1) { append("relay-a.example,1.0,2.0\n") }
+            repeat(RelayDirectory.MAX_DIRECTORY_ROWS) { append("relay-a.example,1.0,2.0\n") }
         }
-        assertNull(validate(rows))
+        assertNotNull(validate(atLimit))
+        assertNull(validate(atLimit + "relay-a.example,1.0,2.0\n"))
     }
 
     // MARK: row-level rules, each rejecting the whole file
@@ -166,8 +165,10 @@ class RelayDirectoryValidationTest {
             "node.local" to ".local",
             "svc.internal" to ".internal",
             "a.localhost" to ".localhost",
+            "router.home.arpa" to ".home.arpa",
             "singlelabel" to "single label",
             "192.0.2.7" to "all-numeric labels",
+            "0x7f000001" to "legacy hex ipv4",
             "réseau.example" to "non-ascii",
             "-bad.example" to "label starting with hyphen",
             "bad-.example" to "label ending with hyphen",
@@ -189,6 +190,22 @@ class RelayDirectoryValidationTest {
         val csv = header + "relay-a.example,1.0,2.0\n"
         assertNull(validate(csv, minimumEntries = RelayDirectory.MIN_REMOTE_ENTRIES))
         assertNotNull(validate(csv, minimumEntries = 1))
+    }
+
+    @Test
+    fun `minimum entry floor applies after canonical endpoint deduplication`() {
+        val csv = buildString {
+            append(header)
+            repeat(RelayDirectory.MIN_REMOTE_ENTRIES - 1) { i ->
+                append("relay-$i.example,1.0,2.0\n")
+            }
+            // 50th data row duplicates relay-0 via uppercase host + explicit :443.
+            append("RELAY-0.example:443,1.0,2.0\n")
+        }
+        assertNull(validate(csv, minimumEntries = RelayDirectory.MIN_REMOTE_ENTRIES))
+        val accepted = validate(csv, minimumEntries = RelayDirectory.MIN_REMOTE_ENTRIES - 1)
+        assertNotNull(accepted)
+        assertEquals(RelayDirectory.MIN_REMOTE_ENTRIES - 1, accepted!!.size)
     }
 
     @Test
@@ -220,9 +237,10 @@ class RelayDirectoryValidationTest {
     }
 
     @Test
-    fun `retention compares coordinates as well as endpoints`() {
+    fun `retention compares coordinates as well as endpoints and treats signed zero equally`() {
         val baseline = setOf(RelayDirectory.RelayInfo("wss://base.example", 0.0, 0.0))
         assertNotNull(validate(header + "base.example,0,0\n", baseline = baseline))
+        assertNotNull(validate(header + "base.example,-0.0,0\n", baseline = baseline))
         assertNull(validate(header + "base.example,1,0\n", baseline = baseline))
         assertNull(validate(header + "base.example,0,1\n", baseline = baseline))
     }
@@ -245,13 +263,21 @@ class RelayDirectoryValidationTest {
     }
 
     @Test
-    fun `a synthetic directory fixture yields the expected distinct endpoint count`() {
-        // Synthetic duplicates exercise the distinct endpoint count independently of the asset.
-        val snapshot = listOf(
-            File("src/test/resources/nostr_relays_snapshot.csv"),
-            File("app/src/test/resources/nostr_relays_snapshot.csv")
-        ).firstOrNull { it.isFile } ?: error("relay snapshot fixture not found")
-        val entries = RelayDirectory.validatedEntries(snapshot.readBytes(), minimumEntries = 1)
+    fun `a synthetic directory with default-port duplicates yields the expected distinct endpoint count`() {
+        val csv = buildString {
+            append(header)
+            for (i in 0 until 326) {
+                val lat = -60 + (i % 121)
+                val lon = -120 + (i % 241)
+                append("relay-%03d.example,%d,%d\n".format(i, lat, lon))
+            }
+            for (i in 0 until 115) {
+                val lat = -60 + (i % 121)
+                val lon = -120 + (i % 241)
+                append("RELAY-%03d.example:443,%d,%d\n".format(i, lat, lon))
+            }
+        }
+        val entries = validate(csv, minimumEntries = 1)
         assertNotNull(entries)
         assertEquals(326, entries!!.size)
     }

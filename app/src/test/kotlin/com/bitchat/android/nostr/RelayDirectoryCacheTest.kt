@@ -32,6 +32,14 @@ class RelayDirectoryCacheTest {
     }
 
     @Test
+    fun `successful staging installs cache when destination does not yet exist`() {
+        val destination = File(temporary.root, "new-directory.csv")
+        "initial".byteInputStream().use { RelayDirectoryCache.replace(it, destination) }
+        assertEquals("initial", destination.readText())
+        assertEquals(listOf("new-directory.csv"), temporary.root.list()!!.sorted())
+    }
+
+    @Test
     fun `failed rename keeps the destination directory and removes staging files`() {
         val destination = temporary.newFolder("directory.csv")
         File(destination, "keep").writeText("previous")

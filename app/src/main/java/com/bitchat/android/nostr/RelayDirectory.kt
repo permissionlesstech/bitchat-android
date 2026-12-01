@@ -65,11 +65,7 @@ object RelayDirectory {
     fun initialize(application: Application) =
         initialize(application, ioScope, System::currentTimeMillis)
 
-    internal fun initialize(
-        application: Application,
-        refreshScope: CoroutineScope,
-        nowMillis: () -> Long
-    ) {
+    internal fun initialize(application: Application, refreshScope: CoroutineScope, nowMillis: () -> Long) {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
@@ -78,7 +74,8 @@ object RelayDirectory {
 
                 initialized = true
 
-                // One worker checks immediately, then waits a minute after each iteration.
+                // One worker refreshes when stale, then sleeps until the next 24h interval
+                // or retries with exponential failure backoff.
                 startPeriodicRefresh(application, refreshScope, nowMillis)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize RelayDirectory: ${e.message}")
@@ -119,19 +116,22 @@ object RelayDirectory {
 
     // City-level coordinates create distance ties. Break them by endpoint key,
     // following GeoRelayDirectory.closestRelays for the accepted directory rows.
-    internal fun closestRelays(entries: List<RelayInfo>, lat: Double, lon: Double, nRelays: Int): List<String> =
-        entries
+    internal fun closestRelays(entries: List<RelayInfo>, lat: Double, lon: Double, nRelays: Int): List<String> {
+        if (entries.isEmpty() || nRelays <= 0) return emptyList()
+        return entries
             .map { it to haversineMeters(lat, lon, it.latitude, it.longitude) }
             .sortedWith(compareBy({ it.second }, { it.first.url }))
-            .take(nRelays.coerceAtLeast(0))
+            .take(nRelays)
             .map { it.first.url }
+    }
 
     private fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val R = 6371000.0 // meters
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2).pow(2.0) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2.0)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        val a = (sin(dLat / 2).pow(2.0) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2.0))
+            .coerceIn(0.0, 1.0)
+        val c = 2 * atan2(sqrt(a), sqrt(1.0 - a))
         return R * c
     }
 
@@ -142,8 +142,8 @@ object RelayDirectory {
 
     /**
      * Returns true when an existing cache has a missing or different source URL.
-     * That cache is ineligible for loading when deletion returns false. Clearing
-     * the timestamp makes the next staleness check eligible to attempt a fetch.
+     * That cache remains ineligible for loading even when deletion returns false.
+     * Clearing the timestamp makes the next staleness check eligible to attempt a fetch.
      */
     internal fun invalidateCacheIfSourceChanged(prefs: SharedPreferences, downloaded: File): Boolean {
         if (!downloaded.exists()) return false
@@ -157,63 +157,84 @@ object RelayDirectory {
     private fun getDownloadedFile(application: Application): File =
         File(application.filesDir, DOWNLOADED_FILE)
 
-    private fun isStale(application: Application, nowMillis: () -> Long): Boolean {
+    private fun remainingUntilStaleMs(application: Application, nowMillis: () -> Long): Long {
         val last = getPrefs(application).getLong(KEY_LAST_UPDATE_MS, 0L)
-        val now = nowMillis()
-        return now - last >= ONE_DAY_MS
+        val elapsed = nowMillis() - last
+        return (ONE_DAY_MS - elapsed).coerceAtLeast(0L)
     }
 
-    private fun startPeriodicRefresh(
-        application: Application,
-        refreshScope: CoroutineScope,
-        nowMillis: () -> Long
-    ) {
+    private fun startPeriodicRefresh(application: Application, refreshScope: CoroutineScope, nowMillis: () -> Long) {
         refreshScope.launch {
+            var consecutiveFailures = 0
             while (true) {
-                try {
-                    if (isStale(application, nowMillis)) {
-                        fetchAndMaybeSwap(application, nowMillis)
+                val waitBeforeCheck = remainingUntilStaleMs(application, nowMillis)
+                if (waitBeforeCheck > 0L) {
+                    delay(waitBeforeCheck)
+                }
+
+                val ok = try {
+                    // Wait for Tor route if Tor is enabled and still bootstrapping.
+                    val tor = com.bitchat.android.net.ArtiTorManager.getInstance()
+                    if (tor.currentSocksAddress() != null && !tor.isProxyEnabled()) {
+                        tor.awaitSelectedRoute(30_000L)
                     }
+                    fetchAndMaybeSwap(application, nowMillis)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Periodic refresh encountered an error: ${e.message}")
+                    false
                 }
-                delay(TimeUnit.MINUTES.toMillis(1))
+
+                if (ok) {
+                    consecutiveFailures = 0
+                } else {
+                    consecutiveFailures = (consecutiveFailures + 1).coerceAtMost(6)
+                    // Exponential backoff on failure (5m -> 15m -> 45m -> 2h -> 6h)
+                    val retryDelayMs = when (consecutiveFailures) {
+                        1 -> TimeUnit.MINUTES.toMillis(5)
+                        2 -> TimeUnit.MINUTES.toMillis(15)
+                        3 -> TimeUnit.MINUTES.toMillis(45)
+                        4 -> TimeUnit.HOURS.toMillis(2)
+                        else -> TimeUnit.HOURS.toMillis(6)
+                    }
+                    delay(retryDelayMs)
+                }
             }
         }
     }
 
-    private fun fetchAndMaybeSwap(application: Application, nowMillis: () -> Long) {
+    private fun fetchAndMaybeSwap(application: Application, nowMillis: () -> Long): Boolean {
         var temporaryDownload: File? = null
-        try {
+        return try {
             val tmpFile = File.createTempFile("relays_", ".csv", application.cacheDir)
             temporaryDownload = tmpFile
             val ok = downloadToFile(ASSET_FILE_URL, tmpFile)
             if (!ok) {
                 Log.w(TAG, "Failed to fetch latest relays; keeping current list")
-                return
+                return false
             }
 
-            if (tmpFile.length() > MAX_DIRECTORY_BYTES) {
+            if (tmpFile.length() > MAX_DIRECTORY_BYTES.toLong()) {
                 Log.w(TAG, "Downloaded relay CSV exceeds $MAX_DIRECTORY_BYTES bytes; keeping current list")
-                tmpFile.delete()
-                return
+                return false
             }
             // Validation rejection returns before updating loaded entries, the cache
             // file or the update timestamp.
+            val bytes = tmpFile.readBytes()
             val baseline = synchronized(relaysLock) { relays.toSet() }
-            val parsed = validatedEntries(tmpFile.readBytes(), MIN_REMOTE_ENTRIES, baseline)
+            val parsed = validatedEntries(bytes, MIN_REMOTE_ENTRIES, baseline)
             if (parsed == null) {
                 Log.w(TAG, "Downloaded relay CSV failed validation; keeping current list")
-                tmpFile.delete()
-                return
+                return false
             }
 
             val dest = getDownloadedFile(application)
-            tmpFile.inputStream().use { input ->
+            bytes.inputStream().use { input ->
                 RelayDirectoryCache.replace(input, dest)
             }
 
-            val hash = fileSha256Hex(dest)
+            val hash = bytes.inputStream().use(::streamSha256Hex)
             val entries = parsed.size
 
             synchronized(relaysLock) {
@@ -227,8 +248,10 @@ object RelayDirectory {
             }
 
             Log.i(TAG, "✅ Using downloaded relay list (${dest.absolutePath}), entries=$entries, sha256=$hash, updatedAtMs=${getPrefs(application).getLong(KEY_LAST_UPDATE_MS, 0L)}")
+            true
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch and swap relay list: ${e.message}")
+            false
         } finally {
             temporaryDownload?.let { file ->
                 if (file.exists() && !file.delete()) {
@@ -241,13 +264,17 @@ object RelayDirectory {
     private fun downloadToFile(url: String, dest: File): Boolean {
         return try {
             val req = Request.Builder().url(url).get().build()
-            httpClient.newCall(req).execute().use { resp ->
+            val noRedirectClient = httpClient.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+            noRedirectClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     Log.w(TAG, "HTTP ${resp.code} when fetching $url")
                     return false
                 }
                 val body = resp.body
-                if (body.contentLength() > MAX_DIRECTORY_BYTES) {
+                if (body.contentLength() > MAX_DIRECTORY_BYTES.toLong()) {
                     Log.w(TAG, "Relay CSV content length exceeds $MAX_DIRECTORY_BYTES bytes; aborting")
                     return false
                 }
@@ -257,7 +284,7 @@ object RelayDirectory {
                         var total = 0L
                         while (true) {
                             val read = input.read(buf)
-                            if (read <= 0) break
+                            if (read < 0) break
                             total += read
                             if (total > MAX_DIRECTORY_BYTES.toLong()) {
                                 Log.w(TAG, "Relay CSV download exceeded $MAX_DIRECTORY_BYTES bytes; aborting")
@@ -277,6 +304,10 @@ object RelayDirectory {
 
     private fun loadFromFile(file: File, sourceLabel: String): Boolean {
         return try {
+            if (file.length() > MAX_DIRECTORY_BYTES.toLong()) {
+                Log.w(TAG, "${sourceLabel} relay CSV exceeds $MAX_DIRECTORY_BYTES bytes; ignoring it")
+                return false
+            }
             val list = validatedEntries(file.readBytes(), minimumEntries = 1)
             if (list == null) {
                 Log.w(TAG, "${sourceLabel} relay CSV failed validation; ignoring it")
@@ -380,151 +411,186 @@ object RelayDirectory {
 
         if (baselineEntries != null) {
             val required = ceil(baselineEntries.size * MIN_RETAINED_FRACTION).toInt()
-            val overlap = parsed.count { p -> baselineEntries.any { b -> sameEntry(p, b) } }
+            val baselineByUrl = baselineEntries.groupBy { it.url }
+            val overlap = parsed.count { p -> baselineByUrl[p.url]?.any { b -> sameEntry(p, b) } == true }
             if (overlap < required) return null
         }
 
         return parsed.sortedWith(compareBy({ it.url }, { it.latitude }, { it.longitude }))
     }
 
+    private fun isAllowedHostLabelChar(ch: Char): Boolean =
+        ch in 'a'..'z' || ch in '0'..'9' || ch == '-'
+
     /**
-     * Screens directory addresses and returns the lowercase host key. Port 443
-     * is omitted; other accepted ports remain part of the key. This bounded
-     * compatibility implementation does not completely reproduce Foundation.
+     * Screens directory addresses and returns the lowercase endpoint key (with
+     * non-443 port preserved and port 443 omitted). Follows iOS
+     * `GeoRelayDirectory.validatedDirectoryAddress` and
+     * `NostrProtocol.isDisallowedRemoteHost` (with minor platform whitespace
+     * differences such as U+200B).
      */
     internal fun validatedDirectoryAddress(rawValue: String): String? {
         if (rawValue.any { it in '\u001C'..'\u001F' }) return null
         val value = rawValue.trim()
         if (value.isEmpty()) return null
-        if (!value.all { it.code in 0x20..0x7E }) return null
-
-        val encoded = if ("://" in value) {
-            val literalScheme = value.substringBefore("://").lowercase()
-            if (literalScheme != "wss" && literalScheme != "https") return null
-            value
-        } else {
-            "wss://$value"
+        // Printable ASCII only (0x20..0x7E) — rejects all non-ASCII and control chars.
+        for (ch in value) {
+            if (ch.code !in 0x20..0x7E) return null
         }
-        val authority = encoded.substringAfter("://").substringBefore('/')
-            .substringBefore('?').substringBefore('#')
-        // Port digits must be literal; decoding them would admit encoded ports.
-        if (authority.substringAfterLast(':', "").contains('%')) return null
-        // Decode allowed host escapes after checking the literal scheme.
-        // Encoded delimiters are rejected to avoid changing the URL structure.
-        val candidate = percentDecodedOrNull(encoded) ?: return null
-        val uri = try { java.net.URI(candidate) } catch (_: Exception) { return null }
-        val scheme = uri.scheme?.lowercase() ?: return null
-        if (scheme != "wss" && scheme != "https") return null
-        if (uri.userInfo != null) return null
-        if (uri.query != null) return null
-        if (uri.fragment != null) return null
-        val path = uri.path ?: ""
-        if (path.isNotEmpty() && path != "/") return null
-        // URI does not expose a host for some accepted plain authorities, such
-        // as final labels starting with a digit. Apply our host/port screens to
-        // that restricted authority form too.
-        val rawHost = uri.host
-            ?: plainAuthorityHost(candidate)
-            ?: return null
 
-        val host = rawHost.lowercase()
-        if (host.isEmpty() || host.length > 253) return null
-        if (!host.all { it.code <= 0x7F }) return null
-        if (host.endsWith(".")) return null
-        if (host == "localhost" || host.endsWith(".localhost") ||
-            host.endsWith(".local") || host.endsWith(".internal")) return null
-
-        val labels = host.split(".")
-        if (labels.size < 2) return null
-        // Reject the punycode label form without IDNA conversion. This is
-        // stricter than Foundation for some unusual xn-- spellings.
-        if (labels.any { it.startsWith("xn--") }) return null
-        if (labels.all { label -> label.all { it.isDigit() } }) return null
-        if (!labels.all { label ->
-                label.length in 1..63 && label.first() != '-' && label.last() != '-' &&
-                    label.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
-            }
-        ) return null
-
-        val port = if (uri.host != null) uri.port else plainAuthorityPort(candidate)
-        if (port != -1) {
-            if (port !in 1..65535) return null
-            if (port != 443) return "$host:$port"
+        var remainder = value
+        val schemeIdx = remainder.indexOf("://")
+        if (schemeIdx >= 0) {
+            val scheme = remainder.substring(0, schemeIdx).lowercase()
+            if (scheme != "wss" && scheme != "https") return null
+            remainder = remainder.substring(schemeIdx + 3)
         }
-        return host
-    }
 
-
-    // The authority of the candidate when it is nothing but hostname[:port] in
-    // the host charset. Anything with userinfo, brackets, escapes, or other
-    // structure stays with java.net.URI's verdict.
-    private fun plainAuthority(candidate: String): Pair<String, Int>? {
-        val afterScheme = candidate.substringAfter("://", "")
-        if (afterScheme.isEmpty()) return null
-        val authority = afterScheme.takeWhile { it != '/' && it != '?' && it != '#' }
-        if (authority.length != afterScheme.length) {
-            val rest = afterScheme.substring(authority.length)
-            if (rest != "/") return null
+        // Reject userinfo, query, fragment, whitespace, and non-root paths.
+        if (remainder.endsWith("/")) {
+            remainder = remainder.dropLast(1)
         }
-        val colon = authority.lastIndexOf(':')
+        if (remainder.isEmpty() ||
+            '/' in remainder ||
+            '@' in remainder ||
+            '?' in remainder ||
+            '#' in remainder ||
+            ' ' in remainder
+        ) {
+            return null
+        }
+
+        // Colon splitting requires a digit-only port, which also rejects IPv6 literals.
+        val colonIdx = remainder.indexOf(':')
         val hostPart: String
         val port: Int
-        if (colon >= 0) {
-            val portPart = authority.substring(colon + 1)
-            // RFC 3986 allows an empty port ("host:"), and Foundation treats it
-            // as no port at all.
-            if (portPart.isNotEmpty() && !portPart.all { it in '0'..'9' }) return null
-            hostPart = authority.substring(0, colon)
-            port = if (portPart.isEmpty()) -1 else portPart.toIntOrNull() ?: return null
+        if (colonIdx >= 0) {
+            hostPart = remainder.substring(0, colonIdx)
+            val portPart = remainder.substring(colonIdx + 1)
+            if (portPart.isEmpty() || !portPart.all { it in '0'..'9' }) return null
+            val parsedPort = portPart.toIntOrNull() ?: return null
+            if (parsedPort !in 1..65535) return null
+            port = parsedPort
         } else {
-            hostPart = authority
-            port = -1
+            hostPart = remainder
+            port = 443
         }
-        if (hostPart.isEmpty()) return null
-        if (!hostPart.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '-' }) return null
-        return hostPart to port
+
+        val host = hostPart.lowercase()
+        if (host.isEmpty() ||
+            host.length > 253 ||
+            host.endsWith(".") ||
+            isDisallowedRemoteHost(host)
+        ) {
+            return null
+        }
+
+        val labels = host.split('.')
+        if (labels.size < 2 ||
+            labels.all { label -> label.all { it in '0'..'9' } } ||
+            !labels.all { label ->
+                label.length in 1..63 &&
+                    label.first() != '-' &&
+                    label.last() != '-' &&
+                    label.all(::isAllowedHostLabelChar)
+            }
+        ) {
+            return null
+        }
+
+        return if (port == 443) host else "$host:$port"
     }
 
-    private fun plainAuthorityHost(candidate: String): String? = plainAuthority(candidate)?.first
+    /**
+     * Rejects local/special-use hostnames and non-global legacy IPv4 literals
+     * (hex/octal/integer/short forms) reachable from `validatedDirectoryAddress`.
+     * IPv6 literals and trailing dots are rejected earlier by colon/port and DNS
+     * label checks in `validatedDirectoryAddress`.
+     */
+    internal fun isDisallowedRemoteHost(rawHost: String): Boolean {
+        val host = rawHost.lowercase()
+        if (host.isEmpty() ||
+            host.endsWith(".") ||
+            host == "localhost" ||
+            host.endsWith(".localhost") ||
+            host.endsWith(".local") ||
+            host.endsWith(".internal") ||
+            host.endsWith(".home.arpa")
+        ) {
+            return true
+        }
+        return parseLegacyIPv4(host)?.let(::isNonGlobalIPv4) == true
+    }
 
-    private fun plainAuthorityPort(candidate: String): Int = plainAuthority(candidate)?.second ?: -1
+    private fun parseLegacyIPv4(host: String): UInt? {
+        val parts = host.split('.')
+        if (parts.size !in 1..4) return null
+        val values = ArrayList<ULong>(parts.size)
+        for (part in parts) {
+            if (part.isEmpty()) return null
+            val parsed: ULong? = when {
+                part.startsWith("0x") || part.startsWith("0X") -> {
+                    val hex = part.substring(2)
+                    if (hex.isEmpty() || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                        null
+                    } else {
+                        hex.toULongOrNull(16)
+                    }
+                }
+                part.length > 1 && part[0] == '0' -> {
+                    val oct = part.substring(1)
+                    if (!oct.all { it in '0'..'7' }) null else oct.toULongOrNull(8)
+                }
+                else -> {
+                    if (!part.all { it in '0'..'9' }) null else part.toULongOrNull(10)
+                }
+            }
+            if (parsed == null) return null
+            values.add(parsed)
+        }
+        return when (values.size) {
+            1 -> if (values[0] <= 0xFFFF_FFFFUL) values[0].toUInt() else null
+            2 -> if (values[0] <= 0xFFUL && values[1] <= 0x00FF_FFFFUL) {
+                (values[0].toUInt() shl 24) or values[1].toUInt()
+            } else null
+            3 -> if (values[0] <= 0xFFUL && values[1] <= 0xFFUL && values[2] <= 0xFFFFUL) {
+                (values[0].toUInt() shl 24) or (values[1].toUInt() shl 16) or values[2].toUInt()
+            } else null
+            4 -> if (values.all { it <= 0xFFUL }) {
+                (values[0].toUInt() shl 24) or
+                    (values[1].toUInt() shl 16) or
+                    (values[2].toUInt() shl 8) or
+                    values[3].toUInt()
+            } else null
+            else -> null
+        }
+    }
+
+    private fun isNonGlobalIPv4(ip: UInt): Boolean {
+        val a = (ip shr 24) and 0xFFu
+        val b = (ip shr 16) and 0xFFu
+        val c = (ip shr 8) and 0xFFu
+        if (a == 0u || a == 10u || a == 127u) return true
+        if (a == 100u && b in 64u..127u) return true             // 100.64.0.0/10 CGNAT
+        if (a == 169u && b == 254u) return true                  // 169.254.0.0/16 link-local / metadata
+        if (a == 172u && b in 16u..31u) return true              // 172.16.0.0/12 private
+        if (a == 192u && b == 0u && (c == 0u || c == 2u)) return true // 192.0.0.0/24, 192.0.2.0/24
+        if (a == 192u && b == 168u) return true                  // 192.168.0.0/16 private
+        if (a == 198u && (b == 18u || b == 19u)) return true     // 198.18.0.0/15 benchmark
+        if (a == 198u && b == 51u && c == 100u) return true      // 198.51.100.0/24 TEST-NET-2
+        if (a == 203u && b == 0u && c == 113u) return true       // 203.0.113.0/24 TEST-NET-3
+        if (a >= 224u) return true                               // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
+        return false
+    }
 
     // IEEE equality on the coordinates: -0.0 equals 0.0 here, as it does in the
     // Swift Entry's ==, where equals() would call them different.
     private fun sameEntry(a: RelayInfo, b: RelayInfo): Boolean =
         a.url == b.url && a.latitude == b.latitude && a.longitude == b.longitude
 
-    // Strict %XX decoding with UTF-8 byte semantics and no '+' handling. Returns
-    // null on an invalid or truncated escape.
-    private fun percentDecodedOrNull(value: String): String? {
-        if ('%' !in value) return value
-        val bytes = java.io.ByteArrayOutputStream(value.length)
-        var i = 0
-        while (i < value.length) {
-            val c = value[i]
-            if (c == '%') {
-                if (i + 2 >= value.length) return null
-                val hi = Character.digit(value[i + 1], 16)
-                val lo = Character.digit(value[i + 2], 16)
-                if (hi < 0 || lo < 0) return null
-                val decoded = ((hi shl 4) or lo).toChar()
-                // Decoding a delimiter before URI parsing could create a port,
-                // path or other structure that was not literal in the input.
-                if (!(decoded in 'A'..'Z' || decoded in 'a'..'z' ||
-                        decoded in '0'..'9' || decoded == '.' || decoded == '-')) return null
-                bytes.write(decoded.code)
-                i += 3
-            } else {
-                bytes.write(c.code)
-                i += 1
-            }
-        }
-        return decodeUtf8Strict(bytes.toByteArray())
-    }
-
     // iOS String(data:encoding:.utf8) fails on invalid UTF-8 where Kotlin's
     // String(bytes) substitutes replacement characters. Decode strictly so both
-    // platforms reject the same bytes.
+    // platforms reject invalid UTF-8.
     private fun decodeUtf8Strict(data: ByteArray): String? = try {
         Charsets.UTF_8.newDecoder()
             .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
@@ -535,11 +601,13 @@ object RelayDirectory {
         null
     }
 
-    // Java accepts type suffixes after decimal numbers and hex exponents.
-    // Without an exponent, d/f can be hex mantissa digits. Append the exponent
-    // Java requires for unsuffixed forms such as 0x10, accepted by Swift.
+    // Java accepts type suffixes after decimal numbers and hex exponents, and
+    // Double.parseDouble strips ASCII control chars <= 0x20. Require printable
+    // non-space ASCII first so control chars cannot sneak in or bypass suffix
+    // checks. Without an exponent, d/f can be hex mantissa digits; append p0
+    // for unsuffixed hex literals such as 0x10, accepted by Swift.
     private fun parseCoordinate(raw: String): Double? {
-        if (raw.isEmpty()) return null
+        if (raw.isEmpty() || raw.any { it.code !in 0x21..0x7E }) return null
         val body = raw.removePrefix("+").removePrefix("-")
         val isHex = body.startsWith("0x") || body.startsWith("0X")
         val hasExponent = raw.contains('p') || raw.contains('P')

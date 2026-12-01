@@ -131,6 +131,22 @@ class RelayDirectoryTest {
             five
         )
     }
+
+    @Test
+    fun `antipodal coordinates clamp haversine domain and tie-break deterministically`() {
+        // (8.0, 0.0) to (-8.0, 180.0) produces IEEE-754 a > 1.0 before clamping;
+        // without clamping, sqrt(1 - a) becomes NaN and corrupts tie-breaking.
+        val csv = header +
+            "zeta.example,-8.0,180.0\n" +
+            "alpha.example,-8.0,180.0\n" +
+            "near.example,8.0,1.0\n"
+        val ordered = RelayDirectory.closestRelays(parse(csv), 8.0, 0.0, 3)
+        assertEquals(
+            listOf("wss://near.example", "wss://alpha.example", "wss://zeta.example"),
+            ordered
+        )
+    }
+
     @Test
     fun `equal distance entries are ordered by endpoint key from unsorted input`() {
         val entries = listOf("charlie", "alpha", "bravo").map {
@@ -141,5 +157,4 @@ class RelayDirectoryTest {
             RelayDirectory.closestRelays(entries, 0.0, 0.0, 3)
         )
     }
-
 }
