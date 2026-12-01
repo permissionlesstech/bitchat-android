@@ -14,6 +14,9 @@ require(!(releaseUiTests && composerUiTests)) { "Select one UI test configuratio
 val signingStorageDisposableData = providers
     .gradleProperty("android.testInstrumentationRunnerArguments.signingStorageDisposableData")
     .orNull == "true"
+require(!(signingStorageDisposableData && (releaseUiTests || composerUiTests))) {
+    "Do not combine signingStorageDisposableData with releaseUiTests or composerUiTests"
+}
 
 val githubReleaseCertSha256 = providers
     .environmentVariable("BITCHAT_GITHUB_RELEASE_CERT_SHA256")

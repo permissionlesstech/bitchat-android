@@ -3,16 +3,17 @@ package com.bitchat.android.crypto
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
-import java.util.Base64
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.test.core.app.ApplicationProvider
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Base64
 
 /** Models a migration cleanup exception; does not interrupt a device or fail a real disk write. */
 @RunWith(RobolectricTestRunner::class)
@@ -69,15 +70,28 @@ class EncryptionServiceMigrationCleanupRobolectricTest {
             migrated.shutdown()
         }
         val restarted = EncryptionService(base)
-        try {
+        val replacement = try {
             assertSeedIdentity(restarted)
             assertTrue("Existing encrypted key prevents retrying legacy cleanup", legacy.contains(KEY))
             assertTrue("Identity reset should succeed", restarted.clearPersistentIdentity())
             assertFalse("Panic removes the leftover migration source", legacy.contains(KEY))
+            val rotated = requireNotNull(restarted.getSigningPublicKey()).clone()
             assertFalse("Panic replaces the migrated signing identity",
-                publicKey().contentEquals(restarted.getSigningPublicKey()))
+                publicKey().contentEquals(rotated))
+            rotated
         } finally {
             restarted.shutdown()
+        }
+        val postReset = EncryptionService(base)
+        try {
+            assertArrayEquals(
+                "Post-reset restart loads the replacement signing key",
+                replacement,
+                postReset.getSigningPublicKey()
+            )
+            assertFalse("Post-reset restart must not restore the legacy source", legacy.contains(KEY))
+        } finally {
+            postReset.shutdown()
         }
     }
 

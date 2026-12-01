@@ -66,11 +66,11 @@ class EncryptionServiceInstrumentedTest {
         val service = newService()
         val initialStaticKey = service.getStaticPublicKey()!!.copyOf()
         val initialFingerprint = service.getIdentityFingerprint()
-        assertResetReplacesSigningKey(service)
+        val reloaded = assertResetReplacesSigningKey(service)
         assertFalse("Static key should change after reset",
-            initialStaticKey.contentEquals(service.getStaticPublicKey()))
+            initialStaticKey.contentEquals(reloaded.getStaticPublicKey()))
         assertNotEquals("Fingerprint should change after reset",
-            initialFingerprint, service.getIdentityFingerprint())
+            initialFingerprint, reloaded.getIdentityFingerprint())
     }
 
     @Test
@@ -126,7 +126,10 @@ class EncryptionServiceInstrumentedTest {
         assertSentinelPreserved()
     }
 
-    private fun assertResetReplacesSigningKey(service: EncryptionService, vararg priorSeeds: ByteArray) {
+    private fun assertResetReplacesSigningKey(
+        service: EncryptionService,
+        vararg priorSeeds: ByteArray
+    ): EncryptionService {
         val priorPublicKey = service.getSigningPublicKey()!!.copyOf()
         assertTrue("Completed identity reset should report success", service.clearPersistentIdentity())
         assertFalse("Reset removes the legacy migration source", legacyPrefs.contains(SIGNING_KEY))
@@ -143,6 +146,7 @@ class EncryptionServiceInstrumentedTest {
             replacement, reloaded.getSigningPublicKey())
         assertUsableSignature(reloaded)
         assertFalse("Reload does not restore the legacy entry", legacyPrefs.contains(SIGNING_KEY))
+        return reloaded
     }
 
     private fun assertUsableSignature(service: EncryptionService) {
@@ -156,7 +160,7 @@ class EncryptionServiceInstrumentedTest {
     }
 
     private fun assertPublicKeyMatches(privateSeed: ByteArray, service: EncryptionService) {
-        // Compare without printing private fixture material on assertion failure.
+        // Compare derived public keys without dumping key bytes on assertion failure.
         assertTrue("Loaded public key should match the seeded signing identity",
             Ed25519PrivateKeyParameters(privateSeed, 0).generatePublicKey().encoded
                 .contentEquals(service.getSigningPublicKey()))

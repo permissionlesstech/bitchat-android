@@ -93,8 +93,9 @@ bridges, and vendored Noise code are excluded from first-party coverage metrics.
 
 `EncryptionServiceInstrumentedTest` contains five Android tests that check signing-key
 storage and reset using Android Keystore and encrypted preferences, alongside the
-existing JVM reset test. These Android tests delete saved signing keys and write synthetic
-test keys. Use a disposable emulator or a lab installation with no user data:
+existing JVM reset test. These Android tests clear persisted identity and signing-key
+preferences and write synthetic test keys. Use a disposable emulator or a lab installation
+with no user data:
 
 ```sh
 ./gradlew :app:connectedDebugAndroidTest \
@@ -103,10 +104,10 @@ test keys. Use a disposable emulator or a lab installation with no user data:
 ```
 
 Normal connected Android test runs exclude these five storage tests. Passing
-`signingStorageDisposableData=true` opts the class in, including during a full
-debug Android test run. The tests also check this flag before clearing storage. The
-default debug `PerformanceTestRunner` starts the minimal Application needed by
-these tests.
+`-Pandroid.testInstrumentationRunnerArguments.signingStorageDisposableData=true` opts the
+class in, including during a full debug Android test run. The tests also check this flag
+before clearing storage. The default debug `PerformanceTestRunner` starts the minimal
+Application needed by these tests.
 
 If you pass `-Pandroid.testInstrumentationRunnerArguments.notClass`, your list
 replaces the default exclusion. Keep
@@ -124,7 +125,7 @@ The three JVM test classes below contain five tests in total:
 | Test | Checks |
 |---|---|
 | `EncryptionServiceLegacyCommitFailureRobolectricTest` | A simulated failure to save removal of the legacy signing key makes reset return false without changing the signing key held in memory. |
-| `EncryptionServiceStorageFailureRobolectricTest` | A simulated failure to save removal of the encrypted signing key makes reset return false. After a simulated error while saving a replacement, another encryption service in the same running app does not load the old signing key. |
+| `EncryptionServiceStorageFailureRobolectricTest` | A simulated failure to save removal of the encrypted signing key makes reset return false. After a simulated error while saving a replacement, another encryption service in the same process does not load the old signing key. |
 | `EncryptionServiceMigrationCleanupRobolectricTest` | Migration from legacy-only storage preserves the signing identity and removes the legacy key. A simulated cleanup failure after copying the key to encrypted storage leaves the legacy copy behind; reset deletes the legacy copy and creates a new signing identity. |
 
 These JVM tests simulate storage failures within one process; they do not

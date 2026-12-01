@@ -27,15 +27,26 @@ class EncryptionServiceLegacyCommitFailureRobolectricTest {
                 if (name == "bitchat_crypto") legacy else super.getSharedPreferences(name, mode)
         }
         val service = EncryptionService(context)
-        try {
-            val before = requireNotNull(service.getSigningPublicKey()).clone()
+        val before = try {
+            val initial = requireNotNull(service.getSigningPublicKey()).clone()
 
             assertFalse("Legacy commit failure must return false", service.clearPersistentIdentity())
             Mockito.verify(editor).remove("ed25519_signing_private_key")
             Mockito.verify(editor).commit()
-            assertArrayEquals("Signing key must not rotate on this failure return", before, service.getSigningPublicKey())
+            assertArrayEquals("Signing key must not rotate on this failure return", initial, service.getSigningPublicKey())
+            initial
         } finally {
             service.shutdown()
+        }
+        val reloaded = EncryptionService(base)
+        try {
+            assertArrayEquals(
+                "Encrypted signing key must remain intact when legacy commit fails",
+                before,
+                reloaded.getSigningPublicKey()
+            )
+        } finally {
+            reloaded.shutdown()
         }
     }
 }
