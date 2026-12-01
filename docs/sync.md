@@ -11,7 +11,7 @@ This documents Android's core REQUEST_SYNC profile. Nodes exchange ANNOUNCE and 
 - Android constructs a GCS filter from the stored candidates when preparing a REQUEST_SYNC.
 - The responder tests packet IDs in the same bounded window used for request-filter construction against the request filter and submits negative matches to its send delegate. GCS false positives can omit packets the requester lacks. The announcement archive holds one accepted packet per peerID.
 
-Android emits sync requests and responses with TTL=0. Receive-side locality relies on TTL; REQUEST_SYNC and RSR are not independently excluded from relaying.
+Android emits sync requests and responses with TTL=0. Receive-side locality relies on TTL for REQUEST_SYNC; relay and transport-bridge paths also suppress forwarding packets marked with RSR.
 
 ## Packet ID
 
@@ -27,7 +27,7 @@ Implementation: `com.bitchat.android.sync.PacketIdUtil`.
 Implementation: `com.bitchat.android.sync.GCSFilter`.
 
 - Parameters (configurable):
-  - size: 128–1024 bytes (default 400)
+  - size: 128–1024 bytes (default 400; 256-byte fallback if preferences are unavailable)
   - target false positive rate (FPR): default 1% (range 0.1%–5%)
 - Derivations:
   - P = ceil(log2(1/FPR))
@@ -42,7 +42,7 @@ Implementation: `com.bitchat.android.sync.GCSFilter`.
     admit the message only if both fit. Keep the prerequisite before its message
     so every prefix remains closed under encoder trimming.
   - Compute the 16-byte Packet ID (see below), then for hashing use the first 8 bytes of SHA‑256 over the 16‑byte ID.
-  - Apply the hashing scheme below with M = max(1, N * 2^P), where N is the selected input count before hash deduplication. Empty filters use M=1 and empty data.
+  - Apply the hashing scheme below with M = max(1, N * 2^P), where N is the post-trim input count before hash deduplication. Empty filters use M=1 and empty data.
   - Deduplicate mapped values and sort ascending. Starting from previous=0, encode each delta x using q=(x-1)>>P one bits, a zero bit, then the P low bits of x-1. Pack MSB-first and zero-pad the final byte.
 
 Hashing scheme (fixed for cross‑impl compatibility):
@@ -68,8 +68,8 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket`.
 ## Behavior
 
 Android sender behavior:
-- Periodic: while running, the sync loop waits 30 seconds before preparing its next broadcast REQUEST_SYNC with TTL=0. Dispatch and transport scheduling can add delay.
-- Initial per-peer: the Android Bluetooth path schedules a REQUEST_SYNC to the peer about one second after accepting a direct-link ANNOUNCE (unicast; TTL=0 recommended; do not relay).
+- Periodic: 30 seconds by default in the foreground, with no periodic request sent while no peers are connected. Local power/background profiles can use 60-second foreground low-battery intervals or 120–300-second background intervals; returning to the foreground restores the foreground interval. Dispatch and transport scheduling can add delay.
+- Initial per-peer: Android mesh services (Bluetooth, Wi-Fi Aware, and Wear) schedule a REQUEST_SYNC to the peer about one second after accepting an ANNOUNCE (GossipSyncManager defaults to 5 seconds if no delay is supplied; unicast; TTL=0 recommended; do not relay).
 
 Receiver behavior:
 - Decode the REQUEST_SYNC payload and reconstruct the sorted set of mapped values using the provided P, M, and bitstream.
@@ -136,22 +136,25 @@ Backed by `DebugPreferenceManager` getters and setters:
 - Responses set the RSR flag (`0x10`) in the packet header. The flag is excluded from the signing preimage on both platforms, like TTL, so an archived packet can be marked when served without invalidating its signature.
 - Protocol requirement: REQUEST_SYNC and responses MUST NOT be relayed beyond direct neighbors. Implementations SHOULD use TTL=0 to prevent relaying. If an implementation requires TTL>0 for local delivery, it MUST still ensure that REQUEST_SYNC and responses are not relayed beyond direct neighbors (e.g., by special-casing these types in relay logic).
 
-### Android receive behavior
+### Android retention and receive behavior
 
 Android's announcement retention differs from the previously documented targets above.
 `GossipSyncManager` rejects announcements older than 180 seconds when archiving
 and uses the same threshold in its periodic cleanup. The cleanup loop waits
-60 seconds between sweeps. Filter construction and response generation use the
-stored candidates without rechecking their age; an announcement that expires
-between sweeps can remain a candidate until cleanup or explicit removal.
+60 seconds between sweeps while announcements are stored, and waits for new work
+when the archive is empty. Filter construction and response generation use a
+cached candidate snapshot that expires when the earliest fresh cached announcement
+ages out; rebuilding the snapshot rechecks announcement age.
 Removing a peer's announcement through `removeAnnouncementForPeer` also removes
 that sender's stored messages.
 
 The flag identifies a packet as a sync response; it does not authenticate the
-response or prove that the receiver requested it. Android decodes and preserves
-the flag, but does not use it to change receive acceptance. Public MESSAGE
-packets have no timestamp window here. Existing ANNOUNCE and LEAVE timestamp
-checks remain in force for flagged packets too.
+response or prove that the receiver requested it. Android decodes the flag,
+preserves inner-packet RSR through fragment reassembly (without propagating
+outer-fragment RSR onto an unmarked inner packet), suppresses relay/bridge
+forwarding of RSR-marked packets, and does not use RSR to change receive
+acceptance. Public MESSAGE packets have no timestamp window here. Existing
+ANNOUNCE and LEAVE timestamp checks remain in force for flagged packets too.
 
 ## Consensus vs. Configurable
 

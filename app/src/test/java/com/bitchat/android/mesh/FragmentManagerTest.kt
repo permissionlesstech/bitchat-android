@@ -3,6 +3,8 @@ package com.bitchat.android.mesh
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.model.FragmentPayload
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -24,6 +26,11 @@ class FragmentManagerTest {
     @Before
     fun setup() {
         fragmentManager = FragmentManager()
+    }
+
+    @After
+    fun tearDown() {
+        fragmentManager.shutdown()
     }
 
     @Test
@@ -315,11 +322,58 @@ class FragmentManagerTest {
                 assertTrue(received.isRSR)
                 receiver.handleFragment(received)?.let { restored = it }
             }
-            assertNotNull(restored)
-            assertTrue(restored!!.isRSR)
-            assertEquals(0u.toUByte(), restored!!.ttl)
-            org.junit.Assert.assertArrayEquals(payload, restored!!.payload)
-            org.junit.Assert.assertArrayEquals(packet.signature, restored!!.signature)
+            val reassembled = requireNotNull(restored) { "expected reassembled packet" }
+            assertTrue(reassembled.isRSR)
+            assertEquals(0u.toUByte(), reassembled.ttl)
+            assertArrayEquals(payload, reassembled.payload)
+            assertArrayEquals(packet.signature, reassembled.signature)
+        } finally {
+            receiver.shutdown()
+        }
+    }
+
+    @Test
+    fun `v2 routed sync response mark survives fragment encoding and reassembly`() {
+        val payload = ByteArray(4000).also { Random(1925L).nextBytes(it) }
+        val route = listOf(
+            hexStringToByteArray("2122232425262728"),
+            hexStringToByteArray("3132333435363738")
+        )
+        val packet = BitchatPacket(
+            version = 2u,
+            type = MessageType.MESSAGE.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = hexStringToByteArray(recipientID),
+            timestamp = 1_700_000_000_000uL,
+            payload = payload,
+            signature = ByteArray(64) { 0x66 },
+            ttl = 0u,
+            route = route,
+            isRSR = true
+        )
+        val fragments = fragmentManager.createFragments(packet)
+        assertTrue(fragments.size > 1)
+        assertTrue(fragments.all { it.version == 2u.toUByte() && it.isRSR })
+        val receiver = FragmentManager()
+        try {
+            var restored: BitchatPacket? = null
+            for (fragment in fragments.reversed()) {
+                val received = BitchatPacket.fromBinaryData(fragment.toBinaryData()!!)!!
+                assertEquals(2u.toUByte(), received.version)
+                assertTrue(received.isRSR)
+                receiver.handleFragment(received)?.let { restored = it }
+            }
+            val reassembled = requireNotNull(restored) { "expected reassembled v2 packet" }
+            assertEquals(2u.toUByte(), reassembled.version)
+            assertTrue(reassembled.isRSR)
+            assertEquals(0u.toUByte(), reassembled.ttl)
+            assertArrayEquals(payload, reassembled.payload)
+            assertArrayEquals(packet.signature, reassembled.signature)
+            val reassembledRoute = requireNotNull(reassembled.route) { "expected reassembled route" }
+            assertEquals(route.size, reassembledRoute.size)
+            route.zip(reassembledRoute).forEach { (expectedHop, actualHop) ->
+                assertArrayEquals(expectedHop, actualHop)
+            }
         } finally {
             receiver.shutdown()
         }

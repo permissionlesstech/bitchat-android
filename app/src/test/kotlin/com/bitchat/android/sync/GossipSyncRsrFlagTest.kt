@@ -6,8 +6,11 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,12 +20,15 @@ import org.junit.Test
 
 /**
  * The archive replay path must mark what it serves as a solicited sync response.
- * BinaryProtocolTest covers the wire format; this pins the replay sites, where the flag could
- * be dropped while the format still supports it.
+ * BinaryProtocolTest covers the wire format; this pins the archive replay path for both
+ * announcements and broadcast messages, where the flag could be dropped while the format
+ * still supports it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GossipSyncRsrFlagTest {
 
+    private val fixedNowMs = 1_700_000_000_000L
+    private val broadcastSent = mutableListOf<BitchatPacket>()
     private val sent = mutableListOf<Pair<String, BitchatPacket>>()
     private lateinit var scope: TestScope
     private lateinit var manager: GossipSyncManager
@@ -30,7 +36,9 @@ class GossipSyncRsrFlagTest {
     private val requester = "aabbccddeeff0011"
 
     private val delegate = object : GossipSyncManager.Delegate {
-        override fun sendPacket(packet: BitchatPacket) = Unit
+        override fun sendPacket(packet: BitchatPacket) {
+            broadcastSent.add(packet)
+        }
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
             sent.add(peerID to packet)
         }
@@ -45,14 +53,23 @@ class GossipSyncRsrFlagTest {
 
     @Before
     fun setUp() {
+        broadcastSent.clear()
         sent.clear()
         scope = TestScope()
-        manager = GossipSyncManager(myPeerID = "1122334455667788", scope = scope, configProvider = config)
+        manager = GossipSyncManager(
+            myPeerID = "1122334455667788",
+            scope = scope,
+            configProvider = config,
+            ioDispatcher = StandardTestDispatcher(scope.testScheduler),
+            monotonicClockMs = { scope.testScheduler.currentTime },
+            wallClockMs = { fixedNowMs }
+        )
         manager.delegate = delegate
     }
 
     @After
     fun tearDown() {
+        manager.stop()
         scope.cancel()
     }
 
@@ -61,7 +78,7 @@ class GossipSyncRsrFlagTest {
         type = MessageType.MESSAGE.value,
         senderID = ByteArray(8) { 0x11 },
         recipientID = SpecialRecipients.BROADCAST,
-        timestamp = (System.currentTimeMillis() - ageMillis).toULong(),
+        timestamp = (fixedNowMs - ageMillis).toULong(),
         payload = payload.toByteArray(),
         signature = ByteArray(64) { 0x22 },
         ttl = 7u
@@ -107,15 +124,16 @@ class GossipSyncRsrFlagTest {
         type = MessageType.ANNOUNCE.value,
         senderID = ByteArray(8) { 0x33 },
         recipientID = null,
-        timestamp = (System.currentTimeMillis() - ageMillis).toULong(),
+        timestamp = (fixedNowMs - ageMillis).toULong(),
         payload = "nickname".toByteArray(),
         signature = ByteArray(64) { 0x44 },
         ttl = 7u
     )
 
     /**
-     * The announcement replay site must set the flag too. The message-path tests leave the
-     * announcement archive empty and would pass with this site unmarked.
+     * Archived announcements must be marked as sync responses just like broadcast messages,
+     * pinning the unified replay loop against any future split that drops the flag for
+     * announcements.
      */
     @Test
     fun replayedAnnouncesAreMarkedAsSolicitedSyncResponses() {
@@ -161,5 +179,19 @@ class GossipSyncRsrFlagTest {
         manager.onPublicPacketSeen(original)
 
         assertFalse("the caller's packet must not be mutated", original.isRSR)
+    }
+
+    @Test
+    fun outgoingRequestSyncPacketsAreNotMarkedAsRsr() {
+        manager.start()
+        scope.advanceTimeBy(GossipSyncManager.DEFAULT_SYNC_INTERVAL_MS)
+        scope.runCurrent()
+        manager.stop()
+
+        assertEquals("one periodic sync request should have been sent", 1, broadcastSent.size)
+        val request = broadcastSent.single()
+        assertEquals(MessageType.REQUEST_SYNC.value, request.type)
+        assertEquals(0u.toUByte(), request.ttl)
+        assertFalse("outgoing REQUEST_SYNC must not carry the RSR flag", request.isRSR)
     }
 }

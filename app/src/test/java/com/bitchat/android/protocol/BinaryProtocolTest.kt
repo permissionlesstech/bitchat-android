@@ -1,6 +1,7 @@
 package com.bitchat.android.protocol
 
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.sync.PacketIdUtil
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
 import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
@@ -1574,9 +1575,15 @@ class BinaryProtocolTest {
 
     private fun zlibDeflate(data: ByteArray): ByteArray = deflate(data, nowrap = false)
 
-    private fun deflate(data: ByteArray, nowrap: Boolean): ByteArray {
-        val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, nowrap)
+    private fun deflate(
+        data: ByteArray,
+        nowrap: Boolean,
+        level: Int = Deflater.DEFAULT_COMPRESSION,
+        strategy: Int = Deflater.DEFAULT_STRATEGY
+    ): ByteArray {
+        val deflater = Deflater(level, nowrap)
         return try {
+            deflater.setStrategy(strategy)
             deflater.setInput(data)
             deflater.finish()
             val output = ByteArrayOutputStream()
@@ -1642,9 +1649,31 @@ class BinaryProtocolTest {
         assertNotNull("flagged packet should decode", decodedFlagged)
         assertTrue("isRSR must survive the round-trip", decodedFlagged!!.isRSR)
 
+        val decodedFlaggedPadded = BinaryProtocol.decode(BinaryProtocol.encode(flagged, padding = true)!!)
+        assertNotNull("padded flagged packet should decode", decodedFlaggedPadded)
+        assertTrue("isRSR must survive padded round-trip", decodedFlaggedPadded!!.isRSR)
+
         val plain = makePacket(payload = payload)
         val decodedPlain = BinaryProtocol.decode(BinaryProtocol.encode(plain, padding = false)!!)
         assertFalse("an unmarked packet must decode with isRSR clear", decodedPlain!!.isRSR)
+
+        val decodedPlainPadded = BinaryProtocol.decode(BinaryProtocol.encode(plain, padding = true)!!)
+        assertFalse("an unmarked padded packet must decode with isRSR clear", decodedPlainPadded!!.isRSR)
+    }
+
+    @Test
+    fun rsrFlagIsExcludedFromPacketEqualityHashCodeAndPacketId() {
+        val payload = "same identity".toByteArray()
+        val plain = makePacket(payload = payload, ttl = 0u)
+        val flagged = plain.copy(isRSR = true)
+
+        assertEquals("isRSR must not change packet equality", plain, flagged)
+        assertEquals("isRSR must not change packet hashCode", plain.hashCode(), flagged.hashCode())
+        assertArrayEquals(
+            "isRSR must not change PacketIdUtil identity",
+            PacketIdUtil.computeIdBytes(plain),
+            PacketIdUtil.computeIdBytes(flagged)
+        )
     }
 
     /**
@@ -1684,10 +1713,14 @@ class BinaryProtocolTest {
         val asSigned = makePacket(payload = payload, ttl = 7u)
         val asReplayed = makePacket(payload = payload, ttl = 7u).apply { isRSR = true }
 
+        val signedPreimage = asSigned.toBinaryDataForSigning()
+        val replayedPreimage = asReplayed.toBinaryDataForSigning()
+        assertNotNull("unmarked signing preimage must exist", signedPreimage)
+        assertNotNull("marked signing preimage must exist", replayedPreimage)
         assertArrayEquals(
             "signing preimage must be identical with and without the RSR flag",
-            asSigned.toBinaryDataForSigning(),
-            asReplayed.toBinaryDataForSigning()
+            signedPreimage,
+            replayedPreimage
         )
     }
 
@@ -1695,7 +1728,7 @@ class BinaryProtocolTest {
      * Component round trip: a packet signed when it was first sent still verifies after it is marked as a
      * sync response and put back on the wire.
      *
-     * The preimage test above proves the bytes match; this walks the path the archive takes,
+     * The preimage test above checks the bytes match; this walks the path the archive takes,
      * with a real Ed25519 key: sign, mark, encode, decode, verify.
      */
     @Test
@@ -1737,12 +1770,12 @@ class BinaryProtocolTest {
     }
 
     /**
-     * The archive path after the wire-payload change: a packet that arrived on the wire is
-     * decoded, capturing its original payload bytes, later served as a sync response, and
-     * re-encoded. The re-encoding must reuse the stored bytes instead of recompressing, so
-     * the only bytes that differ between the original frame and the replayed frame are the
-     * TTL byte and the flags byte carrying the mark, and the original signature must still
-     * verify on the far side.
+     * Exercises the archive-replay path on a decoded compressed packet whose wire bytes differ
+     * from [CompressionUtil.compress]'s default raw-DEFLATE output (as occurs with another peer's
+     * DEFLATE implementation). Decode captures [BitchatPacket.wirePayload], and re-encoding a
+     * copy with `ttl = 0u` and `isRSR = true` reuses those cached wire bytes rather than
+     * recompressing, leaving every byte outside TTL and flags unchanged and keeping the original
+     * Ed25519 signature valid on the far side.
      */
     @Test
     fun aMarkedReplayOfADecodedPacketReusesTheWireBytesAndStillVerifies() {
@@ -1752,8 +1785,32 @@ class BinaryProtocolTest {
         val privateKey = keyPair.private as Ed25519PrivateKeyParameters
         val publicKey = keyPair.public as Ed25519PublicKeyParameters
 
-        // 1. A compressible packet, signed when first broadcast (unmarked, real TTL).
-        val outgoing = makePacket(payload = "repeat ".repeat(120).toByteArray(), ttl = 7u)
+        // 1. A compressible packet encoded with non-default raw-DEFLATE bytes (distinct from
+        //    CompressionUtil.compress), signed when first broadcast (unmarked, real TTL).
+        val payload = "repeat ".repeat(120).toByteArray()
+        val defaultCompressed = CompressionUtil.compress(payload)
+        assertNotNull("fixture payload must be compressible", defaultCompressed)
+        val nonDefaultCompressed = deflate(
+            payload,
+            nowrap = true,
+            level = Deflater.BEST_SPEED,
+            strategy = Deflater.HUFFMAN_ONLY
+        )
+        assertTrue(
+            "non-default raw-DEFLATE stream should remain smaller than raw payload",
+            nonDefaultCompressed.size < payload.size
+        )
+        assertFalse(
+            "non-default raw-DEFLATE bytes must differ from CompressionUtil default output",
+            nonDefaultCompressed.contentEquals(defaultCompressed)
+        )
+        val outgoing = makePacket(payload = payload, ttl = 7u).copy(
+            wirePayload = WirePayload(
+                bytes = nonDefaultCompressed,
+                compressed = true,
+                forPayload = payload
+            )
+        )
         val signedBytes = outgoing.toBinaryDataForSigning()
         assertNotNull("signing preimage must exist", signedBytes)
         outgoing.signature = Ed25519Signer().run {
@@ -1763,16 +1820,23 @@ class BinaryProtocolTest {
         }
         val originalFrame = BinaryProtocol.encode(outgoing, padding = false)!!
 
-        // 2. Received and archived: decode captures the wire payload.
+        // 2. Received and archived: decode captures the compressed wire payload.
         val archived = BinaryProtocol.decode(originalFrame)
         assertNotNull("archived packet must decode", archived)
-        assertNotNull("decode must capture the wire payload", archived!!.wirePayload)
+        val capturedWire = archived!!.wirePayload
+        assertNotNull("decode must capture the wire payload", capturedWire)
+        assertTrue("archived fixture must be compressed on the wire", capturedWire!!.compressed)
+        assertArrayEquals(
+            "decode must preserve the originator's non-default raw-DEFLATE bytes",
+            nonDefaultCompressed,
+            capturedWire.bytes
+        )
 
         // 3. Served from the archive: marked, TTL dropped, re-encoded.
         val replayedFrame =
             BinaryProtocol.encode(archived.copy(ttl = 0u, isRSR = true), padding = false)!!
 
-        // 4. Byte reuse: the frames differ only at the TTL byte and the flags byte.
+        // 4. Wire-byte reuse: re-encoding bypassed CompressionUtil.compress and changed only TTL + flags.
         assertEquals("frame length must not change", originalFrame.size, replayedFrame.size)
         val changed = originalFrame.indices.filter { originalFrame[it] != replayedFrame[it] }
         assertEquals("only the TTL byte and the flags byte may change", listOf(2, 11), changed)
@@ -1786,7 +1850,7 @@ class BinaryProtocolTest {
         val verifier = Ed25519Signer().apply { init(false, publicKey) }
         verifier.update(preimage!!, 0, preimage.size)
         assertTrue(
-            "a replay reusing the wire bytes must verify against the original signature",
+            "a marked replay of a decoded packet must verify against the original signature",
             verifier.verifySignature(decoded.signature!!)
         )
     }

@@ -15,7 +15,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -644,15 +646,21 @@ class SecurityManagerTest {
             type = MessageType.MESSAGE.value, ttl = 0u,
             senderID = otherPeerID, payload = dummyPayload
         ).copy(timestamp = (System.currentTimeMillis() - 3_600_000L).toULong(), signature = validSignature)
+        val verifyDataByFlag = mutableMapOf<Boolean, ByteArray>()
         for (marked in listOf(false, true)) {
+            fakeEncryptionService.lastVerifyData = null
             val receiver = SecurityManager(fakeEncryptionService, myPeerID)
             receiver.delegate = mockDelegate
             try {
                 assertTrue(receiver.validatePacket(packet.copy(isRSR = marked), otherPeerID))
+                val verifiedBytes = fakeEncryptionService.lastVerifyData
+                assertNotNull(verifiedBytes)
+                verifyDataByFlag[marked] = verifiedBytes!!
             } finally {
                 receiver.shutdown()
             }
         }
+        assertArrayEquals(verifyDataByFlag.getValue(false), verifyDataByFlag.getValue(true))
     }
 
     @Test
