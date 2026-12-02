@@ -60,9 +60,9 @@ fun FileMessageItem(
     LaunchedEffect(showDialog, contentPath, fileName, fileSize, mimeType) {
         if (!showDialog) {
             dialogPacket = null
-            loadFailed = false
             return@LaunchedEffect
         }
+        loadFailed = false
         val inline = packet.content
         if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
             dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, inline)
