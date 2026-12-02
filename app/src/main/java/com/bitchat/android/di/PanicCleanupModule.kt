@@ -14,7 +14,8 @@ import dagger.multibindings.IntoSet
 
 /**
  * The effects outside the sandbox that a panic undoes, read by the panic as a set, and the restart
- * it falls back to when the wipe cannot confirm.
+ * it falls back to when the wipe cannot confirm. A quit the app was opened during ends in the same
+ * restart.
  */
 @Module
 @InstallIn(SingletonComponent::class)

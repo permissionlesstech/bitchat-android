@@ -240,8 +240,13 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        shutdownCoordinator.cancelPendingShutdown()
-        
+        // A quit that is tearing the process down is not undone. It ends by starting the app
+        // again, and this Activity starts nothing on the process that is ending.
+        if (shutdownCoordinator.reopenAfterShutdown()) {
+            finish()
+            return
+        }
+
         // Enable edge-to-edge display for modern Android look
         enableEdgeToEdge()
 
@@ -490,8 +495,11 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        shutdownCoordinator.cancelPendingShutdown()
-        
+        if (shutdownCoordinator.reopenAfterShutdown()) {
+            finish()
+            return
+        }
+
         // Handle notification intents when app is already running
         if (startupGate.phase.value == AppPhase.READY) {
             handleIntentOnce(intent)

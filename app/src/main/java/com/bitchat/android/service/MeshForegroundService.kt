@@ -207,11 +207,10 @@ class MeshForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (isShuttingDown && intent?.action == ACTION_START) {
-            shutdownCoordinator.cancelPendingShutdown()
-            isShuttingDown = false
-        }
-        if (isShuttingDown && intent?.action != ACTION_QUIT) {
+        if (isShuttingDown) {
+            // Nothing starts on a process a quit is tearing down. A start means the app is wanted
+            // again, so the quit ends by starting it in a new process.
+            if (intent?.action == ACTION_START) shutdownCoordinator.reopenAfterShutdown()
             return START_NOT_STICKY
         }
         when (intent?.action) {
