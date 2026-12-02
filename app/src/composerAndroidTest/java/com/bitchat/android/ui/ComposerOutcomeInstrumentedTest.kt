@@ -20,11 +20,19 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
+import com.bitchat.android.panic.PanicRestart
 import org.junit.Rule
 import org.junit.Test
 
 class ComposerOutcomeInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it, and
+    // the same Activity goes on with the next launch's identity.
+    private val restart = PanicRestart()
+    @Before fun installRestart() = restart.install()
+    @After fun uninstallRestart() = restart.uninstall()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val editor = hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Send)
     private fun field() = compose.onNode(editor)
@@ -73,8 +81,9 @@ class ComposerOutcomeInstrumentedTest {
 
     @Test fun failedConversationWipeStillClearsConfirmedDraft() {
         val vm = start()
-        // The wipe by location still confirms, so the identity and its store go and the outcome
-        // shows in the new session: the swap is undone on the old store.
+        // The conversation store cannot be erased, but the wipe by location removes its file and
+        // the next launch's wipe confirms, so the outcome is a completion. The identity and its
+        // store go: the swap is undone on the old store.
         val oldStore = store()
         val original = currentRepository()
         val name = "synthetic-composer-failed-store.db"
@@ -98,11 +107,11 @@ class ComposerOutcomeInstrumentedTest {
             useRepository(repository)
             field().performTextInput("SYNTHETIC_FAILED_WIPE")
             confirmation(); val prior = ids(); confirm()
-            awaitOutcome(prior, R.string.system_panic_incomplete)
+            awaitOutcome(prior, R.string.system_panic_completed)
             compose.waitUntil(5_000) { !inProgress(vm) }
             field().assertTextEquals("")
             assertTrue(repository.storeState.value is ConversationStoreState.Error)
-            assertFalse(store().publicMessages.value.any { it.id !in prior && it.content == context.getString(R.string.system_panic_completed) })
+            assertFalse(store().publicMessages.value.any { it.id !in prior && it.content == context.getString(R.string.system_panic_incomplete) })
         }
     }
 

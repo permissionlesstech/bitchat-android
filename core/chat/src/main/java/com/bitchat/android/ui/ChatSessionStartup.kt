@@ -7,12 +7,14 @@ import com.bitchat.android.services.AppStateStore
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.di.ChatSessionScope
+import com.bitchat.android.core.chat.R
 import com.bitchat.android.di.ChatSessionTeardown
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
@@ -74,6 +76,7 @@ class ChatSessionStartup @Inject constructor(
     private val transferProgress: TransferProgressManager,
     private val favorites: FavoritesPersistenceService,
     private val powerManager: PowerManager,
+    private val panicOutcome: PanicOutcome,
 ) {
 
     private companion object {
@@ -112,6 +115,7 @@ class ChatSessionStartup @Inject constructor(
         // because a quick reopen can reuse a process whose in-memory state was cleared during
         // controlled shutdown.
         appStateStore.reloadConversationPersistence(context)
+        announcePanicOutcome()
         // Mark queued private messages as failed when the router gives up on them
         try {
             val hook: (String) -> Unit = { messageID ->
@@ -183,6 +187,22 @@ class ChatSessionStartup @Inject constructor(
         }
         // Last, so that if the session has already ended, what this just started stops at once.
         teardown.register("ChatSessionStartup", ::stop)
+    }
+
+    /**
+     * Says how a panic ended, in the first session after it. In a duress scenario "did it work?"
+     * must not be a guess: the natural response to uncertainty is to trigger the wipe again. So
+     * success is announced only when the process that followed the panic confirmed its wipe.
+     */
+    private fun announcePanicOutcome() {
+        val confirmed = try {
+            panicOutcome.take()
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not read the panic's outcome: ${e.javaClass.simpleName}")
+            false
+        } ?: return
+        val text = if (confirmed) R.string.system_panic_completed else R.string.system_panic_incomplete
+        messageManager.addSystemMessage(context.getString(text))
     }
 
     /**

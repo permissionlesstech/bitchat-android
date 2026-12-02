@@ -10,9 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Owns the process's current [IdentityComponent]. It is built on the first read and the same one
- * is returned afterwards, until [replace] ends it and builds the next.
+ * is returned afterwards. A panic ends it with [end] and then ends the process; no read builds
+ * another while the panic marker is pending, which it is from the start of a panic on.
  *
- * Reads and [replace] share one lock, so a reader never sees a component that is being ended.
+ * Reads, [end] and [replace] share one lock, so a reader never sees a component that is being ended.
  */
 @Singleton
 class IdentityHolder @Inject constructor(
@@ -30,15 +31,16 @@ class IdentityHolder @Inject constructor(
     val generation: StateFlow<Int> = _generation
 
     /**
-     * True from when a panic starts on this identity until it is replaced or the panic keeps it.
-     * Nothing new should start on an identity while this is set, because it is being wiped.
+     * True from when a panic starts on this identity. Nothing new should start on an identity
+     * while this is set, because it is being wiped. [end] leaves it set, since no identity follows
+     * in this process; an identity that is built starts with it off.
      */
     val ending: StateFlow<Boolean> = _ending
 
     val current: IdentityComponent
         get() = synchronized(lock) { component ?: buildNext() }
 
-    /** Says that this identity is being wiped. [replace] or [cancelEnding] ends that. */
+    /** Says that this identity is being wiped. */
     fun beginEnding() {
         _ending.value = true
     }
@@ -46,6 +48,32 @@ class IdentityHolder @Inject constructor(
     /** The wipe failed and this identity stays, as it does when the conversation database cannot be erased. */
     fun cancelEnding() {
         _ending.value = false
+    }
+
+    /**
+     * Ends the current identity if one was built and runs [wipe] while none exists. No identity is
+     * built afterwards: the caller has set the panic marker, which every build checks, and ends
+     * the process next.
+     *
+     * Reads and this call share one lock, so a reader waits for the wipe and then finds the
+     * marker. [wipe] runs whatever the teardown did, and the names of the teardown cleanups that
+     * failed are returned.
+     *
+     * [wipe] must not read the identity, directly or through anything that does: the lock is
+     * reentrant, so the read would run in the middle of the wipe.
+     */
+    fun end(wipe: () -> Unit): List<String> = synchronized(lock) {
+        val old = component
+        replacementOwed = true
+        val failed = try {
+            if (old == null) emptyList() else ender.end(old)
+        } catch (e: Exception) {
+            listOf("identity teardown (${e.javaClass.simpleName})")
+        } finally {
+            component = null
+        }
+        wipe()
+        failed
     }
 
     /**
@@ -82,6 +110,7 @@ class IdentityHolder @Inject constructor(
         check(!marker.pending) { "identity wipe pending" }
         val built = builder.get().build()
         component = built
+        _ending.value = false
         if (replacementOwed) {
             replacementOwed = false
             _generation.value += 1

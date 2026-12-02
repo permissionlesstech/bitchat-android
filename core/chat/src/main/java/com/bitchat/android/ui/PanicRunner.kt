@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 /**
  * Where a panic runs: a scope that belongs to the process, on the main thread. A panic ends the
  * session and the identity, so it cannot run on either, and leaving the app must not stop it. A
- * process kill still does; surviving one belongs to a later change.
+ * process kill still does; the next launch then finishes the wipe.
  *
  * Process-wide so that a panic started in one retained lifetime also refuses one from the next,
  * which is how reopening the app during a wipe cannot start a second wipe.
@@ -27,8 +27,8 @@ class PanicRunner @Inject constructor() {
 
     /**
      * Runs [block] unless one is already running. Returns whether it started. A failure ends the
-     * run with a log line and goes no further: on this scope it would otherwise end the process,
-     * and the app must not restart because of a panic.
+     * run with a log line and goes no further: on this scope it would otherwise crash the process,
+     * and a panic ends its process through the restart it asks for, not through a crash.
      */
     fun runOnce(block: suspend () -> Unit): Boolean {
         if (!running.compareAndSet(false, true)) return false

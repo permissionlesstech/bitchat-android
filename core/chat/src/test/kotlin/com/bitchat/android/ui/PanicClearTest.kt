@@ -1,7 +1,6 @@
 package com.bitchat.android.ui
 
 import android.app.Application
-import com.bitchat.android.core.chat.R
 import com.bitchat.android.di.ChatSessionBuilderEntryPoint
 import com.bitchat.android.di.ChatSessionComponent
 import com.bitchat.android.di.ChatSessionComponentBuilder
@@ -10,14 +9,15 @@ import com.bitchat.android.identity.scope.IdentityComponent
 import com.bitchat.android.identity.scope.IdentityComponentBuilder
 import com.bitchat.android.identity.scope.IdentityEnder
 import com.bitchat.android.identity.scope.IdentityHolder
-import com.bitchat.android.identity.scope.IdentityStartup
 import com.bitchat.android.mesh.MeshDelegate
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicMarker
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.panic.SandboxWipeRunner
+import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.panic.WipeResult
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.TestMeshStores
@@ -39,9 +39,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -53,25 +52,22 @@ import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The order and the outcomes of a panic, on recording fakes behind the real holders and the real
- * runner. No key, relay or file of a device is touched; every value is synthetic, and the sandbox
- * wipe, the system-side cleanups and the restart are fakes.
+ * The order of a panic and how it ends, on recording fakes behind the real holders and the real
+ * runner: every panic asks for the restart exactly once, last, with the marker still set and no
+ * identity built after the one it ended. No key, relay or file of a device is touched; every value
+ * is synthetic, and the sandbox wipe, the system-side cleanups and the restart are fakes. The fake
+ * restart returns, which the real one never does, so a test can look at what the panic left.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class PanicClearTest {
 
-    /** A library's resources do not reach a JVM test, so the two outcome messages are stood in for. */
-    private val application: Application = Mockito.spy(RuntimeEnvironment.getApplication()).also {
-        doReturn("synthetic completed").whenever(it).getString(R.string.system_panic_completed)
-        doReturn("synthetic incomplete").whenever(it).getString(R.string.system_panic_incomplete)
-    }
+    private val application: Application = RuntimeEnvironment.getApplication()
     private val log = ArrayList<String>()
 
     /** Records each call as `name.method`. A call that returns a Boolean reports success. */
@@ -121,15 +117,11 @@ class PanicClearTest {
     }
 
     private inner class Session(val identity: Identity, name: String) : ChatSessionComponent, GeneratedComponent {
-        val state = recorded<ChatState>("$name.state")
-        val data = recorded<DataManager>("$name.data")
         val messages = recorded<MessageManager>("$name.messages")
         val channels = recorded<ChannelManager>("$name.channels")
         val privateChats = recorded<PrivateChatManager>("$name.privateChats")
         val media = recorded<MediaSendingManager>("$name.media")
         val geohash = recorded<GeohashSession>("$name.geohash")
-        val startup = recorded<ChatSessionStartup>("$name.startup")
-        val delegate = recorded<ChatMeshDelegate>("$name.delegate")
         val mesh = Mockito.mock(ChatSessionMesh::class.java).also {
             doReturn(identity.mesh).whenever(it).unified
         }
@@ -137,9 +129,9 @@ class PanicClearTest {
 
     private val identities = ArrayList<Identity>()
     private val sessions = ArrayList<Session>()
-    private var identityBuildFailures = 0
     private var failedTeardownCleanups: List<String> = emptyList()
-    private var startupFails = false
+    private var teardownThrows = false
+    private var sessionEndThrows = false
     private var readFails = false
     private var frameFails = false
 
@@ -147,7 +139,9 @@ class PanicClearTest {
 
     /** In a directory, so a test can make writing it fail by putting a file where the directory goes. */
     private val markerParent = File(markerDir, "no_backup")
-    private val marker = PanicMarker(File(markerParent, PanicMarker.NAME))
+    private val markerFile = File(markerParent, PanicMarker.NAME)
+    private val marker = PanicMarker(markerFile)
+    private val outcome = PanicOutcome(File(markerDir, PanicOutcome.NAME))
 
     /** Makes [PanicMarker.set] throw until [unblockMarker]. */
     private fun blockMarker() {
@@ -180,25 +174,23 @@ class PanicClearTest {
     private val clipboardCleanup = RecordedCleanup("clipboard")
 
     private var restarts = 0
+    private var identitiesAtRestart = -1
     private val restarter = ProcessRestarter {
-        log += "restart"
+        log += "restart (marker ${if (marker.pending) "set" else "unset"})"
+        identitiesAtRestart = identities.size
         restarts++
     }
 
     private val identityHolder = IdentityHolder(
         Provider {
             object : IdentityComponentBuilder {
-                override fun build(): IdentityComponent {
-                    if (identityBuildFailures > 0) {
-                        identityBuildFailures--
-                        error("synthetic build failure")
-                    }
-                    return Identity("identity${identities.size}").also { identities += it }
-                }
+                override fun build(): IdentityComponent =
+                    Identity("identity${identities.size}").also { identities += it }
             }
         },
         IdentityEnder {
             log += "identity ended"
+            check(!teardownThrows) { "synthetic teardown failure" }
             failedTeardownCleanups
         },
         marker,
@@ -216,47 +208,53 @@ class PanicClearTest {
     }
 
     private val lifecycle = FakeLifecycle()
-    private val sessionHolder = ChatSessionHolder(identityHolder, lifecycle) { log += "session ended" }
+    private val sessionHolder = ChatSessionHolder(identityHolder, lifecycle) {
+        log += "session ended"
+        check(!sessionEndThrows) { "synthetic session end failure" }
+    }
     private val runner = PanicRunner()
     private val blankFrame = Mockito.mock(BlankFrame::class.java)
 
     private val identity get() = identityHolder.current as Identity
     private val session get() = sessionHolder.current as Session
 
-    private val startup = IdentityStartup {
-        log += "identity started"
-        check(!startupFails) { "synthetic startup failure" }
-    }
-
     private val panic = PanicClear(
         context = application,
         runner = runner,
         identityHolder = identityHolder,
-        identityStartup = startup,
         sessionHolder = sessionHolder,
         blankFrame = blankFrame,
         marker = marker,
+        outcome = outcome,
         sandboxWipe = sandboxWipe,
         cleanups = linkedSetOf(notificationsCleanup, clipboardCleanup),
         restarter = restarter,
-        stateProvider = { session.state },
         sessionMeshProvider = { session.mesh },
-        meshDelegateProvider = { session.delegate },
         messageManagerProvider = { session.messages },
         channelManagerProvider = { session.channels },
         privateChatManagerProvider = { session.privateChats },
-        dataManagerProvider = { session.data },
         mediaSendingManagerProvider = { if (readFails) error("synthetic read failure") else session.media },
         geohashSessionProvider = { session.geohash },
-        sessionStartupProvider = { session.startup },
-        meshProvider = { identity.mesh },
         locationChannelManagerProvider = { identity.location },
         appStateStoreProvider = { identity.store },
         stageListener = Optional.empty(),
     )
 
-    private val completed get() = application.getString(R.string.system_panic_completed)
-    private val incomplete get() = application.getString(R.string.system_panic_incomplete)
+    private val confirmedWipe = WipeResult(leftovers = emptyList(), aliasesLeft = 0)
+    private val unconfirmedWipe = WipeResult(leftovers = listOf("files/synthetic"), aliasesLeft = 0)
+
+    /** Every panic ends the same way, whatever happened on the way. */
+    private fun assertRestartedOnceWithNoNewIdentity() {
+        assertEquals("the restart is asked for exactly once", 1, restarts)
+        assertEquals("and last", "restart (marker set)", log.last())
+        assertEquals("no identity is built in this process", 1, identitiesAtRestart)
+        assertEquals(1, identities.size)
+        assertEquals(1, sessions.size)
+        assertTrue("the marker is left for the next process", marker.pending)
+        assertThrows(IllegalStateException::class.java) { identityHolder.current }
+        assertEquals(1, identities.size)
+        assertEquals(0, identityHolder.generation.value)
+    }
 
     @Before
     fun setUp() {
@@ -283,44 +281,37 @@ class PanicClearTest {
         panic.run()
 
         // The system may have saved the Activity before the wipe and keep it past this process.
-        assertTrue(com.bitchat.android.panic.StartupWipe.takeStaleSavedScreens(application))
+        assertTrue(StartupWipe.takeStaleSavedScreens(application))
     }
 
     @Test
-    fun `steps keep the design's order`() {
+    fun `steps keep the design's order and the restart comes last`() {
         panic.run()
 
-        val old = listOf(
-            "identity0.location.disableLocationServices(marker set)",
-            "session0.media.clearPendingPrivateMediaConsent",
-            "session0.geohash.cancelSendsInFlight",
-            "identity0.mesh.clearAllInternalData",
-            "identity0.store.panicClearPrivateConversations",
-            "identity0.store.clear",
-            "session0.messages.clearAllMessages",
-            "session0.channels.clearAllChannels",
-            "session0.privateChats.clearAllPrivateChats",
-            "frame",
-            "session0.geohash.panicReleaseRelays",
-            "identity0.mesh.setDelegate(none)",
-            "identity0.mesh.stopServices",
-            "session ended",
-            "identity ended",
-            "sandbox wiped (marker set)",
-            "cleanup notifications",
-            "cleanup clipboard",
+        assertEquals(
+            listOf(
+                "identity0.location.disableLocationServices(marker set)",
+                "session0.media.clearPendingPrivateMediaConsent",
+                "session0.geohash.cancelSendsInFlight",
+                "identity0.mesh.clearAllInternalData",
+                "identity0.store.panicClearPrivateConversations",
+                "identity0.store.clear",
+                "session0.messages.clearAllMessages",
+                "session0.channels.clearAllChannels",
+                "session0.privateChats.clearAllPrivateChats",
+                "frame",
+                "session0.geohash.panicReleaseRelays",
+                "identity0.mesh.setDelegate(none)",
+                "identity0.mesh.stopServices",
+                "session ended",
+                "identity ended",
+                "sandbox wiped (marker set)",
+                "cleanup notifications",
+                "cleanup clipboard",
+                "restart (marker set)",
+            ),
+            log,
         )
-        val new = listOf(
-            "identity started",
-            "session1.data.saveNickname",
-            "session1.state.setNickname",
-            "identity1.mesh.setDelegate(session)",
-            "identity1.mesh.startServices",
-            "identity1.mesh.sendBroadcastAnnounce",
-            "session1.startup.start",
-            "session1.messages.addSystemMessage",
-        )
-        assertEquals(old + new, log)
     }
 
     @Test
@@ -356,189 +347,187 @@ class PanicClearTest {
     }
 
     @Test
-    fun aConfirmedWipeBuildsTheNextIdentityAndNeverRestarts() {
+    fun aConfirmedWipeStillRestartsAndLeavesTheMarkerToTheNextProcess() {
         val oldSession = session
 
         panic.run()
 
-        assertEquals(0, restarts)
-        assertFalse(marker.pending)
-        assertEquals(2, identities.size)
-        assertNotSame(oldSession, session)
-        assertSame(identities.last(), session.identity)
-        verify(session.messages).addSystemMessage(completed)
-        verify(oldSession.messages, never()).addSystemMessage(any())
-        assertEquals(1, identityHolder.generation.value)
-        assertEquals(1, sessionHolder.generation.value)
+        assertRestartedOnceWithNoNewIdentity()
+        assertTrue("the marker is on disk, not only in memory", markerFile.exists())
+        assertTrue("the data left the disk before the restart", log.indexOf("sandbox wiped (marker set)") < log.indexOf("restart (marker set)"))
+        assertTrue("the system-side cleanups ran before the restart", log.indexOf("cleanup clipboard") < log.indexOf("restart (marker set)"))
+        // Only the next process says how the panic ended.
+        Mockito.verify(oldSession.messages, never()).addSystemMessage(any())
+        assertNull("nothing failed that the next process cannot make up for", outcome.take())
+        assertEquals(0, sessionHolder.generation.value)
         assertFalse(runner.isRunning)
-        assertFalse(identityHolder.ending.value)
     }
 
     @Test
-    fun anUnconfirmedWipeRestartsAndLeavesTheMarker() {
-        wipeResult = WipeResult(leftovers = listOf("files/synthetic"), aliasesLeft = 0)
-        val oldSession = session
+    fun anUnconfirmedWipeRestartsTheSameWay() {
+        wipeResult = unconfirmedWipe
 
         panic.run()
 
-        assertEquals(1, restarts)
-        assertTrue(marker.pending)
-        assertEquals("no identity is built over storage that may still hold data", 1, identities.size)
-        assertFalse(log.contains("identity started"))
-        assertTrue("the system-side cleanups still run before the restart", log.indexOf("cleanup clipboard") < log.indexOf("restart"))
-        assertEquals("restart", log.last())
-        verify(oldSession.messages, never()).addSystemMessage(any())
-        assertFalse(runner.isRunning)
+        assertRestartedOnceWithNoNewIdentity()
+        assertTrue("the system-side cleanups still run before the restart", log.indexOf("cleanup clipboard") < log.indexOf("restart (marker set)"))
+        assertNull("whether the wipe confirmed is for the next process to find", outcome.take())
     }
 
     @Test
-    fun aKeystoreAliasLeftOverRestarts() {
+    fun aKeystoreAliasLeftOverRestartsTheSameWay() {
         wipeResult = WipeResult(leftovers = emptyList(), aliasesLeft = 1)
 
         panic.run()
 
-        assertEquals(1, restarts)
-        assertTrue(marker.pending)
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aThrowingWipeRestartsAndLeavesTheMarker() {
+    fun aThrowingWipeRestartsTheSameWay() {
         onWipe = { error("synthetic wipe failure") }
 
         panic.run()
 
-        assertEquals(1, restarts)
-        assertTrue(marker.pending)
-        assertEquals(1, identities.size)
+        assertRestartedOnceWithNoNewIdentity()
+        assertTrue(log.contains("cleanup notifications"))
     }
 
     @Test
-    fun aFailedTeardownCleanupRestarts() {
+    fun aFailedTeardownCleanupDoesNotStopTheWipeOrTheRestart() {
         failedTeardownCleanups = listOf("SyntheticCleanup")
 
         panic.run()
 
-        assertEquals(1, restarts)
-        assertTrue("the next launch wipes again", marker.pending)
         assertTrue("the wipe still ran", log.contains("sandbox wiped (marker set)"))
-        assertEquals(1, identities.size)
-        assertFalse(log.contains("identity started"))
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aBuildFailureAfterAConfirmedWipeRestarts() {
-        identityBuildFailures = 1
+    fun aTeardownThatThrowsDoesNotStopTheWipeOrTheRestart() {
+        teardownThrows = true
 
         panic.run()
 
-        assertEquals(1, restarts)
-        assertTrue("the next launch wipes again", marker.pending)
-        assertFalse(log.contains("identity started"))
-        assertFalse(runner.isRunning)
-        assertFalse(identityHolder.ending.value)
+        assertTrue("the wipe still ran", log.contains("sandbox wiped (marker set)"))
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aFailedSystemCleanupReportsIncompleteWithoutRestarting() {
+    fun aSessionThatCannotBeEndedDoesNotStopTheWipeOrTheRestart() {
+        sessionEndThrows = true
+
+        panic.run()
+
+        assertTrue(log.indexOf("session ended") < log.indexOf("identity ended"))
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        assertRestartedOnceWithNoNewIdentity()
+    }
+
+    @Test
+    fun aFailedSystemCleanupIsKeptForTheNextProcessToReport() {
         notificationsCleanup.result = { false }
 
         panic.run()
 
-        assertEquals(0, restarts)
         assertTrue("the other cleanups still run", log.contains("cleanup clipboard"))
-        verify(session.messages).addSystemMessage(incomplete)
-        verify(session.messages, never()).addSystemMessage(completed)
+        assertRestartedOnceWithNoNewIdentity()
+        assertEquals("the outcome can no longer be a confirmation", false, outcome.take())
     }
 
     @Test
-    fun aThrowingSystemCleanupReportsIncompleteWithoutRestarting() {
+    fun aThrowingSystemCleanupIsKeptForTheNextProcessToReport() {
         notificationsCleanup.result = { error("synthetic cleanup failure") }
 
         panic.run()
 
-        assertEquals(0, restarts)
         assertTrue(log.contains("cleanup clipboard"))
-        verify(session.messages).addSystemMessage(incomplete)
+        assertRestartedOnceWithNoNewIdentity()
+        assertEquals(false, outcome.take())
     }
 
     @Test
-    fun aThrowFromTheMeshClearReportsIncomplete() {
+    fun `a stage that throws is passed over and the rest still run`() {
+        val oldSession = session
         doAnswer { error("synthetic") }.whenever(identity.mesh).clearAllInternalData()
+        doAnswer { error("synthetic") }.whenever(oldSession.messages).clearAllMessages()
+        doAnswer { error("synthetic") }.whenever(oldSession.geohash).panicReleaseRelays()
 
         panic.run()
 
-        assertEquals(0, restarts)
-        assertEquals(2, identities.size)
-        verify(session.messages).addSystemMessage(incomplete)
-        verify(session.messages, never()).addSystemMessage(completed)
+        assertTrue(log.contains("identity0.store.panicClearPrivateConversations"))
+        assertTrue(log.contains("session0.channels.clearAllChannels"))
+        assertTrue(log.contains("identity0.mesh.stopServices"))
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aFailedConversationClearStillWipesByLocationAndReportsIncomplete() {
+    fun aFailedConversationClearStillWipesByLocation() {
         databaseWipe = { false }
 
         panic.run()
 
         assertTrue(log.contains("sandbox wiped (marker set)"))
-        assertEquals(2, identities.size)
-        verify(session.messages).addSystemMessage(incomplete)
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aMarkerThatCannotBeWrittenStillWipesAndCannotReportCompleted() {
+    fun `a throw while reading the old objects does not stop the wipe`() {
+        readFails = true
+
+        panic.run()
+
+        assertTrue("the stages that can run still do", log.contains("identity0.store.panicClearPrivateConversations"))
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        assertRestartedOnceWithNoNewIdentity()
+    }
+
+    @Test
+    fun `a throw while blanking the screen does not stop the wipe`() {
+        frameFails = true
+
+        panic.run()
+
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        assertRestartedOnceWithNoNewIdentity()
+    }
+
+    @Test
+    fun aMarkerThatCannotBeWrittenStillWipesAndStillKeepsThisProcessFromBuilding() {
         blockMarker()
 
         panic.run()
 
-        assertTrue(log.contains("sandbox wiped (marker unset)"))
-        assertEquals(0, restarts)
-        assertEquals(2, identities.size)
-        verify(session.messages).addSystemMessage(incomplete)
-        verify(session.messages, never()).addSystemMessage(completed)
+        assertFalse("nothing reached the disk", markerFile.exists())
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        // The marker object the holder reads is pending from the first attempt on.
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun anUnconfirmedWipeWritesAMarkerThatFailedAtTheStart() {
+    fun aMarkerThatFailedAtTheStartIsWrittenAgainBeforeTheRestart() {
         blockMarker()
         onWipe = ::unblockMarker
-        wipeResult = WipeResult(leftovers = listOf("files/synthetic"), aliasesLeft = 0)
 
         panic.run()
 
-        assertTrue("written again before the next read could build", marker.pending)
-        assertEquals(1, restarts)
+        assertTrue("on disk, for the next process to find", markerFile.exists())
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun aMarkerThatCanNeverBeWrittenStillRestartsAnUnconfirmedWipe() {
-        blockMarker()
-        wipeResult = WipeResult(leftovers = listOf("files/synthetic"), aliasesLeft = 0)
-
-        panic.run()
-
-        assertFalse(marker.pending)
-        assertEquals(1, restarts)
-    }
-
-    @Test
-    fun withNoSessionTheIdentityIsStillRebuilt() {
+    fun withNobodyLeftInTheAppThePanicStillWipesAndRestarts() {
         val hold = CompletableDeferred<Boolean>()
         databaseWipe = { hold.await() }
-        val oldSession = session
 
         panic.run()
         lifecycle.clear()
         hold.complete(true)
 
-        assertEquals(0, restarts)
-        assertEquals(2, identities.size)
-        assertEquals("no session is built for nobody", 1, sessions.size)
-        assertTrue(log.contains("identity started"))
-        assertTrue(log.contains("identity1.mesh.startServices"))
-        assertTrue(log.contains("identity1.mesh.sendBroadcastAnnounce"))
-        assertFalse("the next session makes its own nickname", log.any { it.endsWith(".saveNickname") })
-        assertNull(identities.last().mesh.delegate)
-        verify(oldSession.messages, never()).addSystemMessage(any())
+        assertTrue(log.contains("sandbox wiped (marker set)"))
+        assertTrue(log.contains("cleanup clipboard"))
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
@@ -551,97 +540,26 @@ class PanicClearTest {
         assertTrue(frame < log.indexOf("identity ended"))
     }
 
+    // Relays must not come back before the process ends: the release leaves them offline
+    // (NostrRelayManagerPanicReconnectRobolectricTest), and nothing in this process starts an
+    // identity that would connect them again.
     @Test
-    fun `a throw while reading the old objects shows incomplete and never completed`() {
-        readFails = true
-
-        panic.run()
-
-        verify(session.messages).addSystemMessage(incomplete)
-        verify(session.messages, never()).addSystemMessage(completed)
-        assertTrue("the stages that can run still do", log.contains("identity0.store.panicClearPrivateConversations"))
-        assertFalse(identityHolder.ending.value)
-        assertFalse(runner.isRunning)
-    }
-
-    @Test
-    fun `a throw while blanking the screen does not stop the wipe`() {
-        frameFails = true
-
-        panic.run()
-
-        assertTrue(log.contains("sandbox wiped (marker set)"))
-        verify(session.messages).addSystemMessage(incomplete)
-        verify(session.messages, never()).addSystemMessage(completed)
-        assertFalse(identityHolder.ending.value)
-        assertFalse(runner.isRunning)
-    }
-
-    @Test
-    fun `a stage that throws counts as not confirming and the rest still run`() {
-        val oldSession = session
-        doAnswer { error("synthetic") }.whenever(oldSession.messages).clearAllMessages()
-
-        panic.run()
-
-        assertTrue(log.contains("session0.channels.clearAllChannels"))
-        verify(session.messages).addSystemMessage(incomplete)
-    }
-
-    @Test
-    fun `the process-wide relays are released, and a throw there reports incomplete`() {
-        val oldSession = session
-        doAnswer { error("synthetic") }.whenever(oldSession.geohash).panicReleaseRelays()
-
-        panic.run()
-
-        assertEquals(0, restarts)
-        verify(session.messages).addSystemMessage(incomplete)
-    }
-
-    // Upstream's panic reconnect (1e3515dd, c1b2e1be): relays must not come back before the wipe is
-    // confirmed, and must come back after it. The release leaves them offline
-    // (NostrRelayManagerPanicReconnectRobolectricTest), and the next identity's start-up is what
-    // connects them again, so it must follow a confirmed wipe and never run after one that failed.
-    @Test
-    fun `relays are released before the wipe and reconnect only through a start-up after it confirms`() {
+    fun `relays are released before the identity ends and nothing reconnects them`() {
         panic.run()
 
         val released = log.indexOf("session0.geohash.panicReleaseRelays")
-        val wiped = log.indexOf("sandbox wiped (marker set)")
-        val started = log.indexOf("identity started")
         assertTrue("released before the identity ends", released in 0 until log.indexOf("identity ended"))
-        assertTrue("the start-up that reconnects follows the confirmed wipe", wiped in 0 until started)
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
-    fun `relays stay down after a wipe that cannot confirm`() {
-        wipeResult = WipeResult(leftovers = listOf("files/synthetic"), aliasesLeft = 0)
-
-        panic.run()
-
-        assertTrue(log.contains("session0.geohash.panicReleaseRelays"))
-        assertFalse("no start-up, so nothing reconnects in this process", log.contains("identity started"))
-        assertEquals(1, restarts)
-    }
-
-    @Test
-    fun `the nickname reaches the new session's storage and state before the mesh announces with it`() {
-        panic.run()
-
-        val announce = log.indexOf("identity1.mesh.sendBroadcastAnnounce")
-        assertTrue(log.indexOf("session1.data.saveNickname") < announce)
-        assertTrue(log.indexOf("session1.state.setNickname") < announce)
-    }
-
-    @Test
-    fun `the old mesh is stopped and detached before the identity ends`() {
+    fun `the mesh is stopped and detached before the identity ends`() {
         val oldMesh = identity.mesh
         panic.run()
 
         assertNull(oldMesh.delegate)
         assertTrue(log.indexOf("identity0.mesh.stopServices") < log.indexOf("identity ended"))
-        assertSame(session.delegate, identity.mesh.delegate)
+        assertFalse(log.any { it.endsWith(".startServices") || it.endsWith(".sendBroadcastAnnounce") })
     }
 
     @Test
@@ -653,24 +571,12 @@ class PanicClearTest {
         panic.run()
         assertEquals(1, log.count { it.endsWith(".store.panicClearPrivateConversations") })
         assertTrue(panic.inProgress)
+        assertEquals(0, restarts)
 
         hold.complete(true)
-        assertFalse(panic.inProgress)
         assertEquals(1, log.count { it.endsWith(".store.panicClearPrivateConversations") })
-        assertEquals(2, identities.size)
-    }
-
-    @Test
-    fun `a second panic after the first works`() {
-        panic.run()
-        val second = session
-
-        panic.run()
-
-        assertEquals(3, identities.size)
-        assertNotSame(second, session)
-        verify(session.messages).addSystemMessage(completed)
-        assertEquals(0, restarts)
+        assertEquals(1, log.count { it.startsWith("sandbox wiped") })
+        assertRestartedOnceWithNoNewIdentity()
     }
 
     @Test
@@ -687,43 +593,26 @@ class PanicClearTest {
         assertFalse(runner.runOnce { error("a second panic ran") })
 
         hold.complete(true)
-        val next = reopened.current as Session
 
-        assertNotSame(heldBack, next)
-        assertSame(identities.last(), next.identity)
-        assertEquals(1, reopened.generation.value)
+        assertEquals(1, restarts)
+        assertEquals("nothing is built for it after the wipe either", heldBack, reopened.current)
+        assertEquals(listOf(heldBack), ended)
+        assertEquals(1, identities.size)
     }
 
     @Test
-    fun `an in-flight message into the old store does not reach the new one`() {
+    fun `an in-flight message into the wiped store is refused`() {
         val real = TestMeshStores(application).appStateStore
         identity.store = real
-        val fresh = TestMeshStores(application).appStateStore
-        val builtBefore = identities.size
 
         panic.run()
-        assertEquals(builtBefore + 1, identities.size)
-        identity.store = fresh
 
         assertFalse(real.addPrivateMessage("synthetic-peer", message("in-flight")))
         assertTrue(real.privateMessages.value.isEmpty())
-        assertTrue(fresh.privateMessages.value.isEmpty())
-        // Only the new identity's store admits messages.
-        assertTrue(fresh.addPrivateMessage("synthetic-peer", message("arrived-after")))
     }
 
     @Test
-    fun `a start-up failure still announces incomplete in the new session`() {
-        startupFails = true
-
-        panic.run()
-
-        verify(session.messages).addSystemMessage(incomplete)
-        assertEquals(0, restarts)
-    }
-
-    @Test
-    fun `the identity is marked ending for the whole wipe`() {
+    fun `the identity is marked ending from the start and stays so`() {
         val hold = CompletableDeferred<Boolean>()
         databaseWipe = { hold.await() }
 
@@ -731,7 +620,50 @@ class PanicClearTest {
         assertTrue(identityHolder.ending.value)
 
         hold.complete(true)
-        assertFalse(identityHolder.ending.value)
+        assertEquals(1, restarts)
+        assertTrue("no identity follows in this process", identityHolder.ending.value)
+    }
+
+    // What the next process does with what the panic left, on the same marker and outcome.
+
+    @Test
+    fun `the next launch wipes again, clears the marker and records a confirmation`() {
+        panic.run()
+        var wipes = 0
+
+        val launch = StartupWipe.finishPendingWipe(application, { wipes++; confirmedWipe }, marker)
+        StartupWipe.replayCleanups(listOf(notificationsCleanup, clipboardCleanup), launch, outcome)
+
+        assertTrue(launch.foundPending)
+        assertEquals("the second wipe", 1, wipes)
+        assertFalse(marker.pending)
+        assertEquals(true, outcome.take())
+        assertNull("said once", outcome.take())
+    }
+
+    @Test
+    fun `the next launch does not report a confirmation after a cleanup the panic could not confirm`() {
+        clipboardCleanup.result = { false }
+        panic.run()
+        clipboardCleanup.result = { true }
+
+        val launch = StartupWipe.finishPendingWipe(application, { confirmedWipe }, marker)
+        StartupWipe.replayCleanups(listOf(notificationsCleanup, clipboardCleanup), launch, outcome)
+
+        assertFalse(marker.pending)
+        assertEquals(false, outcome.take())
+    }
+
+    @Test
+    fun `a next launch that cannot confirm its wipe keeps the marker and reports nothing`() {
+        panic.run()
+
+        val launch = StartupWipe.finishPendingWipe(application, { unconfirmedWipe }, marker)
+        StartupWipe.replayCleanups(listOf(notificationsCleanup, clipboardCleanup), launch, outcome)
+
+        assertTrue(marker.pending)
+        assertNull(outcome.take())
+        assertThrows(IllegalStateException::class.java) { identityHolder.current }
     }
 
     private fun message(id: String) = BitchatMessage(

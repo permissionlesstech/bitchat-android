@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Test hooks around the panic's sandbox wipe, driven through [TestHookReceiver]. Debug builds only:
  * the debug `PanicWipeBindingModule` wraps the wipe with [wrap], the release one binds it directly.
  *
- * - `panic.failWipeOnce`: the next wipe runs, then reports one leftover more, so the panic restarts.
+ * - `panic.failWipeOnce`: the next wipe runs, then reports one leftover more, as a wipe that could not confirm.
  * - `panic.pauseBeforeWipe`: the next wipe waits before it starts, until `panic.resume` or the timeout.
  * - `panic.resume`: releases that wait.
  *

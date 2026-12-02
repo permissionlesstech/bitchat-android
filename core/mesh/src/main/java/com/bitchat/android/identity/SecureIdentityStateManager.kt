@@ -60,8 +60,8 @@ class SecureIdentityStateManager {
         /**
          * Stops every manager built before this call from writing to its storage again, without
          * touching storage. A panic calls it before it wipes the sandbox, so a write still queued
-         * on an old identity's manager cannot put that identity's state back into the storage the
-         * next identity starts on. [clearIdentityData] fences the same way.
+         * on the ended identity's manager cannot put that identity's state back into the wiped
+         * storage. [clearIdentityData] fences the same way.
          */
         fun fenceEarlierInstances() {
             synchronized(privateMediaPinsLock) { privateMediaPinsEpoch += 1 }
@@ -70,9 +70,10 @@ class SecureIdentityStateManager {
         /**
          * Runs [block] with every other thread kept out of the identity's storage: a manager being
          * built elsewhere waits until [block] returns, and a write from elsewhere is refused. The
-         * panic runs the end of the identity, the wipe and the build of the next identity inside
-         * it, so work of the ended identity still finishing on another thread can neither write
-         * into the wipe nor build encrypted storage over a key the wipe is deleting.
+         * panic runs the end of the identity and the wipe inside it, so work of the ended identity
+         * still finishing on another thread can neither write into the wipe nor build encrypted
+         * storage over a key the wipe is deleting. What such work builds once [block] has returned
+         * is removed by the wipe the next process runs before it reads storage.
          *
          * Every manager built before the lock is taken is fenced inside it, so one that finished
          * building just before the panic took the lock never writes again either.

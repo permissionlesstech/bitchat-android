@@ -6,6 +6,7 @@ import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.panic.PanicCleanup
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.spam.SpamFilterPreferences
@@ -34,16 +35,17 @@ class BitchatApplication : Application() {
     @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
 
     override fun onCreate() {
-        // A pending panic marker means a wipe did not finish. Finish it before Hilt, which injects
-        // inside super.onCreate(), or anything else reads storage. If it cannot, the app goes on
-        // and IdentityHolder refuses to build.
+        // A pending panic marker means a panic ended the last process. Wipe again before Hilt, which
+        // injects inside super.onCreate(), or anything else reads storage. If the wipe cannot
+        // confirm, the app goes on and IdentityHolder refuses to build.
         val pendingWipe = StartupWipe.finishPendingWipe(this)
 
         super.onCreate()
 
         // The panic may have died before it undid what it left outside the sandbox: notifications,
-        // conversation shortcuts, the clipboard. Undo them now, before this launch posts anything.
-        if (pendingWipe.foundPending) StartupWipe.replayCleanups(panicCleanups.get())
+        // conversation shortcuts, the clipboard. Undo them now, before this launch posts anything,
+        // and keep how the panic ended for the first chat session to say.
+        if (pendingWipe.foundPending) StartupWipe.replayCleanups(panicCleanups.get(), pendingWipe, PanicOutcome(this))
 
         // Start the single process-wide power policy before transport components are constructed.
         powerManager.get().start()

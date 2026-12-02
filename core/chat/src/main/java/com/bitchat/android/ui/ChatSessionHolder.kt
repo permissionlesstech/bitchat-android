@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Owns the current [ChatSessionComponent]. It is built from the current identity on the first read
  * and ended when the retained lifecycle clears, which is the person leaving the app, or when a
- * panic calls [end] and [replace].
+ * panic calls [end].
  *
  * Reads, [end] and [replace] share one lock, so a reader never sees a session that is being ended.
  */

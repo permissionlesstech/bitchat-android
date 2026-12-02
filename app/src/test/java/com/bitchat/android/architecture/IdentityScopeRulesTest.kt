@@ -38,6 +38,7 @@ class IdentityScopeRulesTest {
         "IdentityHolder" to "owns the identity component, so it outlives every identity",
         "AppIdentityStartup" to "starts each identity through Providers and keeps none of its objects",
         "PanicRunner" to "the scope a panic runs on, which must outlive the session and identity it ends; holds no identity data",
+        "PanicMarker" to "one file and one flag saying a wipe is pending, shared so the identity holder sees what the panic set; holds no identity data",
         "ArtiTorManager" to "network route only; holds no identity data",
         "OkHttpProvider" to "network route only; holds no identity data",
         "TorPreferenceManager" to "network route only; holds no identity data",
@@ -96,6 +97,7 @@ class IdentityScopeRulesTest {
         "LandData" to "process: decoded static globe geometry cache",
         "ReadinessOverride" to "process: debug-only readiness override",
         "SandboxWipeObserver" to "process: debug-only test hook",
+        "ProcessRestartObserver" to "process: debug-only test hook",
         "DebugSandboxWipeHooks" to "process: debug-only test hook",
         "TestHookDriver" to "process: debug-only test hook",
         "WearTestHookDriver" to "process: debug-only test hook",
@@ -210,8 +212,10 @@ class IdentityScopeRulesTest {
     fun theReplaceRuleSeesACallAnywhereButPanicClear() {
         val model = Model(
             listOf(
-                Src("core/chat/src/main/java/x/PanicClear.kt", "class PanicClear { fun f() { identityHolder.replace { true }; sessionHolder.replace() } }"),
+                Src("core/chat/src/main/java/x/PanicClear.kt", "class PanicClear { fun f() { identityHolder.end { }; identityHolder.replace { true }; sessionHolder.replace() } }"),
                 Src("app/src/main/java/x/Stray.kt", "class Stray { fun f() { holder.replace { true } } }"),
+                Src("app/src/main/java/x/Ender.kt", "class Ender { fun f() { holder.end { wipe() } } }"),
+                Src("app/src/main/java/x/Range.kt", "class Range { fun f() = range.end.toString() + matcher.end() }"),
                 Src("app/src/main/java/x/Wrapped.kt", "class Wrapped { fun f() { holder\n  .replace { true } } }"),
                 Src("app/src/debug/java/x/Hook.kt", "class Hook { fun f() = holder.replace { true } }"),
                 Src("app/src/main/java/x/Text.kt", "class Text { fun f() = name.replace(\"a\", \"b\") }"),
@@ -220,7 +224,7 @@ class IdentityScopeRulesTest {
             ),
         )
         val found = replaceViolations(model)
-        assertEquals(listOf("Hook.kt", "Stray.kt", "Wrapped.kt"), found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted())
+        assertEquals(listOf("Ender.kt", "Hook.kt", "Stray.kt", "Wrapped.kt"), found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted())
     }
 
     private val identityCache = """
@@ -712,11 +716,14 @@ class IdentityScopeRulesTest {
         } + exempt.filterValues { it.isBlank() }.keys.map { "'$it' is in TEARDOWN_EXEMPT without a reason." }
     }
 
-    /** `replace()` on the session holder and `replace { ... }` on the identity holder: nothing else has either. */
+    /**
+     * `replace()` on the session holder, and `replace { ... }` and `end { ... }` on the identity
+     * holder: nothing else has any of them.
+     */
     private fun replaceViolations(model: Model): List<String> =
         model.sources.filterNot { it.path.endsWith("/PanicClear.kt") }.mapNotNull { src ->
-            if (Regex("""\.\s*replace\s*(\(\s*\)|\{|\(\s*\{)""").containsMatchIn(src.code)) {
-                "${src.path} calls replace on a holder. Only PanicClear ends an identity or a session."
+            if (Regex("""\.\s*(replace\s*(\(\s*\)|\{|\(\s*\{)|end\s*\{)""").containsMatchIn(src.code)) {
+                "${src.path} calls replace or end on a holder. Only PanicClear ends an identity or a session."
             } else {
                 null
             }

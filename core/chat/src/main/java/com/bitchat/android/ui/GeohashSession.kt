@@ -174,8 +174,8 @@ class GeohashSession(
      * it, and what it stored goes with the panic's wipe of the sandbox.
      *
      * Relays stay offline afterwards, and nothing here subscribes again: the identity being wiped
-     * must not be asked for once more. The next identity's start-up reconnects, after the wipe has
-     * confirmed.
+     * must not be asked for once more. The panic ends the process; the next one's start-up
+     * connects again, after its own wipe has confirmed.
      */
     fun panicReleaseRelays() {
         subscriptionManager.unsubscribeAllOwned()

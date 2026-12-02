@@ -137,6 +137,7 @@ object KeepList {
         KeptPath("files/profileinstaller_*", "ART profile markers"),
         KeptPath("no_backup/panic_pending", "the panic marker"),
         KeptPath("no_backup/saved_screens_stale", "a flag that saved screen state predates a wipe"),
+        KeptPath("no_backup/panic_outcome", "one byte: whether the last panic's wipe confirmed"),
     )
 
     val paths: List<KeptPath> = kept + prefs.map {

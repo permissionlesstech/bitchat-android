@@ -17,12 +17,20 @@ import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.testhook.ChatSessionTestAccess
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
+import com.bitchat.android.panic.PanicRestart
 import org.junit.Rule
 import org.junit.Test
 
 class ComposerPanicInstrumentedTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it, and
+    // the same Activity goes on with the next launch's identity.
+    private val restart = PanicRestart()
+    @Before fun installRestart() = restart.install()
+    @After fun uninstallRestart() = restart.uninstall()
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun session() = ChatSessionTestAccess.of(compose.activity)

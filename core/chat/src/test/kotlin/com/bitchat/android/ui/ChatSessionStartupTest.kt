@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import android.content.Context
+import com.bitchat.android.core.chat.R
 import com.bitchat.android.di.ChatSessionComponent
 import com.bitchat.android.di.ChatSessionLifetimeEntryPoint
 import com.bitchat.android.di.ChatSessionTeardown
@@ -14,12 +15,15 @@ import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.MessageRouterHolder
 import com.bitchat.android.services.TestMeshStores
 import com.bitchat.android.ui.debug.DebugSettingsManager
 import dagger.hilt.internal.GeneratedComponent
+import java.io.File
+import java.nio.file.Files
 import java.util.Date
 import javax.inject.Provider
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +56,14 @@ import org.mockito.kotlin.whenever
 class ChatSessionStartupTest {
 
     private val scheduler = TestCoroutineScheduler()
-    private val context = mock<Context>().also { whenever(it.applicationContext).thenReturn(it) }
+    private val context = mock<Context>().also {
+        whenever(it.applicationContext).thenReturn(it)
+        whenever(it.getString(R.string.system_panic_completed)).thenReturn("synthetic completed")
+        whenever(it.getString(R.string.system_panic_incomplete)).thenReturn("synthetic incomplete")
+    }
+    private val panicOutcome = PanicOutcome(
+        File(Files.createTempDirectory("panic-outcome").toFile().apply { deleteOnExit() }, PanicOutcome.NAME),
+    )
 
     // The identity's objects: one set, shared by each session built from it.
     /** The mesh the identity holds, as the contact directory sees it; a test replaces or drops it. */
@@ -140,6 +151,7 @@ class ChatSessionStartupTest {
             transferProgress = transferProgress,
             favorites = mock<FavoritesPersistenceService>(),
             powerManager = powerManager,
+            panicOutcome = panicOutcome,
         )
 
         fun end() = DefaultChatSessionEnder().end(FakeSessionComponent(teardown, scope))
@@ -156,6 +168,63 @@ class ChatSessionStartupTest {
 
     @After
     fun cancelSessions() = builtSessions.forEach { it.scope.cancel() }
+
+    // How a panic ended is said by the first session of the process that followed it.
+
+    @Test
+    fun `the first session after a panic whose wipe confirmed says it completed`() {
+        panicOutcome.record(confirmed = true)
+        val session = session()
+
+        session.startup.start()
+
+        verify(session.messageManager).addSystemMessage("synthetic completed")
+        verify(session.messageManager, never()).addSystemMessage("synthetic incomplete")
+    }
+
+    @Test
+    fun `the first session after a panic that could not confirm says so and never that it completed`() {
+        panicOutcome.markUnconfirmed()
+        panicOutcome.record(confirmed = true)
+        val session = session()
+
+        session.startup.start()
+
+        verify(session.messageManager).addSystemMessage("synthetic incomplete")
+        verify(session.messageManager, never()).addSystemMessage("synthetic completed")
+    }
+
+    @Test
+    fun `the outcome of a panic is said once, not by every session`() {
+        panicOutcome.record(confirmed = true)
+        session().startup.start()
+        val second = session()
+
+        second.startup.start()
+
+        verify(second.messageManager, never()).addSystemMessage(any())
+    }
+
+    @Test
+    fun `a session with no panic behind it says nothing`() {
+        val session = session()
+
+        session.startup.start()
+
+        verify(session.messageManager, never()).addSystemMessage(any())
+    }
+
+    @Test
+    fun `a session that has already ended leaves the outcome for one that starts`() {
+        panicOutcome.record(confirmed = true)
+        val ended = session()
+        ended.end()
+
+        ended.startup.start()
+
+        verify(ended.messageManager, never()).addSystemMessage(any())
+        assertEquals(true, panicOutcome.take())
+    }
 
     @Test
     fun `stop runs when the session ends`() {

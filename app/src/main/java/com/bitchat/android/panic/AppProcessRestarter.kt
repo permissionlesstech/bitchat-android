@@ -8,9 +8,12 @@ import javax.inject.Inject
 
 /**
  * Opens the launcher Activity in a fresh task and ends the process, so the system starts the app
- * again in a new one. After a panic that could not confirm, the panic marker is still set then,
- * and the new process finishes the wipe before anything reads storage. After a quit the app was
- * opened during, the new process starts from the stored settings.
+ * again in a new one. After a panic the marker is still set then, and the new process wipes the
+ * sandbox again before anything reads storage. After a quit the app was opened during, the new
+ * process starts from the stored settings.
+ *
+ * The process ends whether or not the Activity opens. With the app off screen the system may
+ * refuse to open it; the next launch, whoever starts it, then finishes what was pending.
  */
 class AppProcessRestarter @Inject constructor(
     @ApplicationContext private val context: Context,

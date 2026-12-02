@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,26 +105,92 @@ class StartupWipeTest {
         assertTrue(marker.pending)
     }
 
+    private val outcome = PanicOutcome(context)
+    private val wiped = StartupWipe.Outcome(foundPending = true, markerClear = true)
+    private val notWiped = StartupWipe.Outcome(foundPending = true, markerClear = false)
+
+    private fun cleanup(name: String, ran: MutableList<String> = mutableListOf(), run: () -> Boolean) = object : PanicCleanup {
+        override val name = name
+        override fun run(): Boolean {
+            ran += name
+            return run()
+        }
+    }
+
     @Test
     fun replayingTheCleanupsRunsEveryOneAndSurvivesFailures() {
         val ran = mutableListOf<String>()
-        fun cleanup(name: String, run: () -> Boolean) = object : PanicCleanup {
-            override val name = name
-            override fun run(): Boolean {
-                ran += name
-                return run()
-            }
-        }
 
         StartupWipe.replayCleanups(
             listOf(
-                cleanup("throws") { error("synthetic") },
-                cleanup("fails") { false },
-                cleanup("works") { true },
+                cleanup("throws", ran) { error("synthetic") },
+                cleanup("fails", ran) { false },
+                cleanup("works", ran) { true },
             ),
+            wiped,
+            outcome,
         )
 
         assertEquals(listOf("throws", "fails", "works"), ran)
+    }
+
+    @Test
+    fun aConfirmedWipeWithEveryCleanupUndoneIsRecordedAsConfirmed() {
+        StartupWipe.replayCleanups(listOf(cleanup("works") { true }), wiped, outcome)
+
+        assertEquals(true, outcome.take())
+    }
+
+    @Test
+    fun aCleanupThatFailsOrThrowsAtLaunchIsNotAConfirmation() {
+        StartupWipe.replayCleanups(listOf(cleanup("works") { true }, cleanup("fails") { false }), wiped, outcome)
+        assertEquals(false, outcome.take())
+
+        StartupWipe.replayCleanups(listOf(cleanup("throws") { error("synthetic") }), wiped, outcome)
+        assertEquals(false, outcome.take())
+    }
+
+    @Test
+    fun whatThePanicCouldNotConfirmIsNotOverwrittenByAConfirmedLaunch() {
+        outcome.markUnconfirmed()
+
+        StartupWipe.replayCleanups(listOf(cleanup("works") { true }), wiped, outcome)
+
+        assertEquals(false, outcome.take())
+    }
+
+    @Test
+    fun aWipeThatCannotConfirmRecordsNoOutcomeYet() {
+        val ran = mutableListOf<String>()
+
+        StartupWipe.replayCleanups(listOf(cleanup("works", ran) { true }), notWiped, outcome)
+
+        assertEquals("the cleanups still run", listOf("works"), ran)
+        assertNull(outcome.take())
+    }
+
+    @Test
+    fun aPendingMarkerAtLaunchEndsInAClearMarkerAndAConfirmedOutcome() {
+        marker.set()
+        seed("files/synthetic_leftover")
+        var runs = 0
+
+        val launch = StartupWipe.finishPendingWipe(context, { runs++; confirmed }, marker)
+        StartupWipe.replayCleanups(listOf(cleanup("works") { true }), launch, outcome)
+
+        assertEquals(1, runs)
+        assertFalse(marker.pending)
+        assertEquals(true, outcome.take())
+        assertNull("told once", outcome.take())
+    }
+
+    @Test
+    fun theWipeKeepsTheOutcome() {
+        outcome.record(confirmed = true)
+
+        SandboxWipe(context, keyStore = NoAliases).run()
+
+        assertEquals(true, outcome.take())
     }
 
     @Test

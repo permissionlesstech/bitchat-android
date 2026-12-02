@@ -69,7 +69,7 @@ interface IdentityLifetimeEntryPoint {
     fun scope(): CoroutineScope
 }
 
-/** Ends an identity: [IdentityHolder.replace] calls it on the component it is retiring. */
+/** Ends an identity: [IdentityHolder] calls it on the component it is retiring. */
 fun interface IdentityEnder {
     /** Returns the names of the cleanups that failed. */
     fun end(component: IdentityComponent): List<String>

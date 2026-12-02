@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Process
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.app.NotificationCompat
 import androidx.security.crypto.MasterKey
@@ -32,6 +31,7 @@ import java.util.UUID
 import kotlin.concurrent.thread
 import kotlinx.coroutines.isActive
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,9 +43,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * What a confirmed panic leaves, on the real application graph: the sandbox holds only what the
- * keep list names, the kept settings survive, everything outside the sandbox is undone, and the
- * app goes on in the same process on a new identity whose storage works.
+ * What a panic leaves when it asks for the restart it ends in, on the real application graph: the
+ * sandbox holds only what the keep list names, the kept settings survive, everything outside the
+ * sandbox is undone, the marker is still set and no identity exists. Then what the launch after it
+ * does: the wipe again, the marker cleared, a new identity whose storage works, and the outcome
+ * said in its first chat. The restart itself is stood in for ([PanicRestart]).
  *
  * Seeds synthetic data and wipes the app's data, which the clean emulator is for.
  */
@@ -86,8 +88,14 @@ class PanicContractTest {
 
     private var themeBefore: String? = null
 
+    private val restart = PanicRestart()
+
+    @Before
+    fun setUp() = restart.install()
+
     @After
     fun tearDown() {
+        restart.uninstall()
         SandboxWipeObserver.afterWipe = null
         val settings = context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit()
         themeBefore?.let { settings.putString(THEME, it) } ?: settings.remove(THEME)
@@ -98,65 +106,91 @@ class PanicContractTest {
     }
 
     @Test
-    fun aConfirmedPanicLeavesOnlyTheKeepListAndGoesOnInTheSameProcess() {
+    fun aPanicLeavesOnlyTheKeepListAndAsksForTheRestartWithTheMarkerSet() {
         rule.awaitChat()
-        val process = Process.myPid()
         val holder = graph().identityHolder()
         val oldScope = holder.entryPoint<IdentityLifetimeEntryPoint>().scope()
+        val oldStore = graph().appStateStore()
         seed()
         // Held across the panic, as a holder that outlives the identity would hold it.
         val builtBeforeTheWipe = SecureIdentityStateManager(context)
         assertTrue(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
+        val app = context
+        val completed = rule.activity.getString(R.string.system_panic_completed)
 
         var leftovers: List<String>? = null
         var aliases: List<String>? = null
         var confirmed = false
         SandboxWipeObserver.afterWipe = { result ->
-            leftovers = sandboxOutsideTheKeepList()
+            leftovers = sandboxOutsideTheKeepList(app)
             aliases = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList()
             confirmed = result.confirmed
         }
-
-        val before = holder.generation.value
-        rule.runOnUiThread { session().panicClear().run() }
-        rule.waitUntil(timeoutMillis = 15_000) {
-            holder.generation.value == before + 1 && !session().panicClear().inProgress
+        // Read at the restart request, on the panic's thread.
+        var oldScopeActive = true
+        var seededFileLeft = true
+        var seededNotificationLeft = true
+        var clip: String? = "unread"
+        var debugEntryLeft = true
+        var keptTheme: String? = null
+        var unknownSettingLeft = true
+        var outcomeSaidAlready = true
+        restart.atRestart = {
+            oldScopeActive = oldScope.isActive
+            seededFileLeft = File(app.filesDir, "images/incoming/synthetic.jpg").exists()
+            seededNotificationLeft = app.getSystemService(NotificationManager::class.java).activeNotifications
+                .any { it.id == NOTIFICATION_ID }
+            clip = app.getSystemService(ClipboardManager::class.java).primaryClip
+                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            debugEntryLeft = graph().debugSettings().debugMessages.value.any { DEBUG_ENTRY in it.content }
+            val settings = app.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE)
+            keptTheme = settings.getString(THEME, null)
+            unknownSettingLeft = settings.contains(UNKNOWN_SETTING)
+            outcomeSaidAlready = oldStore.publicMessages.value.any { it.content == completed }
         }
-        rule.awaitChat()
 
-        // A restart would have ended this process.
-        assertEquals(process, Process.myPid())
-        assertFalse(rule.activity.isFinishing)
-        assertFalse(oldScope.isActive)
+        rule.runOnUiThread { session().panicClear().run() }
+        rule.waitUntil(timeoutMillis = 15_000) { restart.requests > 0 && !session().panicClear().inProgress }
+
+        // The panic asked for the restart once, with the marker set and no identity to go on with.
+        assertEquals(1, restart.requests)
+        val left = restart.left!!
+        assertTrue(left.markerPending)
+        assertTrue(left.markerOnDisk)
+        assertTrue(left.identityEnding)
+        assertFalse("no identity is built in the process a panic ran in", left.anIdentityCouldBeBuilt)
+        assertFalse(oldScopeActive)
+        assertFalse("only the next process says how the panic ended", outcomeSaidAlready)
+
+        // The data left the disk before the restart was asked for.
         assertTrue(confirmed)
         assertEquals("only the keep list survives the wipe", emptyList<String>(), leftovers)
         assertEquals("no Keystore entry survives the wipe", emptyList<String>(), aliases)
+        assertFalse(seededFileLeft)
+        // The kept setting survives by key, the unknown one beside it does not.
+        assertEquals("Dark", keptTheme)
+        assertFalse(unknownSettingLeft)
+
+        // Every system-side cleanup ran before it too.
+        assertFalse("the seeded notification is gone", seededNotificationLeft)
+        assertTrue("the clipboard no longer holds the seeded clip", clip != CLIP)
+        assertFalse(debugEntryLeft)
+
+        // The launch that follows found the marker, wiped again and cleared it.
+        val launch = restart.nextLaunch!!
+        assertTrue(launch.foundPending)
+        assertTrue(launch.markerClear)
         assertFalse(PanicMarker(context).pending)
 
-        // The kept setting survives by key, the unknown one beside it does not.
-        val settings = context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE)
-        assertEquals("Dark", settings.getString(THEME, null))
-        assertFalse(settings.contains(UNKNOWN_SETTING))
-
-        // The seeded data is gone, from disk and from the new identity.
-        assertFalse(File(context.filesDir, "images/incoming/synthetic.jpg").exists())
+        // It starts on a new identity, with nothing of the seeded data.
+        rule.activityRule.scenario.recreate()
+        rule.awaitChat()
         assertNull(graph().appStateStore().privateMessages.value[PEER])
         assertTrue(holder.entryPoint<NostrIdentityEntryPoint>().geohashBookmarksStore().bookmarks.value.isEmpty())
         assertTrue(graph().favorites().getOurFavorites().isEmpty())
         // A manager built after the wipe opens storage again rather than the ended identity's.
         assertFalse(SecureIdentityStateManager(context).isVerifiedFingerprint(VERIFIED))
         assertFalse(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
-
-        // Every system-side cleanup ran.
-        val active = context.getSystemService(NotificationManager::class.java).activeNotifications
-        assertTrue("the seeded notification is gone", active.none { it.id == NOTIFICATION_ID })
-        var clip: String? = "unread"
-        rule.runOnUiThread {
-            clip = context.getSystemService(ClipboardManager::class.java).primaryClip
-                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-        }
-        assertTrue("the clipboard no longer holds the seeded clip", clip != CLIP)
-        assertTrue(graph().debugSettings().debugMessages.value.none { DEBUG_ENTRY in it.content })
 
         // The new identity's encrypted storage works over the wiped keys.
         rule.runOnUiThread {
@@ -166,15 +200,19 @@ class PanicContractTest {
             assertTrue(secure.clearSecureValuesSynchronously("synthetic_probe"))
         }
 
-        val completed = rule.activity.getString(R.string.system_panic_completed)
-        assertTrue(graph().appStateStore().publicMessages.value.any { it.content == completed })
+        // Its first chat says the wipe confirmed, once.
+        rule.waitUntil(timeoutMillis = 10_000) {
+            graph().appStateStore().publicMessages.value.any { it.content == completed }
+        }
+        assertEquals(1, graph().appStateStore().publicMessages.value.count { it.content == completed })
+        assertNull(PanicOutcome(context).take())
     }
 
     /**
      * A manager that starts building while the panic holds the identity's storage builds nothing,
      * its master key included, until the panic lets go. Built before the wipe ends and finished
-     * after it, the master key and the keyset were made by two key generators that do not exclude
-     * each other, and the next identity's keyset was left under a key that no longer existed: an
+     * after it, the master key and the keyset would be made by two key generators that do not
+     * exclude each other, and a keyset left under a key that no longer exists is an
      * AEADBadTagException on every later launch.
      */
     @Test
@@ -182,7 +220,6 @@ class PanicContractTest {
         rule.awaitChat()
         // Read once: the rule's activity waits for the main thread, which the wipe holds.
         val app = context
-        val holder = graph().identityHolder()
         val storage = SecureIdentityStateManager::class.java.getDeclaredField("storageLock")
             .apply { isAccessible = true }.get(null) as ReentrantReadWriteLock
         val failures = Collections.synchronizedList(mutableListOf<Throwable>())
@@ -207,17 +244,18 @@ class PanicContractTest {
                 .containsAlias(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
         }
 
-        val before = holder.generation.value
+        // The manager finishes once the panic lets go, before anything stands in for the next process.
+        restart.atRestart = { manager!!.join(10_000) }
         rule.runOnUiThread { session().panicClear().run() }
-        rule.waitUntil(timeoutMillis = 15_000) {
-            holder.generation.value == before + 1 && !session().panicClear().inProgress
-        }
-        manager!!.join(10_000)
+        rule.waitUntil(timeoutMillis = 30_000) { restart.requests > 0 && !session().panicClear().inProgress }
 
         assertTrue("the manager waited for the panic", waited)
         assertEquals("no master key is built while the panic holds the storage", false, masterKeyWhileHeld)
+        assertFalse(manager!!.isAlive)
         assertEquals(emptyList<Throwable>(), failures)
-        // The storage opens again under the key the next identity built.
+        // What that manager built after the wipe, the next launch's wipe removed: the storage
+        // opens again under the key the next identity built.
+        assertTrue(restart.nextLaunch!!.markerClear)
         SecureIdentityStateManager(app)
     }
 
@@ -273,7 +311,7 @@ class PanicContractTest {
      * Walks the sandbox the wipe covers and returns each file, and each empty directory, that the
      * keep list does not name, relative to its root.
      */
-    private fun sandboxOutsideTheKeepList(): List<String> {
+    private fun sandboxOutsideTheKeepList(context: Context): List<String> {
         val kept = KeepList.paths.map { it.relative }
         fun isKept(rel: String) = kept.any { k ->
             if (k.endsWith("*")) {

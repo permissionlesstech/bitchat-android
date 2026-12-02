@@ -9,17 +9,24 @@ import java.nio.file.StandardOpenOption
 /**
  * A file in `no_backup` that says a panic wipe started and has not been confirmed. It survives
  * the process, so the next start can finish the wipe. [SandboxWipe] keeps it.
+ *
+ * An instance that was asked to [set] the marker reads as pending from then on, even when the
+ * file could not be written: the process a panic started in never takes the marker for clear.
  */
 class PanicMarker(private val file: File) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, NAME))
 
-    val pending: Boolean get() = file.exists()
+    @Volatile
+    private var raised = false
+
+    val pending: Boolean get() = raised || file.exists()
 
     /**
      * Writes the marker and forces it, and its directory entry, to disk before returning: without
      * the directory a power loss can drop the new file even though its contents were synced.
      */
     fun set() {
+        raised = true
         val dir = file.parentFile
         dir?.mkdirs()
         FileOutputStream(file).use {
@@ -30,7 +37,11 @@ class PanicMarker(private val file: File) {
     }
 
     /** Deletes the marker; true only once it is gone. A delete that failed is not a clear. */
-    fun clear(): Boolean = file.delete() || !file.exists()
+    fun clear(): Boolean {
+        val gone = file.delete() || !file.exists()
+        if (gone) raised = false
+        return gone
+    }
 
     private fun syncDirectory(dir: File) {
         FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) }

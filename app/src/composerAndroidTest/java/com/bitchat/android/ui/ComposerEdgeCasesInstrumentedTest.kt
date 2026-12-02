@@ -13,11 +13,19 @@ import com.bitchat.android.R
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.testhook.ChatSessionTestAccess
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
+import com.bitchat.android.panic.PanicRestart
 import org.junit.Rule
 import org.junit.Test
 
 class ComposerEdgeCasesInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it, and
+    // the same Activity goes on with the next launch's identity.
+    private val restart = PanicRestart()
+    @Before fun installRestart() = restart.install()
+    @After fun uninstallRestart() = restart.uninstall()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val editor = hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Send)
     private fun field() = compose.onNode(editor)
@@ -136,7 +144,11 @@ class ComposerEdgeCasesInstrumentedTest {
             openConfirmation()
             compose.mainClock.autoAdvance = false
             try {
-                confirmAndWait()
+                // With the clock held no new screen is composed, so the outcome cannot be said yet:
+                // wait for the restart the panic asks for.
+                val asked = restart.requests
+                compose.onNodeWithText(context.getString(R.string.panic_confirm_action)).performClick()
+                compose.waitUntil(30_000) { restart.requests > asked && !session().panicClear().inProgress }
                 repeat(frames) { compose.mainClock.advanceTimeByFrame() }
                 val retained = compose.onAllNodesWithText("SyntheticMentionPeer", substring = true)
                 val count = retained.fetchSemanticsNodes().size

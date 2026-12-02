@@ -4,17 +4,20 @@ import android.content.Context
 import android.util.Log
 
 /**
- * Finishes a panic wipe that was interrupted or could not confirm. A pending [PanicMarker] means
- * the sandbox may still hold what the panic meant to remove, so this runs from
- * `Application.onCreate()` before Hilt, and anything else, reads storage.
+ * Finishes a panic's wipe in the process that follows it. Every panic ends its process with the
+ * [PanicMarker] still set, and so does one that was interrupted. A pending marker means the
+ * sandbox may hold what the panic meant to remove, or what a thread of the ended process wrote
+ * after its wipe, so this runs from `Application.onCreate()` before Hilt, and anything else, reads
+ * storage. Nothing else clears the marker.
  */
 object StartupWipe {
     private const val TAG = "StartupWipe"
     private const val ATTEMPTS = 2
 
     /**
-     * @property foundPending a marker was pending at launch: a panic did not finish, so what it
-     * left outside the sandbox may be there too, and [replayCleanups] should run.
+     * @property foundPending a marker was pending at launch: a panic ended the process before, or
+     * died on the way, so what it left outside the sandbox may be there too, and [replayCleanups]
+     * should run.
      * @property markerClear the marker is now clear; when it is not, `IdentityHolder` refuses to
      * build, so nothing runs over unwiped storage.
      */
@@ -57,12 +60,6 @@ object StartupWipe {
     }
 
     /**
-     * Runs the panic's system-side cleanups again after a launch that found a pending marker: the
-     * process may have died before the panic reached them, leaving notifications, conversation
-     * shortcuts or a copied clip. Every cleanup runs; a failure is logged by name and never stops
-     * the launch.
-     */
-    /**
      * True once after a panic, for the next Activity created, which then starts with no saved
      * state: state saved before the panic names the ended identity's screens. The panic and the
      * startup wipe set it.
@@ -74,15 +71,35 @@ object StartupWipe {
         return true
     }
 
-    fun replayCleanups(cleanups: Iterable<PanicCleanup>) {
+    /**
+     * Runs the panic's system-side cleanups again after a launch that found a pending marker: the
+     * process may have died before the panic reached them, leaving notifications, conversation
+     * shortcuts or a copied clip. Every cleanup runs; a failure is logged by name and never stops
+     * the launch.
+     *
+     * Then records in [outcome] how the panic ended, for the first chat session to say, but only
+     * when [pendingWipe] confirmed: until then no identity is built and there is nobody to tell.
+     * The outcome is a confirmation only if the wipe confirmed and every cleanup here did.
+     */
+    fun replayCleanups(cleanups: Iterable<PanicCleanup>, pendingWipe: Outcome, outcome: PanicOutcome) {
+        var undone = true
         for (cleanup in cleanups) {
-            val undone = try {
+            val confirmed = try {
                 cleanup.run()
             } catch (e: Exception) {
                 Log.e(TAG, "System-side cleanup threw: ${cleanup.name}: ${e.javaClass.simpleName}")
-                continue
+                false
             }
-            if (!undone) Log.e(TAG, "System-side cleanup failed: ${cleanup.name}")
+            if (!confirmed) {
+                Log.e(TAG, "System-side cleanup failed: ${cleanup.name}")
+                undone = false
+            }
+        }
+        if (!pendingWipe.markerClear) return
+        try {
+            outcome.record(confirmed = undone)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not record the panic's outcome: ${e.javaClass.simpleName}")
         }
     }
 }

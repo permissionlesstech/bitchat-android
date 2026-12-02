@@ -4,6 +4,8 @@ import com.bitchat.android.panic.testPanicMarker
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Provider
@@ -278,6 +280,124 @@ class IdentityHolderTest {
         assertThrows(IllegalStateException::class.java) { holder.replace { true } }
 
         assertEquals(1, builds.get())
+    }
+
+    @Test
+    fun `end runs the wipe after the identity ended and builds nothing`() {
+        val holder = holder()
+        holder.current
+        marker.set()
+        holder.beginEnding()
+        log.clear()
+
+        val failed = holder.end { log += "wipe" }
+
+        assertEquals(listOf("end", "wipe"), log.toList())
+        assertEquals(emptyList<String>(), failed)
+        assertEquals(1, builds.get())
+        assertEquals(0, holder.generation.value)
+        assertTrue("no identity follows in this process", holder.ending.value)
+    }
+
+    @Test
+    fun `after end no read builds an identity while the marker is pending`() {
+        val holder = holder()
+        holder.current
+        marker.set()
+
+        holder.end { }
+
+        assertThrows(IllegalStateException::class.java) { holder.current }
+        assertThrows(IllegalStateException::class.java) { holder.current }
+        assertEquals(1, builds.get())
+    }
+
+    @Test
+    fun `end before any read ends nothing and still wipes`() {
+        val holder = holder()
+        marker.set()
+
+        holder.end { log += "wipe" }
+
+        assertEquals(listOf("wipe"), log.toList())
+        assertEquals(0, builds.get())
+    }
+
+    @Test
+    fun `end wipes whatever the teardown did and names what failed`() {
+        val holder = holder()
+        holder.current
+        marker.set()
+        failedNames = listOf("relay")
+        log.clear()
+
+        assertEquals(listOf("relay"), holder.end { log += "wipe" })
+        assertEquals(listOf("end", "wipe"), log.toList())
+    }
+
+    @Test
+    fun `end wipes even when the teardown throws`() {
+        val throwing = IdentityHolder(builder, IdentityEnder { error("synthetic teardown failure") }, marker)
+        throwing.current
+        marker.set()
+        log.clear()
+
+        val failed = throwing.end { log += "wipe" }
+
+        assertEquals(listOf("wipe"), log.toList())
+        assertEquals(1, failed.size)
+        assertThrows(IllegalStateException::class.java) { throwing.current }
+    }
+
+    @Test
+    fun `a reader on another thread waits for end and then finds the marker`() {
+        val holder = holder()
+        holder.current
+        marker.set()
+        val wipeStarted = CountDownLatch(1)
+        val releaseWipe = CountDownLatch(1)
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val ending = pool.submit {
+                holder.end {
+                    wipeStarted.countDown()
+                    releaseWipe.await(10, TimeUnit.SECONDS)
+                }
+            }
+            assertTrue(wipeStarted.await(10, TimeUnit.SECONDS))
+            val reader = Executors.newSingleThreadExecutor()
+            try {
+                val read = reader.submit<Any> { holder.current }
+                assertThrows(TimeoutException::class.java) { read.get(200, TimeUnit.MILLISECONDS) }
+                releaseWipe.countDown()
+                ending.get(10, TimeUnit.SECONDS)
+                val failure = assertThrows(ExecutionException::class.java) { read.get(10, TimeUnit.SECONDS) }
+                assertTrue(failure.cause is IllegalStateException)
+            } finally {
+                reader.shutdownNow()
+            }
+            assertEquals(1, builds.get())
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `once the marker is cleared after end the next read builds and the generation moves`() {
+        val holder = holder()
+        holder.current
+        marker.set()
+        holder.beginEnding()
+        holder.end { }
+
+        // Only the next process's startup wipe clears the marker. A device test, which cannot
+        // outlive its process, clears it the same way to stand in for that process.
+        marker.clear()
+
+        holder.current
+        assertEquals(2, builds.get())
+        assertFalse(holder.ending.value)
+        assertEquals(1, holder.generation.value)
     }
 
     @Test

@@ -1022,9 +1022,9 @@ class NostrRelayManager internal constructor(
      *
      * It never reconnects, and leaves connectivity undesired, so nothing during the wipe (a route
      * change, a late subscription, a relay request from the ending session) can bring relays back.
-     * The panic's next identity reconnects when its start-up connects, and that start runs only once
-     * the wipe has confirmed; a wipe that cannot confirm restarts the process instead. Upstream's
-     * `reconnect` flag and its withheld retry are therefore not needed here.
+     * The panic ends the process next, and relays come back only when the process after it starts
+     * its identity, which it does once its own wipe has confirmed. Upstream's `reconnect` flag and
+     * its withheld retry are therefore not needed here.
      */
     fun clearAllOnPanic() {
         synchronized(sessionLock) {

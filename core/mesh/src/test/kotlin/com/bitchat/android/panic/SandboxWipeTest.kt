@@ -102,6 +102,7 @@ class SandboxWipeTest {
         write("cache/universal_apk/app.apk")
         write("cache/relays_123.csv")
         write("no_backup/panic_pending")
+        write("no_backup/panic_outcome")
         write("no_backup/androidx.work.workdb-wal")
         write("files/profileinstaller_x")
         write("files/other")
@@ -113,6 +114,7 @@ class SandboxWipeTest {
             "cache/universal_apk/app.apk",
             "cache/relays_123.csv",
             "no_backup/panic_pending",
+            "no_backup/panic_outcome",
             "no_backup/androidx.work.workdb-wal",
             "files/profileinstaller_x",
         )) {

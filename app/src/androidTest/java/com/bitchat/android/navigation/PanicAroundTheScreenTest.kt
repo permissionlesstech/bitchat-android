@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.getOrNull
 import java.io.File
 import kotlin.math.abs
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,9 +25,9 @@ import com.bitchat.android.di.ChatSessionLifetimeEntryPoint
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
+import com.bitchat.android.panic.PanicRestart
 import com.bitchat.android.testhook.ChatSessionTestAccess
 import com.bitchat.android.testhook.MeshTestAccess
-import com.bitchat.android.ui.ChatSessionHolder
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.PanicClear
 import com.bitchat.android.ui.entryPoint
@@ -45,16 +44,16 @@ import kotlinx.coroutines.isActive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A panic against what the screen is doing: drawing, stopped, or reopened during the wipe.
+ * A panic against what the screen is doing: drawing, stopped, or reopened during the wipe. Each
+ * runs up to the restart the panic asks for, which is stood in for ([PanicRestart]).
  *
  * No Compose test rule here. Its clock replaces the real frames, and a drawn frame is what the first
  * tests are about. Wipes the app's data, which the clean emulator is for.
@@ -75,10 +74,15 @@ class PanicAroundTheScreenTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val graph get() = MeshTestAccess.of(context.applicationContext)
     private var scenario: ActivityScenario<MainActivity>? = null
+    private val restart = PanicRestart()
+
+    @Before
+    fun setUp() = restart.install()
 
     @After
     fun tearDown() {
         await("no panic left running") { !graph.identityHolder().ending.value }
+        restart.uninstall()
         scenario?.close()
     }
 
@@ -116,8 +120,8 @@ class PanicAroundTheScreenTest {
         isPrivate = private,
     )
 
-    /** One look at the window's pixels, and the session it was taken under. */
-    private data class Sample(val shows: Boolean, val sessionGeneration: Int)
+    /** One look at the window's pixels: whether the seeded text shows. */
+    private data class Sample(val shows: Boolean)
 
     private fun composeRoots(view: View, into: MutableList<RootForTest> = ArrayList()): List<RootForTest> {
         if (view is RootForTest) into += view
@@ -157,22 +161,19 @@ class PanicAroundTheScreenTest {
     }
 
     /**
-     * Looks at the window's pixels about every 10 ms, from before the panic until the new session
-     * is up. A pixel copy shows what is on the display, not what the store or the Compose tree
+     * Looks at the window's pixels about every 10 ms, from before the panic until it asks for the
+     * restart. A pixel copy shows what is on the display, not what the store or the Compose tree
      * holds: a row fading out has left composition and still shows.
      */
-    private fun samplePixels(activity: MainActivity, holder: ChatSessionHolder, region: Rect, reference: Int, stop: () -> Boolean): List<Sample> {
+    private fun samplePixels(activity: MainActivity, region: Rect, reference: Int, stop: () -> Boolean): List<Sample> {
         val thread = HandlerThread("pixel-samples").apply { start() }
         val handler = Handler(thread.looper)
         val samples = ArrayList<Sample>()
         try {
             while (!stop()) {
-                val generation = holder.generation.value
                 val bitmap = copyPixels(activity, region, handler)
-                // A copy taken across the switch belongs to neither session.
-                if (bitmap != null && holder.generation.value == generation) {
-                    samples += Sample(shows = ink(bitmap) >= reference / 20, sessionGeneration = generation)
-                }
+                // A copy that ended after the restart was asked for is not of the panic's process.
+                if (bitmap != null && !stop()) samples += Sample(shows = ink(bitmap) >= reference / 20)
                 SystemClock.sleep(10)
             }
         } finally {
@@ -184,7 +185,6 @@ class PanicAroundTheScreenTest {
     private fun panicAndAwaitBlankFrame(setUp: (MainActivity) -> Unit) {
         val activity = launch()
         awaitChat(activity)
-        val before = activity.read { access(it).chatSessionHolder().generation.value }
         activity.onActivity { setUp(it) }
         // The screen has settled on what was seeded before the panic.
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -207,22 +207,18 @@ class PanicAroundTheScreenTest {
 
         // The main thread is blocked during the wipe, so the sampler never calls into the Activity.
         val window = activity.read { it }
-        val holder = activity.read { access(it).chatSessionHolder() }
-        val panicStarted = AtomicBoolean(false)
         // Ends the sampler however the test ends: its own condition never holds if an await throws.
         val stopSampling = AtomicBoolean(false)
+        // Set at the restart request itself: what is drawn afterwards belongs to the stand-in.
+        restart.atRestart = { stopSampling.set(true) }
         val sampling = Executors.newSingleThreadExecutor()
         val seen = try {
             val samples = sampling.submit<List<Sample>> {
-                samplePixels(window, holder, region, reference) {
-                    stopSampling.get() || (panicStarted.get() && holder.generation.value > before)
-                }
+                samplePixels(window, region, reference) { stopSampling.get() }
             }
-            panicStarted.set(true)
             activity.onActivity { access(it).panicClear().run() }
-            await("the new session") { activity.read { access(it).chatSessionHolder().generation.value } == before + 1 }
-            awaitChat(activity)
-            samples.get(30, TimeUnit.SECONDS).filter { it.sessionGeneration == before }
+            await("the restart request") { restart.requests == 1 }
+            samples.get(30, TimeUnit.SECONDS)
         } finally {
             stopSampling.set(true)
             sampling.shutdown()
@@ -232,10 +228,10 @@ class PanicAroundTheScreenTest {
         val blank = seen.count { !it.shows }
         assertTrue("the text was seen on the screen in some sample: $seen", seen.isNotEmpty())
         assertTrue(
-            "the screen is blank before the switch: ${seen.count { it.shows }} of ${seen.size} samples of the old session still show the text",
+            "the screen is blank before the restart: ${seen.count { it.shows }} of ${seen.size} samples still show the text",
             blank > 0,
         )
-        // Once blank, the old session never draws the text again.
+        // Once blank, the text is never drawn again.
         val firstBlank = seen.indexOfFirst { !it.shows }
         assertTrue(
             "the text came back after the screen was blank: ${seen.map { it.shows }}",
@@ -244,14 +240,14 @@ class PanicAroundTheScreenTest {
     }
 
     @Test
-    fun aBlankFrameIsDrawnBeforeTheSwitch_fromTheMainChat() {
+    fun aBlankFrameIsDrawnBeforeTheRestart_fromTheMainChat() {
         panicAndAwaitBlankFrame {
             graph.appStateStore().addPublicMessage(message())
         }
     }
 
     @Test
-    fun aBlankFrameIsDrawnBeforeTheSwitch_withAPrivateChatAndASheetOpen() {
+    fun aBlankFrameIsDrawnBeforeTheRestart_withAPrivateChatAndASheetOpen() {
         panicAndAwaitBlankFrame { activity ->
             val store = graph.appStateStore()
             store.addPublicMessage(message())
@@ -262,53 +258,43 @@ class PanicAroundTheScreenTest {
     }
 
     /**
-     * Composition pauses at ON_STOP, so the screens change only when the Activity restarts. Whatever
-     * the stopped screen still holds can do nothing meanwhile: its session and identity are over.
+     * A stopped Activity draws nothing, and the panic does not wait for it: the wipe runs and the
+     * restart is asked for all the same. The launch that follows opens on the empty main chat.
      */
     @Test
-    fun aPanicFinishingWhileStoppedShowsTheEmptyMainChatOnRestart() {
+    fun aPanicWhileStoppedStillWipesAndAsksForTheRestart() {
         val activity = launch()
         awaitChat(activity)
-        lateinit var oldViewModel: ChatViewModel
-        await("the chat ViewModel") {
-            val found = activity.read { chatViewModel(it) }
-            if (found != null) oldViewModel = found
-            found != null
-        }
         val oldScope = activity.read { access(it).chatSessionHolder().entryPoint<ChatSessionLifetimeEntryPoint>().scope() }
-        val oldStore = graph.appStateStore()
-        oldStore.addPublicMessage(message())
+        graph.appStateStore().addPublicMessage(message())
         activity.onActivity { it.navigator.openPrivateChat(PEER) }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        val generation = graph.identityHolder().generation.value
         val panicClear = activity.read { access(it).panicClear() }
-        val original = activity.read { it }
+        var oldScopeActive = true
+        restart.atRestart = { oldScopeActive = oldScope.isActive }
 
         activity.moveToState(Lifecycle.State.CREATED)
         activity.onActivity { panicClear.run() }
-        await("the new identity") { graph.identityHolder().generation.value == generation + 1 && !panicClear.inProgress }
+        await("the restart request") { restart.requests == 1 && !panicClear.inProgress }
 
-        assertFalse(oldScope.isActive)
+        assertFalse(oldScopeActive)
+        assertTrue(restart.left!!.markerPending)
+        assertFalse(restart.left!!.anIdentityCouldBeBuilt)
+        assertTrue(restart.nextLaunch!!.markerClear)
 
-        activity.moveToState(Lifecycle.State.RESUMED)
+        activity.recreate()
         awaitChat(activity)
-        await("a new chat ViewModel") { activity.read { chatViewModel(it) }.let { it != null && it !== oldViewModel } }
-        await("the old ViewModel cleared") { !oldViewModel.viewModelScope.isActive }
-
-        assertSame(original, activity.read { it })
         assertEquals(listOf<Any>(ChatRoute), activity.read { it.navigator.snapshot() })
         val completed = context.getString(R.string.system_panic_completed)
-        assertEquals(
-            "only the outcome is on the new chat",
-            listOf(completed),
-            activity.read { access(it).chatState().messages.value.map { message -> message.content } },
-        )
+        await("the outcome on the new chat") {
+            activity.read { access(it).chatState().messages.value.map { message -> message.content } } == listOf(completed)
+        }
     }
 
     /**
      * Reopening during the wipe: the person leaves, the wipe goes on, and the new Activity comes up
      * with a new retained lifetime. It must not start a session on the identity being wiped, and
-     * cannot start a second wipe. When the wipe ends it moves to the new identity by itself.
+     * cannot start a second wipe. The one panic still ends in one restart.
      */
     @Test
     fun reopeningDuringTheWipeStartsNoSessionOnTheEndingIdentityAndNoSecondPanic() {
@@ -360,24 +346,13 @@ class PanicAroundTheScreenTest {
             }
             assertEquals("no second wipe", 1, queued.get())
             assertEquals(generation, graph.identityHolder().generation.value)
+            assertEquals("nothing restarts while the wipe is held", 0, restart.requests)
 
             release.countDown()
-            await("the new identity") {
-                graph.identityHolder().generation.value == generation + 1 && !oldPanic!!.inProgress
-            }
-            awaitChat(second)
-            await("the new session") { second.read { it.chatSessionHolder.generation.value } >= 1 }
-            await("a live scope") {
-                second.read { it.chatSessionHolder.entryPoint<ChatSessionLifetimeEntryPoint>().scope() }.isActive
-            }
-            assertNotSame(store, graph.appStateStore())
-            assertTrue(second.read { it.chatSessionHolder.current } !== null)
-            val completed = context.getString(R.string.system_panic_completed)
-            assertTrue(
-                "nobody was left to show the outcome to",
-                graph.appStateStore().publicMessages.value.none { it.content == completed },
-            )
-            assertNotNull(graph.meshServiceHolder().unifiedMeshService)
+            await("the restart request") { restart.requests > 0 && !oldPanic!!.inProgress }
+            assertEquals("one panic, one restart", 1, restart.requests)
+            assertTrue(restart.left!!.markerPending)
+            assertFalse(restart.left!!.anIdentityCouldBeBuilt)
         } finally {
             release.countDown()
             await("the wipe to end") { oldPanic?.inProgress != true }

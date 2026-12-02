@@ -383,16 +383,23 @@ class IdentityScopeWiringTest {
         val before = liveNotificationManagers()
         assertTrue(before.contains(bluetooth))
         assertTrue(before.contains(wifi))
-        val generation = holder.generation.value
-
-        lateinit var panic: com.bitchat.android.ui.PanicClear
-        rule.runOnUiThread {
-            panic = ChatSessionTestAccess.of(rule.activity).panicClear()
-            panic.run()
+        // Looked at when the panic asks for its restart, before anything stands in for the next process.
+        val restart = com.bitchat.android.panic.PanicRestart()
+        var leftAtRestart: Set<NotificationManager>? = null
+        restart.atRestart = { leftAtRestart = liveNotificationManagers().intersect(before) }
+        restart.install()
+        try {
+            lateinit var panic: com.bitchat.android.ui.PanicClear
+            rule.runOnUiThread {
+                panic = ChatSessionTestAccess.of(rule.activity).panicClear()
+                panic.run()
+            }
+            rule.waitUntil(timeoutMillis = 15_000) { restart.requests > 0 && !panic.inProgress }
+        } finally {
+            restart.uninstall()
         }
-        rule.waitUntil(timeoutMillis = 15_000) { holder.generation.value == generation + 1 && !panic.inProgress }
 
-        assertEquals(emptySet<NotificationManager>(), liveNotificationManagers().intersect(before))
+        assertEquals(emptySet<NotificationManager>(), leftAtRestart)
         assertEquals(0, bluetooth.pendingPreviewCount)
         assertEquals(0, wifi.pendingPreviewCount)
     }
