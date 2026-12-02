@@ -145,6 +145,12 @@ class GeohashSession(
             locationChannelManager = locationChannelManagerSource.get()
             scope.launch {
                 locationChannelManager?.selectedChannel?.collect { channel ->
+                    // Every selection lands here, whoever made it. A classic channel is never
+                    // current while a location channel is selected: the screen shows the classic
+                    // one and a send goes to the location one. It stays joined.
+                    if (channel is com.bitchat.android.geohash.ChannelID.Location) {
+                        state.setCurrentChannel(null)
+                    }
                     state.setSelectedLocationChannel(channel)
                     switchLocationChannel(channel)
                 }
