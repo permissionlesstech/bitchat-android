@@ -113,8 +113,21 @@ class MessageRouter internal constructor(
     // Injectable clock for tests
     internal var clock: () -> Long = { System.currentTimeMillis() }
 
-    // Called with the messageID of queued messages that expired or were evicted
+    /**
+     * Called with the messageID of queued messages that expired or were evicted. The chat session
+     * sets it; the router outlives the session, so the session takes it back with
+     * [clearOnMessageExpired] when it stops.
+     */
+    @Volatile
     var onMessageExpired: ((String) -> Unit)? = null
+
+    /**
+     * Forgets [hook] if it is still the one set. A hook a later session has set since stays, so a
+     * session that stops late takes back only its own. Sessions start and stop on the main thread.
+     */
+    fun clearOnMessageExpired(hook: (String) -> Unit) {
+        if (onMessageExpired === hook) onMessageExpired = null
+    }
 
     /**
      * Points the router at [mesh] and syncs the peer ID, and makes sure the retry scheduler is

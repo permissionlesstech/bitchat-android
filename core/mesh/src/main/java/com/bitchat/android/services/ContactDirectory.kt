@@ -5,32 +5,40 @@ import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.identity.scope.IdentityScoped
-import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.LiveMesh
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import dagger.Lazy
+import java.util.Optional
 import javax.inject.Inject
 
 /**
  * Resolves a peer, alias or contact conversation ID to its canonical conversation.
  *
  * [favorites] is read at use time and every read is guarded: before the favourites are
- * initialised a lookup simply finds no favourite. The context and mesh come later, from
- * [initialize] (the chat session's start-up); until then cached identities and live peers are
- * not consulted, and on the watch they never are.
+ * initialised a lookup simply finds no favourite. The context comes later, from [initialize]
+ * (the chat session's start-up); until then cached identities are not consulted, and on the
+ * watch they never are.
+ *
+ * Live peers come from [liveMesh], the mesh the identity holds at the moment of the lookup. The
+ * directory keeps nothing of a chat session, so a lookup made after the session ended (a reply
+ * from a notification while only the foreground service runs) still finds a connected peer, and
+ * no lookup builds a mesh. The watch binds no [LiveMesh], so there live peers are never consulted.
  */
 @IdentityScoped
 class ContactDirectory(
     private val favorites: Lazy<FavoritesPersistenceService>,
     private val arrivalOrder: PrivateMessageArrivalOrder,
     private val geohashAliases: GeohashAliasRegistry,
+    private val liveMesh: LiveMesh,
     private val identityManagerProvider: (Context) -> SecureIdentityStateManager,
 ) {
     @Inject constructor(
         favorites: Lazy<FavoritesPersistenceService>,
         arrivalOrder: PrivateMessageArrivalOrder,
         geohashAliases: GeohashAliasRegistry,
-    ) : this(favorites, arrivalOrder, geohashAliases, { SecureIdentityStateManager(it) })
+        liveMesh: Optional<LiveMesh>,
+    ) : this(favorites, arrivalOrder, geohashAliases, liveMesh.orElse(LiveMesh { null }), { SecureIdentityStateManager(it) })
 
     data class ContactResolution(
         val conversationID: String,
@@ -46,12 +54,9 @@ class ContactDirectory(
     @Volatile
     private var appContext: Context? = null
 
-    @Volatile
-    private var meshProvider: (() -> MeshService?)? = null
-
-    fun initialize(context: Context, meshProvider: () -> MeshService?) {
+    /** Lets lookups read the identities cached in secure storage. Keeps the application context only. */
+    fun initialize(context: Context) {
         appContext = context.applicationContext
-        this.meshProvider = meshProvider
     }
 
     fun isContactConversationID(value: String): Boolean =
@@ -102,7 +107,7 @@ class ContactDirectory(
         return ContactResolution(
             conversationID = conversationID,
             meshPeerID = liveMeshPeerID,
-            noisePublicKey = noiseKey ?: liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.noisePublicKey },
+            noisePublicKey = noiseKey ?: liveMeshPeerID?.let { liveMesh.peek()?.getPeerInfo(it)?.noisePublicKey },
             nostrPubkey = favorite?.peerNostrPublicKey
                 ?: liveMeshPeerID?.let {
                     runCatching {
@@ -111,7 +116,7 @@ class ContactDirectory(
                 },
             // A connected peer's current announcement is authoritative. Favorite and fingerprint
             // records are offline fallbacks and can legitimately contain an older nickname.
-            displayName = liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.nickname }
+            displayName = liveMeshPeerID?.let { liveMesh.peek()?.getPeerInfo(it)?.nickname }
                 ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
                 ?: favorite?.peerNickname?.takeIf {
                     it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
@@ -160,7 +165,7 @@ class ContactDirectory(
         }
 
         if (ContactIdentityResolver.isMeshPeerId(value)) {
-            meshProvider?.invoke()?.getPeerInfo(value)?.noisePublicKey?.let { return it }
+            liveMesh.peek()?.getPeerInfo(value)?.noisePublicKey?.let { return it }
             cachedNoiseKey(value)?.let { return it }
         }
 
@@ -231,7 +236,7 @@ class ContactDirectory(
     }
 
     private fun findLiveMeshPeerForFingerprint(fingerprint: String): String? {
-        val mesh = meshProvider?.invoke() ?: return null
+        val mesh = liveMesh.peek() ?: return null
         return mesh.getPeerNicknames().keys.firstOrNull { peerID ->
             val info = mesh.getPeerInfo(peerID)
             val noiseKey = info?.noisePublicKey ?: cachedNoiseKey(peerID)
@@ -243,7 +248,7 @@ class ContactDirectory(
 
     private fun isMeshPeerConnected(peerID: String): Boolean =
         try {
-            meshProvider?.invoke()?.getPeerInfo(peerID)?.isConnected == true
+            liveMesh.peek()?.getPeerInfo(peerID)?.isConnected == true
         } catch (_: Exception) {
             false
         }

@@ -28,7 +28,9 @@ import java.util.Date
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatManagerTest {
-    private val stores = TestMeshStores(RuntimeEnvironment.getApplication())
+    /** The mesh the identity holds, as the contact directory sees it. */
+    private var liveMesh: MeshService? = null
+    private val stores = TestMeshStores(RuntimeEnvironment.getApplication(), liveMesh = { liveMesh })
     private lateinit var state: ChatState
     private lateinit var manager: PrivateChatManager
     private val peerFingerprints = PeerFingerprintManager()
@@ -69,7 +71,8 @@ class PrivateChatManagerTest {
             )
         )
         // The directory knows the peer's Noise key from the mesh, as in the running app.
-        stores.contactDirectory.initialize(RuntimeEnvironment.getApplication()) { meshService }
+        stores.contactDirectory.initialize(RuntimeEnvironment.getApplication())
+        liveMesh = meshService
         state.setSelectedPrivateChatPeer(conversationID)
 
         assertTrue(manager.blockPeerByNickname("alice", meshService))

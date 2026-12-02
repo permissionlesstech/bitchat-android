@@ -2,12 +2,14 @@ package com.bitchat.android.di
 
 import android.content.Context
 import com.bitchat.android.identity.scope.IdentityComponent
+import com.bitchat.android.mesh.LiveMesh
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.service.MeshServiceHolder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Provider
 
 /**
  * Binds the identity's mesh instances inside its component; `AppIdentityBindings` hands them to
@@ -32,4 +34,12 @@ object MeshModule {
         @ApplicationContext context: Context,
         meshServiceHolder: MeshServiceHolder,
     ): MeshService = meshServiceHolder.getUnifiedOrCreate(context)
+
+    /**
+     * The mesh the holder has now, read on every lookup and never built by one: after the
+     * foreground service stopped it is null, and once the identity ended it is the stopped mesh.
+     */
+    @Provides
+    fun provideLiveMesh(meshServiceHolder: Provider<MeshServiceHolder>): LiveMesh =
+        LiveMesh { meshServiceHolder.get().unifiedMeshService }
 }

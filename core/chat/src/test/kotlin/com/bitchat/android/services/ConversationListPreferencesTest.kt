@@ -24,7 +24,7 @@ class ConversationListPreferencesTest {
         context = ApplicationProvider.getApplicationContext()
         preferencesName = "conversation-list-${UUID.randomUUID()}"
         contactDirectory = TestMeshStores(context).contactDirectory
-        contactDirectory.initialize(context) { null }
+        contactDirectory.initialize(context)
     }
 
     @Test

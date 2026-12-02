@@ -26,6 +26,9 @@ class ContactDirectoryTest {
     private lateinit var identityManager: SecureIdentityStateManager
     private lateinit var directory: ContactDirectory
 
+    /** The mesh the identity holds at the moment of a lookup; null while it holds none. */
+    private var liveMesh: MeshService? = null
+
     @Before
     fun setup() {
         val context = RuntimeEnvironment.getApplication()
@@ -34,8 +37,9 @@ class ContactDirectoryTest {
             Context.MODE_PRIVATE
         )
         identityManager = SecureIdentityStateManager(prefs, testOnly = true)
-        directory = TestMeshStores(context, identityManagerProvider = { identityManager }).contactDirectory
-        directory.initialize(context) { null }
+        directory = TestMeshStores(context, identityManagerProvider = { identityManager }, liveMesh = { liveMesh })
+            .contactDirectory
+        directory.initialize(context)
     }
 
     @Test
@@ -48,13 +52,52 @@ class ContactDirectoryTest {
             signingPublicKey = null, isVerifiedNickname = false, lastSeen = 0L,
         ))
         whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "fixture-name"))
-        directory.initialize(RuntimeEnvironment.getApplication()) { mesh }
+        liveMesh = mesh
 
         val resolution = directory.resolve(peerID)
 
         assertEquals(peerID, resolution.meshPeerID)
         assertEquals("fixture-name", resolution.displayName)
         verify(mesh, never()).getPeerNicknames()
+    }
+
+    private fun meshWithConnectedPeer(peerID: String, nickname: String) = mock<MeshService>().also { mesh ->
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(PeerInfo(
+            id = peerID, nickname = nickname, isConnected = true,
+            isDirectConnection = true, noisePublicKey = ByteArray(32) { 1 },
+            signingPublicKey = null, isVerifiedNickname = false, lastSeen = 0L,
+        ))
+    }
+
+    @Test
+    fun `a lookup reads the mesh the identity holds now, not one it held before`() {
+        val peerID = "1111222233334444"
+        liveMesh = meshWithConnectedPeer(peerID, "first-mesh")
+        assertEquals("first-mesh", directory.resolve(peerID).displayName)
+
+        liveMesh = meshWithConnectedPeer(peerID, "second-mesh")
+
+        assertEquals("second-mesh", directory.resolve(peerID).displayName)
+    }
+
+    @Test
+    fun `with no mesh held a lookup finds no live peer`() {
+        val peerID = "1111222233334444"
+        liveMesh = meshWithConnectedPeer(peerID, "fixture-name")
+        assertEquals(peerID, directory.resolve(peerID).meshPeerID)
+
+        liveMesh = null
+
+        assertNull(directory.resolve(peerID).meshPeerID)
+    }
+
+    @Test
+    fun `a directory nobody initialised still finds a connected peer`() {
+        val peerID = "1111222233334444"
+        val mesh = meshWithConnectedPeer(peerID, "fixture-name")
+        val headless = TestMeshStores(RuntimeEnvironment.getApplication(), liveMesh = { mesh }).contactDirectory
+
+        assertEquals(peerID, headless.resolve(peerID).meshPeerID)
     }
 
     @Test

@@ -52,14 +52,14 @@ class MessageRouterTest {
             Context.MODE_PRIVATE
         )
         val identityManager = SecureIdentityStateManager(prefs, testOnly = true)
-        stores = TestMeshStores(context, identityManagerProvider = { identityManager })
+        stores = TestMeshStores(context, identityManagerProvider = { identityManager }, liveMesh = { mesh })
         nostrIdentity = NostrIdentityBridge(stores.favorites)
 
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn(myPeerID)
         whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer"))
 
-        stores.contactDirectory.initialize(context) { mesh }
+        stores.contactDirectory.initialize(context)
 
         fakeTime = 1_000_000L
         expired.clear()
