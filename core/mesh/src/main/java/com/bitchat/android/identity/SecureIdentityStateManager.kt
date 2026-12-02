@@ -79,12 +79,25 @@ class SecureIdentityStateManager {
          *
          * Nothing [block] runs may wait on work that builds a manager on another thread: that build
          * waits on this lock, so the two would wait on each other. The panic's identity teardown
-         * runs in here, `ConversationRepository`'s blocking close included.
+         * runs in here, `ConversationRepository`'s blocking close included. A lock that teardown
+         * takes must therefore never be held around a build; see [outsideAnyWipe].
          */
         fun <T> excludingOtherThreads(block: () -> T): T = storageLock.write {
             fenceEarlierInstances()
             block()
         }
+
+        /**
+         * Runs [block] with a panic's wipe kept out until it returns: a wipe on another thread
+         * starts only after [block], and [block] starts only after a wipe already running.
+         *
+         * For a caller that builds a manager, or anything that opens the identity's storage, while
+         * holding a lock the identity's teardown also takes. It takes that lock inside [block], so
+         * it holds this one first, the order [excludingOtherThreads] takes them in. Taken the other
+         * way round, the build waits here for the wipe while the wipe's teardown waits for the
+         * caller's lock, and neither ends.
+         */
+        fun <T> outsideAnyWipe(block: () -> T): T = storageLock.read(block)
 
         private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
 

@@ -1,6 +1,8 @@
 package com.bitchat.android.service
 
 import android.content.Context
+import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.identity.scope.IdentityHolder
 import com.bitchat.android.identity.scope.IdentityScoped
 import com.bitchat.android.identity.scope.IdentityTeardown
 import com.bitchat.android.mesh.BluetoothMeshService
@@ -24,11 +26,13 @@ class MeshServiceHolder @Inject constructor(
     private val newBluetooth: BluetoothMeshService.Factory,
     private val newUnified: UnifiedMeshService.Factory,
     private val transportBridgeService: TransportBridgeService,
+    private val identityHolder: IdentityHolder,
     teardown: IdentityTeardown,
 ) {
     private companion object {
         const val TAG = "MeshServiceHolder"
         const val ENDED = "the identity has ended"
+        const val ENDING = "the identity is being wiped"
     }
 
     @Volatile
@@ -100,9 +104,31 @@ class MeshServiceHolder @Inject constructor(
     var unifiedMeshService: UnifiedMeshService? = null
         private set
 
-    @Synchronized
-    fun getOrCreate(context: Context): BluetoothMeshService {
-        if (ended) return meshService ?: error(ENDED)
+    /**
+     * The identity's Bluetooth mesh, built on the first call and again once the held one cannot be
+     * reused. An identity that is being wiped or has ended builds nothing: the caller gets the mesh
+     * already held, stopped as it may be, or an [IllegalStateException] when there is none.
+     *
+     * A build opens the identity's storage, which waits out a panic's wipe, and the panic's teardown
+     * takes this holder's monitor inside that wipe. So the storage is entered first and the monitor
+     * second, here as there: a build never waits for the wipe while holding the monitor.
+     */
+    fun getOrCreate(context: Context): BluetoothMeshService =
+        SecureIdentityStateManager.outsideAnyWipe { synchronized(this) { bluetoothOrCreate() } }
+
+    /** The unified mesh around [getOrCreate]'s, under the same rules. */
+    fun getUnifiedOrCreate(context: Context): UnifiedMeshService =
+        SecureIdentityStateManager.outsideAnyWipe { synchronized(this) { unifiedOrCreate() } }
+
+    /** Why this identity builds no mesh, or null while it may. Read with the monitor held. */
+    private fun refusal(): String? = when {
+        ended -> ENDED
+        identityHolder.ending.value -> ENDING
+        else -> null
+    }
+
+    private fun bluetoothOrCreate(): BluetoothMeshService {
+        refusal()?.let { return meshService ?: error(it) }
         val existing = meshService
         if (existing != null) {
             // If the existing instance is healthy, reuse it; otherwise, replace it.
@@ -137,10 +163,9 @@ class MeshServiceHolder @Inject constructor(
         return created
     }
 
-    @Synchronized
-    fun getUnifiedOrCreate(context: Context): UnifiedMeshService {
-        if (ended) return unifiedMeshService ?: error(ENDED)
-        val bluetooth = getOrCreate(context)
+    private fun unifiedOrCreate(): UnifiedMeshService {
+        refusal()?.let { return unifiedMeshService ?: error(it) }
+        val bluetooth = bluetoothOrCreate()
         val existing = unifiedMeshService
         if (existing != null) {
             existing.refreshDelegates()
