@@ -3,7 +3,6 @@ package com.bitchat.android.mesh
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
-import com.bitchat.android.identity.scope.IdentityTeardown
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -38,7 +37,7 @@ class BluetoothPacketBroadcasterLinkGenerationTest {
             fragmentManager = null,
             myPeerID = "0102030405060708",
             debugSettingsManager = Lazy { DebugSettingsManager(DebugPreferenceManager()) },
-            transferProgressManager = TransferProgressManager(dispatcher, IdentityTeardown()),
+            transferProgressManager = TransferProgressManager(dispatcher),
         )
 
         val address = "AA:BB:CC:DD:EE:01"

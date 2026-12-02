@@ -109,6 +109,7 @@ class IdentityScopeRulesTest {
      */
     private val teardownExempt: Map<String, String> = mapOf(
         "WearMeshService" to "the watch's identity never ends: it has no panic, so nothing runs a cleanup",
+        "TransferProgressManager" to "its scope only passes progress events on in memory: nothing it does reaches the disk, the network or the system, and the panic ends the process",
     )
 
     // ---- Tests against the real sources -----------------------------------------------------

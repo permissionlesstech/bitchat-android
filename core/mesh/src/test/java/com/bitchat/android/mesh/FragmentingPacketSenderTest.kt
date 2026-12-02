@@ -1,6 +1,5 @@
 package com.bitchat.android.mesh
 
-import com.bitchat.android.identity.scope.IdentityTeardown
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -8,7 +7,6 @@ import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,7 +40,7 @@ class FragmentingPacketSenderTest {
     @Test
     fun `oversized packet exceeding receiver fragment cap is rejected with fail event`() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val progress = TransferProgressManager(Dispatchers.IO, IdentityTeardown())
+        val progress = TransferProgressManager(Dispatchers.IO)
         val sender = FragmentingPacketSender(scope, FragmentManager(), "test", progress)
         // ~256 * 469 bytes fit; 1 MiB clearly exceeds MAX_FRAGMENTS_PER_ID
         val packet = packetWithPayload(1024 * 1024)
@@ -71,7 +69,7 @@ class FragmentingPacketSenderTest {
     @Test
     fun `packet within fragment cap is accepted`() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val sender = FragmentingPacketSender(scope, FragmentManager(), "test", TransferProgressManager(Dispatchers.IO, IdentityTeardown()), interFragmentDelayMs = 0L)
+        val sender = FragmentingPacketSender(scope, FragmentManager(), "test", TransferProgressManager(Dispatchers.IO), interFragmentDelayMs = 0L)
         val packet = packetWithPayload(10_000)
         var writes = 0
 
