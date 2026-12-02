@@ -153,7 +153,8 @@ class AppShutdownCoordinator internal constructor(
             if (restart) {
                 // The service is left to die with the process: a start that arrived during the
                 // shutdown was not promoted, and stopping such a service is an error to the system.
-                restarter.get().restart()
+                // The app was just opened, so it is wanted back whatever is in front right now.
+                restarter.get().restart(reopenOnlyIfInFront = false)
             } else {
                 try { stopService() } catch (_: Exception) { }
                 killProcess()

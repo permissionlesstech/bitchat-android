@@ -52,7 +52,7 @@ class AppShutdownCoordinatorTest {
         torManager = { tor },
         powerManager = { power },
         appStateStore = { store },
-        restarter = { ProcessRestarter { ended += "restart" } },
+        restarter = { ProcessRestarter { onlyIfInFront -> ended += if (onlyIfInFront) "restart if in front" else "restart" } },
         scope = this,
         killProcess = { ended += "kill" },
     )

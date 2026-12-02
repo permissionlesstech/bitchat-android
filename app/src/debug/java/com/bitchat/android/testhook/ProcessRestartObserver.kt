@@ -10,5 +10,5 @@ package com.bitchat.android.testhook
  */
 object ProcessRestartObserver {
     @Volatile
-    var onRestart: (() -> Unit)? = null
+    var onRestart: ((reopenOnlyIfInFront: Boolean) -> Unit)? = null
 }

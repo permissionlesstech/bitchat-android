@@ -175,7 +175,9 @@ class PanicClearTest {
 
     private var restarts = 0
     private var identitiesAtRestart = -1
-    private val restarter = ProcessRestarter {
+    private var reopenOnlyIfInFront: Boolean? = null
+    private val restarter = ProcessRestarter { onlyIfInFront ->
+        reopenOnlyIfInFront = onlyIfInFront
         log += "restart (marker ${if (marker.pending) "set" else "unset"})"
         identitiesAtRestart = identities.size
         restarts++
@@ -246,6 +248,7 @@ class PanicClearTest {
     /** Every panic ends the same way, whatever happened on the way. */
     private fun assertRestartedOnceWithNoNewIdentity() {
         assertEquals("the restart is asked for exactly once", 1, restarts)
+        assertEquals("the app is not brought back in front of someone who left it", true, reopenOnlyIfInFront)
         assertEquals("and last", "restart (marker set)", log.last())
         assertEquals("no identity is built in this process", 1, identitiesAtRestart)
         assertEquals(1, identities.size)

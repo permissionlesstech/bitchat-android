@@ -54,6 +54,11 @@ class PanicRestart(context: Context = InstrumentationRegistry.getInstrumentation
     var left: Left? = null
         private set
 
+    /** What the last request asked of the relaunch. */
+    @Volatile
+    var reopenOnlyIfInFront: Boolean? = null
+        private set
+
     /** What the start-up that followed found: whether a marker was pending, and whether its wipe confirmed. */
     @Volatile
     var nextLaunch: StartupWipe.Outcome? = null
@@ -68,8 +73,9 @@ class PanicRestart(context: Context = InstrumentationRegistry.getInstrumentation
     var betweenProcesses: () -> Unit = {}
 
     fun install() {
-        ProcessRestartObserver.onRestart = {
+        ProcessRestartObserver.onRestart = { onlyIfInFront ->
             count.incrementAndGet()
+            reopenOnlyIfInFront = onlyIfInFront
             val holder = graph.identityHolder()
             left = Left(
                 markerPending = graph.panicMarker().pending,

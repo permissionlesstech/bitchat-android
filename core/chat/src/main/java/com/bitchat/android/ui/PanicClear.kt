@@ -116,7 +116,8 @@ class PanicClear @Inject constructor(
                 wipe()
             } finally {
                 reached("restart requested")
-                restarter.restart()
+                // Someone who left the app during the panic does not get it back in front of them.
+                restarter.restart(reopenOnlyIfInFront = true)
             }
         }
     }

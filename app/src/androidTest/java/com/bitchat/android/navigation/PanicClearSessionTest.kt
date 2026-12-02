@@ -153,6 +153,7 @@ class PanicClearSessionTest {
         // The relaunch is asked for from a resumed Activity, which the system allows.
         assertFalse(finishing)
         assertEquals(Lifecycle.State.RESUMED, state)
+        assertEquals("and only reopens the app if it is still in front then", true, restart.reopenOnlyIfInFront)
     }
 
     @Test

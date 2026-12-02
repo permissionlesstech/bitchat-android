@@ -33,7 +33,7 @@ object PanicWipeBindingModule {
     }
 
     @Provides
-    fun provideRestarter(restarter: AppProcessRestarter): ProcessRestarter = ProcessRestarter {
-        ProcessRestartObserver.onRestart?.invoke() ?: restarter.restart()
+    fun provideRestarter(restarter: AppProcessRestarter): ProcessRestarter = ProcessRestarter { onlyIfInFront ->
+        ProcessRestartObserver.onRestart?.invoke(onlyIfInFront) ?: restarter.restart(onlyIfInFront)
     }
 }
