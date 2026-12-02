@@ -9,7 +9,7 @@ import javax.inject.Inject
  * The mesh the chat session talks to.
  *
  * Read once from the injected mesh when the session is built. A panic ends the
- * session and the next one reads the new identity's mesh. It is not re-read from
+ * session and the process. It is not re-read from
  * the holder on each use: the foreground service clears the holder when it stops,
  * and re-reading would quietly create a new mesh that was never started and has no
  * delegate, where the session keeps the one it was using.

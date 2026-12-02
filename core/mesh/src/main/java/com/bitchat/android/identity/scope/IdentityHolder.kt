@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
  * another while the panic marker is pending, which it is from the start of a panic on.
  *
  * Reads, [end] and [replace] share one lock, so a reader never sees a component that is being ended.
+ *
+ * [replace], [cancelEnding] and a [generation] that moves are from when a panic went on under a
+ * new identity in the same process. Nothing in the app reaches them now; tests do.
  */
 @Singleton
 class IdentityHolder @Inject constructor(
@@ -27,7 +30,10 @@ class IdentityHolder @Inject constructor(
     private val _generation = MutableStateFlow(0)
     private val _ending = MutableStateFlow(false)
 
-    /** Counts the identities ended so far; it changes after [replace] has built the next one. */
+    /**
+     * Counts the identities built after another ended. In the app it stays 0: a panic ends the
+     * process, and the next one starts again at 0.
+     */
     val generation: StateFlow<Int> = _generation
 
     /**
@@ -45,7 +51,7 @@ class IdentityHolder @Inject constructor(
         _ending.value = true
     }
 
-    /** The wipe failed and this identity stays, as it does when the conversation database cannot be erased. */
+    /** Takes [beginEnding] back. No panic does: every one ends the identity and the process. */
     fun cancelEnding() {
         _ending.value = false
     }
@@ -77,6 +83,8 @@ class IdentityHolder @Inject constructor(
     }
 
     /**
+     * Not called by the app: a panic uses [end] and builds no identity in its process.
+     *
      * Ends the current identity if one was built, runs [wipe] while no identity exists, and builds
      * the next one only if [wipe] returned true and no cleanup failed. Otherwise nothing is current
      * and [Replaced.built] is false: the next read builds an identity, unless a panic marker is

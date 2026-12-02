@@ -32,7 +32,11 @@ class ChatSessionHolder @Inject constructor(
     private var heldBack = false
     private val _generation = MutableStateFlow(0)
 
-    /** Counts the sessions built after the first; it changes once the next session exists. */
+    /**
+     * Counts the sessions built after the first; it changes once the next session exists. A holder
+     * builds a second session only around a panic, which ends the process: leaving the app clears
+     * the retained lifecycle, and the next Activity gets a new holder.
+     */
     val generation: StateFlow<Int> = _generation
 
     init {
@@ -103,7 +107,7 @@ class ChatSessionHolder @Inject constructor(
     }
 
     private fun build(): ChatSessionComponent {
-        // Read before the identity: if a replacement lands in between, the session looks older
+        // Read before the identity: if the identity changed in between, the session looks older
         // than it is and the next read rebuilds it. The other order would pin it to an ended identity.
         val generation = identity.generation.value
         val built = identity.entryPoint<ChatSessionBuilderEntryPoint>().chatSessionBuilder().build()

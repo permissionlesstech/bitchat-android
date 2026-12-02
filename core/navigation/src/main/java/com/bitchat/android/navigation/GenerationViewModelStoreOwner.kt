@@ -12,7 +12,8 @@ import javax.inject.Inject
 
 /**
  * Holds the navigation entries' ViewModels, so a new session can discard them all while the
- * Activity stays. Retained like the back stack, so a configuration change keeps them.
+ * Activity stays. Retained like the back stack, so a configuration change keeps them. A session
+ * changes under a staying Activity only around a panic, which ends the process.
  *
  * A ViewModel still on screen when [advance] is called lives until its screen leaves the
  * composition, which [BitchatNavDisplay] does as soon as it sees [generation] change.

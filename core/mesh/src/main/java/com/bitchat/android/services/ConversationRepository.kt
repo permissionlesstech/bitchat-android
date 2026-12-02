@@ -321,8 +321,8 @@ class ConversationRepository(
     /**
      * Drains earlier writes and completes the database wipe before returning.
      *
-     * Panic mode uses this stronger variant so identity regeneration and transport restart cannot
-     * race an outstanding message insert or an unfinished conversation deletion.
+     * Panic mode uses this stronger variant so the sandbox wipe that follows cannot race an
+     * outstanding message insert or an unfinished conversation deletion.
      */
     suspend fun clearAllAndWait(): Boolean = withContext(dispatcher) {
         try {
@@ -348,9 +348,9 @@ class ConversationRepository(
     }
 
     /**
-     * Ends this repository: queued work is dropped, the database helper closes (a repository the
-     * next identity creates opens the same file) and later reads and writes fail like any other
-     * storage error instead of reopening the file. Safe to call more than once.
+     * Ends this repository: queued work is dropped, the database helper closes, and later reads and
+     * writes fail like any other storage error instead of reopening the file the panic is about to
+     * wipe. Safe to call more than once.
      */
     fun close() {
         scope.cancel()

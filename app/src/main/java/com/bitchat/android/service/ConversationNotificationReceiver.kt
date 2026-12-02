@@ -37,7 +37,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
         val dependencies = EntryPointAccessors
             .fromApplication(context.applicationContext, Dependencies::class.java)
         // Everything is read here, on the main thread, where a panic cannot be halfway through
-        // swapping identities. From here on this reply belongs to this identity.
+        // ending the identity. From here on this reply belongs to this identity.
         val generation = dependencies.identityHolder().generation
         val receivedIn = generation.value
         val contactDirectory = dependencies.contactDirectory()

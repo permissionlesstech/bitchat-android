@@ -108,7 +108,7 @@ class IdentityScopeRulesTest {
      * gate listener yet take nothing that ends with them, with the reason a cleanup is not needed.
      */
     private val teardownExempt: Map<String, String> = mapOf(
-        "WearMeshService" to "the watch's identity never ends: its holder never calls replace(), so nothing runs a cleanup",
+        "WearMeshService" to "the watch's identity never ends: it has no panic, so nothing runs a cleanup",
     )
 
     // ---- Tests against the real sources -----------------------------------------------------

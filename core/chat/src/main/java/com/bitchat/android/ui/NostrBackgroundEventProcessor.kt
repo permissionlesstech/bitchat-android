@@ -115,7 +115,7 @@ class NostrBackgroundEventProcessor(
     // Reload the block lists only when they changed, not on every event. A save through any
     // DataManager bumps the generation; the listener also catches writes that bypass DataManager.
     // This cache lives and dies with this identity's processor, so a panic, which ends the
-    // identity, never carries it over: the next identity's processor loads the wiped lists afresh.
+    // identity and the process, never carries it over: the next launch loads the wiped lists afresh.
     private val prefs = application.applicationContext.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
     @Volatile private var blockListsDirty = false
     @Volatile private var loadedBlockListGeneration = DataManager.blockListGeneration()

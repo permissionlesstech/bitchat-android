@@ -31,12 +31,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The phone's start-up of one identity. Every object is asked for when its step runs, so a run
- * after a replacement reaches the new identity's objects, and building this class touches none.
+ * The phone's start-up of one identity. Every object is asked for when its step runs, so the
+ * steps reach the current identity's objects, and building this class touches none.
  *
  * It comes in two halves because `Application.onCreate` loads the process-wide preferences between
  * them, and a cold start keeps that order: [startIdentityServices] reads the debug preferences.
- * Those preferences load once per process, so a later identity runs both halves straight through.
+ * A process starts one identity. [onIdentityStarted], both halves straight through, is only called
+ * by a device test that stands in for the launch after a panic.
  */
 @Singleton
 class AppIdentityStartup @Inject constructor(
@@ -64,9 +65,10 @@ class AppIdentityStartup @Inject constructor(
     private val _startedGeneration = MutableStateFlow(NOT_STARTED)
 
     /**
-     * The identity generation whose start-up last finished. What follows the identity from outside
-     * it watches this rather than [IdentityHolder.generation], which moves before the new identity
-     * has restored anything.
+     * The identity generation whose start-up last finished: [NOT_STARTED] until the process's
+     * identity has started, then 0 for the life of the process. What follows the identity from
+     * outside it watches this rather than [IdentityHolder.generation], which would move before a
+     * later identity had restored anything.
      */
     val startedGeneration: StateFlow<Int> = _startedGeneration.asStateFlow()
 

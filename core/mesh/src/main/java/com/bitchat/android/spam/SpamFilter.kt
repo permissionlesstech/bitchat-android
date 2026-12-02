@@ -41,8 +41,7 @@ class SpamFilter(
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     /**
-     * The injected filter: the wall clock, and the user's saved settings, which a new identity's
-     * filter starts with just as the first one did.
+     * The injected filter: the wall clock, and the user's saved settings.
      */
     @Inject
     constructor(preferences: SpamFilterPreferences) : this(SpamFilterConfig(), System::currentTimeMillis) {

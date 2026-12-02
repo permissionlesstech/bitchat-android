@@ -155,14 +155,15 @@ class PowerManager @Inject constructor(
     }
 
     /**
-     * Starts following the direct peers of the current identity, and of each identity after it.
+     * Starts following the direct peers of the current identity. It would follow a later identity
+     * too, but a process has one: a panic ends the process.
      * Each client's `Application.onCreate` calls this first thing after building the manager; later
      * calls do nothing.
      */
     fun start() {
         if (shutdown || !started.compareAndSet(false, true)) return
         // Read on the caller's thread, so the first store is built where this is called, not on a
-        // worker. The generation goes first: if a replacement lands in between, the next read wins.
+        // worker. The generation goes first: if the identity changed in between, the next read wins.
         val firstGeneration = identity.generation.value
         val firstPeers = appStateStore.get().directPeers
         scope.launch {

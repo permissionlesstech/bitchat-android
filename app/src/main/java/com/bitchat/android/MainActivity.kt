@@ -75,7 +75,8 @@ class MainActivity : OrientationAwareActivity() {
     @Inject
     lateinit var navigator: AppNavigator
 
-    // The screens' ViewModels, retained with the back stack. A new chat session discards them.
+    // The screens' ViewModels, retained with the back stack. A new chat session in the same
+    // retained lifetime discards them.
     @Inject
     lateinit var screenViewModels: GenerationViewModelStoreOwner
 
@@ -146,7 +147,7 @@ class MainActivity : OrientationAwareActivity() {
     @Inject
     lateinit var identityHolder: IdentityHolder
 
-    // Says when a new identity has started, which is when the Activity moves over to it.
+    // Says when the process's identity has started.
     @Inject
     lateinit var identityStartup: AppIdentityStartup
 
@@ -262,7 +263,7 @@ class MainActivity : OrientationAwareActivity() {
 
         setContent {
             BitchatTheme {
-                // What the composition reads from the identity is read again for each new one.
+                // What the composition reads from the identity is read once its start-up has run.
                 val identityGeneration by identityStartup.startedGeneration.collectAsState()
                 key(identityGeneration) {
                     AppForegroundEffect(nearbyNotesController.get(), liveVoiceManager.get())
@@ -370,8 +371,8 @@ class MainActivity : OrientationAwareActivity() {
                     // Started on the first composition, where the Activity first
                     // reached the chat ViewModel before, and ahead of any
                     // notification intent that selects a channel. Idempotent.
-                    // Keyed on the identity ending too: a session held back while a panic wipes it
-                    // gives way to a live one here when the panic keeps that identity.
+                    // Keyed on the identity ending too, so a session held back while a panic
+                    // wipes is the one read here. The panic then ends the process.
                     val identityEnding by identityHolder.ending.collectAsState()
                     key(identityGeneration, screenViewModels.generation, identityEnding) {
                         chatSessionStartup.get().start()
@@ -425,8 +426,8 @@ class MainActivity : OrientationAwareActivity() {
         }
 
         // Keep the unified mesh delegate attached when Wi-Fi Aware starts after the UI, watching
-        // the current identity's controller. While resumed, the only emission here is a new
-        // identity having started: the UI is up, so it moves to that identity's mesh at once. This
+        // the current identity's controller. While resumed, the only emission here is the identity
+        // having started: the UI is up, so it attaches to that identity's mesh at once. This
         // collector starts below RESUMED, where onResume does the attaching.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

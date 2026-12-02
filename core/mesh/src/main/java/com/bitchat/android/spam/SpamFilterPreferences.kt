@@ -57,7 +57,7 @@ class SpamFilterPreferences @Inject constructor(
         applyTuning(readTuning(prefs))
     }
 
-    /** Gives a filter built after [init] (a new identity's) the saved settings. */
+    /** Gives a filter built after [init] the saved settings. */
     fun applyTo(filter: SpamFilter) {
         filter.enabled = _enabled.value
         filter.debugBypass = _debugBypass.value

@@ -12,9 +12,9 @@ import java.util.UUID
  * Sends a reply from a notification, with what one identity gave the receiver when the reply came in.
  *
  * The objects are read once on the main thread, so they all belong to the identity that was current
- * then, and a panic in between cannot leave the reply half on the next identity. A reply that lands
- * after that identity ended is dropped: it answers a conversation that no longer exists, and the new
- * identity must not send it. During a wipe the old store's closed gate refuses it.
+ * then. A reply that lands after a panic has started on that identity is not sent: during the
+ * wipe the store's closed gate refuses it, and the panic ends the process. It answers a
+ * conversation that no longer exists.
  */
 internal class ConversationReply(
     private val identityIsCurrent: () -> Boolean,
