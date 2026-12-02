@@ -31,6 +31,10 @@ class AppNavigator @Inject constructor() : Navigator {
     override fun goTo(dest: NavKey) {
         // A same-frame double tap pushes the same key twice. Dedup at the source
         // rather than guarding every call site.
+        if (backStack.lastOrNull() == dest) return
+        // A sheet is a leaf, so nothing is ever pushed onto one: what would be takes its place.
+        // That covers a sheet's own actions and two different taps landing in the same frame.
+        if (backStack.lastOrNull() is SheetRoute) backStack.removeAt(backStack.lastIndex)
         if (backStack.lastOrNull() != dest) backStack.add(dest)
     }
 

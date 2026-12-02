@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.NavMetadataKey
@@ -20,15 +21,16 @@ import androidx.navigation3.scene.SceneStrategyScope
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 
 /**
- * Shows entries marked with [sheet] as a bottom sheet over the screen beneath
- * them, which stays composed.
+ * Shows entries registered with [sheetEntry] as a bottom sheet over the screen
+ * beneath them, which stays composed.
  *
  * Invariant: never a sheet on top of a sheet. A sheet is a leaf — one list,
  * action set or fixed view, no sub-screens — and sits directly on a screen.
- * Anything a sheet opens replaces it rather than stacking on it. A destination
- * that would ever be opened over a sheet, has internal navigation, stacks
- * another destination, takes text input or launches an Activity for a result
- * is a full screen instead. NoStackedSheetsTest walks every opener.
+ * Anything a sheet opens replaces it rather than stacking on it: the navigator
+ * removes a [SheetRoute] on top before it pushes. A destination that would ever
+ * be opened over a sheet, has internal navigation, stacks another destination,
+ * takes text input or launches an Activity for a result is a full screen
+ * instead. NoStackedSheetsTest walks every opener.
  */
 class SheetSceneStrategy : SceneStrategy<NavKey> {
 
@@ -48,12 +50,21 @@ class SheetSceneStrategy : SceneStrategy<NavKey> {
     }
 
     companion object {
-        /** Entry metadata that shows the entry as a sheet. */
-        fun sheet(): Map<String, Any> = metadata { put(SheetKey, Unit) }
+        /** Entry metadata that shows the entry as a sheet. Only [sheetEntry] sets it. */
+        @PublishedApi
+        internal fun sheet(): Map<String, Any> = metadata { put(SheetKey, Unit) }
 
         private object SheetKey : NavMetadataKey<Unit>
     }
 }
+
+/**
+ * Registers the destination of a [SheetRoute], shown as a sheet. The type bound ties the two
+ * together: what the display shows as a sheet is what the navigator treats as one.
+ */
+inline fun <reified K : SheetRoute> EntryProviderScope<NavKey>.sheetEntry(
+    noinline content: @Composable (K) -> Unit,
+) = entry<K>(metadata = SheetSceneStrategy.sheet(), content = content)
 
 @OptIn(ExperimentalMaterial3Api::class)
 private data class SheetScene(

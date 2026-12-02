@@ -13,9 +13,9 @@ import com.bitchat.android.navigation.Navigator
 import com.bitchat.android.navigation.PrivateChatRoute
 import com.bitchat.android.navigation.ScreenTransitions
 import com.bitchat.android.navigation.SecurityVerificationRoute
-import com.bitchat.android.navigation.SheetSceneStrategy
 import com.bitchat.android.navigation.VerificationRoute
 import com.bitchat.android.navigation.openPrivateChat
+import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.ChatUserSheet
@@ -86,7 +86,7 @@ object ChatEntriesModule {
                 onBack = { navigator.popTo(route, inclusive = true) },
             )
         }
-        entry<SecurityVerificationRoute>(metadata = SheetSceneStrategy.sheet()) { route ->
+        sheetEntry<SecurityVerificationRoute> { route ->
             SecurityVerificationSheet(
                 conversationID = route.conversationID,
                 onDismiss = { navigator.popTo(route, inclusive = true) },
@@ -103,7 +103,7 @@ object ChatEntriesModule {
                 onClose = close,
             )
         }
-        entry<ChatUserRoute>(metadata = SheetSceneStrategy.sheet()) { route ->
+        sheetEntry<ChatUserRoute> { route ->
             ChatUserSheet(
                 onDismiss = { navigator.popTo(route, inclusive = true) },
                 targetNickname = route.nickname,

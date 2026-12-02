@@ -17,7 +17,10 @@ interface Navigator {
      */
     val backStack: List<NavKey>
 
-    /** Push [dest], unless it is already on top. */
+    /**
+     * Push [dest], unless it is already on top. A [SheetRoute] on top is removed first, so [dest]
+     * takes its place: a sheet never has anything over it.
+     */
     fun goTo(dest: NavKey)
 
     /** Pop one entry. Returns false when the stack cannot go back any further. */

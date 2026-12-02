@@ -16,7 +16,7 @@ data object ChatRoute : NavKey
  * gone.
  */
 @Serializable
-data class ChatUserRoute(val nickname: String, val messageId: String?) : NavKey
+data class ChatUserRoute(val nickname: String, val messageId: String?) : SheetRoute
 
 /**
  * QR verification, a full-screen destination.
@@ -54,4 +54,4 @@ data class PrivateChatRoute(val conversationID: String) : NavKey
  * stacked over it.
  */
 @Serializable
-data class SecurityVerificationRoute(val conversationID: String) : NavKey
+data class SecurityVerificationRoute(val conversationID: String) : SheetRoute

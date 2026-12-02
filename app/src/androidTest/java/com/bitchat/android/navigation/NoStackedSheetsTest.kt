@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bitchat.android.MainActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -63,6 +64,41 @@ class NoStackedSheetsTest {
         rule.navigateTo(LocationChannelsRoute); assertInvariant()
         rule.runOnUiThread { rule.activity.navigator.goTo(LocationNotesRoute) }
         assertInvariant()
+    }
+
+    @Test
+    fun twoSheetsOpenedInTheSameFrameLeaveOne() {
+        rule.awaitChat()
+        rule.runOnUiThread {
+            rule.activity.navigator.goTo(ChatUserRoute("alice", null))
+            rule.activity.navigator.goTo(ChatUserRoute("bob", null))
+        }
+        assertInvariant()
+        assertEquals(listOf(ChatRoute, ChatUserRoute("bob", null)), rule.backStack())
+    }
+
+    @Test
+    fun aScreenOpenedInTheSameFrameAsASheetTakesItsPlace() {
+        rule.awaitChat()
+        rule.runOnUiThread {
+            rule.activity.navigator.goTo(ChatUserRoute("alice", null))
+            rule.activity.navigator.goTo(AboutRoute)
+        }
+        assertInvariant()
+        assertEquals(listOf(ChatRoute, AboutRoute), rule.backStack())
+    }
+
+    @Test
+    fun aScreenOpenedOverTheSecuritySheetTakesItsPlace() {
+        rule.awaitChat()
+        rule.runOnUiThread { rule.activity.navigator.openPrivateChat(PEER_A) }
+        rule.navigateTo(SecurityVerificationRoute(PEER_A)); assertInvariant()
+        rule.runOnUiThread { rule.activity.navigator.goTo(VerificationRoute(PEER_A)) }
+        assertInvariant()
+        assertEquals(
+            listOf(ChatRoute, PrivateChatRoute(PEER_A), VerificationRoute(PEER_A)),
+            rule.backStack(),
+        )
     }
 
     @Test
