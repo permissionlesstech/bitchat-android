@@ -176,8 +176,8 @@ private fun ImageMessageCard(
         if (!decodeSettled) {
             Box(
                 modifier = Modifier
-                    .widthIn(max = 300.dp)
-                    .height(180.dp)
+                    .width(220.dp)
+                    .height(160.dp)
                     .clip(imageShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
