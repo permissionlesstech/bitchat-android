@@ -12,13 +12,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import com.bitchat.android.features.media.ImageUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -32,6 +34,8 @@ import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import java.text.SimpleDateFormat
 
+private const val CHAT_IMAGE_DECODE_PX = 1080
+
 @Composable
 fun ImageMessageItem(
     message: BitchatMessage,
@@ -44,6 +48,7 @@ fun ImageMessageItem(
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
+    galleryPaths: List<String>? = null,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
     bubbles: Boolean = false
@@ -55,11 +60,16 @@ fun ImageMessageItem(
     val bubblesMode = bubbles
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
 
-    val context = LocalContext.current
-    val bmp = remember(path) { try { android.graphics.BitmapFactory.decodeFile(path) } catch (_: Exception) { null } }
+    var bmp by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(path) {
+        bmp = withContext(Dispatchers.Default) {
+            ImageUtils.decodeSampledFile(path, CHAT_IMAGE_DECODE_PX, CHAT_IMAGE_DECODE_PX)
+        }
+    }
 
-    // Collect all image paths from messages for swipe navigation
-    val imagePaths = remember(messages) {
+    // Prefer the list computed once for the transcript. Fall back to a scan when a caller
+    // has only this row.
+    val imagePaths = galleryPaths ?: remember(messages) {
         messages.filter { it.type == BitchatMessageType.Image }
             .map { it.content.trim() }
     }

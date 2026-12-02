@@ -68,6 +68,36 @@ object ImageUtils {
         }
     }
 
+    /**
+     * Largest power-of-two sample that still keeps both dimensions at or above the request.
+     * A zero or negative request means "do not subsample".
+     */
+    fun bitmapInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
+        if (reqWidth <= 0 || reqHeight <= 0 || width <= 0 || height <= 0) return 1
+        var sample = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight = height / 2
+            val halfWidth = width / 2
+            while (halfHeight / sample >= reqHeight && halfWidth / sample >= reqWidth) {
+                sample *= 2
+            }
+        }
+        return sample
+    }
+
+    fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+            }
+            BitmapFactory.decodeFile(path, options)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun loadBitmapWithExifOrientation(path: String): Bitmap? {
         return try {
             val base = BitmapFactory.decodeFile(path) ?: return null
