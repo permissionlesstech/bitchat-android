@@ -50,18 +50,24 @@ fun FileMessageItem(
     contentPath: String? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
-    var dialogPacket by remember(packet.fileName, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
-    LaunchedEffect(showDialog, contentPath, packet) {
+    val fileName = packet.fileName
+    val fileSize = packet.fileSize
+    val mimeType = packet.mimeType
+    var dialogPacket by remember(fileName, fileSize, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
+    // The display packet is rebuilt every composition with a fresh empty byte array, so keying
+    // this effect on `packet` would cancel the read on every chat update.
+    LaunchedEffect(showDialog, contentPath, fileName, fileSize, mimeType) {
         if (!showDialog) {
             dialogPacket = null
             return@LaunchedEffect
         }
-        dialogPacket = if (packet.content.isNotEmpty() || contentPath.isNullOrBlank()) {
-            packet
+        val inline = packet.content
+        dialogPacket = if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
+            BitchatFilePacket(fileName, fileSize, mimeType, inline)
         } else {
             withContext(Dispatchers.IO) {
                 val bytes = runCatching { File(contentPath).readBytes() }.getOrDefault(ByteArray(0))
-                packet.copy(content = bytes)
+                BitchatFilePacket(fileName, fileSize, mimeType, bytes)
             }
         }
     }
