@@ -915,12 +915,43 @@ class NostrRelayManager internal constructor(
      * what keeps the route fail-closed while that reset is still on its way.
      */
     private fun sendOnCurrentRoute(webSocket: WebSocket, message: String): Boolean {
-        if (socketRoutes[webSocket] != httpClients.routeGeneration()) {
+        if (!isOnCurrentRoute(webSocket)) {
             Log.w(TAG, "Refused a send on a relay socket of an earlier network route")
             webSocket.cancel()
             return false
         }
         return webSocket.send(message)
+    }
+
+    private fun isOnCurrentRoute(webSocket: WebSocket): Boolean =
+        socketRoutes[webSocket] == httpClients.routeGeneration()
+
+    /**
+     * Returns false for a socket created on the current route. One created on an earlier route is
+     * cancelled, whether or not it has connected yet, and the call returns true: it must not be
+     * kept, counted as open or listened to. If it was its relay's connection, the relay connects
+     * again on the current route, so the relay is not left waiting for a reset that already ran.
+     */
+    private fun retireIfRouteChanged(
+        relayUrl: String,
+        webSocket: WebSocket,
+        liveLocationToken: Long?
+    ): Boolean {
+        if (isOnCurrentRoute(webSocket)) return false
+        Log.w(TAG, "Dropped a relay socket of an earlier network route")
+        webSocket.cancel()
+        if (connections.remove(relayUrl, webSocket)) {
+            subscriptions.remove(relayUrl)
+            updateRelayStatus(relayUrl, isConnected = false)
+            if (desiredConnected.get()) {
+                val job = scope.launch { connectToRelay(relayUrl, liveLocationToken) }
+                if (liveLocationToken != null) {
+                    liveLocationConnectionJobs.add(job)
+                    job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
+                }
+            }
+        }
+        return true
     }
 
     /**
@@ -1207,6 +1238,10 @@ class NostrRelayManager internal constructor(
                 socketRoutes[webSocket] = route
                 val existing = connections.putIfAbsent(urlString, webSocket)
                 when {
+                    // Checked once the socket is stored. The route's generation advances before its
+                    // reset runs, so a reset that already ran is seen here, and one still to come
+                    // finds the socket and closes it.
+                    retireIfRouteChanged(urlString, webSocket, currentToken) -> Unit
                     existing != null -> webSocket.close(1000, "Duplicate connection")
                     !desiredConnected.get() || !authorizeRelayConnection(urlString, currentToken).first -> {
                         connections.remove(urlString, webSocket)
@@ -1591,6 +1626,7 @@ class NostrRelayManager internal constructor(
     ) : WebSocketListener() {
         
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (retireIfRouteChanged(relayUrl, webSocket, liveLocationToken)) return
             if (!desiredConnected.get() ||
                 connections[relayUrl] !== webSocket ||
                 !isNetworkActionAllowed(liveLocationToken)
@@ -1623,6 +1659,7 @@ class NostrRelayManager internal constructor(
         
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (connections[relayUrl] !== webSocket) return
+            if (retireIfRouteChanged(relayUrl, webSocket, liveLocationToken)) return
             handleMessage(text, relayUrl)
         }
         
