@@ -129,8 +129,11 @@ fun PrivateChatScreen(
             var forceScrollToBottom by remember { mutableStateOf(false) }
             var isScrolledUp by remember { mutableStateOf(false) }
 
-            // Input section state, declared here so a sent message can clear it.
-            var messageText by remember(peerID) {
+            // Input section state, declared here so a sent message can clear it. Not keyed by
+            // the conversation ID: this composition only ever shows the route's conversation,
+            // and its ID changing means it resolved to a contact while open, which must not
+            // replace what is being typed or move the cursor.
+            var messageText by remember {
                 mutableStateOf(
                     androidx.compose.ui.text.input.TextFieldValue(
                         viewModel.draft(peerID)
@@ -155,7 +158,9 @@ fun PrivateChatScreen(
                 meshService = viewModel.mesh,
                 spamFlagged = remember(context) { context.chatScreenDependencies().spamFilter().flagged },
                 modifier = Modifier.weight(1f),
-                conversationKey = "dm:$peerID",
+                // The route's ID, which stays the same when the conversation resolves to a
+                // contact while open, so the list keeps its scroll position then.
+                conversationKey = "dm:$routeConversationID",
                 forceScrollToBottom = forceScrollToBottom,
                 onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                 onNicknameClick = { /* handle mention */ },
