@@ -55,8 +55,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -101,6 +103,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 
 
 // VoiceNotePlayer moved to com.bitchat.android.ui.media.VoiceNotePlayer
@@ -220,6 +223,13 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
     }
 }
 
+/**
+ * Whether a list whose first visible row is [firstVisibleItemIndex] counts as showing the newest
+ * message. The list is reversed, so index 0 is the newest; a couple of rows of slack keep a
+ * reader who nudged the list from losing the follow.
+ */
+internal fun isAtLatestMessage(firstVisibleItemIndex: Int): Boolean = firstVisibleItemIndex <= 2
+
 @Composable
 fun MessagesList(
     messages: List<BitchatMessage>,
@@ -270,52 +280,54 @@ fun MessagesList(
         LazyListState()
     }
 
-    // Track if this is the first time messages are being loaded
-    var hasScrolledToInitialPosition by remember(conversationKey) { mutableStateOf(false) }
-    var followIncomingMessages by remember(conversationKey) { mutableStateOf(true) }
-    
-    // Smart scroll: auto-scroll to bottom for initial load, then follow unless user scrolls away.
+    // Whether arrivals pull the list to the newest message. It starts from where the list state
+    // says the reader is, so a list restored after another screen covered it keeps a reader who
+    // had scrolled up where they were, and a new one (index 0) opens on its newest message.
+    var followIncomingMessages by remember(conversationKey) {
+        mutableStateOf(isAtLatestMessage(listState.firstVisibleItemIndex))
+    }
+
+    // Smart scroll: follow arrivals unless the reader scrolled away.
     //
     // Keyed on the newest message as well as the count: a timeline at its retention cap evicts its
     // oldest message for every arrival, so its size stops changing while messages keep coming in.
     LaunchedEffect(conversationKey, messages.size, messages.lastOrNull()?.id) {
-        if (messages.isNotEmpty()) {
-            val isFirstLoad = !hasScrolledToInitialPosition
-            if (isFirstLoad || followIncomingMessages) {
-                listState.scrollToItem(0)
-                if (isFirstLoad) {
-                    hasScrolledToInitialPosition = true
-                }
-            }
+        if (messages.isNotEmpty() && followIncomingMessages) {
+            listState.scrollToItem(0)
         }
     }
-    
+
     // Track whether user has scrolled away from the latest messages
     // An empty conversation composes no list, so it has no layout to read: it is at the latest.
     val isEmpty = messages.isEmpty()
     // Back to the top for whenever the list is composed again, as an empty list would have clamped it.
     LaunchedEffect(isEmpty) { if (isEmpty) listState.requestScrollToItem(0) }
+    // Read from the list state's own position rather than its layout, so it is already right
+    // for a restored list before that list has been measured.
     val isAtLatest by remember(listState, isEmpty) {
-        derivedStateOf {
-            if (isEmpty) return@derivedStateOf true
-            val firstVisibleIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: -1
-            firstVisibleIndex <= 2
-        }
+        derivedStateOf { isEmpty || isAtLatestMessage(listState.firstVisibleItemIndex) }
     }
     LaunchedEffect(isAtLatest) {
         followIncomingMessages = isAtLatest
         onScrolledUpChanged?.invoke(!isAtLatest)
     }
-    
-    // Force scroll to bottom when requested (e.g., when user sends a message)
-    LaunchedEffect(forceScrollToBottom) {
-        if (messages.isNotEmpty()) {
-            // With reverseLayout=true and reversed data, latest is at index 0
-            followIncomingMessages = true
-            listState.scrollToItem(0)
+
+    // Scroll to the newest message when the caller asks (the reader sent a message, or tapped
+    // jump-to-latest). A request is a change of the flag while the list is shown: the value a
+    // composition starts with is not one, so coming back to the list does not repeat the last.
+    val latestForceScroll by rememberUpdatedState(forceScrollToBottom)
+    // Read when the request arrives: this effect outlives the list it started with.
+    val hasMessages by rememberUpdatedState(messages.isNotEmpty())
+    LaunchedEffect(conversationKey) {
+        snapshotFlow { latestForceScroll }.drop(1).collect {
+            if (hasMessages) {
+                // With reverseLayout=true and reversed data, latest is at index 0
+                followIncomingMessages = true
+                listState.scrollToItem(0)
+            }
         }
     }
-    
+
     // Recomputed only when the list actually gains or loses a message, and synchronously, so the
     // arriving item can read its cue during the same composition pass in which it first appears.
     // Reset per conversation, so a switch adopts the incoming messages silently instead of
