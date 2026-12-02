@@ -204,8 +204,19 @@ class BluetoothMeshService @AssistedInject constructor(
     var delegate: BluetoothMeshDelegate? = null
     
     // Coroutines
-    // Tracks whether this instance has been terminated via stopServices()
+    // Tracks whether this instance has been ended by dispose()
+    @Volatile
     private var terminated = false
+
+    /** Guards [stopping] and [disposed]. */
+    private val lifecycleLock = Any()
+
+    /** A stop has sent its leave and is giving it time to go out; that wait ends in the dispose. */
+    private var stopping = false
+    private var disposed = false
+
+    /** Kept so [dispose] can take back exactly what this mesh gave the process-wide debug manager. */
+    private var nicknameResolver: ((String) -> String?)? = null
     
     init {
         serviceScope.launch {
@@ -336,6 +347,7 @@ class BluetoothMeshService @AssistedInject constructor(
         // Provide nickname resolver to BLE broadcaster and debug manager
         try {
             val resolver: (String) -> String? = { pid -> peerManager.getPeerNickname(pid) }
+            nicknameResolver = resolver
             connectionManager.setNicknameResolver(resolver)
             debugManager?.setNicknameResolver(resolver)
         } catch (_: Exception) { }
@@ -869,7 +881,11 @@ class BluetoothMeshService @AssistedInject constructor(
     }
     
     /**
-     * Stop all mesh services
+     * Stop all mesh services. Does nothing on a mesh that is not running, which may still be
+     * started later; [dispose] is what ends a mesh whatever its state.
+     *
+     * A running mesh says goodbye first: the leave announcement gets a moment to go out before
+     * the connections close, and the mesh is disposed once that moment has passed.
      */
     fun stopServices() {
         if (!isActive) {
@@ -885,28 +901,74 @@ class BluetoothMeshService @AssistedInject constructor(
         
         // Send leave announcement
         sendLeaveAnnouncement()
-        
-        serviceScope.launch {
-            delay(200) // Give leave message time to send
 
-            // Stop all components
-            meshServiceHolder.stopSharedGossip("BLE")
-            connectionManager.stopServices()
-            peerManager.shutdown()
-            fragmentManager.shutdown()
-            securityManager.shutdown()
-            messageHandler.shutdown()
-            packetProcessor.shutdown()
-            
-            // Mark this instance as terminated and cancel its scope so it won't be reused
-            terminated = true
-            serviceScope.cancel()
-            Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            stopping = true
+        }
+        serviceScope.launch {
+            try {
+                delay(200) // Give leave message time to send
+                meshServiceHolder.stopSharedGossip("BLE")
+            } finally {
+                disposeNow()
+            }
         }
     }
 
     /**
-     * Whether this instance can be safely reused. Returns false after stopServices() or if
+     * Ends this mesh for good, whether or not it ever started, and whatever kept it from
+     * starting (Bluetooth off, a missing permission, the transport switched off). Safe to call
+     * more than once. The holder calls it when the mesh's identity ends and when it replaces or
+     * drops the mesh.
+     *
+     * Afterwards nothing of this mesh follows a process-wide flow or runs on a scope of its own,
+     * its packet broadcaster is shut down and its Noise sessions are destroyed, so the process
+     * no longer holds the mesh or the keys of its identity. It cannot be started again
+     * ([isReusable] is false).
+     *
+     * A mesh that [stopServices] is already winding down is left to it: that stop disposes the
+     * mesh as soon as its leave announcement has had its moment.
+     */
+    fun dispose() {
+        synchronized(lifecycleLock) {
+            if (stopping) return
+        }
+        disposeNow()
+    }
+
+    private fun disposeNow() {
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            disposed = true
+            stopping = false
+        }
+        isActive = false
+        terminated = true
+
+        /** One part's release; a part that throws does not keep the others alive. */
+        fun release(part: String, block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not release $part: ${e.javaClass.simpleName}")
+            }
+        }
+        release("debug nickname resolver") { nicknameResolver?.let { debugManager?.clearNicknameResolver(it) } }
+        release("connections") { connectionManager.stopServices() }
+        release("peers") { peerManager.shutdown() }
+        release("fragments") { fragmentManager.shutdown() }
+        release("security") { securityManager.shutdown() }
+        release("message handler") { messageHandler.shutdown() }
+        release("packet processor") { packetProcessor.shutdown() }
+        release("encryption") { encryptionService.shutdown() }
+        // Last: a stop's wait runs on this scope and reaches here from inside it.
+        serviceScope.cancel()
+        Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
+    }
+
+    /**
+     * Whether this instance can be safely reused. Returns false once it is disposed or if
      * any critical internal scope has been cancelled.
      */
     fun isReusable(): Boolean {

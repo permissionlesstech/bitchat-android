@@ -142,6 +142,7 @@ class MeshServiceHolder @Inject constructor(
                     try { existing.stopServices() } catch (e: Exception) {
                         android.util.Log.w(TAG, "Error while stopping non-reusable instance: ${e.message}")
                     }
+                    dispose(existing)
                     val created = newBluetooth.create()
                     android.util.Log.i(TAG, "Created new BluetoothMeshService (replacement)")
                     meshService = created
@@ -150,6 +151,7 @@ class MeshServiceHolder @Inject constructor(
                 }
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Error checking service reusability; creating new instance: ${e.message}")
+                dispose(existing)
                 val created = newBluetooth.create()
                 meshService = created
                 unifiedMeshService = null
@@ -184,19 +186,23 @@ class MeshServiceHolder @Inject constructor(
         unifiedMeshService = null
     }
 
+    /** Drops the held mesh, which is disposed: one that was never running would otherwise live on. */
     @Synchronized
     fun clear() {
         android.util.Log.d(TAG, "Clearing BluetoothMeshService from holder")
         releaseGossip()
+        meshService?.let(::dispose)
         meshService = null
         unifiedMeshService = null
     }
 
     /**
-     * The identity is over. Whatever mesh is held stops, including one built during a wipe after the
-     * session's had stopped. The references stay so a late reader of this holder gets that stopped
-     * mesh: an ended identity builds nothing, since a new mesh would generate and store keys over the
-     * next identity's. With no mesh to give back, a late reader gets an exception instead.
+     * The identity is over. Whatever mesh is held stops and is disposed, running or not, including
+     * one built during a wipe after the session's had stopped: a mesh that never started holds the
+     * identity's keys and follows process-wide flows just as a running one does. The references stay
+     * so a late reader of this holder gets that stopped mesh: an ended identity builds nothing, since
+     * a new mesh would generate and store keys over the next identity's. With no mesh to give back, a
+     * late reader gets an exception instead.
      */
     @Synchronized
     private fun end() {
@@ -208,7 +214,20 @@ class MeshServiceHolder @Inject constructor(
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Error while stopping the ended identity's mesh: ${e.javaClass.simpleName}")
         }
+        meshService?.let(::dispose)
         releaseGossip()
+    }
+
+    /**
+     * Ends [mesh] for good whether or not it was running. Every mesh this holder lets go of passes
+     * through here, since stopping alone does nothing to one that is not running.
+     */
+    private fun dispose(mesh: BluetoothMeshService) {
+        try {
+            mesh.dispose()
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Error while disposing a mesh: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun releaseGossip() {

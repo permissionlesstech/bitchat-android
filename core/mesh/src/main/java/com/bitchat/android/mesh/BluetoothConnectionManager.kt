@@ -39,6 +39,14 @@ class BluetoothConnectionManager(
     
     // Coroutines
     private val connectionScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    /**
+     * Parent of the jobs that follow the process-wide power profile and debug settings. They run
+     * from construction on, so they are cancelled by [stopServices] whether or not this manager
+     * ever started: a flow that outlives the manager would otherwise keep it, and what it holds,
+     * alive for the life of the process.
+     */
+    private val processFlowObservers = SupervisorJob(connectionScope.coroutineContext[Job])
     
     // Component managers
     private val connectionTracker = BluetoothConnectionTracker(connectionScope, powerManager)
@@ -134,7 +142,7 @@ class BluetoothConnectionManager(
     }
 
     init {
-        connectionScope.launch {
+        connectionScope.launch(processFlowObservers) {
             var previousMode: PowerManager.PowerMode? = null
             var previousBleKey: Pair<PowerManager.PowerMode, PowerManager.BleSchedule>? = null
             powerManager.profile.collect { profile ->
@@ -157,7 +165,7 @@ class BluetoothConnectionManager(
         try {
             val dbg = debugSettingsManager.get()
             // Master transport enable/disable
-            connectionScope.launch {
+            connectionScope.launch(processFlowObservers) {
                 dbg.bleEnabled.collect { enabled ->
                     if (enabled) return@collect
                     if (isActive) {
@@ -166,13 +174,13 @@ class BluetoothConnectionManager(
                 }
             }
             // Role enable/disable
-            connectionScope.launch {
+            connectionScope.launch(processFlowObservers) {
                 dbg.gattServerEnabled.collect { enabled ->
                     if (!isActive) return@collect
                     if (enabled && isBleTransportEnabled()) startServer() else stopServer()
                 }
             }
-            connectionScope.launch {
+            connectionScope.launch(processFlowObservers) {
                 dbg.gattClientEnabled.collect { enabled ->
                     if (!isActive) return@collect
                     if (enabled && isBleTransportEnabled()) startClient() else stopClient()
@@ -180,7 +188,7 @@ class BluetoothConnectionManager(
             }
             
             // Centralized limit enforcement on any setting change
-            connectionScope.launch {
+            connectionScope.launch(processFlowObservers) {
                 combine(
                     dbg.maxConnectionsOverall,
                     dbg.maxServerConnections,
@@ -316,23 +324,31 @@ class BluetoothConnectionManager(
     }
     
     /**
-     * Stop all Bluetooth services with proper cleanup
+     * Stops this manager for good, whether or not it ever started; it cannot be started again
+     * ([isReusable] turns false). Safe to call more than once.
+     *
+     * When this returns the manager no longer follows the process-wide flows and its packet
+     * broadcaster is shut down. The radio is released on the manager's own scope, which is
+     * cancelled afterwards even if that release throws.
      */
     fun stopServices() {
         isActive = false
+        processFlowObservers.cancel()
+        packetBroadcaster.shutdown()
 
         connectionScope.launch {
-            // Stop component managers
-            clientManager.stop()
-            serverManager.stop()
-            
-            // Stop connection tracker
-            connectionTracker.stop()
-            
-            // Cancel the coroutine scope
-            connectionScope.cancel()
-            
-            Log.i(TAG, "All Bluetooth services stopped")
+            try {
+                // Stop component managers
+                clientManager.stop()
+                serverManager.stop()
+
+                // Stop connection tracker
+                connectionTracker.stop()
+            } finally {
+                // Cancel the coroutine scope
+                connectionScope.cancel()
+                Log.i(TAG, "All Bluetooth services stopped")
+            }
         }
     }
 

@@ -566,8 +566,19 @@ class DebugSettingsManager @Inject constructor(
     }
 
     // Peer nickname resolver
+    @Volatile
     private var nicknameResolver: ((String) -> String?)? = null
     fun setNicknameResolver(resolver: (String) -> String?) { nicknameResolver = resolver }
+
+    /**
+     * Forgets [resolver] if it is still the one in use. A mesh calls it when it ends, so this
+     * process-wide manager does not keep the mesh alive through its resolver; a newer mesh's
+     * resolver is left alone.
+     */
+    @Synchronized
+    fun clearNicknameResolver(resolver: (String) -> String?) {
+        if (nicknameResolver === resolver) nicknameResolver = null
+    }
     
     // Explicit incoming/outgoing logging to avoid double counting
     fun logIncoming(packet: BitchatPacket, fromPeerID: String, fromNickname: String?, fromDeviceAddress: String?, myPeerID: String) {
