@@ -135,6 +135,11 @@ class NostrRelayManager internal constructor(
     private val reconnectJobs = ConcurrentHashMap<String, Job>()
     private val backgroundThrottledRelays = ConcurrentHashMap.newKeySet<String>()
     private val desiredConnected = AtomicBoolean(false)
+
+    // Held by whatever ends or restarts the relay session as a whole: a panic and a route-change
+    // reset. Each runs from start to finish before the other, so a reset never reconnects what a
+    // panic took offline in the middle of it.
+    private val sessionLock = Any()
     private val subscriptions = ConcurrentHashMap<String, Set<String>>() // relay URL -> subscription IDs
     private val messageHandlers = ConcurrentHashMap<String, (NostrEvent) -> Unit>()
     
@@ -694,7 +699,7 @@ class NostrRelayManager internal constructor(
         relayUrls: List<String>? = null,
         liveLocationToken: Long? = null
     ) {
-        val targetRelays = (relayUrls ?: relaysList.map { it.url })
+        val targetRelays = (relayUrls ?: synchronized(relaysList) { relaysList.map { it.url } })
             .filter { it.isNotBlank() }
             .distinct()
         if (targetRelays.isEmpty()) return
@@ -904,10 +909,6 @@ class NostrRelayManager internal constructor(
     }
 
     /**
-     * Reset all relay connections
-     * This will automatically restore all subscriptions when reconnected
-     */
-    /**
      * Sends [message] on [webSocket] only if the socket was opened on the current route. One opened
      * on an older route (Tor switched since) is cancelled instead, and the send reports failure as
      * a failed send does; the reset [routeChanges] starts reconnects it on the new route. This is
@@ -922,19 +923,31 @@ class NostrRelayManager internal constructor(
         return webSocket.send(message)
     }
 
+    /**
+     * Closes every relay socket and, if relays were wanted, connects again; the subscriptions are
+     * restored on the new sockets.
+     *
+     * A panic waits for a reset under way and then takes the relays offline; one that ran first
+     * leaves connectivity unwanted, so the reset does not reconnect. The connections the reset
+     * starts run after it returns, and each gives up if relays are no longer wanted or the relay
+     * is no longer one the manager may connect to.
+     */
     fun resetAllConnections() {
-        val shouldReconnect = desiredConnected.get()
-        disconnect()
-        
-        // Reset all relay states
-        relaysList.forEach { relay ->
-            relay.reconnectAttempts = 0
-            relay.nextReconnectTime = null
-            relay.lastError = null
+        synchronized(sessionLock) {
+            // Read before the disconnect, which itself leaves connectivity unwanted.
+            val shouldReconnect = desiredConnected.get()
+            disconnect()
+
+            synchronized(relaysList) {
+                relaysList.forEach { relay ->
+                    relay.reconnectAttempts = 0
+                    relay.nextReconnectTime = null
+                    relay.lastError = null
+                }
+            }
+
+            if (shouldReconnect) connect()
         }
-        
-        // Reconnect only when connectivity was desired before the controlled reset.
-        if (shouldReconnect) connect()
     }
     
     /**
@@ -983,14 +996,16 @@ class NostrRelayManager internal constructor(
      * `reconnect` flag and its withheld retry are therefore not needed here.
      */
     fun clearAllOnPanic() {
-        try {
-            clearAllSubscriptions()
-            clearDeduplicationCache()
-            disconnect()
-            forgetSessionRelays()
-            Log.w(TAG, "🚨 Cleared NostrRelayManager subscriptions, cache, and connections for panic mode")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear NostrRelayManager on panic: ${e.message}")
+        synchronized(sessionLock) {
+            try {
+                clearAllSubscriptions()
+                clearDeduplicationCache()
+                disconnect()
+                forgetSessionRelays()
+                Log.w(TAG, "🚨 Cleared NostrRelayManager subscriptions, cache, and connections for panic mode")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to clear NostrRelayManager on panic: ${e.message}")
+            }
         }
     }
 
