@@ -54,27 +54,39 @@ fun FileMessageItem(
     val fileSize = packet.fileSize
     val mimeType = packet.mimeType
     var dialogPacket by remember(fileName, fileSize, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
+    var loadFailed by remember(fileName, fileSize, contentPath) { mutableStateOf(false) }
     // The display packet is rebuilt every composition with a fresh empty byte array, so keying
     // this effect on `packet` would cancel the read on every chat update.
     LaunchedEffect(showDialog, contentPath, fileName, fileSize, mimeType) {
         if (!showDialog) {
             dialogPacket = null
+            loadFailed = false
             return@LaunchedEffect
         }
         val inline = packet.content
-        dialogPacket = if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
-            BitchatFilePacket(fileName, fileSize, mimeType, inline)
+        if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
+            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, inline)
+            return@LaunchedEffect
+        }
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(contentPath)
+                if (!file.isFile) null else file.readBytes()
+            }.getOrNull()
+        }
+        if (bytes == null) {
+            loadFailed = true
+            dialogPacket = null
+            showDialog = false
         } else {
-            withContext(Dispatchers.IO) {
-                val bytes = runCatching { File(contentPath).readBytes() }.getOrDefault(ByteArray(0))
-                BitchatFilePacket(fileName, fileSize, mimeType, bytes)
-            }
+            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, bytes)
         }
     }
 
+    Column(modifier = modifier.fillMaxWidth(0.8f)) {
     Card(
-        modifier = modifier
-            .fillMaxWidth(0.8f)
+        modifier = Modifier
+            .fillMaxWidth()
             .clickable { showDialog = true },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
@@ -123,6 +135,15 @@ fun FileMessageItem(
                 }
             }
         }
+    }
+
+    if (loadFailed) {
+        Text(
+            text = stringResource(com.bitchat.android.R.string.file_unavailable),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
     }
 
     // File viewer dialog
