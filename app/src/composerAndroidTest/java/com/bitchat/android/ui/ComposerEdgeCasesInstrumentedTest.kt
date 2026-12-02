@@ -16,20 +16,27 @@ import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before
 import com.bitchat.android.panic.PanicRestart
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ConversationRepository
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Rule
 import org.junit.Test
 
 class ComposerEdgeCasesInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    // A panic ends in a restart, which a device test cannot follow. This stands in for it, and
-    // the same Activity goes on with the next launch's identity.
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it: the
+    // Activity is finished at the restart request, and the test opens the app again.
     private val restart = PanicRestart()
     @Before fun installRestart() = restart.install()
     @After fun uninstallRestart() = restart.uninstall()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val editor = hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Send)
     private fun field() = compose.onNode(editor)
-    private fun session() = ChatSessionTestAccess.of(compose.activity)
+    private fun session() = ChatSessionTestAccess.of(PanicRestart.resumedActivity())
     private fun store() = session().panicClear().appStateStore
     private fun state() = session().chatState()
     private fun start() {
@@ -45,6 +52,7 @@ class ComposerEdgeCasesInstrumentedTest {
     private fun confirmAndWait() {
         val prior = store().publicMessages.value.map { it.id }.toSet()
         compose.onNodeWithText(context.getString(R.string.panic_confirm_action)).performClick()
+        restart.awaitAndOpenTheAppAgain()
         compose.waitUntil(30_000) {
             store().publicMessages.value.any {
                 it.id !in prior && it.content == context.getString(R.string.system_panic_completed)
@@ -123,45 +131,40 @@ class ComposerEdgeCasesInstrumentedTest {
         openConfirmation()
         val confirmAction = compose.onNodeWithText(context.getString(R.string.panic_confirm_action))
             .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-        compose.mainClock.autoAdvance = false
+        // The wipe is held at the conversation store, so the panic's process is still there to
+        // show what the stale callback did to the editor.
+        val store = store()
+        val repositoryField = AppStateStore::class.java.getDeclaredField("conversationRepository").apply { isAccessible = true }
+        val original = repositoryField.get(store)
+        val executor = Executors.newSingleThreadExecutor()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = executor.execute(block)
+        }
+        val database = "synthetic-composer-stale-row-store.db"
+        val held = ConversationRepository(context, dispatcher, database)
+        executor.execute { entered.countDown(); check(release.await(60, TimeUnit.SECONDS)) }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
         try {
+            repositoryField.set(store, held)
             compose.runOnUiThread {
                 assertTrue(confirmAction())
                 assertFalse(vm.showMentionSuggestions.value)
                 assertTrue(staleAction())
             }
-            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
             field().assertTextEquals("")
         } finally {
-            compose.mainClock.autoAdvance = true
+            release.countDown()
+            restart.awaitAndOpenTheAppAgain()
+            repositoryField.set(store, original)
+            held.closeForTest()
+            executor.shutdown()
+            context.deleteDatabase(database)
         }
-        compose.waitUntil(30_000) {
-            !session().panicClear().inProgress
-        }
-        for (frames in listOf(1, 2)) {
-            field().performTextReplacement("")
-            seedMention()
-            openConfirmation()
-            compose.mainClock.autoAdvance = false
-            try {
-                // With the clock held no new screen is composed, so the outcome cannot be said yet:
-                // wait for the restart the panic asks for.
-                val asked = restart.requests
-                compose.onNodeWithText(context.getString(R.string.panic_confirm_action)).performClick()
-                compose.waitUntil(30_000) { restart.requests > asked && !session().panicClear().inProgress }
-                repeat(frames) { compose.mainClock.advanceTimeByFrame() }
-                val retained = compose.onAllNodesWithText("SyntheticMentionPeer", substring = true)
-                val count = retained.fetchSemanticsNodes().size
-                println("EXIT_FRAME=$frames retainedRows=$count")
-                // The new session's screen replaces the old one, popup included, so there may be no
-                // row left to click. The captured callback above covers the old row on its own.
-                assertTrue("at most the one seeded row at frame $frames", count <= 1)
-                if (count == 1) retained[0].performClick()
-                compose.mainClock.advanceTimeBy(500)
-                field().assertTextEquals("")
-            } finally {
-                compose.mainClock.autoAdvance = true
-            }
-        }
+        // Opened again, the app shows neither the row nor any text it could have put back.
+        field().assertTextEquals("")
+        compose.onNodeWithText("SyntheticMentionPeer", substring = true).assertDoesNotExist()
     }
 }

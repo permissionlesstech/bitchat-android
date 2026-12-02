@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.app.NotificationCompat
 import androidx.security.crypto.MasterKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -80,7 +81,7 @@ class PanicContractTest {
         fun completeOnboarding() = OnboardedApp.prepare()
     }
 
-    private val context: Context get() = rule.activity.applicationContext
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
 
     private fun graph() = MeshTestAccess.of(context)
 
@@ -112,11 +113,8 @@ class PanicContractTest {
         val oldScope = holder.entryPoint<IdentityLifetimeEntryPoint>().scope()
         val oldStore = graph().appStateStore()
         seed()
-        // Held across the panic, as a holder that outlives the identity would hold it.
-        val builtBeforeTheWipe = SecureIdentityStateManager(context)
-        assertTrue(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
         val app = context
-        val completed = rule.activity.getString(R.string.system_panic_completed)
+        val completed = app.getString(R.string.system_panic_completed)
 
         var leftovers: List<String>? = null
         var aliases: List<String>? = null
@@ -150,7 +148,7 @@ class PanicContractTest {
         }
 
         rule.runOnUiThread { session().panicClear().run() }
-        rule.waitUntil(timeoutMillis = 15_000) { restart.requests > 0 && !session().panicClear().inProgress }
+        restart.await()
 
         // The panic asked for the restart once, with the marker set and no identity to go on with.
         assertEquals(1, restart.requests)
@@ -175,37 +173,76 @@ class PanicContractTest {
         assertFalse("the seeded notification is gone", seededNotificationLeft)
         assertTrue("the clipboard no longer holds the seeded clip", clip != CLIP)
         assertFalse(debugEntryLeft)
+    }
 
-        // The launch that follows found the marker, wiped again and cleared it.
+    /**
+     * The other half: what the launch after a panic does with the marker, with what a thread of
+     * the ended process wrote after its wipe, and with the outcome. The start-up is the app's own
+     * ([PanicRestart]); the Activity is opened as the launcher opens it.
+     */
+    @Test
+    fun theLaunchAfterAPanicWipesAgainClearsTheMarkerAndSaysTheWipeCompletedOnANewIdentity() {
+        rule.awaitChat()
+        seed()
+        val app = context
+        val completed = app.getString(R.string.system_panic_completed)
+        var nicknameBefore: String? = null
+        rule.runOnUiThread { nicknameBefore = session().chatState().nickname.value }
+        // Held across the panic, as a holder that outlives the identity would hold it.
+        val builtBeforeTheWipe = SecureIdentityStateManager(app)
+        assertTrue(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
+        // What a thread of the ended process may still write once its wipe has run.
+        val lateWrite = File(app.filesDir, "synthetic_late_write")
+        var markerPendingBetween = false
+        restart.betweenProcesses = {
+            lateWrite.writeText("synthetic")
+            markerPendingBetween = PanicMarker(app).pending
+        }
+
+        rule.runOnUiThread { session().panicClear().run() }
+        restart.await()
+
+        // The start-up found the marker, wiped again and only then cleared it.
+        assertTrue(markerPendingBetween)
         val launch = restart.nextLaunch!!
         assertTrue(launch.foundPending)
         assertTrue(launch.markerClear)
-        assertFalse(PanicMarker(context).pending)
+        assertFalse(PanicMarker(app).pending)
+        assertFalse("the second wipe removes what was written after the first", lateWrite.exists())
 
-        // It starts on a new identity, with nothing of the seeded data.
-        rule.activityRule.scenario.recreate()
-        rule.awaitChat()
-        assertNull(graph().appStateStore().privateMessages.value[PEER])
-        assertTrue(holder.entryPoint<NostrIdentityEntryPoint>().geohashBookmarksStore().bookmarks.value.isEmpty())
-        assertTrue(graph().favorites().getOurFavorites().isEmpty())
-        // A manager built after the wipe opens storage again rather than the ended identity's.
-        assertFalse(SecureIdentityStateManager(context).isVerifiedFingerprint(VERIFIED))
-        assertFalse(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
+        PanicRestart.openTheAppAgain().use { next ->
+            // No screen saved before the panic is restored, and the mark for that is used up.
+            assertFalse(StartupWipe.takeStaleSavedScreens(app))
+            // A new identity, with nothing of the seeded data.
+            val graph = MeshTestAccess.of(app)
+            assertNull(graph.appStateStore().privateMessages.value[PEER])
+            assertTrue(
+                graph.identityHolder().entryPoint<NostrIdentityEntryPoint>().geohashBookmarksStore().bookmarks.value.isEmpty(),
+            )
+            assertTrue(graph.favorites().getOurFavorites().isEmpty())
+            assertFalse(SecureIdentityStateManager(app).isVerifiedFingerprint(VERIFIED))
+            assertFalse(builtBeforeTheWipe.isVerifiedFingerprint(VERIFIED))
+            var nicknameAfter: String? = null
+            next.onActivity { nicknameAfter = ChatSessionTestAccess.of(it).chatState().nickname.value }
+            assertTrue("a new nickname: $nicknameAfter", nicknameAfter != null && nicknameAfter != nicknameBefore)
 
-        // The new identity's encrypted storage works over the wiped keys.
-        rule.runOnUiThread {
-            val secure = session().secureIdentityStateManager()
-            secure.storeSecureValue("synthetic_probe", "synthetic value")
-            assertEquals("synthetic value", secure.getSecureValue("synthetic_probe"))
-            assertTrue(secure.clearSecureValuesSynchronously("synthetic_probe"))
+            // Its encrypted storage works over the wiped keys.
+            next.onActivity {
+                val secure = ChatSessionTestAccess.of(it).secureIdentityStateManager()
+                secure.storeSecureValue("synthetic_probe", "synthetic value")
+                assertEquals("synthetic value", secure.getSecureValue("synthetic_probe"))
+                assertTrue(secure.clearSecureValuesSynchronously("synthetic_probe"))
+            }
+
+            // Its first chat says the wipe confirmed, once.
+            PanicRestart.await("the outcome in the first chat") {
+                var shown = false
+                next.onActivity { shown = ChatSessionTestAccess.of(it).chatState().messages.value.any { m -> m.content == completed } }
+                shown
+            }
+            assertEquals(1, graph.appStateStore().publicMessages.value.count { it.content == completed })
+            assertNull(PanicOutcome(app).take())
         }
-
-        // Its first chat says the wipe confirmed, once.
-        rule.waitUntil(timeoutMillis = 10_000) {
-            graph().appStateStore().publicMessages.value.any { it.content == completed }
-        }
-        assertEquals(1, graph().appStateStore().publicMessages.value.count { it.content == completed })
-        assertNull(PanicOutcome(context).take())
     }
 
     /**
@@ -247,7 +284,7 @@ class PanicContractTest {
         // The manager finishes once the panic lets go, before anything stands in for the next process.
         restart.atRestart = { manager!!.join(10_000) }
         rule.runOnUiThread { session().panicClear().run() }
-        rule.waitUntil(timeoutMillis = 30_000) { restart.requests > 0 && !session().panicClear().inProgress }
+        restart.await()
 
         assertTrue("the manager waited for the panic", waited)
         assertEquals("no master key is built while the panic holds the storage", false, masterKeyWhileHeld)

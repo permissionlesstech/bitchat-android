@@ -209,7 +209,7 @@ class PanicAroundTheScreenTest {
         val window = activity.read { it }
         // Ends the sampler however the test ends: its own condition never holds if an await throws.
         val stopSampling = AtomicBoolean(false)
-        // Set at the restart request itself: what is drawn afterwards belongs to the stand-in.
+        // Set at the restart request itself: nothing is drawn by the panic's process after it.
         restart.atRestart = { stopSampling.set(true) }
         val sampling = Executors.newSingleThreadExecutor()
         val seen = try {
@@ -217,7 +217,7 @@ class PanicAroundTheScreenTest {
                 samplePixels(window, region, reference) { stopSampling.get() }
             }
             activity.onActivity { access(it).panicClear().run() }
-            await("the restart request") { restart.requests == 1 }
+            restart.await()
             samples.get(30, TimeUnit.SECONDS)
         } finally {
             stopSampling.set(true)
@@ -275,19 +275,20 @@ class PanicAroundTheScreenTest {
 
         activity.moveToState(Lifecycle.State.CREATED)
         activity.onActivity { panicClear.run() }
-        await("the restart request") { restart.requests == 1 && !panicClear.inProgress }
+        restart.await()
 
+        assertEquals(1, restart.requests)
         assertFalse(oldScopeActive)
         assertTrue(restart.left!!.markerPending)
         assertFalse(restart.left!!.anIdentityCouldBeBuilt)
         assertTrue(restart.nextLaunch!!.markerClear)
 
-        activity.recreate()
-        awaitChat(activity)
-        assertEquals(listOf<Any>(ChatRoute), activity.read { it.navigator.snapshot() })
+        // Opened again, the app is on the empty main chat, not the private chat that was open.
+        val next = PanicRestart.openTheAppAgain().also { scenario = it }
+        assertEquals(listOf<Any>(ChatRoute), next.read { it.navigator.snapshot() })
         val completed = context.getString(R.string.system_panic_completed)
         await("the outcome on the new chat") {
-            activity.read { access(it).chatState().messages.value.map { message -> message.content } } == listOf(completed)
+            next.read { access(it).chatState().messages.value.map { message -> message.content } } == listOf(completed)
         }
     }
 
@@ -349,7 +350,7 @@ class PanicAroundTheScreenTest {
             assertEquals("nothing restarts while the wipe is held", 0, restart.requests)
 
             release.countDown()
-            await("the restart request") { restart.requests > 0 && !oldPanic!!.inProgress }
+            restart.await()
             assertEquals("one panic, one restart", 1, restart.requests)
             assertTrue(restart.left!!.markerPending)
             assertFalse(restart.left!!.anIdentityCouldBeBuilt)

@@ -95,20 +95,6 @@ class IdentityScopeWiringTest {
     private fun appIdentityEntry(): AppIdentityEntryPoint =
         graph().identityHolder().entryPoint()
 
-    /**
-     * What a panic will do, on the thread it will do it on. Going through the start-up leaves the
-     * process as a later test expects it, whichever order the tests run in.
-     */
-    private fun replaceTheIdentityAndStartTheNewOne(): List<String> {
-        val graph = graph()
-        var failed = emptyList<String>()
-        rule.runOnUiThread {
-            failed = graph.identityHolder().replace { true }.failedCleanups
-            graph.identityStartup().onIdentityStarted()
-        }
-        return failed
-    }
-
     @Test
     fun theBridgeAndTheScopeGiveTheSameInstance() {
         rule.awaitChat()
@@ -217,114 +203,7 @@ class IdentityScopeWiringTest {
 
     @Test
     fun theTransportTogglesRegisteredAtStartUpAreTheCurrentIdentitys() {
-        val first = appIdentityEntry().meshTransportToggles()
-        assertSame(first, graph().debugSettings().transportToggles)
-
-        replaceTheIdentityAndStartTheNewOne()
-
-        assertNotSame(first, appIdentityEntry().meshTransportToggles())
         assertSame(appIdentityEntry().meshTransportToggles(), graph().debugSettings().transportToggles)
-    }
-
-    @Test
-    fun theServicesProviderGivesTheNewIdentitysObjects() {
-        rule.awaitChat()
-        val context = rule.activity.applicationContext
-        // What the notification reply reads each time it runs.
-        val dependencies = EntryPointAccessors.fromApplication(
-            context,
-            ConversationNotificationReceiver.Dependencies::class.java,
-        )
-        val oldStore = dependencies.appStateStore()
-        val oldMeshHolder = dependencies.meshServiceHolder()
-        val oldRouterHolder = dependencies.messageRouterHolder()
-        val oldDirectory = dependencies.contactDirectory()
-
-        replaceTheIdentityAndStartTheNewOne()
-
-        val store = dependencies.appStateStore()
-        assertNotSame(oldStore, store)
-        assertSame(identityEntry().appStateStore(), store)
-        assertNotSame(oldMeshHolder, dependencies.meshServiceHolder())
-        assertSame(appIdentityEntry().meshServiceHolder(), dependencies.meshServiceHolder())
-        assertNotSame(oldRouterHolder, dependencies.messageRouterHolder())
-        assertNotSame(oldDirectory, dependencies.contactDirectory())
-
-        // The real receiver lands in the new identity's store. It can only acknowledge there if the
-        // start-up has opened that store's conversations.
-        val peer = "synthetic-peer"
-        val message = BitchatMessage(
-            id = java.util.UUID.randomUUID().toString(),
-            sender = "synthetic",
-            content = "synthetic",
-            timestamp = Date(),
-            isPrivate = true,
-        )
-        assertTrue(runBlocking { store.addPrivateMessageDurably(peer, message) })
-        assertFalse(store.isPrivateMessageRead(message.id))
-
-        context.sendBroadcast(
-            Intent(context, ConversationNotificationReceiver::class.java)
-                .setAction(NotificationManager.ACTION_MARK_CONVERSATION_READ)
-                .putExtra(NotificationManager.EXTRA_PEER_ID, peer),
-        )
-
-        rule.waitUntil(timeoutMillis = 10_000) { store.isPrivateMessageRead(message.id) }
-        assertFalse(oldStore.isPrivateMessageRead(message.id))
-        assertTrue(
-            runBlocking {
-                ConversationTestAccess.of(graph().identityHolder())
-                    .deleteConversationAndWait(peer, setOf(peer))
-            },
-        )
-    }
-
-    @Test
-    fun mainActivityDoesNotKeepTheOldMesh() {
-        rule.awaitChat()
-        val oldMeshHolder = graph().meshServiceHolder()
-        rule.waitUntil(timeoutMillis = 10_000) { oldMeshHolder.unifiedMeshService?.delegate != null }
-        val oldMesh = oldMeshHolder.unifiedMeshService!!
-
-        replaceTheIdentityAndStartTheNewOne()
-
-        val meshHolder = graph().meshServiceHolder()
-        assertNotSame(oldMeshHolder, meshHolder)
-        rule.waitUntil(timeoutMillis = 10_000) { meshHolder.unifiedMeshService?.delegate != null }
-        val mesh = meshHolder.unifiedMeshService!!
-        assertNotSame(oldMesh, mesh)
-        lateinit var delegate: ChatMeshDelegate
-        rule.runOnUiThread { delegate = rule.activity.chatMeshDelegate.get() }
-        assertSame(delegate, mesh.delegate)
-        assertNull("the Activity left the old mesh", oldMesh.delegate)
-
-        // The next lifecycle calls reach only the new mesh.
-        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-        assertNull(mesh.delegate)
-        assertNull(oldMesh.delegate)
-
-        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        assertSame(delegate, mesh.delegate)
-        assertNull(oldMesh.delegate)
-    }
-
-    @Test
-    fun theNewIdentitysSessionStartsWithoutANewActivity() {
-        rule.awaitChat()
-        val holder = sessionHolder()
-        val session = holder.current
-        val activity = rule.activity
-        val routerHolder = graph().messageRouterHolder()
-        rule.waitUntil(timeoutMillis = 10_000) { routerHolder.peek()?.isSchedulerRunning == true }
-
-        replaceTheIdentityAndStartTheNewOne()
-
-        val newRouterHolder = graph().messageRouterHolder()
-        assertNotSame(routerHolder, newRouterHolder)
-        // Chat start-up resolves the router, so seeing it means the new session has started.
-        rule.waitUntil(timeoutMillis = 10_000) { newRouterHolder.peek()?.isSchedulerRunning == true }
-        assertNotSame(session, holder.current)
-        assertSame(activity, rule.activity)
     }
 
     @Test
@@ -394,7 +273,7 @@ class IdentityScopeWiringTest {
                 panic = ChatSessionTestAccess.of(rule.activity).panicClear()
                 panic.run()
             }
-            rule.waitUntil(timeoutMillis = 15_000) { restart.requests > 0 && !panic.inProgress }
+            restart.await()
         } finally {
             restart.uninstall()
         }
@@ -406,58 +285,4 @@ class IdentityScopeWiringTest {
 
     private fun meshManagerOf(mesh: Any): NotificationManager =
         mesh.javaClass.getDeclaredField("serviceNotificationManager").apply { isAccessible = true }.get(mesh) as NotificationManager
-
-    @Test
-    fun replacingTheIdentityCancelsItsScopeAndBuildsNewInstances() {
-        rule.awaitChat()
-        val holder = graph().identityHolder()
-        val oldLifetime = holder.entryPoint<IdentityLifetimeEntryPoint>()
-        val oldScope = oldLifetime.scope()
-        val oldTeardown = oldLifetime.teardown()
-        val oldMesh = identityEntry()
-        assertTrue(oldScope.isActive)
-        val generation = holder.generation.value
-
-        val failed = replaceTheIdentityAndStartTheNewOne()
-
-        assertTrue(failed.isEmpty())
-        assertFalse(oldScope.isActive)
-        assertEquals(generation + 1, holder.generation.value)
-        val newLifetime = holder.entryPoint<IdentityLifetimeEntryPoint>()
-        assertTrue(newLifetime.scope().isActive)
-        assertNotSame(oldScope, newLifetime.scope())
-        assertNotSame(oldTeardown, newLifetime.teardown())
-        val newMesh = identityEntry()
-        assertNotSame(oldMesh.appStateStore(), newMesh.appStateStore())
-        assertNotSame(oldMesh.seenMessageStore(), newMesh.seenMessageStore())
-        assertNotSame(oldMesh.spamFilter(), newMesh.spamFilter())
-    }
-
-    @Test
-    fun theNewIdentitysConversationStoreOpensTheFileTheOldOneClosed() {
-        rule.awaitChat()
-        val holder = graph().identityHolder()
-        // Fresh ids each run: the store keeps a tombstone for a deleted message and refuses its id.
-        val run = java.util.UUID.randomUUID().toString()
-        val message = { id: String ->
-            BitchatMessage(id = "$run-$id", sender = "synthetic", content = id, timestamp = Date(), isPrivate = true)
-        }
-        val old = ConversationTestAccess.of(holder)
-        assertTrue(
-            runBlocking { old.upsertMessageAndWait("synthetic-peer", setOf("synthetic-peer"), "synthetic", message("before"), isRead = true) },
-        )
-
-        assertTrue(replaceTheIdentityAndStartTheNewOne().isEmpty())
-
-        val new = ConversationTestAccess.of(holder)
-        assertNotSame(old, new)
-        // The old helper is closed, so it refuses; the new one opens the same file without a lock error.
-        assertFalse(
-            runBlocking { old.upsertMessageAndWait("synthetic-peer", setOf("synthetic-peer"), "synthetic", message("late"), isRead = true) },
-        )
-        assertTrue(
-            runBlocking { new.upsertMessageAndWait("synthetic-peer", setOf("synthetic-peer"), "synthetic", message("after"), isRead = true) },
-        )
-        assertTrue(runBlocking { new.deleteConversationAndWait("synthetic-peer", setOf("synthetic-peer")) })
-    }
 }

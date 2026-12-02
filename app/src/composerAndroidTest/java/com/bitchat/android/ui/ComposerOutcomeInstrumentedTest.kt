@@ -28,15 +28,15 @@ import org.junit.Test
 
 class ComposerOutcomeInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    // A panic ends in a restart, which a device test cannot follow. This stands in for it, and
-    // the same Activity goes on with the next launch's identity.
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it: the
+    // Activity is finished at the restart request, and the test opens the app again.
     private val restart = PanicRestart()
     @Before fun installRestart() = restart.install()
     @After fun uninstallRestart() = restart.uninstall()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val editor = hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Send)
     private fun field() = compose.onNode(editor)
-    private fun session() = ChatSessionTestAccess.of(compose.activity)
+    private fun session() = ChatSessionTestAccess.of(PanicRestart.resumedActivity())
     private fun store() = session().panicClear().appStateStore
     private fun start(): PanicClear {
         compose.waitUntil(30_000) { compose.onAllNodes(editor).fetchSemanticsNodes().size == 1 }
@@ -55,6 +55,7 @@ class ComposerOutcomeInstrumentedTest {
     private fun confirm() = compose.onNodeWithText(context.getString(R.string.panic_confirm_action)).performClick()
     private fun ids() = store().publicMessages.value.map { it.id }.toSet()
     private fun awaitOutcome(prior: Set<String>, resource: Int) {
+        restart.awaitAndOpenTheAppAgain()
         compose.waitUntil(30_000) { store().publicMessages.value.any { it.id !in prior && it.content == context.getString(resource) } }
     }
     private fun inProgress(vm: PanicClear): Boolean = vm.inProgress
@@ -99,7 +100,7 @@ class ComposerOutcomeInstrumentedTest {
                 val prior = ids()
                 compose.runOnIdle {
                     check(!inProgress(vm)) { "previous panic wipe has not finished" }
-                    vm.run()
+                    session().panicClear().run()
                 }
                 awaitOutcome(prior, R.string.system_panic_completed)
             }
