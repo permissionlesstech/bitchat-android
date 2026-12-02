@@ -336,6 +336,11 @@ fun MessagesList(
         placementArmed = false
     }
 
+    val imageGallery = remember(messages) {
+        messages.mapNotNull { message ->
+            message.content.trim().takeIf { message.type == BitchatMessageType.Image && it.isNotEmpty() }
+        }
+    }
     val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
         state = listState,
@@ -400,6 +405,7 @@ fun MessagesList(
                 onMessageLongPress = onMessageLongPress,
                 onCancelTransfer = onCancelTransfer,
                 onImageClick = onImageClick,
+                imageGallery = imageGallery,
                 modifier = Modifier
                     // Animates the shift when a neighbour is inserted or removed: this is what
                     // makes the conversation glide up instead of jumping.
@@ -433,6 +439,7 @@ fun MessageItem(
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
+    imageGallery: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -476,6 +483,7 @@ fun MessageItem(
                     onMessageLongPress = onMessageLongPress,
                     onCancelTransfer = onCancelTransfer,
                     onImageClick = onImageClick,
+                    imageGallery = imageGallery,
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = endPad)
@@ -554,6 +562,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         onMessageLongPress: ((BitchatMessage) -> Unit)?,
         onCancelTransfer: ((BitchatMessage) -> Unit)?,
         onImageClick: ((String, List<String>, Int) -> Unit)?,
+        imageGallery: List<String> = emptyList(),
         modifier: Modifier = Modifier
     ) {
     val palette = LocalBitchatPalette.current
@@ -573,6 +582,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             onMessageLongPress = onMessageLongPress,
             onCancelTransfer = onCancelTransfer,
             onImageClick = onImageClick,
+            galleryPaths = imageGallery,
             modifier = modifier
         )
         return
