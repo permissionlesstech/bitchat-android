@@ -85,6 +85,12 @@ does not establish an end-to-end feature to advertise.
   prekeys bit 0, gateway bit 2, groups bit 3, boards bit 4, vouch bit 5,
   diagnostics bit 6, bridge bit 7, private media bit 8 and media receipts bit 9.
   Gateway and bridge bits follow their independent opt-in settings.
+- Group state reaches members who were offline during a roster change on their
+  next authenticated reconnect: the creator replays the current signed state to
+  retained members, and sends removed members a pending removal notice (current
+  roster, all-zero key, as iOS `notifyRemovedMember`). Pending notices are kept
+  in group metadata, at most 32 per group, and dropped on re-invite, group
+  removal or panic wipe.
 - Typed gossip includes signed boards, prekeys and groups, retaining compatibility
   with legacy sync masks. See [sync.md](sync.md).
 - Stable media message IDs hash the iOS domain and length-prefixed sender,

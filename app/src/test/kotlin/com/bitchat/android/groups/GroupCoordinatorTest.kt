@@ -202,6 +202,85 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `member removed while offline is told on next authenticated reconnect`() {
+        val creatorStatic = ByteArray(32) { 0x18 }
+        val creatorFingerprint = fingerprint(creatorStatic)
+        val creatorKey = privateKey(0x18)
+        val memberKey = privateKey(0x19)
+        val peerID = "19".repeat(8)
+        val memberFingerprint = "19".repeat(32)
+        val creator = FakeGroupContext(creatorKey, creatorFingerprint)
+        creator.peerIDs["alice"] = peerID
+        creator.connected += peerID
+        creator.peerNames[peerID] = "alice"
+        creator.identities[peerID] = GroupPeerIdentity(
+            memberFingerprint,
+            memberKey.generatePublicKey().encoded
+        )
+        val coordinator = GroupCoordinator(creator)
+        assertTrue(coordinator.createGroup("trail crew").success)
+        assertTrue(coordinator.inviteMember("@alice").success)
+        val invite = creator.invites.single().second
+
+        // Alice joins, then goes out of range before the creator removes her
+        val member = FakeGroupContext(memberKey, memberFingerprint)
+        GroupCoordinator(member).handleInvite("creator", creatorStatic, invite)
+        val joined = member.groupStore.groups.value.single()
+        creator.connected -= peerID
+        creator.updates.clear()
+        assertTrue(coordinator.removeMember("@alice").success)
+        assertTrue(creator.updates.isEmpty())
+
+        // On reconnect the creator delivers the removal exactly once
+        creator.connected += peerID
+        coordinator.handlePeerAuthenticated(peerID)
+        val (recipient, notice) = creator.updates.single()
+        assertEquals(peerID, recipient)
+        val state = GroupStatePayload.decode(notice)!!
+        assertTrue(state.verifyCreatorSignature())
+        assertTrue(state.members.none { it.fingerprint == memberFingerprint })
+        assertArrayEquals(ByteArray(BitchatGroup.KEY_LENGTH), state.key)
+
+        GroupCoordinator(member).handleKeyUpdate("creator", creatorStatic, notice)
+        assertNull(member.groupStore.group(joined.groupID))
+        assertTrue(member.systemMessages.last().contains("removed"))
+
+        creator.updates.clear()
+        coordinator.handlePeerAuthenticated(peerID)
+        assertTrue(creator.updates.isEmpty())
+    }
+
+    @Test
+    fun `re-invite cancels a pending removal notice`() {
+        val localKey = privateKey(0x1a)
+        val memberKey = privateKey(0x1b)
+        val peerID = "1b".repeat(8)
+        val memberFingerprint = "1b".repeat(32)
+        val context = FakeGroupContext(localKey, "1a".repeat(32))
+        context.peerIDs["alice"] = peerID
+        context.connected += peerID
+        context.peerNames[peerID] = "alice"
+        context.identities[peerID] = GroupPeerIdentity(
+            memberFingerprint,
+            memberKey.generatePublicKey().encoded
+        )
+        val coordinator = GroupCoordinator(context)
+        assertTrue(coordinator.createGroup("trail crew").success)
+        assertTrue(coordinator.inviteMember("@alice").success)
+        assertTrue(coordinator.removeMember("@alice").success)
+        assertEquals(1, context.groupStore.pendingRemovalNotices(memberFingerprint).size)
+
+        assertTrue(coordinator.inviteMember("@alice").success)
+        assertTrue(context.groupStore.pendingRemovalNotices(memberFingerprint).isEmpty())
+        context.updates.clear()
+
+        coordinator.handlePeerAuthenticated(peerID)
+        val state = GroupStatePayload.decode(context.updates.single().second)!!
+        assertTrue(state.members.any { it.fingerprint == memberFingerprint })
+        assertFalse(state.key.contentEquals(ByteArray(BitchatGroup.KEY_LENGTH)))
+    }
+
+    @Test
     fun `invite is accepted only from authenticated creator`() {
         val creatorKey = privateKey(0x31)
         val localKey = privateKey(0x32)

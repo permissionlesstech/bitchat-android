@@ -414,6 +414,7 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
      * Replays the current creator-signed state after an authenticated peer
      * reconnects. This uses the existing iOS GROUP_KEY_UPDATE payload and
      * repairs updates that could not be delivered while the member was offline.
+     * Members removed while offline get the removal notice they missed.
      */
     @Synchronized
     fun handlePeerAuthenticated(peerID: String) {
@@ -435,6 +436,12 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
                 val key = context.groupStore.key(group.groupID) ?: return@forEach
                 val payload = signedStatePayload(group, key) ?: return@forEach
                 context.sendGroupKeyUpdate(payload, peerID)
+            }
+            context.groupStore.pendingRemovalNotices(identity.fingerprint).forEach { group ->
+                if (group.creatorFingerprint != ownFingerprint) return@forEach
+                val payload = removalNoticePayload(group) ?: return@forEach
+                context.sendGroupKeyUpdate(payload, peerID)
+                context.groupStore.clearRemovalNotice(group.groupID, identity.fingerprint)
             }
         }
     }
@@ -572,10 +579,19 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
     }
 
     private fun notifyRemovedMember(member: GroupMember, rotated: BitchatGroup) {
-        val peerID = context.connectedPeerID(member.fingerprint) ?: return
-        val payload = signedStatePayload(rotated, ByteArray(BitchatGroup.KEY_LENGTH)) ?: return
-        context.sendGroupKeyUpdate(payload, peerID)
+        val peerID = context.connectedPeerID(member.fingerprint)
+        val payload = removalNoticePayload(rotated)
+        if (peerID != null && payload != null) {
+            context.sendGroupKeyUpdate(payload, peerID)
+        } else {
+            // Deliver on the member's next authenticated reconnect instead
+            context.groupStore.addRemovalNotice(rotated.groupID, member.fingerprint)
+        }
     }
+
+    /** Current roster without the recipient, signed with a throwaway key (iOS-compatible). */
+    private fun removalNoticePayload(group: BitchatGroup): ByteArray? =
+        signedStatePayload(group, ByteArray(BitchatGroup.KEY_LENGTH))
 
     private fun selectedGroup(): BitchatGroup? =
         context.selectedConversationID?.let(context.groupStore::group)

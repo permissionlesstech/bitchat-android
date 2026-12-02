@@ -128,6 +128,38 @@ class GroupStoreTest {
     }
 
     @Test
+    fun `removal notice survives restart and clears on re-invite or group removal`() {
+        val keys = MemoryGroupKeys()
+        val file = File(temporaryFolder.root, "groups.json")
+        val store = GroupStore(keys, file, testOnly = true)
+        val removed = GroupMember("22".repeat(32), ByteArray(32) { 0x33 }, "alice")
+        val group = store.createGroup("ops", creator())!!
+        val (withAlice, _) = store.rotateKey(group.groupID, listOf(creator(), removed))!!
+
+        assertFalse(store.addRemovalNotice(group.groupID, removed.fingerprint))
+        val (withoutAlice, _) = store.rotateKey(group.groupID, listOf(creator()))!!
+        assertTrue(store.addRemovalNotice(group.groupID, removed.fingerprint.uppercase()))
+        assertEquals(listOf(withoutAlice), store.pendingRemovalNotices(removed.fingerprint))
+
+        val reloaded = GroupStore(keys, file, testOnly = true)
+        assertEquals(listOf(withoutAlice), reloaded.pendingRemovalNotices(removed.fingerprint))
+        assertTrue(reloaded.clearRemovalNotice(group.groupID, removed.fingerprint))
+        assertTrue(reloaded.pendingRemovalNotices(removed.fingerprint).isEmpty())
+        assertTrue(GroupStore(keys, file, testOnly = true)
+            .pendingRemovalNotices(removed.fingerprint).isEmpty())
+
+        assertTrue(reloaded.addRemovalNotice(group.groupID, removed.fingerprint))
+        reloaded.rotateKey(group.groupID, withAlice.members)!!
+        assertTrue(reloaded.pendingRemovalNotices(removed.fingerprint).isEmpty())
+
+        reloaded.rotateKey(group.groupID, listOf(creator()))!!
+        assertTrue(reloaded.addRemovalNotice(group.groupID, removed.fingerprint))
+        assertTrue(reloaded.removeGroup(group.groupID))
+        assertTrue(GroupStore(keys, file, testOnly = true)
+            .pendingRemovalNotices(removed.fingerprint).isEmpty())
+    }
+
+    @Test
     fun `android-style store remains inert until background initialization`() {
         val keys = MemoryGroupKeys()
         val file = File(temporaryFolder.root, "groups.json")

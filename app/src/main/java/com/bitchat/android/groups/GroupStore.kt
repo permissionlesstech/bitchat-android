@@ -164,7 +164,9 @@ class GroupStore private constructor(
     private data class StoredState(
         val version: Int = 1,
         val groups: List<StoredGroup>,
-        val departures: Map<String, Long>
+        val departures: Map<String, Long>,
+        // Creator side: removed members not yet told about their removal, per group ID hex
+        val removalNotices: Map<String, List<String>> = emptyMap()
     )
 
     private val lock = Any()
@@ -172,6 +174,7 @@ class GroupStore private constructor(
     private val random by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { SecureRandom() }
     private val _groups = MutableStateFlow<List<BitchatGroup>>(emptyList())
     private val departures = mutableMapOf<String, Long>()
+    private val removalNotices = mutableMapOf<String, List<String>>()
     private var keyStorage: GroupKeyStorage? = null
     private var metadataStorage: GroupMetadataStorage? = null
 
@@ -269,6 +272,51 @@ class GroupStore private constructor(
         departures[groupID.hexEncodedString()]
     }
 
+    /** Groups whose removal notice for [fingerprint] has not been delivered yet. */
+    fun pendingRemovalNotices(fingerprint: String): List<BitchatGroup> = synchronized(lock) {
+        val normalized = fingerprint.lowercase()
+        _groups.value.filter { group ->
+            removalNotices[group.groupID.hexEncodedString()]?.contains(normalized) == true
+        }.map { it.deepCopy() }
+    }
+
+    /**
+     * Remembers that [fingerprint] was removed from [groupID] while unreachable, so the
+     * creator can tell them on the next authenticated reconnect.
+     */
+    fun addRemovalNotice(groupID: ByteArray, fingerprint: String): Boolean = synchronized(lock) {
+        if (!initialized || !FINGERPRINT.matches(fingerprint)) return@synchronized false
+        val group = _groups.value.firstOrNull { it.groupID.contentEquals(groupID) }
+            ?: return@synchronized false
+        val normalized = fingerprint.lowercase()
+        if (group.hasMemberIgnoringCase(normalized)) return@synchronized false
+        val id = groupID.hexEncodedString()
+        val current = removalNotices[id].orEmpty()
+        if (normalized in current) return@synchronized true
+        val updated = removalNotices.toMutableMap()
+        updated[id] = (current + normalized).takeLast(MAX_REMOVAL_NOTICES_PER_GROUP)
+        commitRemovalNoticesLocked(updated)
+    }
+
+    fun clearRemovalNotice(groupID: ByteArray, fingerprint: String): Boolean = synchronized(lock) {
+        if (!initialized) return@synchronized false
+        val id = groupID.hexEncodedString()
+        val current = removalNotices[id] ?: return@synchronized true
+        val normalized = fingerprint.lowercase()
+        if (normalized !in current) return@synchronized true
+        val updated = removalNotices.toMutableMap()
+        val remaining = current - normalized
+        if (remaining.isEmpty()) updated.remove(id) else updated[id] = remaining
+        commitRemovalNoticesLocked(updated)
+    }
+
+    private fun commitRemovalNoticesLocked(updated: Map<String, List<String>>): Boolean {
+        if (!persistLocked(_groups.value, departures, updated)) return false
+        removalNotices.clear()
+        removalNotices.putAll(updated)
+        return true
+    }
+
     fun createGroup(name: String, creator: GroupMember): BitchatGroup? {
         if (!isReady) return null
         val groupID = ByteArray(BitchatGroup.GROUP_ID_LENGTH).also(random::nextBytes)
@@ -335,6 +383,7 @@ class GroupStore private constructor(
         val metadataDeleted = metadataStorage?.delete() ?: true
         _groups.value = emptyList()
         departures.clear()
+        removalNotices.clear()
         keysCleared && metadataDeleted
     }
 
@@ -365,19 +414,27 @@ class GroupStore private constructor(
             return false
         }
 
+        val updatedNotices = removalNotices.toMutableMap()
+        updatedNotices[groupID]?.let { pending ->
+            val remaining = pending.filterNot { group.hasMemberIgnoringCase(it) }
+            if (remaining.isEmpty()) updatedNotices.remove(groupID) else updatedNotices[groupID] = remaining
+        }
+
         val name = keyName(group.groupID)
         val previousKey = keys.get(name)?.copyOf()
         if (!keys.put(name, key.copyOf())) {
             Log.e(TAG, "Failed to store private-group epoch key")
             return false
         }
-        if (!persistLocked(updatedGroups, updatedDepartures)) {
+        if (!persistLocked(updatedGroups, updatedDepartures, updatedNotices)) {
             restoreKey(keys, name, previousKey)
             return false
         }
 
         departures.clear()
         departures.putAll(updatedDepartures)
+        removalNotices.clear()
+        removalNotices.putAll(updatedNotices)
         _groups.value = updatedGroups.map { it.deepCopy() }
         return true
     }
@@ -393,19 +450,23 @@ class GroupStore private constructor(
             updatedDepartures[id] = maxOf(updatedDepartures[id] ?: -1, departureEpoch)
         }
 
+        val updatedNotices = removalNotices - groupID.hexEncodedString()
+
         val name = keyName(groupID)
         val previousKey = keys.get(name)?.copyOf()
         if (previousKey != null && !keys.remove(name)) {
             Log.e(TAG, "Failed to remove private-group epoch key")
             return false
         }
-        if (!persistLocked(updatedGroups, updatedDepartures)) {
+        if (!persistLocked(updatedGroups, updatedDepartures, updatedNotices)) {
             restoreKey(keys, name, previousKey)
             return false
         }
 
         departures.clear()
         departures.putAll(updatedDepartures)
+        removalNotices.clear()
+        removalNotices.putAll(updatedNotices)
         _groups.value = updatedGroups.map { it.deepCopy() }
         return true
     }
@@ -439,7 +500,8 @@ class GroupStore private constructor(
 
     private fun persistLocked(
         groups: List<BitchatGroup>,
-        departures: Map<String, Long>
+        departures: Map<String, Long>,
+        removalNotices: Map<String, List<String>> = this.removalNotices
     ): Boolean {
         val storage = metadataStorage ?: return true
         if (groups.isEmpty() && departures.isEmpty()) return storage.delete()
@@ -463,7 +525,8 @@ class GroupStore private constructor(
                     creatorFingerprint = group.creatorFingerprint
                 )
             },
-            departures = departures.toSortedMap()
+            departures = departures.toSortedMap(),
+            removalNotices = removalNotices.toSortedMap()
         )
         val persisted = storage.write(gson.toJson(state))
         if (!persisted) Log.e(TAG, "Failed to persist private-group metadata")
@@ -484,6 +547,7 @@ class GroupStore private constructor(
                 val objectValue = json.asJsonObject
                 val groupType = object : TypeToken<List<StoredGroup>>() {}.type
                 val departureType = object : TypeToken<Map<String, Long>>() {}.type
+                val noticeType = object : TypeToken<Map<String, List<String>>>() {}.type
                 StoredState(
                     version = objectValue.get("version")?.asInt ?: 1,
                     groups = objectValue.get("groups")?.let {
@@ -491,6 +555,9 @@ class GroupStore private constructor(
                     } ?: emptyList(),
                     departures = objectValue.get("departures")?.let {
                         gson.fromJson(it, departureType)
+                    } ?: emptyMap(),
+                    removalNotices = objectValue.get("removalNotices")?.let {
+                        gson.fromJson<Map<String, List<String>>>(it, noticeType)
                     } ?: emptyMap()
                 )
             }
@@ -532,6 +599,18 @@ class GroupStore private constructor(
                 null
             }
         }
+
+        removalNotices.clear()
+        val loadedGroups = _groups.value.associateBy { it.groupID.hexEncodedString() }
+        parsed.removalNotices.forEach { (groupID, fingerprints) ->
+            val group = loadedGroups[groupID.lowercase()] ?: return@forEach
+            val valid = fingerprints.orEmpty()
+                .filter { FINGERPRINT.matches(it) && !group.hasMemberIgnoringCase(it) }
+                .map { it.lowercase() }
+                .distinct()
+                .takeLast(MAX_REMOVAL_NOTICES_PER_GROUP)
+            if (valid.isNotEmpty()) removalNotices[groupID.lowercase()] = valid
+        }
     }
 
     private fun keyName(groupID: ByteArray): String =
@@ -542,11 +621,16 @@ class GroupStore private constructor(
         members = members.map { it.deepCopy() }
     )
 
+    private fun BitchatGroup.hasMemberIgnoringCase(fingerprint: String): Boolean =
+        members.any { it.fingerprint.equals(fingerprint, ignoreCase = true) }
+
     private fun GroupMember.deepCopy(): GroupMember =
         copy(signingKey = signingKey.copyOf())
 
     companion object {
         private const val TAG = "GroupStore"
         private val GROUP_ID_HEX = Regex("^[0-9a-fA-F]{32}$")
+        private val FINGERPRINT = Regex("^[0-9a-fA-F]{64}$")
+        private const val MAX_REMOVAL_NOTICES_PER_GROUP = 32
     }
 }
