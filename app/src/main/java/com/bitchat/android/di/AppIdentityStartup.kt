@@ -3,8 +3,6 @@ package com.bitchat.android.di
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.scope.CurrentIdentity
-import com.bitchat.android.identity.scope.IdentityHolder
-import com.bitchat.android.identity.scope.IdentityStartup
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
@@ -26,23 +24,17 @@ import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The phone's start-up of one identity. Every object is asked for when its step runs, so the
- * steps reach the current identity's objects, and building this class touches none.
+ * The phone's start-up of its identity. Every object is asked for when its step runs, and
+ * building this class touches none.
  *
  * It comes in two halves because `Application.onCreate` loads the process-wide preferences between
- * them, and a cold start keeps that order: [startIdentityServices] reads the debug preferences.
- * A process starts one identity. [onIdentityStarted], both halves straight through, is only called
- * by a device test that stands in for the launch after a panic.
+ * them: [startIdentityServices] reads the debug preferences. Each half runs once per process.
  */
 @Singleton
 class AppIdentityStartup @Inject constructor(
     private val application: Application,
-    private val identity: IdentityHolder,
     private val debugPreferences: Lazy<DebugPreferenceManager>,
     private val debugSettings: Lazy<DebugSettingsManager>,
     private val powPreferences: Lazy<PoWPreferenceManager>,
@@ -60,22 +52,7 @@ class AppIdentityStartup @Inject constructor(
     @CurrentIdentity private val peerFingerprints: Provider<PeerFingerprintManager>,
     @CurrentIdentity private val spamFilter: Provider<SpamFilter>,
     @CurrentIdentity private val seenMessageStore: Provider<SeenMessageStore>,
-) : IdentityStartup {
-
-    private val _startedGeneration = MutableStateFlow(NOT_STARTED)
-
-    /**
-     * The identity generation whose start-up last finished: [NOT_STARTED] until the process's
-     * identity has started, then 0 for the life of the process. What follows the identity from
-     * outside it watches this rather than [IdentityHolder.generation], which would move before a
-     * later identity had restored anything.
-     */
-    val startedGeneration: StateFlow<Int> = _startedGeneration.asStateFlow()
-
-    override fun onIdentityStarted() {
-        restoreIdentityState()
-        startIdentityServices()
-    }
+) {
 
     /** The first half: what the identity has stored. */
     fun restoreIdentityState() {
@@ -139,12 +116,5 @@ class AppIdentityStartup @Inject constructor(
                 )
             }
         } catch (_: Exception) { }
-
-        _startedGeneration.value = identity.generation.value
-    }
-
-    companion object {
-        /** [startedGeneration] before the first identity has started. */
-        const val NOT_STARTED = -1
     }
 }

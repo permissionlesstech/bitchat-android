@@ -36,7 +36,7 @@ class IdentityScopeRulesTest {
     /** Singletons that are process-wide on purpose, with the reason. */
     private val processWide: Map<String, String> = mapOf(
         "IdentityHolder" to "owns the identity component, so it outlives every identity",
-        "AppIdentityStartup" to "starts each identity through Providers and keeps none of its objects",
+        "AppIdentityStartup" to "starts the identity through Providers and keeps none of its objects",
         "PanicRunner" to "the scope a panic runs on, which must outlive the session and identity it ends; holds no identity data",
         "PanicMarker" to "one file and one flag saying a wipe is pending, shared so the identity holder sees what the panic set; holds no identity data",
         "ArtiTorManager" to "network route only; holds no identity data",

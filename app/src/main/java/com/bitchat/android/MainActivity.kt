@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
-import com.bitchat.android.di.AppIdentityStartup
 import com.bitchat.android.di.CurrentSession
 import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.identity.scope.IdentityHolder
@@ -60,7 +59,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -147,9 +145,6 @@ class MainActivity : OrientationAwareActivity() {
     @Inject
     lateinit var identityHolder: IdentityHolder
 
-    // Says when the process's identity has started.
-    @Inject
-    lateinit var identityStartup: AppIdentityStartup
 
     // The Activity starts the session, unwinds the chat screen's overlays on Back,
     // and routes notification taps into it, so none of that waits for the chat
@@ -254,7 +249,6 @@ class MainActivity : OrientationAwareActivity() {
         // Start the foreground service when allowed, then get mesh instances from the holder.
         startMeshForegroundServiceBestEffort()
         meshDelegateBinding = IdentityMeshBinding(
-            generation = { identityStartup.startedGeneration.value },
             mesh = { meshServiceHolder.get().getUnifiedOrCreate(applicationContext) },
             delegate = { chatMeshDelegate.get() },
         )
@@ -263,11 +257,7 @@ class MainActivity : OrientationAwareActivity() {
 
         setContent {
             BitchatTheme {
-                // What the composition reads from the identity is read once its start-up has run.
-                val identityGeneration by identityStartup.startedGeneration.collectAsState()
-                key(identityGeneration) {
-                    AppForegroundEffect(nearbyNotesController.get(), liveVoiceManager.get())
-                }
+                AppForegroundEffect(nearbyNotesController.get(), liveVoiceManager.get())
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = MaterialTheme.colorScheme.background
@@ -374,7 +364,7 @@ class MainActivity : OrientationAwareActivity() {
                     // Keyed on the identity ending too, so a session held back while a panic
                     // wipes is the one read here. The panic then ends the process.
                     val identityEnding by identityHolder.ending.collectAsState()
-                    key(identityGeneration, screenViewModels.generation, identityEnding) {
+                    key(screenViewModels.generation, identityEnding) {
                         chatSessionStartup.get().start()
                         val pendingBackAction by chatBackUnwinder.get().pendingBackAction.collectAsState()
                         BackHandler(
@@ -425,18 +415,13 @@ class MainActivity : OrientationAwareActivity() {
             }
         }
 
-        // Keep the unified mesh delegate attached when Wi-Fi Aware starts after the UI, watching
-        // the current identity's controller. While resumed, the only emission here is the identity
-        // having started: the UI is up, so it attaches to that identity's mesh at once. This
+        // Keep the unified mesh delegate attached when Wi-Fi Aware starts after the UI. This
         // collector starts below RESUMED, where onResume does the attaching.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                identityStartup.startedGeneration.collectLatest {
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) attachIfThePhaseAllows()
-                    wifiAwareController.get().running.collect { running ->
-                        if (running && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                            meshDelegateBinding?.attach()
-                        }
+                wifiAwareController.get().running.collect { running ->
+                    if (running && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        meshDelegateBinding?.attach()
                     }
                 }
             }

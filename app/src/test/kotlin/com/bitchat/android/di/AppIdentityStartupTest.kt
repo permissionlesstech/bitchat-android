@@ -2,11 +2,6 @@ package com.bitchat.android.di
 
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.identity.scope.IdentityComponent
-import com.bitchat.android.identity.scope.IdentityComponentBuilder
-import com.bitchat.android.identity.scope.IdentityEnder
-import com.bitchat.android.identity.scope.IdentityHolder
-import com.bitchat.android.panic.testPanicMarker
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
@@ -20,7 +15,6 @@ import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.ui.debug.DebugPreferenceManager
 import com.bitchat.android.ui.debug.DebugSettingsManager
 import com.bitchat.android.wifiaware.WifiAwareController
-import javax.inject.Provider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -51,20 +45,10 @@ class AppIdentityStartupTest {
     private val application = mock<Application>()
     private val debugPreferences = mock<DebugPreferenceManager>()
     private val debugSettings = DebugSettingsManager(DebugPreferenceManager())
-    private val holder = IdentityHolder(
-        Provider {
-            object : IdentityComponentBuilder {
-                override fun build(): IdentityComponent = object : IdentityComponent {}
-            }
-        },
-        IdentityEnder { emptyList() },
-        testPanicMarker(),
-    )
     private var current = Identity()
 
     private val startup = AppIdentityStartup(
         application = application,
-        identity = holder,
         debugPreferences = { debugPreferences },
         debugSettings = { debugSettings },
         powPreferences = { error("only the event processor asks for it") },
@@ -89,7 +73,8 @@ class AppIdentityStartupTest {
         whenever(debugPreferences.getWifiAwareEnabled(false)).thenReturn(true)
         val identity = current
 
-        startup.onIdentityStarted()
+        startup.restoreIdentityState()
+        startup.startIdentityServices()
 
         inOrder(
             identity.notes,
@@ -126,7 +111,8 @@ class AppIdentityStartupTest {
             Unit
         }
 
-        startup.onIdentityStarted()
+        startup.restoreIdentityState()
+        startup.startIdentityServices()
 
         assertEquals(null, togglesAtWifiAware)
         assertSame(identity.toggles, togglesAtAliases)
@@ -150,58 +136,15 @@ class AppIdentityStartupTest {
     }
 
     @Test
-    fun `a second run initializes the new identity's objects`() {
-        val first = current
-        startup.onIdentityStarted()
-
-        val second = Identity()
-        current = second
-        startup.onIdentityStarted()
-
-        listOf(first, second).forEach { identity ->
-            verify(identity.notes, times(1)).initialize(application)
-            verify(identity.favorites, times(1)).initialize()
-            verify(identity.store, times(1)).initializeConversationPersistence(application)
-            verify(identity.nostrIdentity, times(1)).getCurrentNostrIdentity(application)
-            verify(identity.wifiAware, times(1)).initialize(application, false)
-            verify(identity.aliases, times(1)).initialize(application)
-            verify(identity.conversations, times(1)).initialize(application)
-            verify(identity.runtime, times(1)).initialize(any(), any())
-        }
-        assertSame(second.toggles, debugSettings.transportToggles)
-    }
-
-    @Test
     fun `a failing step does not stop the ones after it`() {
         val identity = current
         whenever(identity.favorites.initialize()).doThrow(IllegalStateException("synthetic"))
         whenever(identity.wifiAware.initialize(any(), any())).doThrow(IllegalStateException("synthetic"))
 
-        startup.onIdentityStarted()
+        startup.restoreIdentityState()
+        startup.startIdentityServices()
 
         verify(identity.store).initializeConversationPersistence(application)
         verify(identity.runtime).initialize(any(), any())
-    }
-
-    @Test
-    fun `an identity counts as started only once its last step has run`() {
-        val identity = current
-        var startedDuringTheLastStep = Int.MAX_VALUE
-        whenever(identity.runtime.initialize(any(), any())).doAnswer {
-            startedDuringTheLastStep = startup.startedGeneration.value
-            Unit
-        }
-
-        startup.onIdentityStarted()
-
-        assertEquals(AppIdentityStartup.NOT_STARTED, startedDuringTheLastStep)
-        assertEquals(0, startup.startedGeneration.value)
-
-        holder.replace { true }
-        assertEquals(0, startup.startedGeneration.value)
-
-        current = Identity()
-        startup.onIdentityStarted()
-        assertEquals(1, startup.startedGeneration.value)
     }
 }
