@@ -7,7 +7,7 @@ with the costs summarized at the end so the picture stays honest.
 
 Kept up to date at the end of every phase.
 
-**In short:** 29 bugs users could hit are fixed, 12 more upstream bugs were found and are
+**In short:** 35 bugs users could hit are fixed, 12 more upstream bugs were found and are
 listed for small upstream PRs, and one found here was fixed upstream since and is merged.
 
 ## Bugs users could hit, now fixed
@@ -41,10 +41,16 @@ These existed in upstream before the refactor.
 | The channels screen's Tor row ignored a change made in About. | It follows the switch. | 10b (R2) |
 | Swiping the app away during a panic could stop the wipe. | The wipe finishes, and the app opens on a clean chat. | 10c-2b |
 | During a panic's wipe, old messages stayed on screen until the wipe ended. | The screen is blank before the slow stages start. Checked on the window's pixels and on a screen recording, on an emulator. | 10c-2b |
-| Something only in memory stayed after a panic if nobody remembered to clear it (the bug class behind upstream PR #1022). | Panic ends the identity and builds a new one, in the same process and Activity. What was only in memory goes without being listed. | 10c-2b |
+| Something only in memory stayed after a panic if nobody remembered to clear it (the bug class behind upstream PR #1022). | Panic ends the identity and then the process. What was only in memory goes with the process, without being listed. | 10c-2b, restart 2026-12-02 |
 | A file, preference, database or key stayed on disk after a panic if nobody added it to the wipe list. | Panic wipes the whole sandbox except a short keep-list of settings, and deletes every Keystore key. Forgetting the wipe now fails closed. Settings and onboarding stay. | 10c-3 |
-| A process kill in the middle of a panic left the wipe half done. | The next launch finishes the wipe before anything reads storage, then clears the notifications, conversation shortcuts and clip the panic had not reached. | 10c-3 |
+| A process kill in the middle of a panic left the wipe half done. | The next launch wipes before anything reads storage, then clears the notifications, conversation shortcuts and clip the panic had not reached. Every panic ends in such a launch now. | 10c-3 |
 | Back handling registered a new callback on every recomposition. | One `BackHandler`. | Groundwork (#912) |
+| A location notification tapped while a classic `#channel` was open left that channel on screen while messages went to the location channel. | Selecting a location channel steps out of the classic one. | Review fixes |
+| `/block` by nickname left the blocked contact's private chat open. | The chat closes. | Review fixes |
+| Text typed in a private chat was lost when the peer resolved to a contact mid-typing. | The text stays. | Review fixes |
+| Reopening the app within five seconds of Quit left it running with no relays, no power management and Tor switched off while its setting said on. | The app restarts cleanly. | Review fixes |
+| In release builds the OpenStreetMap geocoder's place names never parsed. | They parse; the classes Gson reads keep their field names. | Review fixes |
+| On the watch, the DM thread of a peer with a favourite record was empty. | The thread shows. | Review fixes |
 
 The Phase 9 rows link to their commits in "What Phase 9 fixed" in `refactor-decisions.md`.
 Each real fix is one commit and can be reverted alone.
@@ -55,6 +61,11 @@ Each real fix is one commit and can be reverted alone.
 - Panic also clears the clipboard and the debug buffers of peer IDs and nicknames. A new kind of system-side effect has to register a panic cleanup. 10c-3
 - Sending a file no longer leaves a persisted read grant for it with the system, where it outlived a panic. The picker's own grant covers the copy. Phase 11
 - The peer list no longer logs peer IDs or favourites on every redraw, in release builds too. A unit test fails if a peer-list log call interpolates a peer ID, favourite or nickname. 10b (F1)
+- A panic ends the process, and the next launch wipes a second time before it builds anything. So nothing of the wiped identity is left running: no thread that writes a preference or a received file back after the wipe, no message still being encrypted that reaches the relays later, no old keys in memory. Panic always restarts
+- A mesh that was not running when it was dropped (Bluetooth off) is disposed, so its keys do not stay reachable in memory. Review fixes
+- A relay socket begun before Tor was switched on is dropped instead of finishing outside Tor. Review fixes
+- The watch's storage is excluded from device-to-device transfer. Review fixes
+- The line that says a panic completed is shown only when the launch after it confirmed its own wipe and every system-side cleanup confirmed. Panic always restarts
 
 ## State that now survives rotation and process death
 
@@ -80,7 +91,6 @@ The refactor's tests and phone runs surfaced these. Each is a candidate for a sm
 kept out of the refactor so it changes no behaviour it did not have to. Details in
 `refactor-decisions.md`, section 5.
 
-- `NostrRelayManager.resetAllConnections` can throw mid-reset and leave relays disconnected.
 - The first Nostr private message sent after Bluetooth is turned off can be lost with no error.
 - A Nostr private message's sender can show as "anon" instead of the favourite's nickname.
 - `BluetoothPacketBroadcaster` spins at about 100 failures a second while Bluetooth is off.
@@ -110,7 +120,7 @@ Found here and fixed upstream since, merged into this branch:
 | Onboarding | About 300 lines of private functions in `MainActivity`, five helpers holding the Activity | One MVI view model in `:feature:onboarding`, one pure `nextStep` function, one startup gate |
 | Dependency injection | Hand-built objects and static `getInstance()` calls | Hilt, with the graph checked at compile time |
 | Navigation | Visibility flags in view models | Typed, serializable Navigation 3 routes on one back stack |
-| Device tests | None | 122: app 104, chat 6, settings 5, location 4, share 3. Back behaviour, every sheet opener, saved state, onboarding, screens, the panic on the real graph |
+| Device tests | None | 124: app 106, chat 6, settings 5, location 4, share 3. Back behaviour, every sheet opener, saved state, onboarding, screens, the panic on the real graph |
 | Screens (10a) | About, Debug, Location Notes and the APK section ran logic in composables and called singletons; Hotspot and the APK section had their own shapes | All on one shape: `uiState`, `onAction`, `events`; three ViewModels added (`AboutViewModel`, `DebugSettingsViewModel`, `LocationNotesViewModel`), three reshaped |
 | Screens (10b) | The peer list and the location channels sheet were composables of 1648 and 1202 lines that read singletons while composing | Both on the same shape, with row models and state builders as tested pure functions; the largest composable file is 769 and 419 lines; the row building runs off the main thread |
 | `TransportDiagnostics` | 23 members | 13 |
@@ -123,13 +133,14 @@ Found here and fixed upstream since, merged into this branch:
 | Wear send helpers (10c-2a-2a) | Took the concrete watch mesh, so no test could run them | Generic over the mesh roles. `SendHelpersTest` and `WearPeerIdentityStateMeshRolesTest` run them with fakes for the first time |
 | Mesh interface (10c-2a-2a) | One `MeshService` with 7 members nothing called through it, two with empty default bodies | Eight role interfaces. A client implements only the roles it supports, and `MeshRoleImplementationsTest` fails on a stub override |
 | Identity lifetime (10c-2a-2b) | Identity data sat in process-wide singletons and one static router (`getInstance`) | A Hilt identity scope holds it, and the router is built only by its holder. There is no static router left |
-| Identity lifetime (10c-2b) | Nothing could end an identity. Panic cleared each class by hand and swapped only the mesh | An identity can end. Its scope is cancelled and each class's teardown runs. The chat session has its own scope inside it. The app, screens and services follow the new identity without a restart |
+| Identity lifetime (10c-2b) | Nothing could end an identity. Panic cleared each class by hand and swapped only the mesh | An identity can end. Its scope is cancelled and each class's teardown runs. The chat session has its own scope inside it. Since 2026-12-02 a panic ends the identity and then the process, and the next launch starts the new one |
 | Unit and device tests (10c-2b) | JVM 1496; device app 79 | JVM 1626; device app 102 |
-| Panic wipe (10c-3) | A hand-written list of clears; a wipe that could not confirm kept running on the old storage | The sandbox is wiped by location; a wipe that cannot confirm restarts the process and is finished at the next launch |
+| Panic wipe (10c-3) | A hand-written list of clears; a wipe that could not confirm kept running on the old storage | The sandbox is wiped by location. Every panic restarts the process (since 2026-12-02), and the next launch wipes again before it builds anything |
 | Unit and device tests (10c-3) | JVM 1626; device app 102 | JVM 1685; device app 104 (the full gate on the final code, after the 10c-3 follow-ups) |
 | Encrypted storage after a panic (10c-3 follow-up) | A manager started while a panic held the storage lock built the master key outside it, so after the wipe two key generators could race and leave the new identity's encrypted storage unreadable on every launch (a bug of this branch only, seen on test emulators) | The master key is built inside the storage lock with its keyset, through one helper that `EncryptionService` uses too. `PanicContractTest` starts a manager inside a real wipe and fails if a key exists before the panic lets go |
 | Unit and device tests (upstream sync and Phase 11 audit) | JVM 1685; device app 104 | JVM 1773 (3 skipped): upstream's new tests ported beside their subjects, and the audit's and the Codex fixes'; device app 108 |
 | Unit and device tests (upstream #1096 sync) | JVM 1773; device app 108 | JVM 1807 (3 skipped): upstream's battery and CPU tests ported beside their subjects; device app 108, the panic contract now also checking the shared identity storage |
+| Unit and device tests (review fixes and the panic restart) | JVM 1807; device app 108 | JVM 1876 (3 skipped); device app 106, chat 6, settings 5, location 4, share 3. Fewer than before the restart, because the tests of the in-process rebuild went with its code |
 | Module rules | Unwritten | `FeatureDependencyRulesTest` fails when a feature depends on another feature, an `:api` module grows dependencies, or `:core:tor` gains one |
 | Watch crypto | Tink 1.8.0 | Tink 1.23.0, the phone's version |
 | Watch theme | Its own copy of the palette, peer-color hash and fonts | The shared `:core:designsystem` base |
@@ -153,9 +164,11 @@ Safety rails added on the way:
   the code, or when code uses a system-side API (notifications, shortcuts, clipboard, alarms,
   `MediaStore`, persisted URI grants and the like) with no panic cleanup or reason (10c-3, grants
   added in Phase 11).
-- `PanicContractTest` (device) runs a real panic on the app's graph and fails if anything outside
-  the keep-list is on disk when the wipe returns, or if the new identity cannot read its own keys
-  (10c-3).
+- `PanicContractTest` (device) runs a real panic on the app's graph up to the restart it asks
+  for, and fails if anything outside the keep-list is on disk when the wipe returns, if the
+  marker is not set or an identity can still be built at that point, or if the identity of the
+  launch that follows cannot read its own keys (10c-3; the restart itself is stood in for, and the
+  launch is the app's own start-up followed by a new Activity).
 - `PanicAroundTheScreenTest` (device) reads the window's pixels during a real wipe, so it fails if
   messages are on screen, which the earlier store-based check could not see (10c-2b).
 - `MeshSingletonIdentityTest` (device) shows that the mesh and the panic wipe hold the same single
@@ -186,12 +199,13 @@ and "Upstream sync after Phase 11" in the decision log).
   at the end of the refactor.
 - Device tests need a device or emulator; CI does not run them.
 - `/clear`, and switching to an empty conversation, lose the message list's fade (10c-2b).
-- A panic takes 1.0 to 2.9 s on an emulator (eight measured panics), against about 0.4 s before
-  10c-3, with no ANR. The wipe itself is 0.06 to 0.58 s of that; the split by stage is in the
-  decision log. The developer accepted it. On a real phone a panic took 0.79 s, the wipe 30 ms of it. A wipe that
-  cannot confirm restarts the app (10c-3).
+- A panic restarts the app. On an emulator (API 37) the screen is blank after about 50 ms, the
+  restart is asked for after about 80 ms and the new chat is drawn after about 1.1 s; not yet
+  measured on a phone. The in-process design before it took 1.0 to 2.9 s on an emulator and
+  0.79 s on a phone. The code that let the app go on under a second identity is removed:
+  630 production lines out, 189 in ("Panic always restarts" in the decision log).
 - Owed before handover: the real-device checks, which the developer runs at the end (Mesh Lab on
-  two Android phones, the watch, voice notes and the rest of the Phase 9 checklist; a real-phone
-  panic and the first-launch checks passed on 2026-11-27) and the handover screenshots
+  two Android phones, the watch, voice notes and the rest of the Phase 9 checklist; a panic
+  that restarts on a real phone; the first-launch checks passed on 2026-11-27) and the handover screenshots
   (section 5 of `refactor-decisions.md`). The container reproducible build passed in CI at the
   final code.

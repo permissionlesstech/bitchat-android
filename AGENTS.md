@@ -73,10 +73,10 @@ so relay traffic cannot bypass Tor.
 managers, private conversations, notifications and QR verification, in a scope
 inside the identity that ends when the Activity-retained lifecycle clears. It
 takes what is the app's own through ports the app binds (`NotificationTargets`,
-`IdentityStartup`, `WifiAwarePeers`). Screens and their ViewModels live in the
+`WifiAwarePeers`). Screens and their ViewModels live in the
 `feature/` modules.
 
-Panic wipes the whole sandbox except the keep-list and ends the identity scope. A class holding user or identity data lives in the identity scope; adding to the keep-list or the process-wide allowlist needs a reason it holds no user data; system-side effects register a panic cleanup.
+Panic wipes the whole sandbox except the keep-list, ends the identity scope and restarts the process; the next launch wipes again before anything is built, and only that clears the panic marker. A class holding user or identity data lives in the identity scope; adding to the keep-list or the process-wide allowlist needs a reason it holds no user data; system-side effects register a panic cleanup.
 
 `core/domain/` holds the domain models that Android library modules
 need (Gradle forbids a library module depending on an application module).
