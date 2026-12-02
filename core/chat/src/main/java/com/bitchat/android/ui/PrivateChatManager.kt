@@ -284,8 +284,12 @@ class PrivateChatManager(
             )
             messageManager.addMessage(systemMessage)
 
-            // End private chat if currently in one with this peer
-            if (state.getSelectedPrivateChatPeerValue() == peerID) {
+            // End the private chat if it is with this peer. The open chat is named by its
+            // conversation ID, which for a known contact is not the mesh peer ID given here.
+            val blockedConversation = contactDirectory.canonicalConversationId(peerID)
+            val openConversation = state.getSelectedPrivateChatPeerValue()
+                ?.let(contactDirectory::canonicalConversationId)
+            if (openConversation.equals(blockedConversation, ignoreCase = true)) {
                 endPrivateChat()
             }
 
