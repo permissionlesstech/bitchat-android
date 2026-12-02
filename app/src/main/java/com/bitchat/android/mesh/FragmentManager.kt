@@ -6,6 +6,7 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.MessagePadding
 import com.bitchat.android.model.FragmentPayload
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -33,6 +34,7 @@ class FragmentManager {
     // iOS equivalent: fragmentMetadata: [String: (type: UInt8, total: Int, timestamp: Date)]
     private val fragmentMetadata = ConcurrentHashMap<String, Triple<UByte, Int, Long>>() // originalType, totalFragments, timestamp
     private val fragmentCumulativeSize = ConcurrentHashMap<String, Int>()
+    private val fragmentMaxOuterTtl = ConcurrentHashMap<String, UByte>()
 
     private val fragmentStateLock = Any()
     private var globalBufferedBytes: Long = 0L
@@ -42,6 +44,7 @@ class FragmentManager {
     
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
     
     init {
         startPeriodicCleanup()
@@ -66,17 +69,10 @@ class FragmentManager {
                 Log.w(TAG, "Rejecting invalid outbound fragment limit: $maxFragments")
                 return emptyList()
             }
-            val encoded = packet.toBinaryData()
-            if (encoded == null) {
+            // Fragment the unpadded frame directly; each fragment is encoded/padded independently.
+            val fullData = packet.toBinaryData(padding = false)
+            if (fullData == null) {
                 Log.e(TAG, "Failed to encode packet to binary data")
-                return emptyList()
-            }
-
-            // Fragment the unpadded frame; each fragment will be encoded (and padded) independently - iOS fix
-            val fullData = try {
-                MessagePadding.unpad(encoded)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to unpad data: ${e.message}", e)
                 return emptyList()
             }
 
@@ -280,24 +276,37 @@ class FragmentManager {
 
                 fragmentMap[fragmentPayload.index] = fragmentPayload.data
                 fragmentCumulativeSize[fragmentIDString] = newSize
+                val prevMaxOuterTtl = fragmentMaxOuterTtl[fragmentIDString] ?: 0u.toUByte()
+                val maxOuterTtl = if (packet.ttl > prevMaxOuterTtl) packet.ttl else prevMaxOuterTtl
+                fragmentMaxOuterTtl[fragmentIDString] = maxOuterTtl
                 globalBufferedBytes += delta
+                if (isNewSet) {
+                    cleanupWakeup.trySend(Unit)
+                }
 
                 val expectedTotal = fragmentMetadata[fragmentIDString]?.second ?: fragmentPayload.total
                 if (fragmentMap.size == expectedTotal) {
-                    // iOS reassembly logic: for i in 0..<total { if let fragment = fragments[i] { reassembled.append(fragment) } }
-                    val reassembledData = mutableListOf<Byte>()
+                    // Reassemble directly into a single ByteArray without per-byte boxing
+                    var totalSize = 0
+                    for (i in 0 until expectedTotal) {
+                        fragmentMap[i]?.let { totalSize += it.size }
+                    }
+                    val reassembledData = ByteArray(totalSize)
+                    var offset = 0
                     for (i in 0 until expectedTotal) {
                         fragmentMap[i]?.let { data ->
-                            reassembledData.addAll(data.asIterable())
+                            System.arraycopy(data, 0, reassembledData, offset, data.size)
+                            offset += data.size
                         }
                     }
 
-                    val originalPacket = BitchatPacket.fromBinaryData(reassembledData.toByteArray())
+                    val originalPacket = BitchatPacket.fromBinaryData(reassembledData)
                     if (originalPacket != null) {
                         removeFragmentSetLocked(fragmentIDString)
 
+                        val effectiveOriginalTtl = if (maxOuterTtl > originalPacket.ttl) maxOuterTtl else originalPacket.ttl
                         val suppressedTtlPacket = originalPacket.copy(
-                            ttl = 0u.toUByte(), reassembledOriginalTtl = originalPacket.ttl
+                            ttl = 0u.toUByte(), reassembledOriginalTtl = effectiveOriginalTtl
                         )
                         return suppressedTtlPacket
                     } else {
@@ -317,6 +326,7 @@ class FragmentManager {
     private fun removeFragmentSetLocked(fragmentIDString: String) {
         incomingFragments.remove(fragmentIDString)
         fragmentMetadata.remove(fragmentIDString)
+        fragmentMaxOuterTtl.remove(fragmentIDString)
         val bytes = fragmentCumulativeSize.remove(fragmentIDString)?.toLong() ?: 0L
         if (bytes != 0L) {
             globalBufferedBytes = (globalBufferedBytes - bytes).coerceAtLeast(0L)
@@ -379,11 +389,15 @@ class FragmentManager {
     }
     
     /**
-     * Start periodic cleanup of old fragments - matches iOS maintenance timer
+     * Demand-driven cleanup of old fragments: suspends with zero wakeups while idle.
      */
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
+                if (fragmentMetadata.isEmpty()) {
+                    cleanupWakeup.receive()
+                    continue
+                }
                 delay(CLEANUP_INTERVAL)
                 cleanupOldFragments()
             }
@@ -398,6 +412,7 @@ class FragmentManager {
             incomingFragments.clear()
             fragmentMetadata.clear()
             fragmentCumulativeSize.clear()
+            fragmentMaxOuterTtl.clear()
             globalBufferedBytes = 0L
         }
     }

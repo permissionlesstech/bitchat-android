@@ -58,7 +58,13 @@ class GossipSyncRequestRegistryTest {
         scheduler = TestCoroutineScheduler()
         val dispatcher = StandardTestDispatcher(scheduler)
         scope = CoroutineScope(SupervisorJob() + dispatcher)
-        manager = GossipSyncManager("1122334455667788", scope, config, dispatcher) { scheduler.currentTime }
+        manager = GossipSyncManager(
+            "1122334455667788",
+            scope,
+            config,
+            ioDispatcher = dispatcher,
+            elapsedClock = { scheduler.currentTime }
+        )
         manager.delegate = delegate
         broadcasts.clear()
         unicasts.clear()
@@ -68,6 +74,48 @@ class GossipSyncRequestRegistryTest {
     @After
     fun tearDown() {
         scope.cancel()
+    }
+
+    @Test
+    fun `power aware periodic requests keep neighbor attribution and bounded reply windows`() {
+        val interval = kotlinx.coroutines.flow.MutableStateFlow(180_000L)
+        var hasPeers = true
+        neighbors = listOf("aaaabbbbccccdddd")
+        manager = GossipSyncManager(
+            "1122334455667788", scope, config,
+            hasPeersProvider = { hasPeers },
+            ioDispatcher = StandardTestDispatcher(scheduler),
+            syncIntervalFlow = interval,
+            monotonicClockMs = { scheduler.currentTime },
+            elapsedClock = { scheduler.currentTime }
+        )
+        manager.delegate = delegate
+        manager.start()
+        scheduler.runCurrent()
+        scheduler.advanceTimeBy(180_000L)
+        scheduler.runCurrent()
+        assertEquals(listOf(neighbors.single()), unicasts.map { it.first })
+        assertTrue(broadcasts.isEmpty())
+        assertTrue(manager.isValidSyncResponse(neighbors.single()))
+
+        // Background cadence does not stretch the 60-second admission window.
+        scheduler.advanceTimeBy(60_001L)
+        scheduler.runCurrent()
+        assertFalse(manager.isValidSyncResponse(neighbors.single()))
+        assertEquals(1, unicasts.size)
+
+        // Foreground return preserves elapsed time and opens a new directed window.
+        interval.value = 30_000L
+        scheduler.runCurrent()
+        assertEquals(2, unicasts.size)
+        assertTrue(manager.isValidSyncResponse(neighbors.single()))
+
+        hasPeers = false
+        scheduler.advanceTimeBy(60_001L)
+        scheduler.runCurrent()
+        assertEquals(2, unicasts.size)
+        assertFalse(manager.isValidSyncResponse(neighbors.single()))
+        manager.stop()
     }
 
     @Test
@@ -176,7 +224,8 @@ class GossipSyncRequestRegistryTest {
     fun `no delegate or failed signing leaves no open request`() {
         neighbors = listOf("aaaabbbbccccdddd")
         signingFails = true
-        assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+        manager.sendPeriodicSync()
+        assertTrue(unicasts.isEmpty())
         assertFalse(manager.isValidSyncResponse(neighbors.single()))
         manager.delegate = null
         manager.scheduleInitialSyncToPeer(neighbors.single(), 0)
@@ -188,8 +237,52 @@ class GossipSyncRequestRegistryTest {
     fun `a throwing send removes the request window`() {
         neighbors = listOf("aaaabbbbccccdddd")
         sendingFails = true
-        assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+        manager.sendPeriodicSync()
+        assertTrue(unicasts.isEmpty())
         assertFalse(manager.isValidSyncResponse(neighbors.single()))
+    }
+
+    @Test
+    fun `a failing neighbor send in periodic sync still syncs remaining neighbors`() {
+        val failingPeer = "aaaabbbbccccdddd"
+        val healthyPeerA = "1111222233334444"
+        val healthyPeerB = "9999888877776666"
+        neighbors = listOf(failingPeer, healthyPeerA, healthyPeerB)
+        manager.delegate = object : GossipSyncManager.Delegate by delegate {
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
+                if (peerID == failingPeer) {
+                    throw IllegalStateException("synthetic single-neighbor failure")
+                }
+                delegate.sendPacketToPeer(peerID, packet)
+            }
+        }
+
+        manager.sendPeriodicSync()
+
+        assertEquals(setOf(healthyPeerA, healthyPeerB), unicasts.map { it.first }.toSet())
+        assertFalse(manager.isValidSyncResponse(failingPeer))
+        assertTrue(manager.isValidSyncResponse(healthyPeerA))
+        assertTrue(manager.isValidSyncResponse(healthyPeerB))
+    }
+
+    @Test
+    fun `cancellation during periodic sync is rethrown and stops remaining neighbors`() {
+        val cancelledPeer = "aaaabbbbccccdddd"
+        val laterPeer = "1111222233334444"
+        neighbors = listOf(cancelledPeer, laterPeer)
+        manager.delegate = object : GossipSyncManager.Delegate by delegate {
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
+                if (peerID == cancelledPeer) {
+                    throw kotlinx.coroutines.CancellationException("synthetic cancellation")
+                }
+                delegate.sendPacketToPeer(peerID, packet)
+            }
+        }
+
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) { manager.sendPeriodicSync() }
+        assertTrue(unicasts.isEmpty())
+        assertFalse(manager.isValidSyncResponse(cancelledPeer))
+        assertFalse(manager.isValidSyncResponse(laterPeer))
     }
 
     @Test
@@ -206,7 +299,8 @@ class GossipSyncRequestRegistryTest {
             }
         }
 
-        assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+        manager.sendPeriodicSync()
+        assertFalse(firstSend)
         assertTrue(manager.isValidSyncResponse(neighbors.single()))
     }
 
@@ -217,7 +311,8 @@ class GossipSyncRequestRegistryTest {
         scheduler.advanceTimeBy(1_000)
         sendingFails = true
 
-        assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+        manager.sendPeriodicSync()
+        assertEquals(1, unicasts.size)
         assertTrue(manager.isValidSyncResponse(neighbors.single(), nowMs = 60_000))
         assertFalse(manager.isValidSyncResponse(neighbors.single(), nowMs = 60_001))
     }
@@ -226,17 +321,20 @@ class GossipSyncRequestRegistryTest {
     fun `failed overlapping sends leave no request window`() {
         neighbors = listOf("aaaabbbbccccdddd")
         var firstSend = true
+        var failedAttempts = 0
         manager.delegate = object : GossipSyncManager.Delegate by delegate {
             override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
                 if (firstSend) {
                     firstSend = false
-                    assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+                    manager.sendPeriodicSync()
                 }
+                failedAttempts++
                 throw IllegalStateException("synthetic send failure")
             }
         }
 
-        assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+        manager.sendPeriodicSync()
+        assertEquals(2, failedAttempts)
         assertFalse(manager.isValidSyncResponse(neighbors.single()))
     }
 
@@ -247,19 +345,27 @@ class GossipSyncRequestRegistryTest {
         val clockCalls = AtomicInteger()
         val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "older-request") }
         lateinit var olderSend: Future<*>
+        var newerFailed = false
         neighbors = listOf("aaaabbbbccccdddd")
-        manager = GossipSyncManager("1122334455667788", scope, config, Dispatchers.Unconfined) {
-            if (clockCalls.getAndIncrement() == 0) {
-                sampled.countDown()
-                check(resumeOlder.await(5, TimeUnit.SECONDS))
-                1_000L
-            } else 1_001L
-        }
+        manager = GossipSyncManager(
+            "1122334455667788",
+            scope,
+            config,
+            ioDispatcher = Dispatchers.Unconfined,
+            elapsedClock = {
+                if (clockCalls.getAndIncrement() == 0) {
+                    sampled.countDown()
+                    check(resumeOlder.await(5, TimeUnit.SECONDS))
+                    1_000L
+                } else 1_001L
+            }
+        )
         manager.delegate = object : GossipSyncManager.Delegate by delegate {
             override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
                 if (Thread.currentThread().name != "older-request") {
                     resumeOlder.countDown()
                     olderSend.get(5, TimeUnit.SECONDS)
+                    newerFailed = true
                     throw IllegalStateException("synthetic newer send failure")
                 }
             }
@@ -267,7 +373,8 @@ class GossipSyncRequestRegistryTest {
         try {
             olderSend = executor.submit { manager.sendPeriodicSync() }
             assertTrue(sampled.await(5, TimeUnit.SECONDS))
-            assertThrows(IllegalStateException::class.java) { manager.sendPeriodicSync() }
+            manager.sendPeriodicSync()
+            assertTrue(newerFailed)
             assertTrue(manager.isValidSyncResponse(neighbors.single(), nowMs = 61_000))
             assertFalse(manager.isValidSyncResponse(neighbors.single(), nowMs = 61_001))
         } finally {
@@ -288,5 +395,81 @@ class GossipSyncRequestRegistryTest {
     fun `a response cannot precede its request on the elapsed clock`() {
         manager.noteRequestSent("aaaabbbbccccdddd", nowMs = 1_000)
         assertFalse(manager.isValidSyncResponse("aaaabbbbccccdddd", nowMs = 999))
+    }
+
+    @Test
+    fun `periodic sync deduplicates neighbors case-insensitively`() {
+        neighbors = listOf("AAAABBBBCCCCDDDD", "aaaabbbbccccdddd")
+
+        manager.sendPeriodicSync()
+
+        assertEquals(1, unicasts.size)
+        assertTrue(manager.isValidSyncResponse("aaaabbbbccccdddd"))
+    }
+
+    @Test
+    fun `throwing send during scheduled initial sync does not crash scope and cleans window`() {
+        val uncaught = mutableListOf<Throwable>()
+        val handler = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable -> uncaught += throwable }
+        val dispatcher = StandardTestDispatcher(scheduler)
+        val guardedScope = CoroutineScope(SupervisorJob() + dispatcher + handler)
+        val guarded = GossipSyncManager(
+            "1122334455667788",
+            guardedScope,
+            config,
+            ioDispatcher = dispatcher,
+            elapsedClock = { scheduler.currentTime }
+        )
+        guarded.delegate = delegate
+        sendingFails = true
+        try {
+            guarded.scheduleInitialSyncToPeer("aaaabbbbccccdddd", 100)
+            scheduler.advanceTimeBy(100)
+            scheduler.runCurrent()
+            assertTrue("Scheduled initial sync must isolate send exceptions", uncaught.isEmpty())
+            assertFalse(guarded.isValidSyncResponse("aaaabbbbccccdddd"))
+        } finally {
+            guardedScope.cancel()
+        }
+    }
+
+    @Test
+    fun `archiving received RSR packets strips transit metadata before serving sync replies`() {
+        val sentReplies = mutableListOf<BitchatPacket>()
+        manager.delegate = object : GossipSyncManager.Delegate by delegate {
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
+                sentReplies += packet
+            }
+        }
+        val rsrMessage = BitchatPacket(
+            type = MessageType.MESSAGE.value,
+            senderID = com.bitchat.android.mesh.MeshPacketUtils.hexStringToByteArray("aaaabbbbccccdddd"),
+            recipientID = null,
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = "received via sync".toByteArray(),
+            ttl = 0u,
+            isRSR = true,
+            reassembledOriginalTtl = 7u
+        )
+        val rsrAnnounce = BitchatPacket(
+            type = MessageType.ANNOUNCE.value,
+            senderID = com.bitchat.android.mesh.MeshPacketUtils.hexStringToByteArray("aaaabbbbccccdddd"),
+            recipientID = null,
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = byteArrayOf(1, 2, 3),
+            ttl = 0u,
+            isRSR = true
+        )
+        manager.onPublicPacketSeen(rsrMessage)
+        manager.onPublicPacketSeen(rsrAnnounce)
+
+        val emptyFilter = com.bitchat.android.model.RequestSyncPacket(p = 7, m = 1, data = ByteArray(0))
+        manager.handleRequestSync("1111222233334444", emptyFilter)
+        scheduler.advanceTimeBy(100)
+        scheduler.runCurrent()
+
+        assertEquals(2, sentReplies.size)
+        assertTrue("Archived RSR packets must not leak isRSR=true on outgoing sync replies", sentReplies.none { it.isRSR })
+        assertTrue("Archived reassembled packets must not retain reassembledOriginalTtl", sentReplies.all { it.reassembledOriginalTtl == null })
     }
 }

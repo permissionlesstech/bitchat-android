@@ -62,8 +62,14 @@ class SyncReceivePolicyRobolectricTest {
 
     @Test
     fun `a fresh marked message still requires a requested source`() {
-        assertEquals(false, accepts(0, marked = true))
-        assertEquals(true, accepts(0, marked = true, requested = true))
+        assertEquals(false, accepts(0, marked = true, ttl = 0u))
+        assertEquals(true, accepts(0, marked = true, ttl = 0u, requested = true))
+    }
+
+    @Test
+    fun `a marked message with non-zero TTL is rejected even when solicited`() {
+        assertEquals(false, accepts(0, marked = true, ttl = 7u, requested = true))
+        assertEquals(false, accepts(-3_600_000L, marked = true, ttl = 1u, requested = true))
     }
 
     @Test

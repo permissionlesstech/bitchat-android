@@ -10,6 +10,7 @@ import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.util.*
 import kotlin.collections.mutableSetOf
 
@@ -33,6 +34,13 @@ class SecurityManager(
         private const val MAX_PROCESSED_MESSAGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_MESSAGES
         private const val MAX_PROCESSED_KEY_EXCHANGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_KEY_EXCHANGES
         private const val KEY_EXCHANGE_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.Security.KEY_EXCHANGE_DEDUP_TIMEOUT_MS
+        private val SIGNED_MESSAGE_TYPES = setOf(
+            MessageType.ANNOUNCE,
+            MessageType.MESSAGE,
+            MessageType.FILE_TRANSFER,
+            MessageType.VOICE_FRAME,
+            MessageType.LEAVE
+        )
     }
     
     // Security tracking
@@ -46,6 +54,7 @@ class SecurityManager(
     
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
     
     init {
         startPeriodicCleanup()
@@ -113,6 +122,7 @@ class SecurityManager(
             processedMessages.add(messageID)
             messageTimestamps[messageID] = currentTime
         }
+        cleanupWakeup.trySend(Unit)
 
         return true
     }
@@ -130,13 +140,21 @@ class SecurityManager(
         val now = nowMs.coerceAtLeast(0).toULong()
         val skew = if (packet.timestamp >= now) packet.timestamp - now else now - packet.timestamp
         // The future bound also applies to requested history.
-        if (packet.timestamp > now && skew > PUBLIC_MESSAGE_MAX_SKEW.toULong()) return false
-        val solicitedBy = relayAddress?.let { delegate?.peerIDForRelayAddress(it) }
-            ?.takeIf { delegate?.isValidSyncResponse(it) == true }
+        if (packet.timestamp > now && skew > PUBLIC_MESSAGE_MAX_SKEW.toULong()) {
+            Log.w(TAG, "Dropping future-dated public message from $peerID")
+            return false
+        }
+        val receivedTtl = packet.reassembledOriginalTtl ?: packet.ttl
         val withinSyncAge = packet.timestamp >= now || skew <= PUBLIC_MESSAGE_MAX_AGE.toULong()
         if (packet.isRSR) {
+            val solicitedBy = relayAddress?.let { delegate?.peerIDForRelayAddress(it) }
+                ?.takeIf { delegate?.isValidSyncResponse(it) == true }
             if (solicitedBy == null) {
                 Log.w(TAG, "Dropping unsolicited sync response from $peerID")
+                return false
+            }
+            if (receivedTtl != 0u.toUByte()) {
+                Log.w(TAG, "Dropping sync response from $peerID with non-zero TTL ($receivedTtl)")
                 return false
             }
             if (!withinSyncAge) {
@@ -146,8 +164,11 @@ class SecurityManager(
             return true
         }
         // Unmarked TTL-zero replies retain compatibility with older clients.
-        val receivedTtl = packet.reassembledOriginalTtl ?: packet.ttl
-        if (receivedTtl == 0u.toUByte() && solicitedBy != null && withinSyncAge) return true
+        if (receivedTtl == 0u.toUByte() && withinSyncAge) {
+            val solicitedBy = relayAddress?.let { delegate?.peerIDForRelayAddress(it) }
+                ?.takeIf { delegate?.isValidSyncResponse(it) == true }
+            if (solicitedBy != null) return true
+        }
         if (skew > PUBLIC_MESSAGE_MAX_SKEW.toULong()) {
             Log.w(TAG, "Dropping public message from $peerID outside the freshness window")
             return false
@@ -192,6 +213,7 @@ class SecurityManager(
                 processedKeyExchanges.add(exchangeKey)
                 keyExchangeTimestamps[exchangeKey] = System.currentTimeMillis()
             }
+            cleanupWakeup.trySend(Unit)
             
             if (result.response != null) {
                 // Send handshake response through delegate
@@ -304,26 +326,30 @@ class SecurityManager(
      */
     private fun verifyPacketSignature(packet: BitchatPacket, peerID: String): Boolean {
         try {
+            val msgType = MessageType.fromValue(packet.type)
             // Public packets that mutate identity, presence, or user-visible state must prove the
             // signing key learned from a verified announcement. LEAVE is included so an attacker
             // cannot evict a claimed peer or amplify a forged departure through relay.
-            if (MessageType.fromValue(packet.type) !in setOf(
-                    MessageType.ANNOUNCE,
-                    MessageType.MESSAGE,
-                    MessageType.FILE_TRANSFER,
-                    MessageType.VOICE_FRAME,
-                    MessageType.LEAVE
-                )) {
+            if (msgType !in SIGNED_MESSAGE_TYPES) {
                 return true
             }
 
-            if (MessageType.fromValue(packet.type) == MessageType.ANNOUNCE) {
+            if (msgType == MessageType.ANNOUNCE) {
                 val announcement = AnnouncementIdentityValidator.verify(packet, peerID) { signature, data, key ->
                     encryptionService.verifyEd25519Signature(signature, data, key)
                 } ?: run {
                     Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
                     return false
                 }
+                // Cache verified announcement on this exact packet instance so MessageHandler
+                // avoids repeating TLV decoding + binary re-encoding + Ed25519 verification.
+                packet.cachedVerifiedAnnouncement = BitchatPacket.VerifiedAnnouncementCacheEntry(
+                    peerID = peerID,
+                    payloadRef = packet.payload,
+                    signatureRef = packet.signature,
+                    senderIDRef = packet.senderID,
+                    announcement = announcement
+                )
 
                 val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
                 if (persistedSigningKey != null &&
@@ -426,11 +452,15 @@ class SecurityManager(
     }
     
     /**
-     * Start periodic cleanup
+     * Demand-driven periodic cleanup: suspends with zero wakeups while tracking maps are empty.
      */
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
+                if (processedMessages.isEmpty() && processedKeyExchanges.isEmpty()) {
+                    cleanupWakeup.receive()
+                    continue
+                }
                 delay(CLEANUP_INTERVAL)
                 cleanupOldData()
             }

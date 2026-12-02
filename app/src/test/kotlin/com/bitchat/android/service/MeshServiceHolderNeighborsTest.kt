@@ -25,6 +25,7 @@ class MeshServiceHolderNeighborsTest {
 
     @Before
     fun setUp() {
+        MeshServiceHolder.clear()
         AppStateStore.clearTransportDirectPeers("BLE")
         AppStateStore.clearTransportDirectPeers("WIFI")
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -34,6 +35,7 @@ class MeshServiceHolderNeighborsTest {
 
     @After
     fun tearDown() {
+        MeshServiceHolder.clear()
         AppStateStore.clearTransportDirectPeers("BLE")
         AppStateStore.clearTransportDirectPeers("WIFI")
         scope.cancel()

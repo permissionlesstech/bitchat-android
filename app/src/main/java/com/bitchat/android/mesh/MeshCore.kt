@@ -22,6 +22,8 @@ import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
@@ -109,7 +111,6 @@ class MeshCore(
         )
     }
     private val securityManager = SecurityManager(encryptionService, myPeerID)
-    private val storeForwardManager = StoreForwardManager()
     private val messageHandler = MessageHandler(myPeerID, context.applicationContext)
     private val packetProcessor = PacketProcessor(myPeerID)
     private data class VoiceFrameRequest(val recipientPeerID: String?, val payload: ByteArray)
@@ -117,7 +118,22 @@ class MeshCore(
     private val directPeers = ConcurrentHashMap.newKeySet<String>()
 
     val gossipSyncManager: GossipSyncManager =
-        sharedGossipManager ?: GossipSyncManager(myPeerID = myPeerID, scope = scope, configProvider = gossipConfigProvider)
+        sharedGossipManager ?: GossipSyncManager(
+            myPeerID = myPeerID,
+            scope = scope,
+            configProvider = gossipConfigProvider,
+            hasPeersProvider = {
+                peerManager.getActivePeerCount() > 0 ||
+                    directPeers.isNotEmpty() ||
+                    com.bitchat.android.services.AppStateStore.directPeers.value.isNotEmpty()
+            },
+            syncIntervalProvider = {
+                GossipSyncManager.recommendedSyncIntervalMs(PowerManager.getInstance(context).profile.value)
+            },
+            syncIntervalFlow = PowerManager.getInstance(context).profile
+                .map { GossipSyncManager.recommendedSyncIntervalMs(it) }
+                .distinctUntilChanged()
+        )
     private val ownsGossipManager: Boolean = sharedGossipManager == null
 
     var delegate: MeshDelegate? = null
@@ -164,6 +180,7 @@ class MeshCore(
         if (!isActive) return
         isActive = false
         directPeers.clear()
+        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers(transport.id) } catch (_: Exception) { }
         if (ownsGossipManager) {
             gossipSyncManager.stop()
         }
@@ -171,10 +188,10 @@ class MeshCore(
 
     fun shutdown() {
         directPeers.clear()
+        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers(transport.id) } catch (_: Exception) { }
         peerManager.shutdown()
         fragmentManager.shutdown()
         securityManager.shutdown()
-        storeForwardManager.shutdown()
         messageHandler.shutdown()
         packetProcessor.shutdown()
     }
@@ -224,6 +241,7 @@ class MeshCore(
 
             override fun onPeerRemoved(peerID: String) {
                 directPeers.remove(peerID)
+                publishDirectPeers()
                 authenticatedPeerState.clear(peerID)
                 try { gossipSyncManager.removeAnnouncementForPeer(peerID) } catch (_: Exception) { }
                 try { encryptionService.removePeer(peerID) } catch (_: Exception) { }
@@ -247,8 +265,6 @@ class MeshCore(
                 scope.launch {
                     delay(100)
                     sendAnnouncementToPeer(peerID)
-                    delay(1000)
-                    storeForwardManager.sendCachedMessages(peerID)
                 }
             }
 
@@ -274,20 +290,6 @@ class MeshCore(
                 transport.peerIDForRelayAddress(relayAddress)?.takeIf { directPeers.contains(it) }
             override fun isValidSyncResponse(neighborPeerID: String): Boolean =
                 gossipSyncManager.isValidSyncResponse(neighborPeerID)
-        }
-
-        storeForwardManager.delegate = object : StoreForwardManagerDelegate {
-            override fun isFavorite(peerID: String): Boolean {
-                return delegate?.isFavorite(peerID) ?: false
-            }
-
-            override fun isPeerOnline(peerID: String): Boolean {
-                return peerManager.isPeerActive(peerID)
-            }
-
-            override fun sendPacket(packet: BitchatPacket) {
-                dispatchGlobal(RoutedPacket(packet))
-            }
         }
 
         messageHandler.delegate = object : MessageHandlerDelegate {
@@ -467,12 +469,12 @@ class MeshCore(
                 return SpecialRecipients.BROADCAST
             }
 
-            override fun handleNoiseHandshake(routed: RoutedPacket): Boolean {
-                return runBlocking { securityManager.handleNoiseHandshake(routed) }
+            override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean {
+                return securityManager.handleNoiseHandshake(routed)
             }
 
-            override fun handleNoiseEncrypted(routed: RoutedPacket): Boolean {
-                return runBlocking { messageHandler.handleNoiseEncrypted(routed) }
+            override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean {
+                return messageHandler.handleNoiseEncrypted(routed)
             }
 
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
@@ -513,10 +515,6 @@ class MeshCore(
 
             override fun sendAnnouncementToPeer(peerID: String) {
                 this@MeshCore.sendAnnouncementToPeer(peerID)
-            }
-
-            override fun sendCachedMessages(peerID: String) {
-                storeForwardManager.sendCachedMessages(peerID)
             }
 
             override fun relayPacket(routed: RoutedPacket) {
@@ -887,15 +885,17 @@ class MeshCore(
         return tlvPayload
     }
 
+    private fun publishDirectPeers(): Set<String> {
+        val localDirect = directPeers.toSet()
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+        return localDirect
+    }
+
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            val verifiedDirect = peerManager.getVerifiedPeers()
-                .filter { it.value.isDirectConnection }
-                .keys
-            val localDirect = (verifiedDirect + directPeers).toSet()
             // Publish this transport's direct peers and gossip the cross-transport union so a
             // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, localDirect) } catch (_: Exception) { }
+            val localDirect = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { localDirect }
             } catch (_: Exception) { localDirect }
@@ -929,6 +929,7 @@ class MeshCore(
 
     fun removePeer(peerID: String) {
         directPeers.remove(peerID)
+        publishDirectPeers()
         peerManager.removePeer(peerID)
     }
 
@@ -938,6 +939,7 @@ class MeshCore(
         } else {
             directPeers.remove(peerID)
         }
+        publishDirectPeers()
         peerManager.refreshPeerList()
     }
 
@@ -1028,7 +1030,6 @@ class MeshCore(
             appendLine(peerManager.getDebugInfo(deviceMap))
             appendLine(fragmentManager.getDebugInfo())
             appendLine(securityManager.getDebugInfo())
-            appendLine(storeForwardManager.getDebugInfo())
             appendLine(messageHandler.getDebugInfo())
             appendLine(packetProcessor.getDebugInfo())
         }
@@ -1036,8 +1037,8 @@ class MeshCore(
 
     fun clearAllInternalData() {
         directPeers.clear()
+        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers(transport.id) } catch (_: Exception) { }
         fragmentManager.clearAllFragments()
-        storeForwardManager.clearAllCache()
         securityManager.clearAllData()
         peerManager.clearAllPeers()
         peerManager.clearAllFingerprints()

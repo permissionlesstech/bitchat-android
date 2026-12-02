@@ -1678,7 +1678,7 @@ class BinaryProtocolTest {
      *
      * This is the case that would make the change worse than the bug it fixes. A replayed
      * packet is signed once, when first sent, and marked later when served from the archive.
-     * If the flag reached the preimage, every replayed packet would fail verification.
+     * If the flag reached the preimage, every marked replayed packet would fail verification.
      */
     @Test
     fun markingAPacketAsRsrDoesNotChangeTheSigningPreimage() {
@@ -1690,6 +1690,13 @@ class BinaryProtocolTest {
             "signing preimage must be identical with and without the RSR flag",
             asSigned.toBinaryDataForSigning(),
             asReplayed.toBinaryDataForSigning()
+        )
+        assertEquals("isRSR must not change BitchatPacket equality", asSigned, asReplayed)
+        assertEquals("isRSR must not change BitchatPacket hashCode", asSigned.hashCode(), asReplayed.hashCode())
+        assertEquals(
+            "isRSR must not change PacketIdUtil identity",
+            com.bitchat.android.sync.PacketIdUtil.computeIdHex(asSigned),
+            com.bitchat.android.sync.PacketIdUtil.computeIdHex(asReplayed)
         )
     }
 
@@ -1739,7 +1746,7 @@ class BinaryProtocolTest {
     }
 
     /**
-     * The archive path after the wire-payload change: a packet that arrived on the wire is
+     * The archive path: a packet that arrived on the wire is
      * decoded, capturing its original payload bytes, later served as a sync response, and
      * re-encoded. The re-encoding must reuse the stored bytes instead of recompressing, so
      * the only bytes that differ between the original frame and the replayed frame are the

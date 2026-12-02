@@ -116,24 +116,27 @@ class PacketProcessor(
     /**
      * Handle received packet - core protocol logic (exact same as iOS)
      */
-    private suspend fun handleReceivedPacket(routed: RoutedPacket) {
+    private suspend fun handleReceivedPacket(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
 
         // Basic validation and security checks
         if (delegate?.validatePacketSecurity(packet, peerID, routed.relayAddress) != true) {
-            return
+            return false
         }
 
         var validPacket = true
         val messageType = MessageType.fromValue(packet.type)
         // Verbose logging to debug manager (and chat via ChatViewModel observer)
-        try {
-            val mt = messageType?.name ?: packet.type.toString()
-            val routeDevice = routed.relayAddress
-            val nick = delegate?.getPeerNickname(peerID)
-            debugManager?.logIncomingPacket(peerID, nick, mt, routeDevice)
-        } catch (_: Exception) { }
+        val dbg = debugManager
+        if (dbg != null && dbg.verboseLoggingEnabled.value) {
+            try {
+                val mt = messageType?.name ?: packet.type.toString()
+                val routeDevice = routed.relayAddress
+                val nick = delegate?.getPeerNickname(peerID)
+                dbg.logIncomingPacket(peerID, nick, mt, routeDevice)
+            } catch (_: Exception) { }
+        }
         
         
         // Handle public packet types (no address check needed)
@@ -143,7 +146,7 @@ class PacketProcessor(
             MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
-            MessageType.FRAGMENT -> handleFragment(routed)
+            MessageType.FRAGMENT -> validPacket = handleFragment(routed)
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
                 // Handle private packet types (address check required)
@@ -170,6 +173,7 @@ class PacketProcessor(
             // CENTRALIZED RELAY LOGIC: Handle relay decisions for all packets not addressed to us
             packetRelayManager.handlePacketRelay(routed)
         }
+        return validPacket
     }
     
     /**
@@ -211,10 +215,10 @@ class PacketProcessor(
     /**
      * Handle message fragments
      */
-    private suspend fun handleFragment(routed: RoutedPacket) {
+    private suspend fun handleFragment(routed: RoutedPacket): Boolean {
         val reassembledPacket = delegate?.handleFragment(routed.packet)
         if (reassembledPacket != null) {
-            handleReceivedPacket(
+            val accepted = handleReceivedPacket(
                 RoutedPacket(
                     packet = reassembledPacket,
                     peerID = routed.peerID,
@@ -222,9 +226,12 @@ class PacketProcessor(
                     ingressLinkID = routed.ingressLinkID
                 )
             )
+            // Never relay the completing outer fragment of a rejected or RSR-marked inner packet.
+            return accepted && !reassembledPacket.isRSR
         }
         
         // Fragment relay is now handled by centralized PacketRelayManager
+        return true
     }
 
     /**
@@ -285,8 +292,8 @@ interface PacketProcessorDelegate {
     fun getBroadcastRecipient(): ByteArray
     
     // Message type handlers
-    fun handleNoiseHandshake(routed: RoutedPacket): Boolean
-    fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
+    suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean
+    suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
     suspend fun handleMessage(routed: RoutedPacket)
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
@@ -296,7 +303,6 @@ interface PacketProcessorDelegate {
     
     // Communication
     fun sendAnnouncementToPeer(peerID: String)
-    fun sendCachedMessages(peerID: String)
     fun relayPacket(routed: RoutedPacket)
     fun sendToPeer(peerID: String, routed: RoutedPacket): Boolean
 }

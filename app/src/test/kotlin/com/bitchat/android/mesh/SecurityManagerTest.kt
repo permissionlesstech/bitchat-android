@@ -658,6 +658,8 @@ class SecurityManagerTest {
     @Test
     fun `RSR does not exempt an expired signed leave`() {
         setupKnownPeer(otherPeerID, otherSigningKey)
+        whenever(mockDelegate.peerIDForRelayAddress(neighborAddress)).thenReturn(neighborPeerID)
+        whenever(mockDelegate.isValidSyncResponse(neighborPeerID)).thenReturn(true)
         val packet = BitchatPacket(
             type = MessageType.LEAVE.value, ttl = 0u,
             senderID = otherPeerID, payload = dummyPayload
@@ -666,7 +668,7 @@ class SecurityManagerTest {
             val receiver = SecurityManager(fakeEncryptionService, myPeerID)
             receiver.delegate = mockDelegate
             try {
-                assertFalse(receiver.validatePacket(packet.copy(isRSR = marked), otherPeerID))
+                assertFalse(receiver.validatePacket(packet.copy(isRSR = marked), otherPeerID, neighborAddress))
             } finally {
                 receiver.shutdown()
             }
@@ -675,6 +677,8 @@ class SecurityManagerTest {
 
     @Test
     fun `RSR does not exempt an expired signed announcement`() {
+        whenever(mockDelegate.peerIDForRelayAddress(neighborAddress)).thenReturn(neighborPeerID)
+        whenever(mockDelegate.isValidSyncResponse(neighborPeerID)).thenReturn(true)
         val announcement = IdentityAnnouncement("Synthetic", otherNoiseKey, otherSigningKey)
         val packet = BitchatPacket(
             type = MessageType.ANNOUNCE.value, ttl = 0u,
@@ -684,11 +688,11 @@ class SecurityManagerTest {
             val receiver = SecurityManager(fakeEncryptionService, myPeerID)
             receiver.delegate = mockDelegate
             try {
-                assertTrue(receiver.validatePacket(packet.copy(isRSR = marked), unknownPeerID))
+                assertTrue(receiver.validatePacket(packet.copy(isRSR = marked), unknownPeerID, neighborAddress))
                 assertFalse(receiver.validatePacket(packet.copy(
                     isRSR = marked,
                     timestamp = (System.currentTimeMillis() - 3_600_000L).toULong()
-                ), unknownPeerID))
+                ), unknownPeerID, neighborAddress))
             } finally {
                 receiver.shutdown()
             }
@@ -769,6 +773,22 @@ class SecurityManagerTest {
         whenever(mockDelegate.peerIDForRelayAddress(neighborAddress)).thenReturn(null)
 
         assertFalse(securityManager.validatePacket(publicMessage(ageMs = 1_000L, isRSR = true), otherPeerID, neighborAddress))
+    }
+
+    @Test
+    fun `a flagged reply with non-zero TTL is rejected even when solicited`() {
+        setupKnownPeer(otherPeerID, otherSigningKey)
+        whenever(mockDelegate.peerIDForRelayAddress(neighborAddress)).thenReturn(neighborPeerID)
+        whenever(mockDelegate.isValidSyncResponse(neighborPeerID)).thenReturn(true)
+
+        assertFalse(
+            "solicited stale RSR with ttl>0 must not be admitted",
+            securityManager.validatePacket(publicMessage(ageMs = 3 * 60 * 60 * 1000L, isRSR = true, ttl = 7u), otherPeerID, neighborAddress)
+        )
+        assertFalse(
+            "solicited fresh RSR with ttl>0 must not be admitted",
+            securityManager.validatePacket(publicMessage(ageMs = 1_000L, isRSR = true, ttl = 1u), otherPeerID, neighborAddress)
+        )
     }
 
     @Test

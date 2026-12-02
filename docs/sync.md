@@ -9,7 +9,7 @@ This document specifies the gossip-based synchronization feature for BitChat, in
   - Identity announcements (MessageType.ANNOUNCE)
   - Default retention is 100 recent packets (configurable in the debug sheet). This value is the maximum number of packets that are synchronized per request (across both types combined).
 - Nodes do not maintain a rolling Bloom filter. Instead, they compute a GCS filter on demand when sending a REQUEST_SYNC.
-- Every 30 seconds, a node sends a REQUEST_SYNC packet to all immediate neighbors (local only; not relayed).
+- By default in the foreground, Android sends a REQUEST_SYNC to each known direct neighbor every 30 seconds (local only; not relayed). Background and low-battery profiles use longer intervals; periodic sends are skipped without peers.
 - Additionally, 5 seconds after the first announcement from a newly directly connected peer is detected, a node sends a REQUEST_SYNC only to that peer (unicast; local only).
 - The receiver checks which packets are not in the sender’s filter and sends those packets back. For announcements, only the latest announcement per peerID is sent; for broadcast messages, all missing ones are sent.
 
@@ -54,7 +54,7 @@ Hashing scheme (fixed for cross‑impl compatibility):
 
 MessageType: `REQUEST_SYNC (0x21)`
 
-- Header: normal BitChat header with TTL indicating “local-only” semantics. Implementations SHOULD set TTL=0 to prevent any relay; neighbors still receive the packet over the direct link-layer. For periodic sync, recipient is broadcast; for per-peer initial sync, recipient is the specific peer.
+- Header: normal BitChat header with TTL indicating “local-only” semantics. Implementations SHOULD set TTL=0 to prevent any relay; neighbors still receive the packet over the direct link-layer. The recipient may be broadcast or a specific peer. Android targets each known direct neighbor for periodic sync and the specific peer for per-peer initial sync; discovery requests may use broadcast.
 - Payload: TLV with 16‑bit big‑endian length fields (type, length16, value)
   - 0x01: P (uint8) — Golomb‑Rice parameter
   - 0x02: M (uint32) — hash range N * 2^P
@@ -69,7 +69,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket`.
 ## Behavior
 
 Sender behavior:
-- Periodic: every 30 seconds, send REQUEST_SYNC with a freshly computed GCS snapshot, broadcast to immediate neighbors, and mark as local‑only (TTL=0 recommended; do not relay).
+- Periodic: every 30 seconds by default in the foreground, send REQUEST_SYNC with a freshly computed GCS snapshot, directed to each known immediate neighbor on Android, and mark as local‑only (TTL=0 recommended; do not relay). As local cadence policy (see "Consensus vs. Configurable"), clients may skip periodic sends when no peers are connected and scale the periodic interval on battery/background profiles (e.g., 60 s in foreground low-battery modes; 120–300 s while backgrounded), immediately restoring foreground cadence on return to the foreground.
 - Initial per-peer: upon receiving the first ANNOUNCE from a new directly connected peer, send a REQUEST_SYNC only to that peer after ~5 seconds (unicast; TTL=0 recommended; do not relay).
 
 Receiver behavior:
@@ -128,7 +128,7 @@ Backed by `DebugPreferenceManager` getters and setters:
   - `RequestSyncPacket` in `model/RequestSyncPacket.kt`
   - `GCSFilter` and `PacketIdUtil` in `sync/`
   - `GossipSyncManager` in `sync/`
-- `BluetoothMeshService` wires and starts the sync manager, schedules per-peer initial (unicast) and periodic (broadcast) syncs, and forwards seen public packets (including our own) to the manager.
+- `BluetoothMeshService` wires and starts the sync manager, schedules per-peer initial and periodic directed syncs, and forwards seen public packets (including our own) to the manager.
 - `PacketProcessor` handles REQUEST_SYNC and forwards to `BluetoothMeshService` which responds via the sync manager with responses targeted only to the requester.
 
 ## Compatibility Notes
@@ -149,7 +149,7 @@ The following are requester‑defined and communicated or local policy (no globa
 
 - GCS parameters: P and M are carried in the REQUEST_SYNC and must be used by the receiver for membership tests. The sender chooses size and FPR; receivers MUST cap accepted data length for DoS protection.
 - Local storage policy: how many packets to consider and how you determine the “latest” announcement per peer.
-- Sync cadence: how often to send REQUEST_SYNC and initial delay after new neighbor connection; whether to use unicast for initial per-peer sync versus broadcast for periodic sync. The number of packets included is bounded by the debug setting and filter capacity.
+- Sync cadence: how often to send REQUEST_SYNC and initial delay after new neighbor connection; whether periodic requests use per-peer unicast or broadcast. The number of packets included is bounded by the debug setting and filter capacity.
 
 Validation and limits (recommended):
 
@@ -163,41 +163,48 @@ Versioning:
 ## Android public-message receive policy
 
 Public broadcast MESSAGE packets normally need a timestamp within 120 seconds
-of the receiver's clock. A marked response needs an open request to the neighbor
+of the receiver's clock. A marked response needs both TTL=0 (original inner and
+outer fragment TTL for reassembled packets) and an open request to the neighbor
 that delivered it, and may carry a message up to six hours old. The future bound
 remains 120 seconds for requested history too. The signature must verify against
-the author's live signing key. This change does not add persisted-key lookup
-for senders absent from the live peer registry.
+the author's live signing key; Android does not fall back to persisted-key lookup
+for senders absent from the live peer registry here.
 
 Requests stay open for 60 seconds, measured with a monotonic elapsed clock.
-Periodic requests target the known direct neighbors every 30 seconds. A broadcast
-request used before neighbors are known does not open a response window.
+Periodic requests target known direct neighbors on the power-aware sync cadence:
+30 seconds by default in the foreground, 60 seconds in foreground low-battery
+modes, and 120–300 seconds in the background. Periodic and untargeted initial requests are skipped
+when no peers are connected; explicitly scheduled per-peer requests still run. A discovery broadcast does not open a response window.
 Repeated requests can keep a neighbor's response window continuously open.
 The registry records a request when it is handed to the send delegate; it does
 not acknowledge delivery or bind replies to a particular filter or request ID.
 Matching uses the current transport-to-peer mapping, not proof of authenticated
 link ownership. Reassembled packets use the completing fragment's ingress source;
 this does not establish that every fragment arrived from that neighbor.
-Reassembly suppresses relaying but retains the original inner TTL locally for
-legacy-response classification.
+Reassembly suppresses relaying and records the maximum of inner and outer
+fragment TTL locally for sync-response classification; completing outer fragments
+for rejected or RSR-marked inner packets are not relayed.
 
 Older clients omit the RSR flag. An unmarked TTL-zero message from a requested
 neighbor is eligible for the same age exception. Other unmarked public messages
-use the two-minute window. A marked public message without a matching request is
-rejected, including when its timestamp is recent.
+use the two-minute window. A marked public message without a matching request or
+with non-zero TTL is rejected, including when its timestamp is recent.
+`PacketRelayManager` also suppresses relaying packets carrying the RSR flag
+regardless of TTL.
 
 The request check uses the delivering neighbor, which can differ from the author.
 Bluetooth resolves the incoming device address through its peer map. Wi-Fi Aware
 resolves the socket's peer alias. The shared MeshCore also requires that resolved
 peer to be direct. A missing binding prevents the history exception.
 
-This policy leaves private packets, ANNOUNCE, FILE_TRANSFER and VOICE_FRAME on
-their existing validation paths. It can reject live messages when clocks differ
-by more than two minutes and history received after a request expires. A requested
-neighbor can still replay signed messages within the accepted age range.
-
-
+This policy leaves private packets, ANNOUNCE, LEAVE, FILE_TRANSFER, and
+VOICE_FRAME on their existing SecurityManager validation paths (while
+PacketRelayManager still suppresses relaying any packet carrying the RSR flag).
+It can reject live messages when clocks differ by more than two minutes and
+history received after a request expires. A requested neighbor can still replay
+signed messages within the accepted age range.
 
 The packet codec recognizes and preserves the RSR header bit (`0x10`) for
-received packets. Android sync-response marking and persisted-identity history
-recovery are separate changes; this policy does not add them.
+received packets, and gossip archive ingestion strips per-hop RSR and
+reassembly-TTL metadata before storing packets. Outgoing sync-response marking
+and persisted-identity history recovery are outside this receive policy.

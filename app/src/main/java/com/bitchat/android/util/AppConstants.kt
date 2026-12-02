@@ -53,7 +53,7 @@ object AppConstants {
         const val KEY_EXCHANGE_DEDUP_TIMEOUT_MS: Long = 60_000L
     }
 
-    // Age limits follow iOS; the request window spans two Android sync intervals.
+    // Age limits follow iOS; the request window is fixed at 60 seconds.
     object Freshness {
         const val PUBLIC_MESSAGE_MAX_SKEW_MS: Long = 120_000L
         const val SYNC_RESPONSE_WINDOW_MS: Long = 60_000L
@@ -76,13 +76,6 @@ object AppConstants {
     object Protocol {
         const val COMPRESSION_THRESHOLD_BYTES: Int = 100
         const val MAX_PAYLOAD_LENGTH: Int = 10_485_760
-    }
-
-    object StoreForward {
-        const val MESSAGE_CACHE_TIMEOUT_MS: Long = 43_200_000L // 12h
-        const val MAX_CACHED_MESSAGES: Int = 100
-        const val MAX_CACHED_MESSAGES_FAVORITES: Int = 1_000
-        const val CLEANUP_INTERVAL_MS: Long = 600_000L
     }
 
     object Power {
