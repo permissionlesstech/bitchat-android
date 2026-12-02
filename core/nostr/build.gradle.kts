@@ -5,6 +5,11 @@ plugins {
 
 android {
     namespace = "com.bitchat.android.core.nostr"
+
+    defaultConfig {
+        // Keep rules for this module's Gson-parsed classes, handed to whichever app minifies it.
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 // Nostr relays, gift-wrapped private messages, geohash channels and location. It knows nothing

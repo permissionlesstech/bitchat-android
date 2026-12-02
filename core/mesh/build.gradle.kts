@@ -7,6 +7,11 @@ plugins {
 android {
     namespace = "com.bitchat.android.core.mesh"
 
+    defaultConfig {
+        // Keep rules for this module's Gson-parsed classes, handed to whichever app minifies it.
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
     // Test doubles that :app's tests need too, such as an in-memory conversation store cipher.
     testFixtures {
         enable = true
