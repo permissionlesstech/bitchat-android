@@ -20,8 +20,13 @@ internal class FakePeerListLookups(
     var cachedNoiseKeys: Map<String, String> = emptyMap(),
     var displayFingerprints: Map<String, String> = emptyMap(),
     var geohashIdentityHex: String? = null,
+    /** Whether [geohashIdentityHex] has been derived before, so reading it costs nothing. */
+    var geohashIdentityCached: Boolean = true,
 ) : PeerListLookups {
     val isFavoriteCalls = mutableListOf<String>()
+
+    /** The geohashes whose identity was derived, in order. */
+    val geohashIdentityDerivations = mutableListOf<String>()
 
     override fun aliasesForConversation(peerOrConversationID: String): Set<String> {
         if (aliasFailure) throw IllegalStateException("not initialised")
@@ -57,7 +62,14 @@ internal class FakePeerListLookups(
     override fun fingerprintFromNoiseBytes(noisePublicKey: ByteArray): String =
         ContactIdentityResolver.fingerprintHex(noisePublicKey)
 
-    override fun geohashIdentityPublicKeyHex(geohash: String): String? = geohashIdentityHex
+    override fun cachedGeohashIdentityPublicKeyHex(geohash: String): String? =
+        geohashIdentityHex.takeIf { geohashIdentityCached }
+
+    override fun geohashIdentityPublicKeyHex(geohash: String): String? {
+        geohashIdentityDerivations += geohash
+        geohashIdentityCached = true
+        return geohashIdentityHex
+    }
 }
 
 /** A synthetic 32-byte Noise key filled with [fill]. */

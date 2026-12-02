@@ -173,6 +173,7 @@ class MeshPeerListRootTest {
         override fun cachedNoiseKey(peerID: String): String? = null
         override fun peerFingerprintForDisplay(peerID: String): String? = null
         override fun fingerprintFromNoiseBytes(noisePublicKey: ByteArray) = ""
+        override fun cachedGeohashIdentityPublicKeyHex(geohash: String): String? = null
         override fun geohashIdentityPublicKeyHex(geohash: String): String? = null
     }
 

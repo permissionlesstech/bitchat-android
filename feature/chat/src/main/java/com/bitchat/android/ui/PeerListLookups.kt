@@ -60,8 +60,15 @@ interface PeerListLookups {
     fun fingerprintFromNoiseBytes(noisePublicKey: ByteArray): String
 
     /**
+     * Our own Nostr public key hex for [geohash] if it has been derived already, else null.
+     * Reads memory only, so it is safe on the main thread.
+     */
+    fun cachedGeohashIdentityPublicKeyHex(geohash: String): String?
+
+    /**
      * Our own Nostr public key hex for [geohash], as `NostrIdentityBridge.deriveIdentity`
-     * returns it, or null when derivation fails (logged, as before).
+     * returns it, or null when derivation fails (logged, as before). The first call for a
+     * geohash opens the identity's encrypted storage and derives keys: never on the main thread.
      */
     fun geohashIdentityPublicKeyHex(geohash: String): String?
 }
@@ -114,6 +121,9 @@ internal class RealPeerListLookups @Inject constructor(
 
     override fun fingerprintFromNoiseBytes(noisePublicKey: ByteArray): String =
         verificationHandler.get().fingerprintFromNoiseBytes(noisePublicKey)
+
+    override fun cachedGeohashIdentityPublicKeyHex(geohash: String): String? =
+        nostrIdentity.get().getCachedIdentity(geohash)?.publicKeyHex
 
     override fun geohashIdentityPublicKeyHex(geohash: String): String? =
         try {

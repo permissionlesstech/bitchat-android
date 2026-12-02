@@ -37,13 +37,29 @@ internal data class GeohashPeopleSections(
     val teleportedIn: List<GeoPerson>
 )
 
-/** P26: our own Nostr key for the selected geohash, lowercased; null when not on a geohash. */
+/**
+ * P26: our own Nostr key for the selected geohash, lowercased; null when not on a geohash.
+ * Derives it when it has not been derived yet, so never call this on the main thread.
+ */
 internal fun myGeohashHex(
     selectedLocationChannel: ChannelID?,
     lookups: PeerListLookups,
 ): String? = when (val channel = selectedLocationChannel) {
     is ChannelID.Location ->
         lookups.geohashIdentityPublicKeyHex(channel.channel.geohash)?.lowercase(Locale.ROOT)
+    else -> null
+}
+
+/**
+ * [myGeohashHex] from what is already derived: null when not on a geohash, and when the key for
+ * this geohash has not been derived yet. Reads memory only.
+ */
+internal fun cachedMyGeohashHex(
+    selectedLocationChannel: ChannelID?,
+    lookups: PeerListLookups,
+): String? = when (val channel = selectedLocationChannel) {
+    is ChannelID.Location ->
+        lookups.cachedGeohashIdentityPublicKeyHex(channel.channel.geohash)?.lowercase(Locale.ROOT)
     else -> null
 }
 

@@ -328,7 +328,10 @@ class MeshPeerListViewModel internal constructor(
             currentChannel = currentChannel.value,
             unreadChannelMessages = unreadChannelMessages.value,
             selectedLocationChannel = selectedLocationChannel.value,
-            myGeohashHex = myGeohashHex(selectedLocationChannel.value, lookups),
+            // The first state is built on the main thread, so it takes our geohash key only if
+            // it is already derived. The flow derives it where the list is built, and the self
+            // row appears with that state.
+            myGeohashHex = cachedMyGeohashHex(selectedLocationChannel.value, lookups),
             geohashPeople = geohashPeople.value,
             isTeleported = isTeleported.value,
             teleportedGeo = teleportedGeo.value,
@@ -356,7 +359,8 @@ class MeshPeerListViewModel internal constructor(
         val channels = combine(
             joinedChannels, currentChannel, unreadChannelMessages,
         ) { joined, current, unread -> ChannelsPart(joined, current, unread) }
-        // P26 is derived only when the selected channel changes, as its `remember` did.
+        // P26 is derived only when the selected channel changes, as its `remember` did. Collected
+        // on the list's dispatcher, so a first derivation never runs on the main thread.
         val selection = selectedLocationChannel.map { channel ->
             channel to myGeohashHex(channel, lookups)
         }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -424,6 +425,36 @@ class MeshPeerListViewModelTest {
         assertEquals(2, people.count)
         assertEquals(listOf("alice", "bob"), people.people.onLocation.map { it.displayName })
         assertFalse(state.showVerifyAction)
+    }
+
+    @Test
+    fun geohashIdentityNotYetDerived_isDerivedOffMain_thenMarksSelf() = runTest(dispatcher) {
+        val me = "aa".repeat(32)
+        lookups.geohashIdentityHex = me
+        lookups.geohashIdentityCached = false
+        sources.nickname.value = "alice"
+        sources.selectedLocationChannel.value =
+            ChannelID.Location(GeohashChannel(GeohashChannelLevel.BUILDING, "s0000000"))
+        sources.geohashPeople.value = listOf(GeoPerson("bb".repeat(32), "bob", Date(PEER_LIST_NOW_MILLIS)))
+        // The list is built on its own dispatcher, which runs only when the test says so. Main
+        // is unconfined: anything derived there would have happened by the next line.
+        val builder = StandardTestDispatcher(dispatcher.scheduler)
+        val viewModel = MeshPeerListViewModel(
+            sources.ports(), commands, lookups, SavedStateHandle(), builder,
+            clock = { dispatcher.scheduler.currentTime },
+        )
+        collectState(viewModel)
+
+        val before = viewModel.uiState.value.people as PeopleUi.Geohash
+        assertEquals(listOf("bob"), before.people.onLocation.map { it.displayName })
+        assertEquals(emptyList<String>(), lookups.geohashIdentityDerivations)
+
+        builder.scheduler.advanceUntilIdle()
+
+        val after = viewModel.uiState.value.people as PeopleUi.Geohash
+        assertEquals(listOf("s0000000"), lookups.geohashIdentityDerivations)
+        assertEquals(listOf("alice", "bob"), after.people.onLocation.map { it.displayName })
+        assertEquals(listOf(true, false), after.people.onLocation.map { it.isMe })
     }
 
     @Test
