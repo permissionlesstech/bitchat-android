@@ -10,6 +10,7 @@ import com.bitchat.android.nostr.NostrHttpClients
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -29,13 +30,21 @@ import com.bitchat.android.identity.scope.IdentityTeardown
  * - Semantics: geohashes are normalized to lowercase base32 and de-duplicated
  */
 @IdentityScoped
-class GeohashBookmarksStore @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val liveLocationGate: LiveLocationPrivacyGate,
-    private val httpClients: NostrHttpClients,
-    @IoDispatcher ioDispatcher: CoroutineDispatcher,
+class GeohashBookmarksStore internal constructor(
+    context: Context,
+    ioDispatcher: CoroutineDispatcher,
     teardown: IdentityTeardown,
+    /** Asked on each lookup; a test stands in for the platform's geocoder here. */
+    private val geocoder: () -> GeocoderProvider,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        liveLocationGate: LiveLocationPrivacyGate,
+        httpClients: NostrHttpClients,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        teardown: IdentityTeardown,
+    ) : this(context, ioDispatcher, teardown, { GeocoderFactory.get(context, liveLocationGate, httpClients) })
 
     companion object {
         private const val TAG = "GeohashBookmarksStore"
@@ -164,7 +173,7 @@ class GeohashBookmarksStore @Inject constructor(
         resolving.add(gh)
         scope.launch {
             try {
-                val geocoderProvider = GeocoderFactory.get(context, liveLocationGate, httpClients)
+                val geocoderProvider = geocoder()
                 val name: String? = if (gh.length <= 2) {
                     // Composite admin name from multiple points
                     val b = Geohash.decodeToBounds(gh)
@@ -184,6 +193,9 @@ class GeohashBookmarksStore @Inject constructor(
                             val country = a?.countryName?.takeIf { !it.isNullOrEmpty() }
                             if (admin != null) admins.add(admin)
                             else if (country != null) admins.add(country)
+                        } catch (e: CancellationException) {
+                            // A cancelled lookup asks for no further place.
+                            throw e
                         } catch (_: Exception) {}
                         if (admins.size >= 2) break
                     }
@@ -205,6 +217,8 @@ class GeohashBookmarksStore @Inject constructor(
                     _bookmarkNames.value = current
                     persistNames(current)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Bookmark name resolution failed")
             } finally {
