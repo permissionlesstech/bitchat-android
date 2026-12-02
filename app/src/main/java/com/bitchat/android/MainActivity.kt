@@ -90,7 +90,8 @@ class MainActivity : OrientationAwareActivity() {
 
     // Whether the current intent has been handed to the notification and verify
     // handlers, so a later init does not open it a second time (F1). Saved with
-    // the instance state: a recreated Activity gets the same intent back.
+    // the instance state: a recreated Activity gets the same intent back. What a
+    // new Activity starts with is decided by launchIntentAlreadyHandled.
     private var intentHandled = false
 
     // Providers, asked when used, so the Activity keeps no other identity object.
@@ -195,9 +196,17 @@ class MainActivity : OrientationAwareActivity() {
         // State saved before a panic may name the ended identity. After any panic the next Activity
         // starts without saved state, once: no save can be shown to be the new identity's, since the
         // screens move to it in composition, after the session has.
-        val restored = savedInstanceState.takeUnless { StartupWipe.takeStaleSavedScreens(this) }
+        val savedScreensStale = StartupWipe.takeStaleSavedScreens(this)
+        val restored = savedInstanceState.takeUnless { savedScreensStale }
         super.onCreate(restored)
-        intentHandled = restored?.getBoolean(STATE_INTENT_HANDLED) ?: false
+        // Decided from the state the system handed over, not from what is kept of it: the intent
+        // that comes back with discarded state is as old as that state.
+        intentHandled = launchIntentAlreadyHandled(
+            hasSavedState = savedInstanceState != null,
+            savedScreensStale = savedScreensStale,
+            savedHandled = savedInstanceState?.getBoolean(STATE_INTENT_HANDLED) ?: false,
+            launchedFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+        )
         foregroundServiceStart = ForegroundServiceStartRetry(lifecycle) {
             com.bitchat.android.service.MeshForegroundService.start(applicationContext)
         }
