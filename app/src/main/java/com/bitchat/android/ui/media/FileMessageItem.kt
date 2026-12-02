@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Modern chat-style file message display
@@ -42,9 +46,25 @@ import com.bitchat.android.model.BitchatFilePacket
 fun FileMessageItem(
     packet: BitchatFilePacket,
     onFileClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentPath: String? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    var dialogPacket by remember(packet.fileName, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
+    LaunchedEffect(showDialog, contentPath, packet) {
+        if (!showDialog) {
+            dialogPacket = null
+            return@LaunchedEffect
+        }
+        dialogPacket = if (packet.content.isNotEmpty() || contentPath.isNullOrBlank()) {
+            packet
+        } else {
+            withContext(Dispatchers.IO) {
+                val bytes = runCatching { File(contentPath).readBytes() }.getOrDefault(ByteArray(0))
+                packet.copy(content = bytes)
+            }
+        }
+    }
 
     Card(
         modifier = modifier
@@ -100,9 +120,10 @@ fun FileMessageItem(
     }
 
     // File viewer dialog
-    if (showDialog) {
+    val loadedPacket = dialogPacket
+    if (showDialog && loadedPacket != null) {
         FileViewerDialog(
-            packet = packet,
+            packet = loadedPacket,
             onDismiss = { showDialog = false },
             onSaveToDevice = { content, fileName ->
                 // In a real implementation, this would save to Downloads
