@@ -824,6 +824,14 @@ class SecureIdentityStateManager {
         editor.apply()
     }
 
+    /** Removes every secure value whose key starts with [prefix]; true only when committed. */
+    fun clearSecureValuesWithPrefixSynchronously(prefix: String): Boolean {
+        require(prefix.isNotEmpty()) { "A prefix is required" }
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach(editor::remove)
+        return editor.commit() && prefs.all.keys.none { it.startsWith(prefix) }
+    }
+
     /** Use for panic paths that must finish the disk mutation before identity reset continues. */
     fun clearSecureValuesSynchronously(vararg keys: String): Boolean {
         val editor = prefs.edit()

@@ -1,12 +1,9 @@
 package com.bitchat.android.groups
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.SharedPreferences
 import android.util.Base64
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.util.hexEncodedString
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -34,51 +31,46 @@ internal interface GroupMetadataStorage {
     fun delete(): Boolean
 }
 
-@SuppressLint("ApplySharedPref", "UseKtx")
-private class EncryptedPreferencesGroupKeyStorage(context: Context) : GroupKeyStorage {
-    private val preferences: SharedPreferences
-
-    init {
-        val masterKey = MasterKey.Builder(context, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        preferences = EncryptedSharedPreferences.create(
-            context,
-            "bitchat_private_groups",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
-
+/**
+ * Group epoch keys live in the app's existing secure identity store, under a
+ * dedicated key prefix, instead of a second encrypted preferences file.
+ */
+internal class IdentityStoreGroupKeyStorage(
+    private val identity: SecureIdentityStateManager
+) : GroupKeyStorage {
     override fun get(key: String): ByteArray? = try {
-        preferences.getString(key, null)?.let {
-            Base64.decode(it, Base64.NO_WRAP)
-        }
+        identity.getSecureValue(storageKey(key))?.let { Base64.decode(it, Base64.NO_WRAP) }
     } catch (_: Exception) {
         null
     }
 
+    // The metadata must not advance unless the epoch key is durably stored.
     override fun put(key: String, value: ByteArray): Boolean = try {
-        // The metadata must not advance unless the epoch key is durably stored.
-        preferences.edit()
-            .putString(key, Base64.encodeToString(value, Base64.NO_WRAP))
-            .commit()
+        identity.storeSecureValueSynchronously(
+            storageKey(key),
+            Base64.encodeToString(value, Base64.NO_WRAP)
+        )
     } catch (_: Exception) {
         false
     }
 
+    // Removal is a security boundary, so report the synchronous result.
     override fun remove(key: String): Boolean = try {
-        // Removal is a security boundary, so report the synchronous result.
-        preferences.edit().remove(key).commit()
+        identity.clearSecureValuesSynchronously(storageKey(key))
     } catch (_: Exception) {
         false
     }
 
     override fun clear(): Boolean = try {
-        preferences.edit().clear().commit() && preferences.all.isEmpty()
+        identity.clearSecureValuesWithPrefixSynchronously(KEY_PREFIX)
     } catch (_: Exception) {
         false
+    }
+
+    private fun storageKey(key: String) = KEY_PREFIX + key
+
+    companion object {
+        const val KEY_PREFIX = "private_group_key_v1:"
     }
 }
 
@@ -137,7 +129,8 @@ private class FileGroupMetadataStorage(private val file: File) : GroupMetadataSt
  * Persistent private-group metadata and epoch keys.
  *
  * Metadata is kept in app-private no-backup storage. Symmetric group keys are
- * stored separately in EncryptedSharedPreferences backed by Android Keystore.
+ * stored separately in the secure identity store ([SecureIdentityStateManager]),
+ * which is backed by Android Keystore.
  *
  * The Android constructor is intentionally inert. [initialize] performs
  * Keystore and disk access and must be called from a background dispatcher.
@@ -187,7 +180,10 @@ class GroupStore private constructor(
 
     constructor(context: Context) : this(
         keyStorageFactory = {
-            EncryptedPreferencesGroupKeyStorage(context.applicationContext)
+            val appContext = context.applicationContext
+            // Unreleased builds kept keys in a separate encrypted file; drop it
+            appContext.deleteSharedPreferences(LEGACY_KEY_PREFERENCES)
+            IdentityStoreGroupKeyStorage(SecureIdentityStateManager(appContext))
         },
         metadataStorageFactory = {
             FileGroupMetadataStorage(
@@ -629,6 +625,7 @@ class GroupStore private constructor(
 
     companion object {
         private const val TAG = "GroupStore"
+        private const val LEGACY_KEY_PREFERENCES = "bitchat_private_groups"
         private val GROUP_ID_HEX = Regex("^[0-9a-fA-F]{32}$")
         private val FINGERPRINT = Regex("^[0-9a-fA-F]{64}$")
         private const val MAX_REMOVAL_NOTICES_PER_GROUP = 32

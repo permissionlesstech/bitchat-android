@@ -91,6 +91,9 @@ does not establish an end-to-end feature to advertise.
   roster, all-zero key, as iOS `notifyRemovedMember`). Pending notices are kept
   in group metadata, at most 32 per group, and dropped on re-invite, group
   removal or panic wipe.
+- Group epoch keys are stored in the secure identity store (`bitchat_identity`,
+  prefix `private_group_key_v1:`), not in a separate encrypted preferences file;
+  group metadata stays in no-backup app storage. Panic wipe removes both.
 - Typed gossip includes signed boards, prekeys and groups, retaining compatibility
   with legacy sync masks. See [sync.md](sync.md).
 - Stable media message IDs hash the iOS domain and length-prefixed sender,
