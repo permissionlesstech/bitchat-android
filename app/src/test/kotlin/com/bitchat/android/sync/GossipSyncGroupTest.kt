@@ -33,7 +33,11 @@ class GossipSyncGroupTest {
             )
         )
 
-        assertEquals(listOf(MessageType.GROUP_MESSAGE), fixture.delegate.sentTypes)
+        // Responses are paced asynchronously on the manager scope
+        val deadline = System.currentTimeMillis() + 2_000
+        while (fixture.delegate.sentTypes.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        Thread.sleep(100) // allow any wrongly-included public packet to arrive too
+        assertEquals(listOf(MessageType.GROUP_MESSAGE), fixture.delegate.sentTypes.toList())
         fixture.scope.cancel()
     }
 
@@ -89,7 +93,7 @@ class GossipSyncGroupTest {
 }
 
 private class RecordingSyncDelegate : GossipSyncManager.Delegate {
-    val sentTypes = mutableListOf<MessageType>()
+    val sentTypes: MutableList<MessageType> = java.util.Collections.synchronizedList(mutableListOf())
     val requestLatch = CountDownLatch(1)
     @Volatile
     var lastRequestPayload: ByteArray? = null

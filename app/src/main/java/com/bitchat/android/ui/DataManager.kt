@@ -5,13 +5,14 @@ import android.content.SharedPreferences
 import android.util.Log
 import com.bitchat.android.geohash.DEFAULT_LIVE_LOCATION_ENABLED
 import com.google.gson.Gson
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
 /**
  * Handles data persistence operations for the chat system
  */
 class DataManager(private val context: Context) {
-    
+
     companion object {
         private const val TAG = "DataManager"
         private const val PREFS_NAME = "bitchat_prefs"
@@ -25,6 +26,13 @@ class DataManager(private val context: Context) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getStringSet(BLOCKED_USERS_KEY, emptySet())
                 ?.contains(fingerprint) == true
+        private val blockListVersion = AtomicLong(0L)
+
+        fun blockListGeneration(): Long = blockListVersion.get()
+
+        internal fun notifyBlockListChanged() {
+            blockListVersion.incrementAndGet()
+        }
     }
 
     private val prefs: SharedPreferences =
@@ -219,6 +227,7 @@ class DataManager(private val context: Context) {
     
     fun saveBlockedUsers() {
         prefs.edit().putStringSet(BLOCKED_USERS_KEY, _blockedUsers).apply()
+        notifyBlockListChanged()
     }
     
     fun addBlockedUser(fingerprint: String) {
@@ -250,13 +259,16 @@ class DataManager(private val context: Context) {
     
     fun saveGeohashBlockedUsers() {
         prefs.edit().putStringSet("geohash_blocked_users", _geohashBlockedUsers).apply()
+        notifyBlockListChanged()
     }
     
+    @Synchronized
     fun addGeohashBlockedUser(pubkeyHex: String) {
         _geohashBlockedUsers.add(pubkeyHex)
         saveGeohashBlockedUsers()
     }
     
+    @Synchronized
     fun removeGeohashBlockedUser(pubkeyHex: String) {
         _geohashBlockedUsers.remove(pubkeyHex)
         saveGeohashBlockedUsers()
@@ -276,5 +288,6 @@ class DataManager(private val context: Context) {
         _geohashBlockedUsers.clear()
         _channelMembers.clear()
         prefs.edit().clear().apply()
+        notifyBlockListChanged()
     }
 }

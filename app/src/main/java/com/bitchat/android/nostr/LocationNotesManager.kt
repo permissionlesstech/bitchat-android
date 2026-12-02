@@ -100,15 +100,8 @@ class LocationNotesManager private constructor() {
     // Coroutine scope for background operations
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var liveLocationToken: Long? = null
-
-    init {
-        scope.launch {
-            while (isActive) {
-                delay(60_000)
-                pruneExpiredNotes()
-            }
-        }
-    }
+    // Drops expired notes once a minute, only while a notes subscription is active
+    private var pruneJob: Job? = null
     private var subscribeRetryJob: Job? = null
     private var initialLoadJob: Job? = null
 
@@ -345,6 +338,14 @@ class LocationNotesManager private constructor() {
         subscribeRetryJob = null
         initialLoadJob?.cancel()
         initialLoadJob = null
+        if (pruneJob?.isActive != true) {
+            pruneJob = scope.launch {
+                while (isActive) {
+                    delay(60_000)
+                    pruneExpiredNotes()
+                }
+            }
+        }
 
         if (!LiveLocationPrivacyGate.accepts(token)) {
             stop()
@@ -613,6 +614,8 @@ class LocationNotesManager private constructor() {
     fun cancel() {
         subscribeRetryJob?.cancel()
         subscribeRetryJob = null
+        pruneJob?.cancel()
+        pruneJob = null
         initialLoadJob?.cancel()
         initialLoadJob = null
 

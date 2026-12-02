@@ -30,7 +30,7 @@ fun PanicWipeDialog(state: PanicWipeState, onConfirm: () -> Unit, onDismiss: () 
             if (state != PanicWipeState.ERASING) TextButton(onClick = {
                 if (state == PanicWipeState.CONFIRM || state == PanicWipeState.FAILED) onConfirm() else onDismiss()
             }) { Text(stringResource(when (state) {
-                PanicWipeState.CONFIRM -> R.string.panic_erase
+                PanicWipeState.CONFIRM -> R.string.panic_confirm_action
                 PanicWipeState.FAILED -> R.string.panic_retry
                 else -> android.R.string.ok
             })) }

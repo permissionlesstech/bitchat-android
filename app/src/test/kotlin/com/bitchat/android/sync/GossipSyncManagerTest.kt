@@ -6,6 +6,7 @@ import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +19,9 @@ import java.nio.file.Files
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
 class GossipSyncManagerTest {
+    // Sync responses are paced on this scope; tests drain it before asserting.
+    private val scope = TestScope()
+
     private val config = object : GossipSyncManager.ConfigProvider {
         override fun seenCapacity() = 100
         override fun gcsMaxBytes() = 400
@@ -27,7 +31,7 @@ class GossipSyncManagerTest {
     @Test
     fun `whole messages retain six hours while fragments retain fifteen minutes`() {
         val sent = mutableListOf<BitchatPacket>()
-        val manager = GossipSyncManager("1111222233334444", TestScope(), config)
+        val manager = GossipSyncManager("1111222233334444", scope, config)
         manager.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
             override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) { sent += packet }
@@ -49,14 +53,15 @@ class GossipSyncManagerTest {
                 types = SyncTypeFlags.PUBLIC_MESSAGES.union(SyncTypeFlags.FRAGMENTS_AND_FILES)
             )
         )
+        scope.advanceUntilIdle()
 
-        assertEquals(listOf(1, 3, 5), sent.map { it.payload.single().toInt() })
+        assertEquals(listOf(1, 3, 5), sent.map { it.payload.single().toInt() }.sorted())
     }
 
     @Test
     fun `public history tolerates bounded future clock skew`() {
         val sent = mutableListOf<BitchatPacket>()
-        val manager = GossipSyncManager("1111222233334444", TestScope(), config)
+        val manager = GossipSyncManager("1111222233334444", scope, config)
         manager.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
             override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) { sent += packet }
@@ -78,14 +83,15 @@ class GossipSyncManagerTest {
                 types = SyncTypeFlags.PUBLIC_MESSAGES.union(SyncTypeFlags.FRAGMENTS_AND_FILES)
             )
         )
+        scope.advanceUntilIdle()
 
-        assertEquals(listOf(1, 2, 3), sent.map { it.payload.single().toInt() })
+        assertEquals(listOf(1, 2, 3), sent.map { it.payload.single().toInt() }.sorted())
     }
 
     @Test
     fun `type scoped fragment request does not replay other packet classes`() {
         val sent = mutableListOf<BitchatPacket>()
-        val manager = GossipSyncManager("1111222233334444", TestScope(), config)
+        val manager = GossipSyncManager("1111222233334444", scope, config)
         manager.delegate = recordingDelegate(sent)
         val now = System.currentTimeMillis()
         manager.onPublicPacketSeen(packet(MessageType.MESSAGE, now, 1))
@@ -101,6 +107,7 @@ class GossipSyncManagerTest {
                 types = SyncTypeFlags.FRAGMENT
             )
         )
+        scope.advanceUntilIdle()
 
         assertEquals(listOf(2), sent.map { it.payload.single().toInt() })
     }
@@ -112,8 +119,8 @@ class GossipSyncManagerTest {
             override fun gcsMaxBytes() = 1
             override fun gcsTargetFpr() = 0.01
         }
-        val requester = GossipSyncManager("1111222233334444", TestScope(), tinyFilterConfig)
-        val responder = GossipSyncManager("5555666677778888", TestScope(), tinyFilterConfig)
+        val requester = GossipSyncManager("1111222233334444", scope, tinyFilterConfig)
+        val responder = GossipSyncManager("5555666677778888", scope, tinyFilterConfig)
         val now = System.currentTimeMillis()
         val history = listOf(
             packet(MessageType.MESSAGE, now - 100, 1),
@@ -131,6 +138,7 @@ class GossipSyncManagerTest {
         responder.delegate = recordingDelegate(sent)
 
         responder.handleRequestSync("peer", request)
+        scope.advanceUntilIdle()
 
         assertEquals(SyncTypeFlags.PUBLIC_MESSAGES, request.types)
         assertEquals(history.first().timestamp, request.sinceTimestamp)
@@ -140,13 +148,14 @@ class GossipSyncManagerTest {
     @Test
     fun `legacy request without type metadata remains public message only`() {
         val sent = mutableListOf<BitchatPacket>()
-        val manager = GossipSyncManager("1111222233334444", TestScope(), config)
+        val manager = GossipSyncManager("1111222233334444", scope, config)
         manager.delegate = recordingDelegate(sent)
         val now = System.currentTimeMillis()
         manager.onPublicPacketSeen(packet(MessageType.MESSAGE, now, 1))
         manager.onPublicPacketSeen(packet(MessageType.FRAGMENT, now, 2))
 
         manager.handleRequestSync("peer", RequestSyncPacket(p = 1, m = 1, data = byteArrayOf()))
+        scope.advanceUntilIdle()
 
         assertEquals(listOf(1), sent.map { it.payload.single().toInt() })
     }
@@ -160,11 +169,11 @@ class GossipSyncManagerTest {
         }
         try {
             val now = System.currentTimeMillis()
-            GossipSyncManager("1111222233334444", TestScope(), config, context)
+            GossipSyncManager("1111222233334444", scope, config, context)
                 .onPublicPacketSeen(packet(MessageType.MESSAGE, now, 42))
 
             val sent = mutableListOf<BitchatPacket>()
-            val restored = GossipSyncManager("1111222233334444", TestScope(), config, context)
+            val restored = GossipSyncManager("1111222233334444", scope, config, context)
             restored.delegate = recordingDelegate(sent)
             restored.handleRequestSync(
                 "peer",
@@ -175,6 +184,7 @@ class GossipSyncManagerTest {
                     types = SyncTypeFlags.PUBLIC_MESSAGES
                 )
             )
+            scope.advanceUntilIdle()
 
             assertEquals(listOf(42), sent.map { it.payload.single().toInt() })
         } finally {
@@ -185,7 +195,7 @@ class GossipSyncManagerTest {
     @Test
     fun `announcement-only request returns the latest announcement independently of message history`() {
         val sent = mutableListOf<BitchatPacket>()
-        val manager = GossipSyncManager("1111222233334444", TestScope(), config)
+        val manager = GossipSyncManager("1111222233334444", scope, config)
         manager.delegate = recordingDelegate(sent)
         val now = System.currentTimeMillis()
         manager.onPublicPacketSeen(packet(MessageType.ANNOUNCE, now - 1_000, 6))
@@ -200,6 +210,7 @@ class GossipSyncManagerTest {
                 types = SyncTypeFlags.ANNOUNCE
             )
         )
+        scope.advanceUntilIdle()
 
         assertEquals(listOf(6), sent.map { it.payload.single().toInt() })
     }

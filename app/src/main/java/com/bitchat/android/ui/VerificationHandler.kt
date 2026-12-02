@@ -51,6 +51,8 @@ class VerificationHandler(
     val vouchedFingerprints: StateFlow<Set<String>> = _vouchedFingerprints.asStateFlow()
 
     private val pendingQRVerifications = ConcurrentHashMap<String, PendingVerification>()
+    private val _hasUnsentPendingVerifications = MutableStateFlow(false)
+    val hasUnsentPendingVerifications: StateFlow<Boolean> = _hasUnsentPendingVerifications.asStateFlow()
     private val lastVerifyNonceByPeer = ConcurrentHashMap<String, ByteArray>()
     private val lastInboundVerifyChallengeAt = ConcurrentHashMap<String, Long>()
     private val lastMutualToastAt = ConcurrentHashMap<String, Long>()
@@ -64,6 +66,10 @@ class VerificationHandler(
         }
     }
 
+    private fun refreshUnsentPendingState() {
+        _hasUnsentPendingVerifications.value = pendingQRVerifications.values.any { !it.sent }
+    }
+
     fun loadVerifiedFingerprints() {
         refreshIdentityState()
     }
@@ -73,6 +79,8 @@ class VerificationHandler(
         _vouchedFingerprints.value = identityManager.getVouchedFingerprints(nowMs)
         vouchExpiryRefreshJob?.cancel()
         val nextExpiryMs = identityManager.nextVouchExpiryMs(nowMs) ?: return
+        // An expiry that is not in the future would reschedule this refresh in a tight loop
+        if (nextExpiryMs <= nowMs) return
         val refreshDelayMs = (nextExpiryMs - nowMs).coerceAtLeast(MINIMUM_EXPIRY_REFRESH_DELAY_MS)
         vouchExpiryRefreshJob = scope.launch {
             delay(refreshDelayMs)
@@ -130,6 +138,7 @@ class VerificationHandler(
         } else {
             meshService.initiateNoiseHandshake(peerID)
         }
+        refreshUnsentPendingState()
         fingerprintFromNoiseHex(qr.noiseKeyHex)?.let { fp ->
             identityManager.cacheFingerprintNickname(fp, qr.nickname)
             identityManager.cacheNoiseFingerprint(qr.noiseKeyHex, fp)
@@ -143,6 +152,7 @@ class VerificationHandler(
         if (pending.sent) return
         meshService.sendVerifyChallenge(peerID, pending.noiseKeyHex, pending.nonceA)
         pendingQRVerifications[peerID] = pending.copy(sent = true)
+        refreshUnsentPendingState()
     }
 
     fun didReceiveVerifyChallenge(peerID: String, payload: ByteArray) {
@@ -190,6 +200,7 @@ class VerificationHandler(
             if (!ok) return@launch
 
             pendingQRVerifications.remove(peerID)
+            refreshUnsentPendingState()
             val fp = meshService.getPeerFingerprint(peerID) ?: return@launch
             identityManager.setVerifiedFingerprint(fp, true)
             val current = _verifiedFingerprints.value.toMutableSet()

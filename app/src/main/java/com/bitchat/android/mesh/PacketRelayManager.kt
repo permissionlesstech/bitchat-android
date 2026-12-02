@@ -116,7 +116,7 @@ class PacketRelayManager(private val myPeerID: String) {
         }
 
         // Apply relay logic based on packet type and debug switch
-        val shouldRelay = isRelayEnabled() && shouldRelayPacket(relayPacket, peerID)
+        val shouldRelay = isRelayEnabled() && shouldRelayPacket(relayPacket, networkSize)
         if (shouldRelay) {
             if (isDiagnostic) {
                 delay(
@@ -174,7 +174,8 @@ class PacketRelayManager(private val myPeerID: String) {
     /**
      * Determine if we should relay this packet based on type and network conditions
      */
-    private fun shouldRelayPacket(packet: BitchatPacket, fromPeerID: String): Boolean {
+    private fun shouldRelayPacket(packet: BitchatPacket, networkSize: Int): Boolean {
+        // Diagnostics must traverse every hop so /ping and /trace can measure the route
         if (MessageType.fromValue(packet.type) in setOf(MessageType.PING, MessageType.PONG)) {
             return true
         }
@@ -183,9 +184,6 @@ class PacketRelayManager(private val myPeerID: String) {
             Log.d(TAG, "High TTL (${packet.ttl}), relaying")
             return true
         }
-        
-        // Get network size for adaptive relay probability
-        val networkSize = delegate?.getNetworkSize() ?: 1
         
         // Small networks always relay to ensure connectivity
         if (networkSize <= 3) {
