@@ -69,7 +69,7 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket`.
 ## Behavior
 
 Sender behavior:
-- Periodic: every 30 seconds, send REQUEST_SYNC with a freshly computed GCS snapshot, broadcast to immediate neighbors, and mark as local‑only (TTL=0 recommended; do not relay).
+- Periodic: every 30 seconds by default in the foreground, send REQUEST_SYNC with a freshly computed GCS snapshot, broadcast to immediate neighbors, and mark as local‑only (TTL=0 recommended; do not relay). As local cadence policy (see "Consensus vs. Configurable"), clients may skip periodic sends when no peers are connected and scale the periodic interval on battery/background profiles (e.g., 60 s in foreground low-battery modes; 120–300 s while backgrounded), immediately restoring foreground cadence on return to the foreground.
 - Initial per-peer: upon receiving the first ANNOUNCE from a new directly connected peer, send a REQUEST_SYNC only to that peer after ~5 seconds (unicast; TTL=0 recommended; do not relay).
 
 Receiver behavior:
@@ -112,19 +112,26 @@ Not included:
 
 Android's announcement retention differs from the consensus targets above.
 `GossipSyncManager` rejects announcements older than 180 seconds when archiving
-and uses the same threshold in its periodic cleanup. The cleanup loop waits
-60 seconds between sweeps. Filter construction and response generation use the
-stored candidates without rechecking their age; an announcement that expires
-between sweeps can remain a candidate until cleanup or explicit removal.
+and uses the same threshold in its periodic cleanup. While announcements are
+stored, the cleanup loop waits 60 seconds between sweeps; it sleeps while the
+announcement store is empty. Sync snapshot construction excludes announcements
+older than 180 seconds, and cached snapshots expire when their earliest
+announcement exceeds that age. Expired announcements can remain stored until
+cleanup or explicit removal, but are excluded when the next snapshot is built.
 
 For signed MESSAGE, FILE_TRANSFER, VOICE_FRAME and LEAVE packets, Android uses the
-live signing key when available, otherwise the key persisted by a completed
-authenticated peer-state exchange over Noise. A signature must verify with the
-selected key. Packet-type checks still apply, including LEAVE's age bound and
-the live-peer and age checks for public voice frames. This fallback is not
-restricted to REQUEST_SYNC responses. Accepted packets follow normal handling,
-including relay when TTL and existing relay rules allow. The fallback adds no
-age limit for MESSAGE or FILE_TRANSFER packets.
+live peer registry entry's signing key whenever the sender is present in the live
+registry (including provisional entries that have not yet learned a signing key).
+When the sender is absent from the live peer registry, broadcast MESSAGE,
+broadcast FILE_TRANSFER, and LEAVE packets fall back to the signing key persisted
+by a completed authenticated peer-state exchange over Noise; directed MESSAGE,
+directed FILE_TRANSFER, and VOICE_FRAME packets remain restricted to live peers.
+A signature must verify with the selected key. Packet-type checks still apply,
+including LEAVE's age bound and the live-peer and age checks for public voice
+frames. This fallback is not restricted to REQUEST_SYNC responses. Accepted
+packets follow normal handling, including relay when TTL and existing relay rules
+allow. The fallback adds no age limit for broadcast MESSAGE or FILE_TRANSFER
+packets.
 
 The broadcast message handler can display an absent sender under its cached
 nickname, or peer ID, when authenticated signing state is persisted. A present

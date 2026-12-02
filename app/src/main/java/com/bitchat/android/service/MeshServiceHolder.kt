@@ -46,8 +46,12 @@ object MeshServiceHolder {
         livenessProbes[owner] = probe
     }
 
-    fun unregisterLivenessProbe(owner: String) {
-        livenessProbes.remove(owner)
+    fun unregisterLivenessProbe(owner: String, probe: ((String) -> Boolean)? = null) {
+        if (probe == null) {
+            livenessProbes.remove(owner)
+        } else {
+            livenessProbes.remove(owner, probe)
+        }
     }
 
     /** True when a registered transport lookup reports this peer present. */

@@ -40,9 +40,9 @@ class MeshServiceHolderLivenessTest {
 
     @Before
     fun setUp() {
+        MeshServiceHolder.clear()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         manager = GossipSyncManager(myPeerID = "1122334455667788", scope = scope, configProvider = config)
-        MeshServiceHolder.unregisterLivenessProbe("WIFI")
         MeshServiceHolder.registerLivenessProbe("BLE") { it == blePeer }
         MeshServiceHolder.setGossipManager(manager) { it }
     }
@@ -155,6 +155,30 @@ class MeshServiceHolderLivenessTest {
 
         assertFalse(replacement.delegate!!.hasLivePeer(blePeer))
         assertFalse(replacement.delegate!!.hasLivePeer(wifiPeer))
+    }
+
+    @Test
+    fun `unregistering a retiring probe does not clobber a newer probe for the same owner`() {
+        val retiringProbe: (String) -> Boolean = { it == stranger }
+        val activeProbe: (String) -> Boolean = { it == wifiPeer }
+
+        MeshServiceHolder.registerLivenessProbe("WIFI", retiringProbe)
+        MeshServiceHolder.registerLivenessProbe("WIFI", activeProbe)
+        MeshServiceHolder.unregisterLivenessProbe("WIFI", retiringProbe)
+
+        assertTrue(manager.delegate!!.hasLivePeer(wifiPeer))
+        assertFalse(manager.delegate!!.hasLivePeer(stranger))
+
+        MeshServiceHolder.unregisterLivenessProbe("WIFI", activeProbe)
+        assertFalse(manager.delegate!!.hasLivePeer(wifiPeer))
+    }
+
+    @Test
+    fun `a throwing probe is isolated from healthy probes`() {
+        MeshServiceHolder.registerLivenessProbe("BROKEN") { throw IllegalStateException("synthetic failure") }
+
+        assertTrue(manager.delegate!!.hasLivePeer(blePeer))
+        assertFalse(manager.delegate!!.hasLivePeer(stranger))
     }
 
 }

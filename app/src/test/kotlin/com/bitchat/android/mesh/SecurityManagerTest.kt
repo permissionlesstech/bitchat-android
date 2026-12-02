@@ -336,6 +336,66 @@ class SecurityManagerTest {
     }
 
     @Test
+    fun `validatePacket rejects a live provisional peer without a signing key and does not poison dedup`() {
+        whenever(mockDelegate.getPeerInfo(otherPeerID)).thenReturn(
+            PeerInfo(
+                id = otherPeerID, nickname = otherPeerID, isConnected = true, isDirectConnection = true,
+                noisePublicKey = null, signingPublicKey = null, isVerifiedNickname = false,
+                lastSeen = System.currentTimeMillis()
+            )
+        )
+        whenever(mockDelegate.getPersistedSigningKey(otherPeerID)).thenReturn(otherSigningKey)
+
+        val packet = BitchatPacket(
+            type = MessageType.MESSAGE.value,
+            ttl = 0u,
+            senderID = otherPeerID,
+            payload = dummyPayload
+        )
+        packet.signature = validSignature
+
+        assertFalse("a live provisional peer must not fall back to the persisted key", securityManager.validatePacket(packet, otherPeerID))
+
+        setupKnownPeer(otherPeerID, otherSigningKey)
+        assertTrue("the rejected provisional packet must not poison dedup once the live key arrives", securityManager.validatePacket(packet, otherPeerID))
+    }
+
+    @Test
+    fun `validatePacket rejects directed MESSAGE, directed FILE_TRANSFER, and VOICE_FRAME from an absent peer`() {
+        whenever(mockDelegate.getPeerInfo(unknownPeerID)).thenReturn(null)
+        whenever(mockDelegate.getPersistedSigningKey(unknownPeerID)).thenReturn(otherSigningKey)
+        val directRecipient = ByteArray(8) { 0x42 }
+
+        val directedMessage = BitchatPacket(
+            type = MessageType.MESSAGE.value,
+            ttl = 0u,
+            senderID = unknownPeerID,
+            payload = dummyPayload
+        ).copy(recipientID = directRecipient).apply { signature = validSignature }
+        val directedFile = BitchatPacket(
+            type = MessageType.FILE_TRANSFER.value,
+            ttl = 0u,
+            senderID = unknownPeerID,
+            payload = dummyPayload
+        ).copy(recipientID = directRecipient).apply { signature = validSignature }
+        val voiceFrame = BitchatPacket(
+            type = MessageType.VOICE_FRAME.value,
+            ttl = 0u,
+            senderID = unknownPeerID,
+            payload = dummyPayload
+        ).apply { signature = validSignature }
+
+        assertFalse(securityManager.validatePacket(directedMessage, unknownPeerID))
+        assertFalse(securityManager.validatePacket(directedFile, unknownPeerID))
+        assertFalse(securityManager.validatePacket(voiceFrame, unknownPeerID))
+
+        setupKnownPeer(unknownPeerID, otherSigningKey)
+        assertTrue(securityManager.validatePacket(directedMessage, unknownPeerID))
+        assertTrue(securityManager.validatePacket(directedFile, unknownPeerID))
+        assertTrue(securityManager.validatePacket(voiceFrame, unknownPeerID))
+    }
+
+    @Test
     fun `validatePacket - accepts packet with valid signature from known peer`() {
         setupKnownPeer(otherPeerID, otherSigningKey)
         

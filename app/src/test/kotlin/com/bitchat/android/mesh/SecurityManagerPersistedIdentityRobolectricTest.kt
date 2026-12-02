@@ -7,6 +7,7 @@ import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,13 +84,15 @@ class SecurityManagerPersistedIdentityRobolectricTest {
     private fun signedPacket(
         key: Ed25519PrivateKeyParameters = signingKey,
         type: MessageType = MessageType.MESSAGE,
-        timestamp: ULong = System.currentTimeMillis().toULong()
+        timestamp: ULong = System.currentTimeMillis().toULong(),
+        recipientID: ByteArray? = null
     ): BitchatPacket {
         val packet = BitchatPacket(
             type = type.value,
             timestamp = timestamp,
             ttl = 0u,
             senderID = peerID.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+            recipientID = recipientID,
             payload = "synthetic replay".toByteArray()
         )
         val bytes = requireNotNull(packet.toBinaryDataForSigning())
@@ -171,6 +174,42 @@ class SecurityManagerPersistedIdentityRobolectricTest {
             type = MessageType.LEAVE, timestamp = (now + 360_000L).toULong()
         ), peerID))
         assertTrue("fresh LEAVE verifies through the real persisted store", manager.validatePacket(fresh, peerID))
+    }
+
+    @Test
+    fun `a live provisional peer without a signing key is rejected without poisoning dedup`() {
+        persistKey()
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID, nickname = peerID, isConnected = true,
+                isDirectConnection = true, noisePublicKey = null,
+                signingPublicKey = null, isVerifiedNickname = false, lastSeen = 0L
+            )
+        )
+        val packet = signedPacket()
+
+        assertFalse(manager.validatePacket(packet, peerID))
+
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID, nickname = "verified", isConnected = true,
+                isDirectConnection = true, noisePublicKey = noiseKey,
+                signingPublicKey = signingKey.generatePublicKey().encoded,
+                isVerifiedNickname = true, lastSeen = 0L
+            )
+        )
+        assertTrue(manager.validatePacket(packet, peerID))
+    }
+
+    @Test
+    fun `persisted fallback accepts broadcast FILE_TRANSFER but rejects directed packets and VOICE_FRAME`() {
+        persistKey()
+        val directRecipient = ByteArray(8) { 0x42 }
+
+        assertTrue(manager.validatePacket(signedPacket(type = MessageType.FILE_TRANSFER, recipientID = SpecialRecipients.BROADCAST), peerID))
+        assertFalse(manager.validatePacket(signedPacket(type = MessageType.MESSAGE, recipientID = directRecipient), peerID))
+        assertFalse(manager.validatePacket(signedPacket(type = MessageType.FILE_TRANSFER, recipientID = directRecipient), peerID))
+        assertFalse(manager.validatePacket(signedPacket(type = MessageType.VOICE_FRAME), peerID))
     }
 
 }

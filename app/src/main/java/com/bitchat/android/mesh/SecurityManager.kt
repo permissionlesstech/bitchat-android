@@ -5,11 +5,13 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.sync.PacketIdUtil
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.util.*
 import kotlin.collections.mutableSetOf
 
@@ -27,6 +29,13 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         private const val MAX_PROCESSED_MESSAGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_MESSAGES
         private const val MAX_PROCESSED_KEY_EXCHANGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_KEY_EXCHANGES
         private const val KEY_EXCHANGE_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.Security.KEY_EXCHANGE_DEDUP_TIMEOUT_MS
+        private val SIGNED_MESSAGE_TYPES = setOf(
+            MessageType.ANNOUNCE,
+            MessageType.MESSAGE,
+            MessageType.FILE_TRANSFER,
+            MessageType.VOICE_FRAME,
+            MessageType.LEAVE
+        )
     }
     
     // Security tracking
@@ -40,6 +49,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
     
     init {
         startPeriodicCleanup()
@@ -101,6 +111,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             processedMessages.add(messageID)
             messageTimestamps[messageID] = currentTime
         }
+        cleanupWakeup.trySend(Unit)
 
         return true
     }
@@ -142,6 +153,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 processedKeyExchanges.add(exchangeKey)
                 keyExchangeTimestamps[exchangeKey] = System.currentTimeMillis()
             }
+            cleanupWakeup.trySend(Unit)
             
             if (result.response != null) {
                 // Send handshake response through delegate
@@ -182,8 +194,10 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     /**
      * Apply the signature policy for the packet type. ANNOUNCE is checked
      * against its carried key and existing identity state. MESSAGE,
-     * FILE_TRANSFER, VOICE_FRAME and LEAVE use the live signing key when
-     * available, otherwise the persisted authenticated key.
+     * FILE_TRANSFER, VOICE_FRAME and LEAVE use the live registry entry's
+     * signing key whenever the sender is present; when the sender is absent
+     * from the live registry, broadcast MESSAGE, broadcast FILE_TRANSFER, and
+     * LEAVE fall back to the persisted authenticated signing key.
      */
     fun verifySignature(packet: BitchatPacket, peerID: String): Boolean {
         return verifyPacketSignature(packet, peerID)
@@ -249,30 +263,34 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
-     * Verify signatures for the packet types listed below.
+     * Verify signatures for the packet types in [SIGNED_MESSAGE_TYPES].
      * Other packet types pass this check without signature verification.
      */
     private fun verifyPacketSignature(packet: BitchatPacket, peerID: String): Boolean {
         try {
+            val msgType = MessageType.fromValue(packet.type)
             // These packet types require signature verification. LEAVE is included so an attacker
             // cannot evict a claimed peer or amplify a forged departure through relay.
-            if (MessageType.fromValue(packet.type) !in setOf(
-                    MessageType.ANNOUNCE,
-                    MessageType.MESSAGE,
-                    MessageType.FILE_TRANSFER,
-                    MessageType.VOICE_FRAME,
-                    MessageType.LEAVE
-                )) {
+            if (msgType !in SIGNED_MESSAGE_TYPES) {
                 return true
             }
 
-            if (MessageType.fromValue(packet.type) == MessageType.ANNOUNCE) {
+            if (msgType == MessageType.ANNOUNCE) {
                 val announcement = AnnouncementIdentityValidator.verify(packet, peerID) { signature, data, key ->
                     encryptionService.verifyEd25519Signature(signature, data, key)
                 } ?: run {
                     Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
                     return false
                 }
+                // Cache verified announcement on this exact packet instance so MessageHandler
+                // avoids repeating TLV decoding + binary re-encoding + Ed25519 verification.
+                packet.cachedVerifiedAnnouncement = BitchatPacket.VerifiedAnnouncementCacheEntry(
+                    peerID = peerID,
+                    payloadRef = packet.payload,
+                    signatureRef = packet.signature,
+                    senderIDRef = packet.senderID,
+                    announcement = announcement
+                )
 
                 val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
                 if (persistedSigningKey != null &&
@@ -306,12 +324,22 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 return false
             }
             
-            // 2. Get Signing Public Key: the live registry first, then the identity persisted
-            //    for a peer this device authenticated before. A sync replay from a peer that has
-            //    since left carries that peer's signature, and the live registry has forgotten it.
+            // 2. Get Signing Public Key: use the live registry entry whenever the sender is
+            //    present; only fall back to the persisted authenticated identity when the sender
+            //    is absent from the live registry and the packet is a broadcast MESSAGE,
+            //    broadcast FILE_TRANSFER, or LEAVE.
             val peerInfo = delegate?.getPeerInfo(peerID)
-            val signingPublicKey = peerInfo?.signingPublicKey
-                ?: delegate?.getPersistedSigningKey(peerID)
+            val canUsePersistedKey = when (msgType) {
+                MessageType.LEAVE -> true
+                MessageType.MESSAGE, MessageType.FILE_TRANSFER ->
+                    packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST)
+                else -> false
+            }
+            val signingPublicKey = when {
+                peerInfo != null -> peerInfo.signingPublicKey
+                canUsePersistedKey -> delegate?.getPersistedSigningKey(peerID)
+                else -> null
+            }
             
             if (signingPublicKey == null) {
                 // Without a live or persisted key, this sender's signature cannot be verified.
@@ -377,11 +405,15 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
-     * Start periodic cleanup
+     * Demand-driven periodic cleanup: suspends with zero wakeups while tracking maps are empty.
      */
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
+                if (processedMessages.isEmpty() && processedKeyExchanges.isEmpty()) {
+                    cleanupWakeup.receive()
+                    continue
+                }
                 delay(CLEANUP_INTERVAL)
                 cleanupOldData()
             }
@@ -482,6 +514,6 @@ interface SecurityManagerDelegate {
     fun sendHandshakeResponse(peerID: String, response: ByteArray)
     fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
-    /** Signing key from a previously authenticated peer, used when no live signing key is available. */
+    /** Signing key from a previously authenticated peer, used when the sender is absent from the live registry. */
     fun getPersistedSigningKey(peerID: String): ByteArray? = null
 }

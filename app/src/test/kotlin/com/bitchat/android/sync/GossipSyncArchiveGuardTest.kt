@@ -121,6 +121,19 @@ class GossipSyncArchiveGuardTest {
     }
 
     @Test
+    fun `own broadcasts bypass the registry check regardless of peer ID letter case`() {
+        val uppercaseSelfManager = GossipSyncManager(
+            myPeerID = "AABBCCDDEEFF0011", scope = scope, configProvider = config
+        ).also { it.delegate = delegate }
+        val ownSender = "aabbccddeeff0011".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        uppercaseSelfManager.onPublicPacketSeen(broadcastMessage(ageMillis = 1_000L).copy(senderID = ownSender))
+
+        uppercaseSelfManager.handleRequestSync(requester, requestForNothingHeld())
+
+        assertEquals("own broadcasts must bypass the live-peer check regardless of case", 1, sent.size)
+    }
+
+    @Test
     fun `a returning sender is served with its announcement before paced messages`() = runTest {
         val pacedManager = GossipSyncManager(
             myPeerID = "1122334455667788", scope = this, configProvider = config

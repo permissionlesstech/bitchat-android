@@ -13,8 +13,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -306,9 +306,9 @@ class AuthenticatedPeerStateCoordinatorTest {
     @Test
     fun `a departed peer's signing key and nickname resolve by peer ID through the fingerprint prefix`() {
         val store = MemoryStore()
-        val fingerprint = sha256Hex(remoteStatic)
-        store.states[fingerprint] = remoteState
-        store.nicknames[fingerprint] = "relay-a"
+        val fp = fingerprint(remoteStatic)
+        store.states[fp] = remoteState
+        store.nicknames[fp] = "relay-a"
         val coordinator = coordinatorOver(store)
 
         assertArrayEquals(remoteState.signingPublicKey, coordinator.persistedSigningKeyFor(peerID))
@@ -320,7 +320,7 @@ class AuthenticatedPeerStateCoordinatorTest {
     @Test
     fun `a persisted key with no cached nickname names the peer by its ID`() {
         val store = MemoryStore()
-        store.states[sha256Hex(remoteStatic)] = remoteState
+        store.states[fingerprint(remoteStatic)] = remoteState
         val coordinator = coordinatorOver(store)
 
         assertEquals(peerID, coordinator.persistedNicknameFor(peerID))
@@ -329,7 +329,7 @@ class AuthenticatedPeerStateCoordinatorTest {
     @Test
     fun `a cached nickname without a persisted signing key names nobody`() {
         val store = MemoryStore()
-        store.nicknames[sha256Hex(remoteStatic)] = "relay-b"
+        store.nicknames[fingerprint(remoteStatic)] = "relay-b"
         val coordinator = coordinatorOver(store)
 
         assertNull(coordinator.persistedSigningKeyFor(peerID))
@@ -360,7 +360,4 @@ class AuthenticatedPeerStateCoordinatorTest {
             onResolution = {},
             proofTimeoutMs = 5_000
         )
-
-    private fun sha256Hex(bytes: ByteArray): String =
-        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
