@@ -61,7 +61,7 @@ class SecureIdentityStateManager {
          * Stops every manager built before this call from writing to its storage again, without
          * touching storage. A panic calls it before it wipes the sandbox, so a write still queued
          * on the ended identity's manager cannot put that identity's state back into the wiped
-         * storage. [clearIdentityData] fences the same way.
+         * storage.
          */
         fun fenceEarlierInstances() {
             synchronized(privateMediaPinsLock) { privateMediaPinsEpoch += 1 }
@@ -680,33 +680,6 @@ class SecureIdentityStateManager {
             } catch (e: Exception) {
                 appendLine("Key validation failed: ${e.message}")
             }
-        }
-    }
-    
-    // MARK: - Emergency Clear
-    
-    /**
-     * Clear all identity data (for panic mode)
-     */
-    @SuppressLint("UseKtx")
-    /** Returns true only when the wipe was committed to disk. */
-    fun clearIdentityData(): Boolean {
-        try {
-            val committed = synchronized(privateMediaPinsLock) {
-                privateMediaPinsEpoch += 1
-                privateMediaPinsEpochAtCreation = privateMediaPinsEpoch
-                invalidateAllCachedSetsLocked()
-                prefs.edit().clear().commit()
-            }
-            if (!committed) {
-                Log.e(TAG, "Identity preference wipe could not be committed")
-                return false
-            }
-            Log.w(TAG, "All identity data cleared")
-            return true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear identity data: ${e.message}")
-            return false
         }
     }
     

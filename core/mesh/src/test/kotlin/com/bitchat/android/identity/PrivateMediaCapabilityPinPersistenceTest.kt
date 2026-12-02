@@ -28,12 +28,11 @@ class PrivateMediaCapabilityPinPersistenceTest {
             Context.MODE_PRIVATE
         )
         manager = SecureIdentityStateManager(prefs, testOnly = true)
-        manager.clearIdentityData()
     }
 
     @After
     fun tearDown() {
-        manager.clearIdentityData()
+        prefs.edit().clear().commit()
     }
 
     @Test
@@ -61,7 +60,9 @@ class PrivateMediaCapabilityPinPersistenceTest {
         // HSTS-style private-media history is not erased by a no-bit proof.
         assertTrue(reloaded.isPrivateMediaCapable(fingerprint))
 
-        reloaded.clearIdentityData()
+        // What a panic does: fence every manager built so far, then wipe the storage.
+        SecureIdentityStateManager.fenceEarlierInstances()
+        assertTrue(prefs.edit().clear().commit())
         assertFalse(manager.storeAuthenticatedPeerState(
             fingerprint,
             AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, firstKey)

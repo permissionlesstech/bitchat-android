@@ -72,10 +72,6 @@ class ConversationDirectory @Inject constructor(
         override fun onFavoriteChanged(noiseKeyHex: String) {
             refreshConversationDirectoryState()
         }
-
-        override fun onAllCleared() {
-            refreshConversationDirectoryState()
-        }
     }
 
     private fun refreshConversationDirectoryState() {

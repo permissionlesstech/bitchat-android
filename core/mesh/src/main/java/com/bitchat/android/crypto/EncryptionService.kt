@@ -159,34 +159,6 @@ open class EncryptionService(
     }
     
     /**
-     * Clear persistent identity (for panic mode)
-     */
-    /** Returns true only when both the Noise identity and the signing key were wiped from disk. */
-    fun clearPersistentIdentity(): Boolean {
-        val noiseCleared = noiseService.clearPersistentIdentity()
-        establishedSessions.clear()
-        
-        // Clear Ed25519 signing key from preferences
-        try {
-            if (!prefs.edit().remove(ED25519_PRIVATE_KEY_PREF).commit()) {
-                Log.e(TAG, "❌ Ed25519 signing key wipe could not be committed")
-                return false
-            }
-            Log.d(TAG, "🗑️ Cleared Ed25519 signing keys from preferences")
-
-            // Generate new keys immediately
-            val keyPair = loadOrCreateEd25519KeyPair()
-            ed25519PrivateKey = keyPair.private as Ed25519PrivateKeyParameters
-            ed25519PublicKey = keyPair.public as Ed25519PublicKeyParameters
-            Log.d(TAG, "✅ Rotated Ed25519 signing keys in memory")
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Failed to clear Ed25519 keys: ${e.message}")
-            return false
-        }
-        return noiseCleared
-    }
-    
-    /**
      * Encrypt data for a specific peer using Noise transport encryption
      */
     @Throws(Exception::class)

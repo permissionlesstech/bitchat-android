@@ -56,13 +56,14 @@ class IdentityCacheBatchRobolectricTest {
         val counts = PreferenceCounts()
         val prefs = counts.preferences()
         val pollManager = SecureIdentityStateManager(prefs, testOnly = true)
-        val wipeManager = SecureIdentityStateManager(prefs, testOnly = true)
         val peer = SecureIdentityStateManager.CachedPeerIdentity(
             "fixture", "1".padStart(64, '0'), "2".padStart(64, '0'), "fixture-name"
         )
         val generationBeforeDispatch = pollManager.cacheGeneration()
         pollManager.cachePeerIdentities(listOf(peer), generationBeforeDispatch)
-        wipeManager.clearIdentityData()
+        // What a panic does: fence every manager built so far, then wipe the storage.
+        SecureIdentityStateManager.fenceEarlierInstances()
+        prefs.edit().clear().commit()
         counts.reset()
         // Deterministically model the I/O poll resuming after the main-thread panic.
         pollManager.cachePeerIdentities(listOf(peer), generationBeforeDispatch)

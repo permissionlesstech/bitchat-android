@@ -8,7 +8,6 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
 import dagger.Lazy
 
 /**
@@ -159,29 +158,6 @@ class NoiseEncryptionService(
         expectedSession: AuthenticatedNoiseSession,
         action: () -> Boolean
     ): Boolean = sessionManager.withAuthenticatedSession(peerID, expectedSession, action)
-    
-    /**
-     * Clear persistent identity (for panic mode)
-     */
-    fun clearPersistentIdentity(): Boolean {
-        Log.w(TAG, "Panic: clearing persistent identity and rotating in-memory keys")
-        
-        // 1. Clear storage
-        val storageCleared = identityStateManager.clearIdentityData()
-        
-        // 2. Clear all sessions immediately
-        if (::sessionManager.isInitialized) {
-            sessionManager.shutdown()
-        }
-        
-        // 3. Regenerate keys immediately (in-memory rotation)
-        loadOrGenerateKeys()
-        
-        // 4. Re-initialize SessionManager with new keys
-        initializeSessionManager()
-
-        return storageCleared
-    }
     
     // MARK: - Handshake Management
     

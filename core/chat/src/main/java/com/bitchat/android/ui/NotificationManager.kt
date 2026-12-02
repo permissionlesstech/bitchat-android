@@ -903,23 +903,6 @@ class NotificationManager(
         Log.d(TAG, "Cleared mesh mention notifications")
     }
 
-    /**
-     * Clear all pending notifications
-     */
-    fun clearAllNotifications(removeConversationShortcuts: Boolean = false) {
-        pendingNotifications.clear()
-        notificationManager.cancelAll()
-        pendingGeohashNotifications.clear()
-        if (removeConversationShortcuts) {
-            val shortcutIDs = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
-            ShortcutManagerCompat.removeAllDynamicShortcuts(context)
-            if (shortcutIDs.isNotEmpty()) {
-                ShortcutManagerCompat.removeLongLivedShortcuts(context, shortcutIDs)
-            }
-        }
-        Log.d(TAG, "Cleared all notifications")
-    }
-
     private fun notifySafely(notificationID: Int, notification: android.app.Notification) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

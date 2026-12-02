@@ -72,7 +72,6 @@ internal fun FavoriteRelationship?.withPeerFavoritedUs(
 
 interface FavoritesChangeListener {
     fun onFavoriteChanged(noiseKeyHex: String)
-    fun onAllCleared()
 }
 
 /**
@@ -296,16 +295,6 @@ class FavoritesPersistenceService @Inject constructor(
         return favorites.values.toList()
     }
 
-    fun clearAllFavorites() {
-        checkInitialized()
-        favorites.clear()
-        saveFavorites()
-        peerIdIndex.clear()
-        savePeerIdIndex()
-        Log.i(TAG, "Cleared all favorites")
-        notifyAllCleared()
-    }
-
     /** Find Noise key by Nostr pubkey */
     fun findNoiseKey(forNostrPubkey: String): ByteArray? {
         checkInitialized()
@@ -398,10 +387,6 @@ class FavoritesPersistenceService @Inject constructor(
         runCatching { appStateStore.canonicalizePrivateChats() }
         val snapshot = synchronized(listeners) { listeners.toList() }
         snapshot.forEach { runCatching { it.onFavoriteChanged(noiseKeyHex) } }
-    }
-    private fun notifyAllCleared() {
-        val snapshot = synchronized(listeners) { listeners.toList() }
-        snapshot.forEach { runCatching { it.onAllCleared() } }
     }
 }
 

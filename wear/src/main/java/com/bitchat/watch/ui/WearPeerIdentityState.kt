@@ -128,10 +128,6 @@ class WearPeerIdentityState @Inject constructor(
         publishChange()
     }
 
-    override fun onAllCleared() {
-        publishChange()
-    }
-
     private fun relationship(
         peerID: String,
         mesh: MeshPeers?
