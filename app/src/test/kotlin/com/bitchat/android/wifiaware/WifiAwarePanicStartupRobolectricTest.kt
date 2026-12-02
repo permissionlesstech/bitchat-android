@@ -79,6 +79,7 @@ class WifiAwarePanicStartupRobolectricTest {
         val scheduler = TestScope()
         var registeredService: WifiAwareMeshService? = null
         val manager = LiveVoiceManager.getInstance(app)
+        var voicePanicGeneration = 0L
         var oldHandler: MessageHandler? = null
         var freshHandler: MessageHandler? = null
         try {
@@ -115,9 +116,9 @@ class WifiAwarePanicStartupRobolectricTest {
                     doAnswer {
                         registeredService = svc
                         if (!publishedStop) {
-                            manager.suspendForPanic()
+                            voicePanicGeneration = manager.suspendForPanic()
                             WifiAwareController.stop()
-                            manager.resumeAfterPanic()
+                            manager.resumeAfterPanic(voicePanicGeneration)
                             if (freshBeforeOldCompletes) {
                                 WifiAwareController.startIfPossible()
                                 if (supersedingStop) {
@@ -137,9 +138,9 @@ class WifiAwarePanicStartupRobolectricTest {
                 WifiAwareController.startIfPossible()
                 if (publishedStop) {
                     assertSame(construction.constructed().single(), WifiAwareController.getService())
-                    manager.suspendForPanic()
+                    voicePanicGeneration = manager.suspendForPanic()
                     WifiAwareController.stop()
-                    manager.resumeAfterPanic()
+                    manager.resumeAfterPanic(voicePanicGeneration)
                 }
                 assertEquals(1, construction.constructed().size)
                 assertNull(WifiAwareController.getService())
@@ -169,7 +170,7 @@ class WifiAwarePanicStartupRobolectricTest {
         } finally {
             oldHandler?.shutdown()
             freshHandler?.shutdown()
-            manager.resumeAfterPanic()
+            manager.resumeAfterPanic(voicePanicGeneration)
             manager.reset()
             restoreControllerState(saved, scheduler, enabled, priorEnabled)
         }

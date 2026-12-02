@@ -94,11 +94,12 @@ class LiveVoicePanicLifecycleRobolectricTest {
         return if (dm) handler.handleNoiseEncrypted(routed) else handler.handlePublicVoiceFrame(routed)
     }
 
-    private fun wipe() = runBlocking {
-        manager.suspendForPanic()
+    private fun wipe(): Long = runBlocking {
+        val generation = manager.suspendForPanic()
         assertTrue(AppStateStore.panicClearPrivateConversations())
         AppStateStore.clear()
         assertTrue(FileUtils.clearAllMedia(app))
+        generation
     }
 
     private fun pendingAssemblyDoesNotReturn(dm: Boolean, gap: Boolean = false) = runBlocking {
@@ -107,9 +108,9 @@ class LiveVoicePanicLifecycleRobolectricTest {
         assertEquals(1, count(dm))
         if (gap) assertTrue(deliver(handler, dm, payload(3, VoiceBurstPacket.Kind.End(2, 100))))
         timer.runCurrent()
-        wipe()
+        val generation = wipe()
         AppStateStore.resumePrivateConversationsAfterPanic()
-        manager.resumeAfterPanic()
+        manager.resumeAfterPanic(generation)
         timer.advanceTimeBy(if (gap) 551 else 10000)
         timer.runCurrent()
         assertEquals(0, count(dm))
@@ -125,14 +126,14 @@ class LiveVoicePanicLifecycleRobolectricTest {
         val old = receiver()
         assertTrue(deliver(old, dm))
         assertEquals(1, count(dm))
-        wipe()
+        val generation = wipe()
         // Reception remains suspended when a fresh handler is created.
         val fresh = receiver()
         assertTrue(deliver(fresh, dm))
         assertEquals(0, count(dm))
         assertTrue(manager.liveMessageIDs.value.isEmpty())
         AppStateStore.resumePrivateConversationsAfterPanic()
-        manager.resumeAfterPanic()
+        manager.resumeAfterPanic(generation)
         assertTrue(deliver(old, dm, payload(2)))
         assertEquals(0, count(dm))
         assertTrue(deliver(fresh, dm))
@@ -154,9 +155,9 @@ class LiveVoicePanicLifecycleRobolectricTest {
         }
         val pending = launch(kotlinx.coroutines.Dispatchers.Default) { assertTrue(deliver(old, true)) }
         withTimeout(10000) { entered.await() }
-        wipe()
+        val generation = wipe()
         AppStateStore.resumePrivateConversationsAfterPanic()
-        manager.resumeAfterPanic()
+        manager.resumeAfterPanic(generation)
         release.complete(Unit)
         withTimeout(10000) { pending.join() }
         assertEquals(0, count(true))
@@ -164,15 +165,54 @@ class LiveVoicePanicLifecycleRobolectricTest {
 
     @Test fun twoPanicWipesRejectBothPreviousReceivers() = runBlocking {
         val first = receiver()
-        wipe()
-        AppStateStore.resumePrivateConversationsAfterPanic(); manager.resumeAfterPanic()
+        val firstGeneration = wipe()
+        AppStateStore.resumePrivateConversationsAfterPanic(); manager.resumeAfterPanic(firstGeneration)
         val second = receiver()
-        wipe()
-        AppStateStore.resumePrivateConversationsAfterPanic(); manager.resumeAfterPanic()
+        val secondGeneration = wipe()
+        AppStateStore.resumePrivateConversationsAfterPanic(); manager.resumeAfterPanic(secondGeneration)
         assertTrue(deliver(first, false)); assertTrue(deliver(second, false))
         assertEquals(0, count(false))
         assertTrue(deliver(receiver(), false)); assertEquals(1, count(false))
     }
+
+    private fun overlappingPanicResumeIsolation(dm: Boolean) = runBlocking {
+        val preWipe = receiver()
+        val firstGeneration = wipe()
+        val firstWipeReceiver = receiver()
+        val secondGeneration = wipe()
+        assertNotEquals(firstGeneration, secondGeneration)
+        val secondWipeReceiver = receiver()
+
+        AppStateStore.resumePrivateConversationsAfterPanic()
+        manager.resumeAfterPanic(firstGeneration)
+        manager.resumeAfterPanic(0L)
+        assertTrue(deliver(secondWipeReceiver, dm))
+        assertEquals(0, count(dm))
+        assertTrue(manager.liveMessageIDs.value.isEmpty())
+
+        manager.resumeAfterPanic(secondGeneration)
+        assertTrue(deliver(preWipe, dm))
+        assertTrue(deliver(firstWipeReceiver, dm))
+        assertEquals(0, count(dm))
+        assertTrue(deliver(secondWipeReceiver, dm))
+        assertEquals(1, count(dm))
+        assertEquals(1, manager.liveMessageIDs.value.size)
+
+        // Duplicate resume is a no-op and cannot prematurely clear a later panic wipe.
+        manager.resumeAfterPanic(secondGeneration)
+        val thirdGeneration = wipe()
+        val thirdWipeReceiver = receiver()
+        AppStateStore.resumePrivateConversationsAfterPanic()
+        manager.resumeAfterPanic(secondGeneration)
+        assertTrue(deliver(thirdWipeReceiver, dm))
+        assertEquals(0, count(dm))
+        manager.resumeAfterPanic(thirdGeneration)
+        assertTrue(deliver(thirdWipeReceiver, dm))
+        assertEquals(1, count(dm))
+    }
+
+    @Test fun stalePublicPanicGenerationCannotReleaseNewerHold() = overlappingPanicResumeIsolation(false)
+    @Test fun stalePrivatePanicGenerationCannotReleaseNewerHold() = overlappingPanicResumeIsolation(true)
 
     @Test fun publicBurstFinalizesWithoutPanic() = runBlocking {
         val handler = receiver()

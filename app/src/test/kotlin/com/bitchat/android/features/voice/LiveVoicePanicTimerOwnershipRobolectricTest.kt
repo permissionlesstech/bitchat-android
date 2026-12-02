@@ -52,9 +52,9 @@ class LiveVoicePanicTimerOwnershipRobolectricTest {
                 ) Thread.yield()
                 assertEquals("Timer must reach manager monitor before cancellation", Thread.State.BLOCKED, callback.state)
                 assertTrue("Blocked callback must be inside LiveVoiceManager", callback.stackTrace.any { it.fileName == "LiveVoiceManager.kt" })
-                manager.suspendForPanic()
+                val panicGeneration = manager.suspendForPanic()
                 AppStateStore.clear()
-                manager.resumeAfterPanic()
+                manager.resumeAfterPanic(panicGeneration)
                 assertTrue(receive())
                 assertEquals(1, manager.liveMessageIDs.value.size)
             }

@@ -286,14 +286,17 @@ class LiveVoiceManager internal constructor(
 
     /** Revoke old receivers and cancel assemblies before message/media storage is erased. */
     @Synchronized
-    fun suspendForPanic() {
+    fun suspendForPanic(): Long {
         panicSuspended = true
         receiverGeneration += 1
         reset()
+        return receiverGeneration
     }
 
+    /** Only the matching panic wipe generation may lift the suspension hold. */
     @Synchronized
-    fun resumeAfterPanic() {
+    fun resumeAfterPanic(generation: Long) {
+        if (!panicSuspended || generation != receiverGeneration) return
         panicSuspended = false
     }
 

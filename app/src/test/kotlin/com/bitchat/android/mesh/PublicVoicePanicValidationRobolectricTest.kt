@@ -45,8 +45,8 @@ class PublicVoicePanicValidationRobolectricTest {
         val observer = RecordingDelegate(handler)
         val processor = PacketProcessor(LOCAL).also { it.delegate = observer }
         try {
-            if (mode != "active") manager.suspendForPanic()
-            if (mode == "stale") manager.resumeAfterPanic()
+            val panicGeneration = if (mode != "active") manager.suspendForPanic() else 0L
+            if (mode == "stale") manager.resumeAfterPanic(panicGeneration)
             val bytes = if (valid) VoiceBurstPacket.create(ByteArray(8) { 1 }, 1,
                 VoiceBurstPacket.Kind.Frames(listOf(byteArrayOf(1, 2, 3))))!!.encode()
                 else byteArrayOf(1) // Too short for the 11-byte voice header.
