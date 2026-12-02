@@ -182,15 +182,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             },
             hooks = MeshCore.Hooks(
                 onMessageReceived = { message -> handleMessageReceived(message) },
-                onAnnounceProcessed = { routed, _ ->
+                onAnnounceProcessed = { routed, isFirst ->
                     publishControllerDebugSnapshot()
-                    routed.peerID?.let { pid ->
-                        DirectLinkAnnouncementPolicy.observationFor(routed, MAX_TTL)
-                            ?.let(::observeDirectIngressLink)
-                        try {
-                            meshCore.gossipSyncManager.scheduleInitialSyncToPeer(pid, 1_000)
-                        } catch (_: Exception) { }
-                    }
+                    DirectLinkAnnouncementPolicy.observationFor(routed, MAX_TTL)
+                        ?.let { observeDirectIngressLink(it, isFirst) }
                 },
                 announcementNicknameProvider = {
                     try { com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID) } catch (_: Exception) { null }
@@ -1280,7 +1275,8 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      * not restarted or coupled to this routing observation.
      */
     private fun observeDirectIngressLink(
-        observation: DirectLinkAnnouncementPolicy.Observation
+        observation: DirectLinkAnnouncementPolicy.Observation,
+        isFirst: Boolean
     ) {
         val link = IngressLinkPolicy.resolve(
             ingressLinkID = observation.ingressLinkID,
@@ -1299,6 +1295,11 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         val existingCanonical = connectionTracker.canonicalPeerId(provisionalPeerId)
         if (existingCanonical == observation.peerID) {
             try { meshCore.setDirectConnection(observation.peerID, true) } catch (_: Exception) { }
+            if (isFirst) {
+                try {
+                    meshCore.gossipSyncManager.scheduleInitialSyncToPeer(observation.peerID, 1_000)
+                } catch (_: Exception) { }
+            }
             return
         }
         if (existingCanonical != provisionalPeerId) {
@@ -1719,6 +1720,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         override fun getDeviceAddressForPeer(peerID: String): String? {
             return connectionTracker.getSocketForPeer(peerID)?.let { resolveScopedAddress(it.rawSocket) }
         }
+
+        override fun peerIDForRelayAddress(relayAddress: String): String? =
+            connectionTracker.canonicalPeerId(relayAddress)
+                .takeIf { connectionTracker.isConnected(it) }
 
         override fun getDeviceAddressToPeerMapping(): Map<String, String> {
             val map = mutableMapOf<String, String>()

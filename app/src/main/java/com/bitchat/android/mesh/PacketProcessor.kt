@@ -116,13 +116,13 @@ class PacketProcessor(
     /**
      * Handle received packet - core protocol logic (exact same as iOS)
      */
-    private suspend fun handleReceivedPacket(routed: RoutedPacket) {
+    private suspend fun handleReceivedPacket(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
 
         // Basic validation and security checks
-        if (delegate?.validatePacketSecurity(packet, peerID) != true) {
-            return
+        if (delegate?.validatePacketSecurity(packet, peerID, routed.relayAddress) != true) {
+            return false
         }
 
         var validPacket = true
@@ -146,7 +146,7 @@ class PacketProcessor(
             MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
-            MessageType.FRAGMENT -> handleFragment(routed)
+            MessageType.FRAGMENT -> validPacket = handleFragment(routed)
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
                 // Handle private packet types (address check required)
@@ -173,6 +173,7 @@ class PacketProcessor(
             // CENTRALIZED RELAY LOGIC: Handle relay decisions for all packets not addressed to us
             packetRelayManager.handlePacketRelay(routed)
         }
+        return validPacket
     }
     
     /**
@@ -214,10 +215,10 @@ class PacketProcessor(
     /**
      * Handle message fragments
      */
-    private suspend fun handleFragment(routed: RoutedPacket) {
+    private suspend fun handleFragment(routed: RoutedPacket): Boolean {
         val reassembledPacket = delegate?.handleFragment(routed.packet)
         if (reassembledPacket != null) {
-            handleReceivedPacket(
+            val accepted = handleReceivedPacket(
                 RoutedPacket(
                     packet = reassembledPacket,
                     peerID = routed.peerID,
@@ -225,9 +226,12 @@ class PacketProcessor(
                     ingressLinkID = routed.ingressLinkID
                 )
             )
+            // Never relay the completing outer fragment of a rejected or RSR-marked inner packet.
+            return accepted && !reassembledPacket.isRSR
         }
         
         // Fragment relay is now handled by centralized PacketRelayManager
+        return true
     }
 
     /**
@@ -277,7 +281,7 @@ class PacketProcessor(
  */
 interface PacketProcessorDelegate {
     // Security validation
-    fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean
+    fun validatePacketSecurity(packet: BitchatPacket, peerID: String, relayAddress: String?): Boolean
     
     // Peer management
     fun updatePeerLastSeen(peerID: String)
