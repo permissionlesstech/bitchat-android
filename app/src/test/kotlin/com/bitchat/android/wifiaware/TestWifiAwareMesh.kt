@@ -1,9 +1,7 @@
 package com.bitchat.android.wifiaware
 
 import android.content.Context
-import com.bitchat.android.identity.scope.IdentityHolder
 import com.bitchat.android.identity.scope.IdentityTeardown
-import com.bitchat.android.panic.testPanicMarker
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.service.MeshServiceHolder
@@ -38,7 +36,6 @@ internal fun testWifiAwareMesh(
     // Never started: it only answers the maintenance loop's schedule with its default profile.
     val powerManager = PowerManager(
         context,
-        IdentityHolder({ error("no identity is built here") }, { emptyList() }, testPanicMarker()),
         Provider { stores.appStateStore },
         Dispatchers.Default,
     )

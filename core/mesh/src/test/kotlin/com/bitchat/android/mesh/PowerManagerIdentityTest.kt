@@ -1,10 +1,5 @@
 package com.bitchat.android.mesh
 
-import com.bitchat.android.identity.scope.IdentityComponent
-import com.bitchat.android.identity.scope.IdentityComponentBuilder
-import com.bitchat.android.identity.scope.IdentityEnder
-import com.bitchat.android.identity.scope.IdentityHolder
-import com.bitchat.android.panic.testPanicMarker
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.TestMeshStores
 import javax.inject.Provider
@@ -29,18 +24,8 @@ class PowerManagerIdentityTest {
         reads++
         currentStore
     }
-    private val holder = IdentityHolder(
-        Provider {
-            object : IdentityComponentBuilder {
-                override fun build(): IdentityComponent = object : IdentityComponent {}
-            }
-        },
-        IdentityEnder { emptyList() },
-        testPanicMarker(),
-    )
-
     // Unconfined, so collection runs inside `start()` and the test needs no waiting.
-    private val manager = PowerManager(application, holder, provider, Dispatchers.Unconfined)
+    private val manager = PowerManager(application, provider, Dispatchers.Unconfined)
 
     @After
     fun tearDown() = manager.shutdown()
@@ -67,36 +52,6 @@ class PowerManagerIdentityTest {
         assertTrue(manager.profile.value.hasDirectPeers)
 
         store.clearTransportDirectPeers("ble")
-        assertFalse(manager.profile.value.hasDirectPeers)
-    }
-
-    @Test
-    fun `power manager reads the new identity's direct peers after replacement`() {
-        store.setTransportDirectPeers("ble", listOf("0011223344556677"))
-        manager.start()
-        assertTrue(manager.profile.value.hasDirectPeers)
-
-        val newStore = TestMeshStores(application).appStateStore
-        currentStore = newStore
-        holder.replace { true }
-
-        assertFalse("the new identity has no direct peers yet", manager.profile.value.hasDirectPeers)
-
-        newStore.setTransportDirectPeers("ble", listOf("8899aabbccddeeff"))
-        assertTrue(manager.profile.value.hasDirectPeers)
-
-        newStore.clearTransportDirectPeers("ble")
-        assertFalse(manager.profile.value.hasDirectPeers)
-    }
-
-    @Test
-    fun `the old identity's direct peers stop counting after replacement`() {
-        manager.start()
-
-        currentStore = TestMeshStores(application).appStateStore
-        holder.replace { true }
-        store.setTransportDirectPeers("ble", listOf("0011223344556677"))
-
         assertFalse(manager.profile.value.hasDirectPeers)
     }
 

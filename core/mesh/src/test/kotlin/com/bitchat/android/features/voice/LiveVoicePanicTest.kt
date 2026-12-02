@@ -82,18 +82,13 @@ class LiveVoicePanicTest {
         assertTrue(live.handleFrame(PEER, "synthetic", LiveVoiceScope.PUBLIC_MESH, frames(2), NOW))
         assertEquals("the burst is being assembled", 1, live.liveMessageIDs.value.size)
 
-        val replaced = holder.replace { true }
-        assertTrue(replaced.built)
+        assertEquals(emptyList<String>(), holder.end { })
         // Past the gap skip and the assembly's idle timeout, which would finalize the burst.
         scheduler.advanceTimeBy(10_000)
         scheduler.runCurrent()
 
-        val next = holder.current as Identity
         assertFalse(old.scope().isActive)
-        assertTrue(next.store.publicMessages.value.isEmpty())
-        assertTrue(next.store.privateMessages.value.isEmpty())
-        assertTrue(next.liveVoice.liveMessageIDs.value.isEmpty())
-        assertTrue("the old store kept no bubble either", old.store.publicMessages.value.isEmpty())
+        assertTrue("the store kept no bubble either", old.store.publicMessages.value.isEmpty())
         assertTrue(live.liveMessageIDs.value.isEmpty())
         assertEquals(emptyList<String>(), incoming.listFiles().orEmpty().map { it.name })
     }

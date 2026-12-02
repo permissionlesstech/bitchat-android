@@ -195,8 +195,8 @@ class IdentityScopeRulesTest {
     }
 
     @Test
-    fun onlyAPanicEndsAnIdentityOrASession() {
-        val offenders = replaceViolations(realModel())
+    fun onlyAPanicEndsAnIdentity() {
+        val offenders = endViolations(realModel())
         assertTrue(offenders.joinToString("\n"), offenders.isEmpty())
     }
 
@@ -209,22 +209,19 @@ class IdentityScopeRulesTest {
     // ---- Each rule, proven against synthetic source -----------------------------------------
 
     @Test
-    fun theReplaceRuleSeesACallAnywhereButPanicClear() {
+    fun theEndRuleSeesACallAnywhereButPanicClear() {
         val model = Model(
             listOf(
-                Src("core/chat/src/main/java/x/PanicClear.kt", "class PanicClear { fun f() { identityHolder.end { }; identityHolder.replace { true }; sessionHolder.replace() } }"),
-                Src("app/src/main/java/x/Stray.kt", "class Stray { fun f() { holder.replace { true } } }"),
-                Src("app/src/main/java/x/Ender.kt", "class Ender { fun f() { holder.end { wipe() } } }"),
+                Src("core/chat/src/main/java/x/PanicClear.kt", "class PanicClear { fun f() { identityHolder.end { wipe() } } }"),
+                Src("app/src/main/java/x/Stray.kt", "class Stray { fun f() { holder.end { wipe() } } }"),
+                Src("app/src/main/java/x/Wrapped.kt", "class Wrapped { fun f() { holder\n  .end { } } }"),
+                Src("app/src/debug/java/x/Hook.kt", "class Hook { fun f() = holder.end { } }"),
                 Src("app/src/main/java/x/Range.kt", "class Range { fun f() = range.end.toString() + matcher.end() }"),
-                Src("app/src/main/java/x/Wrapped.kt", "class Wrapped { fun f() { holder\n  .replace { true } } }"),
-                Src("app/src/debug/java/x/Hook.kt", "class Hook { fun f() = holder.replace { true } }"),
-                Src("app/src/main/java/x/Text.kt", "class Text { fun f() = name.replace(\"a\", \"b\") }"),
-                Src("app/src/main/java/x/Mesh.kt", "class Mesh { fun f() = mesh.replace(other) }"),
-                Src("core/mesh/src/main/java/x/IdentityHolder.kt", "class IdentityHolder { fun replace(wipe: () -> Boolean): Replaced = TODO() }"),
+                Src("core/mesh/src/main/java/x/IdentityHolder.kt", "class IdentityHolder { fun end(wipe: () -> Unit): List<String> = TODO() }"),
             ),
         )
-        val found = replaceViolations(model)
-        assertEquals(listOf("Ender.kt", "Hook.kt", "Stray.kt", "Wrapped.kt"), found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted())
+        val found = endViolations(model)
+        assertEquals(listOf("Hook.kt", "Stray.kt", "Wrapped.kt"), found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted())
     }
 
     private val identityCache = """
@@ -716,14 +713,11 @@ class IdentityScopeRulesTest {
         } + exempt.filterValues { it.isBlank() }.keys.map { "'$it' is in TEARDOWN_EXEMPT without a reason." }
     }
 
-    /**
-     * `replace()` on the session holder, and `replace { ... }` and `end { ... }` on the identity
-     * holder: nothing else has any of them.
-     */
-    private fun replaceViolations(model: Model): List<String> =
+    /** `end { ... }` on the identity holder: nothing but the panic has it. */
+    private fun endViolations(model: Model): List<String> =
         model.sources.filterNot { it.path.endsWith("/PanicClear.kt") }.mapNotNull { src ->
-            if (Regex("""\.\s*(replace\s*(\(\s*\)|\{|\(\s*\{)|end\s*\{)""").containsMatchIn(src.code)) {
-                "${src.path} calls replace or end on a holder. Only PanicClear ends an identity or a session."
+            if (Regex("""\.\s*end\s*\{""").containsMatchIn(src.code)) {
+                "${src.path} calls end on the identity holder. Only PanicClear ends an identity."
             } else {
                 null
             }

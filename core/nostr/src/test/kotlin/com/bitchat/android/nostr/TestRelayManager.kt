@@ -34,7 +34,7 @@ internal fun newRelayManager(
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = TestMeshStores(context).appStateStore
         val identity = IdentityHolder({ error("no identity is built here") }, { emptyList() }, testPanicMarker())
-        PowerManager(context, identity, Provider { store }, kotlinx.coroutines.Dispatchers.Default)
+        PowerManager(context, Provider { store }, kotlinx.coroutines.Dispatchers.Default)
     }
     return NostrRelayManager(
         appContext = ApplicationProvider.getApplicationContext(),

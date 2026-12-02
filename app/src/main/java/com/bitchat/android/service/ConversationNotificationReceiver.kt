@@ -38,8 +38,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
             .fromApplication(context.applicationContext, Dependencies::class.java)
         // Everything is read here, on the main thread, where a panic cannot be halfway through
         // ending the identity. From here on this reply belongs to this identity.
-        val generation = dependencies.identityHolder().generation
-        val receivedIn = generation.value
+        val identityHolder = dependencies.identityHolder()
         val contactDirectory = dependencies.contactDirectory()
         val appStateStore = dependencies.appStateStore()
         val meshServiceHolder = dependencies.meshServiceHolder()
@@ -69,7 +68,7 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                         // after this short-lived receiver finishes.
                         MeshForegroundService.start(context.applicationContext)
                         acknowledged = ConversationReply(
-                            identityIsCurrent = { generation.value == receivedIn },
+                            identityIsLive = { !identityHolder.ending.value },
                             appStateStore = appStateStore,
                             mesh = { meshServiceHolder.getUnifiedOrCreate(context.applicationContext) },
                             router = messageRouterHolder::getOrAttach,

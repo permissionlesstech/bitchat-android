@@ -59,7 +59,7 @@ class NostrBackgroundRuntimeReleaseTest {
         }
         val store = TestMeshStores(application).appStateStore
         val holder = IdentityHolder({ error("no identity is built here") }, { emptyList() }, testPanicMarker())
-        val powerManager = PowerManager(application, holder, Provider { store }, Dispatchers.Default)
+        val powerManager = PowerManager(application, Provider { store }, Dispatchers.Default)
         val runtime = NostrBackgroundRuntime(
             ioDispatcher = dispatcher,
             locationChannelsSource = Lazy { locationChannels },

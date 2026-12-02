@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -76,11 +75,6 @@ class MeshServiceHolderTeardownTest {
 
         assertSame(stopped, holder.getOrCreate(mock()))
         assertEquals(0, builds)
-
-        // A wipe that was called off leaves an identity that builds again.
-        identity.cancelEnding()
-        assertNotSame(stopped, holder.getOrCreate(mock()))
-        assertEquals(1, builds)
     }
 
     @Test

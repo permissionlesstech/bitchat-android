@@ -9,7 +9,6 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.identity.scope.IdentityTeardown
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
-import com.bitchat.android.service.testIdentityHolder
 import com.bitchat.android.service.testMeshServiceHolder
 import com.bitchat.android.services.TestMeshStores
 import com.bitchat.android.services.VerificationService
@@ -60,7 +59,7 @@ class BluetoothMeshServiceDisposeTest {
     private val serviceDispatcher = StandardTestDispatcher()
     private val debugSettings = DebugSettingsManager(DebugPreferenceManager())
     private val stores = TestMeshStores(app)
-    private val powerManager = PowerManager(app, testIdentityHolder(), Provider { stores.appStateStore }, Dispatchers.Default)
+    private val powerManager = PowerManager(app, Provider { stores.appStateStore }, Dispatchers.Default)
     private lateinit var holder: MeshServiceHolder
 
     private fun newMesh() = BluetoothMeshService(

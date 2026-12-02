@@ -29,7 +29,7 @@ class ConversationReplyTest {
     }
 
     private fun reply(appStateStore: AppStateStore = store) = ConversationReply(
-        identityIsCurrent = { current },
+        identityIsLive = { current },
         appStateStore = appStateStore,
         mesh = {
             meshReads++
@@ -87,7 +87,7 @@ class ConversationReplyTest {
     @Test
     fun `an ended holder with no mesh to give back drops the reply`() {
         val sender = ConversationReply(
-            identityIsCurrent = { true },
+            identityIsLive = { true },
             appStateStore = store,
             mesh = { error("the identity has ended") },
             router = { router },
