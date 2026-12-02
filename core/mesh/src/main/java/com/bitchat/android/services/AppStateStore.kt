@@ -62,6 +62,20 @@ class AppStateStore(
     // Private messages by peerID
     private val _privateMessages = MutableStateFlow<Map<String, List<BitchatMessage>>>(emptyMap())
     val privateMessages: StateFlow<Map<String, List<BitchatMessage>>> = _privateMessages.asStateFlow()
+
+    /**
+     * The thread with [peerOrConversationID] in [chats], a value of [privateMessages]. The map is
+     * keyed by conversation ID, which for a peer with a favourite record (ours or theirs) is the
+     * contact's ID, not the mesh peer ID a screen was opened with. A screen reads its thread
+     * through here and never indexes the map with a peer ID. A favourite change re-files the
+     * map, so the ID resolved now is the key in the map now.
+     */
+    fun privateThread(
+        chats: Map<String, List<BitchatMessage>>,
+        peerOrConversationID: String,
+    ): List<BitchatMessage> =
+        chats[contactDirectory.canonicalConversationId(peerOrConversationID)].orEmpty()
+
     private val _readPrivateMessageIDs = MutableStateFlow<Set<String>>(emptySet())
     val readPrivateMessageIDs: StateFlow<Set<String>> = _readPrivateMessageIDs.asStateFlow()
     private val _unreadPrivateMessageCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
