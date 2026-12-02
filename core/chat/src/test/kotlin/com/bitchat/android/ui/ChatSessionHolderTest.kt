@@ -13,7 +13,6 @@ import dagger.hilt.android.lifecycle.RetainedLifecycle
 import dagger.hilt.internal.GeneratedComponent
 import javax.inject.Provider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -67,7 +66,6 @@ class ChatSessionHolderTest {
 
         assertEquals(listOf(session), built.map { it.first })
         assertSame(session, holder.current)
-        assertEquals(0, holder.generation.value)
     }
 
     @Test
@@ -96,49 +94,6 @@ class ChatSessionHolderTest {
     }
 
     @Test
-    fun `replace ends the session and builds the next`() {
-        val holder = holder()
-        val old = holder.current
-
-        assertTrue(holder.replace())
-
-        assertEquals(listOf(old), ended)
-        assertNotSame(old, holder.current)
-        assertEquals(2, built.size)
-        assertEquals(1, holder.generation.value)
-    }
-
-    @Test
-    fun `replace after the lifecycle cleared builds nothing and returns false`() {
-        val holder = holder()
-        holder.current
-        lifecycle.clear()
-        val generation = holder.generation.value
-
-        assertFalse(holder.replace())
-
-        assertEquals(1, built.size)
-        assertEquals(1, ended.size)
-        assertEquals(generation, holder.generation.value)
-    }
-
-    @Test
-    fun `an identity replacement makes the next read build a new session`() {
-        val holder = holder()
-        val old = holder.current
-
-        identity.replace { true }
-
-        assertEquals("the read is what rebuilds", 1, built.size)
-        val next = holder.current
-        assertNotSame(old, next)
-        assertEquals(listOf(old), ended)
-        assertSame(identity.current, built.last().second)
-        assertEquals(1, holder.generation.value)
-        assertSame(next, holder.current)
-    }
-
-    @Test
     fun `end ends the session once and the next read builds a new one`() {
         val holder = holder()
         val old = holder.current
@@ -149,22 +104,6 @@ class ChatSessionHolderTest {
         assertEquals(listOf(old), ended)
         val next = holder.current
         assertNotSame(old, next)
-        assertEquals(1, holder.generation.value)
-    }
-
-    @Test
-    fun `replace after end builds one session and moves the generation once`() {
-        val holder = holder()
-        holder.current
-
-        holder.end()
-        identity.replace { true }
-        assertTrue(holder.replace())
-
-        assertEquals(2, built.size)
-        assertEquals(1, ended.size)
-        assertEquals(1, holder.generation.value)
-        assertSame(identity.current, built.last().second)
     }
 
     @Test
@@ -172,8 +111,6 @@ class ChatSessionHolderTest {
         val holder = holder()
         val session = holder.current
         lifecycle.clear()
-
-        identity.replace { true }
 
         assertSame(session, holder.current)
         assertEquals(1, built.size)
@@ -209,7 +146,7 @@ class ChatSessionHolderTest {
         val holder = ChatSessionHolder(identity, lifecycle) { if (fail) error("synthetic") else ended += it }
         val old = holder.current
 
-        assertTrue(runCatching { holder.replace() }.isFailure)
+        assertTrue(runCatching { holder.end() }.isFailure)
         fail = false
 
         assertNotSame(old, holder.current)
@@ -239,36 +176,4 @@ class ChatSessionHolderTest {
         assertTrue(ended.isEmpty())
     }
 
-    @Test
-    fun `the held back session gives way to a live one on the new identity`() {
-        identity.current
-        identity.beginEnding()
-        val holder = holder()
-        val heldBack = holder.current
-
-        identity.replace { true }
-        val next = holder.current
-
-        assertNotSame(heldBack, next)
-        assertSame(identity.current, built.last().second)
-        assertEquals(listOf(heldBack), ended)
-        assertEquals(1, holder.generation.value)
-    }
-
-    @Test
-    fun `the held back session gives way to a live one when the panic keeps the identity`() {
-        val kept = identity.current
-        identity.beginEnding()
-        val holder = holder()
-        val heldBack = holder.current
-
-        identity.cancelEnding()
-        val next = holder.current
-
-        assertNotSame(heldBack, next)
-        assertSame(kept, built.last().second)
-        assertEquals(listOf(heldBack), ended)
-        assertSame(next, holder.current)
-        assertEquals(1, holder.generation.value)
-    }
 }

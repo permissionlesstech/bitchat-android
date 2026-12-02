@@ -32,7 +32,7 @@ sealed interface SessionDialogAction {
  * older peer unencrypted. A command typed in any chat, or media sent from any chat, can raise
  * them, so [SessionDialogs] draws them once above navigation rather than in one screen.
  *
- * Kept with the screens' ViewModels, so a new session discards this one with them.
+ * Kept with the screens' ViewModels.
  */
 @HiltViewModel
 class SessionDialogsViewModel @Inject constructor(

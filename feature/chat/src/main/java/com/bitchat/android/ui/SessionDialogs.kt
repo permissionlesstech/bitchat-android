@@ -2,7 +2,6 @@ package com.bitchat.android.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,7 +15,7 @@ import androidx.lifecycle.defaultViewModelCreationExtras
 import androidx.lifecycle.defaultViewModelProviderFactory
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import com.bitchat.android.navigation.GenerationViewModelStoreOwner
+import com.bitchat.android.navigation.ScreenViewModelStoreOwner
 
 /**
  * The session's dialogs, drawn once above the navigation display so they show over whichever
@@ -27,19 +26,16 @@ import com.bitchat.android.navigation.GenerationViewModelStoreOwner
  * is recreated, a sheet destination's window is restored a frame after the dialog's and sits above
  * it until the sheet is closed, which Back does first.
  *
- * The ViewModel lives in [viewModelStores] with the screens' ViewModels, so a new session discards
- * it with them and the next one reads the new session.
+ * The ViewModel lives in [viewModelStores] with the screens' ViewModels.
  */
 @Composable
-fun SessionDialogs(viewModelStores: GenerationViewModelStoreOwner) {
+fun SessionDialogs(viewModelStores: ScreenViewModelStoreOwner) {
     val host = checkNotNull(LocalViewModelStoreOwner.current)
-    key(viewModelStores.generation) {
-        val store = viewModelStores.viewModelStore
-        val owner = remember(store, host) { SessionViewModelStoreOwner(store, host) }
-        val viewModel: SessionDialogsViewModel = hiltViewModel(owner)
-        val dialogs by viewModel.uiState.collectAsStateWithLifecycle()
-        SessionDialogsContent(dialogs, viewModel::onAction)
-    }
+    val store = viewModelStores.viewModelStore
+    val owner = remember(store, host) { SessionViewModelStoreOwner(store, host) }
+    val viewModel: SessionDialogsViewModel = hiltViewModel(owner)
+    val dialogs by viewModel.uiState.collectAsStateWithLifecycle()
+    SessionDialogsContent(dialogs, viewModel::onAction)
 }
 
 /**

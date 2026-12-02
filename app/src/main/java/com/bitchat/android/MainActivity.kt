@@ -47,7 +47,7 @@ import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.EntryProviderInstaller
-import com.bitchat.android.navigation.GenerationViewModelStoreOwner
+import com.bitchat.android.navigation.ScreenViewModelStoreOwner
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.SheetSceneStrategy
 import com.bitchat.android.navigation.VerificationRoute
@@ -58,7 +58,6 @@ import com.bitchat.android.services.VerificationService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Provider
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -73,10 +72,9 @@ class MainActivity : OrientationAwareActivity() {
     @Inject
     lateinit var navigator: AppNavigator
 
-    // The screens' ViewModels, retained with the back stack. A new chat session in the same
-    // retained lifetime discards them.
+    // The screens' ViewModels, retained with the back stack.
     @Inject
-    lateinit var screenViewModels: GenerationViewModelStoreOwner
+    lateinit var screenViewModels: ScreenViewModelStoreOwner
 
     // Bluetooth, location services, battery optimization, permissions and the
     // stored onboarding choices, read in one place.
@@ -290,9 +288,7 @@ class MainActivity : OrientationAwareActivity() {
                     // The chat stack set aside while onboarding covers it, as when
                     // Bluetooth or a permission is turned off mid-session. Saved, so
                     // a process death during onboarding does not lose it either.
-                    // A new session forgets it, since it names the old session's screens.
                     var stackUnderOnboarding by rememberSaveable(
-                        screenViewModels.generation,
                         saver = Saver(
                             save = { encodeToSavedState(stackSerializer, ArrayList(it.value)) },
                             restore = { mutableStateOf(decodeFromSavedState(stackSerializer, it)) }
@@ -361,22 +357,17 @@ class MainActivity : OrientationAwareActivity() {
                     // Started on the first composition, where the Activity first
                     // reached the chat ViewModel before, and ahead of any
                     // notification intent that selects a channel. Idempotent.
-                    // Keyed on the identity ending too, so a session held back while a panic
-                    // wipes is the one read here. The panic then ends the process.
-                    val identityEnding by identityHolder.ending.collectAsState()
-                    key(screenViewModels.generation, identityEnding) {
-                        chatSessionStartup.get().start()
-                        val pendingBackAction by chatBackUnwinder.get().pendingBackAction.collectAsState()
-                        BackHandler(
-                            enabled = navigator.backStack.lastOrNull() == ChatRoute &&
-                                pendingBackAction != BackAction.None
-                        ) {
-                            // enabled trails the state by a dispatch and a recomposition, so a
-                            // second quick press can arrive with nothing left to unwind. Forward
-                            // it rather than swallowing it: pop a route if there is one, and
-                            // otherwise leave, which is what the press would have done anyway.
-                            if (!chatBackUnwinder.get().handle() && !navigator.goBack()) finish()
-                        }
+                    chatSessionStartup.get().start()
+                    val pendingBackAction by chatBackUnwinder.get().pendingBackAction.collectAsState()
+                    BackHandler(
+                        enabled = navigator.backStack.lastOrNull() == ChatRoute &&
+                            pendingBackAction != BackAction.None
+                    ) {
+                        // enabled trails the state by a dispatch and a recomposition, so a
+                        // second quick press can arrive with nothing left to unwind. Forward
+                        // it rather than swallowing it: pop a route if there is one, and
+                        // otherwise leave, which is what the press would have done anyway.
+                        if (!chatBackUnwinder.get().handle() && !navigator.goBack()) finish()
                     }
                 }
             }
@@ -427,29 +418,11 @@ class MainActivity : OrientationAwareActivity() {
             }
         }
         
-        // Posted rather than immediate: a session is often first read during composition or under
-        // the holder's lock, and neither is a place to change the back stack or clear ViewModels.
-        // Not bound to a lifecycle state, so the stack and the store move even while stopped. Composition
-        // pauses at ON_STOP, so a ViewModel on an on-screen entry is released when the Activity restarts.
-        lifecycleScope.launch(Dispatchers.Main) {
-            chatSessionHolder.generation.collect(::followSession)
-        }
-
         // Decides between onboarding and init, only from the initial CHECKING
         // state, so a configuration change does not restart it
         startupGate.start()
     }
     
-    // Closes what was open and discards the screens' ViewModels, so the next ones are built against
-    // the new session. Compared rather than assumed new, since a recreated Activity reads the
-    // generation again, and one that moved while no Activity was collecting is caught here.
-    // Onboarding covering the chat stays up: popTo leaves a stack without chat alone.
-    private fun followSession(generation: Int) {
-        if (generation <= screenViewModels.generation) return
-        navigator.popTo(ChatRoute)
-        while (screenViewModels.generation < generation) screenViewModels.advance()
-    }
-
     // Reattaches the session's mesh delegate. Also while starting up: the INITIALIZING branch
     // attached it once, on entry.
     private fun attachIfThePhaseAllows() {

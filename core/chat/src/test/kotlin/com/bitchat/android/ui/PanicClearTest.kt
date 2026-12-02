@@ -253,7 +253,6 @@ class PanicClearTest {
         assertTrue("the marker is left for the next process", marker.pending)
         assertThrows(IllegalStateException::class.java) { identityHolder.current }
         assertEquals(1, identities.size)
-        assertEquals(0, identityHolder.generation.value)
     }
 
     @Before
@@ -359,7 +358,6 @@ class PanicClearTest {
         // Only the next process says how the panic ended.
         Mockito.verify(oldSession.messages, never()).addSystemMessage(any())
         assertNull("nothing failed that the next process cannot make up for", outcome.take())
-        assertEquals(0, sessionHolder.generation.value)
         assertFalse(runner.isRunning)
     }
 

@@ -4,14 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import dagger.hilt.android.ActivityRetainedLifecycle
 import dagger.hilt.android.lifecycle.RetainedLifecycle
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class GenerationViewModelStoreOwnerTest {
+class ScreenViewModelStoreOwnerTest {
 
     private class Tracked : ViewModel() {
         var cleared = false
@@ -32,7 +30,7 @@ class GenerationViewModelStoreOwnerTest {
     }
 
     private val lifecycle = FakeLifecycle()
-    private val owner = GenerationViewModelStoreOwner(lifecycle)
+    private val owner = ScreenViewModelStoreOwner(lifecycle)
 
     private fun tracked(): Tracked = ViewModelProvider.create(
         owner,
@@ -43,36 +41,11 @@ class GenerationViewModelStoreOwnerTest {
     )[Tracked::class.java]
 
     @Test
-    fun `advance clears the old viewmodels`() {
-        val old = tracked()
-
-        owner.advance()
-
-        assertTrue(old.cleared)
-    }
-
-    @Test
-    fun `the new store is empty`() {
-        val old = tracked()
-
-        owner.advance()
-
-        assertNotSame(old, tracked())
-    }
-
-    @Test
-    fun `without an advance the store keeps its viewmodels`() {
+    fun `the store keeps its viewmodels`() {
         val kept = tracked()
 
         assertSame(kept, tracked())
         assertFalse(kept.cleared)
-    }
-
-    @Test
-    fun `advance moves the generation`() {
-        owner.advance()
-
-        assertEquals(1, owner.generation)
     }
 
     @Test

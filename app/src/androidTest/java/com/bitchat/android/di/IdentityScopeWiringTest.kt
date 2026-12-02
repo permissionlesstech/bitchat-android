@@ -156,8 +156,7 @@ class IdentityScopeWiringTest {
         assertFalse("a session's manager leaves the process-wide registry", liveNotificationManagers().contains(notifications))
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            assertFalse("a cleared session holder must refuse to build another", holder.replace())
-            assertSame(session, holder.current)
+            assertSame("a cleared session holder builds no other session", session, holder.current)
         }
     }
 

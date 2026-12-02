@@ -331,12 +331,10 @@ class PanicAroundTheScreenTest {
                 oldPanic!!.run()
             }
             await("the wipe to be held") { queued.get() == 1 && oldPanic!!.inProgress }
-            val generation = graph.identityHolder().generation.value
             assertTrue(graph.identityHolder().ending.value)
 
             first.close()
             val second = launch()
-            await("the new Activity") { second.read { it.chatSessionHolder.generation.value } == 0 }
 
             val heldBackScope = second.read { it.chatSessionHolder.entryPoint<ChatSessionLifetimeEntryPoint>().scope() }
             assertFalse("the new session is over before it began", heldBackScope.isActive)
@@ -346,7 +344,6 @@ class PanicAroundTheScreenTest {
                 panic.run()
             }
             assertEquals("no second wipe", 1, queued.get())
-            assertEquals(generation, graph.identityHolder().generation.value)
             assertEquals("nothing restarts while the wipe is held", 0, restart.requests)
 
             release.countDown()
