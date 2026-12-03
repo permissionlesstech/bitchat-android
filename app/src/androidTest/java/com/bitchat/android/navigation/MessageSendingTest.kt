@@ -1,5 +1,6 @@
 package com.bitchat.android.navigation
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bitchat.android.MainActivity
@@ -63,9 +65,12 @@ class MessageSendingTest {
 
         rule.runOnUiThread { session().messageSender().send("/w") {} }
 
+        // Emulators on one computer share a simulated radio, so another one running the app is a
+        // real peer here, and `/w` then names it. Either answer shows the command ran.
         rule.waitUntil(timeoutMillis = 5_000) {
-            timeline().any { it == "no one else is around right now." }
+            timeline().any { it == "no one else is around right now." || it.startsWith("online users: ") }
         }
+        assertEquals("the command itself is not posted", emptyList<String>(), timeline().filter { it == "/w" })
     }
 
     /** Sending from the composer posts the message and empties the field. */
@@ -91,7 +96,9 @@ class MessageSendingTest {
         rule.awaitChat()
         composerHolding("").performTextInput("/cl")
 
-        rule.onNodeWithText("clear chat messages").performClick()
+        // Picked through its click action, not a tap at its position: the keyboard is still
+        // sliding in after the first input and moves the row, so a tap can land where it was.
+        rule.onNodeWithText("clear chat messages").performSemanticsAction(SemanticsActions.OnClick)
 
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodes(hasSetTextAction() and hasText("/clear "))

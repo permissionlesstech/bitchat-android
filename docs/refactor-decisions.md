@@ -1651,17 +1651,26 @@ Left as they are:
 - A relay socket's listener is live one statement before its route is recorded. A handshake
   that finished in that gap would get a socket of the current route cancelled; it fails closed
   and the relay reconnects.
-- Two command tests in `MessageSendingTest` (`/w` answering, and picking a suggestion) fail on
-  some first runs after a fresh install and pass on the next run. They fail the same way on
-  the commit before these fixes, so the cause is older and not found yet.
+- `aPanicWhileStoppedStillWipesAndAsksForTheRestart` failed once in a full run of the app's
+  device tests with a second emulator running the app nearby. Its message was not kept. It
+  passed in the six full runs from a fresh install that followed and in nineteen runs alone
+  or with its class, so the cause is not known.
 - The typed-text fix for a private chat resolving to a contact has no test, and the Gson keep
   rules were read against every reflective use but not checked by building a minified release.
   The watch gets only the mesh keep rule it already had: `:wear` does not depend on
   `:core:nostr`.
 
+Two device tests in `MessageSendingTest` failed in that gate and were tests at fault, not the
+app. Both fail on the commit before these fixes too.
+
+| Test | Cause | Fix |
+|---|---|---|
+| `/w` answers "no one else is around" | Emulators on one computer share a simulated radio, so another emulator running the app is a real peer, and `/w` names it. With a second emulator running the app the test failed every time; with none it passed seven times of seven. | The test takes either answer of `/w` and checks the command itself was not posted. |
+| Picking a command suggestion completes it | The tap was sent while the keyboard was still sliding in. The row was 69 px lower at the tap than once it had settled, so the tap landed where the row had been. Three of ten runs. | The test invokes the row's click action instead of tapping at its position. |
+
 Gate after these fixes: JVM 1877 with 0 failures (3 skipped), lint and both assembles green.
-Device, on an emulator: app 106 passing on the second run, with the two command tests above
-failing on the first run after the install; chat 6, settings 5, location 4, share 3.
+Device, on an emulator with a second emulator running the app nearby: app 106, six runs from
+a fresh install; chat 6, settings 5, location 4, share 3.
 
 #### Open points
 
