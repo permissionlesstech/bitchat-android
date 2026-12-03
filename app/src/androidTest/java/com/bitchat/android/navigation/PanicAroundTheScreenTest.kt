@@ -328,6 +328,8 @@ class PanicAroundTheScreenTest {
             repositoryField.set(store, held)
             first.onActivity {
                 oldPanic = access(it).panicClear()
+                // The panic gives up on a store that does not answer; this one must stay held.
+                oldPanic!!.conversationWipeMaxWaitMs = 60_000
                 oldPanic!!.run()
             }
             await("the wipe to be held") { queued.get() == 1 && oldPanic!!.inProgress }

@@ -37,7 +37,8 @@ class BitchatApplication : Application() {
     override fun onCreate() {
         // A pending panic marker means a panic ended the last process. Wipe again before Hilt, which
         // injects inside super.onCreate(), or anything else reads storage. If the wipe cannot
-        // confirm, the app goes on and IdentityHolder refuses to build.
+        // confirm, the marker stays and IdentityHolder refuses to build: this launch stops at the
+        // first thing that asks for the identity, and the next launch tries the wipe again.
         val pendingWipe = StartupWipe.finishPendingWipe(this)
 
         super.onCreate()

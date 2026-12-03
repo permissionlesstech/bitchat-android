@@ -197,9 +197,11 @@ class MeshServiceHolder @Inject constructor(
     }
 
     /**
-     * The identity is over. Whatever mesh is held stops and is disposed, running or not, including
-     * one built during a wipe after the session's had stopped: a mesh that never started holds the
-     * identity's keys and follows process-wide flows just as a running one does. The references stay
+     * The identity is over. Whatever mesh is held is stopped, and one that was not running is
+     * disposed here, including one built during a wipe after the session's had stopped: a mesh
+     * that never started holds the identity's keys and follows process-wide flows just as a running
+     * one does. A running mesh disposes itself 200 ms into its stop, which a panic's process does
+     * not live to see; that mesh ends with the process. The references stay
      * so a late reader of this holder gets that stopped mesh: an ended identity builds nothing, since
      * a new mesh would generate keys and store them in the sandbox the panic has wiped. With no mesh
      * to give back, a late reader gets an exception instead.

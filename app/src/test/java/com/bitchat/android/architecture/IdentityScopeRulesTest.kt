@@ -217,12 +217,18 @@ class IdentityScopeRulesTest {
                 Src("app/src/main/java/x/Stray.kt", "class Stray { fun f() { holder.end { wipe() } } }"),
                 Src("app/src/main/java/x/Wrapped.kt", "class Wrapped { fun f() { holder\n  .end { } } }"),
                 Src("app/src/debug/java/x/Hook.kt", "class Hook { fun f() = holder.end { } }"),
-                Src("app/src/main/java/x/Range.kt", "class Range { fun f() = range.end.toString() + matcher.end() }"),
+                Src("app/src/main/java/x/Reference.kt", "class Reference { fun f() = holder.end(::wipe) }"),
+                Src("app/src/main/java/x/Argument.kt", "class Argument { fun f() = holder.end({ wipe() }) }"),
+                Src("app/src/main/java/x/Session.kt", "class Session { fun f() = sessionHolder.end() }"),
+                Src("app/src/main/java/x/Range.kt", "class Range { fun f() = range.end.toString() + matcher.end() + ender.end(old) }"),
                 Src("core/mesh/src/main/java/x/IdentityHolder.kt", "class IdentityHolder { fun end(wipe: () -> Unit): List<String> = TODO() }"),
             ),
         )
         val found = endViolations(model)
-        assertEquals(listOf("Hook.kt", "Stray.kt", "Wrapped.kt"), found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted())
+        assertEquals(
+            listOf("Argument.kt", "Hook.kt", "Reference.kt", "Session.kt", "Stray.kt", "Wrapped.kt"),
+            found.map { it.substringBefore(" ").substringAfterLast("/") }.sorted(),
+        )
     }
 
     private val identityCache = """
@@ -714,11 +720,17 @@ class IdentityScopeRulesTest {
         } + exempt.filterValues { it.isBlank() }.keys.map { "'$it' is in TEARDOWN_EXEMPT without a reason." }
     }
 
-    /** `end { ... }` on the identity holder: nothing but the panic has it. */
+    private val endCall = Regex("""\.\s*end\s*(\{|\(\s*(\{|::))|[Ss]essionHolder\s*\.\s*end\s*\(""")
+
+    /**
+     * Ending the identity or the chat session: nothing but the panic does it. The identity's `end`
+     * takes the wipe, as a trailing lambda, a lambda argument or a function reference; the
+     * session's takes nothing, so it is told from any other `end()` by its receiver's name.
+     */
     private fun endViolations(model: Model): List<String> =
         model.sources.filterNot { it.path.endsWith("/PanicClear.kt") }.mapNotNull { src ->
-            if (Regex("""\.\s*end\s*\{""").containsMatchIn(src.code)) {
-                "${src.path} calls end on the identity holder. Only PanicClear ends an identity."
+            if (endCall.containsMatchIn(src.code)) {
+                "${src.path} ends an identity or a chat session. Only PanicClear does."
             } else {
                 null
             }

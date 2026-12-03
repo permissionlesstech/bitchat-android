@@ -20,6 +20,10 @@ import dagger.hilt.android.scopes.ActivityRetainedScoped
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Provider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The emergency wipe behind the triple tap. It marks the wipe as pending, stops admission, blanks
@@ -69,6 +73,13 @@ class PanicClear @Inject constructor(
     private companion object {
         const val TAG = "PanicClear"
     }
+
+    /**
+     * How long a panic waits for the conversation store's writer; the bound of the blank frame. A
+     * device test that reopens the app in the middle of a panic lengthens it to hold the panic there.
+     */
+    @VisibleForTesting
+    var conversationWipeMaxWaitMs = 250L
 
     /** The current identity's store. */
     @get:VisibleForTesting
@@ -153,8 +164,21 @@ class PanicClear @Inject constructor(
         reached("geohash sends cancelled")
         stage("mesh data") { old.mesh.clearAllInternalData() }
         reached("mesh data cleared")
+        // On a job of its own, so the wait can be given up. The store erases on its one writer
+        // thread and a call into it returns only when that thread answers; a writer that is stuck
+        // must not keep the screen from blanking. The sandbox wipe deletes that database anyway.
+        val conversationWipe = CoroutineScope(Dispatchers.Unconfined).async {
+            old.appStateStore.panicClearPrivateConversations()
+        }
         try {
-            if (!old.appStateStore.panicClearPrivateConversations()) Log.e(TAG, "The conversation wipe did not confirm")
+            when (withTimeoutOrNull(conversationWipeMaxWaitMs) { conversationWipe.await() }) {
+                true -> Unit
+                false -> Log.e(TAG, "The conversation wipe did not confirm")
+                null -> {
+                    conversationWipe.cancel()
+                    Log.e(TAG, "The conversation wipe did not answer in time")
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "The conversation wipe threw: ${e.javaClass.simpleName}")
         }

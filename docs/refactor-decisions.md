@@ -166,7 +166,7 @@ Facts only where the sources measured them.
   to the new chat on an emulator (API 37), of which the panic itself is under 0.1 s. Not yet
   measured on a phone. The in-process design before it took 1.0 to 2.9 s on an emulator and
   0.79 s on a phone.
-- **Tests.** 1876 JVM tests (3 skipped) across the phone, the core modules, the features and
+- **Tests.** 1877 JVM tests (3 skipped) across the phone, the core modules, the features and
   Wear, after the review fixes and the panic restart. 124 device tests: 106 in `:app`, 6 in `:feature:chat`, 5 in
   `:feature:settings`, 4 in `:feature:location`, 3 in `:feature:share`.
 
@@ -1420,6 +1420,12 @@ Checked and not changed, with the reason:
   back, and after a panic the manager goes with the process.
 - The double read of the current identity in the `@CurrentIdentity MessageRouter` binding: only
   debug and test code use that binding.
+- The foreground service's peer-count job after a stop and a start: a quit that has started
+  always ends the process (see the table), so no service lives through a cancelled quit.
+- A verify link opening with chat not on the stack: the link is handled only once the app is
+  ready, when chat is the root. Opening verification for the chat that is open is intended.
+- Location on and off events moving onboarding from a step other than the location step: this
+  is how onboarding behaves in upstream, and Phase 9 kept its behaviour.
 
 Checked on an emulator (API 37) and not changed: the launch intent from before a panic coming
 back after a hard kill. In ten combinations of notification or verify-link start, panic, kill
@@ -1619,11 +1625,55 @@ message sent afterwards shows; a dark-mode change recreates the Activity and kee
 the identity; a cold start from a synthetic private-message notification intent opens that
 chat; and Quit followed by a reopen within the wait restarts the app on the same identity.
 
+#### Independent review (2026-12-03)
+
+Two reviewers that had not written the code read the 27 commits, one the panic and the removal,
+one the other fixes. Neither found a path where a panic leaves data on disk with the marker
+clear, a remaining caller of the removed code, or a fix that does not do what it says. Each
+finding was checked against the code before anything changed.
+
+Fixed:
+
+| Finding | Fix |
+|---|---|
+| The panic waited without a bound for the conversation store's one writer thread, before the screen was blank. A writer that never answered would have held the panic there: no blank screen, no wipe, no restart, with only the marker left for the next launch. This wait is older than the restart. | The wait is given up after 250 ms, the bound the blank frame has. The sandbox wipe deletes that database by location whatever the store did. The erase runs on a job of its own, because a call into the store's dispatcher returns only when its thread answers, so a timeout around the call itself would not have bounded it. `PanicClearTest`. |
+| The rule that only the panic ends an identity matched `end { }` alone, so `end(::wipe)` or `end({ })` passed, and since the removal nothing flagged a stray end of the chat session. | The rule matches the three forms, and `sessionHolder.end()` by its receiver's name. Its own test has a case for each. |
+| A comment in `Application.onCreate` said the app goes on when the start-up wipe cannot confirm. It stops at the first read of the identity, as 10c-3 decided. `MeshServiceHolder.end` said a running mesh is disposed. | Both corrected. |
+
+Left as they are:
+
+- A running mesh is not disposed in a panic. Its stop disposes it after 200 ms, and the process
+  ends sooner, so its leave announcement may not go out and peers see the old peer ID until it
+  times out. Nothing of it reaches the disk.
+- The line that says how the panic ended speaks for the disk and the system-side cleanups. A
+  relay release or a send cancel that failed in the panic's process still reads "all data
+  wiped".
+- A relay socket's listener is live one statement before its route is recorded. A handshake
+  that finished in that gap would get a socket of the current route cancelled; it fails closed
+  and the relay reconnects.
+- Two command tests in `MessageSendingTest` (`/w` answering, and picking a suggestion) fail on
+  some first runs after a fresh install and pass on the next run. They fail the same way on
+  the commit before these fixes, so the cause is older and not found yet.
+- The typed-text fix for a private chat resolving to a contact has no test, and the Gson keep
+  rules were read against every reflective use but not checked by building a minified release.
+  The watch gets only the mesh keep rule it already had: `:wear` does not depend on
+  `:core:nostr`.
+
+Gate after these fixes: JVM 1877 with 0 failures (3 skipped), lint and both assembles green.
+Device, on an emulator: app 106 passing on the second run, with the two command tests above
+failing on the first run after the install; chat 6, settings 5, location 4, share 3.
+
 #### Open points
 
-- A Back press during the wipe does not reach the app, so the app comes back in front. A Back
+- A Back press during the wipe does not reach the app, so the app comes back in front. The
+  press is delivered to the app's main thread, which the panic holds until the process ends,
+  so the system still counts the app as in front when the restart is asked for. A Back
   press handled just before the wipe starts was not reproduced; the rule that reopens only
   when in front covers it if the system has taken the app out of front by then.
+- Home during a panic at real speed is not proven. The emulator runs paused the wipe, which
+  may have outlasted the time the system waits for an app to pause before it takes it out of
+  front. In a panic of about 80 ms the app may still count as in front and reopen, on the new
+  identity. To check on a phone: Home right after confirming, with no pause.
 - A marker that can never be written: the panic's process still builds no identity and still
   wipes, but the next launch finds no marker, so there is no second wipe and no message
   (unless a cleanup had failed, which is still said).

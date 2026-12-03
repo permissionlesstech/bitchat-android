@@ -32,6 +32,7 @@ import javax.inject.Provider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -258,9 +259,12 @@ class PanicClearTest {
         assertEquals(1, identities.size)
     }
 
+    /** The main thread, on virtual time: a test moves the clock to let a bounded wait run out. */
+    private val mainDispatcher = UnconfinedTestDispatcher()
+
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(mainDispatcher)
         runBlocking {
             doSuspendableAnswer {
                 log += "frame"
@@ -576,6 +580,24 @@ class PanicClearTest {
 
         hold.complete(true)
         assertEquals(1, log.count { it.endsWith(".store.panicClearPrivateConversations") })
+        assertEquals(1, log.count { it.startsWith("sandbox wiped") })
+        assertRestartedOnceWithNoNewIdentity()
+    }
+
+    // The conversation store has one writer thread. If it never answers, the panic must still
+    // blank the screen, wipe the sandbox (which deletes that database by location) and restart.
+    @Test
+    fun `a conversation wipe that never answers does not hold the panic`() {
+        databaseWipe = { awaitCancellation() }
+
+        panic.run()
+        assertEquals("it waits for the store first", 0, restarts)
+        assertFalse(log.contains("frame"))
+
+        mainDispatcher.scheduler.advanceTimeBy(panic.conversationWipeMaxWaitMs + 1)
+        mainDispatcher.scheduler.runCurrent()
+
+        assertTrue("the screen is blanked", log.contains("frame"))
         assertEquals(1, log.count { it.startsWith("sandbox wiped") })
         assertRestartedOnceWithNoNewIdentity()
     }
