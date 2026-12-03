@@ -17,7 +17,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.MessageRouterHolder
+import com.bitchat.android.wifiaware.WifiAwareController
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Inject
+import javax.inject.Provider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,7 +36,40 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class MeshForegroundService : Service() {
+
+    @Inject
+    lateinit var shutdownCoordinator: AppShutdownCoordinator
+
+    @Inject
+    lateinit var meshServicePreferences: MeshServicePreferences
+
+    // Providers, asked when used, so the service keeps nothing of the identity's.
+    @Inject
+    @CurrentIdentity
+    lateinit var meshServiceHolderProvider: Provider<MeshServiceHolder>
+    private val meshServiceHolder: MeshServiceHolder get() = meshServiceHolderProvider.get()
+
+    @Inject
+    @CurrentIdentity
+    lateinit var wifiAwareControllerProvider: Provider<WifiAwareController>
+    private val wifiAwareController: WifiAwareController get() = wifiAwareControllerProvider.get()
+
+    @Inject
+    @CurrentIdentity
+    lateinit var messageRouterHolder: Provider<MessageRouterHolder>
+
+    @Inject
+    @CurrentIdentity
+    lateinit var appStateStore: Provider<AppStateStore>
+
+    /** [start] runs with no service instance, so it reaches the preference store through this. */
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface StartDependencies {
+        fun meshServicePreferences(): MeshServicePreferences
+    }
 
     companion object {
         private const val CHANNEL_ID = "bitchat_mesh_service"
@@ -37,11 +81,18 @@ class MeshForegroundService : Service() {
         const val ACTION_UPDATE_NOTIFICATION = "com.bitchat.android.service.UPDATE_NOTIFICATION"
 
         /** Returns true when the service start request was accepted. */
-        fun start(context: Context): Boolean {
+        fun start(context: Context): Boolean = start(
+            context,
+            EntryPointAccessors
+                .fromApplication(context.applicationContext, StartDependencies::class.java)
+                .meshServicePreferences(),
+        )
+
+        internal fun start(context: Context, preferences: MeshServicePreferences): Boolean {
             val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_START }
 
             // Only launch as an FGS when onStartCommand can promote immediately.
-            val shouldStartForeground = shouldStartAsForeground(context)
+            val shouldStartForeground = shouldStartAsForeground(context, preferences)
 
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (shouldStartForeground) {
@@ -66,7 +117,7 @@ class MeshForegroundService : Service() {
                     false
                 }
             } else {
-                if (MeshServicePreferences.isBackgroundEnabled(true)) {
+                if (preferences.isBackgroundEnabled(true)) {
                     context.startService(intent)
                     true
                 } else {
@@ -81,8 +132,8 @@ class MeshForegroundService : Service() {
             context.startService(intent)
         }
 
-        private fun shouldStartAsForeground(context: Context): Boolean {
-            return MeshServicePreferences.isBackgroundEnabled(true) &&
+        private fun shouldStartAsForeground(context: Context, preferences: MeshServicePreferences): Boolean {
+            return preferences.isBackgroundEnabled(true) &&
                     hasBluetoothPermissionsStatic(context)
         }
 
@@ -104,9 +155,9 @@ class MeshForegroundService : Service() {
     private lateinit var peerAvailabilityNotifier: PeerAvailabilityNotifier
     private var updateJob: Job? = null
     private val meshService: BluetoothMeshService?
-        get() = MeshServiceHolder.meshService
+        get() = meshServiceHolder.meshService
     private val unifiedMeshService: com.bitchat.android.mesh.MeshService?
-        get() = MeshServiceHolder.unifiedMeshService
+        get() = meshServiceHolder.unifiedMeshService
     private val serviceJob = Job()
     // Service lifecycle callbacks and notification state are main-thread confined.
     private val scope = CoroutineScope(Dispatchers.Main.immediate + serviceJob)
@@ -131,7 +182,7 @@ class MeshForegroundService : Service() {
 
         // Notification content is driven by peer-state changes, not a permanent timer.
         updateJob = scope.launch {
-            com.bitchat.android.services.AppStateStore.peers
+            appStateStore.get().peers
                 .map { peers -> peers.distinct().size }
                 .distinctUntilChanged()
                 .collect { peerCount ->
@@ -148,11 +199,10 @@ class MeshForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (isShuttingDown && intent?.action == ACTION_START) {
-            AppShutdownCoordinator.cancelPendingShutdown()
-            isShuttingDown = false
-        }
-        if (isShuttingDown && intent?.action != ACTION_QUIT) {
+        if (isShuttingDown) {
+            // Nothing starts on a process a quit is tearing down. A start means the app is wanted
+            // again, so the quit ends by starting it in a new process.
+            if (intent?.action == ACTION_START) shutdownCoordinator.reopenAfterShutdown()
             return START_NOT_STICKY
         }
         when (intent?.action) {
@@ -160,9 +210,9 @@ class MeshForegroundService : Service() {
                 // Stop FGS and mesh cleanly
                 updateJob?.cancel()
                 updateJob = null
-                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
+                try { messageRouterHolder.get().peek()?.stopOutboxScheduler() } catch (_: Exception) { }
                 try { unifiedMeshService?.stopServices() ?: meshService?.stopServices() } catch (_: Exception) { }
-                try { MeshServiceHolder.clear() } catch (_: Exception) { }
+                try { meshServiceHolder.clear() } catch (_: Exception) { }
                 try { stopForeground(true) } catch (_: Exception) { }
                 clearMeshNotifications()
                 isInForeground = false
@@ -177,7 +227,7 @@ class MeshForegroundService : Service() {
                 clearMeshNotifications()
                 isInForeground = false
                 // Fully stop all background activity, stop Tor (without changing setting), then kill the app
-                AppShutdownCoordinator.requestFullShutdownAndKill(
+                shutdownCoordinator.requestFullShutdownAndKill(
                     app = application,
                     mesh = unifiedMeshService,
                     notificationManager = notificationManager,
@@ -226,19 +276,19 @@ class MeshForegroundService : Service() {
     }
 
     private fun canRunInBackground(): Boolean =
-        MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
+        meshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
 
     private fun ensureMeshStarted() {
         if (isShuttingDown) return
         try {
-            com.bitchat.android.wifiaware.WifiAwareController.startIfPossible()
+            wifiAwareController.startIfPossible()
         } catch (e: Exception) {
             android.util.Log.e("MeshForegroundService", "Failed to ensure Wi-Fi Aware transport: ${e.message}")
         }
 
         try {
             android.util.Log.d("MeshForegroundService", "Ensuring mesh service is started")
-            val service = MeshServiceHolder.getUnifiedOrCreate(applicationContext)
+            val service = meshServiceHolder.getUnifiedOrCreate(applicationContext)
             service.startServices()
         } catch (e: Exception) {
             android.util.Log.e("MeshForegroundService", "Failed to start mesh service: ${e.message}")
@@ -251,7 +301,7 @@ class MeshForegroundService : Service() {
             return
         }
         val count = getUnifiedActivePeerCount()
-        if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
+        if (meshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
             if (lastNotifiedPeerCount != count) {
                 startForegroundCompat(buildNotification(count))
                 lastNotifiedPeerCount = count

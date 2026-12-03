@@ -6,21 +6,39 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.lifecycle.ViewModelProvider
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
-import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.testhook.ChatSessionTestAccess
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
+import com.bitchat.android.panic.PanicRestart
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ConversationRepository
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Rule
 import org.junit.Test
 
 class ComposerEdgeCasesInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    // A panic ends in a restart, which a device test cannot follow. This stands in for it: the
+    // Activity is finished at the restart request, and the test opens the app again.
+    private val restart = PanicRestart()
+    @Before fun installRestart() = restart.install()
+    @After fun uninstallRestart() = restart.uninstall()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val editor = hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Send)
     private fun field() = compose.onNode(editor)
+    private fun session() = ChatSessionTestAccess.of(PanicRestart.resumedActivity())
+    private fun store() = session().panicClear().appStateStore
+    private fun state() = session().chatState()
     private fun start() {
         compose.waitUntil(30_000) { compose.onAllNodes(editor).fetchSemanticsNodes().size == 1 }
         field().assertTextEquals("")
@@ -32,10 +50,11 @@ class ComposerEdgeCasesInstrumentedTest {
         compose.onNodeWithText(context.getString(R.string.panic_confirm_title)).assertIsDisplayed()
     }
     private fun confirmAndWait() {
-        val prior = AppStateStore.publicMessages.value.map { it.id }.toSet()
+        val prior = store().publicMessages.value.map { it.id }.toSet()
         compose.onNodeWithText(context.getString(R.string.panic_confirm_action)).performClick()
+        restart.awaitAndOpenTheAppAgain()
         compose.waitUntil(30_000) {
-            AppStateStore.publicMessages.value.any {
+            store().publicMessages.value.any {
                 it.id !in prior && it.content == context.getString(R.string.system_panic_completed)
             }
         }
@@ -64,7 +83,7 @@ class ComposerEdgeCasesInstrumentedTest {
     }
     @Test fun confirmedWipeDismissesCommandSuggestions() {
         start(); field().performTextInput("/w")
-        val vm = ViewModelProvider(compose.activity)[ChatViewModel::class.java]
+        val vm = state()
         compose.waitUntil(5_000) { vm.showCommandSuggestions.value && vm.commandSuggestions.value.isNotEmpty() }
         val command = vm.commandSuggestions.value.first().command
         compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertIsDisplayed()
@@ -73,18 +92,20 @@ class ComposerEdgeCasesInstrumentedTest {
         assertFalse("pre-wipe command suggestion popup must be dismissed", vm.showCommandSuggestions.value)
         compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertDoesNotExist()
         field().performTextInput("/w")
-        compose.waitUntil(5_000) { vm.showCommandSuggestions.value }
+        // The wipe ended that session; suggestions now come from the new one.
+        val fresh = state()
+        compose.waitUntil(5_000) { fresh.showCommandSuggestions.value }
         compose.onNode(hasText(command) and !hasSetTextAction(), useUnmergedTree = true).assertIsDisplayed()
     }
-    private fun seedMention(nickname: String = "SyntheticMentionPeer"): ChatViewModel {
-        val vm = ViewModelProvider(compose.activity)[ChatViewModel::class.java]
+    private fun seedMention(nickname: String = "SyntheticMentionPeer"): com.bitchat.android.ui.ChatState {
+        val session = session()
+        val vm = session.chatState()
         compose.runOnIdle {
-            vm.meshService.updatePeerInfo(
-                peerID = "aaaabbbbccccdddd", nickname = nickname,
-                noisePublicKey = ByteArray(32) { 1 }, signingPublicKey = ByteArray(32) { 2 },
-                isVerified = false
-            )
-            assertEquals(nickname, vm.meshServiceFacade.getPeerNicknames()["aaaabbbbccccdddd"])
+            val mesh = session.sessionMesh().unified
+            session.sessionMesh().replace(object : MeshService by mesh {
+                override fun getPeerNicknames() = mesh.getPeerNicknames() + ("aaaabbbbccccdddd" to nickname)
+            })
+            assertEquals(nickname, session.sessionMesh().unified.getPeerNicknames()["aaaabbbbccccdddd"])
         }
         field().performTextInput("@" + nickname.dropLast(4))
         compose.waitUntil(5_000) { vm.showMentionSuggestions.value }
@@ -94,7 +115,7 @@ class ComposerEdgeCasesInstrumentedTest {
     @Test fun confirmedWipeDismissesMentionSuggestions() {
         start(); val vm = seedMention()
         openConfirmation(); confirmAndWait(); field().assertTextEquals("")
-        assertFalse("synthetic peer must be removed from fresh mesh", vm.meshServiceFacade.getPeerNicknames().containsKey("aaaabbbbccccdddd"))
+        assertFalse("synthetic peer must be removed from fresh mesh", session().sessionMesh().unified.getPeerNicknames().containsKey("aaaabbbbccccdddd"))
         compose.onNodeWithText("SyntheticMentionPeer", substring = true).assertDoesNotExist()
         assertFalse("pre-wipe mention suggestion popup must be dismissed", vm.showMentionSuggestions.value)
         seedMention("FreshSyntheticPeer")
@@ -110,40 +131,40 @@ class ComposerEdgeCasesInstrumentedTest {
         openConfirmation()
         val confirmAction = compose.onNodeWithText(context.getString(R.string.panic_confirm_action))
             .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-        compose.mainClock.autoAdvance = false
+        // The wipe is held at the conversation store, so the panic's process is still there to
+        // show what the stale callback did to the editor.
+        val store = store()
+        val repositoryField = AppStateStore::class.java.getDeclaredField("conversationRepository").apply { isAccessible = true }
+        val original = repositoryField.get(store)
+        val executor = Executors.newSingleThreadExecutor()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = executor.execute(block)
+        }
+        val database = "synthetic-composer-stale-row-store.db"
+        val held = ConversationRepository(context, dispatcher, database)
+        executor.execute { entered.countDown(); check(release.await(60, TimeUnit.SECONDS)) }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
         try {
+            repositoryField.set(store, held)
             compose.runOnUiThread {
                 assertTrue(confirmAction())
                 assertFalse(vm.showMentionSuggestions.value)
                 assertTrue(staleAction())
             }
-            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
             field().assertTextEquals("")
         } finally {
-            compose.mainClock.autoAdvance = true
+            release.countDown()
+            restart.awaitAndOpenTheAppAgain()
+            repositoryField.set(store, original)
+            held.closeForTest()
+            executor.shutdown()
+            context.deleteDatabase(database)
         }
-        compose.waitUntil(30_000) {
-            !ChatViewModel::class.java.getDeclaredField("panicClearInProgress")
-                .apply { isAccessible = true }.getBoolean(vm)
-        }
-        for (frames in listOf(1, 2)) {
-            field().performTextReplacement("")
-            seedMention()
-            openConfirmation()
-            compose.mainClock.autoAdvance = false
-            try {
-                confirmAndWait()
-                repeat(frames) { compose.mainClock.advanceTimeByFrame() }
-                val retained = compose.onAllNodesWithText("SyntheticMentionPeer", substring = true)
-                val count = retained.fetchSemanticsNodes().size
-                println("EXIT_FRAME=$frames retainedRows=$count")
-                assertEquals("fixture must click a retained mention exit row at frame $frames", 1, count)
-                retained[0].performClick()
-                compose.mainClock.advanceTimeBy(500)
-                field().assertTextEquals("")
-            } finally {
-                compose.mainClock.autoAdvance = true
-            }
-        }
+        // Opened again, the app shows neither the row nor any text it could have put back.
+        field().assertTextEquals("")
+        compose.onNodeWithText("SyntheticMentionPeer", substring = true).assertDoesNotExist()
     }
 }
