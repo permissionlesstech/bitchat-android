@@ -2,6 +2,7 @@ package com.bitchat.android.mesh
 
 import android.content.Context
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.util.toHexString
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoisePeerIdentity
@@ -231,5 +232,5 @@ internal class AuthenticatedPeerStateCoordinator(
     private fun fingerprint(publicKey: ByteArray): String =
         MessageDigest.getInstance("SHA-256")
             .digest(publicKey)
-            .joinToString("") { "%02x".format(it) }
+            .toHexString()
 }
