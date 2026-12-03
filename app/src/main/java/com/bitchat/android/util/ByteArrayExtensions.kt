@@ -11,6 +11,19 @@ private val HEX_CHARS = charArrayOf(
  */
 fun ByteArray.toHexString(): String = toHexString(size)
 
+fun ByteArray.hexSlice(start: Int, endExclusive: Int): String {
+    val count = endExclusive - start
+    if (count <= 0) return ""
+    val out = CharArray(count * 2)
+    var j = 0
+    for (i in start until endExclusive) {
+        val v = this[i].toInt() and 0xFF
+        out[j++] = HEX_CHARS[v ushr 4]
+        out[j++] = HEX_CHARS[v and 0x0F]
+    }
+    return String(out)
+}
+
 fun ByteArray.toHexString(maxBytes: Int): String {
     val count = minOf(size, maxBytes)
     if (count <= 0) return ""
