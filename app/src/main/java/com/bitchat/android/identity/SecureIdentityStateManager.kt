@@ -461,28 +461,65 @@ class SecureIdentityStateManager {
         }
     }
 
+    private fun parseAuthenticatedPeerStateRecord(record: String): Pair<String, AuthenticatedPeerState>? {
+        val fields = record.split(':', limit = 3)
+        if (fields.size != 3) return null
+        val fingerprint = fields[0].lowercase()
+        if (!isValidFingerprint(fingerprint)) return null
+        val capabilities = runCatching {
+            PeerCapabilities(java.lang.Long.parseUnsignedLong(fields[1], 16))
+        }.getOrNull() ?: return null
+        val signingKeyHex = fields[2]
+        if (!isHex64(signingKeyHex, lowercaseOnly = true)) return null
+        val signingKey = signingKeyHex.dataFromHexString() ?: return null
+        return fingerprint to AuthenticatedPeerState(capabilities, signingKey)
+    }
+
     fun getAuthenticatedPeerState(fingerprint: String): AuthenticatedPeerState? {
         if (!isValidFingerprint(fingerprint)) return null
         return synchronized(privateMediaPinsLock) {
             if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized null
             val prefix = "${fingerprint.lowercase()}:"
-            val record = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES)
-                .firstOrNull { it.startsWith(prefix) } ?: return@synchronized null
-            val fields = record.split(':', limit = 3)
-            if (fields.size != 3) return@synchronized null
-            val capabilities = runCatching {
-                PeerCapabilities(java.lang.Long.parseUnsignedLong(fields[1], 16))
-            }.getOrNull() ?: return@synchronized null
-            val signingKeyHex = fields[2]
-            if (!isHex64(signingKeyHex, lowercaseOnly = true)) return@synchronized null
-            val signingKey = signingKeyHex.dataFromHexString()
-                ?: return@synchronized null
-            AuthenticatedPeerState(capabilities, signingKey)
+            readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES)
+                .asSequence()
+                .filter { it.startsWith(prefix, ignoreCase = true) }
+                .mapNotNull(::parseAuthenticatedPeerStateRecord)
+                .firstOrNull()
+                ?.second
         }
     }
 
     fun getAuthenticatedSigningKey(fingerprint: String): ByteArray? =
         getAuthenticatedPeerState(fingerprint)?.signingPublicKey?.copyOf()
+
+    /**
+     * Fingerprint of the persisted authenticated peer state for a peer ID. A peer ID is the
+     * first sixteen hex characters of the fingerprint of its Noise static key. Each record must
+     * parse as a valid authenticated peer state whose 64-hex fingerprint starts with the peer ID;
+     * malformed or unparseable records are skipped without shadowing valid entries.
+     */
+    fun findAuthenticatedFingerprintByPeerID(peerID: String): String? {
+        val prefix = peerID.lowercase()
+        if (prefix.length != 16 || !prefix.all { it in '0'..'9' || it in 'a'..'f' }) return null
+        return synchronized(privateMediaPinsLock) {
+            if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized null
+            val records = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES)
+            fingerprintFieldFor(prefix, records)
+        }
+    }
+
+    /**
+     * The fingerprint field of the first parseable authenticated-peer-state record, in the order
+     * given, whose 64-hex fingerprint starts with [prefix]. Records whose fingerprint, capability,
+     * or signing-key fields do not parse are skipped rather than shadowing valid records.
+     */
+    internal fun fingerprintFieldFor(prefix: String, records: Iterable<String>): String? {
+        val normalizedPrefix = prefix.lowercase()
+        return records.asSequence()
+            .mapNotNull(::parseAuthenticatedPeerStateRecord)
+            .map { it.first }
+            .firstOrNull { it.startsWith(normalizedPrefix) }
+    }
     
     // MARK: - Peer ID Rotation Management (removed)
     // Android now derives peer ID from the persisted Noise identity fingerprint.
