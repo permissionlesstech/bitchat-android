@@ -36,6 +36,63 @@ randomization used by senders. Android caps outbound seal and gift-wrap
 randomization at 22h, leaving 2 hours of slack inside iOS's 24-hour
 subscription window, while retaining its 48-hour receive lookback.
 
+Geohash directory downloads and the weekly bundled-asset update use
+`relays/online_relays_gps.csv` from the bitchat repo, the source used by iOS
+`GeoRelayDirectory`. Android deduplicates accepted rows by a lowercase endpoint
+key, omits port 443, retains other accepted ports in 1 through 65535, and breaks
+distance ties by that key. `RelayDirectoryTest` covers endpoint normalization,
+duplicate deduplication, conflicting-duplicate rejection and distance ties.
+`RelayDirectoryAddressTest` covers whole-directory rejection for invalid
+addresses, coordinate bounds and invalid ports, along with host/IP rules and
+the shared address parity vectors. Shared synthetic selection and address
+vectors and the Android/Swift check commands are documented in
+[the relay-selection test guide](../tools/relay-selection/README.md).
+Matching selections also depend on the loaded entries; source alignment does not
+guarantee matching snapshots or delivery.
+
+`RelayDirectory` rejects the file when a row fails its host, remote-IP,
+coordinate or field-count checks, or when duplicate endpoints have conflicting
+coordinates. It accepts two header forms after trimming and lowercasing:
+`Relay URL,Latitude,Longitude` and `Relay URL,Lat,Lon`. The limits are 512 KiB,
+5,000 nonblank data rows and 5,000 distinct entries. Downloads require at least
+50 entries and retention of at least half the loaded entries, comparing endpoint
+and coordinates. Bundled and cached startup loads use a one-entry floor without
+an overlap baseline.
+
+The weekly asset-update job validates a temporary download with
+`RelayDirectoryAssetUpdateTest` before replacing `nostr_relays.csv`. The test
+uses the production validator with the download entry minimum and the current
+bundled asset as the retention baseline. A failed download or validation leaves
+the bundled asset unchanged.
+
+Directory addresses follow iOS `GeoRelayDirectory.validatedDirectoryAddress` and
+`NostrProtocol.isDisallowedRemoteHost`: bare multi-label ASCII hostnames (with
+optional port) or `wss`/`https` URLs with an empty or root path, rejecting
+userinfo, queries, fragments, non-root paths, unsupported schemes, percent
+escapes, trailing dots, single-label/local/special-use hosts (`localhost`,
+`.localhost`, `.local`, `.internal`, `.home.arpa`), malformed DNS labels,
+IPv4/IPv6 literals, and non-global legacy IPv4 forms. U+001C through U+001F are
+rejected before whitespace trimming, ASCII control characters in coordinates are
+rejected, and Java numeric type suffixes are rejected after decimal numbers and
+hexadecimal exponents while hexadecimal mantissa digits remain supported. Minor
+platform whitespace differences remain (for example, Android rejects
+zero-width-space padding that Foundation trims). `RelayDirectoryValidationTest`
+and `RelayDirectoryBoundaryTest` cover these checks; they do not establish
+acceptance parity for arbitrary inputs.
+
+At startup, a cache with a missing or different source URL is excluded from
+loading, even when deletion returns false. An invalid or oversized
+current-source cache falls back to the bundled asset.
+`RelayDirectoryStartupRobolectricTest` tests this loading decision with
+synthetic files and injected deletion/size failures. Remote downloads refuse
+HTTP redirects and enforce the 512 KiB limit on both `Content-Length` and
+streamed bytes; a download rejected by validation preserves the loaded list and
+leaves the update timestamp unchanged. One refresh worker sleeps until the next
+staleness boundary after a successful update. Failed downloads or rejected
+directories use retry delays of 5, 15, 45, 120 and then 360 minutes, capped at
+360 minutes. Refresh attempts depend on staleness and the running process; their
+success and adoption by existing subscriptions are not guaranteed here.
+
 Geohash (recipient-less) `bitchat1:` envelopes and their acks carry 8 fresh
 random bytes in the embedded packet's sender field, never the mesh peer ID,
 which would link a geohash identity to the device. Receivers key these

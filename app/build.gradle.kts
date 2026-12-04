@@ -224,9 +224,24 @@ dependencies {
 
 // Robolectric resolves Android runtime jars itself (outside Gradle dependency resolution).
 // Its legacy repo1 endpoint rejects cold GitHub-hosted runners with HTTP 403.
+// The weekly updater also validates a staged download without replacing the asset.
+val relayDirectoryCandidate = providers.gradleProperty("relayDirectoryCandidate")
+val rootProjectDir = rootProject.layout.projectDirectory
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty(
         "robolectric.dependency.repo.url",
         "https://repo.maven.apache.org/maven2"
     )
+    inputs.file(layout.projectDirectory.file("src/main/assets/nostr_relays.csv"))
+        .withPropertyName("bundledRelayDirectory")
+        .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.NONE)
+    relayDirectoryCandidate.orNull?.let { candidate ->
+        require(candidate.isNotBlank()) { "relayDirectoryCandidate must not be blank" }
+        val candidateFile = File(candidate).takeIf { it.isAbsolute }
+            ?: rootProjectDir.file(candidate).asFile
+        inputs.file(candidateFile)
+            .withPropertyName("relayDirectoryCandidate")
+            .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.NONE)
+        systemProperty("relayDirectoryCandidate", candidateFile.absolutePath)
+    }
 }
