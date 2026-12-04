@@ -645,17 +645,16 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                 color = colorScheme.onSurface,
             )
 
-            // Try to load the file packet from the path
+            // Name and size only. The bytes are read when the viewer opens, not while this
+            // row is composed during a scroll.
             val packet = try {
                 val file = java.io.File(path)
-                if (file.exists()) {
-                    // Create a temporary BitchatFilePacket for display
-                    // In a real implementation, this would be stored with the packet metadata
+                if (file.isFile) {
                     com.bitchat.android.model.BitchatFilePacket(
                         fileName = file.name,
                         fileSize = file.length(),
                         mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
-                        content = file.readBytes()
+                        content = ByteArray(0)
                     )
                 } else null
             } catch (e: Exception) {
@@ -683,6 +682,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                             // Static file display with open/save dialog
                             FileMessageItem(
                                 packet = packet,
+                                contentPath = path,
                                 onFileClick = {
                                     // handled inside FileMessageItem via dialog
                                 }
