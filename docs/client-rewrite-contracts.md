@@ -36,6 +36,25 @@ randomization used by senders. Android caps outbound seal and gift-wrap
 randomization at 22h, leaving 2 hours of slack inside iOS's 24-hour
 subscription window, while retaining its 48-hour receive lookback.
 
+Geohash directory downloads and the weekly bundled-asset update use
+`relays/online_relays_gps.csv` from the bitchat repo, the source used by iOS
+`GeoRelayDirectory`. Android deduplicates parsed rows by a lowercase endpoint key,
+omits port 443, includes other ports in 1 through 65535, and
+breaks distance ties by that key. `RelayDirectoryTest` covers endpoint normalization, duplicate removal and distance ties.
+`RelayDirectoryAddressTest` covers address rejection, host/IP rules, coordinate bounds and port boundaries;
+`RelayDirectoryPortTest` covers integer-conversion overflow. Shared synthetic selection
+and address vectors and the Android/Swift check commands are documented in
+[the relay-selection test guide](../tools/relay-selection/README.md).
+
+Matching selections depend on the loaded entries. Bundled and cached copies
+can differ between clients; a configured source URL does not establish equal
+snapshots or successful delivery. CSV parsing on Android remains permissive: rows with fewer
+than three fields or invalid/out-of-range coordinates are skipped, and duplicate
+endpoints keep the first accepted row (whereas iOS rejects an entire directory on any malformed or conflicting row). Directory addresses accept bare multi-label ASCII hostnames (with optional port) or
+`wss`/`https` URLs with an empty or root path, enforcing iOS's host and remote-IP rules: userinfo, queries, fragments,
+non-root paths, unsupported schemes, trailing dots, single-label/local/special-use hosts (`localhost`, `.localhost`, `.local`, `.internal`, `.home.arpa`), malformed DNS labels, IPv4/IPv6 literals, and non-global legacy IPv4 forms are skipped. For a host followed by a digit-only port, an integer-conversion failure skips
+that row. `RelayDirectoryPortTest` covers oversized ports between valid rows.
+
 Geohash (recipient-less) `bitchat1:` envelopes and their acks carry 8 fresh
 random bytes in the embedded packet's sender field, never the mesh peer ID,
 which would link a geohash identity to the device. Receivers key these
