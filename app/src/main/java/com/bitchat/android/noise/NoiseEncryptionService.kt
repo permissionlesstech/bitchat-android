@@ -3,6 +3,7 @@ package com.bitchat.android.noise
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.util.toHexString
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import java.security.MessageDigest
@@ -137,7 +138,7 @@ class NoiseEncryptionService(private val context: Context) {
     fun getIdentityFingerprint(): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val hash = digest.digest(staticIdentityPublicKey)
-        return hash.joinToString("") { "%02x".format(it) }
+        return hash.toHexString()
     }
     
     /**
@@ -445,7 +446,7 @@ class NoiseEncryptionService(private val context: Context) {
     private fun calculateFingerprint(publicKey: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val hash = digest.digest(publicKey)
-        return hash.joinToString("") { "%02x".format(it) }
+        return hash.toHexString()
     }
     
     // MARK: - Packet Signing/Verification

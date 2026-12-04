@@ -1032,7 +1032,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private fun sha256Hex(bytes: ByteArray): String = try {
         val md = java.security.MessageDigest.getInstance("SHA-256")
         md.update(bytes)
-        md.digest().joinToString("") { "%02x".format(it) }
+        md.digest().toHexString()
     } catch (_: Exception) { bytes.size.toString(16) }
     
     /**

@@ -1,6 +1,7 @@
 package com.bitchat.android.noise
 
 import android.util.Log
+import com.bitchat.android.util.toHexString
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
@@ -179,7 +180,7 @@ class NoiseChannelEncryption {
         return try {
             val digest = MessageDigest.getInstance("SHA-256")
             val hash = digest.digest(key.encoded)
-            hash.joinToString("") { "%02x".format(it) }
+            hash.toHexString()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to calculate key commitment: ${e.message}")
             null
