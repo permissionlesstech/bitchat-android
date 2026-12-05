@@ -1552,12 +1552,17 @@ class ChatViewModel(
         privateChatManager.clearAllPrivateChats()
         dataManager.clearAllData()
         conversationListPreferences.clearAll()
-        // Live voice is opt-in; a wipe must not leave it switched on for the next person.
-        LiveVoicePreferences.reset(getApplication())
         
         // Every stage that wipes data at rest reports here. The success message is a
         // security assurance, so it requires all of them, not just the conversation database.
         var wipeComplete = true
+
+        // Live voice is opt-in; a wipe must not leave it switched on for the next person.
+        // The reset is a confirmed write, so a failed one cannot be reported as a clean wipe.
+        val liveVoiceReset = withContext(Dispatchers.IO) {
+            LiveVoicePreferences.reset(getApplication())
+        }
+        if (!liveVoiceReset) wipeComplete = false
 
         // Clear seen message store and MessageRouter outbox
         try {

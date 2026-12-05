@@ -1,5 +1,6 @@
 package com.bitchat.android.features.voice
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.content.edit
 
@@ -25,10 +26,18 @@ object LiveVoicePreferences {
             .edit { putBoolean(ENABLED, enabled) }
     }
 
-    /** Forgets the user's choice so the next read returns [DEFAULT_ENABLED]. Used by panic wipe. */
-    fun reset(context: Context) {
+    /**
+     * Forgets the user's choice so the next read returns [DEFAULT_ENABLED]. Used by panic wipe.
+     *
+     * Writes synchronously and returns whether the removal reached storage, so the caller can
+     * report an incomplete wipe instead of a clean one. Call it off the main thread.
+     */
+    // KTX edit {} discards commit()'s result, which panic wipe needs to report an incomplete wipe.
+    @SuppressLint("UseKtx")
+    fun reset(context: Context): Boolean =
         context.applicationContext
             .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit { remove(ENABLED) }
-    }
+            .edit()
+            .remove(ENABLED)
+            .commit()
 }
