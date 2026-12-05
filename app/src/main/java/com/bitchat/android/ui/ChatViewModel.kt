@@ -1552,6 +1552,8 @@ class ChatViewModel(
         privateChatManager.clearAllPrivateChats()
         dataManager.clearAllData()
         conversationListPreferences.clearAll()
+        // Live voice is opt-in; a wipe must not leave it switched on for the next person.
+        LiveVoicePreferences.reset(getApplication())
         
         // Every stage that wipes data at rest reports here. The success message is a
         // security assurance, so it requires all of them, not just the conversation database.
