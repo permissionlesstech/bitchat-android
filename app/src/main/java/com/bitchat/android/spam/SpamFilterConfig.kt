@@ -25,13 +25,40 @@ data class SpamFilterConfig(
      * How far in the past a message timestamp is trusted. Relay backfill (geohash subscribes to
      * the last hour) and mesh sync deliver history in bursts, so buckets run on message time;
      * older or future timestamps are clamped into [now - maxBackdateMs, now].
+     * Mesh sync can deliver public messages hours old (iOS accepts and serves them up to 6 hours),
+     * so a shorter window would charge all older history at one instant and hide most of it.
+     * Geohash messages keep a 1-hour window ([GEOHASH_MAX_BACKDATE_MS]).
      */
-    val maxBackdateMs: Long = 60 * 60 * 1000L,
+    val maxBackdateMs: Long = 6 * 60 * 60 * 1000L,
+    /**
+     * Messages judged more than [syncedHistoryAgeMs] back are synced history. Their message time
+     * buys budget, so a sender who backdates its own posts would pass faster than the live rate.
+     * Such messages also spend from this per-sender budget, counted on arrival time: a burst of
+     * 30, then 30 every 10 minutes. A real sync burst fits in it.
+     */
+    val syncedHistoryBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 30.0,
+        refillPerSecond = 30.0 / 600.0
+    ),
+    val syncedHistoryAgeMs: Long = 60 * 60 * 1000L,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */
     val maxRememberedVerdicts: Int = 4_000
-)
+) {
+    companion object {
+        /**
+         * How far in the past a geohash message timestamp is trusted: the history a geohash
+         * subscription asks relays for. A relay's `since` is fixed when the subscription starts,
+         * so in a long session an older backdated event can still arrive.
+         */
+        const val GEOHASH_MAX_BACKDATE_MS: Long = 60 * 60 * 1000L
+
+        /** The time a geohash message is judged at, clamped into [now - GEOHASH_MAX_BACKDATE_MS, now]. */
+        fun geohashJudgedTimeMs(timestampMs: Long, nowMs: Long = System.currentTimeMillis()): Long =
+            timestampMs.coerceIn(nowMs - GEOHASH_MAX_BACKDATE_MS, nowMs)
+    }
+}
 
 data class TokenBucketConfig(
     val capacity: Double,

@@ -71,6 +71,10 @@ class SpamFilter(
             listOf(config.messageBucket, config.characterBucket, config.linkBucket)
         )
         val history = ArrayDeque<Fingerprint>()
+
+        /** Arrival-time budget for synced history ([SpamFilterConfig.syncedHistoryBucket]). */
+        var syncedHistoryTokens = config.syncedHistoryBucket.capacity
+        var syncedHistoryRefilledAtMs = -1L
     }
 
     private val senders = object : LinkedHashMap<String, SenderState>(64, 0.75f, true) {
@@ -138,7 +142,7 @@ class SpamFilter(
                 text != null && repeatsHistory(state, text.size, fingerprint!!) -> SpamVerdict.REPEATED_MESSAGE
                 text != null && repeatsOtherSenders(senderKey, text.size, fingerprint!!) ->
                     SpamVerdict.REPEATED_ACROSS_USERS
-                else -> admitRate(state, content, time, isText)
+                else -> admitRate(state, content, time, now, isText)
             }
 
             if (text != null && fingerprint != null) {
@@ -211,11 +215,26 @@ class SpamFilter(
     private fun lengthsCanMatch(a: Int, b: Int): Boolean =
         minOf(a, b).toDouble() / maxOf(a, b) >= config.repetition.repeatedMessageSimilarity
 
-    private fun admitRate(state: SenderState, content: String, timeMs: Long, isText: Boolean): SpamVerdict {
+    private fun admitRate(state: SenderState, content: String, timeMs: Long, nowMs: Long, isText: Boolean): SpamVerdict {
+        // Synced history is judged on its message time, which the sender chose, so it also
+        // spends an arrival-time budget: backdating then buys little over the live rate.
+        val isSyncedHistory = nowMs - timeMs > config.syncedHistoryAgeMs
+        if (isSyncedHistory) {
+            val bucket = config.syncedHistoryBucket
+            if (state.syncedHistoryRefilledAtMs >= 0 && nowMs > state.syncedHistoryRefilledAtMs) {
+                val refill = (nowMs - state.syncedHistoryRefilledAtMs) / 1000.0 * bucket.refillPerSecond
+                state.syncedHistoryTokens = minOf(bucket.capacity, state.syncedHistoryTokens + refill)
+            }
+            state.syncedHistoryRefilledAtMs = nowMs
+            if (state.syncedHistoryTokens < 1.0) return SpamVerdict.MESSAGE_RATE
+        }
         val characters = if (isText) content.codePointCount(0, content.length).toDouble() else 0.0
         val links = if (isText) LinkCounter.count(content).toDouble() else 0.0
         return when (state.rate.tryAdmit(timeMs, doubleArrayOf(1.0, characters, links))) {
-            -1 -> SpamVerdict.ALLOWED
+            -1 -> {
+                if (isSyncedHistory) state.syncedHistoryTokens -= 1.0
+                SpamVerdict.ALLOWED
+            }
             0 -> SpamVerdict.MESSAGE_RATE
             1 -> SpamVerdict.CHARACTER_RATE
             else -> SpamVerdict.LINK_RATE
