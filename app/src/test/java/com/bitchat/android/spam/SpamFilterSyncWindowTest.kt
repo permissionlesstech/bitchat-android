@@ -91,6 +91,45 @@ class SpamFilterSyncWindowTest {
         assertTrue(verdicts.all { it == SpamVerdict.ALLOWED })
     }
 
+    /** Unrelated made-up words, so no two lines are near-copies. */
+    private fun prose(count: Int): List<String> {
+        val random = kotlin.random.Random(7)
+        return List(count) {
+            buildString {
+                while (length < 40) {
+                    if (isNotEmpty()) append(' ')
+                    repeat(random.nextInt(2, 8)) { append('a' + random.nextInt(26)) }
+                }
+            }.take(40)
+        }
+    }
+
+    @Test
+    fun `synced history is capped per sender on arrival`() {
+        val lines = prose(80)
+        // 40 lines per sender, one every 7 minutes, from 350 to 77 minutes ago, in one burst.
+        val alice = (0 until 40).map { send(lines[it], minutesAgo = 350.0 - it * 7) }
+        val bob = (0 until 40).map { send(lines[40 + it], sender = "mesh:bob", minutesAgo = 350.0 - it * 7) }
+        assertEquals(30, alice.count { it == SpamVerdict.ALLOWED })
+        assertTrue(alice.takeLast(10).all { it == SpamVerdict.MESSAGE_RATE })
+        assertEquals(30, bob.count { it == SpamVerdict.ALLOWED })
+    }
+
+    @Test
+    fun `a sender who backdates gains little over the live rate`() {
+        val lines = prose(600)
+        // One message per second for 10 minutes, each claiming to be 10 s after the last,
+        // starting 6 hours back: on message time alone, every one would pass.
+        val start = now - 6 * 60 * 60 * 1000L + 60_000L
+        var allowed = 0
+        lines.forEachIndexed { i, line ->
+            now += 1_000L
+            if (filter.check("mesh:mallory", "b$i", line, start + i * 10_000L) == SpamVerdict.ALLOWED) allowed++
+        }
+        // 30 at once, then 30 every 10 minutes: about 60, close to the live 6 + 60.
+        assertTrue("allowed=$allowed", allowed in 55..61)
+    }
+
     @Test
     fun `geohash judged time is clamped into the last hour`() {
         val nowMs = 2_000_000_000L

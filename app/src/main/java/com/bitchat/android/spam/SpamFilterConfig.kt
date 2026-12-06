@@ -30,6 +30,17 @@ data class SpamFilterConfig(
      * Geohash messages keep a 1-hour window ([GEOHASH_MAX_BACKDATE_MS]).
      */
     val maxBackdateMs: Long = 6 * 60 * 60 * 1000L,
+    /**
+     * Messages judged more than [syncedHistoryAgeMs] back are synced history. Their message time
+     * buys budget, so a sender who backdates its own posts would pass faster than the live rate.
+     * Such messages also spend from this per-sender budget, counted on arrival time: a burst of
+     * 30, then 30 every 10 minutes. A real sync burst fits in it.
+     */
+    val syncedHistoryBucket: TokenBucketConfig = TokenBucketConfig(
+        capacity = 30.0,
+        refillPerSecond = 30.0 / 600.0
+    ),
+    val syncedHistoryAgeMs: Long = 60 * 60 * 1000L,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */
