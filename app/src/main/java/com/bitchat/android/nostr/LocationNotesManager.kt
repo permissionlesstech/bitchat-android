@@ -20,6 +20,15 @@ class LocationNotesManager private constructor() {
         private const val TAG = "LocationNotesManager"
         private const val MAX_NOTES_IN_MEMORY = 500
         
+        /** How often shown notes are checked for a passed NIP-40 expiration (as iOS). */
+        private const val EXPIRY_PRUNE_INTERVAL_MS = 60_000L
+
+        /** NIP-40: a note is expired once its expiration time has come (iOS uses the same rule). */
+        internal fun isExpired(expiresAt: Long?, nowSeconds: Long): Boolean =
+            expiresAt != null && expiresAt <= nowSeconds
+
+        private fun currentEpochSeconds(): Long = System.currentTimeMillis() / 1000
+
         @Volatile
         private var INSTANCE: LocationNotesManager? = null
         
@@ -38,7 +47,9 @@ class LocationNotesManager private constructor() {
         val pubkey: String,
         val content: String,
         val createdAt: Int,
-        val nickname: String?
+        val nickname: String?,
+        /** NIP-40 expiration in Unix seconds, when the note has one. */
+        val expiresAt: Long? = null
     ) {
         /**
          * Display name for the note - matches iOS exactly
@@ -99,6 +110,7 @@ class LocationNotesManager private constructor() {
     private var liveLocationToken: Long? = null
     private var subscribeRetryJob: Job? = null
     private var initialLoadJob: Job? = null
+    private var expiryPruneJob: Job? = null
 
     init {
         LiveLocationPrivacyGate.addRevocationListener(::stop)
@@ -435,6 +447,12 @@ class LocationNotesManager private constructor() {
             return
         }
         
+        // NIP-40: relays do not have to enforce expiration, so drop expired notes here.
+        val expiresAt = event.expirationSeconds()
+        if (isExpired(expiresAt, currentEpochSeconds())) {
+            return
+        }
+
         // Deduplicate
         if (noteIDs.contains(event.id)) {
             return
@@ -450,7 +468,8 @@ class LocationNotesManager private constructor() {
             pubkey = event.pubkey,
             content = event.content,
             createdAt = event.createdAt,
-            nickname = nickname
+            nickname = nickname,
+            expiresAt = expiresAt
         )
         
         // Add to collection
@@ -463,6 +482,10 @@ class LocationNotesManager private constructor() {
             trimOldestNotes()
         }
         
+        if (expiresAt != null) {
+            startExpiryPruneIfNeeded()
+        }
+
         // Update state
         if (!_initialLoadComplete.value!!) {
             _initialLoadComplete.value = true
@@ -470,6 +493,29 @@ class LocationNotesManager private constructor() {
         _state.value = State.READY
     }
     
+    /**
+     * Remove shown notes whose NIP-40 expiration has passed. A note can
+     * expire while the sheet is open.
+     */
+    internal fun pruneExpiredNotes(nowSeconds: Long = currentEpochSeconds()) {
+        val currentNotes = _notes.value
+        val kept = currentNotes.filterNot { isExpired(it.expiresAt, nowSeconds) }
+        if (kept.size != currentNotes.size) {
+            _notes.value = kept
+        }
+    }
+
+    /** Runs [pruneExpiredNotes] every minute while a shown note has an expiration. */
+    private fun startExpiryPruneIfNeeded() {
+        if (expiryPruneJob?.isActive == true) return
+        expiryPruneJob = scope.launch {
+            while (_notes.value.any { it.expiresAt != null }) {
+                delay(EXPIRY_PRUNE_INTERVAL_MS)
+                pruneExpiredNotes()
+            }
+        }
+    }
+
     /**
      * Trim oldest notes to stay within memory limit
      */
@@ -502,6 +548,8 @@ class LocationNotesManager private constructor() {
         subscribeRetryJob = null
         initialLoadJob?.cancel()
         initialLoadJob = null
+        expiryPruneJob?.cancel()
+        expiryPruneJob = null
 
         if (subscriptionIDs.isNotEmpty()) {
             subscriptionIDs.values.forEach { subId ->

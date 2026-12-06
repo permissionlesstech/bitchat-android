@@ -205,6 +205,15 @@ data class NostrEvent(
             false
         }
     }
+
+    /**
+     * NIP-40 expiration time in Unix seconds, from the first `expiration` tag
+     * with a readable value (as iOS reads it), or null when there is none.
+     */
+    fun expirationSeconds(): Long? =
+        tags.firstNotNullOfOrNull { tag ->
+            if (tag.size >= 2 && tag[0] == "expiration") tag[1].toLongOrNull() else null
+        }
 }
 
 /**
