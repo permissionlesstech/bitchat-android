@@ -109,4 +109,53 @@ class TransportBridgeServiceTest {
         )
         assertEquals(2, attempts)
     }
+
+    @Test
+    fun `RSR packet with positive TTL is not bridged and does not block an unmarked copy`() = runTest {
+        var broadcastCount = 0
+        var reportCount = 0
+        var peerCount = 0
+        TransportBridgeService.register(
+            targetId,
+            object : TransportBridgeService.TransportLayer {
+                override fun send(packet: RoutedPacket) {
+                    broadcastCount += 1
+                }
+
+                override suspend fun sendAndReport(packet: RoutedPacket): Boolean {
+                    reportCount += 1
+                    return true
+                }
+
+                override fun sendToPeer(peerID: String, packet: BitchatPacket) {
+                    peerCount += 1
+                }
+            }
+        )
+        val basePacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = ByteArray(8) { 7 },
+            recipientID = null,
+            timestamp = System.nanoTime().toULong(),
+            payload = "sync replay".toByteArray(),
+            signature = ByteArray(64) { 8 },
+            ttl = 5u
+        )
+        val rsrPacket = basePacket.copy(isRSR = true)
+        val sourceId = "source-${UUID.randomUUID()}"
+
+        TransportBridgeService.broadcast(sourceId, RoutedPacket(rsrPacket))
+        assertFalse(TransportBridgeService.broadcastAndReport(sourceId, RoutedPacket(rsrPacket)))
+        TransportBridgeService.sendToPeer(sourceId, "1122334455667788", rsrPacket)
+        assertEquals(0, broadcastCount)
+        assertEquals(0, reportCount)
+        assertEquals(0, peerCount)
+
+        // Dropping the RSR packet must not have poisoned dedup for an authentic unmarked copy.
+        assertTrue(TransportBridgeService.broadcastAndReport(sourceId, RoutedPacket(basePacket)))
+        TransportBridgeService.sendToPeer(sourceId, "1122334455667788", basePacket)
+        assertEquals(1, reportCount)
+        assertEquals(1, peerCount)
+    }
 }
