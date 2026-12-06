@@ -27,8 +27,6 @@ class LocationNotesManager private constructor() {
         internal fun isExpired(expiresAt: Long?, nowSeconds: Long): Boolean =
             expiresAt != null && expiresAt <= nowSeconds
 
-        private fun currentEpochSeconds(): Long = System.currentTimeMillis() / 1000
-
         @Volatile
         private var INSTANCE: LocationNotesManager? = null
         
@@ -111,6 +109,13 @@ class LocationNotesManager private constructor() {
     private var subscribeRetryJob: Job? = null
     private var initialLoadJob: Job? = null
     private var expiryPruneJob: Job? = null
+
+    /** Wall clock in Unix seconds for NIP-40 checks; tests replace it. */
+    internal var clock: () -> Long = { System.currentTimeMillis() / 1000 }
+
+    /** Number of note IDs kept for deduplication; tests check that it stays bounded. */
+    internal val deduplicationIdCount: Int
+        get() = noteIDs.size
 
     init {
         LiveLocationPrivacyGate.addRevocationListener(::stop)
@@ -449,7 +454,7 @@ class LocationNotesManager private constructor() {
         
         // NIP-40: relays do not have to enforce expiration, so drop expired notes here.
         val expiresAt = event.expirationSeconds()
-        if (isExpired(expiresAt, currentEpochSeconds())) {
+        if (isExpired(expiresAt, clock())) {
             return
         }
 
@@ -497,12 +502,14 @@ class LocationNotesManager private constructor() {
      * Remove shown notes whose NIP-40 expiration has passed. A note can
      * expire while the sheet is open.
      */
-    internal fun pruneExpiredNotes(nowSeconds: Long = currentEpochSeconds()) {
-        val currentNotes = _notes.value
-        val kept = currentNotes.filterNot { isExpired(it.expiresAt, nowSeconds) }
-        if (kept.size != currentNotes.size) {
-            _notes.value = kept
-        }
+    internal fun pruneExpiredNotes() {
+        val now = clock()
+        val (expired, kept) = _notes.value.partition { isExpired(it.expiresAt, now) }
+        if (expired.isEmpty()) return
+        _notes.value = kept
+        // Keep the ID set as small as the shown list. A relay replay of a removed
+        // note cannot add it back: handleEvent drops it as expired first.
+        expired.forEach { noteIDs.remove(it.id) }
     }
 
     /** Runs [pruneExpiredNotes] every minute while a shown note has an expiration. */
