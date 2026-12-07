@@ -1,11 +1,12 @@
 # Packet payload limits
 
 Receive-side admission rules for the decoded payload of a mesh packet. They
-match iOS `PacketPayloadLimits` (bitchat iOS #1719). Senders and the wire
-format are unchanged; these rules only decide which frames a receiver decodes.
+match iOS `PacketPayloadLimits` (bitchat iOS #1719). The wire format is
+unchanged; media senders use the same ratio table so receivers do not reject
+their frames.
 
 Implementation: `app/src/main/java/com/bitchat/android/protocol/PacketPayloadLimits.kt`,
-enforced in `BinaryProtocol.decodeCore`.
+enforced in `BinaryProtocol` on encode and decode.
 
 ## Why per type
 
@@ -22,10 +23,16 @@ frame-wide ceiling turns airtime into memory on every node.
 2. For a compressed payload, the declared original size is checked against
    `cap(T)` before any output buffer is allocated.
 3. For a compressed payload, a declared original size greater than
-   `1032 × compressedBytes` is rejected before inflating. 1032:1 is raw
-   DEFLATE's hard expansion ceiling (every 258-byte match costs at least two
-   bits), so no real stream can exceed it.
-4. A frame that breaks a rule fails to decode and is dropped like any other
+   `ratio(T) × compressedBytes` is rejected before inflating. For
+   `FILE_TRANSFER` and `NOISE_ENCRYPTED`, `ratio(T)` is 32, matching iOS:
+   legitimate media is already compressed and Noise ciphertext is
+   incompressible. For every other type it is 1032, raw DEFLATE's hard
+   expansion ceiling (every 258-byte match costs at least two bits), so no
+   real stream can exceed it.
+4. A media encoder leaves a payload uncompressed when compression would
+   exceed the 32:1 receiver cap, again matching iOS. Compression at exactly
+   the cap remains allowed.
+5. A frame that breaks a rule fails to decode and is dropped like any other
    malformed frame: it is not relayed or stored for sync.
 
 ## Caps
@@ -59,7 +66,8 @@ gives the gossip stores byte budgets. Android has not ported those yet.
 ## Tests
 
 - `PacketPayloadLimitsWireContractTest`: literal frames with real DEFLATE
-  bodies at and one byte past the announce and message caps, the media
-  exemption, and the 1032:1 rejection.
+  bodies at and one byte past the announce and message caps, inside and past
+  the media 32:1 expansion bound, and past the non-media 1032:1 bound.
 - `PacketPayloadLimitsTest`: every capped type at and past its cap, compressed
-  and uncompressed.
+  and uncompressed, plus exact 32:1 and 1032:1 ratio boundaries.
+- `BinaryProtocolTest`: media encoder behavior either side of the 32:1 ratio.

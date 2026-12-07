@@ -261,9 +261,12 @@ object BinaryProtocol {
                 // across clients, but the "only if smaller" check need not.
             } else if (CompressionUtil.shouldCompress(payload)) {
                 CompressionUtil.compress(payload)?.let { compressedPayload ->
-                    originalPayloadSize = payload.size
-                    payload = compressedPayload
-                    isCompressed = true
+                    val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(packet.type)
+                    if (payload.size.toLong() <= compressedPayload.size.toLong() * maxDeflateRatio) {
+                        originalPayloadSize = payload.size
+                        payload = compressedPayload
+                        isCompressed = true
+                    }
                 }
             }
             
@@ -541,8 +544,13 @@ object BinaryProtocol {
                     return null
                 }
                 // Security check: Compression bomb protection
-                if (originalSize.toLong() > compressedSize.toLong() * PacketPayloadLimits.MAX_DEFLATE_RATIO) {
-                    Log.w("BinaryProtocol", "🚫 Impossible compression ratio: $originalSize bytes from $compressedSize")
+                val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(type)
+                if (originalSize.toLong() > compressedSize.toLong() * maxDeflateRatio) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "🚫 Impossible compression ratio for type $type: " +
+                            "$originalSize bytes from $compressedSize (max ${maxDeflateRatio}x)"
+                    )
                     return null
                 }
                 

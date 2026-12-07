@@ -274,6 +274,52 @@ class BinaryProtocolTest {
             original.payload.size, decoded.payload.size)
     }
 
+    @Test
+    fun `media payload compressing past 32 to 1 stays uncompressed on encode`() {
+        val payload = ByteArray(4096)
+        val packet = makePacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            payload = payload
+        )
+
+        val encoded = BinaryProtocol.encode(packet, padding = false)
+        assertNotNull("Encoding must not return null", encoded)
+
+        val flags = encoded!![11].toUByte()
+        assertEquals(
+            "a media frame past the iOS media ratio must not be compressed",
+            0u.toUByte(),
+            flags and BinaryProtocol.Flags.IS_COMPRESSED
+        )
+        assertArrayEquals(payload, BinaryProtocol.decode(encoded)!!.payload)
+    }
+
+    @Test
+    fun `media payload within 32 to 1 stays compressed on encode`() {
+        // 128 distinct byte values pass the entropy probe, while their repeating
+        // order compresses to less than a 32:1 expansion.
+        val payload = ByteArray(4096) { (it % 128).toByte() }
+        val compressed = CompressionUtil.compress(payload)
+        assertNotNull(compressed)
+        assertTrue(payload.size <= compressed!!.size * PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO)
+
+        val packet = makePacket(
+            version = 2u,
+            type = MessageType.NOISE_ENCRYPTED.value,
+            payload = payload
+        )
+        val encoded = BinaryProtocol.encode(packet, padding = false)
+        assertNotNull("Encoding must not return null", encoded)
+
+        val flags = encoded!![11].toUByte()
+        assertTrue(
+            "a media frame inside the iOS media ratio should stay compressed",
+            (flags and BinaryProtocol.Flags.IS_COMPRESSED) != 0u.toUByte()
+        )
+        assertArrayEquals(payload, BinaryProtocol.decode(encoded)!!.payload)
+    }
+
     /**
      * Small payload skips compression
      *
@@ -1051,8 +1097,8 @@ class BinaryProtocolTest {
         val raw = compressedPacket(
             version = 2u,
             originalSize = max,
-            // Enough deflate bytes that the declared size stays within DEFLATE's 1032:1 bound.
-            compressedData = ByteArray(max / PacketPayloadLimits.MAX_DEFLATE_RATIO + 1) { it.toByte() },
+            // Enough deflate bytes that the declared size stays within the media type's 32:1 bound.
+            compressedData = ByteArray(max / PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO + 1) { it.toByte() },
             type = MessageType.FILE_TRANSFER.value
         )
         var calls = 0
@@ -1073,7 +1119,7 @@ class BinaryProtocolTest {
         val raw = compressedPacket(
             version = 2u,
             originalSize = max + 1,
-            compressedData = ByteArray(max / PacketPayloadLimits.MAX_DEFLATE_RATIO + 1) { it.toByte() },
+            compressedData = ByteArray(max / PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO + 1) { it.toByte() },
             type = MessageType.FILE_TRANSFER.value
         )
         var calls = 0

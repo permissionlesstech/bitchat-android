@@ -14,9 +14,9 @@ import org.junit.Test
  * docs/PACKET_PAYLOAD_LIMITS.md.
  *
  * Every frame is literal wire bytes with a real raw-DEFLATE body (zlib level 9,
- * window bits -15, over an all-zero payload), decoded through the production
- * decompressor. Sender 1011121314151617, timestamp 0x0102030405060708, TTL 7,
- * flags IS_COMPRESSED, no padding.
+ * window bits -15), decoded through the production decompressor. Sender
+ * 1011121314151617, timestamp 0x0102030405060708, TTL 7, flags IS_COMPRESSED,
+ * no padding.
  */
 class PacketPayloadLimitsWireContractTest {
 
@@ -51,21 +51,35 @@ class PacketPayloadLimitsWireContractTest {
     }
 
     @Test
-    fun `file transfer keeps the framed-file ceiling for the same body`() {
-        // Byte-identical to MESSAGE_131073 except the type byte (0x22).
-        val packet = BinaryProtocol.decode(hex(FILE_TRANSFER_131073))
+    fun `file transfer inside the 32 to 1 media bound is accepted`() {
+        val packet = BinaryProtocol.decode(hex(FILE_TRANSFER_4096_RATIO_25))
 
         assertNotNull(packet)
         assertEquals(MessageType.FILE_TRANSFER.value, packet!!.type)
-        assertArrayEquals(ByteArray(131_073), packet.payload)
+        assertArrayEquals(ByteArray(4096) { (it % 128).toByte() }, packet.payload)
     }
 
     @Test
-    fun `declaration beyond 1032 to 1 is rejected before inflating`() {
+    fun `file transfer past the 32 to 1 media bound is rejected before inflating`() {
+        // Byte-identical to MESSAGE_131073 except the type byte (0x22): 131,073
+        // bytes from 143 deflate bytes, past the media cap but below raw DEFLATE's
+        // hard ceiling. The media rule must reject it before allocation.
+        var calls = 0
+        val packet = BinaryProtocol.decodeForTesting(hex(FILE_TRANSFER_131073)) { data, size ->
+            calls += 1
+            CompressionUtil.decompress(data, size)
+        }
+
+        assertNull(packet)
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun `non-media declaration beyond 1032 to 1 is rejected before inflating`() {
         // Two deflate bytes (an empty final fixed-Huffman block) declaring 2,065 bytes:
         // one past 2 x 1032. No stream can produce that, so the decoder must not try.
         var calls = 0
-        val packet = BinaryProtocol.decodeForTesting(hex(FILE_TRANSFER_RATIO_2065)) { data, size ->
+        val packet = BinaryProtocol.decodeForTesting(hex(MESSAGE_RATIO_2065)) { data, size ->
             calls += 1
             CompressionUtil.decompress(data, size)
         }
@@ -99,8 +113,15 @@ class PacketPayloadLimitsWireContractTest {
                 "00020001" +
                 "edc13101000000c2a0f54fed630ca0" + "00".repeat(127) + "6e"
 
-        const val FILE_TRANSFER_RATIO_2065 =
-            "022207010203040506070804000000061011121314151617" +
+        val FILE_TRANSFER_4096_RATIO_25 =
+            "022207010203040506070804000000ab1011121314151617" +
+                "000010006360646266616563e7e0e4e2e6e1e5e3171014121611151397909492969195935750545256515553" +
+                "d7d0d4d2d6d1d5d33730343236313533b7b0b4b2b6b1b5b37770747276717573f7f0f4f2f6f1f5f30f080c0a" +
+                "0e090d0b8f888c8a8e898d8b4f484c4a4e494d4bcfc8cccacec9cdcb2f282c2a2e292d2bafa8acaaaea9adab" +
+                "6718b57fd4fe51fb47ed1fb57fd4fe51fb47ed1fb57fd4fe51fb47ed1fb57fd4fe51fb696e3f00"
+
+        const val MESSAGE_RATIO_2065 =
+            "020207010203040506070804000000061011121314151617" +
                 "00000811" +
                 "0300"
     }
