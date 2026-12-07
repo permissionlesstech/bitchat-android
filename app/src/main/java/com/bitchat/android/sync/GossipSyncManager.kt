@@ -32,12 +32,15 @@ class GossipSyncManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val syncIntervalFlow: Flow<Long>? = null,
     private val monotonicClockMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val wallClockMs: () -> Long = { System.currentTimeMillis() }
+    private val wallClockMs: () -> Long = { System.currentTimeMillis() },
+    // Advances across Doze/deep sleep (unlike System.nanoTime()) so 60s reply windows do not stretch across sleep.
+    private val elapsedClock: () -> Long = android.os.SystemClock::elapsedRealtime
 ) {
     interface Delegate {
         fun sendPacket(packet: BitchatPacket)
         fun sendPacketToPeer(peerID: String, packet: BitchatPacket)
         fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket
+        fun connectedPeerIDs(): List<String> = emptyList()
     }
 
     interface ConfigProvider {
@@ -68,6 +71,18 @@ class GossipSyncManager(
 
     var delegate: Delegate? = null
 
+    // Track requests by neighbor. Discovery broadcasts create no response window.
+    private class RequestAttempt(val requestedAt: Long)
+    private data class RequestWindow(
+        val confirmedAt: Long? = null,
+        val pending: Set<RequestAttempt> = emptySet()
+    ) {
+        val requestedAt: Long
+            get() = maxOf(confirmedAt ?: Long.MIN_VALUE,
+                pending.maxOfOrNull { it.requestedAt } ?: Long.MIN_VALUE)
+    }
+    private val pendingRequests = ConcurrentHashMap<String, RequestWindow>()
+    private val responseWindowMs = com.bitchat.android.util.AppConstants.Freshness.SYNC_RESPONSE_WINDOW_MS
     private val myPeerIDBytes: ByteArray = MeshPacketUtils.hexStringToByteArray(myPeerID)
 
     // Defaults (configurable constants)
@@ -128,7 +143,7 @@ class GossipSyncManager(
                             }
                             lastTickMonoMs = monotonicClockMs()
                             if (hasPeersProvider()) {
-                                sendRequestSync()
+                                sendPeriodicSync()
                             }
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { Log.e(TAG, "Periodic sync error: ${e.message}") }
@@ -141,7 +156,7 @@ class GossipSyncManager(
                         delay(intervalMs)
                         lastTickMonoMs = monotonicClockMs()
                         if (hasPeersProvider()) {
-                            sendRequestSync()
+                            sendPeriodicSync()
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { Log.e(TAG, "Periodic sync error: ${e.message}") }
@@ -180,23 +195,36 @@ class GossipSyncManager(
             messages.clear()
         }
         latestAnnouncementByPeer.clear()
+        pendingRequests.clear()
         invalidateSnapshotCache(clearReferences = true)
         Log.d(TAG, "Cleared all gossip sync messages and announcements")
     }
 
     fun scheduleInitialSync(delayMs: Long = 5_000L) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             delay(delayMs)
             if (hasPeersProvider()) {
-                sendRequestSync()
+                try {
+                    sendPeriodicSync()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed initial sync: ${e.message}")
+                }
             }
         }
     }
 
     fun scheduleInitialSyncToPeer(peerID: String, delayMs: Long = 5_000L) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             delay(delayMs)
-            sendRequestSyncToPeer(peerID)
+            try {
+                sendRequestSyncToPeer(peerID)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed initial sync request to $peerID: ${e.message}")
+            }
         }
     }
 
@@ -207,12 +235,19 @@ class GossipSyncManager(
         val isAnnouncement = (mt == MessageType.ANNOUNCE)
         if (!isBroadcastMessage && !isAnnouncement) return
 
-        val idBytes = PacketIdUtil.computeIdBytes(packet)
+        // Strip per-hop transit/ingress metadata so archived packets are not re-emitted with a leaked RSR bit.
+        val archived = if (packet.isRSR || packet.reassembledOriginalTtl != null) {
+            packet.copy(isRSR = false, reassembledOriginalTtl = null)
+        } else {
+            packet
+        }
+
+        val idBytes = PacketIdUtil.computeIdBytes(archived)
         val id = idBytes.toHexString()
 
         if (isBroadcastMessage) {
             synchronized(messages) {
-                messages[id] = packet
+                messages[id] = archived
                 // Enforce capacity (remove oldest when exceeded)
                 val cap = configProvider.seenCapacity().coerceAtLeast(1)
                 while (messages.size > cap) {
@@ -224,14 +259,14 @@ class GossipSyncManager(
         } else if (isAnnouncement) {
             // Ignore stale announcements older than STALE_PEER_TIMEOUT
             val now = wallClockMs()
-            val age = now - packet.timestamp.toLong()
+            val age = now - archived.timestamp.toLong()
             if (age > com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS) {
                 Log.d(TAG, "Ignoring stale ANNOUNCE (age=${age}ms > ${com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS}ms)")
                 return
             }
             // senderID is fixed-size 8 bytes; map to hex string for key
-            val sender = packet.senderID.toHexString()
-            latestAnnouncementByPeer[sender] = id to packet
+            val sender = archived.senderID.toHexString()
+            latestAnnouncementByPeer[sender] = id to archived
             // Enforce capacity (remove oldest when exceeded)
             val cap = configProvider.seenCapacity().coerceAtLeast(1)
             while (latestAnnouncementByPeer.size > cap) {
@@ -258,7 +293,68 @@ class GossipSyncManager(
         delegate?.sendPacket(signed)
     }
 
+    internal fun sendPeriodicSync() {
+        val neighbors = try { delegate?.connectedPeerIDs().orEmpty() } catch (_: Exception) { emptyList() }
+        if (neighbors.isEmpty()) {
+            sendRequestSync()
+        } else {
+            neighbors.distinctBy { it.lowercase() }.forEach { peerID ->
+                try {
+                    sendRequestSyncToPeer(peerID)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed periodic sync request to $peerID: ${e.message}")
+                }
+            }
+        }
+    }
+
+    internal fun noteRequestSent(peerID: String, nowMs: Long = elapsedClock()) {
+        finishRequest(peerID, recordRequest(peerID, nowMs), succeeded = true)
+    }
+
+    private fun recordRequest(peerID: String, nowMs: Long): RequestAttempt {
+        // Another caller may have recorded a request after this clock sample.
+        for ((neighbor, window) in pendingRequests) {
+            if (nowMs - window.requestedAt > responseWindowMs) {
+                pendingRequests.remove(neighbor, window)
+            }
+        }
+        val attempt = RequestAttempt(nowMs)
+        pendingRequests.compute(peerID.lowercase()) { _, previous ->
+            RequestWindow(previous?.confirmedAt, previous?.pending.orEmpty() + attempt)
+        }
+        return attempt
+    }
+
+    private fun finishRequest(peerID: String, attempt: RequestAttempt, succeeded: Boolean) {
+        pendingRequests.computeIfPresent(peerID.lowercase()) { _, current ->
+            if (attempt !in current.pending) return@computeIfPresent current
+            val pending = current.pending - attempt
+            val confirmedAt = if (succeeded) {
+                maxOf(current.confirmedAt ?: Long.MIN_VALUE, attempt.requestedAt)
+            } else current.confirmedAt
+            if (confirmedAt == null && pending.isEmpty()) null
+            else RequestWindow(confirmedAt, pending)
+        }
+    }
+
+    /** Requests recorded and not yet dropped as expired. */
+    internal val openRequestCount: Int get() = pendingRequests.size
+
+    fun isValidSyncResponse(neighborPeerID: String): Boolean {
+        val requestedAt = pendingRequests[neighborPeerID.lowercase()]?.requestedAt ?: return false
+        return elapsedClock() - requestedAt in 0..responseWindowMs
+    }
+
+    internal fun isValidSyncResponse(neighborPeerID: String, nowMs: Long): Boolean {
+        val requestedAt = pendingRequests[neighborPeerID.lowercase()]?.requestedAt ?: return false
+        return nowMs - requestedAt in 0..responseWindowMs
+    }
+
     private fun sendRequestSyncToPeer(peerID: String) {
+        val target = delegate ?: return
         val payload = buildGcsPayload()
 
         val packet = BitchatPacket(
@@ -271,8 +367,15 @@ class GossipSyncManager(
         )
         Log.d(TAG, "Sending sync request to $peerID (${payload.size} bytes)")
         // Sign and send directly to peer
-        val signed = delegate?.signPacketForBroadcast(packet) ?: packet
-        delegate?.sendPacketToPeer(peerID, signed)
+        val signed = target.signPacketForBroadcast(packet)
+        val attempt = recordRequest(peerID, elapsedClock())
+        var succeeded = false
+        try {
+            target.sendPacketToPeer(peerID, signed)
+            succeeded = true
+        } finally {
+            finishRequest(peerID, attempt, succeeded)
+        }
     }
 
     @Synchronized
