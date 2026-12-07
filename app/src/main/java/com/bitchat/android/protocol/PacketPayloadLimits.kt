@@ -11,7 +11,9 @@ package com.bitchat.android.protocol
  * [BinaryProtocol] enforces these caps on every decoded payload, compressed or
  * not. Only the types that carry media keep the framed-file ceiling; every other
  * type is capped at no less than twice the largest payload any shipping iOS or
- * Android encoder produces for it. Receive-side only: senders are unchanged.
+ * Android encoder produces for it. Media-carrying types also use iOS's tighter
+ * 32:1 deflate expansion cap. Other senders are unchanged; media senders leave a
+ * payload uncompressed when compression would exceed that cap.
  *
  * Values match iOS `PacketPayloadLimits` (bitchat#1719), except that media types
  * keep Android's own [com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH].
@@ -37,6 +39,19 @@ internal object PacketPayloadLimits {
      * stream, so it is rejected before the output buffer is allocated.
      */
     const val MAX_DEFLATE_RATIO = 1032
+
+    /**
+     * Tighter expansion ceiling for media-class frames: legitimate media is
+     * already compressed and Noise ciphertext is incompressible, so a higher
+     * ratio only admits decompression bombs. Matches iOS.
+     */
+    const val MAX_MEDIA_DEFLATE_RATIO = 32
+
+    /** Largest deflate expansion accepted for a packet of [type]. */
+    fun maxDeflateRatio(type: UByte): Int = when (MessageType.fromValue(type)) {
+        MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED -> MAX_MEDIA_DEFLATE_RATIO
+        else -> MAX_DEFLATE_RATIO
+    }
 
     private const val FRAGMENT_BYTES = 1_280
     private const val CONTROL_BYTES = 4 * 1024
