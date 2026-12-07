@@ -139,8 +139,8 @@ class MprEndToEndRelayTest {
                     override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST.copyOf()
                     override fun getDirectConnectedPeers(): Set<String> = adjacency[this@SimulatedNode.peerID].orEmpty()
                     override fun hasUnidentifiedDirectLink(): Boolean = false
-                    override fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
-                    override fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
+                    override suspend fun handleNoiseHandshake(routed: RoutedPacket): Boolean = false
+                    override suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean = false
                     override suspend fun handleAnnounce(routed: RoutedPacket): AnnounceHandlingResult =
                         AnnounceHandlingResult.Rejected
                     override suspend fun handleMessage(routed: RoutedPacket) {
@@ -507,8 +507,8 @@ class MprEndToEndRelayTest {
             override fun getNetworkSize() = 10
             override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST.copyOf()
             override fun getDirectConnectedPeers(): Set<String> = setOf(prevHop, peerB)
-            override fun handleNoiseHandshake(routed: RoutedPacket) = false
-            override fun handleNoiseEncrypted(routed: RoutedPacket) = false
+            override suspend fun handleNoiseHandshake(routed: RoutedPacket) = false
+            override suspend fun handleNoiseEncrypted(routed: RoutedPacket) = false
             override suspend fun handleAnnounce(routed: RoutedPacket): AnnounceHandlingResult =
                 messageHandler.handleAnnounceWithResult(routed)
             override suspend fun handleMessage(routed: RoutedPacket) = Unit
@@ -649,8 +649,8 @@ class MprEndToEndRelayTest {
                     override fun getNetworkSize() = nodeIds.size
                     override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST.copyOf()
                     override fun getDirectConnectedPeers(): Set<String> = adjacency[this@FragNode.peerID].orEmpty()
-                    override fun handleNoiseHandshake(routed: RoutedPacket) = false
-                    override fun handleNoiseEncrypted(routed: RoutedPacket) = false
+                    override suspend fun handleNoiseHandshake(routed: RoutedPacket) = false
+                    override suspend fun handleNoiseEncrypted(routed: RoutedPacket) = false
                     override suspend fun handleAnnounce(routed: RoutedPacket) = AnnounceHandlingResult.Rejected
                     override suspend fun handleMessage(routed: RoutedPacket) {
                         reassembledByNode.getOrPut(this@FragNode.peerID) { mutableListOf() }.add(routed.packet)
