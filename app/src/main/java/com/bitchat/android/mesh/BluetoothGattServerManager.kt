@@ -294,8 +294,21 @@ class BluetoothGattServerManager(
                     return
                 }
 
-                val linkID = serverLinkIDs[device.address] ?: return
-                if (connectionTracker.getCurrentLinkID(device.address) != linkID) return
+                fun respond(status: Int) {
+                    if (!responseNeeded) return
+                    try {
+                        gattServer?.sendResponse(device, requestId, status, 0, null)
+                    } catch (_: SecurityException) {
+                        Log.w(TAG, "Bluetooth permission revoked during descriptor write")
+                    }
+                }
+
+                val linkID = serverLinkIDs[device.address]
+                if (linkID == null || connectionTracker.getCurrentLinkID(device.address) != linkID) {
+                    // Finish the ATT request without subscribing a replacement link.
+                    respond(BluetoothGatt.GATT_FAILURE)
+                    return
+                }
                 if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
                     connectionTracker.addSubscribedDevice(device)
 
@@ -309,9 +322,7 @@ class BluetoothGattServerManager(
                     connectionTracker.removeSubscribedDevice(device)
                 }
                 
-                if (responseNeeded) {
-                    gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
-                }
+                respond(BluetoothGatt.GATT_SUCCESS)
             }
 
             override fun onNotificationSent(device: BluetoothDevice, status: Int) {
