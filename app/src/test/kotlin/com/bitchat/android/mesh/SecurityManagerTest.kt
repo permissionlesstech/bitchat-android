@@ -537,6 +537,85 @@ class SecurityManagerTest {
     }
 
     @Test
+    fun `rotation pins final handshake before announcing the authenticated link`() = runBlocking {
+        val response = prepareFinalHandshake(rotation = true)
+        whenever(mockDelegate.sendFinalHandshakeOnLink(otherPeerID, response, "direct-link", "direct-link-token"))
+            .thenReturn(true)
+
+        assertTrue(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(1))))
+
+        inOrder(mockDelegate) {
+            verify(mockDelegate).sendFinalHandshakeOnLink(otherPeerID, response, "direct-link", "direct-link-token")
+            verify(mockDelegate).onKeyExchangeCompleted(
+                otherPeerID, otherNoiseKey, sessionToken, "direct-link", "direct-link-token"
+            )
+        }
+        verify(mockDelegate, never()).sendHandshakeResponse(any(), any())
+    }
+
+    @Test
+    fun `failed final handshake admission falls back without granting the initiator a direct link`() = runBlocking {
+        val response = prepareFinalHandshake(rotation = true)
+
+        assertTrue(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(2))))
+
+        verify(mockDelegate).sendFinalHandshakeOnLink(otherPeerID, response, "direct-link", "direct-link-token")
+        verify(mockDelegate).sendHandshakeResponse(otherPeerID, response)
+        verify(mockDelegate).onKeyExchangeCompleted(otherPeerID, otherNoiseKey, sessionToken, null, null)
+    }
+
+    @Test
+    fun `rotation never pins a relayed routed or partially identified handshake`() = runBlocking {
+        val response = prepareFinalHandshake(rotation = true)
+        val routed = handshakePacket(byteArrayOf(3))
+        val inputs = listOf(
+            routed.copy(packet = routed.packet.copy(route = listOf(ByteArray(8)))),
+            handshakePacket(byteArrayOf(4), ttl = 6u),
+            handshakePacket(byteArrayOf(5)).copy(relayAddress = null),
+            handshakePacket(byteArrayOf(6)).copy(ingressLinkID = null)
+        )
+        inputs.forEach { assertTrue(securityManager.handleNoiseHandshake(it)) }
+        verify(mockDelegate, never()).sendFinalHandshakeOnLink(any(), any(), any(), any())
+        verify(mockDelegate, times(inputs.size)).sendHandshakeResponse(otherPeerID, response)
+        verify(mockDelegate, times(inputs.size)).onKeyExchangeCompleted(otherPeerID, otherNoiseKey, sessionToken, null, null)
+    }
+
+    @Test
+    fun `only the initiator final response is pinned when rotation is enabled`() = runBlocking {
+        val response = prepareFinalHandshake(rotation = true)
+        val valid = fakeEncryptionService.handshakeResult
+        fakeEncryptionService.handshakeResult = NoiseHandshakeProcessingResult(response, false)
+        assertTrue(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(7))))
+        fakeEncryptionService.handshakeResult = valid.copy(response = null)
+        assertTrue(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(8))))
+        fakeEncryptionService.handshakeResult = valid.copy(authenticatedSessionToken = ByteArray(32))
+        assertFalse(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(9))))
+        verify(mockDelegate, never()).sendFinalHandshakeOnLink(any(), any(), any(), any())
+        verify(mockDelegate).sendHandshakeResponse(otherPeerID, response)
+        verify(mockDelegate).onKeyExchangeCompleted(otherPeerID, otherNoiseKey, sessionToken, "direct-link", "direct-link-token")
+    }
+
+    @Test
+    fun `disabled rotation preserves legacy final response and direct link observation`() = runBlocking {
+        val response = prepareFinalHandshake(rotation = false)
+        assertTrue(securityManager.handleNoiseHandshake(handshakePacket(byteArrayOf(10))))
+        verify(mockDelegate, never()).sendFinalHandshakeOnLink(any(), any(), any(), any())
+        verify(mockDelegate).sendHandshakeResponse(otherPeerID, response)
+        verify(mockDelegate).onKeyExchangeCompleted(otherPeerID, otherNoiseKey, sessionToken, "direct-link", "direct-link-token")
+    }
+
+    private fun prepareFinalHandshake(rotation: Boolean): ByteArray {
+        securityManager.shutdown()
+        securityManager = SecurityManager(fakeEncryptionService, myPeerID, rotatingPresenceEnabled = rotation)
+        securityManager.delegate = mockDelegate
+        val response = ByteArray(64) { it.toByte() }
+        fakeEncryptionService.handshakeResult = NoiseHandshakeProcessingResult(
+            response, true, otherNoiseKey, sessionToken
+        )
+        return response
+    }
+
+    @Test
     fun `identity mismatch preserves peer and does not poison retry or completion`() = runBlocking {
         val routed = handshakePacket(byteArrayOf(0x41, 0x42, 0x43))
         fakeEncryptionService.handshakeError = NoiseSessionError.PeerIdentityMismatch(

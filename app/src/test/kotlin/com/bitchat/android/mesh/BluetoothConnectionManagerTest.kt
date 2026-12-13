@@ -29,6 +29,18 @@ class BluetoothConnectionManagerTest {
     }
 
     @Test
+    fun `stopped manager rejects direct writes before asynchronous teardown completes`() {
+        val state = BitchatPacket(
+            type = MessageType.NOISE_ENCRYPTED.value,
+            senderID = ByteArray(8) { 1 }, recipientID = ByteArray(8) { 2 },
+            timestamp = 1uL, payload = byteArrayOf(1), ttl = 1u
+        )
+        manager.stopServices()
+        assertFalse(manager.isReusable())
+        assertFalse(manager.sendStateToLink("device", "link", state) { error("Rejected write completed") })
+    }
+
+    @Test
     fun `inactive manager rejects a broadcast instead of reporting it queued`() {
         val packet = BitchatPacket(
             version = 1u,

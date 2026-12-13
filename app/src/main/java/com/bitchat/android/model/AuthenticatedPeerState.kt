@@ -11,9 +11,12 @@ package com.bitchat.android.model
  */
 data class AuthenticatedPeerState(
     val capabilities: PeerCapabilities,
-    val signingPublicKey: ByteArray
+    val signingPublicKey: ByteArray,
+    // Never pin or persist this extension. Its lifetime is one Noise generation.
+    val rotationBinding: ByteArray? = null
 ) {
     init {
+        require(rotationBinding == null || rotationBinding.size == BINDING_SIZE)
         require(signingPublicKey.size == SIGNING_PUBLIC_KEY_SIZE) {
             "Ed25519 public key must be 32 bytes"
         }
@@ -29,6 +32,11 @@ data class AuthenticatedPeerState(
             add(SIGNING_PUBLIC_KEY_TLV.toByte())
             add(SIGNING_PUBLIC_KEY_SIZE.toByte())
             addAll(signingPublicKey.toList())
+            rotationBinding?.let {
+                add(ROTATION_TLV.toByte())
+                add(BINDING_SIZE.toByte())
+                addAll(it.toList())
+            }
         }.toByteArray()
     }
 
@@ -36,6 +44,8 @@ data class AuthenticatedPeerState(
         const val VERSION = 0x01
         private const val CAPABILITIES_TLV = 0x01
         private const val SIGNING_PUBLIC_KEY_TLV = 0x02
+        private const val ROTATION_TLV = 0x03
+        private const val BINDING_SIZE = 76
         private const val SIGNING_PUBLIC_KEY_SIZE = 32
 
         fun decode(data: ByteArray): AuthenticatedPeerState? {
@@ -43,6 +53,7 @@ data class AuthenticatedPeerState(
             var offset = 1
             var capabilities: PeerCapabilities? = null
             var signingPublicKey: ByteArray? = null
+            var binding: ByteArray? = null
 
             while (offset < data.size) {
                 if (offset + 2 > data.size) return null
@@ -66,13 +77,18 @@ data class AuthenticatedPeerState(
                         signingPublicKey = value
                     }
 
+                    ROTATION_TLV -> {
+                        if (binding != null || length != BINDING_SIZE) return null
+                        binding = value
+                    }
+
                     else -> Unit
                 }
             }
 
             val decodedCapabilities = capabilities ?: return null
             val decodedSigningKey = signingPublicKey ?: return null
-            return AuthenticatedPeerState(decodedCapabilities, decodedSigningKey)
+            return AuthenticatedPeerState(decodedCapabilities, decodedSigningKey, binding)
         }
     }
 
@@ -80,7 +96,9 @@ data class AuthenticatedPeerState(
         this === other ||
             (other is AuthenticatedPeerState &&
                 capabilities == other.capabilities &&
-                signingPublicKey.contentEquals(other.signingPublicKey))
+                signingPublicKey.contentEquals(other.signingPublicKey) &&
+                rotationBinding.contentEquals(other.rotationBinding))
 
-    override fun hashCode(): Int = 31 * capabilities.hashCode() + signingPublicKey.contentHashCode()
+    override fun hashCode(): Int = 31 * (31 * capabilities.hashCode() + signingPublicKey.contentHashCode()) +
+        rotationBinding.contentHashCode()
 }

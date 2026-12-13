@@ -6,7 +6,7 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.AuthenticatedPeerState
-import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.RotatingPresence
 import com.bitchat.android.model.IdentityAnnouncement
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
@@ -66,14 +66,19 @@ class MeshCore(
             authenticatedSessionProvider = encryptionService::getAuthenticatedSession,
             withAuthenticatedSession = encryptionService::withAuthenticatedSession,
             store = authenticatedPeerStateStore,
-            localStateProvider = {
-                AuthenticatedPeerState(
-                    PeerCapabilities.LOCAL_SUPPORTED,
-                    requireNotNull(encryptionService.getSigningPublicKey())
-                )
-            },
+            rotationEnabled = RotatingPresence.enabled && transport.supportsDirectPresence,
+            localStateProvider = encryptionService::localPeerState,
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
             sendState = ::sendAuthenticatedPeerState,
+            verifyPresence = { binding, remoteStatic, signingKey ->
+                if (transport.supportsDirectPresence) {
+                    encryptionService.rotatingPresence(binding, remoteStatic, signingKey)
+                } else null
+            },
+            currentLinkOwner = { address, linkID ->
+                transport.currentLinkOwner(address, linkID)?.takeIf { it in directPeers }
+            },
+            sendToLink = transport::sendPacketToLink,
             onResolution = { peerID -> delegate?.didResolvePrivateMediaPolicy(peerID) }
         )
     }
@@ -185,6 +190,7 @@ class MeshCore(
 
     fun shutdown() {
         directPeers.clear()
+        authenticatedPeerState.clearAll()
         peerManager.shutdown()
         fragmentManager.shutdown()
         securityManager.shutdown()
@@ -198,6 +204,12 @@ class MeshCore(
         relayAddress: String?,
         ingressLinkID: String? = null
     ) {
+        if (packet.type == MessageType.ANNOUNCE_V2.value) {
+            if (transport.supportsDirectPresence) {
+                authenticatedPeerState.enqueuePresence(packetProcessor, relayAddress, ingressLinkID, packet)
+            }
+            return
+        }
         packetProcessor.processPacket(
             RoutedPacket(
                 packet = packet,
@@ -255,7 +267,9 @@ class MeshCore(
                 authenticatedPeerState.onSessionAuthenticated(
                     peerID,
                     authenticatedRemoteStaticKey,
-                    authenticatedSessionToken
+                    authenticatedSessionToken,
+                    directRelayAddress,
+                    ingressLinkID
                 )
                 scope.launch {
                     delay(100)
@@ -263,7 +277,7 @@ class MeshCore(
                 }
             }
 
-            override fun sendHandshakeResponse(peerID: String, response: ByteArray) {
+            private fun handshakePacket(peerID: String, response: ByteArray): BitchatPacket {
                 val responsePacket = BitchatPacket(
                     version = 1u,
                     type = MessageType.NOISE_HANDSHAKE.value,
@@ -273,7 +287,22 @@ class MeshCore(
                     payload = response,
                     ttl = maxTtl
                 )
-                dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(responsePacket)))
+                return signPacketBeforeBroadcast(responsePacket)
+            }
+
+            override fun sendFinalHandshakeOnLink(
+                peerID: String, response: ByteArray, address: String, linkID: String
+            ): Boolean {
+                if (!(RotatingPresence.enabled && transport.supportsDirectPresence) || transport.currentLinkOwner(address, linkID) != peerID) {
+                    return false
+                }
+                val sent = transport.sendPacketToLink(address, linkID, handshakePacket(peerID, response))
+                PresenceTrial.log(null, if (sent) "handshake-directed" else "handshake-not-admitted")
+                return sent
+            }
+
+            override fun sendHandshakeResponse(peerID: String, response: ByteArray) {
+                dispatchGlobal(RoutedPacket(handshakePacket(peerID, response)))
             }
 
             override fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
@@ -391,9 +420,11 @@ class MeshCore(
             override fun onAuthenticatedPeerStateReceived(
                 peerID: String,
                 state: AuthenticatedPeerState,
-                authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession
+                authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession,
+                relayAddress: String?,
+                ingressLinkID: String?
             ) {
-                authenticatedPeerState.receive(peerID, state, authenticatedSession)
+                authenticatedPeerState.receive(peerID, state, authenticatedSession, relayAddress, ingressLinkID)
             }
 
             override fun decryptChannelMessage(encryptedContent: ByteArray, channel: String): String? {
@@ -547,8 +578,11 @@ class MeshCore(
     private fun sendAuthenticatedPeerState(
         peerID: String,
         state: AuthenticatedPeerState,
-        authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession
+        authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession,
+        direct: DirectStateWrite?
     ): Boolean {
+        if ((state.rotationBinding != null) != (direct != null)) return false
+        if (direct != null && transport.currentLinkOwner(direct.address, direct.id) != peerID) return false
         val plaintext = NoisePayload(NoisePayloadType.PEER_STATE, state.encode()).encode()
         val ciphertext = securityManager.encryptForPeer(
             plaintext,
@@ -562,8 +596,12 @@ class MeshCore(
             recipientID = MeshPacketUtils.hexStringToByteArray(peerID),
             timestamp = System.currentTimeMillis().toULong(),
             payload = ciphertext,
-            ttl = maxTtl
+            ttl = if (direct != null) 1u else maxTtl
         )
+        if (direct != null) {
+            // Noise already authenticates this single ATT frame. Never route or fragment it.
+            return transport.sendStateToLink(direct.address, direct.id, packet, direct.complete)
+        }
         val signed = signPacketBeforeBroadcast(packet)
         if (signed.signature?.size != 64) return false
         dispatchGlobal(RoutedPacket(signed))
@@ -814,8 +852,13 @@ class MeshCore(
         }
     }
 
+    internal fun reofferRotationBindings() {
+        if (isActive && transport.supportsDirectPresence) authenticatedPeerState.reofferRotationBindings()
+    }
+
     fun sendBroadcastAnnounce() {
         scope.launch {
+            reofferRotationBindings()
             val nickname = hooks.announcementNicknameProvider?.invoke()
                 ?: delegate?.getNickname()
                 ?: myPeerID
@@ -1023,6 +1066,7 @@ class MeshCore(
 
     fun clearAllInternalData() {
         directPeers.clear()
+        authenticatedPeerState.clearAll()
         fragmentManager.clearAllFragments()
         securityManager.clearAllData()
         peerManager.clearAllPeers()
@@ -1030,8 +1074,10 @@ class MeshCore(
         try { gossipSyncManager.clear() } catch (_: Exception) { }
     }
 
-    fun clearAllEncryptionData(): Boolean =
-        encryptionService.clearPersistentIdentity()
+    fun clearAllEncryptionData(): Boolean {
+        authenticatedPeerState.clearAll()
+        return encryptionService.clearPersistentIdentity()
+    }
 
     private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
         return try {

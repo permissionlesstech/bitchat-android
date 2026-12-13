@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,11 @@ class BluetoothConnectionManager(
             device: BluetoothDevice?,
             ingressLinkID: String
         ) {
+            // The sender field is an anonymous alias. It must not update the RSSI graph.
+            if (packet.type == MessageType.ANNOUNCE_V2.value) {
+                delegate?.onPacketReceived(packet, peerID, device, ingressLinkID)
+                return
+            }
             device?.let { bluetoothDevice ->
                 // Get current RSSI for this device and update if available
                 val currentRSSI = connectionTracker.getBestRSSI(bluetoothDevice.address)
@@ -68,7 +74,8 @@ class BluetoothConnectionManager(
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {
-            packetBroadcaster.onLinkDisconnected(device.address, linkID)
+            // Unknown server callbacks cannot cancel a replacement link at the same address.
+            if (linkID != null) packetBroadcaster.onLinkDisconnected(device.address, linkID)
             delegate?.onDeviceDisconnected(device, linkID, peerID)
         }
 
@@ -93,7 +100,8 @@ class BluetoothConnectionManager(
     )
     
     // Service state
-    private var isActive = false
+    @Volatile private var isActive = false
+    @Volatile private var terminated = false
     
     // Delegate for callbacks
     var delegate: BluetoothConnectionManagerDelegate? = null
@@ -126,6 +134,7 @@ class BluetoothConnectionManager(
     }
 
     init {
+        PresenceTrial.configure(context)
         connectionScope.launch {
             var previousMode: PowerManager.PowerMode? = null
             var previousBleKey: Pair<PowerManager.PowerMode, PowerManager.BleSchedule>? = null
@@ -224,6 +233,7 @@ class BluetoothConnectionManager(
      * Start all Bluetooth services with power optimization
      */
     fun startServices(): Boolean {
+        if (!isReusable()) return false
         if (!isBleTransportEnabled()) {
             Log.i(TAG, "BLE transport disabled by debug settings; not starting Bluetooth services")
             disableTransport()
@@ -314,7 +324,9 @@ class BluetoothConnectionManager(
      * Stop all Bluetooth services with proper cleanup
      */
     fun stopServices() {
+        terminated = true
         isActive = false
+        packetBroadcaster.shutdown()
 
         connectionScope.launch {
             // Stop component managers
@@ -336,7 +348,7 @@ class BluetoothConnectionManager(
      * Returns false if its coroutine scope has been cancelled.
      */
     fun isReusable(): Boolean {
-        return connectionScope.isActive
+        return !terminated && connectionScope.isActive
     }
     
     /**
@@ -387,6 +399,28 @@ class BluetoothConnectionManager(
             peerID,
             serverManager.getGattServer(),
             serverManager.getCharacteristic()
+        )
+    }
+
+    fun currentLinkOwner(deviceAddress: String, linkID: String): String? =
+        if (isActive && isBleTransportEnabled()) connectionTracker.currentLinkOwner(deviceAddress, linkID)
+        else null
+
+    /** A true result admits one direct state write. Its GATT completion is reported separately. */
+    fun sendStateToLink(
+        deviceAddress: String,
+        linkID: String,
+        packet: BitchatPacket,
+        onComplete: (Boolean) -> Unit
+    ): Boolean {
+        if (!isActive || !isBleTransportEnabled()) return false
+        return packetBroadcaster.sendStateToLink(
+            deviceAddress,
+            linkID,
+            packet,
+            serverManager.getGattServer(),
+            serverManager.getCharacteristic(),
+            onComplete
         )
     }
 

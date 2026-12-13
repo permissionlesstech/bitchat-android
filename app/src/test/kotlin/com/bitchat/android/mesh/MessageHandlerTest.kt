@@ -282,7 +282,11 @@ class MessageHandlerTest {
             RoutedPacket(base.copy(payload = malformedCiphertext), peerID, "direct-link")
         )
 
-        verify(delegate).onAuthenticatedPeerStateReceived(peerID, state, authenticatedSession)
+        verify(delegate).onAuthenticatedPeerStateReceived(peerID, state, authenticatedSession, "direct-link", null)
+        handler.handleNoiseEncrypted(
+            RoutedPacket(base.copy(ttl = 1u), peerID, "direct-link", ingressLinkID = "generation")
+        )
+        verify(delegate).onAuthenticatedPeerStateReceived(peerID, state, authenticatedSession, "direct-link", "generation")
     }
 
     @Test

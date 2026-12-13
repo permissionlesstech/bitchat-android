@@ -10,14 +10,17 @@ import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
 import com.bitchat.android.mesh.DirectLinkAnnouncementPolicy
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.model.RotatingPresence
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -53,6 +56,7 @@ class WearMeshService private constructor(private val context: Context) {
     private val bleTransport = BleTransport()
     private val meshCore: MeshCore
     private var connectionManager: BluetoothConnectionManager
+    private var rotationJob: Job? = null
 
     @Volatile
     var nickname: String = loadNickname()
@@ -116,12 +120,23 @@ class WearMeshService private constructor(private val context: Context) {
         lateinit var connectionManager: BluetoothConnectionManager
 
         override val id: String = "BLE"
+        override val supportsDirectPresence: Boolean = true
 
         override fun broadcastPacket(routed: RoutedPacket): Boolean =
             connectionManager.broadcastPacket(routed)
 
         override fun sendPacketToPeer(peerID: String, packet: BitchatPacket): Boolean =
             connectionManager.sendPacketToPeer(peerID, packet)
+
+        override fun currentLinkOwner(relayAddress: String, ingressLinkID: String): String? =
+            connectionManager.currentLinkOwner(relayAddress, ingressLinkID)
+
+        override fun sendStateToLink(
+            relayAddress: String,
+            ingressLinkID: String,
+            packet: BitchatPacket,
+            onComplete: (Boolean) -> Unit
+        ): Boolean = connectionManager.sendStateToLink(relayAddress, ingressLinkID, packet, onComplete)
 
         override fun sendPacketToLink(
             relayAddress: String,
@@ -149,6 +164,10 @@ class WearMeshService private constructor(private val context: Context) {
                 device: BluetoothDevice?,
                 ingressLinkID: String
             ) {
+                if (packet.type == MessageType.ANNOUNCE_V2.value) {
+                    meshCore.processIncoming(packet, null, device?.address, ingressLinkID)
+                    return
+                }
                 try {
                     com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
                         packet = packet,
@@ -272,6 +291,15 @@ class WearMeshService private constructor(private val context: Context) {
         if (started) {
             isActive = true
             meshCore.startCore()
+            // Wear has no periodic v1 announcement scheduler. In interoperability builds,
+            // refresh only the encrypted offers for already proven direct sessions.
+            if (RotatingPresence.enabled) {
+                rotationJob = serviceScope.launch {
+                    runPresenceRefreshLoop {
+                        if (isActive) meshCore.reofferRotationBindings()
+                    }
+                }
+            }
             serviceScope.launch {
                 delay(500)
                 meshCore.sendBroadcastAnnounce()
@@ -285,6 +313,8 @@ class WearMeshService private constructor(private val context: Context) {
     fun stopServices() {
         if (!isActive) return
         isActive = false
+        rotationJob?.cancel()
+        rotationJob = null
         meshCore.stopCore()
         connectionManager.stopServices()
         Log.i(TAG, "Mesh services stopped")

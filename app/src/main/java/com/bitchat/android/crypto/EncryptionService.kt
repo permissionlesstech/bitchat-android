@@ -6,6 +6,8 @@ import android.util.Base64
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.bitchat.android.model.AuthenticatedPeerState
+import com.bitchat.android.model.RotatingPresence
 import com.bitchat.android.noise.NoiseEncryptionService
 import com.bitchat.android.noise.NoiseHandshakeProcessingResult
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -45,6 +47,10 @@ open class EncryptionService(private val context: Context) {
     // Ed25519 signing keys (separate from Noise static keys)
     private lateinit var ed25519PrivateKey: Ed25519PrivateKeyParameters
     private lateinit var ed25519PublicKey: Ed25519PublicKeyParameters
+    private val peerStateIdentity = PeerStateIdentity(
+        signingPublicKey = { ed25519PublicKey.encoded },
+        rotationBinding = { noiseService.localRotationBinding(::signData) }
+    )
     
     // Callbacks for UI state updates
     var onSessionEstablished: ((String) -> Unit)? = null // peerID
@@ -106,6 +112,17 @@ open class EncryptionService(private val context: Context) {
         return noiseService.getStaticPublicKeyData()
     }
     
+    // The signing key advertised in peer state belongs to this service,
+    // independently of the Noise service's separate Ed25519 identity.
+    internal fun localPeerState(includeRotation: Boolean): AuthenticatedPeerState =
+        peerStateIdentity.localPeerState(includeRotation && RotatingPresence.enabled)
+
+    internal fun rotatingPresence(
+        binding: ByteArray, remoteStatic: ByteArray, signingKey: ByteArray
+    ): RotatingPresence? = peerStateIdentity.read {
+        noiseService.rotatingPresence(binding, remoteStatic, signingKey)
+    }
+
     /**
      * Get our static public key for Noise protocol (for identity announcements)
      */
@@ -160,15 +177,15 @@ open class EncryptionService(private val context: Context) {
         return fingerprint.toByteArray()
     }
     
-    /**
-     * Clear persistent identity (for panic mode)
-     */
     /** Returns true only when both the Noise identity and the signing key were wiped from disk. */
-    fun clearPersistentIdentity(): Boolean {
+    fun clearPersistentIdentity(): Boolean = peerStateIdentity.replace {
         val noiseCleared = noiseService.clearPersistentIdentity()
         establishedSessions.clear()
-        
-        // Clear Ed25519 signing key from preferences
+        val signingCleared = clearSigningIdentity()
+        noiseCleared && signingCleared
+    }
+
+    private fun clearSigningIdentity(): Boolean {
         try {
             if (!prefs.edit().remove(ED25519_PRIVATE_KEY_PREF).commit()) {
                 Log.e(TAG, "❌ Ed25519 signing key wipe could not be committed")
@@ -185,7 +202,7 @@ open class EncryptionService(private val context: Context) {
             Log.e(TAG, "❌ Failed to clear Ed25519 keys: ${e.message}")
             return false
         }
-        return noiseCleared
+        return true
     }
     
     /**

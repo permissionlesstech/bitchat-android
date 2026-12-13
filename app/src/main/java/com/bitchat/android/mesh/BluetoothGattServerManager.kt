@@ -45,7 +45,7 @@ class BluetoothGattServerManager(
     
     // GATT server for peripheral mode
     private var gattServer: BluetoothGattServer? = null
-    private val serverLinkIDs = ConcurrentHashMap<String, String>()
+    @Volatile private var activeCallback: BluetoothGattServerCallback? = null
     private var characteristic: BluetoothGattCharacteristic? = null
     private var advertiseCallback: AdvertiseCallback? = null
     private var advertiseRetryCount = 0
@@ -120,13 +120,13 @@ class BluetoothGattServerManager(
      * Stop GATT server
      */
     fun stop() {
+        activeCallback = null
         if (!isActive) {
             // Idempotent stop
             stopAdvertising()
             // Ensure server is closed if present
             gattServer?.close()
             gattServer = null
-            serverLinkIDs.clear()
             return
         }
 
@@ -141,13 +141,13 @@ class BluetoothGattServerManager(
                 val servers = connectionTracker.getConnectedDevices().values.filter { !it.isClient }
                 servers.forEach { d ->
                     try { gattServer?.cancelConnection(d.device) } catch (_: Exception) { }
+                    connectionTracker.cleanupDeviceConnectionIfCurrent(d.device.address, d.linkID)
                 }
             } catch (_: Exception) { }
             
             // Close GATT server
             gattServer?.close()
             gattServer = null
-            serverLinkIDs.clear()
             
             Log.i(TAG, "GATT server stopped")
         }
@@ -171,9 +171,14 @@ class BluetoothGattServerManager(
         if (!permissionManager.hasBluetoothPermissions()) return
         
         val serverCallback = object : BluetoothGattServerCallback() {
+            // A late callback from an old server instance must never consult the new
+            // instance's generation for the same Bluetooth address.
+            private val serverLinkIDs = ConcurrentHashMap<String, String>()
+            private fun active() = isActive && activeCallback === this
+
             override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
                 // Guard against callbacks after service shutdown
-                if (!isActive) {
+                if (!active()) {
                     return
                 }
 
@@ -196,7 +201,7 @@ class BluetoothGattServerManager(
 
                         connectionScope.launch {
                             delay(1000)
-                            if (isActive) { // Check if still active
+                            if (active() && connectionTracker.getCurrentLinkID(device.address) == linkID) {
                                 delegate?.onDeviceConnected(device)
                             }
                         }
@@ -215,9 +220,15 @@ class BluetoothGattServerManager(
                 }
             }
             
+            override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
+                if (!active()) return
+                val linkID = serverLinkIDs[device.address] ?: return
+                connectionTracker.updateDeviceConnectionIfCurrent(device.address, linkID) { it.copy(mtu = mtu) }
+            }
+
             override fun onServiceAdded(status: Int, service: BluetoothGattService) {
                 // Guard against callbacks after service shutdown
-                if (!isActive) {
+                if (!active()) {
                     return
                 }
 
@@ -236,7 +247,7 @@ class BluetoothGattServerManager(
                 value: ByteArray
             ) {
                 // Guard against callbacks after service shutdown
-                if (!isActive) {
+                if (!active()) {
                     return
                 }
 
@@ -279,27 +290,43 @@ class BluetoothGattServerManager(
                 value: ByteArray
             ) {
                 // Guard against callbacks after service shutdown
-                if (!isActive) {
+                if (!active()) {
                     return
                 }
 
+                fun respond(status: Int) {
+                    if (!responseNeeded) return
+                    try {
+                        gattServer?.sendResponse(device, requestId, status, 0, null)
+                    } catch (_: SecurityException) {
+                        Log.w(TAG, "Bluetooth permission revoked during descriptor write")
+                    }
+                }
+
+                val linkID = serverLinkIDs[device.address]
+                if (linkID == null || connectionTracker.getCurrentLinkID(device.address) != linkID) {
+                    // Finish the ATT request without subscribing a replacement link.
+                    respond(BluetoothGatt.GATT_FAILURE)
+                    return
+                }
                 if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
                     connectionTracker.addSubscribedDevice(device)
 
                     connectionScope.launch {
                         delay(100)
-                        if (isActive) { // Check if still active
+                        if (active() && connectionTracker.getCurrentLinkID(device.address) == linkID) {
                             delegate?.onDeviceConnected(device)
                         }
                     }
+                } else if (BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE.contentEquals(value)) {
+                    connectionTracker.removeSubscribedDevice(device)
                 }
                 
-                if (responseNeeded) {
-                    gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
-                }
+                respond(BluetoothGatt.GATT_SUCCESS)
             }
 
             override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+                if (!active()) return
                 delegate?.onGattServerNotificationComplete(
                     device.address,
                     serverLinkIDs[device.address],
@@ -325,6 +352,7 @@ class BluetoothGattServerManager(
         }
         
         // Create new server
+        activeCallback = serverCallback
         gattServer = bluetoothManager.openGattServer(context, serverCallback)
         
         // Create characteristic with notification support

@@ -62,7 +62,7 @@ internal object PacketPayloadLimits {
             MessageType.MESSAGE -> return TWICE_V1_FRAME_BYTES
             MessageType.REQUEST_SYNC -> return REQUEST_SYNC_BYTES
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
-            MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
+            MessageType.ANNOUNCE, MessageType.ANNOUNCE_V2, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
             MessageType.VOICE_FRAME -> return CONTROL_BYTES
             null -> Unit
         }
