@@ -69,11 +69,23 @@ class MeshCore(
             localStateProvider = {
                 AuthenticatedPeerState(
                     PeerCapabilities.LOCAL_SUPPORTED,
-                    requireNotNull(encryptionService.getSigningPublicKey())
+                    requireNotNull(encryptionService.getSigningPublicKey()),
+                    rotationBinding = if (transport.supportsDirectPresence) {
+                        runCatching { encryptionService.localRotationBinding() }.getOrNull()
+                    } else null
                 )
             },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
             sendState = ::sendAuthenticatedPeerState,
+            verifyPresence = { binding, remoteStatic, signingKey ->
+                if (transport.supportsDirectPresence) {
+                    encryptionService.rotatingPresence(binding, remoteStatic, signingKey)
+                } else null
+            },
+            currentLinkOwner = { address, linkID ->
+                transport.currentLinkOwner(address, linkID)?.takeIf { it in directPeers }
+            },
+            sendToLink = transport::sendPacketToLink,
             onResolution = { peerID -> delegate?.didResolvePrivateMediaPolicy(peerID) }
         )
     }
@@ -185,6 +197,7 @@ class MeshCore(
 
     fun shutdown() {
         directPeers.clear()
+        authenticatedPeerState.clearAll()
         peerManager.shutdown()
         fragmentManager.shutdown()
         securityManager.shutdown()
@@ -198,6 +211,12 @@ class MeshCore(
         relayAddress: String?,
         ingressLinkID: String? = null
     ) {
+        if (packet.type == MessageType.ANNOUNCE_V2.value) {
+            if (transport.supportsDirectPresence) {
+                authenticatedPeerState.observePresence(relayAddress, ingressLinkID, packet)
+            }
+            return
+        }
         packetProcessor.processPacket(
             RoutedPacket(
                 packet = packet,
@@ -255,7 +274,9 @@ class MeshCore(
                 authenticatedPeerState.onSessionAuthenticated(
                     peerID,
                     authenticatedRemoteStaticKey,
-                    authenticatedSessionToken
+                    authenticatedSessionToken,
+                    directRelayAddress,
+                    ingressLinkID
                 )
                 scope.launch {
                     delay(100)
@@ -814,8 +835,13 @@ class MeshCore(
         }
     }
 
+    internal fun reofferRotationBindings() {
+        if (isActive && transport.supportsDirectPresence) authenticatedPeerState.reofferRotationBindings()
+    }
+
     fun sendBroadcastAnnounce() {
         scope.launch {
+            reofferRotationBindings()
             val nickname = hooks.announcementNicknameProvider?.invoke()
                 ?: delegate?.getNickname()
                 ?: myPeerID
@@ -1023,6 +1049,7 @@ class MeshCore(
 
     fun clearAllInternalData() {
         directPeers.clear()
+        authenticatedPeerState.clearAll()
         fragmentManager.clearAllFragments()
         securityManager.clearAllData()
         peerManager.clearAllPeers()
@@ -1030,8 +1057,10 @@ class MeshCore(
         try { gossipSyncManager.clear() } catch (_: Exception) { }
     }
 
-    fun clearAllEncryptionData(): Boolean =
-        encryptionService.clearPersistentIdentity()
+    fun clearAllEncryptionData(): Boolean {
+        authenticatedPeerState.clearAll()
+        return encryptionService.clearPersistentIdentity()
+    }
 
     private fun applyRouteIfAvailable(packet: BitchatPacket): BitchatPacket {
         return try {

@@ -117,6 +117,11 @@ class BluetoothConnectionTracker(
     fun getCurrentLinkID(deviceAddress: String): String? =
         connectedDevices[deviceAddress]?.linkID
 
+    fun currentLinkOwner(deviceAddress: String, linkID: String): String? =
+        synchronized(connectionStateLock) {
+            if (connectedDevices[deviceAddress]?.linkID == linkID) addressPeerMap[deviceAddress] else null
+        }
+
     /**
      * Records that the current link delivered a validated, non-relayed ANNOUNCE for [peerID].
      *

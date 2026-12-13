@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,11 @@ class BluetoothConnectionManager(
             device: BluetoothDevice?,
             ingressLinkID: String
         ) {
+            // The sender field is an anonymous alias. It must not update the RSSI graph.
+            if (packet.type == MessageType.ANNOUNCE_V2.value) {
+                delegate?.onPacketReceived(packet, peerID, device, ingressLinkID)
+                return
+            }
             device?.let { bluetoothDevice ->
                 // Get current RSSI for this device and update if available
                 val currentRSSI = connectionTracker.getBestRSSI(bluetoothDevice.address)
@@ -389,6 +395,10 @@ class BluetoothConnectionManager(
             serverManager.getCharacteristic()
         )
     }
+
+    fun currentLinkOwner(deviceAddress: String, linkID: String): String? =
+        if (isActive && isBleTransportEnabled()) connectionTracker.currentLinkOwner(deviceAddress, linkID)
+        else null
 
     fun sendPacketToLink(deviceAddress: String, linkID: String, packet: BitchatPacket): Boolean {
         if (!isActive || !isBleTransportEnabled()) return false

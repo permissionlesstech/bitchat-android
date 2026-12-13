@@ -1,6 +1,7 @@
 package com.bitchat.android.noise
 
 import android.content.Context
+import com.bitchat.android.model.RotatingPresence
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.util.toHexString
@@ -118,6 +119,17 @@ class NoiseEncryptionService(private val context: Context) {
 
     // MARK: - Public Interface
     
+    internal fun localRotationBinding(sign: (ByteArray) -> ByteArray?): ByteArray? =
+        if (RotatingPresence.enabled) RotatingPresence.binding(
+            staticIdentityPrivateKey, staticIdentityPublicKey, sign
+        ) else null
+
+    internal fun rotatingPresence(
+        binding: ByteArray, remoteStatic: ByteArray, signingKey: ByteArray
+    ): RotatingPresence? = if (RotatingPresence.enabled) RotatingPresence.verify(
+        binding, remoteStatic, signingKey, staticIdentityPrivateKey, staticIdentityPublicKey
+    ) else null
+
     /**
      * Get our static public key data for sharing (32 bytes)
      */

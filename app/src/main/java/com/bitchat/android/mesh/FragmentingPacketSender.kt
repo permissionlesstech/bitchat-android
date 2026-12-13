@@ -30,6 +30,10 @@ class FragmentingPacketSender(
         description: String,
         sendSingle: (RoutedPacket) -> Boolean
     ): Boolean {
+        // Direct, single-frame presence must never enter generic delivery or fragmentation.
+        if (routed.packet.type == MessageType.ANNOUNCE_V2.value ||
+            routed.preparedPackets?.any { it.type == MessageType.ANNOUNCE_V2.value } == true
+        ) return false
         val transferId = transferIdFor(routed)
         val packets = packetsForTransport(routed)
         if (packets == null) {

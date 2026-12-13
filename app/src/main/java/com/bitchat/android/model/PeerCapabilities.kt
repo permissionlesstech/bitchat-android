@@ -46,6 +46,9 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
         /** Reserved by iOS; decode it but do not advertise or act on it. */
         val NON_DESTRUCTIVE_NOISE_REPLACEMENT = PeerCapabilities(1L shl 10)
 
+        /** Reserved for negotiated v2 presence. Never set on legacy announcements. */
+        val PEER_ID_ROTATION = PeerCapabilities(1L shl 14)
+
         /** Capabilities implemented by this Android build. */
         val LOCAL_SUPPORTED = PRIVATE_MEDIA
 

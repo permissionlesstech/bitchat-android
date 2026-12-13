@@ -144,6 +144,7 @@ class BluetoothPacketBroadcaster(
         val gatt: BluetoothGatt? = null,
         val gattServer: BluetoothGattServer? = null,
         val characteristic: BluetoothGattCharacteristic,
+        val immediateOnly: Boolean = false,
         var callbackFailures: Int = 0,
         var startRetries: Int = 0
     )
@@ -215,20 +216,43 @@ class BluetoothPacketBroadcaster(
         linkID: String,
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?
-    ): Boolean = fragmentingSender.send(routed, "BLE link $deviceAddress") { packet ->
-        val data = packet.packet.toBinaryData(
-            padding = BLEPacketPaddingPolicy.shouldPadForBLE(packet.packet.type)
-        ) ?: return@send false
-        val currentLink = connectionTracker.getDeviceConnection(deviceAddress)
-            ?.takeIf { it.linkID == linkID }
-            ?: return@send false
-        if (currentLink.isClient) {
-            return@send writeToDeviceConn(currentLink, data)
+    ): Boolean {
+        if (routed.packet.type == MessageType.ANNOUNCE_V2.value) {
+            // No generic queue, retries, fragmentation or fallback to a peer route. Reserve
+            // the exact GATT generation only for the duration of one in-flight operation.
+            val link = connectionTracker.getDeviceConnection(deviceAddress)
+                ?.takeIf { it.linkID == linkID } ?: return false
+            val data = routed.packet.toBinaryData(padding = false) ?: return false
+            if (link.isClient) {
+                return enqueueSend(
+                    SendKey(deviceAddress, linkID, SendDirection.CLIENT_WRITE),
+                    PendingSend(data, link.device, gatt = link.gatt ?: return false,
+                        characteristic = link.characteristic ?: return false, immediateOnly = true)
+                )
+            }
+            val target = connectionTracker.getSubscribedDevices()
+                .firstOrNull { it.address == deviceAddress } ?: return false
+            return enqueueSend(
+                SendKey(deviceAddress, linkID, SendDirection.SERVER_NOTIFICATION),
+                PendingSend(data, target, gattServer = gattServer ?: return false,
+                    characteristic = characteristic ?: return false, immediateOnly = true)
+            )
         }
-        val serverTarget = connectionTracker.getSubscribedDevices()
-            .firstOrNull { it.address == deviceAddress }
-            ?: return@send false
-        notifyDevice(serverTarget, data, gattServer, characteristic)
+        return fragmentingSender.send(routed, "BLE link $deviceAddress") { packet ->
+            val data = packet.packet.toBinaryData(
+                padding = BLEPacketPaddingPolicy.shouldPadForBLE(packet.packet.type)
+            ) ?: return@send false
+            val currentLink = connectionTracker.getDeviceConnection(deviceAddress)
+                ?.takeIf { it.linkID == linkID }
+                ?: return@send false
+            if (currentLink.isClient) {
+                return@send writeToDeviceConn(currentLink, data)
+            }
+            val serverTarget = connectionTracker.getSubscribedDevices()
+                .firstOrNull { it.address == deviceAddress }
+                ?: return@send false
+            notifyDevice(serverTarget, data, gattServer, characteristic)
+        }
     }
 
     private fun sendSinglePacketToPeer(
@@ -281,6 +305,7 @@ class BluetoothPacketBroadcaster(
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?
     ) {
+        if (routed.packet.type == MessageType.ANNOUNCE_V2.value) return
         val request = BroadcastRequest(routed, gattServer, characteristic)
         // Fast path: enqueue directly without spawning a coroutine per packet.
         if (broadcasterActor.trySend(request).isSuccess) return
@@ -305,6 +330,7 @@ class BluetoothPacketBroadcaster(
         gattServer: BluetoothGattServer?,
         characteristic: BluetoothGattCharacteristic?
     ): Boolean {
+        if (routed.packet.type == MessageType.ANNOUNCE_V2.value) return false
         val accepted = CompletableDeferred<Boolean>()
         return try {
             broadcasterActor.send(
@@ -522,6 +548,7 @@ class BluetoothPacketBroadcaster(
      */
     private fun enqueueSend(key: SendKey, request: PendingSend): Boolean {
         val startNow = synchronized(sendLock) {
+            if (request.immediateOnly && key in sendStates) return false
             val state = sendStates.getOrPut(key, ::LinkSendState)
             if (
                 state.pending.size >= MAX_PENDING_SENDS_PER_LINK ||
@@ -539,14 +566,18 @@ class BluetoothPacketBroadcaster(
                 false
             }
         }
-        if (startNow) startHead(key)
+        if (startNow && !startHead(key) && request.immediateOnly) return false
         return true
     }
 
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission", "ObsoleteSdkInt")
-    private fun startHead(key: SendKey) {
-        val request = synchronized(sendLock) { sendStates[key]?.pending?.peekFirst() } ?: return
+    private fun startHead(key: SendKey): Boolean {
+        val request = synchronized(sendLock) { sendStates[key]?.pending?.peekFirst() } ?: return false
+        if (request.immediateOnly && !isLinkStillConnected(key)) {
+            onLinkDisconnected(key.deviceAddress, key.linkID)
+            return false
+        }
         val accepted = try {
             when (key.direction) {
                 SendDirection.CLIENT_WRITE -> {
@@ -586,7 +617,11 @@ class BluetoothPacketBroadcaster(
             Log.w(TAG, "BLE ${key.direction} failed to start: ${error.message}")
             false
         }
-        if (!accepted) rejectStart(key)
+        if (!accepted) {
+            if (request.immediateOnly) completeSend(key, BluetoothGatt.GATT_FAILURE)
+            else rejectStart(key)
+        }
+        return accepted
     }
 
     private fun isLinkStillConnected(key: SendKey): Boolean {
@@ -665,7 +700,9 @@ class BluetoothPacketBroadcaster(
                 return
             }
             state.inFlight = false
-            if (status != BluetoothGatt.GATT_SUCCESS && head.callbackFailures < MAX_CALLBACK_RETRIES) {
+            if (status != BluetoothGatt.GATT_SUCCESS && !head.immediateOnly &&
+                head.callbackFailures < MAX_CALLBACK_RETRIES
+            ) {
                 head.callbackFailures++
                 retry = true
                 false

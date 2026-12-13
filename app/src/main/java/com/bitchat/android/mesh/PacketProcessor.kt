@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RoutedPacket
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -118,6 +119,12 @@ class PacketProcessor(
      */
     private suspend fun handleReceivedPacket(routed: RoutedPacket) {
         val packet = routed.packet
+        // Direct presence is consumed at raw transport ingress only. Never validate an alias
+        // as a stable peer, process a reassembled presence, or relay a presence fragment.
+        if (packet.type == MessageType.ANNOUNCE_V2.value ||
+            (packet.type == MessageType.FRAGMENT.value &&
+                packet.payload.getOrNull(FragmentPayload.HEADER_SIZE - 1)?.toUByte() == MessageType.ANNOUNCE_V2.value)
+        ) return
         val peerID = routed.peerID ?: "unknown"
 
         // Basic validation and security checks

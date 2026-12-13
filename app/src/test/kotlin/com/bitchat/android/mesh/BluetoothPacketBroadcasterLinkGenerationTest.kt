@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -21,6 +22,43 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BluetoothPacketBroadcasterLinkGenerationTest {
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `direct presence never queues behind traffic or retries a failed write`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val tracker = BluetoothConnectionTracker(scope, mock())
+        val broadcaster = BluetoothPacketBroadcaster(scope, tracker, null, "0102030405060708")
+        val device = mock<BluetoothDevice>()
+        val address = "AA:BB:CC:DD:EE:02"
+        whenever(device.address).thenReturn(address)
+        val gatt = mock<BluetoothGatt>()
+        val writes = AtomicInteger()
+        whenever(gatt.writeCharacteristic(any())).thenAnswer { writes.incrementAndGet() == 1 }
+        val link = BluetoothConnectionTracker.DeviceConnection(
+            device = device, gatt = gatt, characteristic = mock(), isClient = true, linkID = "link"
+        )
+        val presence = RoutedPacket(BitchatPacket(
+            type = MessageType.ANNOUNCE_V2.value, senderID = ByteArray(8),
+            timestamp = 360_000_000uL, payload = ByteArray(76), ttl = 1u
+        ))
+        fun send() = broadcaster.sendPacketToLink(presence, address, "link", null, null)
+        try {
+            tracker.addDeviceConnection(address, link)
+            assertFalse(broadcaster.broadcastPacket(presence, null, null))
+            assertTrue(send())
+            assertFalse(send())
+            broadcaster.onGattClientWriteComplete(address, "link", BluetoothGatt.GATT_FAILURE)
+            scope.advanceTimeBy(1_000L)
+            assertEquals(1, writes.get())
+            assertFalse(send())
+            scope.advanceTimeBy(1_000L)
+            assertEquals(2, writes.get())
+        } finally {
+            broadcaster.shutdown()
+            tracker.stop()
+        }
+    }
 
     @Suppress("DEPRECATION")
     @Test

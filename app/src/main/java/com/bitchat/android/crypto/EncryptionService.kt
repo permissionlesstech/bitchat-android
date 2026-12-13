@@ -1,6 +1,7 @@
 package com.bitchat.android.crypto
 
 import android.content.Context
+import com.bitchat.android.model.RotatingPresence
 import android.content.SharedPreferences
 import android.util.Base64
 import android.util.Log
@@ -106,6 +107,14 @@ open class EncryptionService(private val context: Context) {
         return noiseService.getStaticPublicKeyData()
     }
     
+    // Peer state carries getSigningPublicKey(). Use its matching Ed25519
+    // signer here, independent of the Noise service's own signing identity.
+    internal fun localRotationBinding(): ByteArray? = noiseService.localRotationBinding(::signData)
+
+    internal fun rotatingPresence(
+        binding: ByteArray, remoteStatic: ByteArray, signingKey: ByteArray
+    ): RotatingPresence? = noiseService.rotatingPresence(binding, remoteStatic, signingKey)
+
     /**
      * Get our static public key for Noise protocol (for identity announcements)
      */

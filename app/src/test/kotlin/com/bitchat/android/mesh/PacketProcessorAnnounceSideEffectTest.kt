@@ -1,5 +1,6 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -10,6 +11,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,6 +21,31 @@ class PacketProcessorAnnounceSideEffectTest {
     @After
     fun tearDown() {
         processors.forEach(PacketProcessor::shutdown)
+    }
+
+    @Test
+    fun `direct presence and its fragments never enter generic security or relay handling`() = runBlocking {
+        val delegate = RecordingDelegate(acceptAnnounce = true, acceptHandshake = false)
+        val processor = processor(delegate)
+        val routed = announce()
+        val presence = routed.packet.copy(
+            type = MessageType.ANNOUNCE_V2.value,
+            recipientID = null,
+            ttl = 1u,
+            payload = ByteArray(76)
+        )
+        val fragment = FragmentPayload(ByteArray(8), 0, 1, presence.type, byteArrayOf(1))
+        processor.processPacket(routed.copy(packet = presence))
+        processor.processPacket(routed.copy(packet = presence.copy(
+            type = MessageType.FRAGMENT.value, payload = fragment.encode()
+        )))
+        // Same-peer FIFO: the rejected handshake is a barrier with no last-seen effects.
+        processor.processPacket(handshake())
+        withTimeout(1_000) { delegate.handshakeHandled.await() }
+
+        assertEquals(listOf(MessageType.NOISE_HANDSHAKE.value), delegate.validations)
+        assertFalse(delegate.lastSeen.isCompleted)
+        assertEquals(0, delegate.relayCount)
     }
 
     @Test
@@ -105,7 +132,11 @@ class PacketProcessorAnnounceSideEffectTest {
         val lastSeen = CompletableDeferred<String>()
         @Volatile var relayCount = 0
 
-        override fun validatePacketSecurity(packet: BitchatPacket, peerID: String) = true
+        val validations = mutableListOf<UByte>()
+        override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean {
+            validations += packet.type
+            return true
+        }
         override fun updatePeerLastSeen(peerID: String) {
             lastSeen.complete(peerID)
         }

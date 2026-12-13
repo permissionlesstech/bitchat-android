@@ -67,11 +67,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             localStateProvider = {
                 AuthenticatedPeerState(
                     PeerCapabilities.LOCAL_SUPPORTED,
-                    requireNotNull(encryptionService.getSigningPublicKey())
+                    requireNotNull(encryptionService.getSigningPublicKey()),
+                    rotationBinding = runCatching { encryptionService.localRotationBinding() }.getOrNull()
                 )
             },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
             sendState = ::sendAuthenticatedPeerState,
+            verifyPresence = encryptionService::rotatingPresence,
+            currentLinkOwner = connectionManager::currentLinkOwner,
+            sendToLink = connectionManager::sendPacketToLink,
             onResolution = { peerID -> delegate?.didResolvePrivateMediaPolicy(peerID) }
         )
     }
@@ -300,7 +304,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 authenticatedPeerState.onSessionAuthenticated(
                     peerID,
                     authenticatedRemoteStaticKey,
-                    authenticatedSessionToken
+                    authenticatedSessionToken,
+                    directRelayAddress,
+                    ingressLinkID
                 )
                 // Send announcement after key exchange
                 serviceScope.launch {
@@ -655,6 +661,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             device: android.bluetooth.BluetoothDevice?,
             ingressLinkID: String
         ) {
+            if (packet.type == MessageType.ANNOUNCE_V2.value) {
+                authenticatedPeerState.observePresence(device?.address, ingressLinkID, packet)
+                return
+            }
             // Log incoming for debug graphs (do not double-count anywhere else)
             try {
                 com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
@@ -818,6 +828,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             // Stop all components
             com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
             connectionManager.stopServices()
+            authenticatedPeerState.clearAll()
             peerManager.shutdown()
             fragmentManager.shutdown()
             securityManager.shutdown()
@@ -1222,6 +1233,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
      */
     fun sendBroadcastAnnounce() {
         serviceScope.launch {
+            authenticatedPeerState.reofferRotationBindings()
             val nickname = try { com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID) } catch (_: Exception) { myPeerID }
             
             // Get the static public key for the announcement
@@ -1594,6 +1606,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         try {
             // Stop services to cease broadcasting old ID immediately
             stopServices()
+            authenticatedPeerState.clearAll()
 
             // Clear all managers
             fragmentManager.clearAllFragments()
@@ -1613,6 +1626,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         Log.w(TAG, "Clearing all encryption data")
         return try {
             // Clear encryption service persistent identity (includes Ed25519 signing keys)
+            authenticatedPeerState.clearAll()
             encryptionService.clearPersistentIdentity()
         } catch (e: Exception) {
             Log.e(TAG, "Error clearing encryption data: ${e.message}")

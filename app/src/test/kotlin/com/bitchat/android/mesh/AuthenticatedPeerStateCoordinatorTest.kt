@@ -1,9 +1,14 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.model.AnnounceV2
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.RotatingPresence
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoisePeerIdentity
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +53,172 @@ class AuthenticatedPeerStateCoordinatorTest {
     )
     private val localState = AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, ByteArray(32) { 0x44 })
     private val remoteState = AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, ByteArray(32) { 0x55 })
+
+    private inner class RotationFixture {
+        var active = firstSession
+        var owner: String? = peerID
+        var epoch = 100u
+        var verified = 0
+        var resolutions = 0
+        val store = MemoryStore()
+        val offers = mutableListOf<AuthenticatedPeerState>()
+        val applied = mutableListOf<AuthenticatedPeerState>()
+        val sent = mutableListOf<Triple<String, String, BitchatPacket>>()
+        private val tag = ByteArray(8) { 0x12 }
+        private val alias = ByteArray(8) { 0x34 }
+
+        fun binding(epoch: UInt = this.epoch): ByteArray =
+            ByteBuffer.allocate(76).putInt(epoch.toInt()).put(alias).array()
+
+        fun incoming(epoch: UInt = this.epoch) = BitchatPacket(
+            type = MessageType.ANNOUNCE_V2.value,
+            senderID = alias,
+            timestamp = epoch.toULong() * 3_600_000uL,
+            payload = AnnounceV2(epoch, tag + ByteArray(56), PeerCapabilities.PEER_ID_ROTATION).encode(),
+            ttl = 1u
+        )
+
+        val coordinator = AuthenticatedPeerStateCoordinator(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            authenticatedSessionProvider = { active },
+            withAuthenticatedSession = { _, expected, action -> expected == active && action() },
+            store = store,
+            localStateProvider = { localState.copy(rotationBinding = binding()) },
+            applyAuthenticatedState = { _, _, state -> applied += state },
+            sendState = { _, state, session -> session == active && offers.add(state) },
+            onResolution = { resolutions++ },
+            verifyPresence = { binding, static, signing ->
+                assertArrayEquals(remoteStatic, static)
+                assertArrayEquals(remoteState.signingPublicKey, signing)
+                verified++
+                if (binding.last() != 0.toByte()) null else RotatingPresence(
+                    ByteBuffer.wrap(binding).int.toUInt(),
+                    incoming().copy(senderID = ByteArray(8) { 0x56 }),
+                    alias, tag
+                )
+            },
+            currentLinkOwner = { _, _ -> owner },
+            sendToLink = { address, link, packet -> sent.add(Triple(address, link, packet)) },
+            nowMs = { epoch.toLong() * 3_600_000L }
+        )
+
+        fun authenticate(link: String? = "link") {
+            coordinator.onSessionAuthenticated(peerID, remoteStatic, active.sessionToken, "address", link)
+        }
+
+        fun prove(binding: ByteArray? = binding()): Boolean =
+            coordinator.receive(peerID, remoteState.copy(rotationBinding = binding), active)
+
+        fun observe(packet: BitchatPacket = incoming()) =
+            coordinator.observePresence("address", "link", packet)
+    }
+
+    @Test
+    fun `rotating bindings stay out of identity pins and do not change proof equality`() {
+        with(RotationFixture()) {
+            authenticate()
+            assertFalse(observe())
+            assertTrue(prove(binding().also { it[75] = 1 }))
+            assertTrue(sent.isEmpty())
+            assertFalse(observe())
+            assertTrue(prove())
+            assertTrue(prove(null))
+            assertTrue(prove())
+            assertEquals(remoteState, store.states.values.single())
+            assertEquals(remoteState, applied.single())
+            assertEquals(AuthenticatedPeerStateStatus.Proven(remoteState), coordinator.status(peerID, active))
+            assertEquals(2, offers.size)
+            offers.forEach { assertArrayEquals(binding(), it.rotationBinding) }
+            assertEquals(2, verified)
+            assertEquals("address", sent.single().first)
+            assertEquals("link", sent.single().second)
+            assertEquals(MessageType.ANNOUNCE_V2.value, sent.single().third.type)
+            val before = resolutions
+            assertFalse(observe(incoming().copy(senderID = ByteArray(8))))
+            assertTrue(observe())
+            assertFalse(observe())
+            assertEquals(before, resolutions)
+        }
+    }
+
+    @Test
+    fun `presence requires the live direct handshake link and its verified owner`() {
+        with(RotationFixture()) {
+            coordinator.status(peerID, active) // A policy read may precede the direct callback.
+            authenticate()
+            owner = null
+            assertTrue(prove())
+            assertTrue(sent.isEmpty())
+            assertFalse(observe())
+            owner = "other"
+            coordinator.reofferRotationBindings()
+            assertTrue(sent.isEmpty())
+            assertFalse(observe())
+            owner = peerID
+            coordinator.reofferRotationBindings()
+            assertEquals(1, sent.size)
+            assertFalse(coordinator.observePresence("address", "replacement", incoming()))
+            assertFalse(coordinator.observePresence("other", "link", incoming()))
+            active = secondSession
+            assertFalse(observe())
+            authenticate(link = null)
+            assertTrue(prove())
+            assertFalse(observe())
+            assertEquals(1, sent.size)
+        }
+    }
+
+    @Test
+    fun `early remote epoch does not suppress our next hint`() {
+        with(RotationFixture()) {
+            authenticate()
+            assertTrue(prove())
+            assertTrue(prove(binding(epoch + 1u)))
+            assertEquals(1, sent.size)
+            epoch++
+            repeat(2) { coordinator.reofferRotationBindings() }
+            assertEquals(2, sent.size)
+            assertEquals(3, offers.size)
+            assertTrue(observe())
+            assertFalse(observe())
+        }
+    }
+
+    @Test
+    fun `rotation is monotonic per generation and never probes a legacy peer`() {
+        with(RotationFixture()) {
+            authenticate()
+            assertTrue(prove(null))
+            epoch++
+            coordinator.reofferRotationBindings()
+            assertEquals(2, offers.size)
+            assertTrue(sent.isEmpty())
+            assertTrue(prove())
+            assertTrue(observe())
+            repeat(3) { coordinator.reofferRotationBindings() }
+            assertEquals(3, offers.size)
+            assertArrayEquals(binding(), offers.last().rotationBinding)
+            assertEquals(1, sent.size)
+            epoch++
+            repeat(2) { coordinator.reofferRotationBindings() }
+            assertEquals(4, offers.size)
+            assertTrue(prove())
+            assertTrue(prove(binding(epoch - 1u)))
+            assertEquals(3, verified)
+            assertEquals(2, sent.size)
+            assertFalse(observe(incoming(epoch - 1u)))
+            assertTrue(observe())
+            active = secondSession
+            authenticate()
+            assertFalse(observe())
+            assertTrue(prove())
+            assertTrue(observe())
+            assertEquals(3, sent.size)
+            coordinator.clearAll()
+            assertFalse(observe())
+            assertFalse(prove())
+        }
+    }
 
     @Test
     fun `every generation emits and first valid proof echoes exactly once`() {
