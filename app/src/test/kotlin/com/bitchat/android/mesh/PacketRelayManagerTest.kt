@@ -113,6 +113,32 @@ class PacketRelayManagerTest {
         verify(delegate).broadcastPacket(any())
     }
 
+    @Test
+    fun `RSR broadcast packet with positive TTL is not relayed`() = runTest {
+        val packet = createPacket(null).copy(ttl = 5u, isRSR = true)
+        val routedPacket = RoutedPacket(packet, otherPeerID)
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
+    @Test
+    fun `RSR source-routed packet with positive TTL is not relayed`() = runTest {
+        val route = listOf(
+            hexStringToPeerBytes(myPeerID),
+            hexStringToPeerBytes(nextHopPeerID)
+        )
+        val packet = createPacket(route, finalRecipientID).copy(ttl = 5u, isRSR = true)
+        val routedPacket = RoutedPacket(packet, otherPeerID)
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
     private fun hexStringToPeerBytes(hex: String): ByteArray {
         val result = ByteArray(8)
         var idx = 0

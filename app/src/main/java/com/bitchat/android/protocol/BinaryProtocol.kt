@@ -73,7 +73,8 @@ class WirePayload(
  * - Type: 1 byte
  * - TTL: 1 byte
  * - Timestamp: 8 bytes (UInt64, big-endian)
- * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed)
+ * - Flags: 1 byte (bit 0: hasRecipient, bit 1: hasSignature, bit 2: isCompressed,
+ *   bit 3: hasRoute (v2+), bit 4: isRSR)
  * - PayloadLength: 2 bytes (v1) / 4 bytes (v2) (big-endian)
  *
  * Variable sections:
@@ -95,7 +96,15 @@ data class BitchatPacket(
     var route: List<ByteArray>? = null, // Optional source route: ordered list of peerIDs (8 bytes each), not including sender and final recipient
     // Set by BinaryProtocol.decode. Not part of packet identity, so it stays out of
     // the parcel, equals and hashCode. Losing it only costs a re-compression.
-    @IgnoredOnParcel val wirePayload: WirePayload? = null
+    @IgnoredOnParcel val wirePayload: WirePayload? = null,
+    // Set by the responder when serving a packet as a solicited REQUEST_SYNC response.
+    // Excluded from the signing preimage like ttl so an archived packet can be marked
+    // without invalidating the signature it was stored with.
+    //
+    // Also deliberately outside equals/hashCode below, unlike ttl: a packet is the same packet
+    // whether or not it was served as a sync response, which is the view PacketIdUtil takes
+    // when it computes identity from type, sender, timestamp and payload alone.
+    var isRSR: Boolean = false
 ) : Parcelable {
 
     // Transient per-instance verification cache to avoid redundant Ed25519 verifications
@@ -136,6 +145,9 @@ data class BitchatPacket(
     /**
      * Create binary representation for signing (without signature and TTL fields)
      * TTL is excluded because it changes during packet relay operations
+     *
+     * isRSR is forced to false in the copy below, on both the signing and verifying paths.
+     * Excluding it keeps the signing bytes unchanged when a stored packet is marked for replay.
      */
     fun toBinaryDataForSigning(): ByteArray? {
         // Create a copy without signature and with fixed TTL for signing
@@ -150,7 +162,8 @@ data class BitchatPacket(
             signature = null, // Remove signature for signing
             route = route,
             ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS, // Use fixed TTL=0 for signing to ensure relay compatibility
-            wirePayload = wirePayload // preimage must use the originator's bytes
+            wirePayload = wirePayload, // preimage must use the originator's bytes
+            isRSR = false
         )
         return BinaryProtocol.encode(unsignedPacket)
     }
@@ -224,6 +237,10 @@ object BinaryProtocol {
         const val HAS_SIGNATURE: UByte = 0x02u
         const val IS_COMPRESSED: UByte = 0x04u
         const val HAS_ROUTE: UByte = 0x08u
+
+        // Identifies a REQUEST_SYNC response without proving it was requested.
+        // Excluded from the signing preimage so marking a stored packet preserves its signature.
+        const val IS_RSR: UByte = 0x10u
     }
 
     private fun getHeaderSize(version: UByte): Int {
@@ -318,6 +335,7 @@ object BinaryProtocol {
             if (signature != null) flags = flags or Flags.HAS_SIGNATURE
             if (isCompressed) flags = flags or Flags.IS_COMPRESSED
             if (routeCount > 0) flags = flags or Flags.HAS_ROUTE
+            if (packet.isRSR) flags = flags or Flags.IS_RSR
             out[pos++] = flags.toByte()
 
             // Payload length (2 or 4 bytes, big-endian) - includes original size if compressed
@@ -446,6 +464,7 @@ object BinaryProtocol {
             val isCompressed = (flags and Flags.IS_COMPRESSED) != 0u.toUByte()
             // HAS_ROUTE is only valid for v2+ packets; ignore the flag for v1
             val hasRoute = (version >= 2u.toUByte()) && (flags and Flags.HAS_ROUTE) != 0u.toUByte()
+            val isRSR = (flags and Flags.IS_RSR) != 0u.toUByte()
 
             // Payload length - version-dependent (2 or 4 bytes)
             val payloadLength = if (version >= 2u.toUByte()) {
@@ -593,13 +612,14 @@ object BinaryProtocol {
                 signature = signature,
                 ttl = ttl,
                 route = route,
+                isRSR = isRSR,
                 wirePayload = WirePayload(
                     bytes = receivedCompressed ?: payload,
                     compressed = receivedCompressed != null,
                     forPayload = payload
                 )
             )
-            
+
         } catch (e: Exception) {
             Log.e("BinaryProtocol", "Error decoding packet: ${e.message}")
             return null

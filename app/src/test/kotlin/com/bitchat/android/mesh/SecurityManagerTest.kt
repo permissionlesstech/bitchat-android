@@ -15,7 +15,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -635,6 +637,70 @@ class SecurityManagerTest {
         assertTrue("Expired dedup entries must not block a delayed retry",
             securityManager.handleNoiseHandshake(routed))
         assertTrue(fakeEncryptionService.handshakeCalls == 2)
+    }
+
+    @Test
+    fun `RSR does not change acceptance of an old signed public message`() {
+        setupKnownPeer(otherPeerID, otherSigningKey)
+        val packet = BitchatPacket(
+            type = MessageType.MESSAGE.value, ttl = 0u,
+            senderID = otherPeerID, payload = dummyPayload
+        ).copy(timestamp = (System.currentTimeMillis() - 3_600_000L).toULong(), signature = validSignature)
+        val verifyDataByFlag = mutableMapOf<Boolean, ByteArray>()
+        for (marked in listOf(false, true)) {
+            fakeEncryptionService.lastVerifyData = null
+            val receiver = SecurityManager(fakeEncryptionService, myPeerID)
+            receiver.delegate = mockDelegate
+            try {
+                assertTrue(receiver.validatePacket(packet.copy(isRSR = marked), otherPeerID))
+                val verifiedBytes = fakeEncryptionService.lastVerifyData
+                assertNotNull(verifiedBytes)
+                verifyDataByFlag[marked] = verifiedBytes!!
+            } finally {
+                receiver.shutdown()
+            }
+        }
+        assertArrayEquals(verifyDataByFlag.getValue(false), verifyDataByFlag.getValue(true))
+    }
+
+    @Test
+    fun `RSR does not exempt an expired signed leave`() {
+        setupKnownPeer(otherPeerID, otherSigningKey)
+        val packet = BitchatPacket(
+            type = MessageType.LEAVE.value, ttl = 0u,
+            senderID = otherPeerID, payload = dummyPayload
+        ).copy(timestamp = (System.currentTimeMillis() - 3_600_000L).toULong(), signature = validSignature)
+        for (marked in listOf(false, true)) {
+            val receiver = SecurityManager(fakeEncryptionService, myPeerID)
+            receiver.delegate = mockDelegate
+            try {
+                assertFalse(receiver.validatePacket(packet.copy(isRSR = marked), otherPeerID))
+            } finally {
+                receiver.shutdown()
+            }
+        }
+    }
+
+    @Test
+    fun `RSR does not exempt an expired signed announcement`() {
+        val announcement = IdentityAnnouncement("Synthetic", otherNoiseKey, otherSigningKey)
+        val packet = BitchatPacket(
+            type = MessageType.ANNOUNCE.value, ttl = 0u,
+            senderID = unknownPeerID, payload = announcement.encode()!!
+        ).copy(signature = validSignature)
+        for (marked in listOf(false, true)) {
+            val receiver = SecurityManager(fakeEncryptionService, myPeerID)
+            receiver.delegate = mockDelegate
+            try {
+                assertTrue(receiver.validatePacket(packet.copy(isRSR = marked), unknownPeerID))
+                assertFalse(receiver.validatePacket(packet.copy(
+                    isRSR = marked,
+                    timestamp = (System.currentTimeMillis() - 3_600_000L).toULong()
+                ), unknownPeerID))
+            } finally {
+                receiver.shutdown()
+            }
+        }
     }
 
     private fun setupKnownPeer(peerID: String, signingKey: ByteArray) {

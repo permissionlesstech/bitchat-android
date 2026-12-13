@@ -206,6 +206,11 @@ object TransportBridgeService {
             return null
         }
 
+        if (packet.isRSR) {
+            Log.d(TAG, "Dropping bridged packet type ${packet.type}: RSR is local-only")
+            return null
+        }
+
         val key = "$kind:${logicalPacketId(packet)}"
         val now = System.currentTimeMillis()
         synchronized(seenPackets) {
