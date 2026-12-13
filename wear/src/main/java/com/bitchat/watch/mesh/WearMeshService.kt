@@ -4,7 +4,6 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.crypto.EncryptionService
-import com.bitchat.android.crypto.PeerIdRotation
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.BluetoothConnectionManager
 import com.bitchat.android.mesh.BluetoothConnectionManagerDelegate
@@ -131,6 +130,13 @@ class WearMeshService private constructor(private val context: Context) {
 
         override fun currentLinkOwner(relayAddress: String, ingressLinkID: String): String? =
             connectionManager.currentLinkOwner(relayAddress, ingressLinkID)
+
+        override fun sendStateToLink(
+            relayAddress: String,
+            ingressLinkID: String,
+            packet: BitchatPacket,
+            onComplete: (Boolean) -> Unit
+        ): Boolean = connectionManager.sendStateToLink(relayAddress, ingressLinkID, packet, onComplete)
 
         override fun sendPacketToLink(
             relayAddress: String,
@@ -289,10 +295,8 @@ class WearMeshService private constructor(private val context: Context) {
             // refresh only the encrypted offers for already proven direct sessions.
             if (RotatingPresence.enabled) {
                 rotationJob = serviceScope.launch {
-                    val periodMs = PeerIdRotation.ROTATION_PERIOD_SECONDS * 1_000L
-                    while (isActive) {
-                        delay(periodMs - System.currentTimeMillis() % periodMs)
-                        meshCore.reofferRotationBindings()
+                    runPresenceRefreshLoop {
+                        if (isActive) meshCore.reofferRotationBindings()
                     }
                 }
             }

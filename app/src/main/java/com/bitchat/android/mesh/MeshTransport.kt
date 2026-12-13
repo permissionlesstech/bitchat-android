@@ -31,6 +31,13 @@ interface MeshTransport {
         packet: BitchatPacket
     ): Boolean = false
 
+    fun sendStateToLink(
+        relayAddress: String,
+        ingressLinkID: String,
+        packet: BitchatPacket,
+        onComplete: (Boolean) -> Unit
+    ): Boolean = false
+
     fun cancelTransfer(transferId: String): Boolean = false
 
     fun getDeviceAddressForPeer(peerID: String): String? = null

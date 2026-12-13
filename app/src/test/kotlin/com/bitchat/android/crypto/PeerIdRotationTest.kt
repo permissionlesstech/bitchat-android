@@ -5,6 +5,7 @@ import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,6 +56,17 @@ class PeerIdRotationTest {
         )
 
         assertArrayEquals(fromA, fromB)
+    }
+
+    @Test
+    fun `low order X25519 inputs never produce a recognition secret`() {
+        val local = ByteArray(32) { (it + 1).toByte() }
+        for (coordinate in listOf(0, 1)) {
+            val lowOrder = ByteArray(32).apply { this[0] = coordinate.toByte() }
+            assertThrows(IllegalStateException::class.java) {
+                PeerIdRotation.x25519SharedSecret(local, lowOrder)
+            }
+        }
     }
 
     @Test

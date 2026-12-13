@@ -6,6 +6,7 @@ import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.sync.PacketIdUtil
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.model.RotatingPresence
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.util.toHexString
@@ -19,7 +20,11 @@ import kotlin.collections.mutableSetOf
  * replay attack protection, and key exchange handling
  * Extracted from BluetoothMeshService for better separation of concerns
  */
-class SecurityManager(private val encryptionService: EncryptionService, private val myPeerID: String) {
+class SecurityManager(
+    private val encryptionService: EncryptionService,
+    private val myPeerID: String,
+    private val rotatingPresenceEnabled: Boolean = RotatingPresence.enabled
+) {
     
     companion object {
         private const val TAG = "SecurityManager"
@@ -154,35 +159,52 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             }
             cleanupWakeup.trySend(Unit)
             
-            if (result.response != null) {
-                // Send handshake response through delegate
-                delegate?.sendHandshakeResponse(peerID, result.response)
+            if (!result.establishedNow) {
+                result.response?.let { delegate?.sendHandshakeResponse(peerID, it) }
+                return true
             }
-            if (result.establishedNow) {
-                val authenticatedRemoteStaticKey = result.authenticatedRemoteStaticKey
-                if (authenticatedRemoteStaticKey == null) {
-                    Log.e(TAG, "Bound Noise completion for $peerID omitted its authenticated static key")
-                    return false
-                }
-                val authenticatedSessionToken = result.authenticatedSessionToken
-                if (authenticatedSessionToken?.size != 32 ||
-                    authenticatedSessionToken.all { it == 0.toByte() }
-                ) {
-                    Log.e(TAG, "Bound Noise completion for $peerID omitted its generation token")
-                    return false
-                }
-                val isDirectIngress = packet.ttl == com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS
-                Log.i(TAG, "Noise handshake completed with $peerID")
-                delegate?.onKeyExchangeCompleted(
-                    peerID = peerID,
-                    authenticatedRemoteStaticKey = authenticatedRemoteStaticKey,
-                    authenticatedSessionToken = authenticatedSessionToken,
-                    directRelayAddress = routed.relayAddress.takeIf { isDirectIngress },
-                    ingressLinkID = routed.ingressLinkID.takeIf { isDirectIngress }
-                )
+            val authenticatedRemoteStaticKey = result.authenticatedRemoteStaticKey
+            if (authenticatedRemoteStaticKey == null) {
+                Log.e(TAG, "Bound Noise completion for $peerID omitted its authenticated static key")
+                return false
             }
+            val authenticatedSessionToken = result.authenticatedSessionToken
+            if (authenticatedSessionToken?.size != 32 ||
+                authenticatedSessionToken.all { it == 0.toByte() }
+            ) {
+                Log.e(TAG, "Bound Noise completion for $peerID omitted its generation token")
+                return false
+            }
+            val address = routed.relayAddress
+            val linkID = routed.ingressLinkID
+            var direct = packet.ttl == com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS &&
+                packet.route == null && !address.isNullOrBlank() && !linkID.isNullOrBlank()
+            val response = result.response
+            if (response != null) {
+                // A response that completes XX is M3. Pin it to M2's exact ingress
+                // before offering state, even when another link serves the same peer.
+                val pinned = if (rotatingPresenceEnabled && direct && address != null && linkID != null) {
+                    try {
+                        delegate?.sendFinalHandshakeOnLink(peerID, response, address, linkID) == true
+                    } catch (_: Exception) {
+                        false
+                    }
+                } else false
+                if (!pinned) {
+                    delegate?.sendHandshakeResponse(peerID, response)
+                    // The fallback may have taken another link or a multi-hop route.
+                    if (rotatingPresenceEnabled) direct = false
+                }
+            }
+            Log.i(TAG, "Noise handshake completed with $peerID")
+            delegate?.onKeyExchangeCompleted(
+                peerID = peerID,
+                authenticatedRemoteStaticKey = authenticatedRemoteStaticKey,
+                authenticatedSessionToken = authenticatedSessionToken,
+                directRelayAddress = address.takeIf { direct },
+                ingressLinkID = linkID.takeIf { direct }
+            )
             return true
-
             
         } catch (e: Exception) {
             Log.w(TAG, "Failed to process Noise handshake from $peerID: ${e.message}")
@@ -498,6 +520,7 @@ interface SecurityManagerDelegate {
         ingressLinkID: String?
     )
     fun sendHandshakeResponse(peerID: String, response: ByteArray)
+    fun sendFinalHandshakeOnLink(peerID: String, response: ByteArray, address: String, linkID: String): Boolean = false
     fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
 }

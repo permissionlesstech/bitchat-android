@@ -70,7 +70,7 @@ internal class RotatingPresence(
             ).encode()
             val outgoing = BitchatPacket(
                 type = MessageType.ANNOUNCE_V2.value, senderID = localAlias,
-                timestamp = nowMs.toULong(), payload = payload, ttl = 1u
+                timestamp = nowMs.coerceAtLeast(0).toULong(), payload = payload, ttl = 1u
             )
             return RotatingPresence(
                 epoch, outgoing, alias,

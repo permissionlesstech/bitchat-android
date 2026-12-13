@@ -4,6 +4,7 @@ import com.bitchat.android.model.AnnounceV2
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.model.RotatingPresence
+import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.protocol.BitchatPacket
@@ -21,6 +22,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.mock
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class AuthenticatedPeerStateCoordinatorTest {
     private class MemoryStore : AuthenticatedPeerStateStore {
@@ -54,12 +59,18 @@ class AuthenticatedPeerStateCoordinatorTest {
     private val localState = AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, ByteArray(32) { 0x44 })
     private val remoteState = AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, ByteArray(32) { 0x55 })
 
-    private inner class RotationFixture {
+    private inner class RotationFixture(
+        private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    ) {
         var active = firstSession
         var owner: String? = peerID
         var epoch = 100u
         var verified = 0
         var resolutions = 0
+        var acceptState = true
+        var acceptHint = true
+        var holdWrites = false
+        val writes = mutableListOf<DirectStateWrite>()
         val store = MemoryStore()
         val offers = mutableListOf<AuthenticatedPeerState>()
         val applied = mutableListOf<AuthenticatedPeerState>()
@@ -79,13 +90,22 @@ class AuthenticatedPeerStateCoordinatorTest {
         )
 
         val coordinator = AuthenticatedPeerStateCoordinator(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            scope = scope,
             authenticatedSessionProvider = { active },
             withAuthenticatedSession = { _, expected, action -> expected == active && action() },
             store = store,
-            localStateProvider = { localState.copy(rotationBinding = binding()) },
+            rotationEnabled = true,
+            localStateProvider = { direct -> if (direct) localState.copy(rotationBinding = binding()) else localState },
             applyAuthenticatedState = { _, _, state -> applied += state },
-            sendState = { _, state, session -> session == active && offers.add(state) },
+            sendState = { _, state, session, write ->
+                if (!acceptState || session != active) false else {
+                    offers.add(state)
+                    if (write != null) {
+                        if (holdWrites) writes += write else write.complete(true)
+                    }
+                    true
+                }
+            },
             onResolution = { resolutions++ },
             verifyPresence = { binding, static, signing ->
                 assertArrayEquals(remoteStatic, static)
@@ -98,7 +118,7 @@ class AuthenticatedPeerStateCoordinatorTest {
                 )
             },
             currentLinkOwner = { _, _ -> owner },
-            sendToLink = { address, link, packet -> sent.add(Triple(address, link, packet)) },
+            sendToLink = { address, link, packet -> acceptHint && sent.add(Triple(address, link, packet)) },
             nowMs = { epoch.toLong() * 3_600_000L }
         )
 
@@ -107,10 +127,119 @@ class AuthenticatedPeerStateCoordinatorTest {
         }
 
         fun prove(binding: ByteArray? = binding()): Boolean =
-            coordinator.receive(peerID, remoteState.copy(rotationBinding = binding), active)
+            coordinator.receive(peerID, remoteState.copy(rotationBinding = binding), active, "address", "link")
 
         fun observe(packet: BitchatPacket = incoming()) =
             coordinator.observePresence("address", "link", packet)
+    }
+
+    @Test
+    fun `a rejected initial offer can be retried even without a remote binding`() = runTest {
+        with(RotationFixture(backgroundScope)) {
+            acceptState = false
+            authenticate()
+            assertTrue(offers.isEmpty())
+            acceptState = true
+            coordinator.reofferRotationBindings()
+            assertArrayEquals(binding(), offers.single().rotationBinding)
+            assertTrue(prove())
+            assertEquals(1, sent.size)
+            coordinator.clearAll()
+        }
+    }
+
+    @Test
+    fun `a hint waits for GATT success and a busy link cannot consume the epoch`() = runTest {
+        with(RotationFixture(backgroundScope)) {
+            holdWrites = true
+            authenticate()
+            assertTrue(prove())
+            assertTrue(sent.isEmpty())
+            val first = writes.single()
+            assertEquals("link", first.id)
+            first.complete(false)
+            coordinator.reofferRotationBindings()
+            first.complete(true) // stale callback cannot release the replacement write
+            assertTrue(sent.isEmpty())
+            acceptHint = false
+            writes.last().complete(true)
+            assertTrue(sent.isEmpty())
+            acceptHint = true
+            repeat(3) { coordinator.reofferRotationBindings() }
+            assertEquals(1, sent.size)
+            epoch++
+            assertTrue(prove())
+            assertEquals(3, writes.size)
+            assertEquals(1, sent.size)
+            writes.last().complete(true)
+            assertEquals(2, sent.size)
+            assertTrue(sent.all { it.second == first.id })
+            epoch++
+            coordinator.reofferRotationBindings()
+            active = secondSession
+            writes.last().complete(true)
+            assertEquals(2, sent.size)
+            coordinator.clearAll()
+        }
+    }
+
+    @Test
+    fun `indirect and opposite link proofs never authorize a binding`() {
+        with(RotationFixture()) {
+            authenticate(link = null)
+            assertTrue(prove())
+            assertTrue(offers.isNotEmpty() && offers.all { it.rotationBinding == null })
+            assertEquals(0, verified)
+            assertTrue(sent.isEmpty())
+            active = secondSession
+            authenticate()
+            val state = remoteState.copy(rotationBinding = binding())
+            assertTrue(coordinator.receive(peerID, state, active, "address", "second"))
+            assertTrue(coordinator.receive(peerID, state, active))
+            assertEquals(0, verified)
+            assertTrue(sent.isEmpty())
+            assertTrue(prove())
+            assertEquals("link", sent.single().second)
+            assertFalse(coordinator.observePresence("address", "second", incoming()))
+            assertTrue(observe())
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `initial and rollover bursts observe hints after the peer state on the same owner queue`() = runTest {
+        val processor = PacketProcessor("1111111111111111", StandardTestDispatcher(testScheduler))
+        val base = mock<PacketProcessorDelegate>()
+        with(RotationFixture(backgroundScope)) {
+            var validations = 0
+            processor.delegate = object : PacketProcessorDelegate by base {
+                override fun getBroadcastRecipient() = ByteArray(8) { -1 }
+                override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean {
+                    validations++
+                    return true
+                }
+                override suspend fun handleNoiseEncrypted(routed: RoutedPacket) = prove()
+            }
+            authenticate()
+            try {
+                repeat(2) {
+                    val proof = incoming().copy(
+                        type = MessageType.NOISE_ENCRYPTED.value, recipientID = ByteArray(8) { 0x11 }
+                    )
+                    processor.processPacket(RoutedPacket(proof, peerID, "address", ingressLinkID = "link"))
+                    coordinator.enqueuePresence(processor, "address", "link", incoming())
+                    runCurrent()
+                    assertEquals(it + 1, validations)
+                    assertEquals(it + 1, verified)
+                    assertEquals(it + 1, sent.size)
+                    assertFalse(observe()) // The queued hint already consumed this epoch.
+                    epoch++
+                }
+            } finally {
+                processor.shutdown()
+                coordinator.clearAll()
+            }
+        }
     }
 
     @Test
@@ -156,6 +285,8 @@ class AuthenticatedPeerStateCoordinatorTest {
             assertFalse(observe())
             owner = peerID
             coordinator.reofferRotationBindings()
+            assertTrue(sent.isEmpty())
+            assertTrue(prove())
             assertEquals(1, sent.size)
             assertFalse(coordinator.observePresence("address", "replacement", incoming()))
             assertFalse(coordinator.observePresence("other", "link", incoming()))
@@ -238,7 +369,7 @@ class AuthenticatedPeerStateCoordinatorTest {
                 assertArrayEquals(remoteStatic, key)
                 applied += state
             },
-            sendState = { _, state, _ -> sent.add(state) },
+            sendState = { _, state, _, _ -> sent.add(state) },
             onResolution = {},
             proofTimeoutMs = 5_000
         )
@@ -285,7 +416,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = MemoryStore(),
             localStateProvider = { localState },
             applyAuthenticatedState = { _, _, _ -> },
-            sendState = { _, state, _ -> sent += state; true },
+            sendState = { _, state, _, _ -> sent += state; true },
             onResolution = resolutions::add,
             proofTimeoutMs = 20
         )
@@ -313,7 +444,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = MemoryStore(),
             localStateProvider = { localState },
             applyAuthenticatedState = { _, _, _ -> },
-            sendState = { _, _, session -> sentTokens += session.sessionToken; true },
+            sendState = { _, _, session, _ -> sentTokens += session.sessionToken; true },
             onResolution = {},
             proofTimeoutMs = 5_000
         )
@@ -340,7 +471,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = store,
             localStateProvider = { localState },
             applyAuthenticatedState = { _, _, _ -> },
-            sendState = { _, _, _ -> true },
+            sendState = { _, _, _, _ -> true },
             onResolution = resolutions::add,
             proofTimeoutMs = 20
         )
@@ -374,7 +505,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = MemoryStore(),
             localStateProvider = { localState },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
-            sendState = { _, _, _ -> true },
+            sendState = { _, _, _, _ -> true },
             onResolution = {},
             proofTimeoutMs = 5_000
         )
@@ -415,7 +546,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = store,
             localStateProvider = { localState },
             applyAuthenticatedState = { _, _, state -> applied += state },
-            sendState = { _, _, _ -> true },
+            sendState = { _, _, _, _ -> true },
             onResolution = {},
             proofTimeoutMs = 5_000
         )
@@ -453,7 +584,7 @@ class AuthenticatedPeerStateCoordinatorTest {
             store = store,
             localStateProvider = { localState },
             applyAuthenticatedState = { _, _, _ -> applyCalls += 1 },
-            sendState = { _, _, _ -> true },
+            sendState = { _, _, _, _ -> true },
             onResolution = {},
             proofTimeoutMs = 5_000
         )

@@ -14,8 +14,10 @@ class RotatingPresenceTest {
     private val bob = ByteArray(32) { (it + 41).toByte() }
     private val keyA = ByteArray(32) { (it + 73).toByte() }
     private val keyB = ByteArray(32) { (it + 116).toByte() }
-    private fun offer(noiseKey: ByteArray, signingKey: ByteArray, at: Long): ByteArray =
-        RotatingPresence.binding(noiseKey, noise(noiseKey), { message ->
+    private fun offer(
+        noiseKey: ByteArray, signingKey: ByteArray, at: Long, publicKey: ByteArray = noise(noiseKey)
+    ): ByteArray =
+        RotatingPresence.binding(noiseKey, publicKey, { message ->
             Ed25519Signer().run {
                 init(true, Ed25519PrivateKeyParameters(signingKey, 0))
                 update(message, 0, message.size)
@@ -54,6 +56,26 @@ class RotatingPresenceTest {
         assertFalse(b.matches(frame.copy(recipientID = ByteArray(8)), now))
         assertFalse(b.matches(frame.copy(payload = frame.payload.clone().apply { fill(0, 8, 72) }), now))
         assertFalse(PeerCapabilities.LOCAL_SUPPORTED.contains(PeerCapabilities.PEER_ID_ROTATION))
+    }
+
+    @Test
+    fun preEpochClocksClampBothFrameTimestampAndAliasToZero() {
+        val proofA = offer(alice, keyA, 0)
+        val proofB = offer(bob, keyB, 0)
+        for (at in listOf(Long.MIN_VALUE, -1L, 0L)) {
+            assertArrayEquals(proofA, offer(alice, keyA, at))
+            val a = RotatingPresence.verify(proofB, noise(bob), signing(keyB), alice, noise(alice), at)!!
+            val b = RotatingPresence.verify(proofA, noise(alice), signing(keyA), bob, noise(bob), at)!!
+            assertEquals(0uL, a.outgoing.timestamp)
+            assertTrue(b.matches(a.outgoing, at))
+        }
+    }
+
+    @Test
+    fun validSignatureCannotAuthorizeLowOrderNoiseKey() {
+        val lowOrder = ByteArray(32)
+        val signed = offer(alice, keyA, now, publicKey = lowOrder)
+        assertNull(RotatingPresence.verify(signed, lowOrder, signing(keyA), bob, noise(bob), now))
     }
 
     @Test

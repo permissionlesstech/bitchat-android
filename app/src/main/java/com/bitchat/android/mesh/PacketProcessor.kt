@@ -38,7 +38,10 @@ class PacketProcessor(
     private val processorScope = CoroutineScope(dispatcher + SupervisorJob())
     private val admissionLock = Any()
     private var pendingPayloadBytes = 0L
-    private data class QueuedPacket(val routed: RoutedPacket, val payloadBytes: Int)
+    private sealed class QueuedPacket(val payloadBytes: Int) {
+        class Routed(val routed: RoutedPacket) : QueuedPacket(routed.packet.payload.size)
+        class DirectPresence(packet: BitchatPacket, val observe: () -> Unit) : QueuedPacket(packet.payload.size)
+    }
     private val queues = List(WORKER_COUNT) {
         Channel<QueuedPacket>(QUEUE_CAPACITY, onUndeliveredElement = ::release)
     }
@@ -54,7 +57,10 @@ class PacketProcessor(
             processorScope.launch {
                 for (queued in queue) {
                     try {
-                        handleReceivedPacket(queued.routed)
+                        when (queued) {
+                            is QueuedPacket.Routed -> handleReceivedPacket(queued.routed)
+                            is QueuedPacket.DirectPresence -> queued.observe()
+                        }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -81,14 +87,29 @@ class PacketProcessor(
             return
         }
         
-        val queued = QueuedPacket(routed, routed.packet.payload.size)
+        enqueue(peerID, QueuedPacket.Routed(routed))
+    }
+
+    /**
+     * Serialize a raw hint behind the link owner's encrypted peer state. Never use the
+     * alias for queue selection or normal packet processing. The observer must recheck
+     * the physical link and session when dequeued. True means admitted, not recognized.
+     */
+    internal fun processDirectPresence(peerID: String, packet: BitchatPacket, observe: () -> Unit): Boolean {
+        if (peerID.isBlank() || packet.type != MessageType.ANNOUNCE_V2.value) return false
+        return enqueue(peerID, QueuedPacket.DirectPresence(packet, observe))
+    }
+
+    private fun enqueue(peerID: String, queued: QueuedPacket): Boolean {
         val queue = queues[(peerID.hashCode() and Int.MAX_VALUE) % WORKER_COUNT]
-        synchronized(admissionLock) {
+        return synchronized(admissionLock) {
             if (!processorScope.isActive ||
                 pendingPayloadBytes + queued.payloadBytes > MAX_PENDING_PAYLOAD_BYTES
-            ) return
+            ) return false
             pendingPayloadBytes += queued.payloadBytes
-            if (queue.trySend(queued).isFailure) release(queued)
+            val accepted = queue.trySend(queued).isSuccess
+            if (!accepted) release(queued)
+            accepted
         }
     }
     
@@ -119,7 +140,7 @@ class PacketProcessor(
      */
     private suspend fun handleReceivedPacket(routed: RoutedPacket) {
         val packet = routed.packet
-        // Direct presence is consumed at raw transport ingress only. Never validate an alias
+        // Only a separately queued raw ingress can be observed. Never validate an alias
         // as a stable peer, process a reassembled presence, or relay a presence fragment.
         if (packet.type == MessageType.ANNOUNCE_V2.value ||
             (packet.type == MessageType.FRAGMENT.value &&
@@ -229,7 +250,12 @@ class PacketProcessor(
                     packet = reassembledPacket,
                     peerID = routed.peerID,
                     relayAddress = routed.relayAddress,
-                    ingressLinkID = routed.ingressLinkID
+                    // The last fragment's link does not prove the entire Noise frame
+                    // arrived there. Still deliver the handshake or encrypted message.
+                    ingressLinkID = when (reassembledPacket.type) {
+                        MessageType.NOISE_HANDSHAKE.value, MessageType.NOISE_ENCRYPTED.value -> null
+                        else -> routed.ingressLinkID
+                    }
                 )
             )
         }

@@ -171,7 +171,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         delegate?.onAuthenticatedPeerStateReceived(
                             peerID,
                             authenticatedState,
-                            decryption.authenticatedSession
+                            decryption.authenticatedSession,
+                            routed.relayAddress,
+                            routed.ingressLinkID.takeIf { packet.ttl.toInt() == 1 && packet.route == null }
                         )
                     }
                 }
@@ -737,7 +739,9 @@ interface MessageHandlerDelegate {
     fun onAuthenticatedPeerStateReceived(
         peerID: String,
         state: AuthenticatedPeerState,
-        authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession
+        authenticatedSession: com.bitchat.android.noise.AuthenticatedNoiseSession,
+        relayAddress: String?,
+        ingressLinkID: String?
     ) {}
     
     // Message operations

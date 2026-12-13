@@ -63,6 +63,8 @@ object PeerIdRotation {
         return ByteArray(32).also {
             X25519PrivateKeyParameters(privateKey, 0)
                 .generateSecret(X25519PublicKeyParameters(publicKey, 0), it, 0)
+            // RFC 7748 §6.1. Do not rely on the provider to reject low-order inputs.
+            check(!java.security.MessageDigest.isEqual(it, ByteArray(32))) { "Invalid X25519 agreement" }
         }
     }
 

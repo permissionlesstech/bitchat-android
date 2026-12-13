@@ -158,6 +158,7 @@ class BluetoothGattClientManager(
                 val conns = connectionTracker.getConnectedDevices().values.filter { it.isClient && it.gatt != null }
                 conns.forEach { dc ->
                     try { dc.gatt?.disconnect() } catch (_: Exception) { }
+                    connectionTracker.cleanupDeviceConnectionIfCurrent(dc.device.address, dc.linkID)
                 }
             } catch (_: Exception) { }
             
@@ -466,10 +467,25 @@ class BluetoothGattClientManager(
         val gattCallback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                    // Install the generation before requesting the MTU. A delayed MTU callback
+                    // must never recreate an old generation at a reused address.
+                    connectionTracker.addDeviceConnection(
+                        deviceAddress,
+                        BluetoothConnectionTracker.DeviceConnection(
+                            device = gatt.device, gatt = gatt, rssi = rssi,
+                            isClient = true, peerID = peerID, linkID = linkID
+                        )
+                    )
                     // Request a larger MTU. Must be done before any data transfer.
                     connectionScope.launch {
                         delay(200) // A small delay can improve reliability of MTU request.
-                        gatt.requestMtu(517)
+                        if (connectionTracker.getCurrentLinkID(deviceAddress) == linkID) {
+                            try {
+                                if (!gatt.requestMtu(517)) gatt.disconnect()
+                            } catch (_: SecurityException) {
+                                connectionTracker.cleanupDeviceConnectionIfCurrent(deviceAddress, linkID)
+                            }
+                        }
                     }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -499,19 +515,12 @@ class BluetoothGattClientManager(
                 val deviceAddress = gatt.device.address
 
                 if (status == BluetoothGatt.GATT_SUCCESS) {
-                    // Now that MTU is set, connection is fully ready.
-                    val deviceConn = BluetoothConnectionTracker.DeviceConnection(
-                        device = gatt.device,
-                        gatt = gatt,
-                        rssi = rssi,
-                        isClient = true,
-                        peerID = peerID, // Store the peerID discovered during scan
-                        linkID = linkID
-                    )
-                    connectionTracker.addDeviceConnection(deviceAddress, deviceConn)
-                    
-                    // Start service discovery only AFTER MTU is set.
-                    gatt.discoverServices()
+                    val current = connectionTracker.updateDeviceConnectionIfCurrent(deviceAddress, linkID) {
+                        it.copy(mtu = mtu)
+                    }
+                    if (current && connectionTracker.getDeviceConnection(deviceAddress)?.characteristic == null) {
+                        gatt.discoverServices()
+                    }
                 } else {
                     Log.w(TAG, "MTU negotiation failed for $deviceAddress with status: $status. Disconnecting.")
                     //connectionTracker.removePendingConnection(deviceAddress)
@@ -525,12 +534,17 @@ class BluetoothGattClientManager(
                     if (service != null) {
                         val characteristic = service.getCharacteristic(AppConstants.Mesh.Gatt.CHARACTERISTIC_UUID)
                         if (characteristic != null) {
-                            if (connectionTracker.updateDeviceConnectionIfCurrent(
+                            if (!connectionTracker.updateDeviceConnectionIfCurrent(
                                     deviceAddress,
                                     linkID
                                 ) { it.copy(characteristic = characteristic) }
                             ) {
-                                // Characteristic stored on the current device connection
+                                try {
+                                    gatt.disconnect()
+                                } catch (_: SecurityException) {
+                                    // BLUETOOTH_CONNECT was revoked after this generation retired.
+                                }
+                                return
                             }
                             
                             gatt.setCharacteristicNotification(characteristic, true)

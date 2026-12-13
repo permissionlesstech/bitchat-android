@@ -33,6 +33,7 @@ class BluetoothConnectionTracker(
     // RSSI tracking from scan results (for devices we discover but may connect as servers)
     private val scanRSSI = ConcurrentHashMap<String, Int>()
     private val connectionStateLock = Any()
+    @Volatile internal var onLinkRemoved: ((String, String) -> Unit)? = null
     
     /**
      * Consolidated device connection information
@@ -46,8 +47,13 @@ class BluetoothConnectionTracker(
         val connectedAt: Long = System.currentTimeMillis(),
         val peerID: String? = null,
         /** Unique to this GATT connection, even when Android reuses the device address. */
-        val linkID: String = UUID.randomUUID().toString()
-    )
+        val linkID: String = UUID.randomUUID().toString(),
+        // Until this generation negotiates a larger ATT MTU, only the default is safe.
+        val mtu: Int = 23
+    ) {
+        // ATT write commands and notifications both carry a one-byte opcode and two-byte handle.
+        val maxAttributeBytes: Int get() = (mtu.coerceIn(3, 517) - 3).coerceAtMost(512)
+    }
     
     override fun start() {
         super.start()
@@ -77,14 +83,19 @@ class BluetoothConnectionTracker(
      */
     fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection) {
         Log.d(TAG, "Tracker: Adding device connection for $deviceAddress (isClient: ${deviceConn.isClient}")
-        synchronized(connectionStateLock) {
-            connectedDevices[deviceAddress] = deviceConn
+        val replaced = synchronized(connectionStateLock) {
+            val previous = connectedDevices.put(deviceAddress, deviceConn)
+            if (previous?.linkID != deviceConn.linkID) {
+                subscribedDevices.removeAll { it.address == deviceAddress }
+            }
             // A route observation belongs to this GATT generation, not its reusable address.
             addressPeerMap.remove(deviceAddress)
+            previous?.linkID?.takeIf { it != deviceConn.linkID }
         }
         removePendingConnection(deviceAddress)
         // Mark as awaiting first ANNOUNCE on this connection
         firstAnnounceSeen[deviceAddress] = false
+        if (replaced != null) onLinkRemoved?.invoke(deviceAddress, replaced)
     }
     
     /**
@@ -179,7 +190,7 @@ class BluetoothConnectionTracker(
      * Add a subscribed device
      */
     fun addSubscribedDevice(device: BluetoothDevice) {
-        subscribedDevices.add(device)
+        subscribedDevices.addIfAbsent(device)
     }
     
     /**
@@ -276,32 +287,31 @@ class BluetoothConnectionTracker(
      * Clean up a specific device connection
      */
     fun cleanupDeviceConnection(deviceAddress: String) {
-        synchronized(connectionStateLock) {
-            connectedDevices.remove(deviceAddress)
+        val removed = synchronized(connectionStateLock) {
+            val previous = connectedDevices.remove(deviceAddress)
             subscribedDevices.removeAll { it.address == deviceAddress }
             addressPeerMap.remove(deviceAddress)
             firstAnnounceSeen.remove(deviceAddress)
+            previous
         }
+        if (removed != null) onLinkRemoved?.invoke(deviceAddress, removed.linkID)
         Log.d(TAG, "Cleaned up device connection for $deviceAddress")
     }
 
     fun cleanupDeviceConnectionIfCurrent(
         deviceAddress: String,
         expectedLinkID: String
-    ): Boolean = synchronized(connectionStateLock) {
-        val current = connectedDevices[deviceAddress] ?: return@synchronized false
-        if (current.linkID != expectedLinkID) {
-            return@synchronized false
-        }
-        if (connectedDevices.remove(deviceAddress, current)) {
+    ): Boolean {
+        synchronized(connectionStateLock) {
+            if (connectedDevices[deviceAddress]?.linkID != expectedLinkID) return false
+            connectedDevices.remove(deviceAddress)
             subscribedDevices.removeAll { it.address == deviceAddress }
             addressPeerMap.remove(deviceAddress)
             firstAnnounceSeen.remove(deviceAddress)
             Log.d(TAG, "Cleaned up device connection for $deviceAddress")
-            true
-        } else {
-            false
         }
+        onLinkRemoved?.invoke(deviceAddress, expectedLinkID)
+        return true
     }
     
     /**
@@ -329,12 +339,17 @@ class BluetoothConnectionTracker(
      * Clear all connection tracking
      */
     private fun clearAllConnections() {
-        connectedDevices.clear()
-        subscribedDevices.clear()
-        addressPeerMap.clear()
-        pendingConnections.clear()
-        scanRSSI.clear()
-        firstAnnounceSeen.clear()
+        val removed = synchronized(connectionStateLock) {
+            val links = connectedDevices.mapValues { it.value.linkID }
+            connectedDevices.clear()
+            subscribedDevices.clear()
+            addressPeerMap.clear()
+            pendingConnections.clear()
+            scanRSSI.clear()
+            firstAnnounceSeen.clear()
+            links
+        }
+        removed.forEach { (address, id) -> onLinkRemoved?.invoke(address, id) }
     }
 
     /**

@@ -49,6 +49,9 @@ internal sealed interface AuthenticatedPeerStateStatus {
     data class Proven(val state: AuthenticatedPeerState) : AuthenticatedPeerStateStatus
 }
 
+/** An offer may only leave via this link. Completion follows release of its GATT slot. */
+internal class DirectStateWrite(val address: String, val id: String, val complete: (Boolean) -> Unit)
+
 /** Fresh, generation-scoped authenticated peer-state exchange for Noise payload 0x21. */
 internal class AuthenticatedPeerStateCoordinator(
     private val scope: CoroutineScope,
@@ -59,14 +62,15 @@ internal class AuthenticatedPeerStateCoordinator(
         () -> Boolean
     ) -> Boolean,
     private val store: AuthenticatedPeerStateStore,
-    private val localStateProvider: () -> AuthenticatedPeerState,
+    private val localStateProvider: (Boolean) -> AuthenticatedPeerState,
     private val applyAuthenticatedState: (String, ByteArray, AuthenticatedPeerState) -> Unit,
-    private val sendState: (String, AuthenticatedPeerState, AuthenticatedNoiseSession) -> Boolean,
+    private val sendState: (String, AuthenticatedPeerState, AuthenticatedNoiseSession, DirectStateWrite?) -> Boolean,
     private val onResolution: (String) -> Unit,
     private val proofTimeoutMs: Long = 5_000L,
     private val verifyPresence: (ByteArray, ByteArray, ByteArray) -> RotatingPresence? = { _, _, _ -> null },
     private val currentLinkOwner: (String, String) -> String? = { _, _ -> null },
     private val sendToLink: (String, String, BitchatPacket) -> Boolean = { _, _, _ -> false },
+    private val rotationEnabled: Boolean = RotatingPresence.enabled,
     private val nowMs: () -> Long = System::currentTimeMillis
 ) {
     private data class DirectLink(val address: String, val id: String)
@@ -82,6 +86,9 @@ internal class AuthenticatedPeerStateCoordinator(
         var remoteBinding: ByteArray? = null,
         var observedEpoch: UInt? = null,
         var offeredEpoch: UInt? = null,
+        var pendingOffer: Any? = null,
+        var sendingHint: Boolean = false,
+        var retry: Job? = null,
         var sentEpoch: UInt? = null
     )
 
@@ -129,19 +136,26 @@ internal class AuthenticatedPeerStateCoordinator(
             echoSent = false,
             directLink = directLink
         )
+        var attached = false
         val installed = withAuthenticatedSession(peerID, authenticatedSession) {
             synchronized(lock) {
                 val existing = sessions[peerID]
                 if (existing?.authenticatedSession == authenticatedSession) {
                     // A policy read may have adopted the session before its handshake callback.
-                    if (existing.directLink == null) existing.directLink = directLink
+                    if (existing.directLink == null && directLink != null) {
+                        existing.directLink = directLink
+                        attached = true
+                    }
                     return@synchronized false
                 }
-                sessions.put(peerID, session)?.timeoutJob?.cancel()
+                sessions.put(peerID, session)?.cancel()
                 true
             }
         }
-        if (!installed) return synchronized(lock) { sessions[peerID] }
+        if (!installed) {
+            if (rotationEnabled && attached) offerLocalState(peerID, authenticatedSession, periodic = true)
+            return synchronized(lock) { sessions[peerID] }
+        }
 
         // Emit for every authenticated generation/rekey. Failure does not relax the watchdog.
         offerLocalState(peerID, authenticatedSession)
@@ -173,7 +187,9 @@ internal class AuthenticatedPeerStateCoordinator(
     fun receive(
         peerID: String,
         state: AuthenticatedPeerState,
-        decryptedSession: AuthenticatedNoiseSession
+        decryptedSession: AuthenticatedNoiseSession,
+        relayAddress: String? = null,
+        ingressLinkID: String? = null
     ): Boolean {
         val remoteStatic = decryptedSession.remoteStaticKey
         if (!NoisePeerIdentity.matchesClaimedPeerID(peerID, remoteStatic)) return false
@@ -223,23 +239,91 @@ internal class AuthenticatedPeerStateCoordinator(
             offerLocalState(peerID, exactSession)
         }
         state.rotationBinding?.let { binding ->
-            acceptBinding(peerID, decryptedSession, binding, proof.signingPublicKey)
+            val session = synchronized(lock) { sessions[peerID] }
+            val link = session?.let { liveLink(peerID, it) }
+            if (link != null && link.address == relayAddress && link.id == ingressLinkID) {
+                acceptBinding(peerID, decryptedSession, binding, proof.signingPublicKey)
+            } else {
+                PresenceTrial.log(null, "binding-wrong-link")
+            }
         }
         onResolution(peerID)
         return true
     }
 
-    private fun offerLocalState(peerID: String, expected: AuthenticatedNoiseSession, periodic: Boolean = false) {
-        val local = runCatching { localStateProvider() }.getOrNull() ?: return
-        val epoch = local.rotationBinding?.let { ByteBuffer.wrap(it).int.toUInt() }
-        synchronized(lock) {
-            val session = sessions[peerID]?.takeIf { it.authenticatedSession == expected } ?: return
-            val newer = epoch != null && (session.offeredEpoch?.let { epoch > it } ?: true)
-            if (periodic && !newer) return
-            if (newer) session.offeredEpoch = epoch
+    private fun liveLink(peerID: String, session: SessionState): DirectLink? {
+        if (!rotationEnabled) return null
+        val link = synchronized(lock) { session.directLink.takeIf { sessions[peerID] === session } } ?: return null
+        return link.takeIf {
+            currentLinkOwner(it.address, it.id) == peerID &&
+                authenticatedSessionProvider(peerID) == session.authenticatedSession
         }
-        // sendState encrypts for this exact Noise generation, including on periodic offers.
-        runCatching { sendState(peerID, local, expected) }
+    }
+
+    private fun offerLocalState(peerID: String, expected: AuthenticatedNoiseSession, periodic: Boolean = false) {
+        val session = synchronized(lock) { sessions[peerID]?.takeIf { it.authenticatedSession == expected } } ?: return
+        val link = liveLink(peerID, session)
+        if (periodic && link == null) return
+        val local = runCatching { localStateProvider(link != null) }.getOrNull() ?: return
+        val binding = local.rotationBinding
+        if (link == null || binding == null) {
+            if (!periodic) runCatching { sendState(peerID, local.copy(rotationBinding = null), expected, null) }
+            return
+        }
+        val epoch = ByteBuffer.wrap(binding).int.toUInt()
+        val token = Any()
+        synchronized(lock) {
+            if (sessions[peerID] !== session || session.pendingOffer != null ||
+                session.offeredEpoch?.let { it > epoch || (periodic && it == epoch) } == true
+            ) return
+            session.pendingOffer = token
+        }
+
+        // A fast GATT callback can race the return from sendState. Require BOTH admission
+        // and completion and never let an old callback clear a replacement write.
+        var admitted: Boolean? = null
+        var completed: Boolean? = null
+        fun update(admission: Boolean? = null, completion: Boolean? = null) {
+            val sent = synchronized(lock) {
+                if (sessions[peerID] !== session || session.pendingOffer !== token) return
+                if (admission != null) admitted = admission
+                if (completion != null) completed = completion
+                val ok = (admitted ?: return) && (completed ?: return)
+                session.pendingOffer = null
+                if (ok) session.offeredEpoch = epoch
+                ok
+            }
+            PresenceTrial.log(epoch, if (sent) "binding-sent" else "binding-not-admitted")
+            if (sent) sendPresence(peerID, session) else scheduleRetry(peerID, session)
+        }
+        val direct = DirectStateWrite(link.address, link.id) { update(completion = it) }
+        val accepted = runCatching { sendState(peerID, local, expected, direct) }.getOrDefault(false)
+        update(admission = accepted)
+        if (!accepted && !periodic) {
+            // A short ATT payload must not disable the ordinary capability exchange.
+            runCatching { sendState(peerID, local.copy(rotationBinding = null), expected, null) }
+        }
+    }
+
+    // An initial offer often meets M3 still occupying the link. Bound retries even when
+    // both peers are waiting on the first offer, and never retain an encrypted frame.
+    private fun scheduleRetry(peerID: String, session: SessionState) {
+        synchronized(lock) {
+            if (sessions[peerID] !== session || session.retry?.isActive == true) return
+            session.retry = scope.launch {
+                for (backoff in listOf(200L, 600L, 1_500L)) {
+                    delay(backoff)
+                    if (liveLink(peerID, session) == null) return@launch
+                    refreshLocalOffer(peerID, session)
+                    sendPresence(peerID, session)
+                    synchronized(lock) {
+                        if (session.offeredEpoch == RotatingPresence.epochAt(nowMs()) &&
+                            (session.presence == null || session.sentEpoch == session.offeredEpoch)
+                        ) return@launch
+                    }
+                }
+            }
+        }
     }
 
     private fun acceptBinding(
@@ -256,8 +340,11 @@ internal class AuthenticatedPeerStateCoordinator(
         }
         val verified = runCatching {
             verifyPresence(binding, expected.remoteStaticKey, signingKey)
-        }.getOrNull() ?: return
-        if (verified.epoch != epoch) return
+        }.getOrNull()
+        if (verified?.epoch != epoch || liveLink(peerID, session) == null) {
+            PresenceTrial.log(epoch, "binding-rejected")
+            return
+        }
         val installed = withAuthenticatedSession(peerID, expected) {
             synchronized(lock) {
                 if (sessions[peerID] !== session || session.status !is AuthenticatedPeerStateStatus.Proven ||
@@ -269,6 +356,7 @@ internal class AuthenticatedPeerStateCoordinator(
             }
         }
         if (installed) {
+            PresenceTrial.log(epoch, "binding-accepted")
             // An incoming rollover can beat the local announce tick.
             refreshLocalOffer(peerID, session)
             sendPresence(peerID, session)
@@ -277,8 +365,9 @@ internal class AuthenticatedPeerStateCoordinator(
 
     private fun refreshLocalOffer(peerID: String, session: SessionState) {
         val epoch = RotatingPresence.epochAt(nowMs())
-        if (synchronized(lock) { session.offeredEpoch?.let { epoch <= it } == true }) return
-        offerLocalState(peerID, session.authenticatedSession, periodic = true)
+        if (synchronized(lock) { session.pendingOffer == null && session.offeredEpoch?.let { epoch <= it } != true }) {
+            offerLocalState(peerID, session.authenticatedSession, periodic = true)
+        }
         // Their clock may already have rolled over. Rebuild our outgoing
         // tag using their last valid proof without reopening replay admission.
         val (binding, signingKey) = synchronized(lock) {
@@ -294,62 +383,84 @@ internal class AuthenticatedPeerStateCoordinator(
     }
 
     private fun sendPresence(peerID: String, session: SessionState) {
-        val link = synchronized(lock) { session.directLink } ?: return
-        if (currentLinkOwner(link.address, link.id) != peerID) return
+        val link = liveLink(peerID, session) ?: return
+        val epoch = RotatingPresence.epochAt(nowMs())
         val packet = synchronized(lock) {
             val presence = session.presence ?: return
-            val localEpoch = RotatingPresence.epochAt(nowMs())
-            if (sessions[peerID] !== session || session.offeredEpoch != localEpoch ||
-                session.sentEpoch?.let { localEpoch <= it } == true ||
-                RotatingPresence.epochAt(presence.outgoing.timestamp.toLong()) != localEpoch
+            if (sessions[peerID] !== session || session.pendingOffer != null || session.sendingHint ||
+                session.offeredEpoch != epoch || session.sentEpoch?.let { epoch <= it } == true ||
+                RotatingPresence.epochAt(presence.outgoing.timestamp.toLong()) != epoch
             ) return
-            session.sentEpoch = localEpoch
+            session.sendingHint = true
             presence.outgoing
         }
-        // The transport checks the exact link generation again at write time. Never fall back
-        // to a peer route, a broadcast or the bridge when a best-effort write fails.
-        if (authenticatedSessionProvider(peerID) == session.authenticatedSession) {
-            runCatching { sendToLink(link.address, link.id, packet) }
+        val sent = runCatching {
+            withAuthenticatedSession(peerID, session.authenticatedSession) {
+                sendToLink(link.address, link.id, packet)
+            }
+        }.getOrDefault(false)
+        synchronized(lock) {
+            session.sendingHint = false
+            if (sent) session.sentEpoch = epoch
         }
+        PresenceTrial.log(epoch, if (sent) "hint-sent" else "hint-not-admitted")
+        if (!sent) scheduleRetry(peerID, session)
     }
 
-    /** Called only from a raw transport ingress. The alias is never used to find a peer. */
-    fun observePresence(address: String?, linkID: String?, packet: BitchatPacket): Boolean {
-        if (address == null || linkID == null) return false
-        val peerID = currentLinkOwner(address, linkID) ?: return false
+    /** The alias is never a routing key. Serialize with the owner's encrypted 0x21. */
+    fun enqueuePresence(processor: PacketProcessor, address: String?, linkID: String?, packet: BitchatPacket) {
+        if (!rotationEnabled) return
+        val owner = if (address != null && linkID != null) currentLinkOwner(address, linkID) else null
+        if (owner == null) {
+            PresenceTrial.log(null, "hint-no-owner")
+            return
+        }
+        if (!processor.processDirectPresence(owner, packet) {
+                observePresence(address, linkID, packet, owner)
+            }) PresenceTrial.log(null, "hint-queue-full")
+    }
+
+    fun observePresence(address: String?, linkID: String?, packet: BitchatPacket, owner: String? = null): Boolean {
+        if (!rotationEnabled || address == null || linkID == null) return false
+        val peerID = currentLinkOwner(address, linkID)
         val session = synchronized(lock) {
-            sessions[peerID]?.takeIf { it.directLink == DirectLink(address, linkID) && it.presence != null }
-        } ?: return false
-        return withAuthenticatedSession(peerID, session.authenticatedSession) {
+            if (peerID == null || owner != null && peerID != owner) null
+            else sessions[peerID]?.takeIf { it.directLink == DirectLink(address, linkID) }
+        }
+        if (session == null || peerID == null) {
+            PresenceTrial.log(null, "hint-wrong-link")
+            return false
+        }
+        var reason = "hint-stale-session"
+        val accepted = withAuthenticatedSession(peerID, session.authenticatedSession) {
             synchronized(lock) {
-                val presence = session.presence ?: return@synchronized false
-                if (sessions[peerID] !== session || session.status !is AuthenticatedPeerStateStatus.Proven ||
-                    session.observedEpoch == presence.epoch || !presence.matches(packet, nowMs())
-                ) return@synchronized false
-                session.observedEpoch = presence.epoch
-                true
+                val presence = session.presence
+                reason = when {
+                    sessions[peerID] !== session -> "hint-stale-session"
+                    presence == null || session.status !is AuthenticatedPeerStateStatus.Proven -> "hint-no-binding"
+                    session.observedEpoch == presence.epoch -> "hint-duplicate"
+                    !presence.matches(packet, nowMs()) -> "hint-invalid"
+                    else -> {
+                        session.observedEpoch = presence.epoch
+                        "hint-accepted"
+                    }
+                }
+                reason == "hint-accepted"
             }
         }
+        PresenceTrial.log(synchronized(lock) { session.presence?.epoch }, reason)
+        return accepted
     }
 
-    /** Piggyback on existing announce ticks, without signing every tick or probing legacy peers. */
+    /** Retry unadmitted offers and roll over only for a peer that supplied a valid binding. */
     fun reofferRotationBindings() {
-        val epoch = RotatingPresence.epochAt(nowMs())
+        if (!rotationEnabled) return
         sessions.forEach { (peerID, session) ->
-            val link = synchronized(lock) {
-                if (session.status !is AuthenticatedPeerStateStatus.Proven || session.presence == null) {
-                    return@forEach
-                }
-                session.directLink
-            } ?: return@forEach
-            if (currentLinkOwner(link.address, link.id) != peerID ||
-                authenticatedSessionProvider(peerID) != session.authenticatedSession
-            ) return@forEach
-            if (synchronized(lock) { session.offeredEpoch?.let { epoch > it } == true }) {
+            if (liveLink(peerID, session) == null) return@forEach
+            if (synchronized(lock) { session.offeredEpoch == null || session.presence != null }) {
                 refreshLocalOffer(peerID, session)
+                sendPresence(peerID, session)
             }
-            // Direct-link verification may have completed after the first encrypted proof.
-            sendPresence(peerID, session)
         }
     }
 
@@ -378,13 +489,18 @@ internal class AuthenticatedPeerStateCoordinator(
         return store.isPrivateMediaPinned(fingerprint(authenticatedSession.remoteStaticKey))
     }
 
+    private fun SessionState.cancel() {
+        timeoutJob?.cancel()
+        retry?.cancel()
+    }
+
     fun clear(peerID: String) {
-        synchronized(lock) { sessions.remove(peerID)?.timeoutJob?.cancel() }
+        synchronized(lock) { sessions.remove(peerID)?.cancel() }
     }
 
     fun clearAll() {
         synchronized(lock) {
-            sessions.values.forEach { it.timeoutJob?.cancel() }
+            sessions.values.forEach { it.cancel() }
             sessions.clear()
         }
     }
