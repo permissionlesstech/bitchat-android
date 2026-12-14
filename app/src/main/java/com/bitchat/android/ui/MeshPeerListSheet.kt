@@ -62,6 +62,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.ui.media.FullScreenImageViewer
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -1821,6 +1822,9 @@ fun PrivateChatSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
+    var showFullScreenImageViewer by remember(peerID) { mutableStateOf(false) }
+    var viewerImagePaths by remember(peerID) { mutableStateOf(emptyList<String>()) }
+    var initialViewerIndex by remember(peerID) { mutableStateOf(0) }
 
     if (isPresented) {
         BitchatBottomSheet(
@@ -1850,7 +1854,11 @@ fun PrivateChatSheet(
                         onNicknameClick = { /* handle mention */ },
                         onMessageLongPress = { /* handle long press */ },
                         onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                        onImageClick = { _, _, _ -> /* handle image click */ }
+                        onImageClick = { _, allImagePaths, initialIndex ->
+                            viewerImagePaths = allImagePaths
+                            initialViewerIndex = initialIndex.coerceAtLeast(0)
+                            showFullScreenImageViewer = true
+                        }
                     )
 
                     // Input section. No divider here: ChatInputSection draws its own fade and
@@ -1989,6 +1997,14 @@ fun PrivateChatSheet(
                         val dismiss = LocalSheetDismiss.current
                         CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
                     }
+                }
+
+                if (showFullScreenImageViewer) {
+                    FullScreenImageViewer(
+                        imagePaths = viewerImagePaths,
+                        initialIndex = initialViewerIndex,
+                        onClose = { showFullScreenImageViewer = false }
+                    )
                 }
             }
         }
