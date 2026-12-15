@@ -36,7 +36,8 @@ class NostrRelayManager internal constructor(
             true
         }
     },
-    private val backgroundStateFlow: StateFlow<Boolean>? = null
+    private val backgroundStateFlow: StateFlow<Boolean>? = null,
+    private val initialRelayUrls: List<String> = defaultRelays()
 ) {
 
     private constructor() : this(
@@ -44,9 +45,19 @@ class NostrRelayManager internal constructor(
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
 
+    internal constructor(
+        initialRelayUrls: List<String> = defaultRelays(),
+        clientProvider: () -> WebSocket.Factory,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    ) : this(
+        webSocketFactory = clientProvider,
+        scope = scope,
+        awaitTorRoute = { true },
+        initialRelayUrls = initialRelayUrls
+    )
     companion object {
         @JvmStatic
-        val shared = NostrRelayManager()
+        val shared by lazy { NostrRelayManager() }
         
         private const val TAG = "NostrRelayManager"
         private const val MAX_QUEUED_EVENTS = 500
@@ -117,6 +128,7 @@ class NostrRelayManager internal constructor(
     // Internal state
     private val relaysList = mutableListOf<Relay>()
     private val connections = ConcurrentHashMap<String, WebSocket>()
+    private val authentication = ConcurrentHashMap<WebSocket, NostrRelayAuthenticationSession>()
     private val reconnectJobs = ConcurrentHashMap<String, Job>()
     private val backgroundThrottledRelays = ConcurrentHashMap.newKeySet<String>()
     private val desiredConnected = AtomicBoolean(false)
@@ -126,6 +138,8 @@ class NostrRelayManager internal constructor(
     
     // Persistent subscription tracking for robust reconnection
     private val activeSubscriptions = ConcurrentHashMap<String, SubscriptionInfo>() // subscription ID -> info
+    // Serialize subscription removal/replacement with the final authenticated replay enqueue.
+    private val subscriptionLock = Any()
     
     /**
      * Information about an active subscription that needs to be maintained across reconnections
@@ -144,7 +158,8 @@ class NostrRelayManager internal constructor(
          * shared deduplicator. For observers that must not consume events other subscriptions
          * still need (the globe activity sweep overlaps the open chat's subscription).
          */
-        val observeOnly: Boolean = false
+        val observeOnly: Boolean = false,
+        val authenticationIdentity: (() -> NostrIdentity?)? = null
     )
     
     // Event deduplication system
@@ -344,7 +359,10 @@ class NostrRelayManager internal constructor(
         releasable.forEach { url ->
             backgroundThrottledRelays.remove(url)
             reconnectJobs.remove(url)?.cancel()
-            connections.remove(url)?.close(1000, "Released")
+            connections.remove(url)?.let { socket ->
+                authentication.remove(socket)
+                socket.close(1000, "Released")
+            }
             subscriptions.remove(url)
             nonLiveRelayUrls.remove(url)
         }
@@ -391,13 +409,10 @@ class NostrRelayManager internal constructor(
             handler = handler,
             targetRelayUrls = relayUrls,
             owner = owner,
-            liveLocationToken = liveLocationToken
-        ).also { subscriptionId ->
-            activeSubscriptions[subscriptionId]?.let { subscription ->
-                activeSubscriptions[subscriptionId] =
-                    subscription.copy(originGeohash = geohash)
-            }
-        }
+            liveLocationToken = liveLocationToken,
+            authenticationIdentity = { appContext?.let { NostrIdentityBridge.deriveIdentity(geohash, it) } },
+            originGeohash = geohash
+        )
     }
 
     /**
@@ -421,10 +436,16 @@ class NostrRelayManager internal constructor(
         val relayUrls = getRelaysForGeohash(geohash)
         if (relayUrls.isEmpty()) {
             Log.w(TAG, "No target relays for geohash event; falling back to defaults")
-            sendEvent(event, Companion.defaultRelays(), liveLocationToken)
+            sendEvent(
+                event, Companion.defaultRelays(), liveLocationToken,
+                authenticationIdentity = { appContext?.let { NostrIdentityBridge.deriveIdentity(geohash, it) } }
+            )
             return
         }
-        sendEvent(event, relayUrls, liveLocationToken)
+        sendEvent(
+            event, relayUrls, liveLocationToken,
+            authenticationIdentity = { appContext?.let { NostrIdentityBridge.deriveIdentity(geohash, it) } }
+        )
     }
 
     // --- Internal helpers ---
@@ -485,6 +506,7 @@ class NostrRelayManager internal constructor(
                     .getOrDefault(false)
                 if (!closeQueued) {
                     connections.remove(relayUrl, webSocket)
+                    authentication.remove(webSocket)
                     subscriptions.remove(relayUrl)
                     webSocket.cancel()
                     updateRelayStatus(
@@ -509,12 +531,18 @@ class NostrRelayManager internal constructor(
             .filter { it.liveLocationToken != null }
             .mapTo(mutableSetOf()) { it.id }
         closeSubscriptionsOnConnectedRelays(liveSubscriptionIds)
-        liveSubscriptionIds.forEach { id ->
-            activeSubscriptions.remove(id)
-            messageHandlers.remove(id)
+        synchronized(subscriptionLock) {
+            liveSubscriptionIds.forEach { id ->
+                activeSubscriptions.remove(id)
+                messageHandlers.remove(id)
+                authentication.values.forEach { it.forgetSubscription(id) }
+            }
         }
         subscriptions.replaceAll { _, ids -> ids - liveSubscriptionIds }
 
+        val revokedQueueIds = connections.keys.flatMap { messageQueue.pendingForRelay(it) }
+            .filter { it.liveLocationToken != null }.map { it.queueId }.toSet()
+        authentication.values.forEach { session -> revokedQueueIds.forEach(session::forgetEvent) }
         messageQueue.removeLiveLocationEvents()
 
         liveGeohashTokens.keys.forEach(geohashToRelays::remove)
@@ -524,7 +552,10 @@ class NostrRelayManager internal constructor(
             .filterNotTo(mutableSetOf()) { it in nonLiveRelayUrls }
         liveOnlyRelayUrls.forEach { relayUrl ->
             backgroundThrottledRelays.remove(relayUrl)
-            connections.remove(relayUrl)?.cancel()
+            connections.remove(relayUrl)?.let { socket ->
+                authentication.remove(socket)
+                socket.cancel()
+            }
             subscriptions.remove(relayUrl)
             reconnectJobs.remove(relayUrl)?.cancel()
         }
@@ -579,12 +610,7 @@ class NostrRelayManager internal constructor(
     init {
         // Initialize with default relays - avoid static initialization order issues
         try {
-            val defaultRelayUrls = listOf(
-                "wss://relay.damus.io",
-                "wss://relay.primal.net",
-                "wss://offchain.pub",
-                "wss://nostr21.com"
-            )
+            val defaultRelayUrls = initialRelayUrls
             relaysList.addAll(defaultRelayUrls.map { Relay(it) })
             nonLiveRelayUrls.addAll(defaultRelayUrls)
             _relays.value = relaysList.map { it.copy() }
@@ -645,6 +671,7 @@ class NostrRelayManager internal constructor(
 
         val sockets = buildList { connections.values.forEach { add(it) } }
         connections.clear()
+        authentication.clear()
         sockets.forEach { webSocket ->
             webSocket.close(1000, "Manual disconnect")
         }
@@ -663,11 +690,13 @@ class NostrRelayManager internal constructor(
     
     /**
      * Send an event to specified relays (or all if none specified)
+     * A null authentication signer disables AUTH for this publication.
      */
     fun sendEvent(
         event: NostrEvent,
         relayUrls: List<String>? = null,
-        liveLocationToken: Long? = null
+        liveLocationToken: Long? = null,
+        authenticationIdentity: (() -> NostrIdentity?)? = null
     ) {
         val targetRelays = (relayUrls ?: relaysList.map { it.url })
             .filter { it.isNotBlank() }
@@ -675,19 +704,18 @@ class NostrRelayManager internal constructor(
         if (targetRelays.isEmpty()) return
 
         val queued = runNetworkAction(liveLocationToken) {
-            val queueId = messageQueue.enqueue(
+            messageQueue.enqueue(
                 event = event,
                 relayUrls = targetRelays,
-                liveLocationToken = liveLocationToken
+                liveLocationToken = liveLocationToken,
+                authenticationIdentity = authenticationIdentity
             ) ?: return@runNetworkAction
             scope.launch {
                 if (!isNetworkActionAllowed(liveLocationToken)) return@launch
                 targetRelays.forEach { relayUrl ->
                     val webSocket = connections[relayUrl]
                     if (webSocket != null) {
-                        if (sendToRelay(event, webSocket, relayUrl, liveLocationToken)) {
-                            messageQueue.markDelivered(queueId, relayUrl)
-                        }
+                        sendToRelay(event, webSocket, relayUrl, liveLocationToken)
                     }
                 }
             }
@@ -698,6 +726,7 @@ class NostrRelayManager internal constructor(
     /**
      * Subscribe to events matching a filter
      * The subscription will be automatically re-established on reconnection
+     * A null authentication signer disables AUTH for this subscription.
      */
     fun subscribe(
         filter: NostrFilter,
@@ -706,21 +735,28 @@ class NostrRelayManager internal constructor(
         targetRelayUrls: List<String>? = null,
         owner: String = OWNER_LEGACY,
         liveLocationToken: Long? = null,
-        observeOnly: Boolean = false
+        observeOnly: Boolean = false,
+        authenticationIdentity: (() -> NostrIdentity?)? = null,
+        originGeohash: String? = null
     ): String {
         val subscriptionInfo = SubscriptionInfo(
             id = id,
             filter = filter,
             handler = handler,
             targetRelayUrls = targetRelayUrls?.toSet(),
+            originGeohash = originGeohash,
             owner = owner,
             liveLocationToken = liveLocationToken,
-            observeOnly = observeOnly
+            observeOnly = observeOnly,
+            authenticationIdentity = authenticationIdentity
         )
         
         runNetworkAction(liveLocationToken) {
-            activeSubscriptions[id] = subscriptionInfo
-            messageHandlers[id] = handler
+            synchronized(subscriptionLock) {
+                authentication.values.forEach { it.forgetSubscription(id) }
+                activeSubscriptions[id] = subscriptionInfo
+                messageHandlers[id] = handler
+            }
             wakeDegradedBackgroundRelays()
             sendSubscriptionToRelays(subscriptionInfo)
         }
@@ -776,8 +812,12 @@ class NostrRelayManager internal constructor(
      */
     fun unsubscribe(id: String) {
         // Remove from persistent tracking
-        val subscriptionInfo = activeSubscriptions.remove(id)
-        messageHandlers.remove(id)
+        val subscriptionInfo = synchronized(subscriptionLock) {
+            val removed = activeSubscriptions.remove(id)
+            messageHandlers.remove(id)
+            authentication.values.forEach { it.forgetSubscription(id) }
+            removed
+        }
         
         if (subscriptionInfo == null) {
             return
@@ -841,7 +881,10 @@ class NostrRelayManager internal constructor(
         // Disconnect if connected
         backgroundThrottledRelays.remove(relayUrl)
         reconnectJobs.remove(relayUrl)?.cancel()
-        connections.remove(relayUrl)?.close(1000, "Manual retry")
+        connections.remove(relayUrl)?.let { socket ->
+            authentication.remove(socket)
+            socket.close(1000, "Manual retry")
+        }
 
         // Attempt immediate reconnection
         val job = scope.launch {
@@ -891,15 +934,18 @@ class NostrRelayManager internal constructor(
     fun clearAllSubscriptions() {
         try {
             // Clear persistent subscription tracking
-            activeSubscriptions.clear()
-            messageHandlers.clear()
-            subscriptions.clear()
+            synchronized(subscriptionLock) {
+                activeSubscriptions.clear()
+                messageHandlers.clear()
+                subscriptions.clear()
+            }
 
             // Clear routing caches (per-geohash relay selections)
             geohashToRelays.clear()
 
             // Clear any queued messages waiting to be sent
             messageQueue.clear()
+            authentication.values.forEach { it.clearRequests() }
 
             Log.i(TAG, "Cleared all Nostr subscriptions and routing caches")
         } catch (e: Exception) {
@@ -1132,11 +1178,16 @@ class NostrRelayManager internal constructor(
                     request,
                     RelayWebSocketListener(urlString, currentToken)
                 )
+                authentication[webSocket] = NostrRelayAuthenticationSession()
                 val existing = connections.putIfAbsent(urlString, webSocket)
                 when {
-                    existing != null -> webSocket.close(1000, "Duplicate connection")
+                    existing != null -> {
+                        authentication.remove(webSocket)
+                        webSocket.close(1000, "Duplicate connection")
+                    }
                     !desiredConnected.get() || !authorizeRelayConnection(urlString, currentToken).first -> {
                         connections.remove(urlString, webSocket)
+                        authentication.remove(webSocket)
                         webSocket.cancel()
                     }
                 }
@@ -1182,7 +1233,7 @@ class NostrRelayManager internal constructor(
         }
     }
 
-    private fun handleMessage(message: String, relayUrl: String) {
+    private fun handleMessage(message: String, relayUrl: String, webSocket: WebSocket) {
         try {
             val jsonElement = JsonParser.parseString(message)
             if (!jsonElement.isJsonArray) {
@@ -1240,10 +1291,61 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.Ok -> {
+                    val session = authentication[webSocket] ?: return
+                    val authResult = session.onOk(response.eventId, response.accepted)
+                    if (authResult != null) {
+                        if (authResult.actions.rejected) {
+                            Log.w(TAG, "Relay authentication rejected")
+                        }
+                        applyAuthenticationActions(authResult, relayUrl, webSocket, session)
+                        return
+                    }
+                    val pending = messageQueue.pendingForRelay(relayUrl)
+                        .filter { it.event.id == response.eventId && isNetworkActionAllowed(it.liveLocationToken) }
+                    if (pending.isEmpty()) return
+                    if (!response.accepted && NostrRelayAuthentication.isAuthRequired(response.message)) {
+                        pending.forEach { delivery ->
+                            runNetworkAction(delivery.liveLocationToken) {
+                                val identity = resolveAuthenticationIdentity(delivery.authenticationIdentity)
+                                    ?: return@runNetworkAction
+                                applyAuthenticationActions(
+                                    session.onEventRejected(delivery.queueId, identity), relayUrl, webSocket, session
+                                )
+                            }
+                        }
+                        return
+                    }
+                    messageQueue.acknowledge(response.eventId, relayUrl)
+                    pending.forEach { session.forgetEvent(it.queueId) }
                     val wasGiftWrap = pendingGiftWrapIDs.remove(response.eventId)
                     if (!response.accepted) {
                         val level = if (wasGiftWrap) Log.WARN else Log.ERROR
-                        Log.println(level, TAG, "Event rejected by relay: ${response.message ?: "no reason"}")
+                        Log.println(level, TAG, "Event rejected by relay")
+                    }
+                }
+
+                is NostrResponse.Auth -> {
+                    val session = authentication[webSocket] ?: return
+                    session.onChallenge(response.challenge).forEach { actions ->
+                        applyAuthenticationActions(actions, relayUrl, webSocket, session)
+                    }
+                }
+
+                is NostrResponse.Closed -> {
+                    val info = activeSubscriptions[response.subscriptionId] ?: return
+                    if (!isNetworkActionAllowed(info.liveLocationToken) ||
+                        subscriptions[relayUrl]?.contains(info.id) != true ||
+                        (info.targetRelayUrls != null && relayUrl !in info.targetRelayUrls)
+                    ) return
+                    if (NostrRelayAuthentication.isAuthRequired(response.message)) {
+                        val session = authentication[webSocket] ?: return
+                        runNetworkAction(info.liveLocationToken) {
+                            val identity = resolveAuthenticationIdentity(info.authenticationIdentity)
+                                ?: return@runNetworkAction
+                            applyAuthenticationActions(
+                                session.onSubscriptionRejected(info.id, identity), relayUrl, webSocket, session
+                            )
+                        }
                     }
                 }
 
@@ -1259,6 +1361,121 @@ class NostrRelayManager internal constructor(
             Log.e(TAG, "Failed to parse relay message")
         }
     }
+
+    private fun resolveAuthenticationIdentity(provider: (() -> NostrIdentity?)?): NostrIdentity? = try {
+        // Only the originating operation can authorize identity disclosure. Anonymous reads,
+        // including globe observations, must never implicitly load or prove the account key.
+        provider?.invoke()
+    } catch (e: Exception) {
+        Log.w(TAG, "Unable to load relay authentication identity")
+        null
+    }
+
+    private fun applyAuthenticationActions(
+        scopedActions: NostrRelayAuthenticationSession.Actions?,
+        relayUrl: String,
+        webSocket: WebSocket,
+        session: NostrRelayAuthenticationSession
+    ) {
+        if (scopedActions == null) return
+        val actions = scopedActions.actions
+        val identity = scopedActions.identity
+        if (connections[relayUrl] !== webSocket || authentication[webSocket] !== session ||
+            !desiredConnected.get()
+        ) return
+        val connectionToken = liveLocationRelayTokens[relayUrl]
+            ?.takeIf { relayUrl !in nonLiveRelayUrls }
+        if (!isNetworkActionAllowed(connectionToken)) return
+
+        actions.challenge?.let { challenge ->
+            fun sendProof() {
+                if (connections[relayUrl] !== webSocket || authentication[webSocket] !== session) return
+                try {
+                    val event = NostrEvent.createRelayAuthentication(relayUrl, challenge, identity)
+                    if (!session.recordProof(identity, challenge, event.id)) return
+                    runNetworkAction(connectionToken) {
+                        if (connections[relayUrl] !== webSocket || authentication[webSocket] !== session) {
+                            return@runNetworkAction
+                        }
+                        val request = NostrRequest.Auth(event)
+                        if (!webSocket.send(gson.toJson(request, NostrRequest::class.java))) {
+                            Log.w(TAG, "Failed to send relay authentication")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Unable to sign relay authentication")
+                }
+            }
+            // Bind the proof itself to an originating operation's consent, even on shared sockets.
+            actions.proofSubscriptionIds.forEach { id ->
+                val info = activeSubscriptions[id] ?: return@forEach
+                if (info.targetRelayUrls != null && relayUrl !in info.targetRelayUrls) return@forEach
+                var attempted = false
+                runNetworkAction(info.liveLocationToken) {
+                    if (activeSubscriptions[id] === info &&
+                        resolveAuthenticationIdentity(info.authenticationIdentity)?.publicKeyHex == identity.publicKeyHex
+                    ) {
+                        attempted = true
+                        sendProof()
+                    }
+                }
+                if (attempted) return
+            }
+            messageQueue.pendingForRelay(relayUrl)
+                .filter { it.queueId.toString() in actions.proofEventIds }
+                .forEach { delivery ->
+                    var attempted = false
+                    runNetworkAction(delivery.liveLocationToken) {
+                        if (messageQueue.pendingForRelay(relayUrl).any { it.queueId == delivery.queueId } &&
+                            resolveAuthenticationIdentity(delivery.authenticationIdentity)?.publicKeyHex == identity.publicKeyHex
+                        ) {
+                            attempted = true
+                            sendProof()
+                        }
+                    }
+                    if (attempted) return
+                }
+            return
+        }
+
+        actions.subscriptionIds.forEach { id ->
+            val info = activeSubscriptions[id] ?: return@forEach
+            if (info.targetRelayUrls != null && relayUrl !in info.targetRelayUrls) return@forEach
+            runNetworkAction(info.liveLocationToken) {
+                if (resolveAuthenticationIdentity(info.authenticationIdentity)?.publicKeyHex != identity.publicKeyHex) {
+                    return@runNetworkAction
+                }
+                // Signer resolution can overlap unsubscribe, replacement, reset or disconnect.
+                // Keep the last active-state check and enqueue atomic with subscription removal.
+                synchronized(subscriptionLock) {
+                    if (connections[relayUrl] === webSocket && authentication[webSocket] === session &&
+                        desiredConnected.get() && activeSubscriptions[id] === info
+                    ) {
+                        val request = NostrRequest.Subscribe(id, listOf(info.filter))
+                        webSocket.send(gson.toJson(request, NostrRequest::class.java))
+                    }
+                }
+            }
+        }
+        messageQueue.pendingForRelay(relayUrl)
+            .filter { it.queueId.toString() in actions.eventIds }
+            .forEach { delivery ->
+                runNetworkAction(delivery.liveLocationToken) {
+                    if (resolveAuthenticationIdentity(delivery.authenticationIdentity)?.publicKeyHex != identity.publicKeyHex) {
+                        return@runNetworkAction
+                    }
+                    // Resolving a signer or replaying an earlier delivery can overlap a reset.
+                    // Keep the final pending check and enqueue atomic with queue removal/clearing.
+                    messageQueue.runIfPending(delivery.queueId, relayUrl) {
+                        if (connections[relayUrl] === webSocket && authentication[webSocket] === session &&
+                            desiredConnected.get()
+                        ) {
+                            sendToRelay(delivery.event, webSocket, relayUrl, delivery.liveLocationToken)
+                        }
+                    }
+                }
+            }
+    }
     
     private fun handleDisconnection(
         relayUrl: String,
@@ -1268,6 +1485,7 @@ class NostrRelayManager internal constructor(
     ) {
         // Ignore callbacks from intentionally closed or replaced sockets. They must not remove a
         // newer socket or schedule a reconnect after a controlled disconnect/privacy revocation.
+        authentication.remove(webSocket)
         if (!connections.remove(relayUrl, webSocket)) return
         subscriptions.remove(relayUrl)
         handleCurrentDisconnection(relayUrl, error, liveLocationToken)
@@ -1522,6 +1740,7 @@ class NostrRelayManager internal constructor(
                 !isNetworkActionAllowed(liveLocationToken)
             ) {
                 connections.remove(relayUrl, webSocket)
+                authentication.remove(webSocket)
                 webSocket.close(1000, "Stale connection")
                 return
             }
@@ -1535,21 +1754,19 @@ class NostrRelayManager internal constructor(
             val queuedForRelay = messageQueue.pendingForRelay(relayUrl)
                 .filter { isNetworkActionAllowed(it.liveLocationToken) }
             queuedForRelay.forEach { delivery ->
-                if (sendToRelay(
-                        delivery.event,
-                        webSocket,
-                        relayUrl,
-                        delivery.liveLocationToken
-                    )
-                ) {
-                    messageQueue.markDelivered(delivery.queueId, relayUrl)
-                }
+                sendToRelay(
+                    delivery.event,
+                    webSocket,
+                    relayUrl,
+                    delivery.liveLocationToken
+                )
             }
         }
         
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (connections[relayUrl] !== webSocket) return
-            handleMessage(text, relayUrl)
+            if (!isNetworkActionAllowed(liveLocationToken)) return
+            handleMessage(text, relayUrl, webSocket)
         }
         
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
