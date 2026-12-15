@@ -10,9 +10,12 @@ import android.util.Base64
 import android.util.Log
 import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.VouchAttestation
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Manages persistent identity storage and peer ID rotation - 100% compatible with iOS implementation
@@ -38,13 +41,26 @@ class SecureIdentityStateManager {
         private const val KEY_CACHED_FINGERPRINT_NICKNAMES = "cached_fingerprint_nicknames"
         private const val KEY_PRIVATE_MEDIA_CAPABILITY_PINS = "private_media_capability_pins_v1"
         private const val KEY_AUTHENTICATED_PEER_STATES = "authenticated_peer_states_v1"
+        private const val KEY_VOUCH_RECORDS = "vouch_records_v1"
+        private const val KEY_VOUCH_BATCH_SENT_AT = "vouch_batch_sent_at_v1"
+        private const val KEY_VERIFIED_AT = "verified_at_v1"
+        const val MAX_VOUCHERS_PER_VOUCHEE = 8
+        private const val VOUCH_RECORD_FIELD_COUNT = 4
+        private const val RECORD_SEPARATOR = ':'
+        private const val RECORD_SEPARATOR_LENGTH = 1
+        private const val VOUCHEE_FIELD_INDEX = 0
+        private const val VOUCHER_FIELD_INDEX = 1
+        private const val VOUCHEE_SIGNING_KEY_FIELD_INDEX = 2
+        private const val INDEX_NOT_FOUND = -1
+        private const val IDENTITY_EVENT_BUFFER_CAPACITY = 1
+        private const val EXPIRY_TRANSITION_OFFSET_MS = 1L
 
         // BLE, Wi-Fi Aware, and Noise services each hold their own manager
         // instance over the same encrypted preferences. Serialize pin updates
         // process-wide so concurrent promotions cannot lose one another or
         // race a panic wipe.
-        private val privateMediaPinsLock = Any()
-        private var privateMediaPinsEpoch = 0L
+        private val identityPersistenceLock = Any()
+        private var identityPersistenceEpoch = 0L
 
         // Share a single EncryptedSharedPreferences instance per application context to avoid
         // repeating Android Keystore MasterKey IPC and Tink keyset initialization across callers.
@@ -58,6 +74,9 @@ class SecureIdentityStateManager {
         private val encryptedStringSetCache = mutableMapOf<String, Set<String>>()
 
         private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+        private val identityChanges =
+            MutableSharedFlow<Unit>(extraBufferCapacity = IDENTITY_EVENT_BUFFER_CAPACITY)
+        val changes = identityChanges.asSharedFlow()
 
         private fun isHex64(value: String, lowercaseOnly: Boolean = false): Boolean {
             if (value.length != 64) return false
@@ -91,7 +110,7 @@ class SecureIdentityStateManager {
                 )
                 cachedAppContext = appCtx
                 cachedEncryptedPrefs = created
-                synchronized(privateMediaPinsLock) {
+                synchronized(identityPersistenceLock) {
                     encryptedStringSetCache.clear()
                 }
                 return created
@@ -102,17 +121,17 @@ class SecureIdentityStateManager {
     private val prefs: SharedPreferences
     private val useMemoryCache: Boolean
     private val lock = Any()
-    private var privateMediaPinsEpochAtCreation: Long
+    private var identityPersistenceEpochAtCreation: Long
 
     constructor(context: Context) {
-        privateMediaPinsEpochAtCreation = synchronized(privateMediaPinsLock) {
-            privateMediaPinsEpoch
+        identityPersistenceEpochAtCreation = synchronized(identityPersistenceLock) {
+            identityPersistenceEpoch
         }
         prefs = getOrCreateEncryptedPrefs(context)
         useMemoryCache = true
     }
 
-    private fun readCachedStringSet(key: String): Set<String> = synchronized(privateMediaPinsLock) {
+    private fun readCachedStringSet(key: String): Set<String> = synchronized(identityPersistenceLock) {
         if (!useMemoryCache) {
             return@synchronized prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
         }
@@ -135,8 +154,8 @@ class SecureIdentityStateManager {
     /** Test-only storage injection; production always uses encrypted prefs. */
     internal constructor(prefs: SharedPreferences, testOnly: Boolean) {
         require(testOnly) { "Plain SharedPreferences are test-only" }
-        privateMediaPinsEpochAtCreation = synchronized(privateMediaPinsLock) {
-            privateMediaPinsEpoch
+        identityPersistenceEpochAtCreation = synchronized(identityPersistenceLock) {
+            identityPersistenceEpoch
         }
         this.prefs = prefs
         this.useMemoryCache = false
@@ -288,21 +307,197 @@ class SecureIdentityStateManager {
         return getVerifiedFingerprints().contains(fingerprint)
     }
 
+    @SuppressLint("UseKtx")
     fun setVerifiedFingerprint(fingerprint: String, verified: Boolean) {
         if (!isValidFingerprint(fingerprint)) return
-        synchronized(privateMediaPinsLock) {
-            val current = readCachedStringSet(KEY_VERIFIED_FINGERPRINTS).toMutableSet()
-            val changed = if (verified) {
-                current.add(fingerprint)
+        val normalizedFingerprint = fingerprint.lowercase()
+        synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return
+            val current = readCachedStringSet(KEY_VERIFIED_FINGERPRINTS)
+                .mapTo(mutableSetOf()) { it.lowercase() }
+            if (verified) {
+                current.add(normalizedFingerprint)
             } else {
-                current.remove(fingerprint)
+                current.remove(normalizedFingerprint)
             }
-            if (changed) {
-                prefs.edit { putStringSet(KEY_VERIFIED_FINGERPRINTS, current) }
-                writeCachedStringSetLocked(KEY_VERIFIED_FINGERPRINTS, current)
+            val verifiedAt = readTimestampMap(KEY_VERIFIED_AT).toMutableMap()
+            if (verified) verifiedAt[normalizedFingerprint] = System.currentTimeMillis()
+            else verifiedAt.remove(normalizedFingerprint)
+            val committed = prefs.edit()
+                .putStringSet(KEY_VERIFIED_FINGERPRINTS, current)
+                .putStringSet(KEY_VERIFIED_AT, encodeTimestampMap(verifiedAt))
+                .commit()
+            if (!committed) return
+            writeCachedStringSetLocked(KEY_VERIFIED_FINGERPRINTS, current)
+            identityChanges.tryEmit(Unit)
+        }
+    }
+
+    data class VouchRecord(
+        val voucherFingerprint: String,
+        val voucheeSigningKeyHex: String,
+        val timestampMs: Long
+    )
+
+    @SuppressLint("UseKtx")
+    fun recordVouch(
+        voucheeFingerprint: String,
+        voucherFingerprint: String,
+        voucheeSigningKey: ByteArray,
+        timestampMs: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val vouchee = voucheeFingerprint.lowercase()
+        val voucher = voucherFingerprint.lowercase()
+        if (!isValidFingerprint(vouchee) || !isValidFingerprint(voucher) ||
+            voucheeSigningKey.size != VouchAttestation.SIGNING_KEY_SIZE
+        ) return false
+        synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return false
+            val verified = getVerifiedFingerprints().mapTo(mutableSetOf()) { it.lowercase() }
+            val age = nowMs - timestampMs
+            if (vouchee == voucher || voucher !in verified || vouchee in verified ||
+                age > VouchAttestation.MAX_AGE_MS ||
+                age < -VouchAttestation.MAX_CLOCK_SKEW_MS
+            ) return false
+
+            val all = readVouchRecords().toMutableMap()
+            val records = all[vouchee].orEmpty().toMutableList()
+            val existing = records.indexOfFirst { it.voucherFingerprint == voucher }
+            val proposed = VouchRecord(
+                voucherFingerprint = voucher,
+                voucheeSigningKeyHex = voucheeSigningKey.hexEncodedString(),
+                timestampMs = timestampMs
+            )
+            val record = records.getOrNull(existing)
+                ?.takeIf { it.timestampMs >= timestampMs }
+                ?: proposed
+            if (existing > INDEX_NOT_FOUND) records[existing] = record else records += record
+            val capped = records.sortedByDescending { it.timestampMs }.take(MAX_VOUCHERS_PER_VOUCHEE)
+            if (capped.none { it.voucherFingerprint == voucher }) return false
+            all[vouchee] = capped
+            val committed = prefs.edit()
+                .putStringSet(KEY_VOUCH_RECORDS, encodeVouchRecords(all))
+                .commit()
+            if (!committed) return false
+            identityChanges.tryEmit(Unit)
+            return true
+        }
+    }
+
+    fun validVouchers(
+        fingerprint: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<VouchRecord> {
+        val normalized = fingerprint.lowercase()
+        if (!isValidFingerprint(normalized)) return emptyList()
+        synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return emptyList()
+            val verified = getVerifiedFingerprints().mapTo(mutableSetOf()) { it.lowercase() }
+            val authenticatedSigningKeyHex = getAuthenticatedSigningKey(normalized)
+                ?.hexEncodedString() ?: return emptyList()
+            return readVouchRecords()[normalized].orEmpty().filter {
+                it.voucherFingerprint != normalized &&
+                    it.voucherFingerprint in verified &&
+                    it.voucheeSigningKeyHex == authenticatedSigningKeyHex &&
+                    nowMs - it.timestampMs <= VouchAttestation.MAX_AGE_MS &&
+                    nowMs - it.timestampMs >= -VouchAttestation.MAX_CLOCK_SKEW_MS
             }
         }
     }
+
+    fun isVouched(fingerprint: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val normalized = fingerprint.lowercase()
+        val isExplicitlyVerified = getVerifiedFingerprints().any {
+            it.equals(normalized, ignoreCase = true)
+        }
+        return !isExplicitlyVerified && validVouchers(normalized, nowMs).isNotEmpty()
+    }
+
+    fun getVouchedFingerprints(nowMs: Long = System.currentTimeMillis()): Set<String> =
+        synchronized(identityPersistenceLock) {
+            readVouchRecords().keys.filterTo(mutableSetOf()) { isVouched(it, nowMs) }
+        }
+
+    fun nextVouchExpiryMs(nowMs: Long = System.currentTimeMillis()): Long? =
+        synchronized(identityPersistenceLock) {
+            readVouchRecords().keys
+                .flatMap { validVouchers(it, nowMs) }
+                .minOfOrNull {
+                    it.timestampMs +
+                        VouchAttestation.MAX_AGE_MS +
+                        EXPIRY_TRANSITION_OFFSET_MS
+                }
+        }
+
+    fun mostRecentlyVerifiedFingerprints(limit: Int, excluding: String): List<String> {
+        return synchronized(identityPersistenceLock) {
+            val verifiedAt = readTimestampMap(KEY_VERIFIED_AT)
+            getVerifiedFingerprints()
+                .map { it.lowercase() }
+                .filterNot { it == excluding.lowercase() }
+                .sortedWith(compareByDescending<String> { verifiedAt[it] ?: Long.MIN_VALUE }.thenByDescending { it })
+                .take(limit)
+        }
+    }
+
+    fun lastVouchBatchSent(fingerprint: String): Long? =
+        synchronized(identityPersistenceLock) {
+            readTimestampMap(KEY_VOUCH_BATCH_SENT_AT)[fingerprint.lowercase()]
+        }
+
+    @SuppressLint("UseKtx")
+    fun markVouchBatchSent(fingerprint: String, timestampMs: Long) {
+        synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return
+            val sent = readTimestampMap(KEY_VOUCH_BATCH_SENT_AT).toMutableMap()
+            sent[fingerprint.lowercase()] = timestampMs
+            if (!prefs.edit()
+                    .putStringSet(KEY_VOUCH_BATCH_SENT_AT, encodeTimestampMap(sent))
+                    .commit()
+            ) {
+                Log.e(TAG, "Vouch batch timestamp could not be committed")
+            }
+        }
+    }
+
+    private fun readTimestampMap(key: String): Map<String, Long> =
+        prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { entry ->
+            val split = entry.lastIndexOf(RECORD_SEPARATOR)
+            if (split <= VOUCHEE_FIELD_INDEX) {
+                null
+            } else {
+                entry.substring(split + RECORD_SEPARATOR_LENGTH).toLongOrNull()?.let {
+                    entry.substring(VOUCHEE_FIELD_INDEX, split) to it
+                }
+            }
+        }.toMap()
+
+    private fun encodeTimestampMap(values: Map<String, Long>): Set<String> =
+        values.mapTo(mutableSetOf()) { (fingerprint, timestamp) ->
+            "$fingerprint$RECORD_SEPARATOR$timestamp"
+        }
+
+    private fun readVouchRecords(): Map<String, List<VouchRecord>> =
+        prefs.getStringSet(KEY_VOUCH_RECORDS, emptySet()).orEmpty().mapNotNull { entry ->
+            val fields = entry.split(RECORD_SEPARATOR)
+            if (fields.size != VOUCH_RECORD_FIELD_COUNT) null else fields.last().toLongOrNull()?.let {
+                fields[VOUCHEE_FIELD_INDEX] to VouchRecord(
+                    voucherFingerprint = fields[VOUCHER_FIELD_INDEX],
+                    voucheeSigningKeyHex = fields[VOUCHEE_SIGNING_KEY_FIELD_INDEX],
+                    timestampMs = it
+                )
+            }
+        }.groupBy({ it.first }, { it.second })
+
+    private fun encodeVouchRecords(values: Map<String, List<VouchRecord>>): Set<String> =
+        values.flatMapTo(mutableSetOf()) { (vouchee, records) ->
+            records.map {
+                "$vouchee$RECORD_SEPARATOR${it.voucherFingerprint}" +
+                    "$RECORD_SEPARATOR${it.voucheeSigningKeyHex}" +
+                    "$RECORD_SEPARATOR${it.timestampMs}"
+            }
+        }
 
     fun getCachedPeerFingerprint(peerID: String): String? {
         val pid = peerID.lowercase()
@@ -367,14 +562,14 @@ class SecureIdentityStateManager {
     )
 
     /** Capture before collecting a snapshot that will be persisted on another dispatcher. */
-    fun cacheGeneration(): Long = synchronized(privateMediaPinsLock) { privateMediaPinsEpoch }
+    fun cacheGeneration(): Long = synchronized(identityPersistenceLock) { identityPersistenceEpoch }
 
     /** One read and at most one write per cache, fenced against a concurrent panic wipe. */
     fun cachePeerIdentities(
         identities: List<CachedPeerIdentity>,
         generation: Long = cacheGeneration()
-    ) = synchronized(privateMediaPinsLock) {
-        if (generation != privateMediaPinsEpoch) return@synchronized
+    ) = synchronized(identityPersistenceLock) {
+        if (generation != identityPersistenceEpoch) return@synchronized
         val valid = identities.filter { isValidFingerprint(it.fingerprint) }
         updateCache(KEY_CACHED_PEER_FINGERPRINTS, ':', valid.associate {
             it.peerID.lowercase() to it.fingerprint
@@ -395,7 +590,7 @@ class SecureIdentityStateManager {
 
     private fun updateCache(preferenceKey: String, separator: Char, updates: Map<String, String>) {
         if (updates.isEmpty()) return
-        synchronized(privateMediaPinsLock) {
+        synchronized(identityPersistenceLock) {
             val current = readCachedStringSet(preferenceKey)
             val updated = current.filterNotTo(mutableSetOf()) {
                 it.substringBefore(separator) in updates
@@ -412,8 +607,8 @@ class SecureIdentityStateManager {
 
     fun isPrivateMediaCapable(fingerprint: String): Boolean {
         if (!isValidFingerprint(fingerprint)) return false
-        return synchronized(privateMediaPinsLock) {
-            if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) {
+        return synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) {
                 return@synchronized false
             }
             readCachedStringSet(KEY_PRIVATE_MEDIA_CAPABILITY_PINS)
@@ -428,11 +623,13 @@ class SecureIdentityStateManager {
         state: AuthenticatedPeerState,
         onCommitted: () -> Unit = {}
     ): Boolean {
-        if (!isValidFingerprint(fingerprint) || state.signingPublicKey.size != 32) return false
+        if (!isValidFingerprint(fingerprint) ||
+            state.signingPublicKey.size != VouchAttestation.SIGNING_KEY_SIZE
+        ) return false
         val normalizedFingerprint = fingerprint.lowercase()
-        return synchronized(privateMediaPinsLock) {
+        return synchronized(identityPersistenceLock) {
             // A controller that survived panic must not republish pre-wipe proof state.
-            if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized false
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return@synchronized false
             val records = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES).toMutableSet()
             records.removeAll { it.startsWith("$normalizedFingerprint:") }
             val capabilitiesHex = java.lang.Long.toUnsignedString(state.capabilities.rawValue, 16)
@@ -455,6 +652,7 @@ class SecureIdentityStateManager {
                 if (committed) {
                     writeCachedStringSetLocked(KEY_AUTHENTICATED_PEER_STATES, records)
                     updatedPins?.let { writeCachedStringSetLocked(KEY_PRIVATE_MEDIA_CAPABILITY_PINS, it) }
+                    identityChanges.tryEmit(Unit)
                     onCommitted()
                 }
             }
@@ -463,8 +661,8 @@ class SecureIdentityStateManager {
 
     fun getAuthenticatedPeerState(fingerprint: String): AuthenticatedPeerState? {
         if (!isValidFingerprint(fingerprint)) return null
-        return synchronized(privateMediaPinsLock) {
-            if (privateMediaPinsEpochAtCreation != privateMediaPinsEpoch) return@synchronized null
+        return synchronized(identityPersistenceLock) {
+            if (identityPersistenceEpochAtCreation != identityPersistenceEpoch) return@synchronized null
             val prefix = "${fingerprint.lowercase()}:"
             val record = readCachedStringSet(KEY_AUTHENTICATED_PEER_STATES)
                 .firstOrNull { it.startsWith(prefix) } ?: return@synchronized null
@@ -562,9 +760,9 @@ class SecureIdentityStateManager {
     /** Returns true only when the wipe was committed to disk. */
     fun clearIdentityData(): Boolean {
         try {
-            val committed = synchronized(privateMediaPinsLock) {
-                privateMediaPinsEpoch += 1
-                privateMediaPinsEpochAtCreation = privateMediaPinsEpoch
+            val committed = synchronized(identityPersistenceLock) {
+                identityPersistenceEpoch += 1
+                identityPersistenceEpochAtCreation = identityPersistenceEpoch
                 invalidateAllCachedSetsLocked()
                 prefs.edit().clear().commit()
             }
@@ -572,6 +770,7 @@ class SecureIdentityStateManager {
                 Log.e(TAG, "Identity preference wipe could not be committed")
                 return false
             }
+            identityChanges.tryEmit(Unit)
             Log.w(TAG, "All identity data cleared")
             return true
         } catch (e: Exception) {
