@@ -115,21 +115,34 @@ class VoiceBurstPacketTest {
     }
 
     @Test
-    fun groupScopedFlagAndStrictControlLengthsMatchIos() {
-        val groupID = ByteArray(16) { (0xA0 + it).toByte() }
-        val start = VoiceBurstPacket.create(burstID, 0, VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), groupID)!!
-        val encoded = start.encode()
-        assertEquals(0x81, encoded[10].toInt() and 0xFF)
-        val decoded = VoiceBurstPacket.decode(encoded)!!
-        assertArrayEquals(groupID, decoded.groupID)
-        assertEquals(VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), decoded.kind)
+    fun enforcesStrictV1ControlLengthsAdtsFrameLimitAndRejectsScopedFlags() {
+        // Exact START (1B), END (6B), and CANCELED (0B) golden frames with one trailing byte must fail
+        val startGolden = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 1, 1)
+        val endGolden = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 0, 42, 2, 0, 41, 0, 0, 10, 0x80.toByte())
+        val canceledGolden = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 0, 3, 4)
+        assertNull(VoiceBurstPacket.decode(startGolden + byteArrayOf(0x00)))
+        assertNull(VoiceBurstPacket.decode(endGolden + byteArrayOf(0x00)))
+        assertNull(VoiceBurstPacket.decode(canceledGolden + byteArrayOf(0x01)))
 
-        // Trailing bytes on START/END/CANCELED must be rejected matching iOS
-        assertNull(VoiceBurstPacket.decode(encoded + byteArrayOf(0x00)))
-        val canceled = VoiceBurstPacket.create(burstID, 1, VoiceBurstPacket.Kind.Canceled)!!.encode()
-        assertNull(VoiceBurstPacket.decode(canceled + byteArrayOf(0x01)))
+        // Combined/unsupported flags (e.g., iOS 0x80 group-scoped bit) stay rejected fail-closed under v1
+        val scopedStart = burstID + byteArrayOf(0, 0, 0x81.toByte()) + ByteArray(16) { 0xBB.toByte() } + byteArrayOf(1)
+        assertNull(VoiceBurstPacket.decode(scopedStart))
 
-        // AAC frame > 8184 bytes (13-bit ADTS limit) must be rejected
-        assertNull(VoiceBurstPacket.create(burstID, 2, VoiceBurstPacket.Kind.Frames(listOf(ByteArray(8_185) { 1 }))))
+        // 13-bit ADTS frame limit: 8,184 B accepted, 8,185 B rejected on both create and decode
+        val maxFrame = ByteArray(VoiceBurstPacket.MAX_FRAME_BYTES) { 0x2A }
+        val maxPacket = VoiceBurstPacket.create(burstID, 1, VoiceBurstPacket.Kind.Frames(listOf(maxFrame)))
+        assertNotNull(maxPacket)
+        val decodedMax = VoiceBurstPacket.decode(maxPacket!!.encode())
+        assertNotNull(decodedMax)
+        assertEquals(VoiceBurstPacket.MAX_FRAME_BYTES, (decodedMax!!.kind as VoiceBurstPacket.Kind.Frames).frames.single().size)
+
+        val overLimitFrame = ByteArray(VoiceBurstPacket.MAX_FRAME_BYTES + 1) { 0x2A }
+        assertNull(VoiceBurstPacket.create(burstID, 2, VoiceBurstPacket.Kind.Frames(listOf(overLimitFrame))))
+        val overLimitWire = burstID + byteArrayOf(
+            0, 2, 0,
+            ((overLimitFrame.size ushr 8) and 0xFF).toByte(),
+            (overLimitFrame.size and 0xFF).toByte()
+        ) + overLimitFrame
+        assertNull(VoiceBurstPacket.decode(overLimitWire))
     }
 }

@@ -17,15 +17,12 @@ enum class VoiceBurstCodec(val value: UByte) {
  * One live push-to-talk packet.
  *
  * Wire format (shared with iOS):
- * `[burstID: 8][seq: UInt16 BE][flags: UInt8][groupID?: 16][payload...]`.
- * When flags bit `0x80` (`FLAG_GROUP_SCOPED`) is set, a 16-byte `groupID`
- * immediately follows `flags` before `payload`.
+ * `[burstID: 8][seq: UInt16 BE][flags: UInt8][payload...]`.
  */
 class VoiceBurstPacket private constructor(
     val burstID: ByteArray,
     val sequence: Int,
-    val kind: Kind,
-    val groupID: ByteArray? = null
+    val kind: Kind
 ) {
     sealed interface Kind {
         data class Start(val codec: VoiceBurstCodec) : Kind
@@ -41,20 +38,17 @@ class VoiceBurstPacket private constructor(
     }
 
     fun encode(): ByteArray {
-        val output = ByteArrayOutputStream(HEADER_SIZE + (groupID?.size ?: 0) + 16)
+        val output = ByteArrayOutputStream(HEADER_SIZE + 16)
         output.write(burstID)
         output.write((sequence ushr 8) and 0xFF)
         output.write(sequence and 0xFF)
-        val groupFlag = if (groupID != null) FLAG_GROUP_SCOPED else 0
         when (val packetKind = kind) {
             is Kind.Start -> {
-                output.write(FLAG_START or groupFlag)
-                if (groupID != null) output.write(groupID)
+                output.write(FLAG_START)
                 output.write(packetKind.codec.value.toInt())
             }
             is Kind.Frames -> {
-                output.write(groupFlag)
-                if (groupID != null) output.write(groupID)
+                output.write(0)
                 packetKind.frames.forEach { frame ->
                     output.write((frame.size ushr 8) and 0xFF)
                     output.write(frame.size and 0xFF)
@@ -62,8 +56,7 @@ class VoiceBurstPacket private constructor(
                 }
             }
             is Kind.End -> {
-                output.write(FLAG_END or groupFlag)
-                if (groupID != null) output.write(groupID)
+                output.write(FLAG_END)
                 output.write((packetKind.totalDataPackets ushr 8) and 0xFF)
                 output.write(packetKind.totalDataPackets and 0xFF)
                 output.write(((packetKind.durationMs ushr 24) and 0xFF).toInt())
@@ -71,17 +64,13 @@ class VoiceBurstPacket private constructor(
                 output.write(((packetKind.durationMs ushr 8) and 0xFF).toInt())
                 output.write((packetKind.durationMs and 0xFF).toInt())
             }
-            Kind.Canceled -> {
-                output.write(FLAG_CANCELED or groupFlag)
-                if (groupID != null) output.write(groupID)
-            }
+            Kind.Canceled -> output.write(FLAG_CANCELED)
         }
         return output.toByteArray()
     }
 
     companion object {
         const val BURST_ID_SIZE = 8
-        const val GROUP_ID_SIZE = 16
         const val HEADER_SIZE = BURST_ID_SIZE + 2 + 1
         const val MAX_FRAMES_PER_PACKET = 8
         /** Matches iOS `ADTSFramer.maxAACFramePayloadBytes` (13-bit ADTS frame limit: 8191 - 7). */
@@ -90,18 +79,10 @@ class VoiceBurstPacket private constructor(
         private const val FLAG_START = 0x01
         private const val FLAG_END = 0x02
         private const val FLAG_CANCELED = 0x04
-        private const val FLAG_GROUP_SCOPED = 0x80
-        private const val FLAG_KIND_MASK = 0x7F
         private val random = SecureRandom()
 
-        fun create(
-            burstID: ByteArray,
-            sequence: Int,
-            kind: Kind,
-            groupID: ByteArray? = null
-        ): VoiceBurstPacket? {
+        fun create(burstID: ByteArray, sequence: Int, kind: Kind): VoiceBurstPacket? {
             if (burstID.size != BURST_ID_SIZE || sequence !in 0..0xFFFF) return null
-            if (groupID != null && groupID.size != GROUP_ID_SIZE) return null
             when (kind) {
                 is Kind.Frames -> if (
                     kind.frames.isEmpty() ||
@@ -114,7 +95,7 @@ class VoiceBurstPacket private constructor(
                 ) return null
                 else -> Unit
             }
-            return VoiceBurstPacket(burstID.copyOf(), sequence, kind, groupID?.copyOf())
+            return VoiceBurstPacket(burstID.copyOf(), sequence, kind)
         }
 
         fun decode(data: ByteArray): VoiceBurstPacket? {
@@ -123,23 +104,9 @@ class VoiceBurstPacket private constructor(
             val sequence = ((data[BURST_ID_SIZE].toInt() and 0xFF) shl 8) or
                 (data[BURST_ID_SIZE + 1].toInt() and 0xFF)
             val flags = data[BURST_ID_SIZE + 2].toInt() and 0xFF
-            val isGroupScoped = (flags and FLAG_GROUP_SCOPED) != 0
-            val kindFlags = flags and FLAG_KIND_MASK
-
-            val groupID: ByteArray?
-            val offset: Int
-            if (isGroupScoped) {
-                val groupEnd = HEADER_SIZE + GROUP_ID_SIZE
-                if (data.size < groupEnd) return null
-                groupID = data.copyOfRange(HEADER_SIZE, groupEnd)
-                offset = groupEnd
-            } else {
-                groupID = null
-                offset = HEADER_SIZE
-            }
-
+            val offset = HEADER_SIZE
             val payloadLen = data.size - offset
-            val kind: Kind = when (kindFlags) {
+            val kind: Kind = when (flags) {
                 FLAG_START -> {
                     if (payloadLen != 1) return null
                     val codec = VoiceBurstCodec.fromValue(data[offset].toUByte()) ?: return null
@@ -178,7 +145,7 @@ class VoiceBurstPacket private constructor(
                 }
                 else -> return null
             }
-            return create(burstID, sequence, kind, groupID)
+            return create(burstID, sequence, kind)
         }
 
         fun makeBurstID(): ByteArray = ByteArray(BURST_ID_SIZE).also(random::nextBytes)
