@@ -113,4 +113,23 @@ class VoiceBurstPacketTest {
         assertEquals(0, packetizer.dataPacketCount)
         assertEquals(1, packetizer.nextSequence)
     }
+
+    @Test
+    fun groupScopedFlagAndStrictControlLengthsMatchIos() {
+        val groupID = ByteArray(16) { (0xA0 + it).toByte() }
+        val start = VoiceBurstPacket.create(burstID, 0, VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), groupID)!!
+        val encoded = start.encode()
+        assertEquals(0x81, encoded[10].toInt() and 0xFF)
+        val decoded = VoiceBurstPacket.decode(encoded)!!
+        assertArrayEquals(groupID, decoded.groupID)
+        assertEquals(VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO), decoded.kind)
+
+        // Trailing bytes on START/END/CANCELED must be rejected matching iOS
+        assertNull(VoiceBurstPacket.decode(encoded + byteArrayOf(0x00)))
+        val canceled = VoiceBurstPacket.create(burstID, 1, VoiceBurstPacket.Kind.Canceled)!!.encode()
+        assertNull(VoiceBurstPacket.decode(canceled + byteArrayOf(0x01)))
+
+        // AAC frame > 8184 bytes (13-bit ADTS limit) must be rejected
+        assertNull(VoiceBurstPacket.create(burstID, 2, VoiceBurstPacket.Kind.Frames(listOf(ByteArray(8_185) { 1 }))))
+    }
 }
