@@ -45,6 +45,15 @@ class NostrRelayManager internal constructor(
     )
 
     companion object {
+        // Default relays carry NIP-17 gift wraps; avoid relays known to reject kind 1059 (matches iOS).
+        // Declared before `shared` so instance `init` can read it safely.
+        private val DEFAULT_RELAYS = listOf(
+            "wss://relay.damus.io",
+            "wss://nos.lol",
+            "wss://relay.primal.net",
+            "wss://offchain.pub"
+        )
+
         @JvmStatic
         val shared = NostrRelayManager()
         
@@ -71,14 +80,6 @@ class NostrRelayManager internal constructor(
             return shared
         }
 
-        // Default relay list (same as iOS)
-        private val DEFAULT_RELAYS = listOf(
-            "wss://relay.damus.io",
-            "wss://relay.primal.net",
-            "wss://offchain.pub",
-            "wss://nostr21.com"
-        )
-        
         // Reconnect backoff lives in RelayReconnectPolicy.
 
         // Track gift-wraps we initiated for logging
@@ -577,16 +578,9 @@ class NostrRelayManager internal constructor(
     }
 
     init {
-        // Initialize with default relays - avoid static initialization order issues
         try {
-            val defaultRelayUrls = listOf(
-                "wss://relay.damus.io",
-                "wss://relay.primal.net",
-                "wss://offchain.pub",
-                "wss://nostr21.com"
-            )
-            relaysList.addAll(defaultRelayUrls.map { Relay(it) })
-            nonLiveRelayUrls.addAll(defaultRelayUrls)
+            relaysList.addAll(DEFAULT_RELAYS.map { Relay(it) })
+            nonLiveRelayUrls.addAll(DEFAULT_RELAYS)
             _relays.value = relaysList.map { it.copy() }
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
