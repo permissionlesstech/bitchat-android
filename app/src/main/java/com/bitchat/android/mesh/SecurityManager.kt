@@ -156,7 +156,12 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             
             if (result.response != null) {
                 // Send handshake response through delegate
-                delegate?.sendHandshakeResponse(peerID, result.response)
+                delegate?.sendHandshakeResponse(
+                    peerID,
+                    result.response,
+                    routed.relayAddress,
+                    routed.ingressLinkID
+                )
             }
             if (result.establishedNow) {
                 val authenticatedRemoteStaticKey = result.authenticatedRemoteStaticKey
@@ -497,7 +502,12 @@ interface SecurityManagerDelegate {
         directRelayAddress: String?,
         ingressLinkID: String?
     )
-    fun sendHandshakeResponse(peerID: String, response: ByteArray)
+    fun sendHandshakeResponse(
+        peerID: String,
+        response: ByteArray,
+        relayAddress: String?,
+        ingressLinkID: String?
+    )
     fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
 }
