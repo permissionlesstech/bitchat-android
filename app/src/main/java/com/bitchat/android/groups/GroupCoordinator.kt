@@ -1,697 +1,462 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.model.PeerCapabilities
-import java.util.ArrayDeque
-import java.util.Date
-import java.util.UUID
-
-data class GroupPeerIdentity(
-    val fingerprint: String,
-    val signingKey: ByteArray
-)
+import com.bitchat.android.R
 
 data class GroupCommandResult(
     val success: Boolean,
-    val message: String
+    val message: String,
+    /** The group the command created. */
+    val conversationID: String? = null
 )
 
-enum class PeerGroupCapability {
-    SUPPORTED,
-    UNSUPPORTED,
-    UNKNOWN;
-
-    companion object {
-        fun fromPeerState(
-            capabilities: PeerCapabilities?,
-            hasVerifiedAnnouncement: Boolean
-        ): PeerGroupCapability = when {
-            capabilities?.contains(PeerCapabilities.GROUPS) == true -> SUPPORTED
-            capabilities != null || hasVerifiedAnnouncement -> UNSUPPORTED
-            else -> UNKNOWN
-        }
-    }
-}
-
-interface GroupCoordinatorContext {
-    val groupStore: GroupStore
-    val nickname: String
-    val myPeerID: String
-    val selectedConversationID: String?
-
-    fun myNoiseFingerprint(): String
-    fun mySigningPublicKey(): ByteArray?
-    fun sign(data: ByteArray): ByteArray?
-
-    fun peerIDsForNickname(nickname: String): List<String>
-    fun isPeerConnected(peerID: String): Boolean
-    fun peerGroupCapability(peerID: String): PeerGroupCapability
-    fun peerNickname(peerID: String): String?
-    fun peerIdentity(peerID: String): GroupPeerIdentity?
-    fun connectedPeerID(fingerprint: String): String?
-    fun isFingerprintBlocked(fingerprint: String): Boolean
-
-    fun sendGroupInvite(payload: ByteArray, peerID: String)
-    fun sendGroupKeyUpdate(payload: ByteArray, peerID: String)
-    fun broadcastGroupMessage(payload: ByteArray)
-
-    fun appendGroupMessage(groupPeerID: String, message: BitchatMessage): Boolean
-    fun markGroupUnread(groupPeerID: String)
-    fun removeGroupConversation(groupPeerID: String)
-    fun openGroupConversation(groupPeerID: String)
-    fun closeGroupConversation()
-    fun addSystemMessage(message: String)
-    fun addGroupSystemMessage(groupPeerID: String, message: String)
-    fun notifyGroupMessage(groupPeerID: String, sender: String, message: String)
-}
+/** Who sent a group state, as far as the transport could authenticate them. */
+internal data class GroupStateSender(
+    /** From the Noise session, or from the favorite who owns the Nostr key. */
+    val fingerprint: String?,
+    /** Set for states that arrived in a Nostr gift wrap. */
+    val nostrPubkeyHex: String? = null
+)
 
 /**
- * Creator-managed private-group state machine matching iOS v1.
+ * Private groups: commands from the user, and states and messages from other members.
+ *
+ * Any admin can change the roster, and each change moves the group to a new epoch with a new key.
+ * Not thread-safe; [GroupRuntime] runs everything on one thread.
  */
-class GroupCoordinator(private val context: GroupCoordinatorContext) {
-    private data class MemberSelector(
-        val nickname: String,
-        val identitySuffix: String?
-    )
+internal class GroupCoordinator(
+    private val store: GroupStore,
+    private val outbox: GroupOutbox,
+    private val environment: GroupEnvironment
+) {
+    private val keys = GroupKeyDelivery(store, environment)
+    private val messages = GroupMessageDelivery(store, outbox, environment)
+    private val inbox = GroupInbox(store, environment, onRouteLearned = messages::flush)
 
-    private sealed class PendingEvent {
-        data class Invite(
-            val peerID: String,
-            val authenticatedRemoteStaticKey: ByteArray,
-            val payload: ByteArray
-        ) : PendingEvent()
+    /** Events that arrived while the key store was unavailable. */
+    private val deferred = ArrayDeque<() -> Unit>()
 
-        data class KeyUpdate(
-            val peerID: String,
-            val authenticatedRemoteStaticKey: ByteArray,
-            val payload: ByteArray
-        ) : PendingEvent()
+    // Commands
 
-        data class Message(
-            val payload: ByteArray,
-            val receivedAtMs: Long
-        ) : PendingEvent()
-
-        data class PeerAuthenticated(val peerID: String) : PendingEvent()
-    }
-
-    private data class FutureMessage(
-        val groupID: ByteArray,
-        val epoch: Long,
-        val payload: ByteArray,
-        val queuedAtMs: Long
-    )
-
-    private val lifecycleLock = Any()
-    private val pendingLock = Any()
-    private val pendingEvents = ArrayDeque<PendingEvent>()
-    private val futureMessages = ArrayDeque<FutureMessage>()
-    @Volatile
-    private var acceptsInboundEvents = true
-    @Volatile
-    private var inboundGeneration = 0L
-
-    fun createGroup(rawName: String): GroupCommandResult {
-        if (!context.groupStore.isReady) return loadingError()
-        val name = rawName.trim()
-        if (name.isEmpty()) return error("usage: /group create <name>")
-        if (name.codePointCount(0, name.length) > MAX_GROUP_NAME_LENGTH) {
-            return error("group name must be $MAX_GROUP_NAME_LENGTH characters or fewer")
-        }
-        val fingerprint = context.myNoiseFingerprint()
-        val signingKey = context.mySigningPublicKey()
-        if (!FINGERPRINT.matches(fingerprint) || signingKey?.size != 32) {
-            return error("your cryptographic identity is not ready")
-        }
-        val creator = GroupMember(fingerprint, signingKey, context.nickname)
-        val group = context.groupStore.createGroup(name, creator)
-            ?: return error("could not create group")
-        context.openGroupConversation(group.peerID)
-        return success("created private group #${group.name}")
-    }
-
-    fun inviteMember(rawNickname: String): GroupCommandResult {
-        if (!context.groupStore.isReady) return loadingError()
-        val selector = parseMemberSelector(rawNickname)
-            ?: return error("usage: /group invite <nickname>[#identity-suffix]")
-        val nickname = selector.nickname
-        val group = selectedGroup() ?: return error("open a private group first")
-        if (!isCreator(group)) return error("only the group creator can change members")
-        val peerID = resolvePeer(selector) ?: return ambiguousPeerError(selector)
-        if (!context.isPeerConnected(peerID)) return error("$nickname is not connected")
-        when (context.peerGroupCapability(peerID)) {
-            PeerGroupCapability.SUPPORTED -> Unit
-            PeerGroupCapability.UNSUPPORTED ->
-                return error("$nickname does not support private groups")
-            PeerGroupCapability.UNKNOWN ->
-                return error("private-group support for $nickname is not confirmed yet; try again")
-        }
-        val identity = context.peerIdentity(peerID)
-            ?: return error("$nickname does not have a verified mesh identity")
-        if (group.isMember(identity.fingerprint)) return error("$nickname is already a member")
-        if (group.members.size >= BitchatGroup.MAX_MEMBERS) {
-            return error("groups are limited to ${BitchatGroup.MAX_MEMBERS} members")
+    fun createGroup(rawName: String, invitees: List<String> = emptyList()): GroupCommandResult =
+        whenReady {
+            val name = rawName.trim()
+            if (name.isEmpty()) return@whenReady error(R.string.group_usage_create)
+            if (!BitchatGroup.isValidName(name)) return@whenReady error(R.string.group_name_too_long)
+            val fingerprint = environment.myFingerprint()
+            val signingKey = environment.mySigningKey()
+            if (fingerprint == null || signingKey == null) {
+                return@whenReady error(R.string.group_identity_not_ready)
+            }
+            val creator = GroupMember(
+                fingerprint,
+                signingKey,
+                environment.nickname,
+                environment.myNostrIdentity()?.publicKeyHex?.lowercase()
+            )
+            val group = store.create(name, creator)?.group
+                ?: return@whenReady error(R.string.group_create_failed)
+            if (invitees.isNotEmpty()) {
+                // The group exists either way, so a failed invite is reported in its chat.
+                invite(group.peerID, invitees).takeIf { !it.success }
+                    ?.let { environment.addGroupSystemMessage(group.peerID, it.message) }
+            }
+            success(R.string.group_created, group.name).copy(conversationID = group.peerID)
         }
 
-        val member = GroupMember(
-            identity.fingerprint,
-            identity.signingKey,
-            context.peerNickname(peerID) ?: nickname
+    /** Adds people by fingerprint. All of them join in the same epoch. */
+    fun invite(conversationID: String?, fingerprints: List<String>): GroupCommandResult =
+        asAdmin(conversationID) { record ->
+            val contacts = environment.contacts().associateBy { it.fingerprint }
+            val failures = mutableListOf<String>()
+            val invited = mutableListOf<GroupMember>()
+            fingerprints.distinct().forEach { fingerprint ->
+                val contact = contacts[fingerprint]
+                val problem = when {
+                    contact == null -> environment.text(R.string.group_contact_unavailable)
+                    record.group.members.size + invited.size >= BitchatGroup.MAX_MEMBERS ->
+                        environment.text(R.string.group_full, BitchatGroup.MAX_MEMBERS)
+                    else -> inviteProblem(contact, record.group)
+                }
+                if (problem != null) {
+                    failures += problem
+                } else {
+                    invited += GroupMember(
+                        fingerprint,
+                        requireNotNull(requireNotNull(contact).signingKey),
+                        contact.nickname,
+                        contact.nostrPubkeyHex
+                    )
+                }
+            }
+            if (invited.isNotEmpty()) {
+                val rotated = rotate(
+                    record,
+                    record.group.members + invited,
+                    record.group.adminFingerprints,
+                    invited.mapTo(HashSet()) { it.fingerprint }
+                ) ?: return@asAdmin error(R.string.group_rotate_failed)
+                if (failures.isEmpty()) {
+                    return@asAdmin success(
+                        R.string.group_invited,
+                        invited.joinToString { it.nickname },
+                        rotated.group.name
+                    )
+                }
+            }
+            GroupCommandResult(false, failures.joinToString("\n"))
+        }
+
+    /** `/group invite @name` or `@name#suffix`, where the suffix ends the person's fingerprint. */
+    fun inviteByName(conversationID: String?, rawName: String): GroupCommandResult =
+        asAdmin(conversationID) {
+            val selector = MemberSelector.parse(rawName)
+                ?: return@asAdmin error(R.string.group_usage_invite)
+            val matches = environment.contacts().filter {
+                selector.matches(it.nickname, it.fingerprint)
+            }
+            when (matches.size) {
+                0 -> error(R.string.group_user_not_found, selector.nickname)
+                1 -> invite(conversationID, listOf(matches.single().fingerprint))
+                else -> error(
+                    R.string.group_name_ambiguous,
+                    selector.nickname,
+                    MemberSelector.choices(matches.map { it.nickname to it.fingerprint })
+                )
+            }
+        }
+
+    fun remove(conversationID: String?, fingerprint: String): GroupCommandResult =
+        asAdmin(conversationID) { record ->
+            val group = record.group
+            val member = group.member(fingerprint)
+                ?: return@asAdmin error(R.string.group_not_a_member, fingerprint.takeLast(8))
+            if (fingerprint == group.creatorFingerprint) {
+                return@asAdmin error(R.string.group_cannot_remove_creator)
+            }
+            if (fingerprint == environment.myFingerprint()) return@asAdmin leave(conversationID)
+            val rotated = rotate(record, group.members - member, group.adminFingerprints)
+                ?: return@asAdmin error(R.string.group_rotate_failed)
+            keys.notifyRemoved(member, rotated)
+            success(R.string.group_removed_member, member.nickname)
+        }
+
+    fun removeByName(conversationID: String?, rawName: String): GroupCommandResult =
+        asAdmin(conversationID) { record ->
+            val selector = MemberSelector.parse(rawName)
+                ?: return@asAdmin error(R.string.group_usage_remove)
+            val matches = record.group.members.filter {
+                selector.matches(it.nickname, it.fingerprint)
+            }
+            when (matches.size) {
+                0 -> error(R.string.group_not_a_member, selector.nickname)
+                1 -> remove(conversationID, matches.single().fingerprint)
+                else -> error(
+                    R.string.group_name_ambiguous,
+                    selector.nickname,
+                    MemberSelector.choices(matches.map { it.nickname to it.fingerprint })
+                )
+            }
+        }
+
+    /** Grants or withdraws the right to change the group. The founder always keeps it. */
+    fun setAdmin(
+        conversationID: String?,
+        fingerprint: String,
+        isAdmin: Boolean
+    ): GroupCommandResult = asAdmin(conversationID) { record ->
+        val group = record.group
+        val member = group.member(fingerprint)
+            ?: return@asAdmin error(R.string.group_not_a_member, fingerprint.takeLast(8))
+        if (fingerprint == group.creatorFingerprint) {
+            return@asAdmin error(R.string.group_cannot_demote_creator)
+        }
+        if (group.isAdmin(fingerprint) != isAdmin) {
+            val admins =
+                if (isAdmin) group.adminFingerprints + fingerprint
+                else group.adminFingerprints - fingerprint
+            rotate(record, group.members, admins)
+                ?: return@asAdmin error(R.string.group_rotate_failed)
+        }
+        success(
+            if (isAdmin) R.string.group_promoted else R.string.group_demoted,
+            member.nickname
         )
-        val (updated, key) = context.groupStore.rotateKey(
-            group.groupID,
-            group.members + member
-        ) ?: return error("could not rotate the group key")
-        val payload = signedStatePayload(updated, key)
-            ?: return error("could not sign the group invite")
-
-        context.sendGroupInvite(payload, peerID)
-        distributeState(payload, updated, setOf(identity.fingerprint))
-        return success("invited $nickname to #${updated.name}")
     }
 
-    fun removeMember(rawNickname: String): GroupCommandResult {
-        if (!context.groupStore.isReady) return loadingError()
-        val selector = parseMemberSelector(rawNickname)
-            ?: return error("usage: /group remove <nickname>[#identity-suffix]")
-        val nickname = selector.nickname
-        val group = selectedGroup() ?: return error("open a private group first")
-        if (!isCreator(group)) return error("only the group creator can change members")
-        val matchingMembers = group.members.filter {
-            it.nickname.equals(nickname, ignoreCase = true)
-        }.let { members ->
-            selector.identitySuffix?.let { suffix ->
-                members.filter { it.fingerprint.endsWith(suffix, ignoreCase = true) }
-            } ?: members
-        }
-        val member = matchingMembers.singleOrNull() ?: return when {
-            matchingMembers.isEmpty() -> error("$nickname is not in this group")
-            else -> error(
-                "multiple members are named '$nickname'; use ${memberChoices(matchingMembers)}"
+    fun leave(conversationID: String?): GroupCommandResult = whenReady {
+        val group = conversationID?.let(store::group)
+            ?: return@whenReady error(R.string.group_open_first)
+        if (!forget(group, group.epoch)) return@whenReady error(R.string.group_leave_failed)
+        success(R.string.group_left, group.name)
+    }
+
+    fun list(): GroupCommandResult = whenReady {
+        val groups = store.groups.value
+        if (groups.isEmpty()) return@whenReady success(R.string.group_none)
+        val ownFingerprint = environment.myFingerprint()
+        val lines = groups.map { group ->
+            environment.text(
+                if (group.creatorFingerprint == ownFingerprint) R.string.group_list_own_line
+                else R.string.group_list_line,
+                group.name,
+                group.members.size,
+                BitchatGroup.MAX_MEMBERS
             )
         }
-        if (member.fingerprint == group.creatorFingerprint) {
-            return error("the creator cannot remove themselves")
-        }
-
-        val remaining = group.members.filterNot { it.fingerprint == member.fingerprint }
-        val (rotated, key) = context.groupStore.rotateKey(group.groupID, remaining)
-            ?: return error("could not rotate the group key")
-        val payload = signedStatePayload(rotated, key)
-            ?: return error("could not sign the group update")
-        distributeState(payload, rotated, emptySet())
-        notifyRemovedMember(member, rotated)
-        return success("removed ${member.nickname} and rotated the group key")
+        GroupCommandResult(
+            true,
+            (listOf(environment.text(R.string.group_list_header)) + lines).joinToString("\n")
+        )
     }
 
-    fun leaveGroup(): GroupCommandResult {
-        if (!context.groupStore.isReady) return loadingError()
-        val group = selectedGroup() ?: return error("open a private group first")
-        if (isCreator(group) && group.members.size > 1) {
-            return error("remove all other members before leaving this group")
+    fun send(content: String, conversationID: String): Boolean {
+        if (!load()) {
+            environment.addGroupSystemMessage(
+                conversationID, environment.text(R.string.group_still_loading)
+            )
+            return false
         }
-        val removed = if (isCreator(group)) {
-            context.groupStore.removeGroup(group.groupID)
+        return messages.send(content, conversationID)
+    }
+
+    fun markSeen(conversationID: String) {
+        if (store.isReady) store.update(conversationID) { it.copy(isUnseen = false) }
+    }
+
+    // Events
+
+    fun onMessage(payload: ByteArray, viaNostr: Boolean) = whenLoaded {
+        inbox.onMessage(payload, viaNostr)
+    }
+
+    fun onState(sender: GroupStateSender, kind: PendingState, payload: ByteArray) = whenLoaded {
+        val request = if (kind == PendingState.KEY_UPDATE) GroupKeySyncRequest.decode(payload)
+        else null
+        if (request != null) {
+            resolveSender(sender, store.group(GroupIds.peerID(request.groupID)))
+                ?.let { keys.onKeySyncRequest(request, it) }
         } else {
-            context.groupStore.departGroup(group.groupID, group.epoch)
+            applyState(sender, kind, payload)
         }
-        if (!removed) return error("could not leave group")
-        synchronized(lifecycleLock) {
-            dropFutureMessages(group.groupID)
-        }
-        context.closeGroupConversation()
-        context.removeGroupConversation(group.peerID)
-        return success("left #${group.name}")
     }
 
-    fun listGroups(): GroupCommandResult {
-        if (!context.groupStore.isReady) return loadingError()
-        val groups = context.groupStore.groups.value
-        if (groups.isEmpty()) return success("you are not in any private groups")
-        val fingerprint = context.myNoiseFingerprint()
-        val lines = groups.joinToString("\n") { group ->
-            val role = if (group.creatorFingerprint == fingerprint) " (creator)" else ""
-            "#${group.name}$role — ${group.members.size}/${BitchatGroup.MAX_MEMBERS}"
-        }
-        return success("private groups:\n$lines")
+    /** A member's Noise session is up, so hand over whatever we owe each other. */
+    fun onPeerConnected(fingerprint: String) = whenLoaded {
+        if (environment.isBlocked(fingerprint)) return@whenLoaded
+        keys.onPeerConnected(fingerprint)
+        inbox.onPeerConnected(fingerprint)
+        messages.flush()
     }
 
-    /** Returns whether the message was accepted, so a refused draft can be kept. */
-    fun sendMessage(content: String, groupPeerID: String): Boolean {
-        if (!context.groupStore.isReady) {
-            context.addGroupSystemMessage(groupPeerID, "private groups are still loading")
-            return false
-        }
-        if (content.isEmpty() ||
-            content.codePointCount(0, content.length) > MAX_MESSAGE_LENGTH
-        ) {
-            return false
-        }
-        val group = context.groupStore.group(groupPeerID)
-        val key = group?.let { context.groupStore.key(it.groupID) }
-        if (group == null || key == null) {
-            context.addGroupSystemMessage(groupPeerID, "this private group is unavailable")
-            return false
-        }
-        val signingKey = context.mySigningPublicKey()
-        if (signingKey?.size != 32) {
-            context.addGroupSystemMessage(groupPeerID, "your signing identity is unavailable")
-            return false
-        }
+    /**
+     * Offers everything that is still owed, after a route may have opened. Keys go first, so that
+     * a returning member can open the messages that follow.
+     */
+    fun flush() = whenLoaded {
+        keys.flush()
+        messages.flush()
+    }
 
-        val messageID = UUID.randomUUID().toString()
-        val timestamp = System.currentTimeMillis()
-        val payload = try {
-            GroupCrypto.sealMessage(
-                content = content,
-                messageID = messageID,
-                senderNickname = context.nickname,
-                senderSigningKey = signingKey,
-                timestampMs = timestamp,
-                groupID = group.groupID,
-                epoch = group.epoch,
-                key = key,
-                sign = context::sign
-            )
-        } catch (_: Exception) {
-            context.addGroupSystemMessage(groupPeerID, "could not encrypt group message")
-            return false
-        }
+    fun onRelaysDisconnected() {
+        keys.onRelaysDisconnected()
+        messages.onRelaysDisconnected()
+    }
 
-        context.appendGroupMessage(
-            groupPeerID,
-            BitchatMessage(
-                id = messageID,
-                sender = context.nickname,
-                content = content,
-                timestamp = Date(timestamp),
-                isPrivate = true,
-                recipientNickname = group.name,
-                senderPeerID = context.myPeerID,
-                deliveryStatus = DeliveryStatus.Sent
-            )
-        )
-        context.broadcastGroupMessage(payload)
+    /** Opens the stores if the device allows it and handles what arrived in the meantime. */
+    fun load(): Boolean {
+        if (store.isReady) return true
+        if (!store.load()) return false
+        outbox.load()
+        while (true) (deferred.removeFirstOrNull() ?: break)()
         return true
     }
 
-    fun handleMessage(payload: ByteArray, receivedAtMs: Long) {
-        val generation = inboundGeneration
-        if (!acceptsInboundEvents) return
-        synchronized(lifecycleLock) {
-            if (!acceptsInboundEvents || generation != inboundGeneration) return
-            if (deferIfLoading(PendingEvent.Message(payload.copyOf(), receivedAtMs))) return
-            processMessage(payload)
-        }
+    fun wipe(): Boolean {
+        deferred.clear()
+        inbox.clear()
+        store.groups.value.forEach { keys.removeGroup(it.peerID) }
+        keys.onRelaysDisconnected()
+        messages.forgetIdentity()
+        val outboxWiped = outbox.wipe()
+        return store.wipe() && outboxWiped
     }
 
-    private fun processMessage(payload: ByteArray, queueFutureEpoch: Boolean = true) {
-        val envelope = GroupMessageEnvelope.decode(payload) ?: return
-        val group = context.groupStore.group(envelope.groupID) ?: return
-        if (envelope.epoch != group.epoch) {
-            if (queueFutureEpoch && envelope.epoch > group.epoch) {
-                queueFutureMessage(envelope, payload)
-            }
-            return
-        }
-        val key = context.groupStore.key(group.groupID) ?: return
-        val plaintext = try {
-            GroupCrypto.openMessage(envelope, key)
-        } catch (_: Exception) {
-            return
-        }
-        val member = group.memberWithSigningKey(plaintext.senderSigningKey) ?: return
-        val ownSigningKey = context.mySigningPublicKey()
-        if (ownSigningKey != null && plaintext.senderSigningKey.contentEquals(ownSigningKey)) return
-        if (context.isFingerprintBlocked(member.fingerprint)) return
-
-        val now = System.currentTimeMillis()
-        val timestamp = plaintext.timestampMs.coerceIn(0, now)
-        val sender = member.nickname.ifBlank { plaintext.senderNickname }
-        val message = BitchatMessage(
-            id = plaintext.messageID,
-            sender = sender,
-            content = plaintext.content,
-            timestamp = Date(timestamp),
-            isPrivate = true,
-            recipientNickname = group.name,
-            senderPeerID = member.fingerprint.take(16)
-        )
-        if (!context.appendGroupMessage(group.peerID, message)) return
-
-        if (context.selectedConversationID != group.peerID) {
-            context.markGroupUnread(group.peerID)
-            if (now - timestamp < RECENT_NOTIFICATION_WINDOW_MS) {
-                context.notifyGroupMessage(group.peerID, "$sender @ ${group.name}", plaintext.content)
-            }
-        }
-    }
-
-    fun handleInvite(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        payload: ByteArray
-    ) {
-        val generation = inboundGeneration
-        if (!acceptsInboundEvents) return
-        synchronized(lifecycleLock) {
-            if (!acceptsInboundEvents || generation != inboundGeneration) return
-            if (
-                deferIfLoading(
-                    PendingEvent.Invite(
-                        peerID,
-                        authenticatedRemoteStaticKey.copyOf(),
-                        payload.copyOf()
-                    )
-                )
-            ) {
-                return
-            }
-            applyState(peerID, authenticatedRemoteStaticKey, payload, isInvite = true)
-        }
-    }
-
-    fun handleKeyUpdate(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        payload: ByteArray
-    ) {
-        val generation = inboundGeneration
-        if (!acceptsInboundEvents) return
-        synchronized(lifecycleLock) {
-            if (!acceptsInboundEvents || generation != inboundGeneration) return
-            if (
-                deferIfLoading(
-                    PendingEvent.KeyUpdate(
-                        peerID,
-                        authenticatedRemoteStaticKey.copyOf(),
-                        payload.copyOf()
-                    )
-                )
-            ) {
-                return
-            }
-            applyState(peerID, authenticatedRemoteStaticKey, payload, isInvite = false)
-        }
-    }
-
-    /**
-     * Replays the current creator-signed state after an authenticated peer
-     * reconnects. This uses the existing iOS GROUP_KEY_UPDATE payload and
-     * repairs updates that could not be delivered while the member was offline.
-     */
-    fun handlePeerAuthenticated(peerID: String) {
-        val generation = inboundGeneration
-        if (!acceptsInboundEvents) return
-        synchronized(lifecycleLock) {
-            if (!acceptsInboundEvents || generation != inboundGeneration) return
-            if (deferIfLoading(PendingEvent.PeerAuthenticated(peerID))) return
-            if (!context.isPeerConnected(peerID)) return
-            if (context.peerGroupCapability(peerID) != PeerGroupCapability.SUPPORTED) return
-            val identity = context.peerIdentity(peerID) ?: return
-            val ownFingerprint = context.myNoiseFingerprint()
-            context.groupStore.groups.value.forEach { group ->
-                if (group.creatorFingerprint != ownFingerprint ||
-                    !group.isMember(identity.fingerprint)
-                ) {
-                    return@forEach
-                }
-                val key = context.groupStore.key(group.groupID) ?: return@forEach
-                val payload = signedStatePayload(group, key) ?: return@forEach
-                context.sendGroupKeyUpdate(payload, peerID)
-            }
-        }
-    }
-
-    /**
-     * Drains packets received during asynchronous store initialization.
-     */
-    fun onStoreReady() {
-        val generation = inboundGeneration
-        if (!acceptsInboundEvents) return
-        synchronized(lifecycleLock) {
-            if (!acceptsInboundEvents ||
-                generation != inboundGeneration ||
-                !context.groupStore.isReady
-            ) {
-                return
-            }
-            while (true) {
-                val event = synchronized(pendingLock) {
-                    pendingEvents.pollFirst()
-                } ?: return
-                when (event) {
-                    is PendingEvent.Invite -> applyState(
-                        event.peerID,
-                        event.authenticatedRemoteStaticKey,
-                        event.payload,
-                        isInvite = true
-                    )
-                    is PendingEvent.KeyUpdate -> applyState(
-                        event.peerID,
-                        event.authenticatedRemoteStaticKey,
-                        event.payload,
-                        isInvite = false
-                    )
-                    is PendingEvent.Message -> processMessage(event.payload)
-                    is PendingEvent.PeerAuthenticated ->
-                        handlePeerAuthenticated(event.peerID)
-                }
-            }
-        }
-    }
-
-    fun suspendForPanic() {
-        synchronized(lifecycleLock) {
-            acceptsInboundEvents = false
-            inboundGeneration += 1
-            synchronized(pendingLock) {
-                pendingEvents.clear()
-            }
-            futureMessages.clear()
-        }
-    }
-
-    fun resumeAfterPanic() {
-        synchronized(lifecycleLock) {
-            acceptsInboundEvents = true
-        }
-    }
-
-    private fun applyState(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        payload: ByteArray,
-        isInvite: Boolean
-    ) {
+    private fun applyState(sender: GroupStateSender, kind: PendingState, payload: ByteArray) {
         val state = GroupStatePayload.decode(payload) ?: return
-        val senderFingerprint = sha256(authenticatedRemoteStaticKey).toHex()
-        if (senderFingerprint != state.creatorFingerprint) return
-        if (!state.verifyCreatorSignature()) return
+        val conversationID = state.group.peerID
+        val existing = store.record(conversationID)
 
-        val ownFingerprint = context.myNoiseFingerprint()
-        val existing = context.groupStore.group(state.groupID)
-        // Reject stale state before interpreting a missing-self roster as a
-        // removal. Otherwise an old, valid removal notice could delete a
-        // membership restored by a later creator-signed re-invite.
-        if (existing != null && state.epoch < existing.epoch) return
-        val departureEpoch = context.groupStore.departureEpoch(state.groupID)
-        if (departureEpoch != null &&
-            (!isInvite || state.epoch <= departureEpoch)
-        ) {
-            return
-        }
-        if (state.members.none { it.fingerprint == ownFingerprint }) {
-            val removed = context.groupStore.removeGroupForState(state.groupID, state.epoch)
-                ?: return
-            dropFutureMessages(removed.groupID)
-            if (context.selectedConversationID == removed.peerID) {
-                context.closeGroupConversation()
-            }
-            context.removeGroupConversation(removed.peerID)
-            context.addSystemMessage("you were removed from #${removed.name}")
-            return
-        }
-        val stored = if (isInvite && departureEpoch != null) {
-            context.groupStore.acceptInvite(state.asGroup(), state.key)
+        val senderFingerprint = resolveSender(sender, existing?.group) ?: return
+        if (senderFingerprint != state.signerFingerprint) return
+        if (environment.isBlocked(senderFingerprint)) return
+        if (!state.verify(existing?.group)) return
+
+        val key = GroupKey(state.key)
+        if (existing != null) {
+            // Verification alone proves that a current admin signed this. An admin still must not
+            // replace the founder, and an old state must not undo a newer one.
+            if (!existing.group.hasSameCreator(state.group)) return
+            val step = state.group.epoch - existing.group.epoch
+            if (step !in 0..BitchatGroup.MAX_EPOCH_STEP) return
+            // Two admins changed the group at once. Everyone keeps the smaller key.
+            if (step == 0L && key > existing.key) return
         } else {
-            context.groupStore.upsert(state.asGroup(), state.key)
-        }
-        if (!stored) return
-        retryFutureMessages(state.groupID)
-
-        if (existing == null) {
-            val inviter = state.members.firstOrNull {
-                it.fingerprint == state.creatorFingerprint
-            }?.nickname ?: context.peerNickname(peerID) ?: "unknown"
-            val notice = "joined #${state.name}, invited by $inviter"
-            context.addSystemMessage(notice)
-            context.markGroupUnread(state.asGroup().peerID)
-            context.notifyGroupMessage(state.asGroup().peerID, inviter, notice)
-        }
-    }
-
-    private fun signedStatePayload(group: BitchatGroup, key: ByteArray): ByteArray? =
-        GroupStatePayload.makeSigned(group, key, context::sign)?.encode()
-
-    private fun distributeState(
-        payload: ByteArray,
-        group: BitchatGroup,
-        excludedFingerprints: Set<String>
-    ) {
-        val ownFingerprint = context.myNoiseFingerprint()
-        group.members.forEach { member ->
-            if (member.fingerprint == ownFingerprint ||
-                member.fingerprint in excludedFingerprints
+            val departedEpoch = store.departedEpoch(conversationID)
+            if (departedEpoch != null &&
+                (kind != PendingState.INVITE || state.group.epoch <= departedEpoch)
             ) {
-                return@forEach
-            }
-            context.connectedPeerID(member.fingerprint)?.let { peerID ->
-                context.sendGroupKeyUpdate(payload, peerID)
+                return
             }
         }
-    }
 
-    private fun notifyRemovedMember(member: GroupMember, rotated: BitchatGroup) {
-        val peerID = context.connectedPeerID(member.fingerprint) ?: return
-        val payload = signedStatePayload(rotated, ByteArray(BitchatGroup.KEY_LENGTH)) ?: return
-        context.sendGroupKeyUpdate(payload, peerID)
-    }
-
-    private fun selectedGroup(): BitchatGroup? =
-        context.selectedConversationID?.let(context.groupStore::group)
-
-    private fun isCreator(group: BitchatGroup): Boolean =
-        group.creatorFingerprint == context.myNoiseFingerprint()
-
-    private fun parseMemberSelector(raw: String): MemberSelector? {
-        val normalized = raw.trim().removePrefix("@")
-        if (normalized.isEmpty()) return null
-        val separator = normalized.lastIndexOf('#')
-        if (separator < 0) return MemberSelector(normalized, null)
-        if (separator == 0 || separator == normalized.lastIndex) return null
-        val suffix = normalized.substring(separator + 1)
-        if (!IDENTITY_SUFFIX.matches(suffix)) return null
-        return MemberSelector(
-            nickname = normalized.substring(0, separator),
-            identitySuffix = suffix.lowercase()
-        )
-    }
-
-    private fun resolvePeer(selector: MemberSelector): String? {
-        val matches = context.peerIDsForNickname(selector.nickname).distinct()
-        val narrowed = selector.identitySuffix?.let { suffix ->
-            matches.filter { peerID ->
-                peerID.endsWith(suffix, ignoreCase = true) ||
-                    context.peerIdentity(peerID)
-                        ?.fingerprint
-                        ?.endsWith(suffix, ignoreCase = true) == true
-            }
-        } ?: matches
-        return narrowed.singleOrNull()
-    }
-
-    private fun ambiguousPeerError(selector: MemberSelector): GroupCommandResult {
-        val matches = context.peerIDsForNickname(selector.nickname).distinct()
-        if (matches.isEmpty() || selector.identitySuffix != null) {
-            return error("user '${selector.nickname}' was not found")
-        }
-        return error(
-            "multiple users are named '${selector.nickname}'; use " +
-                matches.joinToString(" or ") { peerID ->
-                    val suffix = context.peerIdentity(peerID)
-                        ?.fingerprint
-                        ?.takeLast(8)
-                        ?: peerID.takeLast(8)
-                    "@${selector.nickname}#$suffix"
-                }
-        )
-    }
-
-    private fun memberChoices(members: List<GroupMember>): String =
-        members.joinToString(" or ") { "@${it.nickname}#${it.fingerprint.takeLast(8)}" }
-
-    private fun queueFutureMessage(envelope: GroupMessageEnvelope, payload: ByteArray) {
-        val now = System.currentTimeMillis()
-        pruneExpiredFutureMessages(now)
-        if (futureMessages.any {
-                it.epoch == envelope.epoch &&
-                    it.groupID.contentEquals(envelope.groupID) &&
-                    it.payload.contentEquals(payload)
-            }
-        ) {
+        val ownFingerprint = environment.myFingerprint() ?: return
+        if (!state.group.isMember(ownFingerprint)) {
+            if (existing == null) return
+            forget(existing.group, state.group.epoch)
+            environment.addSystemMessage(
+                environment.text(R.string.group_removed_from, existing.group.name)
+            )
             return
         }
-        if (futureMessages.size >= MAX_FUTURE_MESSAGES) futureMessages.pollFirst()
-        futureMessages.addLast(
-            FutureMessage(
-                envelope.groupID.copyOf(),
-                envelope.epoch,
-                payload.copyOf(),
-                now
+
+        val accepted = store.accept(
+            state.group.copy(
+                name = state.group.name.trim(),
+                members = environment.withKnownRoutes(state.group.members, existing)
+            ),
+            key
+        ) ?: return
+        if (existing != null && existing.group.epoch == accepted.group.epoch &&
+            existing.key != key
+        ) {
+            messages.discardSuperseded(conversationID)
+        }
+        store.update(conversationID) {
+            // The sender evidently has this state, and only admins hand out states.
+            it.copy(
+                pending = if (it.group.isAdmin(ownFingerprint)) it.pending - senderFingerprint
+                else emptyMap()
             )
+        }
+        if (existing == null) announceMembership(accepted.group, senderFingerprint)
+        inbox.onStateAccepted(conversationID)
+        keys.flush(conversationID)
+        messages.flush()
+    }
+
+    private fun announceMembership(group: BitchatGroup, inviterFingerprint: String) {
+        val inviter = group.member(inviterFingerprint)?.nickname.orEmpty()
+        val notice = environment.text(R.string.group_joined, group.name, inviter)
+        environment.addSystemMessage(notice)
+        environment.notify(
+            group.peerID,
+            environment.text(R.string.group_notification_title, inviter, group.name),
+            notice
         )
     }
 
-    private fun retryFutureMessages(groupID: ByteArray) {
-        val current = context.groupStore.group(groupID) ?: return
-        val now = System.currentTimeMillis()
-        val ready = mutableListOf<ByteArray>()
-        val iterator = futureMessages.iterator()
-        while (iterator.hasNext()) {
-            val message = iterator.next()
-            if (now - message.queuedAtMs > FUTURE_MESSAGE_TTL_MS) {
-                iterator.remove()
-            } else if (message.groupID.contentEquals(groupID) &&
-                message.epoch <= current.epoch
-            ) {
-                iterator.remove()
-                if (message.epoch == current.epoch) ready += message.payload
-            }
+    /**
+     * Fingerprint of whoever sent a state or key request. A Nostr sender who is not a favorite is
+     * recognized only as a member of a group we already have, by their Nostr key in its roster.
+     */
+    private fun resolveSender(sender: GroupStateSender, group: BitchatGroup?): String? =
+        sender.fingerprint ?: sender.nostrPubkeyHex?.let { pubkeyHex ->
+            group?.members?.firstOrNull { it.nostrPubkeyHex == pubkeyHex }?.fingerprint
         }
-        ready.forEach { processMessage(it, queueFutureEpoch = false) }
+
+    private fun rotate(
+        record: GroupRecord,
+        members: List<GroupMember>,
+        admins: List<String>,
+        invited: Set<String> = emptySet()
+    ): GroupRecord? {
+        val ownFingerprint = environment.myFingerprint() ?: return null
+        val rotated = store.rotate(
+            record.group.peerID,
+            environment.withKnownRoutes(members, record),
+            admins,
+            ownFingerprint,
+            invited
+        ) ?: return null
+        keys.flush(rotated.group.peerID)
+        messages.flush()
+        return rotated
     }
 
-    private fun dropFutureMessages(groupID: ByteArray) {
-        val iterator = futureMessages.iterator()
-        while (iterator.hasNext()) {
-            if (iterator.next().groupID.contentEquals(groupID)) iterator.remove()
-        }
+    private fun forget(group: BitchatGroup, throughEpoch: Long): Boolean {
+        val conversationID = group.peerID
+        if (!store.remove(conversationID, throughEpoch)) return false
+        messages.removeGroup(conversationID)
+        keys.removeGroup(conversationID)
+        inbox.removeGroup(conversationID)
+        environment.deleteConversation(conversationID)
+        return true
     }
 
-    private fun pruneExpiredFutureMessages(now: Long) {
-        val iterator = futureMessages.iterator()
-        while (iterator.hasNext()) {
-            if (now - iterator.next().queuedAtMs > FUTURE_MESSAGE_TTL_MS) iterator.remove()
-        }
+    private fun inviteProblem(contact: GroupContact, group: BitchatGroup): String? = when {
+        group.isMember(contact.fingerprint) ->
+            environment.text(R.string.group_already_member, contact.nickname)
+        contact.groupSupport == GroupSupport.UNSUPPORTED ->
+            environment.text(R.string.group_not_supported, contact.nickname)
+        contact.groupSupport == GroupSupport.UNKNOWN || contact.signingKey?.size != 32 ->
+            environment.text(R.string.group_support_unknown, contact.nickname)
+        !contact.isReachable ->
+            environment.text(R.string.group_not_reachable, contact.nickname)
+        else -> null
     }
 
-    private fun deferIfLoading(event: PendingEvent): Boolean =
-        synchronized(pendingLock) {
-            if (context.groupStore.isReady) return@synchronized false
-            if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.pollFirst()
-            pendingEvents.addLast(event)
-            true
+    private fun asAdmin(
+        conversationID: String?,
+        action: (GroupRecord) -> GroupCommandResult
+    ): GroupCommandResult = whenReady {
+        val record = conversationID?.let(store::record)
+            ?: return@whenReady error(R.string.group_open_first)
+        val ownFingerprint = environment.myFingerprint()
+            ?: return@whenReady error(R.string.group_identity_not_ready)
+        if (!record.group.isAdmin(ownFingerprint)) {
+            return@whenReady error(R.string.group_admins_only)
         }
+        action(record)
+    }
 
-    private fun loadingError() =
-        error("private groups are still loading; try again")
+    private fun whenReady(action: () -> GroupCommandResult): GroupCommandResult =
+        if (load()) action() else error(R.string.group_still_loading)
 
-    private fun success(message: String) = GroupCommandResult(true, message)
-    private fun error(message: String) = GroupCommandResult(false, message)
+    private fun whenLoaded(action: () -> Unit) {
+        if (load()) return action()
+        if (deferred.size >= MAX_DEFERRED) deferred.removeFirst()
+        deferred.addLast(action)
+    }
 
-    private fun ByteArray.toHex(): String =
-        joinToString("") { "%02x".format(it) }
+    private fun success(id: Int, vararg arguments: Any) =
+        GroupCommandResult(true, environment.text(id, *arguments))
+
+    private fun error(id: Int, vararg arguments: Any) =
+        GroupCommandResult(false, environment.text(id, *arguments))
+
+    private companion object {
+        const val MAX_DEFERRED = 64
+    }
+}
+
+/** `@name` or `@name#suffix`, for telling apart people who use the same name. */
+internal class MemberSelector private constructor(val nickname: String, private val suffix: String) {
+    fun matches(nickname: String, fingerprint: String): Boolean =
+        nickname.equals(this.nickname, ignoreCase = true) && fingerprint.endsWith(suffix)
 
     companion object {
-        private const val MAX_GROUP_NAME_LENGTH = 40
-        private const val MAX_MESSAGE_LENGTH = 60_000
-        private const val RECENT_NOTIFICATION_WINDOW_MS = 30_000L
-        private const val MAX_PENDING_EVENTS = 64
-        private const val MAX_FUTURE_MESSAGES = 32
-        private const val FUTURE_MESSAGE_TTL_MS = 2 * 60_000L
-        private val FINGERPRINT = Regex("^[0-9a-fA-F]{64}$")
-        private val IDENTITY_SUFFIX = Regex("^[0-9a-fA-F]{4,64}$")
+        private val SUFFIX = Regex("^[0-9a-f]{4,64}$")
+
+        fun parse(raw: String): MemberSelector? {
+            val text = raw.trim().removePrefix("@")
+            val nickname = text.substringBeforeLast('#')
+            val suffix = text.substringAfterLast('#', "").lowercase()
+            if (nickname.isEmpty()) return null
+            if ('#' in text && !SUFFIX.matches(suffix)) return null
+            return MemberSelector(nickname, suffix)
+        }
+
+        fun choices(people: List<Pair<String, String>>): String =
+            people.joinToString { (nickname, fingerprint) -> "@$nickname#${fingerprint.takeLast(8)}" }
     }
 }

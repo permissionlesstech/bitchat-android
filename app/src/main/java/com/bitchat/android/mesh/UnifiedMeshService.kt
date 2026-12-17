@@ -444,26 +444,6 @@ class UnifiedMeshService(
         delegate?.didReceiveVerifyResponse(peerID, payload, timestampMs)
     }
 
-    override fun didReceiveGroupInvite(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        payload: ByteArray
-    ) {
-        delegate?.didReceiveGroupInvite(peerID, authenticatedRemoteStaticKey, payload)
-    }
-
-    override fun didReceiveGroupKeyUpdate(
-        peerID: String,
-        authenticatedRemoteStaticKey: ByteArray,
-        payload: ByteArray
-    ) {
-        delegate?.didReceiveGroupKeyUpdate(peerID, authenticatedRemoteStaticKey, payload)
-    }
-
-    override fun didReceiveGroupMessage(payload: ByteArray, timestampMs: Long) {
-        delegate?.didReceiveGroupMessage(payload, timestampMs)
-    }
-
     override fun didResolvePrivateMediaPolicy(peerID: String) {
         delegate?.didResolvePrivateMediaPolicy(peerID)
     }

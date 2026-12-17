@@ -3,6 +3,7 @@ package com.bitchat.android.nostr
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.ChatState
@@ -66,7 +67,11 @@ internal class NostrBackgroundEventProcessor(
         updateDeliveryStatus = ::updateDeliveryStatus,
         scope = scope,
         repo = geohashRepository,
-        dataManager = dataManager
+        dataManager = dataManager,
+        onGroupMessage = { GroupRuntime.getInstance(application).onNostrMessage(it) },
+        onGroupState = { type, payload, senderPubkeyHex ->
+            GroupRuntime.getInstance(application).onNostrState(type, payload, senderPubkeyHex)
+        }
     )
 
     private val prefs = application.applicationContext.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)

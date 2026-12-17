@@ -6,15 +6,21 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GossipSyncGroupTest {
+    private val dispatcher = StandardTestDispatcher()
+
     @Test
     fun `typed group request serves only opaque group packets`() {
         val fixture = fixture()
@@ -51,8 +57,46 @@ class GossipSyncGroupTest {
         fixture.scope.cancel()
     }
 
-    private fun fixture(): Fixture {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Test
+    fun `group messages outlive their sender's absence but not their departure`() {
+        val fixture = fixture(dispatcher)
+        fixture.manager.onPublicPacketSeen(packet(MessageType.GROUP_MESSAGE, byteArrayOf(1)))
+
+        fixture.manager.removeAnnouncementForPeer(SENDER_ID)
+        assertEquals(1, fixture.servedGroupMessages())
+
+        fixture.manager.removeGroupMessagesFrom(SENDER_ID)
+        assertEquals(0, fixture.servedGroupMessages())
+        fixture.scope.cancel()
+    }
+
+    @Test
+    fun `stored group messages are bounded by size`() {
+        val fixture = fixture(dispatcher)
+        repeat(50) { number ->
+            fixture.manager.onPublicPacketSeen(
+                packet(MessageType.GROUP_MESSAGE, ByteArray(100 * 1024) { number.toByte() })
+            )
+        }
+        assertEquals(4 * 1024 / 100, fixture.servedGroupMessages())
+        fixture.scope.cancel()
+    }
+
+    private fun Fixture.servedGroupMessages(): Int {
+        delegate.sentTypes.clear()
+        manager.handleRequestSync(
+            PEER_ID,
+            RequestSyncPacket(
+                p = 5, m = 1, data = ByteArray(0), types = SyncTypeFlags.GROUP_MESSAGE
+            )
+        )
+        // Replies are paced, so let the virtual clock run until all are sent.
+        dispatcher.scheduler.advanceUntilIdle()
+        return delegate.sentTypes.size
+    }
+
+    private fun fixture(dispatcher: CoroutineDispatcher = Dispatchers.Default): Fixture {
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val manager = GossipSyncManager(
             myPeerID = MY_ID,
             scope = scope,
@@ -84,6 +128,7 @@ class GossipSyncGroupTest {
 
     companion object {
         private const val MY_ID = "0011223344556677"
+        private const val SENDER_ID = "1111111111111111"
         private const val PEER_ID = "8899aabbccddeeff"
     }
 }

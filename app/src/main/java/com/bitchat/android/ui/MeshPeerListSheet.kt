@@ -60,7 +60,6 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
@@ -100,6 +99,8 @@ fun MeshPeerListSheet(
     val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
     val unreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val unseenGroupIDs by viewModel.unseenGroupIDs.collectAsStateWithLifecycle()
+    var showNewGroupSheet by remember { mutableStateOf(false) }
     val peerNicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val peerRSSI by viewModel.peerRSSI.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
@@ -452,18 +453,18 @@ fun MeshPeerListSheet(
                         }
                     }
 
-                    if (selectedLocationChannel !is ChannelID.Location && groups.isNotEmpty()) {
+                    if (selectedLocationChannel !is ChannelID.Location) {
                         item(key = "groups_section") {
                             GroupSection(
                                 modifier = Modifier.padding(top = 20.dp),
                                 groups = groups,
                                 myFingerprint = viewModel.getMyFingerprint(),
-                                unreadConversationIDs = unreadPrivateMessages,
-                                colorScheme = colorScheme,
+                                unreadConversationIDs = unreadPrivateMessages + unseenGroupIDs,
                                 onGroupClick = { groupPeerID ->
                                     viewModel.showPrivateChatSheet(groupPeerID)
                                     onDismiss()
-                                }
+                                },
+                                onNewGroup = { showNewGroupSheet = true }
                             )
                         }
                     }
@@ -500,6 +501,17 @@ fun MeshPeerListSheet(
                         .padding(16.dp)
                 )
             }
+        }
+
+        if (showNewGroupSheet) {
+            NewGroupSheet(
+                viewModel = viewModel,
+                onDismiss = {
+                    showNewGroupSheet = false
+                    // A created group opens its own chat on top of the timeline.
+                    if (viewModel.privateChatSheetPeer.value != null) onDismiss()
+                }
+            )
         }
 
         pendingConversationDelete?.let { conversation ->
@@ -587,146 +599,6 @@ fun MeshPeerListSheet(
 /** Icon size for trailing actions on peer rows (matches settings glyph scale). */
 private val PeerRowIconSize = 22.dp
 private const val CONVERSATION_SEARCH_THRESHOLD = 8
-
-@Composable
-private fun GroupSection(
-    groups: List<BitchatGroup>,
-    myFingerprint: String,
-    unreadConversationIDs: Set<String>,
-    colorScheme: ColorScheme,
-    onGroupClick: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier) {
-        SheetIconSectionHeader(
-            iconRes = R.drawable.ic_spec_people,
-            title = stringResource(R.string.groups)
-        )
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AboutHorizontalPadding)
-                .padding(top = 10.dp),
-            color = colorScheme.surface,
-            shape = AboutCardShape
-        ) {
-            Column {
-                groups.forEachIndexed { index, group ->
-                    if (index > 0) SheetCardDivider()
-                    GroupRow(
-                        group = group,
-                        isCreator = group.creatorFingerprint.equals(myFingerprint, ignoreCase = true),
-                        hasUnread = group.peerID in unreadConversationIDs,
-                        colorScheme = colorScheme,
-                        onClick = { onGroupClick(group.peerID) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GroupRow(
-    group: BitchatGroup,
-    isCreator: Boolean,
-    hasUnread: Boolean,
-    colorScheme: ColorScheme,
-    onClick: () -> Unit
-) {
-    val palette = LocalBitchatPalette.current
-    val memberCountLabel = stringResource(R.string.group_member_count, group.members.size)
-    val creatorLabel = stringResource(R.string.group_creator)
-    val unreadLabel = stringResource(R.string.cd_unread_private_messages)
-    val accessibilityDescription = buildList {
-        add(group.name)
-        add(memberCountLabel)
-        if (isCreator) add(creatorLabel)
-        if (hasUnread) add(unreadLabel)
-    }.joinToString()
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical)
-            .semantics(mergeDescendants = true) {
-                contentDescription = accessibilityDescription
-            },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(SheetRowLeadingSlot),
-            contentAlignment = Alignment.Center
-        ) {
-            if (hasUnread) {
-                Box(
-                    modifier = Modifier
-                        .size(SheetRowSelectedDot)
-                        .background(palette.accentOrange, CircleShape)
-                )
-            } else {
-                Text(
-                    text = "#",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = palette.textTertiary
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(SheetRowLeadingGutter))
-
-        Text(
-            text = group.name,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            color = colorScheme.onSurface,
-            fontWeight = if (hasUnread) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Text(
-            text = if (isCreator) "$creatorLabel · $memberCountLabel" else memberCountLabel,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            color = palette.textTertiary,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun GroupEncryptionCaption() {
-    val palette = LocalBitchatPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_spec_lock),
-            contentDescription = null,
-            modifier = Modifier.size(12.dp),
-            tint = palette.accentOrange
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = stringResource(R.string.group_encryption_caption),
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.accentOrange
-        )
-    }
-}
 
 @Composable
 private fun ChannelRow(
@@ -1869,6 +1741,10 @@ fun PrivateChatSheet(
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val group = remember(peerID, groups) { groups.firstOrNull { it.peerID == peerID } }
     val isGroupConversation = GroupIds.isGroup(peerID)
+    var showGroupInfo by remember(peerID) { mutableStateOf(false) }
+    if (isPresented && showGroupInfo && group != null) {
+        GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
+    }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -2029,7 +1905,7 @@ fun PrivateChatSheet(
                     // Input section. No divider here: ChatInputSection draws its own fade and
                     // hairline.
                     if (isGroupConversation) {
-                        GroupEncryptionCaption()
+                        GroupEncryptionCaption(group, viewModel)
                     }
 
                     var messageText by remember(peerID) {
@@ -2111,6 +1987,19 @@ fun PrivateChatSheet(
                         },
                         title = titleText
                     ) {
+                        if (group != null) {
+                            ConversationHeaderAction(
+                                onClick = { showGroupInfo = true },
+                                contentDescription = stringResource(R.string.group_info)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(HeaderIconSize),
+                                    tint = colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         // Favorites, verification and the Noise session belong to one peer.
                         if (!isGroupConversation) {
                             ConversationHeaderAction(

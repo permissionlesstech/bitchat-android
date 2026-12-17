@@ -1,724 +1,791 @@
 package com.bitchat.android.groups
 
-import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.R
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.PeerCapabilities
-import java.security.MessageDigest
-import java.util.Date
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Several simulated phones that run the real group logic against each other. */
 class GroupCoordinatorTest {
+    private val network = TestNetwork()
+    private val alice = network.phone(1)
+    private val bob = network.phone(2)
+    private val carol = network.phone(3)
+    private val dave = network.phone(4)
+
+    init {
+        listOf(alice, bob, carol, dave).forEach { it.knows(alice, bob, carol, dave) }
+    }
+
+    // Membership
+
     @Test
-    fun `peer group capability distinguishes unknown unsupported and supported state`() {
+    fun `invited people join in one epoch and can talk both ways`() {
+        val group = trip(bob, carol)
+
+        assertEquals(2, alice.group.epoch)
+        listOf(bob, carol).forEach {
+            assertSameGroup(alice, it)
+            assertEquals(1, it.environment.systemMessages.size)
+        }
+        assertTrue(alice.record.pending.isEmpty())
+
+        send(alice, "hello")
+        send(bob, "hi")
+        assertEquals(listOf("hello", "hi"), alice.texts(group))
+        assertEquals(listOf("hello", "hi"), bob.texts(group))
+        // Bob and Carol are not in range of each other.
+        assertEquals(listOf("hello"), carol.texts(group))
+        assertEquals(listOf("hello"), carol.environment.notifications.drop(1))
+    }
+
+    @Test
+    fun `only people with confirmed support can be invited`() {
+        val group = created()
+        network.link(alice, bob)
+        listOf(
+            GroupSupport.UNSUPPORTED to R.string.group_not_supported,
+            GroupSupport.UNKNOWN to R.string.group_support_unknown
+        ).forEach { (support, message) ->
+            alice.environment.groupSupport[bob.fingerprint] = support
+            val result = alice.coordinator.invite(group, listOf(bob.fingerprint))
+            assertFalse(result.success)
+            assertEquals(text(message, bob.person.nickname), result.message)
+        }
+        val unreachable = alice.coordinator.invite(group, listOf(carol.fingerprint))
+        assertEquals(text(R.string.group_not_reachable, carol.person.nickname), unreachable.message)
+        assertEquals(1, alice.group.epoch)
+        assertTrue(alice.environment.sentStates.isEmpty())
+    }
+
+    @Test
+    fun `group support follows capabilities and announcements`() {
+        assertEquals(GroupSupport.UNKNOWN, GroupSupport.from(null, false))
+        assertEquals(GroupSupport.UNSUPPORTED, GroupSupport.from(null, true))
         assertEquals(
-            PeerGroupCapability.UNKNOWN,
-            PeerGroupCapability.fromPeerState(null, hasVerifiedAnnouncement = false)
+            GroupSupport.UNSUPPORTED, GroupSupport.from(PeerCapabilities.PRIVATE_MEDIA, false)
         )
+        assertEquals(GroupSupport.SUPPORTED, GroupSupport.from(PeerCapabilities.GROUPS, false))
+    }
+
+    @Test
+    fun `a shared nickname needs a suffix`() {
+        val group = created()
+        network.link(alice, bob)
+        network.link(alice, carol)
+        val same = alice.environment.contacts().filter { it.isOnMesh }
+        val selector = MemberSelector.parse("@sam#${same[0].fingerprint.takeLast(8)}")!!
+        assertTrue(selector.matches("Sam", same[0].fingerprint))
+        assertFalse(selector.matches("Sam", same[1].fingerprint))
+        assertTrue(MemberSelector.parse("sam")!!.matches("sam", same[1].fingerprint))
+        assertNull(MemberSelector.parse("@sam#zz"))
+        assertNull(MemberSelector.parse("@"))
+
+        assertTrue(alice.coordinator.inviteByName(group, "@${bob.person.nickname}").success)
+        assertFalse(alice.coordinator.inviteByName(group, "@nobody").success)
+        assertTrue(alice.coordinator.removeByName(group, bob.person.nickname).success)
+        assertEquals(1, alice.group.members.size)
+    }
+
+    @Test
+    fun `members without admin rights cannot change the group`() {
+        val group = trip(bob, carol)
+        val before = bob.group
+        val refusal = text(R.string.group_admins_only)
+        assertEquals(refusal, bob.coordinator.remove(group, carol.fingerprint).message)
+        assertEquals(refusal, bob.coordinator.invite(group, listOf(dave.fingerprint)).message)
+        assertEquals(refusal, bob.coordinator.setAdmin(group, bob.fingerprint, true).message)
+        assertEquals(before, bob.group)
+    }
+
+    @Test
+    fun `a removed member is told and cannot read on`() {
+        val group = trip(bob, carol)
+        val oldKey = alice.record.key
+
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+
+        assertTrue(bob.store.groups.value.isEmpty())
         assertEquals(
-            PeerGroupCapability.UNSUPPORTED,
-            PeerGroupCapability.fromPeerState(null, hasVerifiedAnnouncement = true)
+            text(R.string.group_removed_from, "Trip"), bob.environment.systemMessages.last()
         )
-        assertEquals(
-            PeerGroupCapability.UNSUPPORTED,
-            PeerGroupCapability.fromPeerState(
-                PeerCapabilities.PRIVATE_MEDIA,
-                hasVerifiedAnnouncement = false
-            )
-        )
-        assertEquals(
-            PeerGroupCapability.SUPPORTED,
-            PeerGroupCapability.fromPeerState(
-                PeerCapabilities.GROUPS,
-                hasVerifiedAnnouncement = false
-            )
-        )
+        assertEquals(3, carol.group.epoch)
+        // The notice for the removed member must reveal neither key.
+        val notice = alice.environment.sentStates.last {
+            it.to == bob.environment.myPeerID
+        }.let { GroupStatePayload.decode(it.payload)!! }
+        assertNotEquals(alice.record.key, GroupKey(notice.key))
+        assertNotEquals(oldKey, GroupKey(notice.key))
+        assertFalse(notice.group.isMember(bob.fingerprint))
+
+        send(alice, "without bob")
+        assertTrue(bob.texts(group).isEmpty())
+        assertEquals(listOf("without bob"), carol.texts(group))
     }
 
     @Test
-    fun `creator invite rotates epoch and sends creator-signed state`() {
-        val localKey = privateKey(0x11)
-        val inviteeKey = privateKey(0x22)
-        val context = FakeGroupContext(localKey, "11".repeat(32))
-        context.peerIDs["alice"] = "22".repeat(8)
-        context.connected += "22".repeat(8)
-        context.peerNames["22".repeat(8)] = "alice"
-        context.identities["22".repeat(8)] = GroupPeerIdentity(
-            "22".repeat(32),
-            inviteeKey.generatePublicKey().encoded
-        )
-
-        val created = GroupCoordinator(context).createGroup("trail crew")
-        assertTrue(created.success)
-        val original = context.groupStore.groups.value.single()
-        val originalKey = context.groupStore.key(original.groupID)!!
-
-        val result = GroupCoordinator(context).inviteMember("@alice")
-        assertTrue(result.success)
-        val updated = context.groupStore.group(original.groupID)!!
-        val updatedKey = context.groupStore.key(updated.groupID)!!
-        assertEquals(2, updated.epoch)
-        assertEquals(2, updated.members.size)
-        assertFalse(originalKey.contentEquals(updatedKey))
-        assertEquals(1, context.invites.size)
-
-        val state = GroupStatePayload.decode(context.invites.single().second)!!
-        assertTrue(state.verifyCreatorSignature())
-        assertEquals(updated, state.asGroup())
-        assertArrayEquals(updatedKey, state.key)
+    fun `the founder cannot be removed or demoted`() {
+        val group = trip(bob)
+        assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, true).success)
+        network.run()
+        assertFalse(bob.coordinator.remove(group, alice.fingerprint).success)
+        assertFalse(bob.coordinator.setAdmin(group, alice.fingerprint, false).success)
+        assertTrue(bob.group.isAdmin(alice.fingerprint))
     }
 
     @Test
-    fun `duplicate nicknames require an identity suffix`() {
-        val localKey = privateKey(0x23)
-        val firstKey = privateKey(0x24)
-        val secondKey = privateKey(0x25)
-        val firstPeerID = "24".repeat(8)
-        val secondPeerID = "25".repeat(8)
-        val context = FakeGroupContext(localKey, "23".repeat(32))
-        context.peerIDs["alice"] = firstPeerID
-        context.additionalPeerIDs.getOrPut("alice") { mutableListOf() } += secondPeerID
-        context.connected += firstPeerID
-        context.connected += secondPeerID
-        context.peerNames[firstPeerID] = "alice"
-        context.peerNames[secondPeerID] = "alice"
-        context.identities[firstPeerID] = GroupPeerIdentity(
-            "24".repeat(32),
-            firstKey.generatePublicKey().encoded
-        )
-        context.identities[secondPeerID] = GroupPeerIdentity(
-            "25".repeat(32),
-            secondKey.generatePublicKey().encoded
-        )
-        val coordinator = GroupCoordinator(context)
-        assertTrue(coordinator.createGroup("trail crew").success)
+    fun `a co-admin can invite and remove, and loses that right when demoted`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        network.link(bob, dave)
+        assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, true).success)
+        network.run()
 
-        val ambiguous = coordinator.inviteMember("@alice")
+        assertTrue(bob.coordinator.invite(group, listOf(dave.fingerprint)).success)
+        network.run()
+        listOf(alice, bob, carol, dave).forEach { assertEquals(4, it.group.members.size) }
+        assertEquals(alice.fingerprint, dave.group.creatorFingerprint)
+        assertTrue(dave.group.isAdmin(bob.fingerprint))
 
-        assertFalse(ambiguous.success)
-        assertTrue(ambiguous.message.contains("multiple users"))
-        assertTrue(context.invites.isEmpty())
-        assertEquals(1, context.groupStore.groups.value.single().epoch)
+        assertTrue(bob.coordinator.remove(group, carol.fingerprint).success)
+        network.run()
+        assertTrue(carol.store.groups.value.isEmpty())
+        assertEquals(bob.record.key, alice.record.key)
 
-        val resolved = coordinator.inviteMember("@alice#${secondPeerID.takeLast(8)}")
-
-        assertTrue(resolved.success)
-        assertEquals(secondPeerID, context.invites.single().first)
-        assertEquals("25".repeat(32), context.groupStore.groups.value.single().members.last().fingerprint)
-
-        assertTrue(coordinator.inviteMember("@alice#${firstPeerID.takeLast(8)}").success)
-        val epochBeforeAmbiguousRemoval = context.groupStore.groups.value.single().epoch
-
-        val ambiguousRemoval = coordinator.removeMember("@alice")
-
-        assertFalse(ambiguousRemoval.success)
-        assertTrue(ambiguousRemoval.message.contains("multiple members"))
-        assertEquals(epochBeforeAmbiguousRemoval, context.groupStore.groups.value.single().epoch)
-
-        val resolvedRemoval =
-            coordinator.removeMember("@alice#${firstPeerID.takeLast(8)}")
-
-        assertTrue(resolvedRemoval.success)
-        assertFalse(
-            context.groupStore.groups.value.single().members.any {
-                it.fingerprint == "24".repeat(32)
-            }
-        )
+        assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, false).success)
+        network.run()
+        assertFalse(bob.coordinator.remove(group, dave.fingerprint).success)
     }
 
     @Test
-    fun `invite requires confirmed group capability`() {
-        val localKey = privateKey(0x12)
-        val inviteeKey = privateKey(0x13)
-        val peerID = "13".repeat(8)
-        val context = FakeGroupContext(localKey, "12".repeat(32))
-        context.peerIDs["alice"] = peerID
-        context.connected += peerID
-        context.peerNames[peerID] = "alice"
-        context.identities[peerID] = GroupPeerIdentity(
-            "13".repeat(32),
-            inviteeKey.generatePublicKey().encoded
-        )
-        val coordinator = GroupCoordinator(context)
-        assertTrue(coordinator.createGroup("trail crew").success)
-        val original = context.groupStore.groups.value.single()
+    fun `someone who left stays out until a new invite`() {
+        val group = trip(bob, carol)
+        assertTrue(bob.coordinator.leave(group).success)
+        assertTrue(bob.store.groups.value.isEmpty())
 
-        context.groupCapabilities[peerID] = PeerGroupCapability.UNSUPPORTED
-        val unsupported = coordinator.inviteMember("@alice")
-        assertFalse(unsupported.success)
-        assertTrue(unsupported.message.contains("does not support"))
-        assertEquals(original, context.groupStore.groups.value.single())
-        assertTrue(context.invites.isEmpty())
+        assertTrue(alice.coordinator.setAdmin(group, carol.fingerprint, true).success)
+        network.run()
+        bob.restart()
+        alice.coordinator.setAdmin(group, carol.fingerprint, false)
+        network.run()
+        assertTrue(bob.store.groups.value.isEmpty())
 
-        context.groupCapabilities[peerID] = PeerGroupCapability.UNKNOWN
-        val unknown = coordinator.inviteMember("@alice")
-        assertFalse(unknown.success)
-        assertTrue(unknown.message.contains("not confirmed"))
-        assertEquals(original, context.groupStore.groups.value.single())
-        assertTrue(context.invites.isEmpty())
+        alice.coordinator.remove(group, bob.fingerprint)
+        alice.coordinator.invite(group, listOf(bob.fingerprint))
+        network.run()
+        assertSameGroup(alice, bob)
     }
 
     @Test
-    fun `authenticated reconnect replays current signed state to retained member`() {
-        val localKey = privateKey(0x16)
-        val memberKey = privateKey(0x17)
-        val peerID = "17".repeat(8)
-        val memberFingerprint = "17".repeat(32)
-        val context = FakeGroupContext(localKey, "16".repeat(32))
-        context.peerIDs["alice"] = peerID
-        context.connected += peerID
-        context.peerNames[peerID] = "alice"
-        context.identities[peerID] = GroupPeerIdentity(
-            memberFingerprint,
-            memberKey.generatePublicKey().encoded
-        )
-        val coordinator = GroupCoordinator(context)
-        assertTrue(coordinator.createGroup("trail crew").success)
-        assertTrue(coordinator.inviteMember("@alice").success)
-        val current = context.groupStore.groups.value.single()
-        val currentKey = context.groupStore.key(current.groupID)!!
-        context.updates.clear()
-
-        coordinator.handlePeerAuthenticated(peerID)
-
-        assertEquals(1, context.updates.size)
-        val (recipient, bytes) = context.updates.single()
-        assertEquals(peerID, recipient)
-        val state = GroupStatePayload.decode(bytes)!!
-        assertTrue(state.verifyCreatorSignature())
-        assertEquals(current, state.asGroup())
-        assertArrayEquals(currentKey, state.key)
-
-        context.updates.clear()
-        context.groupCapabilities[peerID] = PeerGroupCapability.UNSUPPORTED
-        coordinator.handlePeerAuthenticated(peerID)
-        assertTrue(context.updates.isEmpty())
+    fun `a group holds 64 people`() {
+        val group = created()
+        val crowd = (10 until 74).map { TestPerson(it) }
+        crowd.forEach {
+            alice.environment.people[it.fingerprint] = it
+            alice.environment.favorites += it.fingerprint
+        }
+        val result = alice.coordinator.invite(group, crowd.map { it.fingerprint })
+        assertEquals(text(R.string.group_full, 64), result.message)
+        assertEquals(64, alice.group.members.size)
+        assertEquals(2, alice.group.epoch)
     }
+
+    // Authority over states
 
     @Test
-    fun `invite is accepted only from authenticated creator`() {
-        val creatorKey = privateKey(0x31)
-        val localKey = privateKey(0x32)
-        val creatorStatic = ByteArray(32) { 0x41 }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "52".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val group = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
+    fun `a co-admin cannot take the group over`() {
+        val group = trip(bob, carol)
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.link(bob, carol)
+        network.run()
+        val before = carol.group
+
+        val usurped = before.copy(
+            epoch = before.epoch + 1,
+            creatorFingerprint = bob.fingerprint,
+            adminFingerprints = listOf(bob.fingerprint)
         )
-        val payload = signedState(group, creatorKey, ByteArray(32) { 0x61 })
-        val coordinator = GroupCoordinator(context)
-
-        coordinator.handleInvite("creator", ByteArray(32) { 0x7f }, payload)
-        assertTrue(context.groupStore.groups.value.isEmpty())
-
-        coordinator.handleInvite("creator", creatorStatic, payload)
-        assertEquals(group, context.groupStore.groups.value.single())
-        assertTrue(group.peerID in context.unread)
-        assertEquals(1, context.notifications.size)
-    }
-
-    @Test
-    fun `creator removal state drops key conversation and membership`() {
-        val creatorKey = privateKey(0x71)
-        val localKey = privateKey(0x72)
-        val creatorStatic = ByteArray(32) { 0x73 }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "74".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val original = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        assertTrue(context.groupStore.upsert(original, ByteArray(32) { 0x75 }))
-        context.selected = original.peerID
-
-        val removedState = original.copy(
-            epoch = original.epoch + 1,
-            members = listOf(original.members.first())
-        )
-        val payload = signedState(removedState, creatorKey, ByteArray(32))
-        GroupCoordinator(context).handleKeyUpdate("creator", creatorStatic, payload)
-
-        assertNull(context.groupStore.group(original.groupID))
-        assertNull(context.groupStore.key(original.groupID))
-        assertTrue(original.peerID in context.removedConversations)
-        assertNull(context.selected)
-        assertTrue(context.systemMessages.single().contains("removed"))
-    }
-
-    @Test
-    fun `stale removal state cannot delete a newer membership`() {
-        val creatorKey = privateKey(0x76)
-        val localKey = privateKey(0x77)
-        val creatorStatic = ByteArray(32) { 0x78 }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "79".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val current = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        ).copy(epoch = 3)
-        assertTrue(context.groupStore.upsert(current, ByteArray(32) { 0x7a }))
-        context.selected = current.peerID
-
-        val staleRemoval = current.copy(
-            epoch = 2,
-            members = listOf(current.members.first())
-        )
-        val payload = signedState(staleRemoval, creatorKey, ByteArray(32))
-        GroupCoordinator(context).handleKeyUpdate("creator", creatorStatic, payload)
-
-        assertEquals(current, context.groupStore.group(current.groupID))
-        assertNotNull(context.groupStore.key(current.groupID))
-        assertEquals(current.peerID, context.selected)
-        assertTrue(context.removedConversations.isEmpty())
-        assertTrue(context.systemMessages.isEmpty())
-    }
-
-    @Test
-    fun `creator cannot leave while other members remain`() {
-        val localKey = privateKey(0x14)
-        val memberKey = privateKey(0x15)
-        val context = FakeGroupContext(localKey, "14".repeat(32))
-        val coordinator = GroupCoordinator(context)
-        assertTrue(coordinator.createGroup("trail crew").success)
-        val created = context.groupStore.groups.value.single()
-        val withMember = created.copy(
-            members = created.members + GroupMember(
-                "15".repeat(32),
-                memberKey.generatePublicKey().encoded,
-                "alice"
-            )
-        )
-        assertTrue(
-            context.groupStore.upsert(
-                withMember,
-                context.groupStore.key(created.groupID)!!
-            )
-        )
-
-        val result = coordinator.leaveGroup()
-
-        assertFalse(result.success)
-        assertTrue(result.message.contains("remove all other members"))
-        assertEquals(withMember, context.groupStore.group(created.groupID))
-        assertEquals(withMember.peerID, context.selected)
-        assertTrue(context.removedConversations.isEmpty())
-    }
-
-    @Test
-    fun `voluntary leave ignores key updates until a newer explicit invite`() {
-        val creatorKey = privateKey(0x18)
-        val localKey = privateKey(0x19)
-        val creatorStatic = ByteArray(32) { 0x1a }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "19".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val original = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        assertTrue(context.groupStore.upsert(original, ByteArray(32) { 0x1b }))
-        context.selected = original.peerID
-        val coordinator = GroupCoordinator(context)
-
-        assertTrue(coordinator.leaveGroup().success)
-        assertNull(context.groupStore.group(original.groupID))
-        assertEquals(original.epoch, context.groupStore.departureEpoch(original.groupID))
-
-        val nextState = original.copy(epoch = original.epoch + 1)
-        coordinator.handleKeyUpdate(
-            "creator",
-            creatorStatic,
-            signedState(nextState, creatorKey, ByteArray(32) { 0x1c })
-        )
-        assertNull(context.groupStore.group(original.groupID))
-
-        coordinator.handleInvite(
-            "creator",
-            creatorStatic,
-            signedState(original, creatorKey, ByteArray(32) { 0x1d })
-        )
-        assertNull(context.groupStore.group(original.groupID))
-
-        coordinator.handleInvite(
-            "creator",
-            creatorStatic,
-            signedState(nextState, creatorKey, ByteArray(32) { 0x1e })
-        )
-        assertEquals(nextState, context.groupStore.group(original.groupID))
-        assertNull(context.groupStore.departureEpoch(original.groupID))
-    }
-
-    @Test
-    fun `packets wait for asynchronous group store initialization`() {
-        val creatorKey = privateKey(0x1f)
-        val localKey = privateKey(0x20)
-        val creatorStatic = ByteArray(32) { 0x21 }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "20".repeat(32)
-        val store = GroupStore(
-            TestGroupKeys(),
-            testOnly = true,
-            autoInitialize = false
-        )
-        val context = FakeGroupContext(localKey, localFingerprint, store)
-        val group = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        val coordinator = GroupCoordinator(context)
-
-        val command = coordinator.createGroup("too early")
-        assertFalse(command.success)
-        assertTrue(command.message.contains("still loading"))
-        coordinator.handleInvite(
-            "creator",
-            creatorStatic,
-            signedState(group, creatorKey, ByteArray(32) { 0x22 })
-        )
-        assertTrue(store.groups.value.isEmpty())
-
-        assertTrue(store.initialize())
-        coordinator.onStoreReady()
-
-        assertEquals(group, store.group(group.groupID))
-    }
-
-    @Test
-    fun `panic discards packets queued during store initialization`() {
-        val creatorKey = privateKey(0x26)
-        val localKey = privateKey(0x27)
-        val creatorStatic = ByteArray(32) { 0x28 }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "27".repeat(32)
-        val store = GroupStore(
-            TestGroupKeys(),
-            testOnly = true,
-            autoInitialize = false
-        )
-        val context = FakeGroupContext(localKey, localFingerprint, store)
-        val group = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        val coordinator = GroupCoordinator(context)
-        coordinator.handleInvite(
-            "creator",
-            creatorStatic,
-            signedState(group, creatorKey, ByteArray(32) { 0x29 })
-        )
-
-        coordinator.suspendForPanic()
-        assertTrue(store.initialize())
-        assertTrue(store.wipe())
-        coordinator.onStoreReady()
-        coordinator.resumeAfterPanic()
-        coordinator.onStoreReady()
-
-        assertTrue(store.groups.value.isEmpty())
-        assertNull(store.key(group.groupID))
-        assertTrue(context.notifications.isEmpty())
-    }
-
-    @Test
-    fun `group message requires a roster sender and deduplicates`() {
-        val creatorKey = privateKey(0x21)
-        val localKey = privateKey(0x22)
-        val creatorFingerprint = "81".repeat(32)
-        val localFingerprint = "82".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val group = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        val key = ByteArray(32) { 0x33 }
-        assertTrue(context.groupStore.upsert(group, key))
-        val coordinator = GroupCoordinator(context)
-        val payload = sealedMessage(group, key, creatorKey, MESSAGE_ID_1, "hello")
-
-        coordinator.handleMessage(payload, System.currentTimeMillis())
-        coordinator.handleMessage(payload, System.currentTimeMillis())
-
-        val messages = context.messages[group.peerID].orEmpty()
-        assertEquals(1, messages.size)
-        assertEquals("hello", messages.single().content)
-        assertEquals("creator", messages.single().sender)
-        assertTrue(group.peerID in context.unread)
-        assertEquals(1, context.notifications.size)
-
-        context.blocked += creatorFingerprint
-        coordinator.handleMessage(
-            sealedMessage(group, key, creatorKey, MESSAGE_ID_2, "blocked"),
-            System.currentTimeMillis()
-        )
-        assertEquals(1, context.messages[group.peerID].orEmpty().size)
-    }
-
-    @Test
-    fun `future epoch message is retried after matching state arrives`() {
-        val creatorKey = privateKey(0x2a)
-        val localKey = privateKey(0x2b)
-        val creatorStatic = ByteArray(32) { 0x2c }
-        val creatorFingerprint = fingerprint(creatorStatic)
-        val localFingerprint = "2b".repeat(32)
-        val context = FakeGroupContext(localKey, localFingerprint)
-        val current = incomingGroup(
-            creatorKey,
-            creatorFingerprint,
-            localKey,
-            localFingerprint
-        )
-        val currentKey = ByteArray(32) { 0x2d }
-        val nextKey = ByteArray(32) { 0x2e }
-        val next = current.copy(epoch = current.epoch + 1)
-        assertTrue(context.groupStore.upsert(current, currentKey))
-        val coordinator = GroupCoordinator(context)
-        val futureMessage = sealedMessage(
-            next,
-            nextKey,
-            creatorKey,
-            MESSAGE_ID_3,
-            "after rotation"
-        )
-
-        coordinator.handleMessage(futureMessage, System.currentTimeMillis())
-        assertTrue(context.messages[current.peerID].orEmpty().isEmpty())
-
-        coordinator.handleKeyUpdate(
-            "creator",
-            creatorStatic,
-            signedState(next, creatorKey, nextKey)
-        )
-
-        val delivered = context.messages[current.peerID].orEmpty().single()
-        assertEquals(MESSAGE_ID_3, delivered.id)
-        assertEquals("after rotation", delivered.content)
-    }
-
-    private fun incomingGroup(
-        creatorKey: Ed25519PrivateKeyParameters,
-        creatorFingerprint: String,
-        localKey: Ed25519PrivateKeyParameters,
-        localFingerprint: String
-    ) = BitchatGroup(
-        groupID = ByteArray(16) { it.toByte() },
-        name = "ops",
-        epoch = 1,
-        members = listOf(
-            GroupMember(
-                creatorFingerprint,
-                creatorKey.generatePublicKey().encoded,
-                "creator"
+        assertRejected(carol, usurped, signer = bob)
+        assertRejected(carol, usurped.copy(members = listOf(bob.person.member())), signer = bob)
+        // The founder's entry with someone else's signing key.
+        assertRejected(
+            carol,
+            before.copy(
+                epoch = before.epoch + 1,
+                members = before.members.map {
+                    if (it.fingerprint != alice.fingerprint) it
+                    else it.copy(signingKey = bob.person.signingKey)
+                }
             ),
-            GroupMember(
-                localFingerprint,
-                localKey.generatePublicKey().encoded,
-                "local"
-            )
-        ),
-        creatorFingerprint = creatorFingerprint
+            signer = bob
+        )
+        assertEquals(before, carol.group)
+    }
+
+    @Test
+    fun `an outsider who knows the group ID cannot replace or delete it`() {
+        val group = trip(bob)
+        val before = bob.group
+        val hijacked = BitchatGroup(
+            before.groupID,
+            "Trip",
+            before.epoch + 1,
+            listOf(dave.person.member(), bob.person.member()),
+            dave.fingerprint
+        )
+        assertRejected(bob, hijacked, signer = dave)
+        assertRejected(bob, hijacked.copy(members = listOf(dave.person.member())), signer = dave)
+        assertNotNull(bob.store.group(group))
+    }
+
+    @Test
+    fun `an ordinary member's state is rejected`() {
+        trip(bob, carol)
+        val before = carol.group
+        assertRejected(
+            carol,
+            before.copy(
+                epoch = before.epoch + 1,
+                adminFingerprints = listOf(alice.fingerprint, bob.fingerprint)
+            ),
+            signer = bob
+        )
+    }
+
+    @Test
+    fun `a state counts only when its signer delivers it`() {
+        trip(bob)
+        val next = bob.group.copy(epoch = 3, name = "Renamed")
+        val payload = signed(next, alice)
+        fun deliver(sender: GroupStateSender) {
+            bob.coordinator.onState(sender, PendingState.KEY_UPDATE, payload)
+            network.run()
+        }
+        deliver(GroupStateSender(dave.fingerprint))
+        deliver(GroupStateSender(null, "ab".repeat(32)))
+        deliver(GroupStateSender(null, null))
+        assertEquals("Trip", bob.group.name)
+        deliver(GroupStateSender(alice.fingerprint))
+        assertEquals("Renamed", bob.group.name)
+    }
+
+    @Test
+    fun `old states and huge epoch jumps are ignored`() {
+        trip(bob)
+        val current = bob.group
+        assertRejected(bob, current.copy(epoch = 1, name = "Old"), signer = alice)
+        assertRejected(bob, current.copy(epoch = 1, members = listOf(alice.person.member())), alice)
+        assertRejected(bob, current.copy(epoch = 2 + 1_025, name = "Far"), signer = alice)
+        receive(bob, current.copy(epoch = 2 + 1_024, name = "Near"), signer = alice)
+        assertEquals("Near", bob.group.name)
+    }
+
+    @Test
+    fun `admins who change the group at once end up with the same key`() {
+        // The keys are random, so repeat this until each of the two admins has won.
+        val winners = mutableSetOf<String>()
+        while (winners.size < 2) winners += GroupCoordinatorTest().winnerOfConcurrentChange()
+    }
+
+    private fun winnerOfConcurrentChange(): String {
+        val group = trip(bob, carol)
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        network.unlink(alice, bob)
+        network.unlink(alice, carol)
+        alice.coordinator.setAdmin(group, carol.fingerprint, true)
+        bob.coordinator.remove(group, carol.fingerprint)
+        assertEquals(alice.group.epoch, bob.group.epoch)
+        assertNotEquals(alice.record.key, bob.record.key)
+        val winner = if (alice.record.key < bob.record.key) alice else bob
+        val winningGroup = winner.group
+        val winningKey = winner.record.key
+
+        network.link(alice, bob)
+        assertSameGroup(alice, bob)
+        assertEquals(winningKey, alice.record.key)
+        assertEquals(winningGroup.members.size, alice.group.members.size)
+        assertEquals(winningGroup.adminFingerprints, bob.group.adminFingerprints)
+        return winner.fingerprint
+    }
+
+    @Test
+    fun `strangers can add us to a few groups only`() {
+        fun inviteFrom(phone: TestPhone, id: Int) = receive(
+            alice,
+            BitchatGroup(
+                ByteArray(16) { id.toByte() },
+                "Group $id",
+                1,
+                listOf(phone.person.member(), alice.person.member()),
+                phone.fingerprint
+            ),
+            phone,
+            PendingState.INVITE
+        )
+        repeat(3) { inviteFrom(bob, it) }
+        assertEquals(2, alice.store.groups.value.size)
+        (10 until 20).forEach { inviteFrom(TestPhone(network, TestPerson(it)), it) }
+        assertEquals(8, alice.store.groups.value.size)
+
+        // Writing to a group means we want it, which makes room for another.
+        assertTrue(alice.coordinator.send("hi", alice.store.groups.value.first().peerID))
+        inviteFrom(bob, 3)
+        assertEquals(9, alice.store.groups.value.size)
+    }
+
+    @Test
+    fun `blocked people cannot add us or write to us`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        carol.environment.blocked += bob.fingerprint
+        send(bob, "ignored")
+        assertTrue(carol.texts(group).isEmpty())
+
+        val invite = BitchatGroup(
+            ByteArray(16), "Spam", 1, listOf(bob.person.member(), carol.person.member()),
+            bob.fingerprint
+        )
+        receive(carol, invite, bob, PendingState.INVITE)
+        assertEquals(1, carol.store.groups.value.size)
+    }
+
+    // Delivery of states
+
+    @Test
+    fun `a member out of range gets the state on return, even after a restart`() {
+        val group = trip(bob, carol)
+        network.unlink(alice, carol)
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        assertEquals(2, carol.group.epoch)
+        assertEquals(setOf(carol.fingerprint), alice.record.pending.keys)
+
+        alice.restart()
+        network.link(alice, carol)
+        assertSameGroup(alice, carol)
+        assertTrue(alice.record.pending.isEmpty())
+    }
+
+    @Test
+    fun `an invite that never arrived is still sent as an invite`() {
+        val group = created()
+        listOf(bob, carol).forEach { alice.environment.favorites += it.fingerprint }
+        alice.coordinator.invite(group, listOf(bob.fingerprint))
+        alice.coordinator.invite(group, listOf(carol.fingerprint))
+        network.link(alice, bob)
+        assertEquals(PendingState.INVITE, alice.environment.sentStates.last().kind)
+        assertSameGroup(alice, bob)
+    }
+
+    @Test
+    fun `relay refusals back off and stop after eight attempts`() {
+        val group = created()
+        alice.environment.favorites += bob.fingerprint
+        network.connectRelays(alice)
+        network.relaysAccept = false
+        alice.coordinator.invite(group, listOf(bob.fingerprint))
+        network.run()
+        assertEquals(1, alice.environment.sentStates.size)
+        alice.coordinator.flush()
+        network.run()
+        assertEquals(1, alice.environment.sentStates.size)
+        network.advance(15_000)
+        assertEquals(2, alice.environment.sentStates.size)
+        network.advance(29_000)
+        assertEquals(2, alice.environment.sentStates.size)
+        network.advance(60 * 60 * 1000)
+        assertEquals(8, alice.environment.sentStates.size)
+        assertEquals(setOf(bob.fingerprint), alice.record.pending.keys)
+
+        // A new connection starts over.
+        network.relaysAccept = true
+        network.disconnectRelays(alice)
+        network.connectRelays(alice)
+        assertEquals(9, alice.environment.sentStates.size)
+        assertTrue(alice.record.pending.isEmpty())
+    }
+
+    // Nostr
+
+    @Test
+    fun `a group works over Nostr alone`() {
+        listOf(alice, bob).forEach(network::connectRelays)
+        alice.environment.favorites += bob.fingerprint
+        bob.environment.favorites += alice.fingerprint
+        val group = created()
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint)).success)
+        network.run()
+        assertSameGroup(alice, bob)
+        assertTrue(alice.record.pending.isEmpty())
+
+        send(alice, "hello")
+        send(bob, "hi")
+        assertEquals(listOf("hello", "hi"), alice.texts(group))
+        assertEquals(listOf("hello", "hi"), bob.texts(group))
+        assertEquals(DeliveryStatus.Sent, alice.status("hello"))
+
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        assertTrue(bob.store.groups.value.isEmpty())
+    }
+
+    @Test
+    fun `members who are not favorites reach each other through the roster`() {
+        val group = trip(bob, carol)
+        // Each learned the others' routes from the state or from a signed message.
+        send(bob, "learn my key")
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        listOf(alice, bob, carol).forEach {
+            network.unlink(alice, it)
+            network.connectRelays(it)
+        }
+        assertEquals(bob.person.nostr.publicKeyHex, carol.group.member(bob.fingerprint)!!.nostrPubkeyHex)
+
+        send(bob, "over the internet")
+        assertTrue("over the internet" in alice.texts(group))
+        send(carol, "me too")
+        assertTrue("me too" in bob.texts(group))
+        // A co-admin's change arrives although nobody is anybody's favorite.
+        bob.coordinator.setAdmin(group, carol.fingerprint, true)
+        network.run()
+        assertTrue(alice.group.isAdmin(carol.fingerprint))
+    }
+
+    @Test
+    fun `nobody can claim another member's Nostr key`() {
+        val group = trip(bob, carol)
+        val bobKey = bob.person.nostr.publicKeyHex
+        val bobMember = alice.group.member(bob.fingerprint)!!
+        assertTrue(alice.store.recordVerifiedRoute(group, bobMember, bobKey))
+        val carolMember = alice.group.member(carol.fingerprint)!!
+        assertFalse(alice.store.recordVerifiedRoute(group, carolMember, bobKey))
+        assertEquals(bobKey, alice.group.member(bob.fingerprint)!!.nostrPubkeyHex)
+    }
+
+    @Test
+    fun `a message heard over both transports appears once`() {
+        val group = trip(bob)
+        listOf(alice, bob).forEach(network::connectRelays)
+        alice.environment.favorites += bob.fingerprint
+        send(alice, "once")
+        assertEquals(1, alice.environment.nostrMessages.size)
+        assertEquals(listOf("once"), bob.texts(group))
+    }
+
+    // Messages
+
+    @Test
+    fun `an undelivered message waits and survives a restart`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        send(alice, "later")
+        assertEquals(DeliveryStatus.Sending, alice.status("later"))
+
+        alice.restart()
+        network.link(alice, bob)
+        assertEquals(listOf("later"), bob.texts(group))
+        assertEquals(DeliveryStatus.Sent, alice.status("later"))
+    }
+
+    @Test
+    fun `a message nobody got is marked as not delivered after a day`() {
+        trip(bob)
+        network.unlink(alice, bob)
+        send(alice, "lost")
+        network.advance(24 * 60 * 60 * 1000L + 1)
+        alice.coordinator.flush()
+        assertTrue(alice.status("lost") is DeliveryStatus.Failed)
+        assertTrue(alice.outbox.messages.isEmpty())
+    }
+
+    @Test
+    fun `losing the connection does not use up attempts`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        alice.environment.favorites += bob.fingerprint
+        network.connectRelays(alice)
+        repeat(20) {
+            network.relaysAccept = false
+            alice.coordinator.flush()
+            network.disconnectRelays(alice)
+            network.relaysAccept = true
+            alice.isOnNostr = true
+        }
+        send(alice, "patience")
+        network.connectRelays(bob)
+        assertEquals(listOf("patience"), bob.texts(group))
+    }
+
+    @Test
+    fun `a message that relays keep refusing fails`() {
+        trip(bob)
+        network.unlink(alice, bob)
+        alice.environment.favorites += bob.fingerprint
+        network.connectRelays(alice)
+        network.relaysAccept = false
+        send(alice, "refused")
+        network.advance(10 * 60 * 1000)
+        assertTrue(alice.status("refused") is DeliveryStatus.Failed)
+        assertEquals(8, alice.environment.nostrMessages.size)
+    }
+
+    @Test
+    fun `a message for a key we lack waits for it and asks an admin`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        network.unlink(alice, carol)
+        // Carol misses this change but hears Bob, who has the new key.
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        network.run()
+        send(bob, "new epoch")
+        assertEquals(2, carol.group.epoch)
+        assertTrue(carol.texts(group).isEmpty())
+
+        network.link(alice, carol)
+        assertEquals(3, carol.group.epoch)
+        assertEquals(listOf("new epoch"), carol.texts(group))
+    }
+
+    @Test
+    fun `an admin answers a key request from a member whose state got lost`() {
+        val group = trip(bob, carol)
+        alice.coordinator.setAdmin(group, carol.fingerprint, true)
+        network.run()
+        // Bob goes back to the state before, as if the update had been lost on the way.
+        val old = alice.environment.sentStates.first { it.to == bob.environment.myPeerID }
+        bob.store.wipe()
+        bob.coordinator.onState(GroupStateSender(alice.fingerprint), PendingState.INVITE, old.payload)
+        network.run()
+        assertEquals(2, bob.group.epoch)
+
+        send(alice, "can you read this?")
+        assertEquals(3, bob.group.epoch)
+        assertEquals(listOf("can you read this?"), bob.texts(group))
+    }
+
+    @Test
+    fun `key requests are refused to strangers and repeated at most every ten seconds`() {
+        val group = trip(bob)
+        val request = GroupKeySyncRequest.makeSigned(
+            alice.group.groupID, 1, 2, dave.fingerprint, network.nowMs, dave.person::sign
+        )!!.encode()
+        val sent = alice.environment.sentStates.size
+        listOf(dave.fingerprint, bob.fingerprint).forEach {
+            alice.coordinator.onState(GroupStateSender(it), PendingState.KEY_UPDATE, request)
+        }
+        assertEquals(sent, alice.environment.sentStates.size)
+
+        val ahead = message(alice.group.copy(epoch = 9), alice.record.key, alice.person, "x")
+        val before = bob.environment.sentStates.size
+        repeat(5) { bob.coordinator.onMessage(ahead, viaNostr = false) }
+        assertEquals(before + 1, bob.environment.sentStates.size)
+        network.nowMs += 10_000
+        bob.coordinator.onMessage(ahead, viaNostr = false)
+        assertEquals(before + 2, bob.environment.sentStates.size)
+        assertNotNull(bob.store.group(group))
+    }
+
+    @Test
+    fun `messages that overtake their invite on Nostr are shown after joining`() {
+        val invited = BitchatGroup(
+            ByteArray(16), "Trip", 1, listOf(alice.person.member(), bob.person.member()),
+            alice.fingerprint
+        )
+        val key = GroupKey(ByteArray(32) { 5 })
+        bob.coordinator.onMessage(message(invited, key, alice.person, "early"), viaNostr = true)
+        bob.coordinator.onMessage(message(invited, key, alice.person, "relayed"), viaNostr = false)
+        receive(bob, invited, alice, PendingState.INVITE, key)
+        assertEquals(listOf("early"), bob.texts(invited.peerID))
+    }
+
+    @Test
+    fun `only members can write, under their own name`() {
+        val group = trip(bob, carol)
+        val key = bob.record.key
+        val stranger = message(bob.group, key, dave.person, "I hold the key")
+        bob.coordinator.onMessage(stranger, viaNostr = false)
+        val echo = message(bob.group, key, bob.person, "not from me")
+        bob.coordinator.onMessage(echo, viaNostr = false)
+        assertTrue(bob.texts(group).isEmpty())
+
+        val renamed = message(bob.group, key, carol.person, "hello", nickname = "alice")
+        bob.coordinator.onMessage(renamed, viaNostr = false)
+        assertEquals(carol.person.nickname, bob.environment.messages[group]!!.last().sender)
+    }
+
+    @Test
+    fun `messages from the future and messages without text are not shown`() {
+        val group = trip(bob)
+        fun receive(content: String, offsetMs: Long) = bob.coordinator.onMessage(
+            message(bob.group, bob.record.key, alice.person, content, network.nowMs + offsetMs),
+            viaNostr = false
+        )
+        receive("too far ahead", 120_001)
+        receive("", 0)
+        assertTrue(bob.texts(group).isEmpty())
+        receive("slightly fast clock", 60_000)
+        val shown = bob.environment.messages[group]!!.last()
+        assertEquals("slightly fast clock", shown.content)
+        assertEquals(network.nowMs, shown.timestamp.time)
+    }
+
+    @Test
+    fun `an open chat does not notify`() {
+        val group = trip(bob)
+        val before = bob.environment.notifications.size
+        bob.environment.openConversation = group
+        send(alice, "quiet")
+        bob.environment.openConversation = null
+        send(alice, "loud")
+        assertEquals(listOf("loud"), bob.environment.notifications.drop(before))
+    }
+
+    @Test
+    fun `a new group is marked until it is opened`() {
+        val group = trip(bob)
+        assertEquals(setOf(group), bob.store.unseenGroupIDs.value)
+        assertTrue(alice.store.unseenGroupIDs.value.isEmpty())
+        bob.restart()
+        bob.coordinator.markSeen(group)
+        assertTrue(bob.store.unseenGroupIDs.value.isEmpty())
+    }
+
+    @Test
+    fun `refused drafts are reported`() {
+        val group = trip(bob)
+        assertFalse(alice.coordinator.send("  ", group))
+        assertFalse(alice.coordinator.send("x".repeat(60_001), group))
+        assertFalse(alice.coordinator.send("hi", GroupIds.peerID(ByteArray(16))))
+        alice.environment.signingWorks = false
+        assertFalse(alice.coordinator.send("hi", group))
+        assertTrue(alice.texts(group).isEmpty())
+    }
+
+    // Storage
+
+    @Test
+    fun `events wait while the key store is unavailable`() {
+        val group = trip(bob)
+        bob.groupVault.isAvailable = false
+        bob.restart()
+        send(alice, "while locked")
+        assertFalse(bob.coordinator.send("hi", group))
+        assertEquals(text(R.string.group_still_loading), bob.coordinator.list().message)
+        assertTrue(bob.texts(group).isEmpty())
+
+        bob.groupVault.isAvailable = true
+        assertTrue(bob.coordinator.load())
+        network.run()
+        assertEquals(listOf("while locked"), bob.texts(group))
+    }
+
+    @Test
+    fun `a panic wipe leaves nothing, even if the store never opened`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        send(alice, "secret")
+        assertNotNull(alice.outboxVault.bytes)
+        alice.groupVault.isAvailable = false
+        alice.restart()
+        alice.coordinator.onMessage(byteArrayOf(1), viaNostr = false)
+
+        assertTrue(alice.coordinator.wipe())
+        assertNull(alice.groupVault.bytes)
+        assertNull(alice.outboxVault.bytes)
+        alice.groupVault.isAvailable = true
+        alice.restart()
+        assertNull(alice.store.group(group))
+        assertTrue(alice.outbox.messages.isEmpty())
+    }
+
+    @Test
+    fun `a failed write changes nothing`() {
+        val group = trip(bob)
+        val before = alice.record
+        alice.groupVault.failsWrites = true
+        assertFalse(alice.coordinator.remove(group, bob.fingerprint).success)
+        assertFalse(alice.coordinator.leave(group).success)
+        assertFalse(alice.coordinator.createGroup("Other").success)
+        assertEquals(before, alice.record)
+    }
+
+    // Helpers
+
+    private val TestPhone.fingerprint get() = person.fingerprint
+
+    private fun created(): String =
+        requireNotNull(alice.coordinator.createGroup("Trip").conversationID)
+
+    /** A group founded by Alice with everyone in range of her. */
+    private fun trip(vararg members: TestPhone): String {
+        members.forEach { network.link(alice, it) }
+        val group = alice.coordinator.createGroup("Trip", members.map { it.fingerprint })
+        network.run()
+        members.forEach { assertEquals(alice.group.peerID, it.group.peerID) }
+        return requireNotNull(group.conversationID)
+    }
+
+    /** Everyone adds their own Nostr route, so routes may differ until the next state. */
+    private fun assertSameGroup(a: TestPhone, b: TestPhone) {
+        fun BitchatGroup.withoutRoutes() =
+            copy(members = members.map { it.copy(nostrPubkeyHex = null) })
+        assertEquals(a.group.withoutRoutes(), b.group.withoutRoutes())
+        assertEquals(a.record.key, b.record.key)
+    }
+
+    private fun send(phone: TestPhone, content: String) {
+        network.nowMs += 1
+        assertTrue(phone.coordinator.send(content, phone.store.groups.value.single().peerID))
+        network.run()
+    }
+
+    private fun signed(
+        group: BitchatGroup,
+        signer: TestPhone,
+        key: GroupKey = GroupKey(ByteArray(32))
+    ) = GroupStatePayload.makeSigned(group, key.bytes, signer.fingerprint, signer.person::sign)!!
+        .encode()!!
+
+    private fun receive(
+        phone: TestPhone,
+        group: BitchatGroup,
+        signer: TestPhone,
+        kind: PendingState = PendingState.KEY_UPDATE,
+        key: GroupKey = GroupKey(ByteArray(32))
+    ) {
+        phone.coordinator.onState(
+            GroupStateSender(signer.fingerprint), kind, signed(group, signer, key)
+        )
+        network.run()
+    }
+
+    private fun assertRejected(phone: TestPhone, group: BitchatGroup, signer: TestPhone) {
+        val before = phone.record
+        PendingState.entries.forEach { receive(phone, group, signer, it) }
+        assertEquals(before, phone.record)
+    }
+
+    private fun message(
+        group: BitchatGroup,
+        key: GroupKey,
+        author: TestPerson,
+        content: String,
+        timestampMs: Long = network.nowMs,
+        nickname: String = author.nickname
+    ) = GroupCrypto.sealMessage(
+        content, "id-$content", nickname, author.signingKey, null, timestampMs,
+        group.groupID, group.epoch, key.bytes, sign = author::sign
     )
 
-    private fun signedState(
-        group: BitchatGroup,
-        creatorKey: Ed25519PrivateKeyParameters,
-        key: ByteArray
-    ): ByteArray =
-        GroupStatePayload.makeSigned(group, key) { sign(creatorKey, it) }
-            ?.encode()
-            ?: error("state should encode")
-
-    private fun sealedMessage(
-        group: BitchatGroup,
-        key: ByteArray,
-        senderKey: Ed25519PrivateKeyParameters,
-        messageID: String,
-        content: String
-    ): ByteArray = GroupCrypto.sealMessage(
-        content = content,
-        messageID = messageID,
-        senderNickname = "untrusted nickname",
-        senderSigningKey = senderKey.generatePublicKey().encoded,
-        timestampMs = System.currentTimeMillis(),
-        groupID = group.groupID,
-        epoch = group.epoch,
-        key = key
-    ) { sign(senderKey, it) }
-
-    private fun privateKey(seed: Int) =
-        Ed25519PrivateKeyParameters(ByteArray(32) { seed.toByte() }, 0)
-
-    private fun sign(
-        privateKey: Ed25519PrivateKeyParameters,
-        data: ByteArray
-    ): ByteArray {
-        val signer = Ed25519Signer()
-        signer.init(true, privateKey)
-        signer.update(data, 0, data.size)
-        return signer.generateSignature()
-    }
-
-    private fun fingerprint(noiseKey: ByteArray): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(noiseKey)
-            .joinToString("") { "%02x".format(it) }
-
-    companion object {
-        private const val MESSAGE_ID_1 = "123e4567-e89b-12d3-a456-426614174010"
-        private const val MESSAGE_ID_2 = "123e4567-e89b-12d3-a456-426614174011"
-        private const val MESSAGE_ID_3 = "123e4567-e89b-12d3-a456-426614174012"
-    }
-}
-
-private class FakeGroupContext(
-    private val localKey: Ed25519PrivateKeyParameters,
-    private val localFingerprint: String,
-    override val groupStore: GroupStore = GroupStore(TestGroupKeys(), testOnly = true)
-) : GroupCoordinatorContext {
-    override val nickname = "local"
-    override val myPeerID = localFingerprint.take(16)
-    override val selectedConversationID: String?
-        get() = selected
-
-    var selected: String? = null
-    val peerIDs = mutableMapOf<String, String>()
-    val additionalPeerIDs = mutableMapOf<String, MutableList<String>>()
-    val connected = mutableSetOf<String>()
-    val groupCapabilities = mutableMapOf<String, PeerGroupCapability>()
-    val peerNames = mutableMapOf<String, String>()
-    val identities = mutableMapOf<String, GroupPeerIdentity>()
-    val connectedFingerprints = mutableMapOf<String, String>()
-    val blocked = mutableSetOf<String>()
-    val invites = mutableListOf<Pair<String, ByteArray>>()
-    val updates = mutableListOf<Pair<String, ByteArray>>()
-    val broadcasts = mutableListOf<ByteArray>()
-    val messages = mutableMapOf<String, MutableList<BitchatMessage>>()
-    val unread = mutableSetOf<String>()
-    val removedConversations = mutableSetOf<String>()
-    val systemMessages = mutableListOf<String>()
-    val notifications = mutableListOf<Triple<String, String, String>>()
-
-    override fun myNoiseFingerprint() = localFingerprint
-    override fun mySigningPublicKey(): ByteArray = localKey.generatePublicKey().encoded
-    override fun sign(data: ByteArray): ByteArray {
-        val signer = Ed25519Signer()
-        signer.init(true, localKey)
-        signer.update(data, 0, data.size)
-        return signer.generateSignature()
-    }
-
-    override fun peerIDsForNickname(nickname: String): List<String> =
-        listOfNotNull(peerIDs[nickname]) + additionalPeerIDs[nickname].orEmpty()
-    override fun isPeerConnected(peerID: String) = peerID in connected
-    override fun peerGroupCapability(peerID: String) =
-        groupCapabilities[peerID] ?: PeerGroupCapability.SUPPORTED
-    override fun peerNickname(peerID: String) = peerNames[peerID]
-    override fun peerIdentity(peerID: String) = identities[peerID]
-    override fun connectedPeerID(fingerprint: String) = connectedFingerprints[fingerprint]
-    override fun isFingerprintBlocked(fingerprint: String) = fingerprint in blocked
-
-    override fun sendGroupInvite(payload: ByteArray, peerID: String) {
-        invites += peerID to payload
-    }
-
-    override fun sendGroupKeyUpdate(payload: ByteArray, peerID: String) {
-        updates += peerID to payload
-    }
-
-    override fun broadcastGroupMessage(payload: ByteArray) {
-        broadcasts += payload
-    }
-
-    override fun appendGroupMessage(
-        groupPeerID: String,
-        message: BitchatMessage
-    ): Boolean {
-        val conversation = messages.getOrPut(groupPeerID) { mutableListOf() }
-        if (conversation.any { it.id == message.id }) return false
-        conversation += message
-        return true
-    }
-
-    override fun markGroupUnread(groupPeerID: String) {
-        unread += groupPeerID
-    }
-
-    override fun removeGroupConversation(groupPeerID: String) {
-        removedConversations += groupPeerID
-        messages.remove(groupPeerID)
-        unread.remove(groupPeerID)
-    }
-
-    override fun openGroupConversation(groupPeerID: String) {
-        selected = groupPeerID
-    }
-
-    override fun closeGroupConversation() {
-        selected = null
-    }
-
-    override fun addSystemMessage(message: String) {
-        systemMessages += message
-    }
-
-    override fun addGroupSystemMessage(groupPeerID: String, message: String) {
-        appendGroupMessage(
-            groupPeerID,
-            BitchatMessage(
-                sender = "system",
-                content = message,
-                timestamp = Date(),
-                isPrivate = true
-            )
-        )
-    }
-
-    override fun notifyGroupMessage(
-        groupPeerID: String,
-        sender: String,
-        message: String
-    ) {
-        notifications += Triple(groupPeerID, sender, message)
-    }
-}
-
-private class TestGroupKeys : GroupKeyStorage {
-    private val values = mutableMapOf<String, ByteArray>()
-
-    override fun get(key: String): ByteArray? = values[key]?.copyOf()
-
-    override fun put(key: String, value: ByteArray): Boolean {
-        values[key] = value.copyOf()
-        return true
-    }
-
-    override fun remove(key: String): Boolean = values.remove(key) != null
-
-    override fun clear(): Boolean {
-        values.clear()
-        return true
-    }
+    private fun text(id: Int, vararg arguments: Any) = alice.environment.text(id, *arguments)
 }

@@ -58,6 +58,7 @@ class NostrRelayManager internal constructor(
         // throttle persistently failing relays so dead endpoints stop waking Tor/TLS every 5m.
         private const val BACKGROUND_DEAD_RELAY_BACKOFF_MS = 15 * 60_000L
         private const val BACKGROUND_DEAD_RELAY_MIN_ATTEMPTS = 4
+        private const val PUBLISH_CONFIRMATION_TIMEOUT_MS = 10_000L
         const val OWNER_LEGACY = "legacy"
         const val OWNER_BACKGROUND = "background"
         
@@ -152,6 +153,7 @@ class NostrRelayManager internal constructor(
     
     // Bounded per-relay delivery queue for reconnect reliability.
     private val messageQueue = NostrPendingEventQueue(MAX_QUEUED_EVENTS)
+    private val publishConfirmations = NostrPublishConfirmations()
     
     // Subscription validation timer
     private var subscriptionValidationJob: Job? = null
@@ -648,6 +650,7 @@ class NostrRelayManager internal constructor(
         sockets.forEach { webSocket ->
             webSocket.close(1000, "Manual disconnect")
         }
+        publishConfirmations.failAll()
 
         // Preserve logical subscriptions for controlled resets, but forget per-socket state.
         subscriptions.clear()
@@ -695,6 +698,34 @@ class NostrRelayManager internal constructor(
         if (!queued) return
     }
     
+    /** Whether a relay that carries direct messages is connected. */
+    val isDirectMessageRelayConnected: Boolean
+        get() = isDirectMessageRelayConnected(relays.value)
+
+    fun isDirectMessageRelayConnected(relays: List<Relay>): Boolean =
+        relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
+
+    /**
+     * Publishes [event] to the connected default relays and reports whether one accepted it.
+     * Unlike [sendEvent], nothing is queued for later. The caller keeps the message and retries.
+     */
+    fun sendEventConfirmed(event: NostrEvent, onResult: (Boolean) -> Unit) {
+        val sockets = relays.value
+            .filter { it.isConnected && it.url in DEFAULT_RELAYS }
+            .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
+        if (sockets.isEmpty()) return onResult(false)
+        publishConfirmations.expect(event.id, sockets.mapTo(HashSet()) { it.first }, onResult)
+        scope.launch {
+            sockets.forEach { (relayUrl, webSocket) ->
+                if (!sendToRelay(event, webSocket, relayUrl)) {
+                    publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
+                }
+            }
+            delay(PUBLISH_CONFIRMATION_TIMEOUT_MS)
+            publishConfirmations.onTimeout(event.id)
+        }
+    }
+
     /**
      * Subscribe to events matching a filter
      * The subscription will be automatically re-established on reconnection
@@ -1240,6 +1271,7 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.Ok -> {
+                    publishConfirmations.onAnswer(response.eventId, relayUrl, response.accepted)
                     val wasGiftWrap = pendingGiftWrapIDs.remove(response.eventId)
                     if (!response.accepted) {
                         val level = if (wasGiftWrap) Log.WARN else Log.ERROR
@@ -1269,6 +1301,7 @@ class NostrRelayManager internal constructor(
         // Ignore callbacks from intentionally closed or replaced sockets. They must not remove a
         // newer socket or schedule a reconnect after a controlled disconnect/privacy revocation.
         if (!connections.remove(relayUrl, webSocket)) return
+        publishConfirmations.onRelayGone(relayUrl)
         subscriptions.remove(relayUrl)
         handleCurrentDisconnection(relayUrl, error, liveLocationToken)
     }

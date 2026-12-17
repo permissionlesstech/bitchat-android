@@ -1,7 +1,9 @@
 package com.bitchat.android.groups
 
-import com.google.gson.JsonParser
+import com.bitchat.android.services.ConversationStorageCipher
 import java.io.File
+import java.security.KeyStoreException
+import javax.crypto.AEADBadTagException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,232 +17,187 @@ import org.junit.rules.TemporaryFolder
 
 class GroupStoreTest {
     @get:Rule
-    val temporaryFolder = TemporaryFolder()
+    val folder = TemporaryFolder()
+
+    private val vault = MemoryVault()
+    private val founder = TestPerson(1)
+    private val member = TestPerson(2)
 
     @Test
-    fun `create read rotate and remove`() {
-        val keys = MemoryGroupKeys()
-        val store = GroupStore(keys, testOnly = true)
-        val group = store.createGroup("hike", creator())!!
-        val originalKey = store.key(group.groupID)!!
+    fun `everything about a group survives a reload`() {
+        val store = open()
+        val created = store.create(" Trip ", founder.member(withRoute = true))!!
+        val id = created.group.peerID
+        assertEquals("Trip", created.group.name)
+        store.rotate(
+            id,
+            listOf(founder.member(withRoute = true), member.member()),
+            listOf(founder.fingerprint, member.fingerprint),
+            founder.fingerprint,
+            invited = setOf(member.fingerprint)
+        )
+        store.recordVerifiedRoute(id, member.member(), member.nostr.publicKeyHex)
+        store.update(id) { it.copy(isUnseen = true, isUnsolicited = true) }
+        store.remove(GroupIds.peerID(ByteArray(16)), 5)
 
-        assertEquals(1, group.epoch)
-        assertEquals(group, store.group(group.groupID))
-        assertArrayEquals(originalKey, store.key(group.groupID))
-
-        val newMember = GroupMember("22".repeat(32), ByteArray(32) { 0x33 }, "alice")
-        val (rotated, newKey) = store.rotateKey(group.groupID, listOf(creator(), newMember))!!
-
-        assertEquals(2, rotated.epoch)
-        assertEquals(2, rotated.members.size)
-        assertFalse(originalKey.contentEquals(newKey))
-        assertArrayEquals(newKey, store.key(group.groupID))
-
-        store.removeGroup(group.groupID)
-        assertNull(store.group(group.groupID))
-        assertNull(store.key(group.groupID))
+        val reloaded = open()
+        assertEquals(store.record(id), reloaded.record(id))
+        assertEquals(PendingState.INVITE, reloaded.record(id)!!.pending[member.fingerprint])
+        assertEquals(5L, reloaded.departedEpoch(GroupIds.peerID(ByteArray(16))))
+        assertEquals(setOf(id), reloaded.unseenGroupIDs.value)
+        assertEquals(store.groups.value, reloaded.groups.value)
     }
 
     @Test
-    fun `persistence reloads metadata only when key survives`() {
-        val keys = MemoryGroupKeys()
-        val file = File(temporaryFolder.root, "groups.json")
-        val first = GroupStore(keys, file, testOnly = true)
-        val group = first.createGroup("ops", creator())!!
-
-        val reloaded = GroupStore(keys, file, testOnly = true)
-        assertEquals(listOf(group), reloaded.groups.value)
-
-        val legacyGroups = JsonParser.parseString(file.readText())
-            .asJsonObject
-            .getAsJsonArray("groups")
-        file.writeText(legacyGroups.toString())
-        val reloadedFromLegacyMetadata = GroupStore(keys, file, testOnly = true)
-        assertEquals(listOf(group), reloadedFromLegacyMetadata.groups.value)
-
-        keys.remove("groupKey-${group.groupID.joinToString("") { "%02x".format(it) }}")
-        val withoutKey = GroupStore(keys, file, testOnly = true)
-        assertTrue(withoutKey.groups.value.isEmpty())
+    fun `rotation changes the key and drops what belonged to removed members`() {
+        val store = open()
+        val id = store.create("Trip", founder.member())!!.group.peerID
+        val both = listOf(founder.member(), member.member())
+        val joined = store.rotate(
+            id, both, listOf(founder.fingerprint, member.fingerprint), founder.fingerprint
+        )!!
+        store.recordVerifiedRoute(id, member.member(), member.nostr.publicKeyHex)
+        val alone = store.rotate(
+            id, listOf(founder.member()), joined.group.adminFingerprints, founder.fingerprint
+        )!!
+        assertNotEquals(joined.key, alone.key)
+        assertEquals(3L, alone.group.epoch)
+        assertEquals(listOf(founder.fingerprint), alone.group.adminFingerprints)
+        assertTrue(alone.pending.isEmpty())
+        assertTrue(alone.verifiedRoutes.isEmpty())
     }
 
     @Test
-    fun `metadata failure rolls back epoch key and in-memory state`() {
-        val keys = MemoryGroupKeys()
-        val metadata = MemoryGroupMetadata()
-        val store = GroupStore(keys, metadata, testOnly = true)
-        val group = store.createGroup("ops", creator())!!
-        val originalKey = store.key(group.groupID)!!
-        val originalMetadata = metadata.contents
-        val newMember = GroupMember("22".repeat(32), ByteArray(32) { 0x33 }, "alice")
-
-        metadata.failWrites = true
-        val rotation = store.rotateKey(group.groupID, group.members + newMember)
-
-        assertNull(rotation)
-        assertEquals(group, store.group(group.groupID))
-        assertArrayEquals(originalKey, store.key(group.groupID))
-        assertEquals(originalMetadata, metadata.contents)
-
-        metadata.failWrites = false
-        val reloaded = GroupStore(keys, metadata, testOnly = true)
-        assertEquals(group, reloaded.group(group.groupID))
-        assertArrayEquals(originalKey, reloaded.key(group.groupID))
+    fun `at most 64 groups`() {
+        val store = open()
+        repeat(64) { assertNotNull(store.create("Group $it", founder.member())) }
+        assertNull(store.create("One more", founder.member()))
     }
 
     @Test
-    fun `stale state cannot overwrite or remove a newer epoch`() {
-        val store = GroupStore(MemoryGroupKeys(), testOnly = true)
-        val original = store.createGroup("ops", creator())!!
-        val newest = original.copy(epoch = 3)
-        val newestKey = ByteArray(32) { 0x61 }
-        assertTrue(store.upsert(newest, newestKey))
-
-        val stale = original.copy(epoch = 2)
-        assertFalse(store.upsert(stale, ByteArray(32) { 0x62 }))
-        assertNull(store.removeGroupForState(original.groupID, stateEpoch = 2))
-
-        assertEquals(newest, store.group(original.groupID))
-        assertArrayEquals(newestKey, store.key(original.groupID))
+    fun `damaged records are skipped without losing the others`() {
+        val store = open()
+        val first = store.create("First", founder.member())!!
+        store.create("Second", founder.member())
+        val damaged = String(vault.bytes!!).replace("\"Second\"", "\"\"")
+        assertEquals(
+            setOf(first.group.peerID),
+            GroupStorageCoding.decodeGroups(damaged.toByteArray()).records.keys
+        )
+        listOf("", "[]", "{", "{\"groups\":[1]}").forEach {
+            assertTrue(GroupStorageCoding.decodeGroups(it.toByteArray()).records.isEmpty())
+            assertTrue(GroupStorageCoding.decodeOutbox(it.toByteArray()).isEmpty())
+        }
     }
 
     @Test
-    fun `voluntary departure survives restart until a newer invite is accepted`() {
-        val keys = MemoryGroupKeys()
-        val file = File(temporaryFolder.root, "groups.json")
-        val store = GroupStore(keys, file, testOnly = true)
-        val group = store.createGroup("ops", creator())!!
-
-        assertTrue(store.departGroup(group.groupID, group.epoch))
-        assertNull(store.group(group.groupID))
-        assertNull(store.key(group.groupID))
-        assertEquals(group.epoch, store.departureEpoch(group.groupID))
-
-        val reloaded = GroupStore(keys, file, testOnly = true)
-        assertNull(reloaded.group(group.groupID))
-        assertEquals(group.epoch, reloaded.departureEpoch(group.groupID))
-
-        val reinvited = group.copy(epoch = group.epoch + 1)
-        val newKey = ByteArray(32) { 0x55 }
-        assertTrue(reloaded.acceptInvite(reinvited, newKey))
-        assertEquals(reinvited, reloaded.group(group.groupID))
-        assertArrayEquals(newKey, reloaded.key(group.groupID))
-        assertNull(reloaded.departureEpoch(group.groupID))
+    fun `an unavailable key store is retried instead of overwritten`() {
+        val id = open().create("Trip", founder.member())!!.group.peerID
+        vault.isAvailable = false
+        val store = GroupStore(vault)
+        assertFalse(store.load())
+        assertFalse(store.isReady)
+        assertNull(store.create("Other", founder.member()))
+        vault.isAvailable = true
+        assertNull(store.create("Other", founder.member()))
+        assertTrue(store.load())
+        assertNotNull(store.group(id))
     }
 
     @Test
-    fun `android-style store remains inert until background initialization`() {
-        val keys = MemoryGroupKeys()
-        val file = File(temporaryFolder.root, "groups.json")
-        val seeded = GroupStore(keys, file, testOnly = true)
-        val group = seeded.createGroup("ops", creator())!!
-        val deferred = GroupStore(
-            keys,
-            file,
-            testOnly = true,
-            autoInitialize = false
+    fun `the outbox stays within its limits and reports what it drops`() {
+        val outbox = GroupOutbox(vault).also { it.load() }
+        repeat(GroupOutbox.MAX_PER_GROUP) { assertTrue(outbox.add(queued("a", it)).isEmpty()) }
+        assertEquals(listOf("a-0"), outbox.add(queued("a", 100)).map { it.messageID })
+        "bcde".forEach { name -> repeat(100) { outbox.add(queued("$name", it)) } }
+        assertEquals(GroupOutbox.MAX_TOTAL, outbox.messages.size)
+        assertFalse(outbox.messages.any { it.conversationID == "a" })
+
+        val dropped = (0 until 5).flatMap { outbox.add(queued("large", it, 1024 * 1024)) }
+        assertTrue(dropped.any { it.conversationID == "large" })
+        assertTrue(
+            outbox.messages.sumOf { it.payload.bytes.size } <= GroupOutbox.MAX_TOTAL_BYTES
         )
 
-        assertFalse(deferred.isReady)
-        assertTrue(deferred.groups.value.isEmpty())
-        assertNull(deferred.createGroup("too early", creator()))
-
-        assertTrue(deferred.initialize())
-        assertTrue(deferred.isReady)
-        assertEquals(group, deferred.group(group.groupID))
+        val reloaded = GroupOutbox(vault).also { it.load() }
+        assertEquals(outbox.messages, reloaded.messages)
     }
 
     @Test
-    fun `creator and roster cap are enforced`() {
-        val store = GroupStore(MemoryGroupKeys(), testOnly = true)
-        val missingCreator = BitchatGroup(
-            groupID = ByteArray(16),
-            name = "bad",
-            epoch = 1,
-            members = listOf(GroupMember("22".repeat(32), ByteArray(32), "member")),
-            creatorFingerprint = "11".repeat(32)
+    fun `sealed files hide their content and are bound to their name`() {
+        val cipher = TestCipher()
+        val file = File(folder.root, "private/groups")
+        val groups = SealedFileVault(file, cipher)
+        assertEquals(GroupVault.Contents.Empty, groups.load())
+        assertTrue(groups.save("Weekend Trip".toByteArray()))
+        assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("Weekend"))
+        assertArrayEquals(
+            "Weekend Trip".toByteArray(), (groups.load() as GroupVault.Contents.Data).bytes
         )
-        assertFalse(store.upsert(missingCreator, ByteArray(32)))
 
-        val tooMany = BitchatGroup(
-            groupID = ByteArray(16),
-            name = "full",
-            epoch = 1,
-            members = List(17) { index ->
-                GroupMember("%02x".format(index).repeat(32), ByteArray(32) { index.toByte() }, "m$index")
-            },
-            creatorFingerprint = "00".repeat(32)
+        val copy = File(folder.root, "private/outbox")
+        file.copyTo(copy)
+        assertEquals(GroupVault.Contents.Empty, SealedFileVault(copy, cipher).load())
+
+        cipher.isAvailable = false
+        assertEquals(GroupVault.Contents.Unavailable, groups.load())
+        assertFalse(groups.save("other".toByteArray()))
+        cipher.isAvailable = true
+        assertArrayEquals(
+            "Weekend Trip".toByteArray(), (groups.load() as GroupVault.Contents.Data).bytes
         )
-        assertFalse(store.upsert(tooMany, ByteArray(32)))
     }
 
     @Test
-    fun `panic wipe clears keys metadata and memory`() {
-        val keys = MemoryGroupKeys()
-        val file = File(temporaryFolder.root, "groups.json")
-        val store = GroupStore(keys, file, testOnly = true)
-        val group = store.createGroup("gone", creator())!!
-        assertTrue(file.exists())
-        assertNotNull(store.key(group.groupID))
-
-        store.wipe()
-
-        assertTrue(store.groups.value.isEmpty())
-        assertNull(store.key(group.groupID))
+    fun `wiping destroys the key and the file`() {
+        val cipher = TestCipher()
+        val file = File(folder.root, "groups")
+        val groups = SealedFileVault(file, cipher)
+        groups.save(byteArrayOf(1))
+        val sealed = file.readBytes()
+        assertTrue(groups.wipe())
         assertFalse(file.exists())
+        file.writeBytes(sealed)
+        assertEquals(GroupVault.Contents.Empty, groups.load())
+        // Usable again for the next identity.
+        assertTrue(groups.save(byteArrayOf(2)))
     }
 
-    @Test
-    fun `panic wipe clears keys that have no recoverable metadata`() {
-        val keys = MemoryGroupKeys()
-        val orphanedGroupID = ByteArray(16) { 0x71 }
-        val orphanedKeyName =
-            "groupKey-${orphanedGroupID.joinToString("") { "%02x".format(it) }}"
-        keys.put(orphanedKeyName, ByteArray(32) { 0x72 })
-        val store = GroupStore(keys, testOnly = true)
-        assertNotNull(store.key(orphanedGroupID))
+    private fun open() = GroupStore(vault).also { assertTrue(it.load()) }
 
-        assertTrue(store.wipe())
-
-        assertNull(store.key(orphanedGroupID))
-        assertTrue(store.groups.value.isEmpty())
-    }
-
-    private fun creator() =
-        GroupMember("11".repeat(32), ByteArray(32) { 0x44 }, "creator")
+    private fun queued(group: String, number: Int, size: Int = 10) = OutboxMessage(
+        group, "$group-$number", 1, SealedPayload(ByteArray(size)), mapOf(member.fingerprint to 0),
+        sentOverMesh = false, confirmedByRelay = false, createdAtMs = number.toLong()
+    )
 }
 
-private class MemoryGroupKeys : GroupKeyStorage {
-    private val values = mutableMapOf<String, ByteArray>()
+/** AES-GCM with a key in memory, with the same failure modes as the Android Keystore. */
+private class TestCipher : ConversationStorageCipher {
+    private var key = newKey()
+    var isAvailable = true
 
-    override fun get(key: String): ByteArray? = values[key]?.copyOf()
-
-    override fun put(key: String, value: ByteArray): Boolean {
-        values[key] = value.copyOf()
-        return true
+    override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+        if (!isAvailable) throw KeyStoreException()
+        return cipher(javax.crypto.Cipher.ENCRYPT_MODE, associatedData).doFinal(plaintext)
     }
 
-    override fun remove(key: String): Boolean = values.remove(key) != null
-
-    override fun clear(): Boolean {
-        values.clear()
-        return true
-    }
-}
-
-private class MemoryGroupMetadata : GroupMetadataStorage {
-    var contents: String? = null
-    var failWrites = false
-
-    override fun read(): String? = contents
-
-    override fun write(contents: String): Boolean {
-        if (failWrites) return false
-        this.contents = contents
-        return true
+    @Throws(AEADBadTagException::class)
+    override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+        if (!isAvailable) throw KeyStoreException()
+        return cipher(javax.crypto.Cipher.DECRYPT_MODE, associatedData).doFinal(envelope)
     }
 
-    override fun delete(): Boolean {
-        contents = null
-        return true
+    override fun destroyKey() {
+        key = newKey()
     }
+
+    private fun cipher(mode: Int, associatedData: ByteArray) =
+        javax.crypto.Cipher.getInstance("ChaCha20-Poly1305").apply {
+            init(mode, key, javax.crypto.spec.IvParameterSpec(ByteArray(12)))
+            updateAAD(associatedData)
+        }
+
+    private fun newKey() = javax.crypto.spec.SecretKeySpec(
+        ByteArray(32).also(java.security.SecureRandom()::nextBytes), "ChaCha20"
+    )
 }

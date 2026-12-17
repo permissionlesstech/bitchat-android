@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import android.os.Build
+import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
@@ -191,6 +192,63 @@ class NostrDirectMessageHandlerTest {
         } finally {
             dataManager.removeGeohashBlockedUser(sender.publicKeyHex.lowercase())
         }
+    }
+
+    @Test
+    fun `group traffic reaches groups only through the account identity`() {
+        val application = RuntimeEnvironment.getApplication()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val dataManager = DataManager(application)
+        val messages = mutableListOf<List<Byte>>()
+        val states = mutableListOf<Triple<NoisePayloadType, List<Byte>, String>>()
+        val handler = NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { mock<SeenMessageStore>() },
+            onGroupMessage = { messages += it.toList() },
+            onGroupState = { type, payload, sender ->
+                states += Triple(type, payload.toList(), sender)
+            }
+        )
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val peerID = "0011223344556677"
+        fun receive(content: String?, geohash: String) = handler.onGiftWrap(
+            privateMessageGiftWrap(requireNotNull(content), sender, recipient, now - 60, now - 5),
+            geohash,
+            recipient
+        )
+        fun message(value: Byte) = NostrEmbeddedBitChat.encodeGroupMessageForNostr(
+            byteArrayOf(value), recipient.publicKeyHex, peerID
+        )
+        fun invite(value: Byte) = NostrEmbeddedBitChat.encodeGroupStateForNostr(
+            NoisePayloadType.GROUP_INVITE, byteArrayOf(value), recipient.publicKeyHex, peerID
+        )
+
+        receive(message(1), geohash = "zzzzzz")
+        receive(invite(2), geohash = "zzzzzz")
+        receive(message(3), geohash = "")
+        receive(invite(4), geohash = "")
+
+        assertEquals(listOf(listOf<Byte>(3)), messages)
+        assertEquals(
+            listOf(
+                Triple(NoisePayloadType.GROUP_INVITE, listOf<Byte>(4), sender.publicKeyHex)
+            ),
+            states
+        )
+        assertEquals(emptyMap<String, Any>(), state.getPrivateChatsValue())
     }
 
     private fun waitForMessage(state: ChatState, messageId: String) {

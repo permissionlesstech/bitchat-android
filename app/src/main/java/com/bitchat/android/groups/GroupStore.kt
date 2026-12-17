@@ -1,552 +1,260 @@
 package com.bitchat.android.groups
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.SharedPreferences
-import android.util.Base64
-import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
-import com.bitchat.android.util.hexEncodedString
-import com.google.gson.Gson
-import com.google.gson.JsonParser
-import com.google.gson.reflect.TypeToken
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal interface GroupKeyStorage {
-    fun get(key: String): ByteArray?
-    fun put(key: String, value: ByteArray): Boolean
-    fun remove(key: String): Boolean
-    fun clear(): Boolean
-}
+/** How a member should receive the current group state. */
+internal enum class PendingState { INVITE, KEY_UPDATE }
 
-internal interface GroupMetadataStorage {
-    fun read(): String?
-    fun write(contents: String): Boolean
-    fun delete(): Boolean
-}
+/** A Nostr key whose ownership a member proved with both of their keys. */
+internal data class VerifiedRoute(val signingKeyHex: String, val nostrPubkeyHex: String)
 
-@SuppressLint("ApplySharedPref", "UseKtx")
-private class EncryptedPreferencesGroupKeyStorage(context: Context) : GroupKeyStorage {
-    private val preferences: SharedPreferences
+/** Everything kept for one group. */
+internal data class GroupRecord(
+    val group: BitchatGroup,
+    val key: GroupKey,
+    /** Someone else added us and we have not written to the group yet. Counts towards a quota. */
+    val isUnsolicited: Boolean = false,
+    /** Joined but never opened, so the conversation list can point it out. */
+    val isUnseen: Boolean = false,
+    /** Members who are still owed the current state, by fingerprint. */
+    val pending: Map<String, PendingState> = emptyMap(),
+    val verifiedRoutes: Map<String, VerifiedRoute> = emptyMap()
+)
 
+/** Group key with value equality. */
+internal class GroupKey(val bytes: ByteArray) : Comparable<GroupKey> {
     init {
-        val masterKey = MasterKey.Builder(context, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        preferences = EncryptedSharedPreferences.create(
-            context,
-            "bitchat_private_groups",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+        require(bytes.size == BitchatGroup.KEY_LENGTH)
     }
 
-    override fun get(key: String): ByteArray? = try {
-        preferences.getString(key, null)?.let {
-            Base64.decode(it, Base64.NO_WRAP)
+    override fun equals(other: Any?) = other is GroupKey && bytes.contentEquals(other.bytes)
+    override fun hashCode() = bytes.contentHashCode()
+    override fun toString() = "GroupKey"
+
+    /** Unsigned lexicographic order, which settles concurrent rotations the same way on iOS. */
+    override fun compareTo(other: GroupKey): Int {
+        for (index in bytes.indices) {
+            val difference = (bytes[index].toInt() and 0xff) - (other.bytes[index].toInt() and 0xff)
+            if (difference != 0) return difference
         }
-    } catch (_: Exception) {
-        null
-    }
-
-    override fun put(key: String, value: ByteArray): Boolean = try {
-        // The metadata must not advance unless the epoch key is durably stored.
-        preferences.edit()
-            .putString(key, Base64.encodeToString(value, Base64.NO_WRAP))
-            .commit()
-    } catch (_: Exception) {
-        false
-    }
-
-    override fun remove(key: String): Boolean = try {
-        // Removal is a security boundary, so report the synchronous result.
-        preferences.edit().remove(key).commit()
-    } catch (_: Exception) {
-        false
-    }
-
-    override fun clear(): Boolean = try {
-        preferences.edit().clear().commit() && preferences.all.isEmpty()
-    } catch (_: Exception) {
-        false
+        return 0
     }
 }
 
-private class FileGroupMetadataStorage(private val file: File) : GroupMetadataStorage {
-    override fun read(): String? = try {
-        file.takeIf(File::exists)?.readText(Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
-    }
-
-    override fun write(contents: String): Boolean {
-        var temporary: File? = null
-        return try {
-            val parent = file.parentFile
-            if (parent != null && !parent.exists() && !parent.mkdirs()) return false
-            temporary = File(parent, "${file.name}.tmp")
-            FileOutputStream(temporary).use { output ->
-                output.write(contents.toByteArray(Charsets.UTF_8))
-                output.fd.sync()
-            }
-            try {
-                Files.move(
-                    temporary.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    temporary.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            }
-            true
-        } catch (_: Exception) {
-            temporary?.delete()
-            false
-        }
-    }
-
-    override fun delete(): Boolean = try {
-        val deleted = !file.exists() || file.delete()
-        if (deleted) {
-            file.parentFile
-                ?.takeIf { it.listFiles().isNullOrEmpty() }
-                ?.delete()
-        }
-        deleted
-    } catch (_: Exception) {
-        false
-    }
-}
+internal data class GroupSnapshot(
+    /** By conversation ID. */
+    val records: Map<String, GroupRecord> = emptyMap(),
+    /** Last epoch of groups we left or were removed from. Older states cannot bring them back. */
+    val departedEpochs: Map<String, Long> = emptyMap()
+)
 
 /**
- * Persistent private-group metadata and epoch keys.
+ * Durable record of the private groups on this device.
  *
- * Metadata is kept in app-private no-backup storage. Symmetric group keys are
- * stored separately in EncryptedSharedPreferences backed by Android Keystore.
- *
- * The Android constructor is intentionally inert. [initialize] performs
- * Keystore and disk access and must be called from a background dispatcher.
+ * Each change is written to the vault as one snapshot before it becomes visible. Keys, rosters and
+ * pending deliveries therefore never disagree after a crash. Calls that change anything must come
+ * from one thread at a time; [GroupRuntime] provides it. The flows may be read from anywhere.
  */
-class GroupStore private constructor(
-    private val keyStorageFactory: () -> GroupKeyStorage,
-    private val metadataStorageFactory: () -> GroupMetadataStorage?,
-    autoInitialize: Boolean
-) {
-    private data class StoredMember(
-        val fingerprint: String,
-        val signingKey: String,
-        val nickname: String
-    )
-
-    private data class StoredGroup(
-        val groupID: String,
-        val name: String,
-        val epoch: Long,
-        val members: List<StoredMember>,
-        val creatorFingerprint: String
-    )
-
-    private data class StoredState(
-        val version: Int = 1,
-        val groups: List<StoredGroup>,
-        val departures: Map<String, Long>
-    )
-
-    private val lock = Any()
-    private val gson = Gson()
-    private val random by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { SecureRandom() }
-    private val _groups = MutableStateFlow<List<BitchatGroup>>(emptyList())
-    private val departures = mutableMapOf<String, Long>()
-    private var keyStorage: GroupKeyStorage? = null
-    private var metadataStorage: GroupMetadataStorage? = null
+class GroupStore internal constructor(private val vault: GroupVault) {
+    private val random = SecureRandom()
 
     @Volatile
-    private var initialized = false
+    private var snapshot = GroupSnapshot()
 
+    @Volatile
+    var isReady = false
+        private set
+
+    private val _groups = MutableStateFlow<List<BitchatGroup>>(emptyList())
     val groups: StateFlow<List<BitchatGroup>> = _groups.asStateFlow()
-    val isReady: Boolean
-        get() = initialized
 
-    constructor(context: Context) : this(
-        keyStorageFactory = {
-            EncryptedPreferencesGroupKeyStorage(context.applicationContext)
-        },
-        metadataStorageFactory = {
-            FileGroupMetadataStorage(
-                File(context.applicationContext.noBackupFilesDir, "groups/groups.json")
-            )
-        },
-        autoInitialize = false
-    )
+    private val _unseenGroupIDs = MutableStateFlow<Set<String>>(emptySet())
+    /** Conversation IDs of groups we were added to and have not opened. */
+    val unseenGroupIDs: StateFlow<Set<String>> = _unseenGroupIDs.asStateFlow()
 
-    internal constructor(
-        keyStorage: GroupKeyStorage,
-        metadataFile: File? = null,
-        testOnly: Boolean,
-        autoInitialize: Boolean = true
-    ) : this(
-        keyStorageFactory = { keyStorage },
-        metadataStorageFactory = {
-            metadataFile?.let(::FileGroupMetadataStorage)
-        },
-        autoInitialize = autoInitialize
-    ) {
-        require(testOnly)
+    /** Returns false while the key store is unavailable. Safe to call again. */
+    fun load(): Boolean {
+        if (isReady) return true
+        val restored = when (val contents = vault.load()) {
+            is GroupVault.Contents.Data -> GroupStorageCoding.decodeGroups(contents.bytes)
+            GroupVault.Contents.Empty -> GroupSnapshot()
+            GroupVault.Contents.Unavailable -> return false
+        }
+        isReady = true
+        publish(restored)
+        return true
     }
 
-    internal constructor(
-        keyStorage: GroupKeyStorage,
-        metadataStorage: GroupMetadataStorage,
-        testOnly: Boolean,
-        autoInitialize: Boolean = true
-    ) : this(
-        keyStorageFactory = { keyStorage },
-        metadataStorageFactory = { metadataStorage },
-        autoInitialize = autoInitialize
-    ) {
-        require(testOnly)
-    }
+    fun group(conversationID: String): BitchatGroup? = record(conversationID)?.group
 
-    init {
-        if (autoInitialize) initialize()
+    internal fun record(conversationID: String): GroupRecord? = snapshot.records[conversationID]
+
+    internal val records: Collection<GroupRecord> get() = snapshot.records.values
+
+    internal fun departedEpoch(conversationID: String): Long? =
+        snapshot.departedEpochs[conversationID]
+
+    internal fun create(name: String, creator: GroupMember): GroupRecord? {
+        if (snapshot.records.size >= BitchatGroup.MAX_GROUPS) return null
+        val group = BitchatGroup(
+            randomBytes(BitchatGroup.GROUP_ID_LENGTH),
+            name.trim(),
+            epoch = 1,
+            listOf(creator),
+            creator.fingerprint
+        )
+        if (!group.isWellFormed) return null
+        return GroupRecord(group, newKey()).takeIf(::save)
     }
 
     /**
-     * Initializes encrypted key storage and loads metadata. Callers using the
-     * Android constructor must invoke this away from the main thread.
+     * Moves a group to the next epoch with a fresh key and a new roster. Everyone except
+     * [ownFingerprint] is recorded as owed the new state in the same write.
      */
-    fun initialize(): Boolean = synchronized(lock) {
-        if (initialized) return@synchronized true
-        val keys = try {
-            keyStorageFactory()
-        } catch (error: Exception) {
-            Log.e(TAG, "Failed to initialize private-group key storage", error)
-            return@synchronized false
+    internal fun rotate(
+        conversationID: String,
+        members: List<GroupMember>,
+        admins: List<String>,
+        ownFingerprint: String,
+        invited: Set<String> = emptySet()
+    ): GroupRecord? {
+        val current = record(conversationID) ?: return null
+        val remainingAdmins = admins.distinct().filter { admin ->
+            members.any { it.fingerprint == admin }
         }
-        val metadata = try {
-            metadataStorageFactory()
-        } catch (error: Exception) {
-            Log.e(TAG, "Failed to initialize private-group metadata storage", error)
-            return@synchronized false
-        }
-        keyStorage = keys
-        metadataStorage = metadata
-        loadLocked(keys, metadata)
-        initialized = true
-        true
-    }
-
-    fun group(groupID: ByteArray): BitchatGroup? = synchronized(lock) {
-        _groups.value.firstOrNull { it.groupID.contentEquals(groupID) }?.deepCopy()
-    }
-
-    fun group(peerID: String): BitchatGroup? =
-        GroupIds.groupID(peerID)?.let(::group)
-
-    fun key(groupID: ByteArray): ByteArray? = synchronized(lock) {
-        keyStorage
-            ?.get(keyName(groupID))
-            ?.takeIf { it.size == BitchatGroup.KEY_LENGTH }
-            ?.copyOf()
-    }
-
-    fun departureEpoch(groupID: ByteArray): Long? = synchronized(lock) {
-        departures[groupID.hexEncodedString()]
-    }
-
-    fun createGroup(name: String, creator: GroupMember): BitchatGroup? {
-        if (!isReady) return null
-        val groupID = ByteArray(BitchatGroup.GROUP_ID_LENGTH).also(random::nextBytes)
-        val key = ByteArray(BitchatGroup.KEY_LENGTH).also(random::nextBytes)
-        val group = BitchatGroup(
-            groupID = groupID,
-            name = name,
-            epoch = 1,
-            members = listOf(creator),
-            creatorFingerprint = creator.fingerprint
+        val group = current.group.copy(
+            epoch = current.group.epoch + 1,
+            members = members,
+            adminFingerprints = remainingAdmins.ifEmpty { listOf(current.group.creatorFingerprint) }
         )
-        return group.takeIf { upsert(it, key) }
-    }
-
-    fun upsert(group: BitchatGroup, key: ByteArray): Boolean = synchronized(lock) {
-        upsertLocked(group, key, clearDeparture = false)
-    }
-
-    fun acceptInvite(group: BitchatGroup, key: ByteArray): Boolean = synchronized(lock) {
-        upsertLocked(group, key, clearDeparture = true)
-    }
-
-    fun rotateKey(
-        groupID: ByteArray,
-        members: List<GroupMember>
-    ): Pair<BitchatGroup, ByteArray>? = synchronized(lock) {
-        if (!initialized) return@synchronized null
-        val existing = _groups.value.firstOrNull { it.groupID.contentEquals(groupID) }
-            ?: return@synchronized null
-        val newKey = ByteArray(BitchatGroup.KEY_LENGTH).also(random::nextBytes)
-        val rotated = existing.copy(
-            epoch = (existing.epoch + 1) and BitchatGroup.MAX_EPOCH,
-            members = members.map { it.deepCopy() }
-        )
-        if (!upsertLocked(rotated, newKey, clearDeparture = false)) {
-            return@synchronized null
+        if (!group.isWellFormed) return null
+        val pending = members.map { it.fingerprint }.filter { it != ownFingerprint }.associateWith {
+            // Someone who never received their invite must not be sent a key update instead.
+            if (it in invited || current.pending[it] == PendingState.INVITE) PendingState.INVITE
+            else PendingState.KEY_UPDATE
         }
-        rotated.deepCopy() to newKey.copyOf()
+        return current.copy(
+            group = group,
+            key = newKey(),
+            isUnsolicited = false,
+            pending = pending
+        ).reconciled().takeIf(::save)
     }
 
-    fun removeGroup(groupID: ByteArray): Boolean = synchronized(lock) {
-        removeLocked(groupID, departureEpoch = null)
+    /** Stores a state whose signature and authority the caller has checked. */
+    internal fun accept(group: BitchatGroup, key: GroupKey): GroupRecord? {
+        if (!group.isWellFormed) return null
+        val current = record(group.peerID)
+        if (current == null && !hasRoomFor(group)) return null
+        val accepted = current?.copy(group = group, key = key)?.reconciled()
+            ?: GroupRecord(group, key, isUnsolicited = true, isUnseen = true)
+        return accepted.takeIf(::save)
     }
 
-    fun removeGroupForState(groupID: ByteArray, stateEpoch: Long): BitchatGroup? =
-        synchronized(lock) {
-            if (stateEpoch !in 0..BitchatGroup.MAX_EPOCH) return@synchronized null
-            val existing = _groups.value.firstOrNull { it.groupID.contentEquals(groupID) }
-                ?: return@synchronized null
-            if (stateEpoch < existing.epoch) return@synchronized null
-            if (!removeLocked(groupID, departureEpoch = null)) return@synchronized null
-            existing.deepCopy()
-        }
-
-    fun departGroup(groupID: ByteArray, epoch: Long): Boolean = synchronized(lock) {
-        if (epoch !in 0..BitchatGroup.MAX_EPOCH) return@synchronized false
-        removeLocked(groupID, departureEpoch = epoch)
+    internal fun update(
+        conversationID: String,
+        transform: (GroupRecord) -> GroupRecord
+    ): GroupRecord? {
+        val current = record(conversationID) ?: return null
+        val updated = transform(current)
+        return if (updated == current || save(updated)) updated else null
     }
 
-    fun wipe(): Boolean = synchronized(lock) {
-        if (!initialized && !initialize()) return@synchronized false
-        val keys = keyStorage ?: return@synchronized false
-        val keysCleared = keys.clear()
-        val metadataDeleted = metadataStorage?.delete() ?: true
-        _groups.value = emptyList()
-        departures.clear()
-        keysCleared && metadataDeleted
+    internal fun remove(conversationID: String, throughEpoch: Long): Boolean {
+        val departed = LinkedHashMap(snapshot.departedEpochs)
+        val previous = departed.remove(conversationID) ?: 0
+        departed[conversationID] = maxOf(previous, throughEpoch)
+        while (departed.size > MAX_DEPARTED) departed.remove(departed.keys.first())
+        return commit(GroupSnapshot(snapshot.records - conversationID, departed))
     }
 
-    private fun upsertLocked(
-        group: BitchatGroup,
-        key: ByteArray,
-        clearDeparture: Boolean
+    /**
+     * Records that [member] proved they own [nostrPubkeyHex]. Returns false if nothing changed,
+     * or if another member already proved ownership of the same key.
+     */
+    internal fun recordVerifiedRoute(
+        conversationID: String,
+        member: GroupMember,
+        nostrPubkeyHex: String
     ): Boolean {
-        val keys = keyStorage ?: return false
-        if (!initialized || !isValid(group, key)) return false
-
-        val updatedGroups = _groups.value.toMutableList()
-        val index = updatedGroups.indexOfFirst { it.groupID.contentEquals(group.groupID) }
-        if (index >= 0 && group.epoch < updatedGroups[index].epoch) return false
-
-        if (index >= 0) {
-            updatedGroups[index] = group.deepCopy()
-        } else {
-            updatedGroups += group.deepCopy()
-        }
-        val updatedDepartures = departures.toMutableMap()
-        val groupID = group.groupID.hexEncodedString()
-        val departureEpoch = updatedDepartures[groupID]
-        if (clearDeparture) {
-            if (departureEpoch != null && group.epoch <= departureEpoch) return false
-            updatedDepartures.remove(groupID)
-        } else if (departureEpoch != null) {
+        val current = record(conversationID) ?: return false
+        if (!current.group.members.contains(member)) return false
+        val route = VerifiedRoute(member.signingKey.toHexKey(), nostrPubkeyHex)
+        if (current.verifiedRoutes[member.fingerprint] == route) return false
+        if (current.verifiedRoutes.any { (fingerprint, other) ->
+                fingerprint != member.fingerprint && other.nostrPubkeyHex == nostrPubkeyHex
+            }
+        ) {
             return false
         }
-
-        val name = keyName(group.groupID)
-        val previousKey = keys.get(name)?.copyOf()
-        if (!keys.put(name, key.copyOf())) {
-            Log.e(TAG, "Failed to store private-group epoch key")
-            return false
+        val members = current.group.members.map {
+            when {
+                it.fingerprint == member.fingerprint -> it.copy(nostrPubkeyHex = nostrPubkeyHex)
+                // An unproven claim to the same key was wrong.
+                it.nostrPubkeyHex == nostrPubkeyHex -> it.copy(nostrPubkeyHex = null)
+                else -> it
+            }
         }
-        if (!persistLocked(updatedGroups, updatedDepartures)) {
-            restoreKey(keys, name, previousKey)
-            return false
-        }
+        return save(
+            current.copy(
+                group = current.group.copy(members = members),
+                verifiedRoutes = current.verifiedRoutes + (member.fingerprint to route)
+            )
+        )
+    }
 
-        departures.clear()
-        departures.putAll(updatedDepartures)
-        _groups.value = updatedGroups.map { it.deepCopy() }
+    /** Erases everything, whether or not the store could ever be opened. */
+    fun wipe(): Boolean {
+        publish(GroupSnapshot())
+        val wiped = vault.wipe()
+        isReady = true
+        return wiped
+    }
+
+    private fun hasRoomFor(group: BitchatGroup): Boolean {
+        if (snapshot.records.size >= BitchatGroup.MAX_GROUPS) return false
+        val unsolicited = records.filter { it.isUnsolicited }
+        return unsolicited.size < BitchatGroup.MAX_UNSOLICITED_GROUPS &&
+            unsolicited.count { it.group.creatorFingerprint == group.creatorFingerprint } <
+            BitchatGroup.MAX_UNSOLICITED_GROUPS_PER_CREATOR
+    }
+
+    private fun save(record: GroupRecord): Boolean {
+        val id = record.group.peerID
+        val departed = snapshot.departedEpochs.filterNot { (departedID, epoch) ->
+            departedID == id && epoch < record.group.epoch
+        }
+        return commit(GroupSnapshot(snapshot.records + (id to record), departed))
+    }
+
+    private fun commit(next: GroupSnapshot): Boolean {
+        if (!isReady || !vault.save(GroupStorageCoding.encodeGroups(next))) return false
+        publish(next)
         return true
     }
 
-    private fun removeLocked(groupID: ByteArray, departureEpoch: Long?): Boolean {
-        val keys = keyStorage ?: return false
-        if (!initialized) return false
-
-        val updatedGroups = _groups.value.filterNot { it.groupID.contentEquals(groupID) }
-        val updatedDepartures = departures.toMutableMap()
-        if (departureEpoch != null) {
-            val id = groupID.hexEncodedString()
-            updatedDepartures[id] = maxOf(updatedDepartures[id] ?: -1, departureEpoch)
-        }
-
-        val name = keyName(groupID)
-        val previousKey = keys.get(name)?.copyOf()
-        if (previousKey != null && !keys.remove(name)) {
-            Log.e(TAG, "Failed to remove private-group epoch key")
-            return false
-        }
-        if (!persistLocked(updatedGroups, updatedDepartures)) {
-            restoreKey(keys, name, previousKey)
-            return false
-        }
-
-        departures.clear()
-        departures.putAll(updatedDepartures)
-        _groups.value = updatedGroups.map { it.deepCopy() }
-        return true
+    private fun publish(next: GroupSnapshot) {
+        snapshot = next
+        _groups.value = next.records.values.map { it.group }
+        _unseenGroupIDs.value = next.records.filterValues { it.isUnseen }.keys
     }
 
-    private fun restoreKey(
-        storage: GroupKeyStorage,
-        name: String,
-        previousKey: ByteArray?
-    ) {
-        val restored = if (previousKey == null) {
-            storage.remove(name)
-        } else {
-            storage.put(name, previousKey)
-        }
-        if (!restored && previousKey != null) {
-            Log.e(TAG, "Failed to restore private-group epoch key after metadata failure")
-        }
-    }
+    private fun newKey() = GroupKey(randomBytes(BitchatGroup.KEY_LENGTH))
 
-    private fun isValid(group: BitchatGroup, key: ByteArray): Boolean =
-        group.groupID.size == BitchatGroup.GROUP_ID_LENGTH &&
-            key.size == BitchatGroup.KEY_LENGTH &&
-            group.epoch in 0..BitchatGroup.MAX_EPOCH &&
-            group.members.isNotEmpty() &&
-            group.members.size <= BitchatGroup.MAX_MEMBERS &&
-            group.creator != null &&
-            group.members.all {
-                it.fingerprint.matches(Regex("^[0-9a-fA-F]{64}$")) &&
-                    it.signingKey.size == 32
-            }
-
-    private fun persistLocked(
-        groups: List<BitchatGroup>,
-        departures: Map<String, Long>
-    ): Boolean {
-        val storage = metadataStorage ?: return true
-        if (groups.isEmpty() && departures.isEmpty()) return storage.delete()
-
-        val state = StoredState(
-            groups = groups.map { group ->
-                StoredGroup(
-                    groupID = Base64.encodeToString(group.groupID, Base64.NO_WRAP),
-                    name = group.name,
-                    epoch = group.epoch,
-                    members = group.members.map { member ->
-                        StoredMember(
-                            fingerprint = member.fingerprint,
-                            signingKey = Base64.encodeToString(
-                                member.signingKey,
-                                Base64.NO_WRAP
-                            ),
-                            nickname = member.nickname
-                        )
-                    },
-                    creatorFingerprint = group.creatorFingerprint
-                )
-            },
-            departures = departures.toSortedMap()
-        )
-        val persisted = storage.write(gson.toJson(state))
-        if (!persisted) Log.e(TAG, "Failed to persist private-group metadata")
-        return persisted
-    }
-
-    private fun loadLocked(
-        keys: GroupKeyStorage,
-        metadata: GroupMetadataStorage?
-    ) {
-        val raw = metadata?.read() ?: return
-        val parsed = try {
-            val json = JsonParser.parseString(raw)
-            if (json.isJsonArray) {
-                val type = object : TypeToken<List<StoredGroup>>() {}.type
-                StoredState(groups = gson.fromJson(json, type), departures = emptyMap())
-            } else {
-                val objectValue = json.asJsonObject
-                val groupType = object : TypeToken<List<StoredGroup>>() {}.type
-                val departureType = object : TypeToken<Map<String, Long>>() {}.type
-                StoredState(
-                    version = objectValue.get("version")?.asInt ?: 1,
-                    groups = objectValue.get("groups")?.let {
-                        gson.fromJson(it, groupType)
-                    } ?: emptyList(),
-                    departures = objectValue.get("departures")?.let {
-                        gson.fromJson(it, departureType)
-                    } ?: emptyMap()
-                )
-            }
-        } catch (_: Exception) {
-            null
-        } ?: return
-
-        departures.clear()
-        parsed.departures.forEach { (groupID, epoch) ->
-            if (GROUP_ID_HEX.matches(groupID) && epoch in 0..BitchatGroup.MAX_EPOCH) {
-                departures[groupID.lowercase()] = epoch
-            }
-        }
-
-        _groups.value = parsed.groups.mapNotNull { item ->
-            try {
-                val group = BitchatGroup(
-                    groupID = Base64.decode(item.groupID, Base64.NO_WRAP),
-                    name = item.name,
-                    epoch = item.epoch,
-                    members = item.members.map { member ->
-                        GroupMember(
-                            member.fingerprint,
-                            Base64.decode(member.signingKey, Base64.NO_WRAP),
-                            member.nickname
-                        )
-                    },
-                    creatorFingerprint = item.creatorFingerprint
-                )
-                if (departures.containsKey(group.groupID.hexEncodedString())) {
-                    keys.remove(keyName(group.groupID))
-                    return@mapNotNull null
-                }
-                val storedKey = keys.get(keyName(group.groupID))
-                    ?.takeIf { it.size == BitchatGroup.KEY_LENGTH }
-                    ?: return@mapNotNull null
-                group.takeIf { isValid(it, storedKey) }?.deepCopy()
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
-    private fun keyName(groupID: ByteArray): String =
-        "groupKey-${groupID.hexEncodedString()}"
-
-    private fun BitchatGroup.deepCopy(): BitchatGroup = copy(
-        groupID = groupID.copyOf(),
-        members = members.map { it.deepCopy() }
-    )
-
-    private fun GroupMember.deepCopy(): GroupMember =
-        copy(signingKey = signingKey.copyOf())
+    private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
 
     companion object {
-        private const val TAG = "GroupStore"
-        private val GROUP_ID_HEX = Regex("^[0-9a-fA-F]{32}$")
+        private const val MAX_DEPARTED = BitchatGroup.MAX_GROUPS * 2
     }
 }
+
+/** Drops pending deliveries and route proofs that no longer match the roster. */
+private fun GroupRecord.reconciled(): GroupRecord = copy(
+    pending = pending.filterKeys(group::isMember),
+    verifiedRoutes = verifiedRoutes.filter { (fingerprint, route) ->
+        group.member(fingerprint)?.signingKey?.toHexKey() == route.signingKeyHex
+    }
+)

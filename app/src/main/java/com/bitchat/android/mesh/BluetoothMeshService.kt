@@ -72,7 +72,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             },
             applyAuthenticatedState = peerManager::applyAuthenticatedPeerState,
             sendState = ::sendAuthenticatedPeerState,
-            onResolution = { peerID -> delegate?.didResolvePrivateMediaPolicy(peerID) }
+            onResolution = { peerID ->
+                delegate?.didResolvePrivateMediaPolicy(peerID)
+                MeshGroupTraffic.handler?.onPeerReady(peerID)
+            }
         )
     }
     private val privateMediaSecurity by lazy { PrivateMediaSecurityController(
@@ -342,6 +345,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             
             override fun removePeer(peerID: String) {
                 peerManager.removePeer(peerID)
+                gossipSyncManager.removeGroupMessagesFrom(peerID)
             }
             
             override fun updatePeerNickname(peerID: String, nickname: String) {
@@ -541,7 +545,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 authenticatedRemoteStaticKey: ByteArray,
                 payload: ByteArray
             ) {
-                delegate?.didReceiveGroupInvite(peerID, authenticatedRemoteStaticKey, payload)
+                MeshGroupTraffic.handler?.onGroupInvite(authenticatedRemoteStaticKey, payload)
             }
 
             override fun onGroupKeyUpdateReceived(
@@ -549,11 +553,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 authenticatedRemoteStaticKey: ByteArray,
                 payload: ByteArray
             ) {
-                delegate?.didReceiveGroupKeyUpdate(peerID, authenticatedRemoteStaticKey, payload)
+                MeshGroupTraffic.handler?.onGroupKeyUpdate(authenticatedRemoteStaticKey, payload)
             }
 
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
-                delegate?.didReceiveGroupMessage(payload, timestampMs)
+                MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
         }
         

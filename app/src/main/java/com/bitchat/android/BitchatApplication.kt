@@ -69,6 +69,9 @@ class BitchatApplication : Application() {
             com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
         } catch (_: Exception) { }
 
+        // Private groups must be listening before any transport delivers keys or messages
+        try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
+
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
         try { com.bitchat.android.nostr.NostrBackgroundRuntime.initialize(this) } catch (_: Exception) { }

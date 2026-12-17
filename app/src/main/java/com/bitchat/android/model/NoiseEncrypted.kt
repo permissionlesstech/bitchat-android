@@ -21,8 +21,8 @@ enum class NoisePayloadType(val value: UByte) {
     PRIVATE_MESSAGE(0x01u),     // Private chat message with TLV encoding
     READ_RECEIPT(0x02u),        // Message was read
     DELIVERED(0x03u),           // Message was delivered
-    GROUP_INVITE(0x06u),        // Creator-signed private-group state
-    GROUP_KEY_UPDATE(0x07u),    // Creator-signed roster/key rotation
+    GROUP_INVITE(0x06u),        // Admin-signed private-group state
+    GROUP_KEY_UPDATE(0x07u),    // Admin-signed roster or key change, or a key request
     VOICE_FRAME(0x08u),         // Ephemeral live push-to-talk frame
     VERIFY_CHALLENGE(0x10u),    // Verification challenge
     VERIFY_RESPONSE(0x11u),     // Verification response

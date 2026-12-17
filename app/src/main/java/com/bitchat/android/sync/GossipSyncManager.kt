@@ -49,6 +49,7 @@ class GossipSyncManager(
     companion object {
         private const val TAG = "GossipSyncManager"
         private const val GROUP_MESSAGE_CAPACITY = 200
+        private const val GROUP_MESSAGE_MAX_BYTES = 4 * 1024 * 1024
         private val SYNCED_TYPES = SyncTypeFlags.PUBLIC_MESSAGES.union(SyncTypeFlags.GROUP_MESSAGE)
         const val DEFAULT_SYNC_INTERVAL_MS: Long = 30_000L
         const val FOREGROUND_LOW_BATTERY_SYNC_INTERVAL_MS: Long = 60_000L
@@ -234,6 +235,7 @@ class GossipSyncManager(
                     val it = store.entries.iterator()
                     if (it.hasNext()) { it.next(); it.remove() } else break
                 }
+                if (isGroupMessage) trimGroupMessagesLocked()
             }
             invalidateSnapshotCache()
         } else if (isAnnouncement) {
@@ -487,6 +489,25 @@ class GossipSyncManager(
         Log.d(TAG, "Pruned ${stalePeers.size} stale announcements and $totalPrunedMsgs messages")
     }
 
+    /** Drops group messages of a peer who announced that they are leaving the mesh. */
+    fun removeGroupMessagesFrom(peerID: String) {
+        val key = peerID.lowercase()
+        val changed = synchronized(groupMessages) {
+            groupMessages.values.removeAll { it.senderID.toHexString() == key }
+        }
+        if (changed) invalidateSnapshotCache()
+    }
+
+    /** Anyone can flood opaque group messages, so bound them by size as well as by number. */
+    private fun trimGroupMessagesLocked() {
+        var excess = groupMessages.values.sumOf { it.payload.size } - GROUP_MESSAGE_MAX_BYTES
+        val oldestFirst = groupMessages.values.iterator()
+        while (excess > 0 && oldestFirst.hasNext()) {
+            excess -= oldestFirst.next().payload.size
+            oldestFirst.remove()
+        }
+    }
+
     // Explicitly remove stored announcement for a given peer (hex ID)
     fun removeAnnouncementForPeer(peerID: String) {
         val key = peerID.lowercase()
@@ -508,12 +529,8 @@ class GossipSyncManager(
                 messages.remove(id)
             }
         }
-        synchronized(groupMessages) {
-            val groupIds = groupMessages.filterValues { it.senderID.toHexString() == key }.keys.toList()
-            groupIds.forEach(groupMessages::remove)
-            idsToRemove += groupIds
-        }
-        
+        // Group messages stay: members who were away still need them after the sender is gone.
+
         if (removedAnnouncement || idsToRemove.isNotEmpty()) {
             invalidateSnapshotCache()
         }

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
@@ -71,14 +72,16 @@ class CommandProcessor(
             selectedPeer?.startsWith("nostr_") == true ||
             selectedPeer?.startsWith("nostr:") == true
         ) {
-            addCommandOutput("groups are only for mesh peers in #mesh")
+            addCommandOutput(
+                viewModel.getApplication<android.app.Application>()
+                    .getString(R.string.group_commands_mesh_only)
+            )
             return
         }
-
-        val result = viewModel.handleGroupCommand(
-            parts.drop(1).filter(String::isNotBlank)
+        viewModel.handleGroupCommand(
+            parts.drop(1).filter(String::isNotBlank),
+            onResult = ::addCommandOutput
         )
-        addCommandOutput(result.message)
     }
 
     private fun addCommandOutput(message: String) {
@@ -437,7 +440,10 @@ class CommandProcessor(
 
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
         if (selectedPeer != null && GroupIds.isGroup(selectedPeer)) {
-            if (viewModel?.sendGroupMessage(token, selectedPeer) != true) return
+            viewModel?.sendGroupMessage(token, selectedPeer) { accepted ->
+                if (accepted) addCashuSentMessage(info)
+            }
+            return
         } else if (selectedPeer != null) {
             privateChatManager.sendPrivateMessage(
                 token,
@@ -477,6 +483,10 @@ class CommandProcessor(
             onSendMessage(token, emptyList(), state.getCurrentChannelValue())
         }
 
+        addCashuSentMessage(info)
+    }
+
+    private fun addCashuSentMessage(info: CashuTokenDecoder.TokenInfo) {
         addSystemMessage(
             "sent ${info.displayAmount ?: "Cashu token"} — bearer token; first redeemer wins"
         )
