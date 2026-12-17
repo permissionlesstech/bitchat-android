@@ -260,7 +260,7 @@ class CommandProcessor(
     }
     
     private fun handleBlockCommand(parts: List<String>, meshService: MeshService, viewModel: ChatViewModel?) {
-        val targetName = parts.drop(1).firstOrNull { it.isNotBlank() }?.removePrefix("@")
+        val targetName = parts.drop(1).joinToString(" ").trim().removePrefix("@").takeIf { it.isNotEmpty() }
         if (!targetName.isNullOrEmpty()) {
             if (state.selectedLocationChannel.value is com.bitchat.android.geohash.ChannelID.Location &&
                 state.getSelectedPrivateChatPeerValue() == null &&

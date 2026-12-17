@@ -85,11 +85,13 @@ class GeohashRepository(
         val snapshot = participantStore.snapshots.value
         val candidates = mutableSetOf<String>()
         for (pubkey in snapshot.participants[geohash].orEmpty().keys) {
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
             if (matches(pubkey, snapshot.nicknames[pubkey] ?: "anon")) candidates.add(pubkey)
         }
         // A person can age out of presence while their message is still visible.
         for (message in state.getChannelMessagesValue()["geo:$geohash"].orEmpty()) {
             val pubkey = message.senderNostrPubkey?.lowercase() ?: continue
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
             if (matches(pubkey, message.originalSender ?: message.sender)) candidates.add(pubkey)
         }
         return candidates.singleOrNull()
