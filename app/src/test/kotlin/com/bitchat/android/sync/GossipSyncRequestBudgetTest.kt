@@ -60,7 +60,8 @@ class GossipSyncRequestBudgetTest {
             myPeerID = MY_PEER,
             scope = this,
             configProvider = config,
-            nowMs = { clock }
+            nowMs = { clock },
+            monotonicClockMs = { clock }
         )
         manager.delegate = delegate
     }

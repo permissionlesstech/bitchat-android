@@ -175,7 +175,8 @@ class GossipSyncScheduleTest {
             scope = scope,
             configProvider = defaultConfig(),
             ioDispatcher = dispatcher,
-            monotonicClockMs = { 1_000L }
+            monotonicClockMs = { 1_000L },
+            wallClockMs = { 1_700_000_000_000L }
         )
         gossip.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
