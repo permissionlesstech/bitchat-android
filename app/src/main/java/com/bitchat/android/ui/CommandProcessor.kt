@@ -277,7 +277,11 @@ class CommandProcessor(
             }
         } else {
             // List blocked users
-            val blockedInfo = privateChatManager.listBlockedUsers()
+            val blockedInfo = if (isGeohashBlockContext() && viewModel != null) {
+                viewModel.geohashViewModel.listBlockedGeohashUsers()
+            } else {
+                privateChatManager.listBlockedUsers()
+            }
             val systemMessage = BitchatMessage(
                 sender = "system",
                 content = blockedInfo,
