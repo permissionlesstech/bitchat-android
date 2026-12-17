@@ -103,8 +103,13 @@ def sign(directory, expected):
             "--detach-sign", directory / MANIFEST)
         (Path(staging) / MANIFEST).write_bytes((directory / MANIFEST).read_bytes())
         verify_signature(Path(staging), expected)
-        (directory / SIGNATURE).write_bytes(signature.read_bytes())
-        (directory / PUBLIC_KEY).write_bytes(public_key.read_bytes())
+        published = directory / SIGNATURE
+        try:
+            published.write_bytes(signature.read_bytes())
+            (directory / PUBLIC_KEY).write_bytes(public_key.read_bytes())
+        except OSError:
+            published.unlink(missing_ok=True)
+            raise
     verify(directory, expected)
 
 

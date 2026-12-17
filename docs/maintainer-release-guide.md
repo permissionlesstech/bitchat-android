@@ -480,8 +480,9 @@ With a pin, verification checks the complete uploaded asset inventory and
 requires provenance from the requested tag for the signed build information
 and canonical unsigned artifacts. Missing metadata, unexpected assets, and
 failed signature, checksum, or provenance checks are fatal.
-Older releases remain verifiable through the existing attestation path when
-no OpenPGP pin is supplied. A checksum signature authenticates the maintainer's
+Releases that published unsigned APKs and AABs remain verifiable through the
+existing attestation path when no OpenPGP pin is supplied. v2.2.0 shipped
+signed packages and metadata only, so that path does not apply to it. A checksum signature authenticates the maintainer's
 release inventory; it does not prove reproducibility or validate app behavior.
 
 ## 8. Create release notes and a draft GitHub Release
