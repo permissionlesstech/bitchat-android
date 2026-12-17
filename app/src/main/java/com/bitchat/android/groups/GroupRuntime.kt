@@ -203,9 +203,13 @@ class GroupRuntime private constructor(private val context: Context) {
             var known = emptySet<String>()
             AppStateStore.peers.collect { peers ->
                 val current = peers.toSet()
-                val hasNewPeers = !known.containsAll(current)
+                val returned = current - known
                 known = current
-                if (hasNewPeers && !isSuspended) coordinator.flush()
+                if (returned.isEmpty() || isSuspended) return@collect
+                returned.forEach { peerID ->
+                    environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
+                }
+                coordinator.flush()
             }
         }
     }

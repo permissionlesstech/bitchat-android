@@ -240,11 +240,15 @@ internal class GroupCoordinator(
         }
     }
 
-    /** A member's Noise session is up, so hand over whatever we owe each other. */
+    /**
+     * A member's Noise session came up, or they came back into range. Hands over whatever we owe
+     * each other, including what may have been lost on the way last time.
+     */
     fun onPeerConnected(fingerprint: String) = whenLoaded {
         if (environment.isBlocked(fingerprint)) return@whenLoaded
         keys.onPeerConnected(fingerprint)
         inbox.onPeerConnected(fingerprint)
+        messages.onPeerConnected(fingerprint)
         messages.flush()
     }
 
@@ -319,13 +323,13 @@ internal class GroupCoordinator(
             return
         }
 
-        val accepted = store.accept(
-            state.group.copy(
-                name = state.group.name.trim(),
-                members = environment.withKnownRoutes(state.group.members, existing)
-            ),
-            key
-        ) ?: return
+        val candidate = state.group.copy(
+            name = state.group.name.trim(),
+            members = environment.withKnownRoutes(state.group.members, existing)
+        )
+        // Admins repeat the state on every new session. A repeat needs no write.
+        val accepted = if (existing?.group == candidate && existing.key == key) existing
+        else store.accept(candidate, key) ?: return
         if (existing != null && existing.group.epoch == accepted.group.epoch &&
             existing.key != key
         ) {

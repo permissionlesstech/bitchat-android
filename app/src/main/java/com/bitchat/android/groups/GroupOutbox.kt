@@ -61,6 +61,19 @@ internal class GroupOutbox(private val vault: GroupVault) {
         replace(messages.map { if (it in sent) it.copy(sentOverMesh = true) else it })
     }
 
+    /** Offers recent messages for [fingerprint] on the mesh again, since the last try may be lost. */
+    fun resendOverMesh(fingerprint: String, sinceMs: Long) {
+        replace(
+            messages.map {
+                if (it.sentOverMesh && fingerprint in it.waiting && it.createdAtMs >= sinceMs) {
+                    it.copy(sentOverMesh = false)
+                } else {
+                    it
+                }
+            }
+        )
+    }
+
     fun find(conversationID: String, messageID: String): OutboxMessage? =
         messages.firstOrNull { it.conversationID == conversationID && it.messageID == messageID }
 

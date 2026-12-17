@@ -142,6 +142,13 @@ soon as iOS stops requiring them.
   relay confirmed it with a NIP-01 `OK`. Pending states survive a restart. Relay
   attempts back off from 15 seconds to 5 minutes and stop after eight, until the next
   connection.
+- Nothing confirms delivery over the mesh. A link can drop while a payload is on its
+  way, and a session can be stale after the other phone restarted. When a member comes
+  back into range or a new session comes up, admins send them the current state again
+  (at most every 10 seconds), and every sender repeats queued messages from the last 10
+  minutes that the member may have missed. Older ones are left to gossip sync. People
+  removed since the app started get their notice again when they reconnect or ask for a
+  key.
 - A message goes out on the mesh at once and to each member with a known Nostr key.
   If no member is nearby and no relay accepted it, it waits in an encrypted outbox for
   up to 24 hours and is then marked as not delivered.

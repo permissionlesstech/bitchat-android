@@ -103,6 +103,12 @@ internal class GroupMessageDelivery(
         if (environment.isNostrConnected) flushOverNostr()
     }
 
+    /** A member came back into range. Gossip sync covers older messages. */
+    fun onPeerConnected(fingerprint: String) {
+        if (!store.isReady || !outbox.load()) return
+        outbox.resendOverMesh(fingerprint, environment.nowMs - MESH_RESEND_WINDOW_MS)
+    }
+
     fun onRelaysDisconnected() {
         connection += 1
         inFlight.clear()
@@ -201,5 +207,6 @@ internal class GroupMessageDelivery(
     companion object {
         const val MAX_CONTENT_LENGTH = 60_000
         private const val RETRY_MS = 15_000L
+        private const val MESH_RESEND_WINDOW_MS = 10 * 60 * 1000L
     }
 }

@@ -69,6 +69,12 @@ internal class TestNetwork {
     private val links = mutableSetOf<Set<TestPhone>>()
     val phones = mutableListOf<TestPhone>()
 
+    /** Phones whose mesh session went stale: what is sent to them over it is lost. */
+    val staleSessions = mutableSetOf<TestPhone>()
+
+    /** Phones whose link drops whatever is broadcast to them. */
+    val lossyLinks = mutableSetOf<TestPhone>()
+
     /** Whether relays accept events. A refused event is not delivered. */
     var relaysAccept = true
     /** Relays keep events for phones that are offline. */
@@ -245,6 +251,7 @@ internal class TestEnvironment(
     override fun sendState(payload: ByteArray, kind: PendingState, peerID: String) {
         sentStates += SentState(kind, payload, peerID)
         val recipient = network.neighbours(phone).single { it.environment.myPeerID == peerID }
+        if (recipient in network.staleSessions) return
         network.later {
             recipient.coordinator.onState(
                 GroupStateSender(phone.person.fingerprint), kind, payload
@@ -254,7 +261,7 @@ internal class TestEnvironment(
 
     override fun broadcastMessage(payload: ByteArray) {
         broadcasts += payload
-        network.neighbours(phone).forEach {
+        network.neighbours(phone).filterNot { it in network.lossyLinks }.forEach {
             network.later { it.coordinator.onMessage(payload, viaNostr = false) }
         }
     }

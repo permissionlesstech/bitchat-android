@@ -375,6 +375,85 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `a state lost on a stale session arrives with the next session`() {
+        val group = trip(bob, carol)
+        network.staleSessions += bob
+        alice.coordinator.setAdmin(group, carol.fingerprint, true)
+        network.run()
+        assertEquals(2, bob.group.epoch)
+        assertTrue(alice.record.pending.isEmpty())
+
+        network.staleSessions -= bob
+        network.link(alice, bob)
+        assertSameGroup(alice, bob)
+        val writes = bob.groupVault.writes
+        network.link(alice, bob)
+        assertEquals("A repeated state is not written again", writes, bob.groupVault.writes)
+    }
+
+    @Test
+    fun `an invite lost on a dropping link arrives when the member is back`() {
+        network.link(alice, bob)
+        network.staleSessions += bob
+        val group = requireNotNull(
+            alice.coordinator.createGroup("Trip", listOf(bob.fingerprint)).conversationID
+        )
+        network.run()
+        assertNull(bob.store.group(group))
+        network.staleSessions -= bob
+        network.unlink(alice, bob)
+        network.link(alice, bob)
+        assertSameGroup(alice, bob)
+    }
+
+    @Test
+    fun `a message lost on a dropping link is offered again when the member is back`() {
+        val group = trip(bob)
+        network.lossyLinks += bob
+        send(alice, "lost on the way")
+        assertTrue(bob.texts(group).isEmpty())
+        network.lossyLinks -= bob
+        network.unlink(alice, bob)
+        network.link(alice, bob)
+        assertEquals(listOf("lost on the way"), bob.texts(group))
+
+        // Only recent messages are repeated. Older ones are left to gossip sync.
+        network.lossyLinks += bob
+        send(alice, "long ago")
+        network.lossyLinks -= bob
+        network.nowMs += 11 * 60 * 1000
+        network.unlink(alice, bob)
+        network.link(alice, bob)
+        assertEquals(listOf("lost on the way"), bob.texts(group))
+    }
+
+    @Test
+    fun `a lost removal notice is sent again`() {
+        val group = trip(bob, carol)
+        network.staleSessions += bob
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        assertNotNull(bob.store.group(group))
+
+        // Bob hears a message he cannot open and asks for the key.
+        network.staleSessions -= bob
+        send(alice, "after bob")
+        assertNull(bob.store.group(group))
+        assertTrue(bob.texts(group).isEmpty())
+    }
+
+    @Test
+    fun `a removal notice is sent again on the next session`() {
+        val group = trip(bob, carol)
+        network.staleSessions += bob
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        network.staleSessions -= bob
+        network.link(alice, bob)
+        assertNull(bob.store.group(group))
+    }
+
+    @Test
     fun `an invite that never arrived is still sent as an invite`() {
         val group = created()
         listOf(bob, carol).forEach { alice.environment.favorites += it.fingerprint }

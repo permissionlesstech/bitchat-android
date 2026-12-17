@@ -779,6 +779,9 @@ def scenario_group(a: Device, b: Device) -> dict:
     steps["after_restart"] = _group_message(b, a, group, "restart")
 
     a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    # The notice can be lost on a session that went stale while B restarted. A message B
+    # cannot open then makes B ask for the key, and A answers with the notice again.
+    a.cmd_ok("group_send", group=group, content=f"after-{uuid.uuid4().hex[:8]}")
     _group_wait(b, group, absent=True)
     assert _group(a, group)["epoch"] == 5
     steps["removed"] = True
