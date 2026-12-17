@@ -27,9 +27,9 @@ SIGNED = (
 EXPECTED = set(UNSIGNED + SIGNED + ("BITCHAT_BUILDINFO.json", "BITCHAT_SHA256SUMS.unsigned"))
 
 
-def verify(directory: Path) -> None:
+def parse_manifest(path: Path) -> dict[str, str]:
     entries = {}
-    for line in (directory / "BITCHAT_SHA256SUMS").read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *]([^\r\n]+)", line)
         if not match:
             raise ValueError("invalid checksum record")
@@ -38,8 +38,27 @@ def verify(directory: Path) -> None:
         if name not in EXPECTED or name in entries:
             raise ValueError("unexpected or duplicate checksum filename")
         entries[name] = digest.lower()
+    return entries
+
+
+def verify(directory: Path) -> None:
+    entries = parse_manifest(directory / "BITCHAT_SHA256SUMS")
+    unsigned_entries = parse_manifest(directory / "BITCHAT_SHA256SUMS.unsigned")
     if entries.keys() != EXPECTED:
         raise ValueError("checksum manifest must cover every release artifact")
+    # The unsigned sums file is the attested manifest. Match each unsigned
+    # package to the digest listed under its own name, not only the signed file.
+    for name in UNSIGNED:
+        if unsigned_entries.get(name) != entries[name]:
+            raise ValueError(f"unsigned checksum mismatch: {name}")
+    packages = {name for name in entries if name.endswith((".apk", ".aab"))}
+    on_disk = {
+        path.name
+        for path in directory.iterdir()
+        if path.name.endswith((".apk", ".aab"))
+    }
+    if on_disk != packages:
+        raise ValueError("release packages on disk do not match the checksum manifest")
     for name, expected in entries.items():
         path = directory / name
         if path.is_symlink() or not path.is_file():
