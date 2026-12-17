@@ -6,6 +6,7 @@ import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.util.AppConstants
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,11 +25,19 @@ class SecurityManagerAnnounceReplayTest {
         signingPublicKey = signingKey
     ).encode()!!
 
+    private val managers = mutableListOf<SecurityManager>()
+
+    @After
+    fun shutdownManagers() {
+        managers.forEach { it.shutdown() }
+        managers.clear()
+    }
+
     private fun newManager(): SecurityManager {
         val encryptionService = mock<EncryptionService> {
             on { verifyEd25519Signature(any(), any(), any()) } doReturn true
         }
-        return SecurityManager(encryptionService, "1111111111111111")
+        return SecurityManager(encryptionService, "1111111111111111").also { managers += it }
     }
 
     private fun announcePacket(timestampMs: Long): BitchatPacket = BitchatPacket(
