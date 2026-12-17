@@ -48,6 +48,26 @@ share the Noise manager lock. A same-static replacement therefore cannot reuse
 the previous generation's proof or destroy a session while a bound mutation is
 in progress.
 
+## Session recovery
+
+Both behaviours follow the iOS client and use the ordinary XX wire messages.
+
+- An initiator handshake started by the mesh layer owns one automatic retry. If
+  it makes no progress for 10 seconds, the session manager expires it and
+  raises a recovery request. The mesh layer sends the retry only while the peer
+  is still active; otherwise the request is cancelled. The retry itself never
+  retries. Establishment, a new handshake, or peer removal cancels a pending
+  request, and a request that finds a handshake already in progress transfers
+  its retry to that handshake.
+- The BLE mesh records the exact direct link each handshake completed on, while
+  that link is current and bound to the peer. When a verified direct announce
+  arrives on a link that no current link proof covers and an established
+  session exists, the session is revalidated with a fresh handshake. The
+  replacement initiator produces message 1 before the cached transport is
+  retired, so no new traffic is encrypted under keys the reconnected peer may
+  have lost. Revalidation runs at most once per link per minute; link IDs are
+  unique per connection.
+
 ## Remaining TOFU boundary
 
 The first public announcement is still self-signed trust-on-first-use. An

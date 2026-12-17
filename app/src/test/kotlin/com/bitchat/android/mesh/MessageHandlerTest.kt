@@ -412,17 +412,15 @@ class MessageHandlerTest {
     }
 
     @Test
-    fun `decrypt failures without an established session never reset`() = runBlocking {
+    fun `decrypt failures without an established session start a handshake but never reset`() = runBlocking {
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
         val packet = encryptedPacket()
 
-        repeat(4) {
-            assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
-        }
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
 
         verify(delegate, never()).removeNoiseSession(any())
-        verify(delegate, never()).initiateNoiseHandshake(any())
+        verify(delegate).initiateNoiseHandshake(peerID)
     }
 
     @Test
