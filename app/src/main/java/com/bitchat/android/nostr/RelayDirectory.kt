@@ -108,7 +108,6 @@ object RelayDirectory {
         if (entries.isEmpty() || count <= 0) return emptyList()
         val seen = LinkedHashSet<String>()
         entries
-            .map { it.copy(url = canonicalRelayUrl(it.url)) }
             .sortedWith(
                 compareBy<RelayInfo> { haversineMeters(lat, lon, it.latitude, it.longitude) }
                     .thenBy { relaySortKey(it.url) }
@@ -157,7 +156,7 @@ object RelayDirectory {
     }
 
     private fun relaySortKey(url: String): String =
-        url.substringAfter("://", url).substringBefore('/').substringBefore(':')
+        url.substringAfter("://", url).substringBefore('/')
 
     // ===== Implementation details =====
 
