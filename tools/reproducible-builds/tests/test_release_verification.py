@@ -61,7 +61,14 @@ else:
             self.archive(self.assets / f"{prefix}-release-unsigned.aab", [("base/dex/classes.dex", b"fixture")])
             shutil.copy(self.assets / f"{prefix}-release-unsigned.aab", self.assets / f"{prefix}-play-upload.aab")
         (self.assets / "BITCHAT_BUILDINFO.json").write_text('{"sourceCommit": "synthetic"}\n')
-        (self.assets / "BITCHAT_SHA256SUMS.unsigned").write_text("synthetic attested manifest\n")
+        unsigned = [
+            path for path in sorted(self.assets.iterdir())
+            if path.name.endswith(("-unsigned.apk", "-unsigned.aab"))
+        ]
+        (self.assets / "BITCHAT_SHA256SUMS.unsigned").write_text("".join(
+            hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name + "\n"
+            for path in unsigned
+        ))
         self.checksums()
 
     @staticmethod
