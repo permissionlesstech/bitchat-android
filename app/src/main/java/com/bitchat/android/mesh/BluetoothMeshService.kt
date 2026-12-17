@@ -276,6 +276,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun onPeerRemoved(peerID: String) {
                 authenticatedPeerState.clear(peerID)
                 try { gossipSyncManager.removeAnnouncementForPeer(peerID) } catch (_: Exception) { }
+                publishDirectPeers()
                 // Remove from mesh graph topology to prevent routing through stale peers
                 try { com.bitchat.android.services.meshgraph.MeshGraphService.getInstance().removePeer(peerID) } catch (_: Exception) { }
 
@@ -331,6 +332,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
+
+            override fun peerIDForRelayAddress(relayAddress: String): String? =
+                connectionManager.addressPeerMap[relayAddress]
+            override fun isValidSyncResponse(neighborPeerID: String): Boolean =
+                gossipSyncManager.isValidSyncResponse(neighborPeerID)
         }
         
         // MessageHandler delegates
@@ -539,8 +545,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         
         // PacketProcessor delegates
         packetProcessor.delegate = object : PacketProcessorDelegate {
-            override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean {
-                return securityManager.validatePacket(packet, peerID)
+            override fun validatePacketSecurity(packet: BitchatPacket, peerID: String, relayAddress: String?): Boolean {
+                return securityManager.validatePacket(packet, peerID, relayAddress)
             }
             
             override fun updatePeerLastSeen(peerID: String) {
@@ -584,6 +590,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                             "Observed direct BLE route ${observation.relayAddress} to ${observation.peerID}"
                         )
                         try { peerManager.refreshPeerList() } catch (_: Exception) { }
+                        publishDirectPeers()
                         try {
                             gossipSyncManager.scheduleInitialSyncToPeer(observation.peerID, 1_000)
                         } catch (_: Exception) { }
@@ -696,6 +703,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
                 // refresh peer list on disconnect.
                 try { peerManager.refreshPeerList() } catch (_: Exception) { }
+                publishDirectPeers()
 
                 // ConnectionTracker already removes an observed mapping only when this exact
                 // link is still current. Do not remove by reusable address here: this may be a late
@@ -1341,17 +1349,31 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
     }
 
+    private fun publishDirectPeers(): Set<String> {
+        if (!isActive) {
+            try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
+            return emptySet()
+        }
+        val direct = try {
+            peerManager.getVerifiedPeers()
+                .filter { it.value.isDirectConnection }
+                .keys
+                .toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+        try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+        return direct
+    }
+
     /**
      * Collect up to 10 direct neighbors for gossip TLV.
      */
     private fun getDirectPeerIDsForGossip(): List<String> {
         return try {
-            // Prefer verified peers that are currently marked as direct
-            val verified = peerManager.getVerifiedPeers()
-            val direct = verified.filter { it.value.isDirectConnection }.keys.toSet()
             // Publish this transport's direct peers and gossip the cross-transport union so a
             // node connected via multiple transports advertises a complete neighbor list.
-            try { com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", direct) } catch (_: Exception) { }
+            val direct = publishDirectPeers()
             val union = try {
                 com.bitchat.android.services.AppStateStore.getDirectPeers().ifEmpty { direct }
             } catch (_: Exception) { direct }
@@ -1600,6 +1622,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             securityManager.clearAllData()
             peerManager.clearAllPeers()
             peerManager.clearAllFingerprints()
+            try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
             try { gossipSyncManager.clear() } catch (_: Exception) { }
         } catch (e: Exception) {
             Log.e(TAG, "Error clearing mesh service internal data: ${e.message}")

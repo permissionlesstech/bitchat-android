@@ -54,6 +54,12 @@ class PacketRelayManager(private val myPeerID: String) {
             Log.d(TAG, "Packet from ourselves, skipping relay")
             return
         }
+
+        // Sync responses are strictly local-only and must never be relayed
+        if (packet.isRSR) {
+            Log.d(TAG, "Packet marked as sync response (RSR), skipping relay")
+            return
+        }
         
         // Check TTL and decrement
         if (packet.ttl == 0u.toUByte()) {

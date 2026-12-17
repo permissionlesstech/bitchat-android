@@ -34,6 +34,7 @@ class FragmentManager {
     // iOS equivalent: fragmentMetadata: [String: (type: UInt8, total: Int, timestamp: Date)]
     private val fragmentMetadata = ConcurrentHashMap<String, Triple<UByte, Int, Long>>() // originalType, totalFragments, timestamp
     private val fragmentCumulativeSize = ConcurrentHashMap<String, Int>()
+    private val fragmentMaxOuterTtl = ConcurrentHashMap<String, UByte>()
 
     private val fragmentStateLock = Any()
     private var globalBufferedBytes: Long = 0L
@@ -275,6 +276,9 @@ class FragmentManager {
 
                 fragmentMap[fragmentPayload.index] = fragmentPayload.data
                 fragmentCumulativeSize[fragmentIDString] = newSize
+                val prevMaxOuterTtl = fragmentMaxOuterTtl[fragmentIDString] ?: 0u.toUByte()
+                val maxOuterTtl = if (packet.ttl > prevMaxOuterTtl) packet.ttl else prevMaxOuterTtl
+                fragmentMaxOuterTtl[fragmentIDString] = maxOuterTtl
                 globalBufferedBytes += delta
                 if (isNewSet) {
                     cleanupWakeup.trySend(Unit)
@@ -300,7 +304,10 @@ class FragmentManager {
                     if (originalPacket != null) {
                         removeFragmentSetLocked(fragmentIDString)
 
-                        val suppressedTtlPacket = originalPacket.copy(ttl = 0u.toUByte())
+                        val effectiveOriginalTtl = if (maxOuterTtl > originalPacket.ttl) maxOuterTtl else originalPacket.ttl
+                        val suppressedTtlPacket = originalPacket.copy(
+                            ttl = 0u.toUByte(), reassembledOriginalTtl = effectiveOriginalTtl
+                        )
                         return suppressedTtlPacket
                     } else {
                         val metadata = fragmentMetadata[fragmentIDString]
@@ -319,6 +326,7 @@ class FragmentManager {
     private fun removeFragmentSetLocked(fragmentIDString: String) {
         incomingFragments.remove(fragmentIDString)
         fragmentMetadata.remove(fragmentIDString)
+        fragmentMaxOuterTtl.remove(fragmentIDString)
         val bytes = fragmentCumulativeSize.remove(fragmentIDString)?.toLong() ?: 0L
         if (bytes != 0L) {
             globalBufferedBytes = (globalBufferedBytes - bytes).coerceAtLeast(0L)
@@ -404,6 +412,7 @@ class FragmentManager {
             incomingFragments.clear()
             fragmentMetadata.clear()
             fragmentCumulativeSize.clear()
+            fragmentMaxOuterTtl.clear()
             globalBufferedBytes = 0L
         }
     }

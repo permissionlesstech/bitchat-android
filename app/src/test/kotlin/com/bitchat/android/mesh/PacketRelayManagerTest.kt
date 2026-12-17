@@ -113,6 +113,48 @@ class PacketRelayManagerTest {
         verify(delegate).broadcastPacket(any())
     }
 
+    @Test
+    fun `sync response packet with non-zero TTL is not broadcast relayed`() = runTest {
+        val packet = createPacket(null).copy(isRSR = true, ttl = 5u)
+        val routedPacket = RoutedPacket(packet, otherPeerID)
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
+    @Test
+    fun `sync response packet with source route and non-zero TTL is not relayed`() = runTest {
+        val route = listOf(
+            hexStringToPeerBytes(myPeerID),
+            hexStringToPeerBytes(nextHopPeerID)
+        )
+        val packet = createPacket(route, finalRecipientID).copy(isRSR = true, ttl = 5u)
+        val routedPacket = RoutedPacket(packet, otherPeerID)
+        whenever(delegate.sendToPeer(any(), any())).thenReturn(true)
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
+    @Test
+    fun `sync response fragment with non-zero TTL is not relayed`() = runTest {
+        val packet = createPacket(null).copy(
+            type = MessageType.FRAGMENT.value,
+            isRSR = true,
+            ttl = 5u
+        )
+        val routedPacket = RoutedPacket(packet, otherPeerID)
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        verify(delegate, never()).sendToPeer(any(), any())
+        verify(delegate, never()).broadcastPacket(any())
+    }
+
     private fun hexStringToPeerBytes(hex: String): ByteArray {
         val result = ByteArray(8)
         var idx = 0
