@@ -8,6 +8,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -211,6 +212,7 @@ class GeohashBookmarksStore private constructor(
                     )
                     val admins = linkedSetOf<String>()
                     for (loc in points) {
+                        ensureActive()
                         try {
                             val list = geocoderProvider.getFromLocation(loc.latitude, loc.longitude, 1)
                             val a = list.firstOrNull()
@@ -218,6 +220,8 @@ class GeohashBookmarksStore private constructor(
                             val country = a?.countryName?.takeIf { !it.isNullOrEmpty() }
                             if (admin != null) admins.add(admin)
                             else if (country != null) admins.add(country)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {}
                         if (admins.size >= 2) break
                     }
@@ -233,20 +237,25 @@ class GeohashBookmarksStore private constructor(
                     pickNameForLength(gh.length, a)
                 }
 
+                ensureActive()
                 commitResolvedName(gh, name)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Log.w(TAG, "Bookmark name resolution failed")
             } finally {
-                finishResolving(gh)
+                finishResolving(gh, coroutineContext[Job])
             }
         }
         resolveJobs[gh] = job
     }
 
     @Synchronized
-    private fun finishResolving(geohash: String) {
+    private fun finishResolving(geohash: String, job: Job?) {
         resolving.remove(geohash)
-        resolveJobs.remove(geohash)
+        if (job != null && resolveJobs[geohash] === job) {
+            resolveJobs.remove(geohash)
+        }
     }
 
     /**
