@@ -1,8 +1,10 @@
 package com.bitchat.android.nostr
 
 import com.bitchat.android.util.AppConstants
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +27,14 @@ class NostrTimestampPolicyTest {
     @Test
     fun `subscription cutoff includes randomized two-day-old messages`() {
         assertEquals(1_699_653_500_000L, NostrTimestampPolicy.giftWrapSinceMillis(1_700_000_000_000L))
+    }
+
+    @Test
+    fun `rumor created_at must be an int with no remainder`() {
+        assertEquals(1_700_000_000, NostrTimestampPolicy.exactJsonInt(JsonParser.parseString("1700000000")))
+        assertNull(NostrTimestampPolicy.exactJsonInt(JsonParser.parseString("1700000000.5")))
+        assertNull(NostrTimestampPolicy.exactJsonInt(JsonParser.parseString("3000000000")))
+        assertNull(NostrTimestampPolicy.exactJsonInt(JsonParser.parseString("\"1700000000\"")))
     }
 
     @Test

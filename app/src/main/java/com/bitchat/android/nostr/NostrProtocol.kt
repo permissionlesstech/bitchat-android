@@ -324,10 +324,12 @@ object NostrProtocol {
             }
             
             val jsonObject = jsonElement.asJsonObject
+            val createdAt = NostrTimestampPolicy.exactJsonInt(jsonObject.get("created_at"))
+                ?: return null
             NostrEvent(
                 id = jsonObject.get("id")?.asString ?: "",
                 pubkey = jsonObject.get("pubkey")?.asString ?: "",
-                createdAt = jsonObject.get("created_at")?.asInt ?: 0,
+                createdAt = createdAt,
                 kind = jsonObject.get("kind")?.asInt ?: 0,
                 tags = parseTagsFromJson(jsonObject.get("tags")?.asJsonArray) ?: emptyList(),
                 content = jsonObject.get("content")?.asString ?: "",

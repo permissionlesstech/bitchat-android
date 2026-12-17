@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import com.bitchat.android.util.AppConstants
+import com.google.gson.JsonElement
 
 /**
  * Client-side timestamp windows for inbound Nostr DMs.
@@ -21,6 +22,20 @@ object NostrTimestampPolicy {
      * Accept an inner rumor `created_at` inside
      * `[now − lookback − skew, now + skew]`.
      */
+    /**
+     * Gson `asInt` truncates and wraps. A rumor timestamp is only usable when
+     * `created_at` is a JSON number that fits in an Int with no fractional part.
+     */
+    fun exactJsonInt(element: JsonElement?): Int? {
+        val primitive = element?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+        if (!primitive.isNumber) return null
+        val decimal = runCatching { primitive.asBigDecimal }.getOrNull() ?: return null
+        if (decimal.stripTrailingZeros().scale() > 0) return null
+        val value = runCatching { decimal.longValueExact() }.getOrNull() ?: return null
+        if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) return null
+        return value.toInt()
+    }
+
     fun isPlausibleRumorTimestamp(
         tsSeconds: Int,
         nowSeconds: Long = System.currentTimeMillis() / 1000L
