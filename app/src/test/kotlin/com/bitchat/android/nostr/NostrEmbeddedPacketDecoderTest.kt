@@ -29,8 +29,9 @@ class NostrEmbeddedPacketDecoderTest {
     @Test
     fun `rejects an encoding that cannot fit under the byte ceiling`() {
         val maxBytes = 16
-        // 4 chars encode at most 3 bytes; 24 chars would decode to ~18 bytes.
-        val oversizedEncoding = "A".repeat(24)
+        // 16 bytes encode to 24 characters. Android's decoder ignores trailing
+        // whitespace, so the length check has to count those spaces too.
+        val oversizedEncoding = "AAAA" + " ".repeat(24)
         assertNull(NostrEmbeddedPacketDecoder.decodeBounded(oversizedEncoding, maxBytes = maxBytes))
     }
 
