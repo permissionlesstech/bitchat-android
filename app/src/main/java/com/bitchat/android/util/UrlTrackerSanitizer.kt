@@ -31,7 +31,6 @@ object UrlTrackerSanitizer {
         "yclid",
         "mc_cid",
         "mc_eid",
-        "si",
         "spm",
         "ref_src",
         "ref_url",
@@ -47,10 +46,17 @@ object UrlTrackerSanitizer {
         "vero_"
     )
 
-    fun isTrackingParameter(name: String): Boolean {
+    fun isTrackingParameter(name: String, host: String? = null): Boolean {
         val lower = name.lowercase()
+        if (lower == "si") return hostUsesShareIdentifier(host)
         if (lower in exactTrackerKeys) return true
         return trackerPrefixes.any { lower.startsWith(it) }
+    }
+
+    /** `si` is a tracker on YouTube. Azure Storage uses the same name in signed links. */
+    private fun hostUsesShareIdentifier(host: String?): Boolean {
+        val normalized = host?.lowercase()?.removePrefix("www.") ?: return false
+        return normalized == "youtu.be" || normalized == "youtube.com" || normalized.endsWith(".youtube.com")
     }
 
     fun inspect(rawUrl: String): InspectionResult {
@@ -69,7 +75,7 @@ object UrlTrackerSanitizer {
             if (pair.isEmpty()) continue
             val rawKey = pair.substringBefore("=")
             val key = decodeQueryKey(rawKey)
-            if (isTrackingParameter(key)) {
+            if (isTrackingParameter(key, uri.host)) {
                 removed.add(key)
             } else {
                 kept.add(pair)

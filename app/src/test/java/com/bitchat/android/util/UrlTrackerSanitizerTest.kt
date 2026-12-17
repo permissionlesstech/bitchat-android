@@ -28,6 +28,15 @@ class UrlTrackerSanitizerTest {
     }
 
     @Test
+    fun keepsAzureSignedLinkIdentifier() {
+        val url = "https://account.blob.core.windows.net/container/file?si=policy&sig=abc"
+        val result = UrlTrackerSanitizer.inspect(url)
+
+        assertFalse(result.hasTrackers)
+        assertEquals(url, result.sanitizedUrl)
+    }
+
+    @Test
     fun decodesPercentEncodedTrackerKeys() {
         val url = "https://example.com/?%75tm_source=campaign&keep=1"
         val result = UrlTrackerSanitizer.inspect(url)
