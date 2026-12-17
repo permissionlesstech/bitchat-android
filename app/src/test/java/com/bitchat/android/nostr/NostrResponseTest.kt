@@ -18,6 +18,12 @@ class NostrResponseTest {
     }
 
     @Test
+    fun closedWithoutAReasonStaysUnknown() {
+        val arr = JsonParser.parseString("""["CLOSED","sub-1"]""").asJsonArray
+        assertTrue(NostrResponse.fromJsonArray(arr) is NostrResponse.Unknown)
+    }
+
+    @Test
     fun parsesAuthResponse() {
         val arr = JsonParser.parseString("""["AUTH","challenge-token-123"]""").asJsonArray
         val response = NostrResponse.fromJsonArray(arr)

@@ -188,9 +188,9 @@ sealed class NostrResponse {
                     }
 
                     "CLOSED" -> {
-                        if (jsonArray.size() >= 2) {
-                            val subscriptionId = jsonArray[1].asString
-                            val message = if (jsonArray.size() >= 3) jsonArray[2].asString else ""
+                        val subscriptionId = jsonArray.stringAt(1)
+                        val message = jsonArray.stringAt(2)
+                        if (subscriptionId != null && message != null) {
                             Closed(subscriptionId, message)
                         } else {
                             Unknown(jsonArray.toString())
@@ -224,6 +224,13 @@ sealed class NostrResponse {
             )
         }
         
+        private fun JsonArray.stringAt(index: Int): String? {
+            if (index !in 0 until size()) return null
+            val element = get(index) ?: return null
+            val primitive = element.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+            return primitive.takeIf { it.isString }?.asString
+        }
+
         private fun parseTagsFromJson(tagsArray: JsonArray?): List<List<String>> {
             if (tagsArray == null) return emptyList()
             
