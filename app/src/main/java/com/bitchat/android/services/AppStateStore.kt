@@ -20,6 +20,7 @@ object AppStateStore {
     private val reservedPrivateMessageIds = mutableSetOf<String>()
     private val seenPublicMessageKeys = mutableSetOf<String>()
     private val retainedPublicMessageIds = mutableSetOf<String>()
+    private val publicMessageSortTimeMs = HashMap<String, Long>()
     private val recentPublicMessageIds = linkedSetOf<String>()
     private val recentPublicMessageKeys = ArrayDeque<String>()
     private val peerIdsByTransport = mutableMapOf<String, Set<String>>()
@@ -864,17 +865,15 @@ object AppStateStore {
         val window = ArrayList<BitchatMessage>(messages.size - start + 1)
         for (index in start until messages.size) window.add(messages[index])
         val receivedAtMs = System.currentTimeMillis()
-        val effectiveMs = com.bitchat.android.util.MessageTimestampOrdering.effectiveTimestampMs(
+        publicMessageSortTimeMs[message.id] = com.bitchat.android.util.MessageTimestampOrdering.effectiveTimestampMs(
             message.timestamp.time,
             receivedAtMs
         )
-        val placed = if (message.timestamp.time == effectiveMs) {
-            message
-        } else {
-            message.copy(timestamp = java.util.Date(effectiveMs))
-        }
-        window.add(placed)
-        window.sortWith(compareBy<BitchatMessage> { it.timestamp.time }.thenBy { it.id })
+        window.add(message)
+        window.sortWith(
+            compareBy<BitchatMessage> { publicMessageSortTimeMs[it.id] ?: it.timestamp.time }
+                .thenBy { it.id }
+        )
         return window
     }
 
@@ -940,6 +939,7 @@ object AppStateStore {
             privateConversationGeneration += 1
             seenPublicMessageKeys.clear()
             retainedPublicMessageIds.clear()
+            publicMessageSortTimeMs.clear()
             recentPublicMessageIds.clear()
             recentPublicMessageKeys.clear()
             PrivateMessageArrivalOrder.clear()
