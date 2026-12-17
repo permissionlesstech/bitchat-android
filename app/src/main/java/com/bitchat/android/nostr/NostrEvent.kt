@@ -219,6 +219,7 @@ object NostrKind {
     const val GIFT_WRAP = 1059       // NIP-17 gift wrap
     const val EPHEMERAL_EVENT = 20000 // For geohash channels
     const val GEOHASH_PRESENCE = 20001 // For geohash presence heartbeat
+    const val BLOSSOM_AUTH = 24242    // Blossom upload authorization (BUD-02), never sent to relays
 }
 
 private fun nostrHexNibble(c: Char): Int {

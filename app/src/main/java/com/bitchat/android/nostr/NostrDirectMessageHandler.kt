@@ -4,12 +4,14 @@ import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
@@ -152,6 +154,7 @@ class NostrDirectMessageHandler(
                     id = pm.messageID,
                     sender = senderNickname,
                     content = pm.content,
+                    type = RemoteMediaReference.messageTypeOf(pm.content),
                     timestamp = timestamp,
                     isRelay = false,
                     isPrivate = true,
@@ -209,12 +212,12 @@ class NostrDirectMessageHandler(
                 val file = BitchatFilePacket.decode(payload.data)
                 if (file != null) {
                     val uniqueMsgId = java.util.UUID.randomUUID().toString().uppercase()
-                    val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(application, file)
+                    val savedPath = FileUtils.saveIncomingFile(application, file)
                     val message = BitchatMessage(
                         id = uniqueMsgId,
                         sender = senderNickname,
                         content = savedPath,
-                        type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
+                        type = FileUtils.messageTypeForMime(file.mimeType),
                         timestamp = timestamp,
                         isRelay = false,
                         isPrivate = true,
@@ -231,7 +234,7 @@ class NostrDirectMessageHandler(
                         )
                     }
                     if (!admitted) {
-                        com.bitchat.android.features.file.FileUtils.deleteStoredMediaPaths(
+                        FileUtils.deleteStoredMediaPaths(
                             application,
                             listOf(savedPath)
                         )

@@ -1,6 +1,9 @@
 package com.bitchat.android.nostr
 
 import android.os.Build
+import com.bitchat.android.features.media.remote.RemoteMediaFixture
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
@@ -9,6 +12,7 @@ import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
+import com.bitchat.android.ui.NotificationTextUtils
 import com.bitchat.android.ui.PrivateChatManager
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
@@ -191,6 +195,56 @@ class NostrDirectMessageHandlerTest {
         } finally {
             dataManager.removeGeohashBlockedUser(sender.publicKeyHex.lowercase())
         }
+    }
+
+    @Test
+    fun `media reference arrives as a photo that is not loaded yet`() {
+        val application = RuntimeEnvironment.getApplication()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val dataManager = DataManager(application)
+        val seenStore = mock<SeenMessageStore>()
+        whenever(seenStore.hasDelivered(any())).thenReturn(true)
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+        val handler = NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore }
+        )
+        val recipient = NostrIdentity.generate()
+        val now = (System.currentTimeMillis() / 1000).toInt()
+
+        handler.onGiftWrap(
+            privateMessageGiftWrap(
+                content = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                        content = RemoteMediaFixture.MARKER,
+                        messageID = "photo"
+                    )
+                ),
+                sender = NostrIdentity.generate(),
+                recipient = recipient,
+                rumorCreatedAt = now - 60,
+                giftWrapCreatedAt = now - 5
+            ),
+            "",
+            recipient
+        )
+        waitForMessage(state, "photo")
+
+        val message = state.getPrivateChatsValue().values.single().single()
+        assertEquals(BitchatMessageType.Image, message.type)
+        assertEquals(RemoteMediaFixture.URL, message.remoteMedia?.url)
+        assertEquals("📷 sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
     }
 
     private fun waitForMessage(state: ChatState, messageId: String) {

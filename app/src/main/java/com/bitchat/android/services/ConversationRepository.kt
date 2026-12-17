@@ -10,6 +10,7 @@ import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -96,6 +97,8 @@ class ConversationRepository internal constructor(
             try {
                 if (pruneFirst) {
                     deleteStoredMedia(database.pruneToRetentionLimits())
+                    // Transfers live in memory, so none started by an earlier process is running.
+                    database.failInterruptedTransfers()
                 }
                 onLoaded(database.loadInitialSnapshot())
                 _storeState.value = ConversationStoreState.Ready
@@ -185,6 +188,16 @@ class ConversationRepository internal constructor(
             }
         }
     }
+
+    suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
+        withContext(dispatcher) {
+            try {
+                database.replaceMessageContent(messageID, content)
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist message content: ${error.message}")
+                false
+            }
+        }
 
     fun markRead(messageID: String) {
         scope.launch {
@@ -393,6 +406,7 @@ internal class ConversationDatabase(
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
         internal const val DATABASE_VERSION = 4
         private const val PRUNE_INTERVAL = 64
+        private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
     }
 
@@ -858,6 +872,57 @@ internal class ConversationDatabase(
         )
     }
 
+    /** Marks messages that were still being sent as failed. */
+    fun failInterruptedTransfers() {
+        val interrupted = DeliveryStatus.Failed("interrupted")
+        writableDatabase.inTransaction {
+            val messages = rawQuery(
+                "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
+                    "FROM private_messages WHERE delivery_type = ?",
+                arrayOf(PARTIALLY_DELIVERED_TYPE.toString())
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.toMessage()) }
+            }
+            messages.forEach { message ->
+                update(
+                    "private_messages",
+                    ContentValues().apply {
+                        putAll(deliveryValues(interrupted, includeSensitiveText = false))
+                        put(
+                            "payload_ciphertext",
+                            encryptMessagePayload(message.copy(deliveryStatus = interrupted))
+                        )
+                    },
+                    "message_id = ?",
+                    arrayOf(message.id)
+                )
+            }
+        }
+    }
+
+    /** Returns false if the message does not exist (any more). */
+    fun replaceMessageContent(messageID: String, content: String): Boolean =
+        writableDatabase.inTransaction {
+            val current = rawQuery(
+                "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
+                    "FROM private_messages WHERE message_id = ?",
+                arrayOf(messageID)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.toMessage() else null
+            } ?: return@inTransaction false
+            val replacement = current.copy(content = content)
+            update(
+                "private_messages",
+                ContentValues().apply {
+                    put("payload_ciphertext", encryptMessagePayload(replacement))
+                },
+                "message_id = ?",
+                arrayOf(messageID)
+            )
+            registerAttachmentLocked(this, replacement)
+            true
+        }
+
     fun updateDeliveryStatus(messageID: String, status: DeliveryStatus) {
         val db = writableDatabase
         var found = false
@@ -877,13 +942,7 @@ internal class ConversationDatabase(
         }
 
         if (!found) return
-        val mayReplace = when {
-            status is DeliveryStatus.Failed ->
-                existing !is DeliveryStatus.Delivered && existing !is DeliveryStatus.Read
-            existing is DeliveryStatus.Failed -> true
-            else -> statusPriority(status) >= statusPriority(existing)
-        }
-        if (!mayReplace) return
+        if (!existing.canBecome(status)) return
         db.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
@@ -1699,21 +1758,11 @@ internal class ConversationDatabase(
                 if (includeSensitiveText) put("delivery_text", status.reason) else putNull("delivery_text")
             }
             is DeliveryStatus.PartiallyDelivered -> {
-                put("delivery_type", 6)
+                put("delivery_type", PARTIALLY_DELIVERED_TYPE)
                 put("delivery_reached", status.reached)
                 put("delivery_total", status.total)
             }
         }
-    }
-
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Failed -> 0
-        DeliveryStatus.Sending -> 1
-        DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
     }
 
     private fun Cursor.toMessage(): BitchatMessage {
@@ -1777,7 +1826,7 @@ internal class ConversationDatabase(
             at = Date(nullableLong("delivery_at") ?: 0L)
         )
         5 -> DeliveryStatus.Failed(deliveryText.orEmpty())
-        6 -> DeliveryStatus.PartiallyDelivered(
+        PARTIALLY_DELIVERED_TYPE -> DeliveryStatus.PartiallyDelivered(
             reached = nullableInt("delivery_reached") ?: 0,
             total = nullableInt("delivery_total") ?: 0
         )

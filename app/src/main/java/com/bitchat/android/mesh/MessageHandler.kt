@@ -106,6 +106,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                             id = privateMessage.messageID,
                             sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
                             content = privateMessage.content,
+                            type = com.bitchat.android.model.RemoteMediaReference
+                                .messageTypeOf(privateMessage.content),
                             timestamp = java.util.Date(packet.timestamp.toLong()),
                             isRelay = false,
                             originalSender = null,
