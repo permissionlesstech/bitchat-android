@@ -15,8 +15,7 @@ object ArtiGuardStateRecovery {
         val jsonLoadFailure = text.contains("json error") ||
             text.contains("expected value") ||
             text.contains("corrupted data in persistent state")
-        if (mentionsGuardsFile && jsonLoadFailure) return true
-        return text.contains("problem accessing persistent guard state")
+        return mentionsGuardsFile && jsonLoadFailure
     }
 
     /**

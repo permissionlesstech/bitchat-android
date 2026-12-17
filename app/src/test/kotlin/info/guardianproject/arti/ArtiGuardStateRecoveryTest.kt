@@ -37,6 +37,15 @@ class ArtiGuardStateRecoveryTest {
     }
 
     @Test
+    fun `a guard file read error is not treated as corrupt json`() {
+        assertFalse(
+            ArtiGuardStateRecovery.isCorruptPersistentGuardState(
+                listOf("Problem accessing persistent guard state: failed to read state/guards.json")
+            )
+        )
+    }
+
+    @Test
     fun `a generic init failure does not quarantine guard state`() {
         assertFalse(
             ArtiGuardStateRecovery.isCorruptPersistentGuardState(
