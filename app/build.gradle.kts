@@ -6,18 +6,51 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Opt-in instrumentation of the minified variant; production release signing is unchanged.
+val releaseUiTests = providers.gradleProperty("releaseUiTests").orNull == "true"
+val composerUiTests = providers.gradleProperty("composerUiTests").orNull == "true"
+require(!(releaseUiTests && composerUiTests)) { "Select one UI test configuration" }
+
+val githubReleaseCertSha256 = providers
+    .environmentVariable("BITCHAT_GITHUB_RELEASE_CERT_SHA256")
+    .orElse(providers.gradleProperty("BITCHAT_GITHUB_RELEASE_CERT_SHA256"))
+    .orElse("")
+val normalizedGithubReleaseCertSha256 = githubReleaseCertSha256.get()
+    .replace(":", "")
+    .trim()
+    .lowercase()
+require(
+    normalizedGithubReleaseCertSha256.isEmpty() ||
+        normalizedGithubReleaseCertSha256.matches(Regex("[a-f0-9]{64}"))
+) {
+    "BITCHAT_GITHUB_RELEASE_CERT_SHA256 must be a SHA-256 certificate fingerprint"
+}
+
 android {
     namespace = "com.bitchat.android"
     compileSdk = libs.versions.compileSdk.get().toInt()
+    buildToolsVersion = libs.versions.buildTools.get()
+    if (releaseUiTests) testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.bitchat.droid"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 36
-        versionName = "1.7.5"
+        versionCode = 42
+        versionName = "2.2.0"
+        buildConfigField(
+            "String",
+            "GITHUB_RELEASE_CERT_SHA256",
+            "\"$normalizedGithubReleaseCertSha256\""
+        )
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = if (composerUiTests) {
+            "com.bitchat.android.ui.ComposerPanicTestRunner"
+        } else if (releaseUiTests) {
+            "com.bitchat.android.ui.ReleaseScannerTestRunner"
+        } else {
+            "com.bitchat.android.ui.PerformanceTestRunner"
+        }
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -30,20 +63,34 @@ android {
         includeInBundle = false
     }
 
+    if (composerUiTests) {
+        sourceSets.getByName("androidTest").kotlin.directories.add("src/composerAndroidTest/java")
+    }
+
     buildTypes {
         debug {
+            if (composerUiTests) applicationIdSuffix = ".composerTest"
             ndk {
                 // Include x86_64 for emulator support during development
                 abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a", "x86")
             }
         }
         release {
+            if (releaseUiTests) {
+                signingConfig = signingConfigs.getByName("debug")
+                proguardFiles("release-instrumentation.pro")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            vcsInfo {
+                // BUILDINFO.json and attestations carry the verified commit
+                // without depending on host-specific Git/worktree paths.
+                include = false
+            }
         }
     }
 
@@ -71,6 +118,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
@@ -84,7 +132,15 @@ android {
     }
 }
 
+composeCompiler {
+    // Kotlin 2.4.10's optional Compose group-key mapping depends on unspecified
+    // class-file iteration order. Keep the normal R8 mapping, but omit that
+    // augmentation until its producer is deterministic across clean builds.
+    includeComposeMappingFile.set(false)
+}
+
 kotlin {
+    jvmToolchain(21)
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_11)
     }
@@ -134,6 +190,12 @@ dependencies {
     // WebSocket
     implementation(libs.okhttp)
 
+    // WorkManager for background APK downloads
+    implementation(libs.androidx.work.runtime.ktx)
+
+    // HTTP Server for hotspot APK sharing
+    implementation(libs.nanohttpd)
+
     // Arti (Tor in Rust) Android bridge - custom build from latest source
     // Built with rustls, 16KB page size support, and onio//un service client
     // Native libraries are in src/tor/jniLibs/ (extracted from arti-custom.aar)
@@ -151,8 +213,12 @@ dependencies {
     
     // Testing
     testImplementation(libs.bundles.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.bundles.compose.testing)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 

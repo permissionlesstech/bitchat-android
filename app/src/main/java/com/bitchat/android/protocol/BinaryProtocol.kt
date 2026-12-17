@@ -1,6 +1,7 @@
 package com.bitchat.android.protocol
 
 import android.os.Parcelable
+import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -18,11 +19,22 @@ enum class MessageType(val value: UByte) {
     FRAGMENT(0x20u), // Fragmentation for large packets
     REQUEST_SYNC(0x21u), // GCS-based sync request
     FILE_TRANSFER(0x22u), // New: File transfer packet (BLE voice notes, etc.)
-    GROUP_MESSAGE(0x25u); // Opaque private-group ciphertext broadcast
+    GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
+    VOICE_FRAME(0x29u); // Ephemeral live push-to-talk frame; never added to gossip sync
 
     companion object {
-        fun fromValue(value: UByte): MessageType? {
-            return values().find { it.value == value }
+        fun fromValue(value: UByte): MessageType? = when (value) {
+            0x01u.toUByte() -> ANNOUNCE
+            0x02u.toUByte() -> MESSAGE
+            0x03u.toUByte() -> LEAVE
+            0x10u.toUByte() -> NOISE_HANDSHAKE
+            0x11u.toUByte() -> NOISE_ENCRYPTED
+            0x20u.toUByte() -> FRAGMENT
+            0x21u.toUByte() -> REQUEST_SYNC
+            0x22u.toUByte() -> FILE_TRANSFER
+            0x25u.toUByte() -> GROUP_MESSAGE
+            0x29u.toUByte() -> VOICE_FRAME
+            else -> null
         }
     }
 }
@@ -33,6 +45,27 @@ enum class MessageType(val value: UByte) {
 object SpecialRecipients {
     val BROADCAST = ByteArray(8) { 0xFF.toByte() }  // All 0xFF = broadcast
 }
+
+/**
+ * Payload as it arrived on the wire, set by [BinaryProtocol.decode].
+ *
+ * Signatures cover a re-encoding of the packet, and verification re-encodes too.
+ * DEFLATE output is not canonical and clients use different encoders
+ * (java.util.zip.Deflater here, Apple's compression_encode_buffer on iOS), so
+ * re-compressing can change the preimage and reject a valid packet. Reusing these
+ * bytes also stops a relay, which re-encodes on TTL decrement, from substituting
+ * its own encoding.
+ *
+ * [forPayload] ties the bytes to the payload they decode to: replace the payload
+ * and the encoder compresses instead.
+ *
+ * Not a data class: generated equals/hashCode over ByteArray compares references.
+ */
+class WirePayload(
+    val bytes: ByteArray,
+    val compressed: Boolean,
+    val forPayload: ByteArray
+)
 
 /**
  * Binary packet format - 100% backward compatible with iOS version
@@ -61,8 +94,26 @@ data class BitchatPacket(
     val payload: ByteArray,
     var signature: ByteArray? = null,  // Changed from val to var for packet signing
     var ttl: UByte,
-    var route: List<ByteArray>? = null // Optional source route: ordered list of peerIDs (8 bytes each), not including sender and final recipient
+    var route: List<ByteArray>? = null, // Optional source route: ordered list of peerIDs (8 bytes each), not including sender and final recipient
+    // Set by BinaryProtocol.decode. Not part of packet identity, so it stays out of
+    // the parcel, equals and hashCode. Losing it only costs a re-compression.
+    @IgnoredOnParcel val wirePayload: WirePayload? = null
 ) : Parcelable {
+
+    // Transient per-instance verification cache to avoid redundant Ed25519 verifications
+    // when SecurityManager validates a packet and MessageHandler immediately consumes it.
+    // Validated against exact field references so any copy() or mutation invalidates it.
+    @IgnoredOnParcel
+    @Transient
+    internal var cachedVerifiedAnnouncement: VerifiedAnnouncementCacheEntry? = null
+
+    internal class VerifiedAnnouncementCacheEntry(
+        val peerID: String,
+        val payloadRef: ByteArray,
+        val signatureRef: ByteArray?,
+        val senderIDRef: ByteArray,
+        val announcement: Any
+    )
 
     constructor(
         type: UByte,
@@ -100,7 +151,8 @@ data class BitchatPacket(
             payload = payload,
             signature = null, // Remove signature for signing
             route = route,
-            ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS // Use fixed TTL=0 for signing to ensure relay compatibility
+            ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS, // Use fixed TTL=0 for signing to ensure relay compatibility
+            wirePayload = wirePayload // preimage must use the originator's bytes
         )
         return BinaryProtocol.encode(unsignedPacket)
     }
@@ -109,27 +161,12 @@ data class BitchatPacket(
         fun fromBinaryData(data: ByteArray): BitchatPacket? {
             return BinaryProtocol.decode(data)
         }
-        
+
         /**
          * Convert hex string peer ID to binary data (8 bytes) - exactly same as iOS
          */
-        private fun hexStringToByteArray(hexString: String): ByteArray {
-            val result = ByteArray(8) { 0 } // Initialize with zeros, exactly 8 bytes
-            var tempID = hexString
-            var index = 0
-            
-            while (tempID.length >= 2 && index < 8) {
-                val hexByte = tempID.substring(0, 2)
-                val byte = hexByte.toIntOrNull(16)?.toByte()
-                if (byte != null) {
-                    result[index] = byte
-                }
-                tempID = tempID.substring(2)
-                index++
-            }
-            
-            return result
-        }
+        private fun hexStringToByteArray(hexString: String): ByteArray =
+            com.bitchat.android.mesh.MeshPacketUtils.hexStringToByteArray(hexString)
     }
 
     override fun equals(other: Any?): Boolean {
@@ -184,7 +221,6 @@ object BinaryProtocol {
     private const val SENDER_ID_SIZE = 8
     private const val RECIPIENT_ID_SIZE = 8
     private const val SIGNATURE_SIZE = 64
-
     object Flags {
         const val HAS_RECIPIENT: UByte = 0x01u
         const val HAS_SIGNATURE: UByte = 0x02u
@@ -201,12 +237,31 @@ object BinaryProtocol {
     
     fun encode(packet: BitchatPacket, padding: Boolean = true): ByteArray? {
         try {
+            val maxPayloadLength = com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH
+            if (packet.payload.size > maxPayloadLength) {
+                Log.w(
+                    "BinaryProtocol",
+                    "Cannot encode payload ${packet.payload.size} above receiver limit $maxPayloadLength"
+                )
+                return null
+            }
+
             // Try to compress payload if beneficial
             var payload = packet.payload
             var originalPayloadSize: Int? = null
             var isCompressed = false
             
-            if (CompressionUtil.shouldCompress(payload)) {
+            // Re-encode of a decoded packet: reuse the originator's bytes (see WirePayload).
+            val wire = packet.wirePayload
+            if (wire != null && wire.forPayload.contentEquals(packet.payload)) {
+                if (wire.compressed) {
+                    payload = wire.bytes
+                    originalPayloadSize = packet.payload.size
+                    isCompressed = true
+                }
+                // Uncompressed on the wire: keep it that way. shouldCompress agrees
+                // across clients, but the "only if smaller" check need not.
+            } else if (CompressionUtil.shouldCompress(payload)) {
                 CompressionUtil.compress(payload)?.let { compressedPayload ->
                     originalPayloadSize = payload.size
                     payload = compressedPayload
@@ -214,110 +269,124 @@ object BinaryProtocol {
                 }
             }
             
-            // Compute a safe capacity for the unpadded frame
+            // Compute exact unpadded frame size and final padded size to allocate once.
+            val isV2 = packet.version >= 2u.toUByte()
             val headerSize = getHeaderSize(packet.version)
-            val recipientBytes = if (packet.recipientID != null) RECIPIENT_ID_SIZE else 0
-            val signatureBytes = if (packet.signature != null) SIGNATURE_SIZE else 0
-            val sizeFieldBytes = if (isCompressed) (if (packet.version >= 2u.toUByte()) 4 else 2) else 0
-            val payloadBytes = payload.size + sizeFieldBytes
-            val routeBytes = if (!packet.route.isNullOrEmpty() && packet.version >= 2u.toUByte()) {
-                1 + (packet.route!!.size.coerceAtMost(255) * SENDER_ID_SIZE)
-            } else 0
-            val capacity = headerSize + SENDER_ID_SIZE + recipientBytes + payloadBytes + signatureBytes + routeBytes + 16 // small slack
-            val buffer = ByteBuffer.allocate(capacity.coerceAtLeast(512)).apply { order(ByteOrder.BIG_ENDIAN) }
-            
+            val recipientID = packet.recipientID
+            val signature = packet.signature
+            val routeList = if (isV2) packet.route?.takeIf { it.isNotEmpty() } else null
+            val routeCount = routeList?.size?.coerceAtMost(255) ?: 0
+            val recipientBytes = if (recipientID != null) RECIPIENT_ID_SIZE else 0
+            val signatureBytes = if (signature != null) minOf(signature.size, SIGNATURE_SIZE) else 0
+            val sizeFieldBytes = if (isCompressed) (if (isV2) 4 else 2) else 0
+            val payloadDataSize = payload.size + sizeFieldBytes
+            if (!isV2 && (payloadDataSize > 0xFFFF || (originalPayloadSize ?: 0) > 0xFFFF)) {
+                Log.w("BinaryProtocol", "Cannot encode oversized v1 packet payload: $payloadDataSize bytes")
+                return null
+            }
+            val routeBytes = if (routeCount > 0) 1 + (routeCount * SENDER_ID_SIZE) else 0
+            val unpaddedSize = headerSize + SENDER_ID_SIZE + recipientBytes + routeBytes + payloadDataSize + signatureBytes
+
+            val finalSize = if (padding) {
+                val optimalSize = MessagePadding.optimalBlockSize(unpaddedSize)
+                val padNeeded = optimalSize - unpaddedSize
+                if (padNeeded in 1..255) optimalSize else unpaddedSize
+            } else {
+                unpaddedSize
+            }
+
+            val out = ByteArray(finalSize)
+            var pos = 0
+
             // Header
-            buffer.put(packet.version.toByte())
-            buffer.put(packet.type.toByte())
-            buffer.put(packet.ttl.toByte())
-            
+            out[pos++] = packet.version.toByte()
+            out[pos++] = packet.type.toByte()
+            out[pos++] = packet.ttl.toByte()
+
             // Timestamp (8 bytes, big-endian)
-            buffer.putLong(packet.timestamp.toLong())
-            
+            val ts = packet.timestamp.toLong()
+            out[pos++] = (ts ushr 56).toByte()
+            out[pos++] = (ts ushr 48).toByte()
+            out[pos++] = (ts ushr 40).toByte()
+            out[pos++] = (ts ushr 32).toByte()
+            out[pos++] = (ts ushr 24).toByte()
+            out[pos++] = (ts ushr 16).toByte()
+            out[pos++] = (ts ushr 8).toByte()
+            out[pos++] = ts.toByte()
+
             // Flags
             var flags: UByte = 0u
-            if (packet.recipientID != null) {
-                flags = flags or Flags.HAS_RECIPIENT
-            }
-            if (packet.signature != null) {
-                flags = flags or Flags.HAS_SIGNATURE
-            }
-            if (isCompressed) {
-                flags = flags or Flags.IS_COMPRESSED
-            }
-            // HAS_ROUTE is only supported for v2+ packets
-            if (!packet.route.isNullOrEmpty() && packet.version >= 2u.toUByte()) {
-                flags = flags or Flags.HAS_ROUTE
-            }
-            buffer.put(flags.toByte())
-            
+            if (recipientID != null) flags = flags or Flags.HAS_RECIPIENT
+            if (signature != null) flags = flags or Flags.HAS_SIGNATURE
+            if (isCompressed) flags = flags or Flags.IS_COMPRESSED
+            if (routeCount > 0) flags = flags or Flags.HAS_ROUTE
+            out[pos++] = flags.toByte()
+
             // Payload length (2 or 4 bytes, big-endian) - includes original size if compressed
-            val payloadDataSize = payload.size + sizeFieldBytes
-            if (packet.version >= 2u.toUByte()) {
-                buffer.putInt(payloadDataSize)  // 4 bytes for v2+
+            if (isV2) {
+                out[pos++] = (payloadDataSize ushr 24).toByte()
+                out[pos++] = (payloadDataSize ushr 16).toByte()
+                out[pos++] = (payloadDataSize ushr 8).toByte()
+                out[pos++] = payloadDataSize.toByte()
             } else {
-                if (payloadDataSize > 0xFFFF || (originalPayloadSize ?: 0) > 0xFFFF) {
-                    Log.w("BinaryProtocol", "Cannot encode oversized v1 packet payload: $payloadDataSize bytes")
-                    return null
-                }
-                buffer.putShort(payloadDataSize.toShort())  // 2 bytes for v1
+                out[pos++] = (payloadDataSize ushr 8).toByte()
+                out[pos++] = payloadDataSize.toByte()
             }
-            
-            // SenderID (exactly 8 bytes)
-            val senderBytes = packet.senderID.take(SENDER_ID_SIZE).toByteArray()
-            buffer.put(senderBytes)
-            if (senderBytes.size < SENDER_ID_SIZE) {
-                buffer.put(ByteArray(SENDER_ID_SIZE - senderBytes.size))
-            }
-            
-            // RecipientID (if present)
-            packet.recipientID?.let { recipientID ->
-                val recipientBytes = recipientID.take(RECIPIENT_ID_SIZE).toByteArray()
-                buffer.put(recipientBytes)
-                if (recipientBytes.size < RECIPIENT_ID_SIZE) {
-                    buffer.put(ByteArray(RECIPIENT_ID_SIZE - recipientBytes.size))
-                }
+
+            // SenderID (exactly 8 bytes, zero-padded if shorter)
+            val senderCopy = minOf(packet.senderID.size, SENDER_ID_SIZE)
+            System.arraycopy(packet.senderID, 0, out, pos, senderCopy)
+            pos += SENDER_ID_SIZE
+
+            // RecipientID (if present, exactly 8 bytes, zero-padded if shorter)
+            if (recipientID != null) {
+                val recCopy = minOf(recipientID.size, RECIPIENT_ID_SIZE)
+                System.arraycopy(recipientID, 0, out, pos, recCopy)
+                pos += RECIPIENT_ID_SIZE
             }
 
             // Route (optional, v2+ only): 1 byte count + N*8 bytes
-            if (packet.version >= 2u.toUByte() && !packet.route.isNullOrEmpty()) {
-                packet.route?.let { routeList ->
-                    val cleaned = routeList.map { bytes -> bytes.take(SENDER_ID_SIZE).toByteArray().let { if (it.size < SENDER_ID_SIZE) it + ByteArray(SENDER_ID_SIZE - it.size) else it } }
-                    val count = cleaned.size.coerceAtMost(255)
-                    buffer.put(count.toByte())
-                    cleaned.take(count).forEach { hop -> buffer.put(hop) }
+            if (routeCount > 0 && routeList != null) {
+                out[pos++] = routeCount.toByte()
+                for (i in 0 until routeCount) {
+                    val hop = routeList[i]
+                    val hopCopy = minOf(hop.size, SENDER_ID_SIZE)
+                    System.arraycopy(hop, 0, out, pos, hopCopy)
+                    pos += SENDER_ID_SIZE
                 }
             }
-            
+
             // Payload (with original size prepended if compressed)
             if (isCompressed) {
                 val originalSize = originalPayloadSize
                 if (originalSize != null) {
-                    if (packet.version >= 2u.toUByte()) {
-                        buffer.putInt(originalSize.toInt())
+                    if (isV2) {
+                        out[pos++] = (originalSize ushr 24).toByte()
+                        out[pos++] = (originalSize ushr 16).toByte()
+                        out[pos++] = (originalSize ushr 8).toByte()
+                        out[pos++] = originalSize.toByte()
                     } else {
-                        buffer.putShort(originalSize.toShort())
+                        out[pos++] = (originalSize ushr 8).toByte()
+                        out[pos++] = originalSize.toByte()
                     }
                 }
             }
-            buffer.put(payload)
-            
+            System.arraycopy(payload, 0, out, pos, payload.size)
+            pos += payload.size
+
             // Signature (if present)
-            packet.signature?.let { signature ->
-                buffer.put(signature.take(SIGNATURE_SIZE).toByteArray())
+            if (signature != null && signatureBytes > 0) {
+                System.arraycopy(signature, 0, out, pos, signatureBytes)
+                pos += signatureBytes
             }
-            
-            val result = ByteArray(buffer.position())
-            buffer.rewind()
-            buffer.get(result)
-            
-            // Apply padding if requested (iOS-compatible: selective padding for privacy)
-            if (padding) {
-                val optimalSize = MessagePadding.optimalBlockSize(result.size)
-                return MessagePadding.pad(result, optimalSize)
+
+            // Apply PKCS#7 padding in-place (zero extra copy)
+            if (finalSize > pos) {
+                val padByte = (finalSize - pos).toByte()
+                out.fill(padByte, pos, finalSize)
             }
-            
-            return result
+
+            return out
             
         } catch (e: Exception) {
             Log.e("BinaryProtocol", "Error encoding packet type ${packet.type}: ${e.message}")
@@ -325,21 +394,36 @@ object BinaryProtocol {
         }
     }
     
-    fun decode(data: ByteArray): BitchatPacket? {
+    fun decode(data: ByteArray): BitchatPacket? =
+        decode(data, CompressionUtil::decompressWithResourcesReserved)
+
+    /** Test seam used to prove rejected expansion sizes never reach inflation. */
+    internal fun decodeForTesting(
+        data: ByteArray,
+        decompress: (ByteArray, Int) -> ByteArray?
+    ): BitchatPacket? = decode(data, decompress)
+
+    private fun decode(
+        data: ByteArray,
+        decompress: (ByteArray, Int) -> ByteArray?
+    ): BitchatPacket? {
         // Try decode as-is first (robust when padding wasn't applied) - iOS fix
-        decodeCore(data)?.let { return it }
+        decodeCore(data, decompress)?.let { return it }
         
         // If that fails, try after removing padding
         val unpadded = MessagePadding.unpad(data)
-        if (unpadded.contentEquals(data)) return null // No padding was removed, already failed
+        if (unpadded === data) return null // No padding was removed, already failed
         
-        return decodeCore(unpadded)
+        return decodeCore(unpadded, decompress)
     }
     
     /**
      * Core decoding implementation used by decode() with and without padding removal - iOS fix
      */
-    private fun decodeCore(raw: ByteArray): BitchatPacket? {
+    private fun decodeCore(
+        raw: ByteArray,
+        decompress: (ByteArray, Int) -> ByteArray?
+    ): BitchatPacket? {
         try {
             if (raw.size < HEADER_SIZE_V1 + SENDER_ID_SIZE) return null
 
@@ -376,6 +460,11 @@ object BinaryProtocol {
                 Log.w("BinaryProtocol", "Payload length ${payloadLength} exceeds maximum allowed (${com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH})")
                 return null
             }
+
+            // Per-type ceiling on the decoded payload, compressed or not, checked
+            // before any allocation: see PacketPayloadLimits for why one
+            // frame-wide cap is not enough.
+            val maxPayloadSize = PacketPayloadLimits.maxPayloadBytes(type)
 
             var expectedSize = headerSize + SENDER_ID_SIZE + payloadLength.toInt()
             if (hasRecipient) expectedSize += RECIPIENT_ID_SIZE
@@ -427,6 +516,8 @@ object BinaryProtocol {
             } else null
 
             // Payload
+            // Kept so the packet can be re-encoded byte-identically (see WirePayload).
+            var receivedCompressed: ByteArray? = null
             val payload = if (isCompressed) {
                 val lengthFieldBytes = if (version >= 2u.toUByte()) 4 else 2
                 if (payloadLength.toInt() < lengthFieldBytes) return null
@@ -436,24 +527,52 @@ object BinaryProtocol {
                 } else {
                     buffer.getShort().toUShort().toInt()
                 }
+
+                if (originalSize <= 0 || originalSize > maxPayloadSize) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "Expanded payload size $originalSize for type $type is outside the allowed range 1..$maxPayloadSize"
+                    )
+                    return null
+                }
                 
                 // Compressed payload
                 val compressedSize = payloadLength.toInt() - lengthFieldBytes
-                val compressedPayload = ByteArray(compressedSize)
-                buffer.get(compressedPayload)
-
+                if (compressedSize == 0) {
+                    Log.w("BinaryProtocol", "Compressed payload has no deflate bytes")
+                    return null
+                }
                 // Security check: Compression bomb protection
-                if (compressedSize > 0) {
-                    val ratio = originalSize.toDouble() / compressedSize.toDouble()
-                    if (ratio > 50_000.0) {
-                        Log.w("BinaryProtocol", "🚫 Suspicious compression ratio: ${ratio}:1")
-                        return null
-                    }
+                if (originalSize.toLong() > compressedSize.toLong() * PacketPayloadLimits.MAX_DEFLATE_RATIO) {
+                    Log.w("BinaryProtocol", "🚫 Impossible compression ratio: $originalSize bytes from $compressedSize")
+                    return null
                 }
                 
-                // Decompress
-                CompressionUtil.decompress(compressedPayload, originalSize) ?: return null
+                // Reserve the compressed copy plus expanded output before either allocation.
+                // Small packets share the memory pool; packets wait only while its budget is full.
+                val resourceBytes = compressedSize.toLong() + originalSize.toLong()
+                val expandedPayload = CompressionUtil.withDecompressionResources(resourceBytes) {
+                    val compressedPayload = ByteArray(compressedSize)
+                    buffer.get(compressedPayload)
+                    // Captured here so the allocation stays inside the reservation.
+                    receivedCompressed = compressedPayload
+                    decompress(compressedPayload, originalSize)
+                } ?: return null
+                if (expandedPayload.size != originalSize) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "Expanded payload size ${expandedPayload.size} did not match declared size $originalSize"
+                    )
+                    return null
+                }
+                expandedPayload
             } else {
+                // Uncompressed payloads get the same ceiling, or a large frame
+                // could arrive as small compressed fragments and be reassembled.
+                if (payloadLength > maxPayloadSize.toUInt()) {
+                    Log.w("BinaryProtocol", "Payload for type $type is $payloadLength bytes (cap $maxPayloadSize)")
+                    return null
+                }
                 val payloadBytes = ByteArray(payloadLength.toInt())
                 buffer.get(payloadBytes)
                 payloadBytes
@@ -475,10 +594,15 @@ object BinaryProtocol {
                 payload = payload,
                 signature = signature,
                 ttl = ttl,
-                route = route
+                route = route,
+                wirePayload = WirePayload(
+                    bytes = receivedCompressed ?: payload,
+                    compressed = receivedCompressed != null,
+                    forPayload = payload
+                )
             )
             
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             Log.e("BinaryProtocol", "Error decoding packet: ${e.message}")
             return null
         }

@@ -26,6 +26,10 @@ object ContactDirectory {
     @Volatile
     private var meshProvider: (() -> MeshService?)? = null
 
+    @Volatile
+    internal var identityManagerProvider: (Context) -> SecureIdentityStateManager =
+        { SecureIdentityStateManager(it) }
+
     fun initialize(context: Context, meshProvider: () -> MeshService?) {
         appContext = context.applicationContext
         this.meshProvider = meshProvider
@@ -70,16 +74,30 @@ object ContactDirectory {
                 ContactIdentityResolver.bytesFromHex(peerOrConversationID)
             else -> null
         }
-        val liveMeshPeerID = contactFingerprint?.let { findLiveMeshPeerForFingerprint(it) }
-            ?: peerOrConversationID.takeIf { ContactIdentityResolver.isMeshPeerId(it) && isMeshPeerConnected(it) }
+        // Membership callbacks already supply the connected peer. Avoid searching the entire
+        // mesh once per member; retain fingerprint search for offline/contact aliases.
+        val liveMeshPeerID = peerOrConversationID.takeIf {
+            ContactIdentityResolver.isMeshPeerId(it) && isMeshPeerConnected(it)
+        } ?: contactFingerprint?.let { findLiveMeshPeerForFingerprint(it) }
 
         return ContactResolution(
             conversationID = conversationID,
             meshPeerID = liveMeshPeerID,
             noisePublicKey = noiseKey ?: liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.noisePublicKey },
-            nostrPubkey = favorite?.peerNostrPublicKey,
-            displayName = favorite?.peerNickname?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
-                ?: liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.nickname },
+            nostrPubkey = favorite?.peerNostrPublicKey
+                ?: liveMeshPeerID?.let {
+                    runCatching {
+                        FavoritesPersistenceService.shared.findNostrPubkeyForPeerID(it)
+                    }.getOrNull()
+                },
+            // A connected peer's current announcement is authoritative. Favorite and fingerprint
+            // records are offline fallbacks and can legitimately contain an older nickname.
+            displayName = liveMeshPeerID?.let { meshProvider?.invoke()?.getPeerInfo(it)?.nickname }
+                ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
+                ?: favorite?.peerNickname?.takeIf {
+                    it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
+                }
+                ?: contactFingerprint?.let { cachedFingerprintNickname(it) },
             isMutualFavorite = favorite?.isMutual == true
         )
     }
@@ -97,9 +115,10 @@ object ContactDirectory {
         }
 
         return merged.mapValues { (_, messages) ->
-            messages
-                .distinctBy { it.id }
-                .sortedWith(compareBy<BitchatMessage> { it.timestamp.time }.thenBy { it.id })
+            // A private message's timestamp comes from the sender and is not a reliable ordering
+            // signal when peers' clocks differ. Use the local receipt sequence so interleaved
+            // alias lists can be merged back into their global arrival order.
+            PrivateMessageArrivalOrder.order(messages.distinctBy { it.id })
         }
     }
 
@@ -132,9 +151,20 @@ object ContactDirectory {
     private fun cachedNoiseKey(peerID: String): ByteArray? {
         val context = appContext ?: return null
         return try {
-            SecureIdentityStateManager(context)
+            identityManagerProvider(context)
                 .getCachedNoiseKey(peerID)
                 ?.let { ContactIdentityResolver.bytesFromHex(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun cachedFingerprintNickname(fingerprint: String): String? {
+        val context = appContext ?: return null
+        return try {
+            identityManagerProvider(context)
+                .getCachedFingerprintNickname(fingerprint)
+                ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
         } catch (_: Exception) {
             null
         }

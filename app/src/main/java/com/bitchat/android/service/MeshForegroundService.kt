@@ -13,14 +13,16 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.mesh.BluetoothMeshService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class MeshForegroundService : Service() {
@@ -33,45 +35,44 @@ class MeshForegroundService : Service() {
         const val ACTION_STOP = "com.bitchat.android.service.STOP"
         const val ACTION_QUIT = "com.bitchat.android.service.QUIT"
         const val ACTION_UPDATE_NOTIFICATION = "com.bitchat.android.service.UPDATE_NOTIFICATION"
-        const val ACTION_NOTIFICATION_PERMISSION_GRANTED = "com.bitchat.android.action.NOTIFICATION_PERMISSION_GRANTED"
 
-        fun start(context: Context) {
+        /** Returns true when the service start request was accepted. */
+        fun start(context: Context): Boolean {
             val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_START }
 
             // Only launch as an FGS when onStartCommand can promote immediately.
             val shouldStartForeground = shouldStartAsForeground(context)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (shouldStartForeground) {
-                    context.startForegroundService(intent)
+                    try {
+                        context.startForegroundService(intent)
+                        true
+                    } catch (_: IllegalStateException) {
+                        // Boot/background starts can be denied even with permissions.
+                        // A later user-visible start can retry; never fall back to an
+                        // illegal background service or crash the receiver/activity.
+                        Log.i("MeshForegroundService", "Foreground service start deferred by system")
+                        false
+                    } catch (_: SecurityException) {
+                        Log.i("MeshForegroundService", "Foreground service permission no longer available")
+                        false
+                    }
                 } else {
                     android.util.Log.i(
                         "MeshForegroundService",
                         "Not starting service on API>=26 (shouldStartForeground=$shouldStartForeground)"
                     )
+                    false
                 }
             } else {
                 if (MeshServicePreferences.isBackgroundEnabled(true)) {
                     context.startService(intent)
+                    true
                 } else {
                     android.util.Log.i("MeshForegroundService", "Background disabled; not starting service (pre-O)")
+                    false
                 }
-            }
-        }
-
-        /**
-         * Helper to be invoked right after POST_NOTIFICATIONS is granted to try
-         * promoting/starting the foreground service immediately without polling.
-         */
-        fun onNotificationPermissionGranted(context: Context) {
-            // If background is enabled and permission now granted, start/promo service
-            if (!shouldStartAsForeground(context)) return
-
-            val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_UPDATE_NOTIFICATION }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
             }
         }
 
@@ -82,8 +83,7 @@ class MeshForegroundService : Service() {
 
         private fun shouldStartAsForeground(context: Context): Boolean {
             return MeshServicePreferences.isBackgroundEnabled(true) &&
-                    hasBluetoothPermissionsStatic(context) &&
-                    hasNotificationPermissionStatic(context)
+                    hasBluetoothPermissionsStatic(context)
         }
 
         private fun hasBluetoothPermissionsStatic(ctx: Context): Boolean {
@@ -98,39 +98,53 @@ class MeshForegroundService : Service() {
             }
         }
 
-        private fun hasNotificationPermissionStatic(ctx: Context): Boolean {
-            return if (Build.VERSION.SDK_INT >= 33) {
-                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            } else true
-        }
     }
 
     private lateinit var notificationManager: NotificationManagerCompat
+    private lateinit var peerAvailabilityNotifier: PeerAvailabilityNotifier
     private var updateJob: Job? = null
     private val meshService: BluetoothMeshService?
         get() = MeshServiceHolder.meshService
     private val unifiedMeshService: com.bitchat.android.mesh.MeshService?
         get() = MeshServiceHolder.unifiedMeshService
     private val serviceJob = Job()
-    private val scope = CoroutineScope(Dispatchers.Default + serviceJob)
+    // Service lifecycle callbacks and notification state are main-thread confined.
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + serviceJob)
     private var isInForeground: Boolean = false
     private var isShuttingDown: Boolean = false
+    private var lastNotifiedPeerCount: Int? = null
 
     override fun onCreate() {
         super.onCreate()
         notificationManager = NotificationManagerCompat.from(this)
+        peerAvailabilityNotifier = PeerAvailabilityNotifier(
+            context = applicationContext,
+            scope = scope,
+            isAppCurrentlyInBackground = {
+                !ProcessLifecycleOwner.get()
+                    .lifecycle
+                    .currentState
+                    .isAtLeast(Lifecycle.State.STARTED)
+            }
+        )
         createChannel()
 
-        // Ensure mesh service exists in holder (create if needed)
-        val existing = MeshServiceHolder.meshService
-        if (existing != null) {
-            Log.d("MeshForegroundService", "Using existing BluetoothMeshService from holder")
-        } else {
-            val created = MeshServiceHolder.getOrCreate(applicationContext)
-            Log.i("MeshForegroundService", "Created new BluetoothMeshService via holder")
-            MeshServiceHolder.attach(created)
+        // Notification content is driven by peer-state changes, not a permanent timer.
+        updateJob = scope.launch {
+            com.bitchat.android.services.AppStateStore.peers
+                .map { peers -> peers.distinct().size }
+                .distinctUntilChanged()
+                .collect { peerCount ->
+                    peerAvailabilityNotifier.onPeerCountChanged(
+                        peerCount = peerCount,
+                        isAppInBackground = !ProcessLifecycleOwner.get()
+                            .lifecycle
+                            .currentState
+                            .isAtLeast(Lifecycle.State.STARTED)
+                    )
+                    if (isInForeground) updateNotification(force = false)
+                }
         }
-        MeshServiceHolder.getUnifiedOrCreate(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -144,10 +158,13 @@ class MeshForegroundService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 // Stop FGS and mesh cleanly
+                updateJob?.cancel()
+                updateJob = null
+                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
                 try { unifiedMeshService?.stopServices() ?: meshService?.stopServices() } catch (_: Exception) { }
                 try { MeshServiceHolder.clear() } catch (_: Exception) { }
                 try { stopForeground(true) } catch (_: Exception) { }
-                notificationManager.cancel(NOTIFICATION_ID)
+                clearMeshNotifications()
                 isInForeground = false
                 stopSelf()
                 return START_NOT_STICKY
@@ -157,7 +174,7 @@ class MeshForegroundService : Service() {
                 updateJob?.cancel()
                 updateJob = null
                 try { stopForeground(true) } catch (_: Exception) { }
-                notificationManager.cancel(NOTIFICATION_ID)
+                clearMeshNotifications()
                 isInForeground = false
                 // Fully stop all background activity, stop Tor (without changing setting), then kill the app
                 AppShutdownCoordinator.requestFullShutdownAndKill(
@@ -173,53 +190,43 @@ class MeshForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_UPDATE_NOTIFICATION -> {
-                // If we became eligible and are not in foreground yet, promote once
-                if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions() && !isInForeground) {
-                    val n = buildNotification(getUnifiedActivePeerCount())
-                    startForegroundCompat(n)
-                    isInForeground = true
-                } else {
+                if (isInForeground) {
                     updateNotification(force = true)
                 }
             }
             else -> { /* ACTION_START or null */ }
         }
 
-        // Ensure mesh is running (only after permissions are granted)
-        ensureMeshStarted()
-
-        // Promote exactly once when eligible, otherwise stay background (or stop)
-        if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions() && !isInForeground) {
-            val notification = buildNotification(getUnifiedActivePeerCount())
-            startForegroundCompat(notification)
-            isInForeground = true
-        }
-
-        // Periodically refresh the notification with live network size
-        if (updateJob == null) {
-            updateJob = scope.launch {
-                while (isActive) {
-                    // Retry enabling mesh/foreground once permissions become available
-                    ensureMeshStarted()
-                    val eligible = MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
-                    if (eligible) {
-                        // Only update the notification; do not re-call startForeground()
-                        updateNotification(force = false)
-                    } else {
-                        // If disabled or perms missing, ensure we are not in foreground and clear notif
-                        if (isInForeground) {
-                            try { stopForeground(false) } catch (_: Exception) { }
-                            isInForeground = false
-                        }
-                        notificationManager.cancel(NOTIFICATION_ID)
-                    }
-                    delay(5000)
-                }
+        // ACTION_START comes from startForegroundService() on supported Android versions.
+        // Android still expects promotion if the background preference changed during dispatch.
+        val foregroundLaunch = intent?.action == ACTION_START
+        // Promote before constructing transports, loading identity storage, or starting
+        // mesh work. Android's foreground deadline includes time spent in onCreate().
+        if (!isInForeground && (foregroundLaunch || canRunInBackground())) {
+            val count = getUnifiedActivePeerCount()
+            val notification = buildNotification(count)
+            if (!startForegroundCompat(notification)) {
+                stopSelf(startId)
+                return START_NOT_STICKY
             }
+            isInForeground = true
+            lastNotifiedPeerCount = count
         }
 
+        if (!isInForeground || !canRunInBackground()) {
+            if (isInForeground) stopForeground(true)
+            isInForeground = false
+            clearMeshNotifications()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        ensureMeshStarted()
         return START_STICKY
     }
+
+    private fun canRunInBackground(): Boolean =
+        MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
 
     private fun ensureMeshStarted() {
         if (isShuttingDown) return
@@ -229,19 +236,9 @@ class MeshForegroundService : Service() {
             android.util.Log.e("MeshForegroundService", "Failed to ensure Wi-Fi Aware transport: ${e.message}")
         }
 
-        val bleEnabled = try {
-            com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true)
-        } catch (_: Exception) {
-            true
-        }
-        if (!bleEnabled) {
-            try { meshService?.setBleTransportEnabled(false) } catch (_: Exception) { }
-            return
-        }
-        if (!hasBluetoothPermissions()) return
         try {
             android.util.Log.d("MeshForegroundService", "Ensuring mesh service is started")
-            val service = MeshServiceHolder.getOrCreate(applicationContext)
+            val service = MeshServiceHolder.getUnifiedOrCreate(applicationContext)
             service.startServices()
         } catch (e: Exception) {
             android.util.Log.e("MeshForegroundService", "Failed to start mesh service: ${e.message}")
@@ -250,27 +247,35 @@ class MeshForegroundService : Service() {
 
     private fun updateNotification(force: Boolean) {
         if (isShuttingDown) {
-            notificationManager.cancel(NOTIFICATION_ID)
+            clearMeshNotifications()
             return
         }
         val count = getUnifiedActivePeerCount()
-        val notification = buildNotification(count)
         if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
-            notificationManager.notify(NOTIFICATION_ID, notification)
+            if (lastNotifiedPeerCount != count) {
+                startForegroundCompat(buildNotification(count))
+                lastNotifiedPeerCount = count
+            }
         } else if (force) {
             // If disabled and forced, make sure to remove any prior foreground state
             try { stopForeground(false) } catch (_: Exception) { }
-            notificationManager.cancel(NOTIFICATION_ID)
+            clearMeshNotifications()
             isInForeground = false
+            lastNotifiedPeerCount = null
         }
+    }
+
+    private fun clearMeshNotifications() {
+        notificationManager.cancel(NOTIFICATION_ID)
+        peerAvailabilityNotifier.clear()
     }
 
     private fun hasAllRequiredPermissions(): Boolean {
         // For starting FGS with connectedDevice|dataSync, we need:
         // - Foreground service permissions (declared in manifest)
         // - One of the device-related permissions (we request BL perms at runtime)
-        // - On Android 13+, POST_NOTIFICATIONS to actually show notification
-        return hasBluetoothPermissions() && hasNotificationPermission()
+        // POST_NOTIFICATIONS controls notification-drawer visibility, not FGS eligibility.
+        return hasBluetoothPermissions()
     }
 
     private fun getUnifiedActivePeerCount(): Int {
@@ -292,12 +297,6 @@ class MeshForegroundService : Service() {
             val coarse = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
             fine || coarse
         }
-    }
-
-    private fun hasNotificationPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= 33) {
-            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        } else true
     }
 
     private fun buildNotification(activePeers: Int): Notification {
@@ -356,7 +355,7 @@ class MeshForegroundService : Service() {
         return fine || coarse
     }
 
-    private fun startForegroundCompat(notification: Notification) {
+    private fun startForegroundCompat(notification: Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= 34) {
             val type = if (hasLocationPermission()) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
@@ -368,8 +367,8 @@ class MeshForegroundService : Service() {
             } catch (e: SecurityException) {
                 // Fallback for cases where "While In Use" permission exists but background start is restricted
                 if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0) {
-                     android.util.Log.w("MeshForegroundService", "Failed to start with LOCATION type, falling back to CONNECTED_DEVICE: ${e.message}")
-                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                    Log.i("MeshForegroundService", "Location foreground type unavailable; trying connected device")
+                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
                 } else {
                     throw e
                 }
@@ -377,6 +376,13 @@ class MeshForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        true
+    } catch (_: SecurityException) {
+        Log.i("MeshForegroundService", "Foreground promotion permission no longer available")
+        false
+    } catch (_: IllegalStateException) {
+        Log.i("MeshForegroundService", "Foreground promotion deferred by system")
+        false
     }
 
     override fun onDestroy() {

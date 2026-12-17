@@ -3,6 +3,7 @@ package com.bitchat.android.noise
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.util.toHexString
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import java.security.MessageDigest
@@ -88,7 +89,7 @@ class NoiseEncryptionService(private val context: Context) {
         if (loadedKeyPair != null) {
             staticIdentityPrivateKey = loadedKeyPair.first
             staticIdentityPublicKey = loadedKeyPair.second
-            Log.d(TAG, "Loaded existing static identity key: ${calculateFingerprint(staticIdentityPublicKey)}")
+            Log.d(TAG, "Identity loaded: ${calculateFingerprint(staticIdentityPublicKey).take(16)}")
         } else {
             // Generate new identity key pair
             val keyPair = generateKeyPair()
@@ -97,7 +98,6 @@ class NoiseEncryptionService(private val context: Context) {
             
             // Save to secure storage
             identityStateManager.saveStaticKey(staticIdentityPrivateKey, staticIdentityPublicKey)
-            Log.d(TAG, "Generated and saved new static identity key")
         }
         
         // Load or create Ed25519 signing key (persistent across sessions)
@@ -105,7 +105,6 @@ class NoiseEncryptionService(private val context: Context) {
         if (loadedSigningKeyPair != null) {
             signingPrivateKey = loadedSigningKeyPair.first
             signingPublicKey = loadedSigningKeyPair.second
-            Log.d(TAG, "Loaded existing Ed25519 signing key")
         } else {
             // Generate new Ed25519 signing key pair
             val signingKeyPair = generateEd25519KeyPair()
@@ -114,7 +113,6 @@ class NoiseEncryptionService(private val context: Context) {
             
             // Save to secure storage
             identityStateManager.saveSigningKey(signingPrivateKey, signingPublicKey)
-            Log.d(TAG, "Generated and saved new Ed25519 signing key")
         }
     }
 
@@ -140,7 +138,7 @@ class NoiseEncryptionService(private val context: Context) {
     fun getIdentityFingerprint(): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val hash = digest.digest(staticIdentityPublicKey)
-        return hash.joinToString("") { "%02x".format(it) }
+        return hash.toHexString()
     }
     
     /**
@@ -162,11 +160,11 @@ class NoiseEncryptionService(private val context: Context) {
     /**
      * Clear persistent identity (for panic mode)
      */
-    fun clearPersistentIdentity() {
-        Log.w(TAG, "🚨 Panic Mode: Clearing persistent identity and rotating in-memory keys")
+    fun clearPersistentIdentity(): Boolean {
+        Log.w(TAG, "Panic: clearing persistent identity and rotating in-memory keys")
         
         // 1. Clear storage
-        identityStateManager.clearIdentityData()
+        val storageCleared = identityStateManager.clearIdentityData()
         
         // 2. Clear all sessions immediately
         if (::sessionManager.isInitialized) {
@@ -178,8 +176,8 @@ class NoiseEncryptionService(private val context: Context) {
         
         // 4. Re-initialize SessionManager with new keys
         initializeSessionManager()
-        
-        Log.d(TAG, "✅ Identity cleared and keys rotated")
+
+        return storageCleared
     }
     
     // MARK: - Handshake Management
@@ -377,7 +375,7 @@ class NoiseEncryptionService(private val context: Context) {
      * Initiate rekey for a session (replaces old session with new handshake)
      */
     fun initiateRekey(peerID: String): ByteArray? {
-        Log.d(TAG, "Initiating rekey for session with $peerID")
+        Log.d(TAG, "Rekeying session with $peerID")
         
         // Remove old session
         sessionManager.removeSession(peerID)
@@ -437,7 +435,6 @@ class NoiseEncryptionService(private val context: Context) {
         // Calculate fingerprint for logging and callback
         val fingerprint = calculateFingerprint(remoteStaticKey)
         
-        Log.d(TAG, "Session established with $peerID, fingerprint: ${fingerprint.take(16)}...")
         
         // Notify about authentication
         onPeerAuthenticated?.invoke(peerID, fingerprint)
@@ -449,7 +446,7 @@ class NoiseEncryptionService(private val context: Context) {
     private fun calculateFingerprint(publicKey: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val hash = digest.digest(publicKey)
-        return hash.joinToString("") { "%02x".format(it) }
+        return hash.toHexString()
     }
     
     // MARK: - Packet Signing/Verification

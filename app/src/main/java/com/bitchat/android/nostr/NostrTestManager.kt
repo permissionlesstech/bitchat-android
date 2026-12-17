@@ -165,7 +165,7 @@ class NostrTestManager(private val context: Context) {
         
         // Subscribe to private messages (won't receive any in test, but tests the subscription mechanism)
         nostrClient.subscribeToPrivateMessages { content, senderNpub, timestamp ->
-            Log.d(TAG, "📥 Received test private message from $senderNpub: $content")
+            Log.d(TAG, "Received test private message (${content.length} chars)")
             messageReceived = true
         }
         
@@ -258,7 +258,7 @@ class NostrTestManager(private val context: Context) {
             val isConnected = nostrClient.relayConnectionStatus.value ?: false
             appendLine("Relay Connected: $isConnected")
             
-            val relays = nostrClient.relayInfo.value ?: emptyList()
+            val relays = nostrClient.getLiveRelayStatuses()
             appendLine("Relays (${relays.size}):")
             relays.forEach { relay ->
                 appendLine("  ${relay.url}: ${if (relay.isConnected) "✅" else "❌"} (sent: ${relay.messagesSent}, received: ${relay.messagesReceived})")

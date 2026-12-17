@@ -43,7 +43,7 @@ class MediaSendingManager(
         get() = getMeshService()
     companion object {
         private const val TAG = "MediaSendingManager"
-        private const val MAX_FILE_SIZE = com.bitchat.android.util.AppConstants.Media.MAX_FILE_SIZE_BYTES // 50MB limit
+        private const val MAX_FILE_SIZE = com.bitchat.android.util.AppConstants.Media.MAX_FILE_SIZE_BYTES
         private const val PENDING_PRIVATE_MEDIA_TIMEOUT_MS = 15_000L
     }
 
@@ -57,7 +57,8 @@ class MediaSendingManager(
 
     private data class PendingPrivateMedia(
         val request: LegacyPrivateMediaConsentRequest,
-        val peerID: String,
+        val conversationID: String,
+        val recipientMeshPeerID: String,
         val filePacket: BitchatFilePacket,
         val filePath: String,
         val messageType: BitchatMessageType,
@@ -68,7 +69,8 @@ class MediaSendingManager(
 
     private data class PendingAutomaticPrivateMedia(
         val requestId: String,
-        val peerID: String,
+        val conversationID: String,
+        val recipientMeshPeerID: String,
         val filePacket: BitchatFilePacket,
         val filePath: String,
         val messageType: BitchatMessageType,
@@ -80,6 +82,46 @@ class MediaSendingManager(
     private var evaluatingAutomaticRequestId: String? = null
     private var automaticRetryRequestedFor: String? = null
     private var pendingAutomaticTimeoutRequestId: String? = null
+
+    /**
+     * Enforce the send-size cap with a user-visible failure posted to the
+     * conversation the user is sending from. Returns true if the file is
+     * oversized and the send was aborted.
+     */
+    private fun rejectIfOversized(
+        file: java.io.File,
+        toPeerIDOrNull: String?,
+        channelOrNull: String?
+    ): Boolean {
+        val size = file.length()
+        if (size <= MAX_FILE_SIZE) return false
+        Log.e(TAG, "❌ File too large: $size bytes (max: $MAX_FILE_SIZE)")
+        val sizeMb = size / (1024 * 1024)
+        val maxMb = MAX_FILE_SIZE / (1024 * 1024)
+        val text = "cannot send ${file.name}: file is too large (${sizeMb} MB, max $maxMb MB)"
+        when {
+            toPeerIDOrNull != null -> {
+                val sys = BitchatMessage(
+                    sender = "system",
+                    content = text,
+                    timestamp = Date(),
+                    isRelay = false
+                )
+                messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, sys)
+            }
+            channelOrNull != null -> {
+                val sys = BitchatMessage(
+                    sender = "system",
+                    content = text,
+                    timestamp = Date(),
+                    isRelay = false
+                )
+                messageManager.addChannelMessage(channelOrNull, sys)
+            }
+            else -> messageManager.addSystemMessage(text)
+        }
+        return true
+    }
 
     /**
      * Send a voice note (audio file)
@@ -99,13 +141,11 @@ class MediaSendingManager(
             val filePacket = withContext(mediaWorkDispatcher) {
                 val file = java.io.File(filePath)
                 if (!file.exists()) {
-                    Log.e(TAG, "❌ File does not exist: $filePath")
+                    Log.e(TAG, "Voice note file does not exist")
                     return@withContext null
                 }
-                Log.d(TAG, "📁 File exists: size=${file.length()} bytes, name=${file.name}")
 
-                if (file.length() > MAX_FILE_SIZE) {
-                    Log.e(TAG, "❌ File too large: ${file.length()} bytes (max: $MAX_FILE_SIZE)")
+                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
                     return@withContext null
                 }
 
@@ -143,16 +183,13 @@ class MediaSendingManager(
     ) {
         try {
             val filePacket = withContext(mediaWorkDispatcher) {
-                Log.d(TAG, "🔄 Starting image send: $filePath")
                 val file = java.io.File(filePath)
                 if (!file.exists()) {
-                    Log.e(TAG, "❌ File does not exist: $filePath")
+                    Log.e(TAG, "Image file does not exist")
                     return@withContext null
                 }
-                Log.d(TAG, "📁 File exists: size=${file.length()} bytes, name=${file.name}")
 
-                if (file.length() > MAX_FILE_SIZE) {
-                    Log.e(TAG, "❌ File too large: ${file.length()} bytes (max: $MAX_FILE_SIZE)")
+                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
                     return@withContext null
                 }
 
@@ -170,10 +207,7 @@ class MediaSendingManager(
                 sendPublicFile(channelOrNull, filePacket, filePath, BitchatMessageType.Image)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "❌ CRITICAL: Image send failed completely", e)
-            Log.e(TAG, "❌ Image path: $filePath")
-            Log.e(TAG, "❌ Error details: ${e.message}")
-            Log.e(TAG, "❌ Error type: ${e.javaClass.simpleName}")
+            Log.e(TAG, "Image send failed: ${e.message}", e)
         }
     }
 
@@ -193,16 +227,13 @@ class MediaSendingManager(
     ) {
         try {
             val filePacket = withContext(mediaWorkDispatcher) {
-                Log.d(TAG, "🔄 Starting file send: $filePath")
                 val file = java.io.File(filePath)
                 if (!file.exists()) {
-                    Log.e(TAG, "❌ File does not exist: $filePath")
+                    Log.e(TAG, "File does not exist")
                     return@withContext null
                 }
-                Log.d(TAG, "📁 File exists: size=${file.length()} bytes, name=${file.name}")
 
-                if (file.length() > MAX_FILE_SIZE) {
-                    Log.e(TAG, "❌ File too large: ${file.length()} bytes (max: $MAX_FILE_SIZE)")
+                if (rejectIfOversized(file, toPeerIDOrNull, channelOrNull)) {
                     return@withContext null
                 }
 
@@ -212,7 +243,6 @@ class MediaSendingManager(
                 } catch (_: Exception) {
                     "application/octet-stream"
                 }
-                Log.d(TAG, "🏷️ MIME type: $mimeType")
 
                 // Try to preserve the original file name if our copier prefixed it earlier
                 val originalName = run {
@@ -228,7 +258,6 @@ class MediaSendingManager(
                         ?: base
                     stripped + ext
                 }
-                Log.d(TAG, "📝 Original filename: $originalName")
 
                 BitchatFilePacket(
                     fileName = originalName,
@@ -237,7 +266,6 @@ class MediaSendingManager(
                     content = file.readBytes()
                 )
             } ?: return
-            Log.d(TAG, "📦 Created file packet successfully")
 
             val messageType = when {
                 filePacket.mimeType.lowercase().startsWith("image/") -> BitchatMessageType.Image
@@ -251,10 +279,7 @@ class MediaSendingManager(
                 sendPublicFile(channelOrNull, filePacket, filePath, messageType)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "❌ CRITICAL: File send failed completely", e)
-            Log.e(TAG, "❌ File path: $filePath")
-            Log.e(TAG, "❌ Error details: ${e.message}")
-            Log.e(TAG, "❌ Error type: ${e.javaClass.simpleName}")
+            Log.e(TAG, "File send failed: ${e.message}", e)
         }
     }
 
@@ -269,20 +294,26 @@ class MediaSendingManager(
     ) {
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
-                Log.e(TAG, "❌ Failed to encode file packet for private send")
+                Log.e(TAG, "Failed to encode file packet for private send")
                 return
             }
-        Log.d(TAG, "🔒 Encoded private packet: ${payload.size} bytes")
 
-        val (transferId, contentHash) = withContext(mediaWorkDispatcher) {
-            sha256Hex(payload) to sha256Hex(filePacket.content)
+        val transferId = withContext(mediaWorkDispatcher) {
+            sha256Hex(payload)
         }
-
-        Log.d(TAG, "📤 FILE_TRANSFER send (private): name='${filePacket.fileName}', size=${filePacket.fileSize}, mime='${filePacket.mimeType}', sha256=$contentHash, to=${toPeerID.take(8)} transferId=${transferId.take(16)}…")
+        val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
+            ?: run {
+                addPrivateMediaSystemMessage(
+                    toPeerID,
+                    "Private media was not sent because this conversation has no active mesh route."
+                )
+                return
+            }
 
         val pending = PendingAutomaticPrivateMedia(
             requestId = UUID.randomUUID().toString(),
-            peerID = toPeerID,
+            conversationID = recipient.conversationID,
+            recipientMeshPeerID = recipient.meshPeerID,
             filePacket = filePacket,
             filePath = filePath,
             messageType = messageType,
@@ -291,7 +322,7 @@ class MediaSendingManager(
         )
         if (!reserveAutomaticPending(pending)) {
             addPrivateMediaSystemMessage(
-                toPeerID,
+                recipient.conversationID,
                 "Private media was not sent because another secure media send is still pending."
             )
             return
@@ -314,7 +345,8 @@ class MediaSendingManager(
         val pending = consumePendingConsent(requestId) ?: return
         val automatic = PendingAutomaticPrivateMedia(
             requestId = UUID.randomUUID().toString(),
-            peerID = pending.peerID,
+            conversationID = pending.conversationID,
+            recipientMeshPeerID = pending.recipientMeshPeerID,
             filePacket = pending.filePacket,
             filePath = pending.filePath,
             messageType = pending.messageType,
@@ -323,7 +355,7 @@ class MediaSendingManager(
         )
         if (!reserveAutomaticPending(automatic)) {
             addPrivateMediaSystemMessage(
-                pending.peerID,
+                pending.conversationID,
                 "Private media was not sent because another secure media send is still pending."
             )
             return
@@ -354,7 +386,7 @@ class MediaSendingManager(
     private suspend fun retryPendingPrivateMediaOnScope(peerID: String) {
         val pending = synchronized(pendingConsentLock) {
             pendingAutomaticPrivateMedia
-                ?.takeIf { it.peerID == peerID }
+                ?.takeIf { it.recipientMeshPeerID == peerID }
         } ?: return
         evaluateAutomaticPending(pending)
     }
@@ -377,7 +409,7 @@ class MediaSendingManager(
             val preparation = try {
                 withContext(mediaWorkDispatcher) {
                     meshService.prepareFilePrivate(
-                        recipientPeerID = pending.peerID,
+                        recipientPeerID = pending.recipientMeshPeerID,
                         file = pending.filePacket,
                         transferId = pending.transferId,
                         allowLegacyFallback = pending.allowLegacyFallback
@@ -409,7 +441,7 @@ class MediaSendingManager(
         }
     }
 
-    private fun handlePrivatePreparation(
+    private suspend fun handlePrivatePreparation(
         preparation: PrivateMediaPreparation,
         pending: PendingAutomaticPrivateMedia
     ) {
@@ -418,7 +450,8 @@ class MediaSendingManager(
                 clearAutomaticPending(pending.requestId)
                 commitPreparedPrivateFile(
                     preparation,
-                    pending.peerID,
+                    pending.conversationID,
+                    pending.recipientMeshPeerID,
                     pending.filePath,
                     pending.messageType,
                     pending.transferId
@@ -430,16 +463,16 @@ class MediaSendingManager(
                 if (pending.allowLegacyFallback) {
                     Log.w(TAG, "Legacy consent was consumed but policy still requested consent; send aborted")
                     addPrivateMediaSystemMessage(
-                        pending.peerID,
+                        pending.conversationID,
                         "Private media was not sent because its security policy changed."
                     )
                     return
                 }
                 val nickname = try {
-                    meshService.getPeerNicknames()[pending.peerID]
+                    meshService.getPeerNicknames()[pending.recipientMeshPeerID]
                 } catch (_: Exception) {
                     null
-                } ?: pending.peerID.take(8)
+                } ?: pending.recipientMeshPeerID.take(8)
                 val request = LegacyPrivateMediaConsentRequest(
                     requestId = UUID.randomUUID().toString(),
                     recipientNickname = nickname,
@@ -453,7 +486,8 @@ class MediaSendingManager(
                     }
                     pendingPrivateMedia = PendingPrivateMedia(
                         request,
-                        pending.peerID,
+                        pending.conversationID,
+                        pending.recipientMeshPeerID,
                         pending.filePacket,
                         pending.filePath,
                         pending.messageType,
@@ -465,9 +499,9 @@ class MediaSendingManager(
 
             PrivateMediaPreparation.NeedsHandshake -> {
                 ensureAutomaticPendingTimeout(pending)
-                Log.i(TAG, "Private media needs a Noise handshake; retaining first-send intent")
+                Log.d(TAG, "Private media needs a Noise handshake; retaining first-send intent")
                 try {
-                    meshService.initiateNoiseHandshake(pending.peerID)
+                    meshService.initiateNoiseHandshake(pending.recipientMeshPeerID)
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not initiate private-media Noise handshake: ${e.message}")
                 }
@@ -475,14 +509,14 @@ class MediaSendingManager(
 
             PrivateMediaPreparation.AwaitingPeerState -> {
                 ensureAutomaticPendingTimeout(pending)
-                Log.i(TAG, "Private media is waiting for authenticated peer state; first-send intent retained")
+                Log.d(TAG, "Private media is waiting for authenticated peer state; first-send intent retained")
             }
 
             is PrivateMediaPreparation.Rejected -> {
                 clearAutomaticPending(pending.requestId)
                 Log.w(TAG, "Private media not sent: ${preparation.reason}")
                 addPrivateMediaSystemMessage(
-                    pending.peerID,
+                    pending.conversationID,
                     "Private media was not sent: ${preparation.reason}"
                 )
             }
@@ -522,7 +556,7 @@ class MediaSendingManager(
             }
             if (expired) {
                 addPrivateMediaSystemMessage(
-                    pending.peerID,
+                    pending.conversationID,
                     "Private media was not sent because secure session setup timed out."
                 )
             }
@@ -565,9 +599,10 @@ class MediaSendingManager(
         }
     }
 
-    private fun commitPreparedPrivateFile(
+    private suspend fun commitPreparedPrivateFile(
         preparation: PrivateMediaPreparation.Ready,
-        toPeerID: String,
+        conversationID: String,
+        recipientMeshPeerID: String,
         filePath: String,
         messageType: BitchatMessageType,
         transferId: String
@@ -585,13 +620,24 @@ class MediaSendingManager(
             timestamp = Date(),
             isRelay = false,
             isPrivate = true,
-            recipientNickname = try { meshService.getPeerNicknames()[toPeerID] } catch (_: Exception) { null },
+            recipientNickname = try {
+                meshService.getPeerNicknames()[recipientMeshPeerID]
+            } catch (_: Exception) {
+                null
+            },
             senderPeerID = meshService.myPeerID
         )
 
         // Preparation already built and admitted the exact final packet. Map
         // progress before commit so the first asynchronous event cannot race us.
-        messageManager.addPrivateMessage(toPeerID, msg)
+        if (!messageManager.addPrivateMessageDurably(conversationID, msg, forceRead = true)) {
+            Log.e(TAG, "Prepared private-media message could not be persisted; send aborted")
+            addPrivateMediaSystemMessage(
+                conversationID,
+                "Private media was not sent because the conversation could not be saved."
+            )
+            return
+        }
         synchronized(transferMessageMap) {
             transferMessageMap[transferId] = msg.id
             messageTransferMap[msg.id] = transferId
@@ -602,19 +648,23 @@ class MediaSendingManager(
         )
 
         if (!preparation.transfer.commit()) {
-            messageManager.removeMessageById(msg.id)
             synchronized(transferMessageMap) {
                 transferMessageMap.remove(transferId)
                 messageTransferMap.remove(msg.id)
             }
-            Log.w(TAG, "Prepared private-media commit failed; local echo rolled back")
+            messageManager.updateMessageDeliveryStatus(
+                msg.id,
+                com.bitchat.android.model.DeliveryStatus.Failed(
+                    "Prepared transfer could not be committed"
+                )
+            )
+            Log.w(TAG, "Prepared private-media commit failed; local echo marked failed")
             addPrivateMediaSystemMessage(
-                toPeerID,
+                conversationID,
                 "Private media was not sent because the prepared transfer could not be committed."
             )
             return
         }
-        Log.d(TAG, "✅ Private media committed using ${preparation.transfer.wireMode}")
     }
 
     /**
@@ -626,18 +676,19 @@ class MediaSendingManager(
         filePath: String,
         messageType: BitchatMessageType
     ) {
+        if (!channelOrNull.isNullOrBlank() && channelManager.refuseSendIfPasswordProtected(channelOrNull)) {
+            return
+        }
+
         val payload = withContext(mediaWorkDispatcher) { filePacket.encode() }
             ?: run {
-                Log.e(TAG, "❌ Failed to encode file packet for broadcast send")
+                Log.e(TAG, "Failed to encode file packet for broadcast send")
                 return
             }
-        Log.d(TAG, "🔓 Encoded broadcast packet: ${payload.size} bytes")
 
-        val (transferId, contentHash) = withContext(mediaWorkDispatcher) {
-            sha256Hex(payload) to sha256Hex(filePacket.content)
+        val transferId = withContext(mediaWorkDispatcher) {
+            sha256Hex(payload)
         }
-        
-        Log.d(TAG, "📤 FILE_TRANSFER send (broadcast): name='${filePacket.fileName}', size=${filePacket.fileSize}, mime='${filePacket.mimeType}', sha256=$contentHash, transferId=${transferId.take(16)}…")
 
         val message = BitchatMessage(
             id = java.util.UUID.randomUUID().toString().uppercase(), // Generate unique ID for each message
@@ -667,11 +718,9 @@ class MediaSendingManager(
             com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)
         )
         
-        Log.d(TAG, "📤 Calling meshService.sendFileBroadcast")
         withContext(mediaWorkDispatcher) {
             meshService.sendFileBroadcast(filePacket)
         }
-        Log.d(TAG, "✅ File broadcast completed successfully")
     }
 
     /**
@@ -725,7 +774,16 @@ class MediaSendingManager(
     fun handleTransferProgressEvent(evt: com.bitchat.android.mesh.TransferProgressEvent) {
         val msgId = synchronized(transferMessageMap) { transferMessageMap[evt.transferId] }
         if (msgId != null) {
-            if (evt.completed) {
+            if (evt.failed) {
+                messageManager.updateMessageDeliveryStatus(
+                    msgId,
+                    com.bitchat.android.model.DeliveryStatus.Failed("transfer could not be sent")
+                )
+                synchronized(transferMessageMap) {
+                    val msgIdRemoved = transferMessageMap.remove(evt.transferId)
+                    if (msgIdRemoved != null) messageTransferMap.remove(msgIdRemoved)
+                }
+            } else if (evt.completed) {
                 messageManager.updateMessageDeliveryStatus(
                     msgId,
                     com.bitchat.android.model.DeliveryStatus.Delivered(to = "mesh", at = java.util.Date())

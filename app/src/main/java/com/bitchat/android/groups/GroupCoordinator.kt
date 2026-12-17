@@ -237,26 +237,27 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
         return success("private groups:\n$lines")
     }
 
-    fun sendMessage(content: String, groupPeerID: String) {
+    /** Returns whether the message was accepted, so a refused draft can be kept. */
+    fun sendMessage(content: String, groupPeerID: String): Boolean {
         if (!context.groupStore.isReady) {
             context.addGroupSystemMessage(groupPeerID, "private groups are still loading")
-            return
+            return false
         }
         if (content.isEmpty() ||
             content.codePointCount(0, content.length) > MAX_MESSAGE_LENGTH
         ) {
-            return
+            return false
         }
         val group = context.groupStore.group(groupPeerID)
         val key = group?.let { context.groupStore.key(it.groupID) }
         if (group == null || key == null) {
             context.addGroupSystemMessage(groupPeerID, "this private group is unavailable")
-            return
+            return false
         }
         val signingKey = context.mySigningPublicKey()
         if (signingKey?.size != 32) {
             context.addGroupSystemMessage(groupPeerID, "your signing identity is unavailable")
-            return
+            return false
         }
 
         val messageID = UUID.randomUUID().toString()
@@ -275,7 +276,7 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
             )
         } catch (_: Exception) {
             context.addGroupSystemMessage(groupPeerID, "could not encrypt group message")
-            return
+            return false
         }
 
         context.appendGroupMessage(
@@ -292,6 +293,7 @@ class GroupCoordinator(private val context: GroupCoordinatorContext) {
             )
         )
         context.broadcastGroupMessage(payload)
+        return true
     }
 
     fun handleMessage(payload: ByteArray, receivedAtMs: Long) {

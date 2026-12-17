@@ -8,6 +8,12 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import com.bitchat.android.services.PeerConversationReconciler
 import java.util.Date
 
 /**
@@ -22,8 +28,29 @@ class MeshDelegateHandler(
     private val coroutineScope: CoroutineScope,
     private val onHapticFeedback: () -> Unit,
     private val getMyPeerID: () -> String,
-    private val getMeshService: () -> MeshService
+    private val getMeshService: () -> MeshService,
+    private val markMessageReadLocally: (messageID: String) -> Unit = {},
+    private val reconciliationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BluetoothMeshDelegate {
+    private val peerUpdates = Channel<List<String>>(Channel.CONFLATED)
+    private val peerConversations = PeerConversationReconciler(
+        com.bitchat.android.services.AppStateStore::reconcilePeerConversations
+    )
+
+    init {
+        coroutineScope.launch {
+            for (peers in peerUpdates) {
+                try {
+                    processPeerUpdate(peers)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep accepting snapshots after a failed reconciliation; the next one retries.
+                    android.util.Log.w("MeshDelegateHandler", "Peer reconciliation failed")
+                }
+            }
+        }
+    }
 
     override fun didReceiveMessage(message: BitchatMessage) {
         coroutineScope.launch {
@@ -44,24 +71,29 @@ class MeshDelegateHandler(
             onHapticFeedback()
 
             if (message.isPrivate) {
-                // Private message
-                privateChatManager.handleIncomingPrivateMessage(message)
+                if (message.sender == "system") {
+                    // System notices (e.g. "x favorited you"): no unread badge, read receipt or push
+                    privateChatManager.handleIncomingPrivateMessage(message, suppressUnread = true)
+                } else {
+                    // Private message
+                    privateChatManager.handleIncomingPrivateMessage(message)
 
-                // Reactive read receipts: if chat is focused, send immediately for this message
-                message.senderPeerID?.let { senderPeerID ->
-                    sendReadReceiptIfFocused(message)
-                }
-                
-                // Show notification with enhanced information - now includes senderPeerID 
-                message.senderPeerID?.let { senderPeerID ->
-                    // Use nickname if available, fall back to sender or senderPeerID
-                    val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
-                    val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
-                    notificationManager.showPrivateMessageNotification(
-                        senderPeerID = senderPeerID,
-                        senderNickname = senderNickname,
-                        messageContent = preview
-                    )
+                    // Reactive read receipts: if chat is focused, send immediately for this message
+                    message.senderPeerID?.let { senderPeerID ->
+                        sendReadReceiptIfFocused(message)
+                    }
+
+                    // Show notification with enhanced information - now includes senderPeerID
+                    message.senderPeerID?.let { senderPeerID ->
+                        // Use nickname if available, fall back to sender or senderPeerID
+                        val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
+                        val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
+                        notificationManager.showPrivateMessageNotification(
+                            senderPeerID = senderPeerID,
+                            senderNickname = senderNickname,
+                            messageContent = preview
+                        )
+                    }
                 }
             } else if (message.channel != null) {
                 // Channel message: AppStateStore is the source of truth for list; only manage unread
@@ -95,15 +127,12 @@ class MeshDelegateHandler(
     }
     
     override fun didUpdatePeerList(peers: List<String>) {
-        coroutineScope.launch {
-            processPeerUpdate(peers.distinct())
-        }
+        peerUpdates.trySend(peers.distinct())
     }
 
     private suspend fun processPeerUpdate(mergedPeers: List<String>) {
         state.setConnectedPeers(mergedPeers)
         state.setIsConnected(mergedPeers.isNotEmpty())
-        notificationManager.showActiveUserNotification(mergedPeers)
         
         // Flush router outbox for any peers that just connected (and their noiseHex aliases)
         runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(mergedPeers) }
@@ -111,7 +140,15 @@ class MeshDelegateHandler(
         // Clean up channel members who disconnected
         channelManager.cleanupDisconnectedMembers(mergedPeers, getMyPeerID())
 
-        runCatching { com.bitchat.android.services.AppStateStore.canonicalizePrivateChats() }
+        withContext(reconciliationDispatcher) {
+            peerConversations.reconcile(mergedPeers.map { peerID ->
+                PeerConversationReconciler.PeerAliases(
+                    peerID,
+                    ContactDirectory.canonicalConversationId(peerID),
+                    ContactDirectory.aliasesForConversation(peerID)
+                )
+            })
+        }
 
         state.getSelectedPrivateChatPeerValue()?.let { currentPeer ->
             val canonical = ContactDirectory.canonicalConversationId(currentPeer)
@@ -132,19 +169,6 @@ class MeshDelegateHandler(
             }
         }
 
-        mergedPeers.forEach { pid ->
-            try {
-                val canonical = ContactDirectory.canonicalConversationId(pid)
-                unifyChatsIntoPeer(canonical, ContactDirectory.aliasesForConversation(pid).toList())
-            } catch (_: Exception) { }
-        }
-    }
-
-    /**
-     * Merge any chats stored under the given keys into the connected peer's chat entry.
-     */
-    private fun unifyChatsIntoPeer(targetPeerID: String, keysToMerge: List<String>) {
-        com.bitchat.android.services.ConversationAliasResolver.unifyChatsIntoPeer(state, targetPeerID, keysToMerge)
     }
 
     override fun didReceiveChannelLeave(channel: String, fromPeer: String) {
@@ -242,46 +266,44 @@ class MeshDelegateHandler(
         val shouldSendReadReceipt = !isAppInBackground &&
             senderConversationID != null &&
             focusedConversationID == senderConversationID
-        
-            if (shouldSendReadReceipt) {
-                android.util.Log.d(
-                    "MeshDelegateHandler",
-                    "Sending reactive read receipt for focused chat with $senderConversationID (message=${message.id})"
-                )
-                val nickname = state.getNicknameValue() ?: "unknown"
-                val mesh = getMeshService()
-                val sent = try {
-                    val meshPeerID = senderConversationID
-                        ?.let { ContactDirectory.resolve(it).meshPeerID }
-                        ?: senderPeerID?.takeIf {
-                            com.bitchat.android.services.ContactIdentityResolver.isMeshPeerId(it)
-                        }
-                    if (meshPeerID != null &&
-                        mesh.getPeerInfo(meshPeerID)?.isConnected == true &&
-                        mesh.hasEstablishedSession(meshPeerID)
-                    ) {
-                        mesh.sendReadReceipt(message.id, meshPeerID, nickname)
-                        true
-                    } else {
-                        false
+
+        if (shouldSendReadReceipt) {
+            android.util.Log.d(
+                "MeshDelegateHandler",
+                "Sending reactive read receipt for focused chat with $senderConversationID (message=${message.id})"
+            )
+            // UI focus is the source of truth for local read state. Transport acceptance is a
+            // separate fact and may remain retryable when the peer disconnects.
+            try { markMessageReadLocally(message.id) } catch (_: Exception) { }
+
+            val nickname = state.getNicknameValue().ifBlank { "unknown" }
+            val mesh = getMeshService()
+            try {
+                val meshPeerID = ContactDirectory.resolve(senderConversationID).meshPeerID
+                    ?: senderPeerID.takeIf {
+                        com.bitchat.android.services.ContactIdentityResolver.isMeshPeerId(it)
                     }
-                } catch (_: Exception) {
-                    false
+                if (meshPeerID != null &&
+                    mesh.getPeerInfo(meshPeerID)?.isConnected == true &&
+                    mesh.hasEstablishedSession(meshPeerID)
+                ) {
+                    mesh.sendReadReceipt(message.id, meshPeerID, nickname)
                 }
-                if (sent) {
-                    // Ensure unread badge is cleared for this peer immediately
-                    try {
-                        val current = state.getUnreadPrivateMessagesValue().toMutableSet()
-                        val changed = current.remove(senderPeerID) or current.remove(senderConversationID)
-                        if (changed) {
-                            state.setUnreadPrivateMessages(current)
-                        }
-                    } catch (_: Exception) { }
+            } catch (_: Exception) { }
+
+            // Ensure unread badge is cleared for this peer immediately.
+            try {
+                val current = state.getUnreadPrivateMessagesValue().toMutableSet()
+                val changed = current.remove(senderPeerID) or current.remove(senderConversationID)
+                if (changed) {
+                    state.setUnreadPrivateMessages(current)
                 }
-            } else {
-                android.util.Log.d("MeshDelegateHandler", "Skipping read receipt - chat not focused (background: $isAppInBackground, current peer: $currentPrivateChatPeer, sender: $senderPeerID)")
-            }
+            } catch (_: Exception) { }
+        } else {
+            android.util.Log.d("MeshDelegateHandler", "Skipping read receipt - chat not focused (background: $isAppInBackground, current peer: $currentPrivateChatPeer, sender: $senderPeerID)")
         }
+    }
+
     /**
      * Expose mesh peer info for components that need to resolve identities (e.g., Nostr mapping)
      */
