@@ -287,6 +287,9 @@
     <string name="media_type_file">ফাইল</string>
 
     <!-- বিজ্ঞপ্তি টেক্সট সহায়ক -->
+    <string name="reaction_preview">প্রতিক্রিয়া: %1$s</string>
+    <string name="cd_react_with">%1$s দিয়ে প্রতিক্রিয়া জানান</string>
+    <string name="cd_more_emoji">আরও ইমোজি</string>
     <string name="notification_sent_image">📷 একটি ছবি পাঠিয়েছে</string>
     <string name="notification_sent_voice">🎤 একটি ভয়েস বার্তা পাঠিয়েছে</string>
     <string name="notification_sent_file">📎 একটি ফাইল পাঠিয়েছে</string>

@@ -287,6 +287,9 @@
     <string name="media_type_file">ไฟล์</string>
 
     <!-- ตัวช่วยข้อความการแจ้งเตือน -->
+    <string name="reaction_preview">ความรู้สึก: %1$s</string>
+    <string name="cd_react_with">แสดงความรู้สึกด้วย %1$s</string>
+    <string name="cd_more_emoji">อีโมจิเพิ่มเติม</string>
     <string name="notification_sent_image">📷 ส่งรูปภาพแล้ว</string>
     <string name="notification_sent_voice">🎤 ส่งบันทึกเสียงแล้ว</string>
     <string name="notification_sent_file">📎 ส่งไฟล์แล้ว</string>

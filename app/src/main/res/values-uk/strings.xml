@@ -338,6 +338,9 @@
     <string name="image_star">image/*</string>
     <string name="media_type_image">Зображення</string>
     <string name="media_type_file">Файл</string>
+    <string name="reaction_preview">Реакція: %1$s</string>
+    <string name="cd_react_with">Відреагувати: %1$s</string>
+    <string name="cd_more_emoji">Інші емодзі</string>
     <string name="notification_sent_image">📷 надіслав(-ла) зображення</string>
     <string name="notification_sent_voice">🎤 надіслав(-ла) голосове повідомлення</string>
     <string name="notification_sent_file">📎 надіслав(-ла) файл</string>

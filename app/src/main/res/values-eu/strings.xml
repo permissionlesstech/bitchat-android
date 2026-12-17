@@ -561,6 +561,9 @@
     <string name="media_type_file">Fitxategia</string>
 
     <!-- Notification text helpers -->
+    <string name="reaction_preview">Erreakzioa: %1$s</string>
+    <string name="cd_react_with">Erreakzionatu honekin: %1$s</string>
+    <string name="cd_more_emoji">Emoji gehiago</string>
     <string name="notification_sent_image">📷 irudi bat bidali du</string>
     <string name="notification_sent_voice">🎤 ahots-mezu bat bidali du</string>
     <string name="notification_sent_file">📎 fitxategi bat bidali du</string>

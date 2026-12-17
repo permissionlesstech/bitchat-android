@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.services.ContactDirectory
 import java.util.*
 import java.util.Collections
@@ -81,13 +82,19 @@ class MessageManager(private val state: ChatState) {
             } else false
         } catch (_: Exception) { false }
 
-        if (!viewingClassicChannel && !viewingGeohashChannel) {
+        if (!viewingClassicChannel && !viewingGeohashChannel && !MessageReactionCodec.isReaction(message)) {
             val currentUnread = state.getUnreadChannelMessagesValue().toMutableMap()
             currentUnread[channel] = (currentUnread[channel] ?: 0) + 1
             state.setUnreadChannelMessages(currentUnread)
         }
     }
     
+    fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
+        com.bitchat.android.services.AppStateStore
+            .setChannelMessageWireID(channel, messageID, wireMessageID)
+        state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
+    }
+
     fun clearChannelMessages(channel: String) {
         com.bitchat.android.services.AppStateStore.clearChannelMessages(channel)
         state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
@@ -170,6 +177,7 @@ class MessageManager(private val state: ChatState) {
             ?.let(ContactDirectory::canonicalConversationId)
         if (
             !forceRead &&
+            !MessageReactionCodec.isReaction(message) &&
             selectedConversationID != conversationID &&
             message.sender != state.getNicknameValue()
         ) {

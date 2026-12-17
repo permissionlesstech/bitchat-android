@@ -163,7 +163,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -183,6 +184,31 @@ class MediaSendingManagerMigrationTest {
         assertEquals(1, state.privateChats.value[peerID]?.size)
         verify(mesh, times(2)).prepareFilePrivate(eq(peerID), any(), any(), eq(false))
         verify(mesh, never()).sendFilePrivate(any(), any())
+    }
+
+    @Test
+    fun `a sent private photo is named like iOS and stored under the transfer's shared ID`() {
+        val sharedID = "media-00112233445566778899aabbccddeeff"
+        val sentNames = mutableListOf<String>()
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer { invocation ->
+                sentNames += invocation.getArgument<com.bitchat.android.model.BitchatFilePacket>(1).fileName
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = sharedID
+                    ) { true }
+                )
+            }
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        assertEquals(listOf(sharedID), state.privateChats.value[peerID].orEmpty().map { it.id })
+        assertTrue(
+            sentNames.single(),
+            Regex("img_\\d{8}_\\d{6}_[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\\.jpg").matches(sentNames.single())
+        )
     }
 
     @Test
@@ -208,7 +234,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -261,7 +288,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -308,7 +336,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -336,7 +365,8 @@ class MediaSendingManagerMigrationTest {
                         transferId = transferId,
                         // Simulate the capability becoming authenticated while
                         // the consent dialog was open: recheck must upgrade.
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -368,7 +398,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = "wrong-transfer-id",
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -389,7 +420,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         false
                     }

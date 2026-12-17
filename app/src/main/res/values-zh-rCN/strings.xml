@@ -344,6 +344,9 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">图片</string>
   <string name="media_type_file">文件</string>
+  <string name="reaction_preview">回应：%1$s</string>
+  <string name="cd_react_with">用 %1$s 回应</string>
+  <string name="cd_more_emoji">更多表情符号</string>
   <string name="notification_sent_image">📷 发送了一张图片</string>
   <string name="notification_sent_voice">🎤 发送了一条语音消息</string>
   <string name="notification_sent_file">📎 发送了一个文件</string>

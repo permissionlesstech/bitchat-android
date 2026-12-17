@@ -146,7 +146,7 @@ class ComposerOutcomeInstrumentedTest {
             val delegate = vm.meshServiceFacade
             delegateToRestore = delegate
             val sink = object : MeshService by delegate {
-                override fun sendMessage(content: String, mentions: List<String>, channel: String?) { captured.add(content) }
+                override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) { captured.add(content) }
             }
             installedSink = sink
             compose.runOnIdle { ChatViewModel::class.java.getDeclaredField("unifiedMeshService").apply { isAccessible = true }.set(vm, sink) }

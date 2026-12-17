@@ -302,8 +302,12 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun sendMessage(content: String, mentions: List<String> = emptyList()) {
-        meshCore.sendMessage(content, mentions, null)
+    fun sendMessage(
+        content: String,
+        mentions: List<String> = emptyList(),
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        meshCore.sendMessage(content, mentions, null, timestampMs)
     }
 
     fun sendPrivateMessage(content: String, recipientPeerID: String, recipientNickname: String) {
@@ -385,7 +389,15 @@ class WearMeshService private constructor(private val context: Context) {
      * dispatchFileSend): ensures an established session, then retries transient
      * preparation states (AwaitingPeerState/NeedsHandshake) before giving up.
      */
-    fun sendFilePrivateEncrypted(recipientPeerID: String, file: com.bitchat.android.model.BitchatFilePacket) {
+    /**
+     * Sends [file] end-to-end encrypted once a secure session is up, then calls [onSent] with the
+     * ID both ends know it by (null when it has none). Nothing is reported if it never goes out.
+     */
+    fun sendFilePrivateEncrypted(
+        recipientPeerID: String,
+        file: com.bitchat.android.model.BitchatFilePacket,
+        onSent: (messageID: String?) -> Unit = {}
+    ) {
         serviceScope.launch {
             val sessionDeadline = System.currentTimeMillis() + 15_000
             while (!hasEstablishedSession(recipientPeerID) && System.currentTimeMillis() < sessionDeadline) {
@@ -399,7 +411,7 @@ class WearMeshService private constructor(private val context: Context) {
             while (System.currentTimeMillis() < prepDeadline) {
                 when (val prep = meshCore.prepareFilePrivate(recipientPeerID, file, transferId, allowLegacyFallback = false)) {
                     is com.bitchat.android.mesh.PrivateMediaPreparation.Ready -> {
-                        prep.transfer.commit()
+                        if (prep.transfer.commit()) onSent(prep.transfer.messageID)
                         return@launch
                     }
                     com.bitchat.android.mesh.PrivateMediaPreparation.AwaitingPeerState,

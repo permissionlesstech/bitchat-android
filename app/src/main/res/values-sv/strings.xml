@@ -273,6 +273,9 @@
     <string name="media_type_image">Bild</string>
     <string name="media_type_file">Fil</string>
 
+    <string name="reaction_preview">Reaktion: %1$s</string>
+    <string name="cd_react_with">Reagera med %1$s</string>
+    <string name="cd_more_emoji">Fler emojier</string>
     <string name="notification_sent_image">📷 skickade en bild</string>
     <string name="notification_sent_voice">🎤 skickade ett röstmeddelande</string>
     <string name="notification_sent_file">📎 skickade en fil</string>

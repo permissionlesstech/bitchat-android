@@ -64,6 +64,9 @@ zxing-core = "3.5.4"
 # EXIF
 exifinterface = "1.4.2"
 
+# Emoji picker (matches the emoji2 version Compose resolves)
+emoji2 = "1.4.0"
+
 # CameraX / ML Kit
 camerax = "1.6.1"
 mlkit-barcode = "17.3.0"
@@ -145,6 +148,7 @@ androidx-security-crypto = { module = "androidx.security:security-crypto", versi
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing-core" }
 
 # EXIF
+androidx-emoji2-emojipicker = { module = "androidx.emoji2:emoji2-emojipicker", version.ref = "emoji2" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 
 # CameraX / ML Kit

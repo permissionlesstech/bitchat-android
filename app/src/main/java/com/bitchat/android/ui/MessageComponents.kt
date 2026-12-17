@@ -49,21 +49,29 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -87,9 +95,14 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
 import com.bitchat.android.ui.media.FileMessageItem
+import com.bitchat.android.ui.reactions.ReactionChips
+import com.bitchat.android.ui.reactions.ReactionPickerState
+import com.bitchat.android.ui.reactions.trackReactionHold
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatUiModeManager
@@ -99,6 +112,7 @@ import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -247,8 +261,35 @@ fun MessagesList(
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
-    onImageClick: ((String, List<String>, Int) -> Unit)? = null
+    onImageClick: ((String, List<String>, Int) -> Unit)? = null,
+    /**
+     * Opened by a long press on a person's message, in place of [onMessageLongPress]. The caller
+     * draws it with [com.bitchat.android.ui.reactions.ReactionPickerHost].
+     */
+    reactionPicker: ReactionPickerState? = null,
+    onToggleReaction: ((BitchatMessage, String) -> Unit)? = null
 ) {
+    // Reactions travel as messages. From here on only the ones people wrote are messages.
+    val timeline = messages
+    val myPeerID = meshService.myPeerID
+    val reactionAggregator = remember(conversationKey) { ReactionAggregator() }
+    val reactions = remember(reactionAggregator, timeline, myPeerID) {
+        reactionAggregator.summarize(timeline, myPeerID)
+    }
+    val messages = remember(timeline, reactions) {
+        if (reactions.controlMessageIDs.isEmpty()) timeline
+        else timeline.filterNot { it.id in reactions.controlMessageIDs }
+    }
+    if (reactionPicker != null) {
+        SideEffect {
+            reactionPicker.summary = reactions
+            reactionPicker.refresh(messages)
+        }
+        DisposableEffect(reactionPicker, conversationKey) {
+            onDispose { reactionPicker.dismiss() }
+        }
+    }
+
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
@@ -279,6 +320,10 @@ fun MessagesList(
     LaunchedEffect(conversationKey, messages.size, messages.lastOrNull()?.id) {
         if (messages.isNotEmpty()) {
             val isFirstLoad = !hasScrolledToInitialPosition
+            // Moving the conversation would pull the message out from under the picker.
+            if (!isFirstLoad && reactionPicker != null) {
+                snapshotFlow { reactionPicker.target }.first { it == null }
+            }
             if (isFirstLoad || followIncomingMessages) {
                 listState.scrollToItem(0)
                 if (isFirstLoad) {
@@ -350,7 +395,7 @@ fun MessagesList(
         // Spacing is owned by each item. The exported transcript uses a consistent 8.dp rhythm;
         // a new speaker gets additional separation from the visible sender row's top inset.
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = modifier,
+        modifier = if (reactionPicker != null) modifier.trackReactionHold(reactionPicker) else modifier,
         reverseLayout = true
     ) {
         val reversed = messages.asReversed()
@@ -383,6 +428,25 @@ fun MessagesList(
                 Modifier
             }
 
+            val topSpacing = MessageGrouping.topSpacingFor(
+                isGrouped = isGrouped,
+                isFirstInList = originalIndex == 0
+            )
+            // Derived, so opening the picker recomposes the one row it belongs to.
+            val isPicking by remember(reactionPicker, message.id) {
+                derivedStateOf { reactionPicker?.target?.id == message.id }
+            }
+            val pickedRowModifier = if (isPicking) {
+                val density = LocalDensity.current
+                Modifier.onGloballyPositioned { row ->
+                    val top = row.positionInRoot() + Offset(0f, with(density) { topSpacing.toPx() })
+                    val end = row.positionInRoot() + Offset(row.size.width.toFloat(), row.size.height.toFloat())
+                    reactionPicker?.rowBounds = Rect(top, end)
+                }
+            } else {
+                Modifier
+            }
+
             MessageItem(
                 message = message,
                 messages = messages,
@@ -392,12 +456,21 @@ fun MessagesList(
                 showSender = !isGrouped,
                 bubbles = bubbles.isBubbles,
                 spamVerdict = spamFlags[message.id],
-                topSpacing = MessageGrouping.topSpacingFor(
-                    isGrouped = isGrouped,
-                    isFirstInList = originalIndex == 0
-                ),
+                reactions = reactions.byMessageID[message.id].orEmpty(),
+                onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
+                topSpacing = topSpacing,
                 onNicknameClick = onNicknameClick,
-                onMessageLongPress = onMessageLongPress,
+                onMessageLongPress = { pressed ->
+                    if (reactionPicker != null && pressed.sender != "system") {
+                        reactionPicker.open(
+                            message = pressed,
+                            alignEnd = bubbles.isBubbles &&
+                                pressed.isFromSelf(currentUserNickname, myPeerID)
+                        )
+                    } else {
+                        onMessageLongPress?.invoke(pressed)
+                    }
+                },
                 onCancelTransfer = onCancelTransfer,
                 onImageClick = onImageClick,
                 modifier = Modifier
@@ -411,6 +484,7 @@ fun MessagesList(
                         fadeOutSpec = MessageFadeOutSpec
                     )
                     .then(entryModifier)
+                    .then(pickedRowModifier)
             )
         }
     }
@@ -428,6 +502,8 @@ fun MessageItem(
     bubbles: Boolean = false,
     /** Set when the spam filter's debug bypass let this message through; tints the row red. */
     spamVerdict: SpamVerdict? = null,
+    reactions: List<MessageReaction> = emptyList(),
+    onToggleReaction: ((String) -> Unit)? = null,
     topSpacing: Dp = 0.dp,
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
@@ -512,6 +588,20 @@ fun MessageItem(
                     DeliveryStatusIcon(status = status)
                 }
             }
+        }
+
+        if (reactions.isNotEmpty()) {
+            val hasTokens = remember(message.content) {
+                CashuTokenDecoder.extractTokens(message.content).isNotEmpty()
+            }
+            ReactionChips(
+                reactions = reactions,
+                onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
+                // A payment button follows the bubble instead, and must not be covered.
+                overlapBubble = bubbles && !hasTokens && message.type != BitchatMessageType.File,
+                alignEnd = bubbles && message.isFromSelf(currentUserNickname, meshService.myPeerID),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // Link previews removed; links are now highlighted inline and clickable within the message text
@@ -946,6 +1036,8 @@ private fun BubbleTextMessageLayout(
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
 
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+
     val authorColor = remember(message, isSelf, palette) {
         if (isSelf) palette.accentOrange else colorForPeer(peerIdentityForMessage(message), palette)
     }
@@ -1009,6 +1101,10 @@ private fun BubbleTextMessageLayout(
                         color = authorColor.copy(alpha = ChatVisualTokens.BubbleBackgroundAlpha),
                         shape = bubbleShape
                     )
+                    // The text handles its own presses; this covers the padding around it.
+                    .pointerInput(Unit) {
+                        detectTapGestures(onLongPress = { currentOnLongPress() })
+                    }
                     .padding(
                         horizontal = ChatVisualTokens.BubblePaddingHorizontal,
                         vertical = ChatVisualTokens.BubblePaddingVertical,

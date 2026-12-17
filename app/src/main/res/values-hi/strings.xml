@@ -287,6 +287,9 @@
     <string name="media_type_file">फ़ाइल</string>
 
     <!-- अधिसूचना पाठ सहायक -->
+    <string name="reaction_preview">प्रतिक्रिया: %1$s</string>
+    <string name="cd_react_with">%1$s से प्रतिक्रिया दें</string>
+    <string name="cd_more_emoji">और इमोजी</string>
     <string name="notification_sent_image">📷 छवि भेजी</string>
     <string name="notification_sent_voice">🎤 वॉइस नोट भेजा</string>
     <string name="notification_sent_file">📎 फ़ाइल भेजी</string>

@@ -349,6 +349,9 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">படம்</string>
   <string name="media_type_file">கோப்பு</string>
+  <string name="reaction_preview">எதிர்வினை: %1$s</string>
+  <string name="cd_react_with">%1$s மூலம் எதிர்வினையாற்று</string>
+  <string name="cd_more_emoji">மேலும் ஈமோஜிகள்</string>
   <string name="notification_sent_image">📷 ஒரு படத்தை அனுப்பியது</string>
   <string name="notification_sent_voice">🎤 ஒரு குரல் செய்தியை அனுப்பியது</string>
   <string name="notification_sent_file">📎 ஒரு கோப்பை அனுப்பியது</string>

@@ -287,6 +287,9 @@
     <string name="media_type_file">فایل</string>
 
     <!-- راهنمای متن اعلان -->
+    <string name="reaction_preview">واکنش: %1$s</string>
+    <string name="cd_react_with">واکنش با %1$s</string>
+    <string name="cd_more_emoji">ایموجی‌های بیشتر</string>
     <string name="notification_sent_image">📷 یک تصویر ارسال کرد</string>
     <string name="notification_sent_voice">🎤 یک پیام صوتی ارسال کرد</string>
     <string name="notification_sent_file">📎 یک فایل ارسال کرد</string>

@@ -287,6 +287,9 @@
     <string name="media_type_file">ფაილი</string>
 
     <!-- შეტყობინებების ტექსტის დამხმარეები -->
+    <string name="reaction_preview">რეაქცია: %1$s</string>
+    <string name="cd_react_with">რეაგირება: %1$s</string>
+    <string name="cd_more_emoji">მეტი ემოჯი</string>
     <string name="notification_sent_image">📷 გაგზავნა სურათი</string>
     <string name="notification_sent_voice">🎤 გაგზავნა ხმოვანი შენიშვნა</string>
     <string name="notification_sent_file">📎 გაგზავნა ფაილი</string>

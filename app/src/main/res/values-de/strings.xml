@@ -287,6 +287,9 @@
     <string name="media_type_file">Datei</string>
 
     <!-- Benachrichtigungs‑Text‑Helfer -->
+    <string name="reaction_preview">Reaktion: %1$s</string>
+    <string name="cd_react_with">Mit %1$s reagieren</string>
+    <string name="cd_more_emoji">Weitere Emojis</string>
     <string name="notification_sent_image">📷 hat ein Bild gesendet</string>
     <string name="notification_sent_voice">🎤 hat eine Sprachnachricht gesendet</string>
     <string name="notification_sent_file">📎 hat eine Datei gesendet</string>

@@ -70,7 +70,7 @@ class PasswordProtectedChannelRobolectricTest {
             command,
             mesh,
             myPeerID,
-            { content, _, target -> forwarded += content to target },
+            { content, _, target, _ -> forwarded += content to target },
             viewModel = null
         )
     }

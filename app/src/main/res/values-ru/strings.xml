@@ -273,6 +273,9 @@
     <string name="media_type_image">Изображение</string>
     <string name="media_type_file">Файл</string>
 
+    <string name="reaction_preview">Реакция: %1$s</string>
+    <string name="cd_react_with">Отреагировать: %1$s</string>
+    <string name="cd_more_emoji">Другие эмодзи</string>
     <string name="notification_sent_image">📷 отправил изображение</string>
     <string name="notification_sent_voice">🎤 отправил голосовое</string>
     <string name="notification_sent_file">📎 отправил файл</string>

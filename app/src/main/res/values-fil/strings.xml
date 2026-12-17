@@ -292,6 +292,9 @@
     <!-- Mga status ng mensahe -->
 
     <!-- Tulong na text sa abiso -->
+    <string name="reaction_preview">Reaksyon: %1$s</string>
+    <string name="cd_react_with">Mag-react gamit ang %1$s</string>
+    <string name="cd_more_emoji">Higit pang emoji</string>
     <string name="notification_sent_image">📷 nagpadala ng larawan</string>
     <string name="notification_sent_voice">🎤 nagpadala ng voice message</string>
     <string name="notification_sent_file">📎 nagpadala ng file</string>

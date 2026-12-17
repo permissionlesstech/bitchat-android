@@ -287,6 +287,9 @@
     <string name="media_type_file">ファイル</string>
 
     <!-- 通知テキストヘルパー -->
+    <string name="reaction_preview">リアクション: %1$s</string>
+    <string name="cd_react_with">%1$sでリアクション</string>
+    <string name="cd_more_emoji">その他の絵文字</string>
     <string name="notification_sent_image">📷 画像を送信しました</string>
     <string name="notification_sent_voice">🎤 ボイスメモを送信しました</string>
     <string name="notification_sent_file">📎 ファイルを送信しました</string>

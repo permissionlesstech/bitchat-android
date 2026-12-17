@@ -287,6 +287,9 @@
     <string name="media_type_file">فائل</string>
 
     <!-- نوٹیفکیشن متن مددگار -->
+    <string name="reaction_preview">ردعمل: %1$s</string>
+    <string name="cd_react_with">%1$s نال ردعمل دیو</string>
+    <string name="cd_more_emoji">ہور ایموجی</string>
     <string name="notification_sent_image">📷 تصویر بھیجی</string>
     <string name="notification_sent_voice">🎤 وائس پیغام بھیجیا</string>
     <string name="notification_sent_file">📎 فائل بھیجی</string>

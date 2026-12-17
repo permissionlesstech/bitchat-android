@@ -8,6 +8,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.mesh.PrivateMediaPreparation
 import java.util.Date
 import java.security.MessageDigest
+import com.bitchat.android.model.OutgoingMediaFileName
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,7 +151,10 @@ class MediaSendingManager(
                 }
 
                 BitchatFilePacket(
-                    fileName = file.name,
+                    // A live voice note keeps its burst name, which receivers match it by.
+                    fileName = file.name.takeIf {
+                        com.bitchat.android.features.voice.LiveVoiceManager.burstIDFromVoiceFileName(it) != null
+                    } ?: OutgoingMediaFileName.voiceNote(),
                     fileSize = file.length(),
                     mimeType = "audio/mp4",
                     content = file.readBytes()
@@ -194,7 +198,7 @@ class MediaSendingManager(
                 }
 
                 BitchatFilePacket(
-                    fileName = file.name,
+                    fileName = OutgoingMediaFileName.image(),
                     fileSize = file.length(),
                     mimeType = "image/jpeg",
                     content = file.readBytes()
@@ -613,7 +617,9 @@ class MediaSendingManager(
         }
 
         val msg = BitchatMessage(
-            id = UUID.randomUUID().toString().uppercase(),
+            // The ID the recipient knows the file by, when it has one, so its delivery receipt
+            // and reactions find this copy.
+            id = preparation.transfer.messageID ?: UUID.randomUUID().toString().uppercase(),
             sender = state.getNicknameValue() ?: "me",
             content = filePath,
             type = messageType,

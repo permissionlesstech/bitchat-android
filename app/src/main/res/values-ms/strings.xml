@@ -373,6 +373,9 @@
   <!-- Message status icons -->
 
   <!-- Notification text helpers -->
+  <string name="reaction_preview">Reaksi: %1$s</string>
+  <string name="cd_react_with">Beri reaksi %1$s</string>
+  <string name="cd_more_emoji">Lagi emoji</string>
   <string name="notification_sent_image">📷 menghantar imej</string>
   <string name="notification_sent_voice">🎤 menghantar mesej suara</string>
   <string name="notification_sent_file">📎 menghantar fail</string>

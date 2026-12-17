@@ -287,6 +287,9 @@
     <string name="media_type_file">File</string>
 
     <!-- Pembantu teks notifikasi -->
+    <string name="reaction_preview">Reaksi: %1$s</string>
+    <string name="cd_react_with">Beri reaksi %1$s</string>
+    <string name="cd_more_emoji">Emoji lainnya</string>
     <string name="notification_sent_image">📷 mengirim gambar</string>
     <string name="notification_sent_voice">🎤 mengirim pesan suara</string>
     <string name="notification_sent_file">📎 mengirim file</string>

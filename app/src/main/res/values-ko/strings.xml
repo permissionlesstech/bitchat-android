@@ -287,6 +287,9 @@
     <string name="media_type_file">파일</string>
 
     <!-- 알림 텍스트 도우미 -->
+    <string name="reaction_preview">반응: %1$s</string>
+    <string name="cd_react_with">%1$s(으)로 반응하기</string>
+    <string name="cd_more_emoji">이모지 더보기</string>
     <string name="notification_sent_image">📷 이미지 보냄</string>
     <string name="notification_sent_voice">🎤 음성 메시지 보냄</string>
     <string name="notification_sent_file">📎 파일 보냄</string>

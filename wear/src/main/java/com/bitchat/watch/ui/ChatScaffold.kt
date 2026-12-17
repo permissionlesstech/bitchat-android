@@ -50,6 +50,8 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.watch.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
@@ -78,6 +80,14 @@ fun ChatScaffold(
     header: @Composable (expanded: Boolean) -> Unit,
     actionBar: @Composable () -> Unit
 ) {
+    // Reactions travel as messages. From here on only the ones people wrote are messages.
+    val timeline = messages
+    val reactionAggregator = remember { ReactionAggregator() }
+    val reactions = remember(timeline, myPeerID) { reactionAggregator.summarize(timeline, myPeerID) }
+    val messages = remember(timeline, reactions) {
+        if (reactions.controlMessageIDs.isEmpty()) timeline
+        else timeline.filterNot { it.id in reactions.controlMessageIDs }
+    }
     val columnState = rememberTransformingLazyColumnState()
 
     // Haptics on incoming messages.
@@ -160,6 +170,7 @@ fun ChatScaffold(
 
     ChatBody(
         messages = messages,
+        reactions = reactions.byMessageID,
         myPeerID = myPeerID,
         emptyText = emptyText,
         voice = voice,
@@ -230,6 +241,7 @@ internal suspend fun followNewestWhenIdle(
 @Composable
 private fun ChatBody(
     messages: List<BitchatMessage>,
+    reactions: Map<String, List<MessageReaction>>,
     myPeerID: String,
     emptyText: String,
     voice: VoiceNoteController,
@@ -399,6 +411,7 @@ private fun ChatBody(
                     val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
                     MessageItem(
                         message = message,
+                        reactions = reactions[message.id].orEmpty(),
                         myPeerID = myPeerID,
                         onOpenImage = onOpenImage,
                         animateAppear = animateAppear,

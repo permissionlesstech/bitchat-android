@@ -344,6 +344,9 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">圖片</string>
   <string name="media_type_file">檔案</string>
+  <string name="reaction_preview">回應：%1$s</string>
+  <string name="cd_react_with">用 %1$s 回應</string>
+  <string name="cd_more_emoji">更多表情符號</string>
   <string name="notification_sent_image">📷 傳送了一張圖片</string>
   <string name="notification_sent_voice">🎤 傳送了一則語音訊息</string>
   <string name="notification_sent_file">📎 傳送了一個檔案</string>

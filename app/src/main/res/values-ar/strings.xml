@@ -287,6 +287,9 @@
     <string name="media_type_file">ملف</string>
 
     <!-- مساعدو نص الإشعارات -->
+    <string name="reaction_preview">تفاعل: %1$s</string>
+    <string name="cd_react_with">التفاعل باستخدام %1$s</string>
+    <string name="cd_more_emoji">المزيد من الرموز التعبيرية</string>
     <string name="notification_sent_image">📷 أرسل صورة</string>
     <string name="notification_sent_voice">🎤 أرسل مذكرة صوتية</string>
     <string name="notification_sent_file">📎 أرسل ملفًا</string>

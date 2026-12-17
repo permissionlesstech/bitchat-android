@@ -251,8 +251,14 @@ class LiveVoiceManager private constructor(private val context: Context) {
             it.key.peerID == peerID && it.key.scope == messageScope && it.key.burstID == burstID
         } ?: return false
         val finished = entry.value
+        // A private note that both ends know by the same ID takes that ID, as on iOS, so
+        // reactions and receipts can find it. The live bubble it replaces goes.
+        val sharedID = message.id.takeIf {
+            messageScope == LiveVoiceScope.DIRECT_MESSAGE &&
+                com.bitchat.android.model.PrivateMediaMessageIdentity.isStableID(it)
+        }
         val replacement = message.copy(
-            id = finished.messageID,
+            id = sharedID ?: finished.messageID,
             timestamp = finished.timestamp,
             sender = finished.nickname,
             senderPeerID = peerID,
@@ -260,6 +266,9 @@ class LiveVoiceManager private constructor(private val context: Context) {
         )
         if (messageScope == LiveVoiceScope.DIRECT_MESSAGE) {
             AppStateStore.upsertPrivateMessage(peerID, replacement, isVisible(messageScope, peerID))
+            if (sharedID != null && sharedID != finished.messageID) {
+                AppStateStore.removePrivateMessage(finished.messageID)
+            }
         } else {
             AppStateStore.upsertPublicMessage(replacement)
         }

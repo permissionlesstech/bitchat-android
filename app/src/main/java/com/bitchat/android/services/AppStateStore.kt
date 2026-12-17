@@ -3,6 +3,7 @@ package com.bitchat.android.services
 import android.content.Context
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -334,6 +335,7 @@ object AppStateStore {
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -377,6 +379,7 @@ object AppStateStore {
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -856,6 +859,19 @@ object AppStateStore {
             map[channel] = list
             while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())
             _channelMessages.value = map
+        }
+    }
+
+    /** Records the ID a published location-channel message is known by on other devices. */
+    fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
+        synchronized(this) {
+            val messages = _channelMessages.value[channel] ?: return
+            if (messages.none { it.id == messageID }) return
+            _channelMessages.value = _channelMessages.value + (
+                channel to messages.map {
+                    if (it.id == messageID) it.copy(wireMessageID = wireMessageID) else it
+                }
+            )
         }
     }
 

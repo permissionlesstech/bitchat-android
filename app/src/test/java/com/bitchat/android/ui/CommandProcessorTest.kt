@@ -72,7 +72,7 @@ class CommandProcessorTest {
       command = "/j $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -88,7 +88,7 @@ class CommandProcessorTest {
       command = "/JOIN $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -102,7 +102,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } }, viewModel = null
+      onSendMessage = { _, _, _, _ -> }, viewModel = null
     )
 
     assertEquals(result, true)
@@ -140,7 +140,7 @@ class CommandProcessorTest {
       command = "/msg alice",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -217,7 +217,7 @@ class CommandProcessorTest {
       command = command,
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
   }
@@ -233,7 +233,7 @@ class CommandProcessorTest {
       command = "/pay invalid",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -254,7 +254,7 @@ class CommandProcessorTest {
       command = "/join backchannel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 

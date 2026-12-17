@@ -12,7 +12,16 @@ interface MeshService {
     fun startServices()
     fun stopServices()
 
-    fun sendMessage(content: String, mentions: List<String> = emptyList(), channel: String? = null)
+    /**
+     * Broadcasts a public message. Pass the local echo's own time as [timestampMs]: receivers
+     * derive the message's identity from it, so reactions only find the echo when the two agree.
+     */
+    fun sendMessage(
+        content: String,
+        mentions: List<String> = emptyList(),
+        channel: String? = null,
+        timestampMs: Long = System.currentTimeMillis()
+    )
     fun sendPrivateMessage(content: String, recipientPeerID: String, recipientNickname: String, messageID: String? = null)
     fun sendReadReceipt(messageID: String, recipientPeerID: String, readerNickname: String)
     fun sendDeliveryAck(messageID: String, recipientPeerID: String) {}

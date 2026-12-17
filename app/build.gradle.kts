@@ -210,6 +210,9 @@ dependencies {
     
     // EXIF orientation handling for images
     implementation(libs.androidx.exifinterface)
+
+    // Full emoji picker for message reactions
+    implementation(libs.androidx.emoji2.emojipicker)
     
     // Testing
     testImplementation(libs.bundles.testing)

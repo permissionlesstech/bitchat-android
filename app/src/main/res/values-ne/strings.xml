@@ -292,6 +292,9 @@
     <!-- सन्देश स्थिति -->
 
     <!-- सूचना पाठ सहायक -->
+    <string name="reaction_preview">प्रतिक्रिया: %1$s</string>
+    <string name="cd_react_with">%1$s ले प्रतिक्रिया दिनुहोस्</string>
+    <string name="cd_more_emoji">थप इमोजी</string>
     <string name="notification_sent_image">📷 तस्वीर पठाइयो</string>
     <string name="notification_sent_voice">🎤 भ्वाइस सन्देश पठाइयो</string>
     <string name="notification_sent_file">📎 फाइल पठाइयो</string>

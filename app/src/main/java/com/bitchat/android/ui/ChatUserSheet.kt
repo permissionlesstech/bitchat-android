@@ -17,7 +17,9 @@ import com.bitchat.android.R
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.ui.reactions.MessageMenuAction
 
 /**
  * User Action Sheet for selecting actions on a specific user (slap, hug, block)
@@ -43,6 +45,7 @@ fun ChatUserSheet(
     val standardPurple = palette.accentPurple
     val standardRed = colorScheme.error
     val standardGrey = colorScheme.onSurfaceVariant
+    val userActions = MessageUserActions(viewModel, targetNickname, selectedMessage)
     
     if (isPresented) {
         BitchatBottomSheet(
@@ -100,21 +103,7 @@ fun ChatUserSheet(
                                 subtitle = stringResource(R.string.action_private_message_subtitle),
                                 titleColor = standardPurple,
                                 onClick = {
-                                    val selectedLocationChannel = viewModel.selectedLocationChannel.value
-                                    if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
-                                        if (selectedMessage?.senderPeerID?.startsWith("nostr:") == true) {
-                                            val shortId = selectedMessage.senderPeerID!!.substring(6)
-                                            viewModel.startGeohashDMByShortId(shortId)
-                                        } else {
-                                            viewModel.startGeohashDMByNickname(targetNickname)
-                                        }
-                                    } else {
-                                        // Mesh chat
-                                        val peerID = selectedMessage?.senderPeerID ?: viewModel.getPeerIDForNickname(targetNickname)
-                                        if (peerID != null) {
-                                            viewModel.showPrivateChatSheet(peerID)
-                                        }
-                                    }
+                                    userActions.sendPrivateMessage()
                                     onDismiss()
                                 }
                             )
@@ -127,8 +116,7 @@ fun ChatUserSheet(
                                 subtitle = stringResource(R.string.action_slap_subtitle),
                                 titleColor = standardBlue,
                                 onClick = {
-                                    // Send slap command
-                                    viewModel.sendMessage("/slap $targetNickname")
+                                    userActions.slap()
                                     onDismiss()
                                 }
                             )
@@ -141,8 +129,7 @@ fun ChatUserSheet(
                                 subtitle = stringResource(R.string.action_hug_subtitle),
                                 titleColor = standardGreen,
                                 onClick = {
-                                    // Send hug command
-                                    viewModel.sendMessage("/hug $targetNickname")
+                                    userActions.hug()
                                     onDismiss()
                                 }
                             )
@@ -155,15 +142,7 @@ fun ChatUserSheet(
                                 subtitle = stringResource(R.string.action_block_subtitle),
                                 titleColor = standardRed,
                                 onClick = {
-                                    // Check if we're in a geohash channel
-                                    val selectedLocationChannel = viewModel.selectedLocationChannel.value
-                                    if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
-                                        // Block the exact sender key; nicknames are not unique
-                                        viewModel.blockUserInGeohash(targetNickname, selectedMessage?.senderNostrPubkey)
-                                    } else {
-                                        // Regular mesh blocking
-                                        viewModel.sendMessage("/block $targetNickname")
-                                    }
+                                    userActions.block()
                                     onDismiss()
                                 }
                             )
@@ -189,6 +168,91 @@ fun ChatUserSheet(
             }
         }
     }
+}
+
+/** What can be done about the author of [message], or about [nickname] when there is none. */
+internal class MessageUserActions(
+    private val viewModel: ChatViewModel,
+    private val nickname: String,
+    private val message: BitchatMessage?
+) {
+    fun sendPrivateMessage() {
+        if (viewModel.selectedLocationChannel.value is ChannelID.Location) {
+            val senderPeerID = message?.senderPeerID
+            if (senderPeerID?.startsWith("nostr:") == true) {
+                viewModel.startGeohashDMByShortId(senderPeerID.substring(6))
+            } else {
+                viewModel.startGeohashDMByNickname(nickname)
+            }
+        } else {
+            // Mesh chat
+            val peerID = message?.senderPeerID ?: viewModel.getPeerIDForNickname(nickname)
+            if (peerID != null) {
+                viewModel.showPrivateChatSheet(peerID)
+            }
+        }
+    }
+
+    fun slap() = viewModel.sendMessage("/slap $nickname")
+
+    fun hug() = viewModel.sendMessage("/hug $nickname")
+
+    fun block() {
+        if (viewModel.selectedLocationChannel.value is ChannelID.Location) {
+            // Block the exact sender key; nicknames are not unique
+            viewModel.blockUserInGeohash(nickname, message?.senderNostrPubkey)
+        } else {
+            // Regular mesh blocking
+            viewModel.sendMessage("/block $nickname")
+        }
+    }
+}
+
+/**
+ * The menu under the emoji bar. [aboutAuthor] adds the actions on other people, which a private
+ * chat already offers elsewhere.
+ */
+@Composable
+internal fun messageMenuActions(
+    message: BitchatMessage,
+    viewModel: ChatViewModel,
+    aboutAuthor: Boolean
+): List<MessageMenuAction> {
+    val colorScheme = MaterialTheme.colorScheme
+    val clipboardManager = LocalClipboardManager.current
+    val copy = MessageMenuAction(
+        title = stringResource(R.string.action_copy_message_title),
+        color = colorScheme.onSurface,
+        onClick = { clipboardManager.setText(AnnotatedString(message.content)) }
+    )
+    val myNickname by viewModel.nickname.collectAsState()
+    if (!aboutAuthor || message.sender == myNickname) return listOf(copy)
+
+    val (nickname, _) = splitSuffix(message.sender)
+    val actions = MessageUserActions(viewModel, nickname, message)
+    return listOf(
+        copy,
+        MessageMenuAction(
+            title = stringResource(R.string.action_private_message_title, nickname),
+            color = LocalBitchatPalette.current.accentPurple,
+            onClick = actions::sendPrivateMessage
+        ),
+        MessageMenuAction(
+            title = stringResource(R.string.action_slap_title, nickname),
+            color = colorScheme.secondary,
+            onClick = actions::slap
+        ),
+        MessageMenuAction(
+            title = stringResource(R.string.action_hug_title, nickname),
+            color = colorScheme.primary,
+            onClick = actions::hug
+        ),
+        MessageMenuAction(
+            title = stringResource(R.string.action_block_title, nickname),
+            color = colorScheme.error,
+            onClick = actions::block
+        )
+    )
 }
 
 @Composable

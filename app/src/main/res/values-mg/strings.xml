@@ -301,6 +301,9 @@
     <!-- Famantarana toe-javatra hafatra -->
 
     <!-- Mpanampy lahatsoratra fampandrenesana -->
+    <string name="reaction_preview">Fihetseham-po: %1$s</string>
+    <string name="cd_react_with">Hamaly amin\'ny %1$s</string>
+    <string name="cd_more_emoji">Emoji hafa</string>
     <string name="notification_sent_image">📷 nandefasa sary</string>
     <string name="notification_sent_voice">🎤 nandefasa hafatra feo</string>
     <string name="notification_sent_file">📎 nandefasa rakitra</string>

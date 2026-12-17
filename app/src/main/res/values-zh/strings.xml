@@ -292,6 +292,9 @@
     <!-- 消息状态 -->
 
     <!-- 通知文本辅助 -->
+    <string name="reaction_preview">回应：%1$s</string>
+    <string name="cd_react_with">用 %1$s 回应</string>
+    <string name="cd_more_emoji">更多表情符号</string>
     <string name="notification_sent_image">📷 发送了图片</string>
     <string name="notification_sent_voice">🎤 发送了语音消息</string>
     <string name="notification_sent_file">📎 发送了文件</string>

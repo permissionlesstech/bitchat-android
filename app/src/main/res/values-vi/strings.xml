@@ -287,6 +287,9 @@
     <string name="media_type_file">File</string>
 
     <!-- Trợ giúp văn bản thông báo -->
+    <string name="reaction_preview">Cảm xúc: %1$s</string>
+    <string name="cd_react_with">Bày tỏ cảm xúc bằng %1$s</string>
+    <string name="cd_more_emoji">Thêm biểu tượng cảm xúc</string>
     <string name="notification_sent_image">📷 đã gửi hình ảnh</string>
     <string name="notification_sent_voice">🎤 đã gửi tin nhắn thoại</string>
     <string name="notification_sent_file">📎 đã gửi file</string>

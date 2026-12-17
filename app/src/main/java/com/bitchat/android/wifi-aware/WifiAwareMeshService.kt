@@ -211,7 +211,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        if (delegate == null && message.isPrivate) {
+        if (
+            delegate == null && message.isPrivate &&
+            com.bitchat.android.ui.NotificationTextUtils.isWorthNotifying(message)
+        ) {
             try {
                 val senderPeerID = message.senderPeerID
                 if (senderPeerID != null) {
@@ -1437,9 +1440,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      * @param content   Text content of the message
      * @param mentions  Optional list of mentioned peer IDs
      * @param channel   Optional channel name
+     * @param timestampMs  Time carried on the wire
      */
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
-        meshCore.sendMessage(content, mentions, channel)
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
+        meshCore.sendMessage(content, mentions, channel, timestampMs)
     }
 
     /**

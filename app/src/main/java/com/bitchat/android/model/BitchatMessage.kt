@@ -77,7 +77,12 @@ data class BitchatMessage(
      * surfaces color the sender by the same stable key while [senderPeerID] remains available for
      * mesh IDs and private-chat routing aliases.
      */
-    val senderNostrPubkey: String? = null
+    val senderNostrPubkey: String? = null,
+    /**
+     * The ID other devices know this message by, when it was only learned after [id] was assigned:
+     * the Nostr event ID of an own location-channel message. Local metadata, never sent.
+     */
+    val wireMessageID: String? = null
 ) : Parcelable {
 
     /**
@@ -339,6 +344,7 @@ data class BitchatMessage(
         } else if (other.encryptedContent != null) return false
         if (isEncrypted != other.isEncrypted) return false
         if (deliveryStatus != other.deliveryStatus) return false
+        if (wireMessageID != other.wireMessageID) return false
 
         return true
     }
@@ -359,6 +365,7 @@ data class BitchatMessage(
         result = 31 * result + (encryptedContent?.contentHashCode() ?: 0)
         result = 31 * result + isEncrypted.hashCode()
         result = 31 * result + (deliveryStatus?.hashCode() ?: 0)
+        result = 31 * result + (wireMessageID?.hashCode() ?: 0)
         return result
     }
 }

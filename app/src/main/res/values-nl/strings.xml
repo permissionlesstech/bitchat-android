@@ -287,6 +287,9 @@
     <string name="media_type_file">Bestand</string>
 
     <!-- Berichtstatus-tekst helpers -->
+    <string name="reaction_preview">Reactie: %1$s</string>
+    <string name="cd_react_with">Reageren met %1$s</string>
+    <string name="cd_more_emoji">Meer emoji\'s</string>
     <string name="notification_sent_image">📷 heeft een afbeelding verstuurd</string>
     <string name="notification_sent_voice">🎤 heeft een spraakbericht verstuurd</string>
     <string name="notification_sent_file">📎 heeft een bestand verstuurd</string>

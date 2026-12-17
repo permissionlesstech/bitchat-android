@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import com.bitchat.android.ui.reactions.ReactionPickerHost
+import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
 import android.text.format.DateUtils
@@ -1156,6 +1158,8 @@ private fun ConversationRow(
             R.string.conversation_draft_preview,
             conversation.draft
         )
+        conversation.latestReaction != null ->
+            stringResource(R.string.reaction_preview, conversation.latestReaction)
         conversation.latestMessageType == BitchatMessageType.Image ->
             stringResource(R.string.notification_sent_image)
         conversation.latestMessageType == BitchatMessageType.Audio ->
@@ -1827,6 +1831,7 @@ fun PrivateChatSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
         ) {
+            val reactionPicker = rememberReactionPickerState()
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier.fillMaxSize()
@@ -1848,7 +1853,10 @@ fun PrivateChatSheet(
                         forceScrollToBottom = forceScrollToBottom,
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },
-                        onMessageLongPress = { /* handle long press */ },
+                        reactionPicker = reactionPicker,
+                        onToggleReaction = { message, emoji ->
+                            viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                        },
                         onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
                         onImageClick = { _, _, _ -> /* handle image click */ }
                     )
@@ -1990,6 +1998,16 @@ fun PrivateChatSheet(
                         CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
                     }
                 }
+
+                ReactionPickerHost(
+                    state = reactionPicker,
+                    menuActions = { message ->
+                        messageMenuActions(message, viewModel, aboutAuthor = false)
+                    },
+                    onReact = { message, emoji ->
+                        viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                    }
+                )
             }
         }
     }
