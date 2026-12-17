@@ -310,7 +310,7 @@ class GossipSyncManager(
         } catch (_: Exception) {
             0
         }.coerceAtLeast(1).toDouble()
-        val now = nowMs()
+        val now = monotonicClockMs()
 
         synchronized(requesterBudgets) {
             val budget = requesterBudgets.getOrPut(budgetKey) {
