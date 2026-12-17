@@ -85,6 +85,13 @@ object ImageUtils {
         return sample
     }
 
+    /** Request size for a chat card: the card width, and height from the photo's aspect ratio. */
+    fun chatThumbnailRequest(srcWidth: Int, srcHeight: Int, cardWidthPx: Int): Pair<Int, Int> {
+        if (srcWidth <= 0 || srcHeight <= 0 || cardWidthPx <= 0) return cardWidthPx to cardWidthPx
+        val height = (cardWidthPx.toLong() * srcHeight / srcWidth).toInt().coerceAtLeast(1)
+        return cardWidthPx to height
+    }
+
     fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

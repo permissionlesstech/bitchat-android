@@ -15,6 +15,11 @@ class BitmapInSampleSizeTest {
     }
 
     @Test
+    fun panoramaRequestUsesCardWidthAndThePhotoAspect() {
+        assertEquals(900 to 253, ImageUtils.chatThumbnailRequest(3840, 1080, 900))
+    }
+
+    @Test
     fun doesNotSubsampleWhenTheRequestIsUnset() {
         assertEquals(1, ImageUtils.bitmapInSampleSize(4000, 3000, 0, 1080))
     }

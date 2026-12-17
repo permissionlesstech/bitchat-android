@@ -33,9 +33,11 @@ import com.bitchat.android.model.BitchatMessageType
 import androidx.compose.material3.ColorScheme
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import androidx.compose.ui.platform.LocalDensity
+import android.graphics.BitmapFactory
 import java.text.SimpleDateFormat
 
-private const val CHAT_IMAGE_DECODE_PX = 1080
+private val CHAT_IMAGE_CARD_WIDTH = 300.dp
 
 @Composable
 fun ImageMessageItem(
@@ -61,13 +63,21 @@ fun ImageMessageItem(
     val bubblesMode = bubbles
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
 
-    var bmp by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var decodeSettled by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path) {
+    val cardWidthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
+    var bmp by remember(path, cardWidthPx) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(false) }
+    LaunchedEffect(path, cardWidthPx) {
         bmp = null
         decodeSettled = false
         val decoded = withContext(Dispatchers.Default) {
-            ImageUtils.decodeSampledFile(path, CHAT_IMAGE_DECODE_PX, CHAT_IMAGE_DECODE_PX)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            val (reqWidth, reqHeight) = ImageUtils.chatThumbnailRequest(
+                bounds.outWidth,
+                bounds.outHeight,
+                cardWidthPx
+            )
+            ImageUtils.decodeSampledFile(path, reqWidth, reqHeight)
         }
         bmp = decoded
         decodeSettled = true
