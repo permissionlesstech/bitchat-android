@@ -160,6 +160,30 @@ class PeerManager(
     }
 
     /**
+     * Timestamp check and nickname store share [removePeer]'s lock, so cleanup
+     * cannot drop the timestamp after it is recorded and before the peer exists.
+     */
+    @Synchronized
+    fun applyVerifiedAnnouncement(
+        peerID: String,
+        timestamp: ULong,
+        nickname: String,
+        noisePublicKey: ByteArray,
+        signingPublicKey: ByteArray,
+        capabilities: PeerCapabilities?
+    ): Boolean? {
+        if (!acceptVerifiedAnnounceTimestamp(peerID, timestamp)) return null
+        return updatePeerInfoFromVerifiedAnnouncement(
+            peerID = peerID,
+            nickname = nickname,
+            noisePublicKey = noisePublicKey,
+            signingPublicKey = signingPublicKey,
+            isVerified = true,
+            capabilities = capabilities
+        )
+    }
+
+    /**
      * Apply the exact capability state from a signature-verified announce.
      * A null value is meaningful: the peer signed an old-format announce that
      * omitted TLV 0x05. Normal peer refreshes use [updatePeerInfo] and retain

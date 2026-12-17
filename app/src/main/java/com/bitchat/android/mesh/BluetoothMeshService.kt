@@ -367,6 +367,24 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean {
                 return peerManager.acceptVerifiedAnnounceTimestamp(peerID, timestamp)
             }
+
+            override fun applyVerifiedAnnouncement(
+                peerID: String,
+                timestamp: ULong,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                capabilities: com.bitchat.android.model.PeerCapabilities?
+            ): Boolean? {
+                return peerManager.applyVerifiedAnnouncement(
+                    peerID,
+                    timestamp,
+                    nickname,
+                    noisePublicKey,
+                    signingPublicKey,
+                    capabilities
+                )
+            }
             
             override fun updatePeerInfoFromVerifiedAnnouncement(peerID: String, nickname: String, noisePublicKey: ByteArray, signingPublicKey: ByteArray, isVerified: Boolean, capabilities: com.bitchat.android.model.PeerCapabilities?): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(

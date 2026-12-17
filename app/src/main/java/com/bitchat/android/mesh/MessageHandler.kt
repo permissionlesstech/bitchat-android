@@ -351,25 +351,18 @@ class MessageHandler(
 
         // A delayed copy of an older announce is still signed and inside the clock
         // window. Applying it would roll the nickname and keys back.
-        if (delegate?.acceptVerifiedAnnounceTimestamp(peerID, packet.timestamp) == false) {
+        val isFirstAnnounce = delegate?.applyVerifiedAnnouncement(
+            peerID = peerID,
+            timestamp = packet.timestamp,
+            nickname = announcement.nickname,
+            noisePublicKey = announcement.noisePublicKey,
+            signingPublicKey = announcement.signingPublicKey,
+            capabilities = announcement.capabilities
+        )
+        if (isFirstAnnounce == null) {
             Log.w(TAG, "Ignoring older ANNOUNCE from ${peerID.take(8)}")
             return AnnounceHandlingResult.Rejected
         }
-        
-        // Extract nickname and public keys from TLV data
-        val nickname = announcement.nickname
-        val noisePublicKey = announcement.noisePublicKey
-        val signingPublicKey = announcement.signingPublicKey
-        
-        // Update peer info with verification status through new method
-        val isFirstAnnounce = delegate?.updatePeerInfoFromVerifiedAnnouncement(
-            peerID = peerID,
-            nickname = nickname,
-            noisePublicKey = noisePublicKey,
-            signingPublicKey = signingPublicKey,
-            isVerified = true,
-            capabilities = announcement.capabilities
-        ) ?: false
 
         // Update mesh graph from gossip neighbors (only if TLV present)
         try {
@@ -740,6 +733,24 @@ interface MessageHandlerDelegate {
     fun verifyEd25519Signature(signature: ByteArray, data: ByteArray, publicKey: ByteArray): Boolean
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
     fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean = true
+    fun applyVerifiedAnnouncement(
+        peerID: String,
+        timestamp: ULong,
+        nickname: String,
+        noisePublicKey: ByteArray,
+        signingPublicKey: ByteArray,
+        capabilities: com.bitchat.android.model.PeerCapabilities?
+    ): Boolean? {
+        if (!acceptVerifiedAnnounceTimestamp(peerID, timestamp)) return null
+        return updatePeerInfoFromVerifiedAnnouncement(
+            peerID,
+            nickname,
+            noisePublicKey,
+            signingPublicKey,
+            true,
+            capabilities
+        )
+    }
     
     // Noise protocol operations
     fun hasNoiseSession(peerID: String): Boolean
