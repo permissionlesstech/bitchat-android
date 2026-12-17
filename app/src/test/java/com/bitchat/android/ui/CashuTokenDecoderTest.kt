@@ -73,6 +73,28 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `strict v3 rejects a proof that repeats amount`() {
+        val token = v3Token("""{"token":[{"proofs":[{"amount":1,"amount":4}]}]}""")
+
+        assertNull(CashuTokenDecoder.decode(token, strict = true))
+        assertEquals(4L, CashuTokenDecoder.decode(token)?.amount)
+    }
+
+    @Test
+    fun `strict v4 rejects a token group that has no proofs`() {
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val token = "cashuB" + base64Url(cborMap(
+            "t" to cborArray(
+                cborMap("p" to cborArray(validProof)),
+                cborMap("i" to cborBytes(byteArrayOf(1, 2, 3)))
+            )
+        ))
+
+        assertNull(CashuTokenDecoder.decode(token, strict = true))
+        assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+    }
+
+    @Test
     fun `strict decoding rejects missing nonpositive fractional and overflowing amounts`() {
         val values = listOf(
             """{"token":[{"proofs":[]}]}""",

@@ -121,7 +121,9 @@ object CashuTokenDecoder {
     }
 
     private fun decodeV3(payload: ByteArray, strict: Boolean): TokenInfo? = runCatching {
-        val root = JsonParser.parseString(decodeTokenUtf8(payload) ?: return null).asJsonObject
+        val json = decodeTokenUtf8(payload) ?: return null
+        if (strict && jsonObjectRepeatsKey(json, "amount")) return null
+        val root = JsonParser.parseString(json).asJsonObject
         val entries = root.getAsJsonArray("token")?.takeIf { it.size() > 0 } ?: return null
         var total = 0L
         var sawAmount = false
@@ -166,8 +168,15 @@ object CashuTokenDecoder {
                 "u" -> unit = sanitizeUnit((value as? CborValue.Text)?.value)
                 "d" -> memo = sanitizeMemo((value as? CborValue.Text)?.value)
                 "t" -> for (group in (value as? CborValue.ArrayValue)?.values.orEmpty()) {
-                    for ((groupKey, groupValue) in (group as? CborValue.MapValue)?.pairs.orEmpty()) {
+                    val pairs = (group as? CborValue.MapValue)?.pairs
+                    if (pairs == null) {
+                        if (strict) return null
+                        continue
+                    }
+                    var sawProofs = false
+                    for ((groupKey, groupValue) in pairs) {
                         if ((groupKey as? CborValue.Text)?.value != "p") continue
+                        sawProofs = true
                         for (proof in (groupValue as? CborValue.ArrayValue)?.values.orEmpty()) {
                             val amountField = (proof as? CborValue.MapValue)?.pairs?.firstOrNull { (key, _) ->
                                 (key as? CborValue.Text)?.value == "a"
@@ -182,11 +191,93 @@ object CashuTokenDecoder {
                             sawAmount = true
                         }
                     }
+                    if (strict && !sawProofs) return null
                 }
             }
         }
         return TokenInfo('B', total.takeIf { sawAmount }, unit, mintHost, memo)
     }
+
+    /**
+     * Gson keeps one value when a proof repeats `amount`, so the displayed total and the
+     * bytes `/pay` forwards can disagree. Strict mode rejects that token instead.
+     */
+    private fun jsonObjectRepeatsKey(json: String, key: String): Boolean {
+        val frames = ArrayDeque<JsonFrame>()
+        var index = 0
+        fun skipWhitespace() {
+            while (index < json.length && json[index].isWhitespace()) index++
+        }
+        while (index < json.length) {
+            skipWhitespace()
+            if (index >= json.length) break
+            when (json[index]) {
+                '{' -> {
+                    frames.addLast(JsonFrame(inObject = true, expectKey = true, keys = HashSet()))
+                    index++
+                }
+                '}' -> {
+                    val frame = frames.removeLastOrNull() ?: return false
+                    if (!frame.inObject) return false
+                    index++
+                }
+                '[' -> {
+                    frames.addLast(JsonFrame(inObject = false, expectKey = false, keys = HashSet()))
+                    index++
+                }
+                ']' -> {
+                    val frame = frames.removeLastOrNull() ?: return false
+                    if (frame.inObject) return false
+                    index++
+                }
+                ',' -> {
+                    index++
+                    val frame = frames.lastOrNull() ?: return false
+                    if (frame.inObject) frame.expectKey = true
+                }
+                ':' -> index++
+                '"' -> {
+                    val text = readJsonString(json, index) ?: return false
+                    index = text.end
+                    val frame = frames.lastOrNull()
+                    if (frame != null && frame.inObject && frame.expectKey) {
+                        if (!frame.keys.add(text.value) && text.value == key) return true
+                        frame.expectKey = false
+                    }
+                }
+                else -> index++
+            }
+        }
+        return false
+    }
+
+    private fun readJsonString(json: String, start: Int): JsonString? {
+        var index = start + 1
+        val out = StringBuilder()
+        while (index < json.length) {
+            when (val char = json[index]) {
+                '"' -> return JsonString(out.toString(), index + 1)
+                '\\' -> {
+                    if (index + 1 >= json.length) return null
+                    out.append(json[index + 1])
+                    index += 2
+                }
+                else -> {
+                    out.append(char)
+                    index++
+                }
+            }
+        }
+        return null
+    }
+
+    private class JsonFrame(
+        val inObject: Boolean,
+        var expectKey: Boolean,
+        val keys: HashSet<String>
+    )
+
+    private class JsonString(val value: String, val end: Int)
 
     private fun sanitizeHost(value: String?): String? = value
         ?.takeIf { it.length <= 512 }
