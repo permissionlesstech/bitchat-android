@@ -368,7 +368,7 @@ class MessageHandler(
         try {
             val neighborsOrNull = com.bitchat.android.services.meshgraph.GossipTLV.decodeNeighborsFromAnnouncementPayload(packet.payload)
             com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
-                .updateFromAnnouncement(peerID, nickname, neighborsOrNull, packet.timestamp)
+                .updateFromAnnouncement(peerID, announcement.nickname, neighborsOrNull, packet.timestamp)
         } catch (_: Exception) { }
 
         Log.d(TAG, "Verified announce from $peerID (${announcement.nickname})")
