@@ -863,15 +863,18 @@ object AppStateStore {
         val start = (messages.size - MAX_PUBLIC_TIMELINE_MESSAGES + 1).coerceAtLeast(0)
         val window = ArrayList<BitchatMessage>(messages.size - start + 1)
         for (index in start until messages.size) window.add(messages[index])
-        window.add(message)
         val receivedAtMs = System.currentTimeMillis()
-        window.sortWith(
-            com.bitchat.android.util.MessageTimestampOrdering.comparator(
-                packetTimestampMs = { it.timestamp.time },
-                receivedAtMs = { if (it === message) receivedAtMs else it.timestamp.time },
-                id = { it.id }
-            )
+        val effectiveMs = com.bitchat.android.util.MessageTimestampOrdering.effectiveTimestampMs(
+            message.timestamp.time,
+            receivedAtMs
         )
+        val placed = if (message.timestamp.time == effectiveMs) {
+            message
+        } else {
+            message.copy(timestamp = java.util.Date(effectiveMs))
+        }
+        window.add(placed)
+        window.sortWith(compareBy<BitchatMessage> { it.timestamp.time }.thenBy { it.id })
         return window
     }
 
