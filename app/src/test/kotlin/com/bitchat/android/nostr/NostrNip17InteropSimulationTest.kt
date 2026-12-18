@@ -5,6 +5,7 @@ import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
@@ -119,6 +120,7 @@ class NostrNip17InteropSimulationTest {
         val damusClient = NostrIdentity.generate()
 
         val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val inboxOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
         val geohashOutbound = mutableListOf<NostrEvent>()
         val kind10050Event = NostrProtocol.createDmRelayListEvent(
             relayUrls = listOf("wss://damus-inbox.example.org"),
@@ -140,6 +142,7 @@ class NostrNip17InteropSimulationTest {
             accountIdentityProvider = { androidAccount },
             dmRelayResolverProvider = { resolver },
             accountEventSender = { event, extraRelays -> accountOutbound += event to extraRelays },
+            accountInboxEventSender = { event, inboxRelays -> inboxOutbound += event to inboxRelays },
             geohashEventSender = { event -> geohashOutbound += event },
             dispatcher = Dispatchers.Unconfined
         )
@@ -216,6 +219,11 @@ class NostrNip17InteropSimulationTest {
             NostrPeerInteropStore.shared.dmRelays(damusClient.publicKeyHex)
         )
         assertTrue(firstExtraRelays.isEmpty())
+        // The first reply also reaches the inbox relay discovered after it was sent.
+        assertEquals(
+            listOf(replyWrap.id to listOf("wss://damus-inbox.example.org")),
+            inboxOutbound.map { (event, relays) -> event.id to relays }
+        )
 
         // Damus client decrypts the standard NIP-17 reply and sees plain UTF-8 (no bitchat1: wrapper).
         assertTrue(Nip44v2.isLikelyNip44v2Payload(replyWrap.content))
@@ -234,6 +242,8 @@ class NostrNip17InteropSimulationTest {
         )
         assertEquals(2, accountOutbound.size)
         assertEquals(listOf("wss://damus-inbox.example.org"), accountOutbound[1].second)
+        // Its relay was already known, so nothing needed a follow-up send.
+        assertEquals(1, inboxOutbound.size)
 
         // 3. BitChat receipts & remote-media internet route are suppressed for STANDARD_NIP17_PLAINTEXT.
         transport.sendDeliveryAckAccount("msg-1", damusClient.publicKeyHex, androidAccount)
@@ -558,5 +568,76 @@ class NostrNip17InteropSimulationTest {
         val geoRoute = router.sendPrivate("hello geo", geoConvKey, "GeoPeer", "msg-geo-1")
         assertEquals(MessageRouter.RouteResult.NOSTR, geoRoute)
         assertFalse(router.canReachOverInternet(geoConvKey))
+    }
+
+    @Test
+    fun `self-copy from another client on this account is outgoing history with its recipient`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val externalPeer = NostrIdentity.generate()
+        val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { androidAccount },
+            accountEventSender = { event, extra -> accountOutbound += event to extra },
+            accountInboxEventSender = { _, _ -> },
+            dispatcher = Dispatchers.Unconfined
+        )
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
+        val dataManager = DataManager(app)
+        val seenStore = mock<SeenMessageStore>()
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+        val handler = NostrDirectMessageHandler(
+            application = app,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(app, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore },
+            peerInteropStore = NostrPeerInteropStore.shared,
+            nostrTransportProvider = { transport }
+        )
+
+        // Another NIP-17 client using this account sends a DM and wraps a copy to itself.
+        val selfCopy = NostrProtocol.createNip17PrivateMessage(
+            content = "Sent from my other client",
+            recipientPubkey = externalPeer.publicKeyHex,
+            senderIdentity = androidAccount,
+            wrapRecipientPubkey = androidAccount.publicKeyHex
+        )
+        handler.onGiftWrap(selfCopy, geohash = "", identity = androidAccount)
+        // Relays may deliver the same copy again.
+        handler.onGiftWrap(selfCopy, geohash = "", identity = androidAccount)
+
+        val selfConvKey = "nostr_${androidAccount.publicKeyHex.take(16)}"
+        val peerConvKey = "nostr_${externalPeer.publicKeyHex.take(16)}"
+        assertNull(state.getPrivateChatsValue()[selfConvKey])
+        assertNull(NostrPeerInteropStore.shared.mode(androidAccount.publicKeyHex))
+
+        val mirrored = state.getPrivateChatsValue()[peerConvKey]?.single()
+        assertNotNull(mirrored)
+        assertEquals("Sent from my other client", mirrored!!.content)
+        assertEquals("AndroidUser", mirrored.sender)
+        assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
+        assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
+        assertTrue(accountOutbound.isEmpty())
+        assertEquals(
+            externalPeer.publicKeyHex,
+            NostrPeerInteropStore.shared.accountDmPubkey(peerConvKey)
+        )
+        // A reply from Android uses plain NIP-17, the way the other client reached this peer.
+        assertEquals(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            NostrPeerInteropStore.shared.mode(externalPeer.publicKeyHex)
+        )
     }
 }

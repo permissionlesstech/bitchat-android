@@ -754,6 +754,16 @@ class NostrRelayManager internal constructor(
         sendEvent(event, relayUrls = targets)
     }
 
+    /**
+     * Sends an event that already went to the default DM relays to the validated recipient
+     * inbox relays in [inboxRelayUrls] only, e.g. once a kind-10050 lookup completes.
+     */
+    fun sendEventToInboxRelays(event: NostrEvent, inboxRelayUrls: List<String>) {
+        val targets = ensureDirectMessageRelays(inboxRelayUrls)
+        if (targets.isEmpty()) return
+        sendEvent(event, relayUrls = targets)
+    }
+
     /** Whether a relay that carries direct messages is connected. */
     val isDirectMessageRelayConnected: Boolean
         get() = isDirectMessageRelayConnected(relays.value)

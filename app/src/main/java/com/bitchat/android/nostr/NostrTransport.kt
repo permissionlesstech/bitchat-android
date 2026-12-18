@@ -43,6 +43,10 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(event, extraRelays)
     },
+    /** Sends an already-dispatched event to recipient inbox relays only (no default relays). */
+    private val accountInboxEventSender: (NostrEvent, List<String>) -> Unit = { event, inboxRelays ->
+        NostrRelayManager.getInstance(context).sendEventToInboxRelays(event, inboxRelays)
+    },
     private val geohashEventSender: (NostrEvent) -> Unit = { event ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(event)
@@ -576,11 +580,21 @@ class NostrTransport internal constructor(
         lookupRelays: Boolean
     ) {
         val cachedRelays = peerInteropStore.dmRelays(recipientHex)
-        if (lookupRelays && cachedRelays.isEmpty()) {
-            runCatching { dmRelayResolverProvider().resolveIfStale(recipientHex) }
-        }
         events.forEach { event ->
             accountEventSender(event, cachedRelays)
+        }
+        if (!lookupRelays) return
+
+        // Refresh the recipient's kind-10050 inbox list even when one is cached (the resolver's
+        // cooldown bounds the traffic), and deliver these events to any inbox relay the send
+        // above missed. A first message to a peer that reads only its own inbox relays would
+        // otherwise never arrive. The default relays already carry the events as a fallback.
+        runCatching {
+            dmRelayResolverProvider().resolveIfStale(recipientHex) { resolvedRelays ->
+                val missedRelays = resolvedRelays.filterNot { it in cachedRelays }
+                if (missedRelays.isEmpty()) return@resolveIfStale
+                events.forEach { event -> accountInboxEventSender(event, missedRelays) }
+            }
         }
     }
 

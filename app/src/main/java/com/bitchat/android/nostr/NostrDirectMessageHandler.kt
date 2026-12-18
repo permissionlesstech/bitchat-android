@@ -115,6 +115,16 @@ class NostrDirectMessageHandler(
                 if (dataManager.isGeohashUserBlocked(senderPubkey)) return@launch
 
                 val messageTimestamp = Date(rumorTimestamp * 1000L)
+
+                // NIP-17 senders also wrap a copy to themselves. A copy from another client on
+                // this account is our own outgoing message, never a DM from a peer.
+                if (senderPubkey == identity.publicKeyHex.lowercase()) {
+                    if (geohash.isEmpty()) {
+                        handleAccountSelfCopy(decrypted, content, senderPubkey, messageTimestamp)
+                    }
+                    return@launch
+                }
+
                 val convKey = "nostr_${senderPubkey.take(16)}"
 
                 if (geohash.isEmpty()) {
@@ -142,6 +152,63 @@ class NostrDirectMessageHandler(
         }
     }
 
+    /**
+     * Records a plain NIP-17 message that this account sent from another client as outgoing
+     * history in the conversation with its actual recipient. BitChat-framed self-copies carry
+     * control packets rather than history and are dropped.
+     */
+    private suspend fun handleAccountSelfCopy(
+        decrypted: NostrProtocol.DecryptedPrivateMessage,
+        content: String,
+        localPubkey: String,
+        messageTimestamp: Date
+    ) {
+        if (!isAcceptablePlainNip17Content(content)) return
+        val peerPubkey = decrypted.firstPeerRecipientPubkey(localPubkey) ?: return
+        if (dataManager.isGeohashUserBlocked(peerPubkey)) return
+
+        val peerConvKey = "nostr_${peerPubkey.take(16)}"
+        // Location-channel DMs use per-geohash identities and must never mix with the account.
+        if (GeohashConversationRegistry.get(peerConvKey) != null) return
+        peerInteropStore.recordAccountDmAlias(peerConvKey, peerPubkey)
+        // Our other client reached this peer with plain NIP-17, so a reply from here should too,
+        // unless they are already known to speak BitChat framing.
+        if (peerInteropStore.mode(peerPubkey) == null &&
+            runCatching { FavoritesPersistenceService.shared.findNoiseKey(peerPubkey) }.getOrNull() == null
+        ) {
+            peerInteropStore.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, peerPubkey)
+        }
+
+        val conversationID = ContactDirectory.canonicalConversationId(peerConvKey)
+        val messageId = deriveStandardNip17MessageId(decrypted, localPubkey, content)
+        val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
+        if (existingMessages.any { it.id == messageId }) return
+
+        val message = BitchatMessage(
+            id = messageId,
+            sender = state.getNicknameValue(),
+            content = content,
+            type = BitchatMessageType.Message,
+            timestamp = messageTimestamp,
+            isRelay = false,
+            isPrivate = true,
+            recipientNickname = senderDisplayName(conversationID, peerPubkey, geohash = ""),
+            senderPeerID = null,
+            senderNostrPubkey = localPubkey,
+            // Plain NIP-17 clients never acknowledge, so "sent" is the most that is known.
+            deliveryStatus = DeliveryStatus.Sent
+        )
+        withContext(Dispatchers.Main) {
+            privateChatManager.recordOutgoingCopyDurably(conversationID, message)
+        }
+    }
+
+    private fun isAcceptablePlainNip17Content(content: String): Boolean =
+        !content.startsWith("bitchat1:") &&
+            !content.startsWith("verify:") &&
+            content.isNotBlank() &&
+            content.toByteArray(Charsets.UTF_8).size <= MAX_NIP17_PLAINTEXT_BYTES
+
     private suspend fun handleAccountDm(
         decrypted: NostrProtocol.DecryptedPrivateMessage,
         content: String,
@@ -153,9 +220,7 @@ class NostrDirectMessageHandler(
         if (!content.startsWith("bitchat1:")) {
             // Standard NIP-17 / NIP-44 v2 plaintext DM from an external Nostr client
             // (Damus, Amethyst, Primal, 0xchat, etc.).
-            if (content.startsWith("verify:")) return
-            if (content.isBlank()) return
-            if (content.toByteArray(Charsets.UTF_8).size > MAX_NIP17_PLAINTEXT_BYTES) return
+            if (!isAcceptablePlainNip17Content(content)) return
 
             peerInteropStore.recordMode(NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT, senderPubkey)
             peerInteropStore.recordAccountDmAlias(convKey, senderPubkey)

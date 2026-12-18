@@ -156,4 +156,54 @@ class DmRelayListResolverTest {
         resolver.clear()
         assertEquals(subscribedIds, unsubscribedIds)
     }
+
+    @Test
+    fun `callers joining an in-flight lookup are notified once, and never on timeout`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        val handlers = mutableListOf<(NostrEvent) -> Unit>()
+
+        val resolver = DmRelayListResolver(
+            subscribe = { _, _, _, handler -> handlers += handler },
+            unsubscribe = {},
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { 3_000_000L },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 0L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+        val peer = NostrIdentity.generate()
+        val first = mutableListOf<List<String>>()
+        val joined = mutableListOf<List<String>>()
+
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { first += it })
+        // A second caller joins the running lookup instead of starting another one.
+        assertFalse(resolver.resolveIfStale(peer.publicKeyHex) { joined += it })
+        assertEquals(1, handlers.size)
+
+        val relayList = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = 300,
+            kind = NostrKind.DM_RELAY_LIST,
+            tags = listOf(listOf("relay", "wss://inbox.example.org")),
+            content = ""
+        ).sign(peer.privateKeyHex)
+        handlers.single()(relayList)
+        // A late duplicate from another relay does not notify anyone again.
+        handlers.single()(relayList)
+
+        val expected = listOf(listOf("wss://inbox.example.org"))
+        assertEquals(expected, first)
+        assertEquals(expected, joined)
+
+        // A lookup that times out without an answer leaves its waiter uncalled.
+        val unanswered = mutableListOf<List<String>>()
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { unanswered += it })
+        testScope.advanceTimeBy(4_000L)
+        testScope.runCurrent()
+        assertTrue(unanswered.isEmpty())
+        resolver.clear()
+    }
 }
