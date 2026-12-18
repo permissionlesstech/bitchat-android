@@ -38,10 +38,12 @@ Reactions name their target by an ID every device agrees on:
 | Public mesh and mesh channels | First 32 hex characters of `SHA-256("<sender peer ID, lowercase hex>|<timestamp ms>|<content trimmed as above>")` |
 | Location channels | The Nostr event ID |
 | Private messages | The private message ID |
-| Private photos and voice notes | The `media-…` ID in [PRIVATE_MEDIA_V1.md](PRIVATE_MEDIA_V1.md#message-identity) |
+| Private photos and voice notes over the mesh | The `media-…` ID in [PRIVATE_MEDIA_V1.md](PRIVATE_MEDIA_V1.md#message-identity) |
+| Private photos and voice notes over the internet | The private message ID of the reference ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) |
 
 Senders must stamp their own local copy with the same timestamp they put on the wire, and must
-record the event ID of their own location-channel messages once published.
+record the event ID of their own location-channel messages once published. Media received over
+the internet keeps its private message ID after the reference is replaced by the downloaded file.
 
 Public media, files, and private media sent without encryption or with a name that has no
 UUID carry per-device IDs, as on iOS. They cannot be reacted to.

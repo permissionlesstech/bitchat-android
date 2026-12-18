@@ -20,6 +20,7 @@ import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.reactions.MessageMenuAction
+import com.bitchat.android.model.BitchatMessageType
 
 /**
  * User Action Sheet for selecting actions on a specific user (message, block)
@@ -76,8 +77,9 @@ fun ChatUserSheet(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Copy message action (only show if we have a message)
-                    selectedMessage?.let { message ->
+                    // Copy message action. Media messages hold a file path or, until they are
+                    // downloaded, the key to the file, neither of which belongs on the clipboard.
+                    selectedMessage?.takeIf { it.type == BitchatMessageType.Message }?.let { message ->
                         item {
                             UserActionRow(
                                 title = stringResource(R.string.action_copy_message_title),
@@ -188,17 +190,18 @@ internal fun messageMenuActions(
 ): List<MessageMenuAction> {
     val colorScheme = MaterialTheme.colorScheme
     val clipboardManager = LocalClipboardManager.current
-    val copy = MessageMenuAction(
+    // Only text: a media message holds a file path, or the key to a file still on a server.
+    val copy = if (message.type == BitchatMessageType.Message) MessageMenuAction(
         title = stringResource(R.string.action_copy_message_title),
         color = colorScheme.onSurface,
         onClick = { clipboardManager.setText(AnnotatedString(message.content)) }
-    )
+    ) else null
     val myNickname by viewModel.nickname.collectAsState()
-    if (!aboutAuthor || message.sender == myNickname) return listOf(copy)
+    if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(copy)
 
     val (nickname, _) = splitSuffix(message.sender)
     val actions = MessageUserActions(viewModel, nickname, message)
-    return listOf(
+    return listOfNotNull(
         copy,
         MessageMenuAction(
             title = stringResource(R.string.action_private_message_title, nickname),

@@ -85,14 +85,15 @@ object ReactionTargets {
 
     /**
      * The ID other devices know [message] by, or null when they share none and a reaction could
-     * never reach it: public media and files, whose ID each device invents, and an own
-     * location-channel message that has not been published yet.
+     * never reach it: public media and files and raw private media, whose ID each device invents,
+     * and an own location-channel message that has not been published yet.
      */
     fun targetID(message: BitchatMessage): String? {
         if (message.sender == MessageReactionCodec.SYSTEM_SENDER) return null
         if (message.type != BitchatMessageType.Message) {
-            // Private photos and voice notes share an ID with the other end; other media does not.
-            return message.id.takeIf {
+            // Private photos and voice notes share an ID with the other end, whether sent over the
+            // mesh or the internet; other media does not.
+            return message.wireMessageID ?: message.id.takeIf {
                 message.isPrivate && PrivateMediaMessageIdentity.isStableID(it)
             }
         }

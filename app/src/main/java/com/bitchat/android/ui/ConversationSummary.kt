@@ -5,6 +5,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionHistory
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
@@ -189,10 +190,8 @@ private fun isNostrConversationKey(value: String): Boolean =
 
 private fun BitchatMessage.conversationPreview(): String {
     val preview = when (type) {
-        BitchatMessageType.File -> content
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-        else -> content
+        BitchatMessageType.Message -> content
+        else -> mediaFileName
     }
     return preview
         .replace(CONVERSATION_PREVIEW_WHITESPACE, " ")

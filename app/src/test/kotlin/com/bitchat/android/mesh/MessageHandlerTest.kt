@@ -445,6 +445,7 @@ class MessageHandlerTest {
 
     @Test
     fun `repeated decrypt failures reset stale session and re-handshake`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         val packet = encryptedPacket()
@@ -462,6 +463,7 @@ class MessageHandlerTest {
 
     @Test
     fun `successful decrypt resets the failure counter`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         val plaintext = NoisePayload(NoisePayloadType.DELIVERED, "id-1".toByteArray()).encode()
         whenever(delegate.decryptFromPeer(any(), eq(peerID)))
@@ -481,17 +483,70 @@ class MessageHandlerTest {
     }
 
     @Test
-    fun `decrypt failures without an established session never reset`() = runBlocking {
+    fun `decrypt failures without an established session start a handshake for verified peer`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
         val packet = encryptedPacket()
 
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        verify(delegate, never()).removeNoiseSession(any())
+        verify(delegate).initiateNoiseHandshake(peerID)
+    }
+
+    @Test
+    fun `decrypt failures from unknown or unverified peers never initiate handshake or reset`() = runBlocking {
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        val packet = encryptedPacket()
+
+        // Unknown peer (getPeerInfo == null)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        // Known but unverified peer
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo(isVerified = false))
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        verify(delegate, never()).removeNoiseSession(any())
+        verify(delegate, never()).initiateNoiseHandshake(any())
+    }
+
+    @Test
+    fun `decrypt failures with invalid packet signature never initiate handshake or reset`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(false)
+        val signedPacket = encryptedPacket(signature = signature)
+
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(signedPacket, peerID, "direct-link")))
+
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         repeat(4) {
-            assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+            assertFalse(handler.handleNoiseEncrypted(RoutedPacket(signedPacket, peerID, "direct-link")))
         }
 
         verify(delegate, never()).removeNoiseSession(any())
         verify(delegate, never()).initiateNoiseHandshake(any())
+    }
+
+    @Test
+    fun `relayed decrypt failure is ignored when another transport holds an established session`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        whenever(delegate.hasOtherTransportNoiseSession(peerID)).thenReturn(true)
+        val bridgedPacket = encryptedPacket(ttl = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte())
+
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(bridgedPacket, peerID, "direct-link")))
+
+        verify(delegate, never()).initiateNoiseHandshake(any())
+
+        // Direct packet on this transport (full TTL) still initiates recovery.
+        val directPacket = encryptedPacket(ttl = AppConstants.MESSAGE_TTL_HOPS)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(directPacket, peerID, "direct-link")))
+        verify(delegate).initiateNoiseHandshake(peerID)
     }
 
     @Test
@@ -504,14 +559,29 @@ class MessageHandlerTest {
         assertTrue(handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link")))
     }
 
-    private fun encryptedPacket(): BitchatPacket = BitchatPacket(
+    private fun verifiedPeerInfo(isVerified: Boolean = true): PeerInfo = PeerInfo(
+        id = peerID,
+        nickname = nickname,
+        isConnected = true,
+        isDirectConnection = true,
+        noisePublicKey = noiseKey,
+        signingPublicKey = signingKey,
+        isVerifiedNickname = isVerified,
+        lastSeen = System.currentTimeMillis()
+    )
+
+    private fun encryptedPacket(
+        ttl: UByte = AppConstants.MESSAGE_TTL_HOPS,
+        signature: ByteArray? = null
+    ): BitchatPacket = BitchatPacket(
         version = 1u,
         type = MessageType.NOISE_ENCRYPTED.value,
         senderID = peerID.hexToBytes(),
         recipientID = myPeerID.hexToBytes(),
         timestamp = System.currentTimeMillis().toULong(),
         payload = byteArrayOf(0x41, 0x42, 0x43),
-        ttl = 7u
+        signature = signature,
+        ttl = ttl
     )
 
     private fun announcePacket(

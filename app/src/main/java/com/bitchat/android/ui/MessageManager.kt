@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.canBecome
 import com.bitchat.android.services.ContactDirectory
 import java.util.*
 import java.util.Collections
@@ -298,28 +299,6 @@ class MessageManager(private val state: ChatState) {
     
     // MARK: - Delivery Status Updates
     
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Sending -> 1
-        is DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
-        is DeliveryStatus.Failed -> 0
-    }
-
-    private fun chooseStatus(old: DeliveryStatus?, new: DeliveryStatus): DeliveryStatus? {
-        // A send failure may replace an in-flight state, but never a confirmed delivery/read.
-        return when {
-            new is DeliveryStatus.Failed &&
-                old !is DeliveryStatus.Delivered &&
-                old !is DeliveryStatus.Read -> new
-            old is DeliveryStatus.Failed -> new
-            statusPriority(new) >= statusPriority(old) -> new
-            else -> old
-        }
-    }
-
     fun updateMessageDeliveryStatus(messageID: String, status: DeliveryStatus) {
         // Update in private chats
         val updatedPrivateChats = state.getPrivateChatsValue().toMutableMap()
@@ -330,7 +309,7 @@ class MessageManager(private val state: ChatState) {
             val messageIndex = updatedMessages.indexOfFirst { it.id == messageID }
             if (messageIndex >= 0) {
                 val current = updatedMessages[messageIndex].deliveryStatus
-                val finalStatus = chooseStatus(current, status)
+                val finalStatus = if (current.canBecome(status)) status else current
                 if (finalStatus !== current) {
                     updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                     updatedPrivateChats[peerID] = updatedMessages
@@ -350,7 +329,7 @@ class MessageManager(private val state: ChatState) {
         val messageIndex = updatedMessages.indexOfFirst { it.id == messageID }
         if (messageIndex >= 0) {
             val current = updatedMessages[messageIndex].deliveryStatus
-            val finalStatus = chooseStatus(current, status)
+            val finalStatus = if (current.canBecome(status)) status else current
             if (finalStatus !== current) {
                 updatedMessages[messageIndex] = updatedMessages[messageIndex].copy(deliveryStatus = finalStatus)
                 state.setMessages(updatedMessages)
@@ -364,7 +343,7 @@ class MessageManager(private val state: ChatState) {
             val channelMessageIndex = channelMessagesList.indexOfFirst { it.id == messageID }
             if (channelMessageIndex >= 0) {
                 val current = channelMessagesList[channelMessageIndex].deliveryStatus
-                val finalStatus = chooseStatus(current, status)
+                val finalStatus = if (current.canBecome(status)) status else current
                 if (finalStatus !== current) {
                     channelMessagesList[channelMessageIndex] = channelMessagesList[channelMessageIndex].copy(deliveryStatus = finalStatus)
                     updatedChannelMessages[channel] = channelMessagesList

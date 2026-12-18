@@ -108,6 +108,21 @@ class MessageReactionsTest {
     }
 
     @Test
+    fun `private media can be reacted to only by an ID the other end shares`() {
+        val photo = message("/files/a.jpg", id = "0F8C2C4E-local").copy(
+            type = BitchatMessageType.Image,
+            isPrivate = true
+        )
+        // Raw private media: the ID was made up on this device.
+        assertNull(ReactionTargets.targetID(photo))
+        // Over the internet: the private message ID, kept after the file was downloaded.
+        assertEquals(
+            "0F8C2C4E-local",
+            ReactionTargets.targetID(photo.copy(wireMessageID = "0F8C2C4E-local"))
+        )
+    }
+
+    @Test
     fun `private and location messages keep their own IDs`() {
         assertEquals("dm-1", ReactionTargets.targetID(message("hi", id = "dm-1").copy(isPrivate = true)))
         assertEquals("ev", ReactionTargets.targetID(message("hi", id = "ev", senderPeerID = "nostr:abcd")))

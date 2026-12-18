@@ -4,6 +4,7 @@ import android.content.Context
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -463,16 +464,6 @@ object AppStateStore {
         messageID in seenMessageIds
     }
 
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Sending -> 1
-        is DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
-        is DeliveryStatus.Failed -> 0
-    }
-
     fun updatePrivateMessageStatus(messageID: String, status: DeliveryStatus) {
         synchronized(this) {
             if (privateConversationWritesSuspended) return
@@ -482,16 +473,7 @@ object AppStateStore {
                 val list = map[peer]?.toMutableList() ?: mutableListOf()
                 val idx = list.indexOfFirst { it.id == messageID }
                 if (idx >= 0) {
-                    val current = list[idx].deliveryStatus
-                    // Do not downgrade (e.g., Read -> Delivered)
-                    val mayReplace = when {
-                        status is DeliveryStatus.Failed ->
-                            current !is DeliveryStatus.Delivered &&
-                                current !is DeliveryStatus.Read
-                        current is DeliveryStatus.Failed -> true
-                        else -> statusPriority(status) >= statusPriority(current)
-                    }
-                    if (mayReplace) {
+                    if (list[idx].deliveryStatus.canBecome(status)) {
                         list[idx] = list[idx].copy(deliveryStatus = status)
                         map[peer] = list
                         changed = true
@@ -506,6 +488,30 @@ object AppStateStore {
             // and enforces the same monotonic status rules as the in-memory path.
             conversationRepository?.updateDeliveryStatus(messageID, status)
         }
+    }
+
+    /**
+     * Points a received media message at its downloaded file. Returns false if the change could not
+     * be stored or the message no longer exists; the caller then still owns the file. Once stored,
+     * the file belongs to the message even if this process's view of it was cleared meanwhile.
+     */
+    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+        val (repository, generation) = synchronized(this) {
+            if (privateConversationWritesSuspended) return false
+            conversationRepository to privateConversationGeneration
+        }
+        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        synchronized(this) {
+            if (generation != privateConversationGeneration) return true
+            _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
+                if (messages.none { it.id == messageID }) {
+                    messages
+                } else {
+                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                }
+            }
+        }
+        return true
     }
 
     fun unifyPrivateChatsIntoPeer(

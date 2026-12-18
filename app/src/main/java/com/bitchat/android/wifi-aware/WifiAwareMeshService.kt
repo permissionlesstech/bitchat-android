@@ -19,6 +19,7 @@ import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.mesh.NoiseBridgePolicy
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -245,17 +246,26 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     }
 
     // TransportLayer implementation
+    private fun isDirectWifiPeer(peerID: String): Boolean =
+        connectionTracker.getSocketForPeer(peerID) != null
+
+    override fun hasEstablishedNoiseSession(peerID: String): Boolean =
+        hasEstablishedSession(peerID)
+
     override fun send(packet: RoutedPacket) {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectWifiPeer)) return
         // Received from bridge (e.g. BLE) -> Send via Wi-Fi
         // Direct injection prevents routing loops (bridge handles source check)
         meshCore.sendFromBridge(packet)
     }
 
     override suspend fun sendAndReport(packet: RoutedPacket): Boolean {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectWifiPeer)) return false
         return meshCore.sendFromBridgeAndReport(packet)
     }
 
     override fun sendToPeer(peerID: String, packet: BitchatPacket) {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectWifiPeer)) return
         sendPacketToPeer(peerID, packet)
     }
 

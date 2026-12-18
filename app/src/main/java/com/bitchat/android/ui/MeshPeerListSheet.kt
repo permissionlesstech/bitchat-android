@@ -1912,7 +1912,8 @@ fun PrivateChatSheet(
                         currentChannel = null,
                         nickname = nickname,
                         colorScheme = colorScheme,
-                        showMediaButtons = true
+                        // Files cannot be sent to a throwaway geohash identity
+                        showMediaButtons = !isNostrPeer
                     )
                 }
 
