@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.spam.SpamFilterConfig
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,9 @@ class GeohashMessageHandler(
                     } catch (_: Exception) { null }
                 )
                 val hide = withContext(spamFilterDispatcher) {
-                    SpamFilter.shared.shouldHide(msg, SpamFilter.nostrSenderKey(pubkey))
+                    // Geohash keeps the 1-hour window; mesh sync history is judged on its own time.
+                    val judgedAt = Date(SpamFilterConfig.geohashJudgedTimeMs(msg.timestamp.time))
+                    SpamFilter.shared.shouldHide(msg.copy(timestamp = judgedAt), SpamFilter.nostrSenderKey(pubkey))
                 }
                 if (hide) {
                     Log.d(TAG, "Hiding geohash spam ${event.id.take(8)}...")
