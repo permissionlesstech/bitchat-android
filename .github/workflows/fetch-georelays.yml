@@ -2,39 +2,108 @@ name: Fetch GeoRelays Data
 
 on:
   schedule:
-    - cron: '0 6 * * 0'
+    # Run one hour after bitchat-ios's Sunday 06:00 UTC review job so merged
+    # reviewed relay updates propagate cleanly to Android's bundled asset.
+    - cron: '0 7 * * 0'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: georelay-data-update
+  cancel-in-progress: false
+
+env:
+  SOURCE_REPOSITORY: https://github.com/permissionlesstech/bitchat.git
 
 jobs:
   update-relay-data:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-      
-      - name: Fetch GeoRelays
+          persist-credentials: false
+
+      - name: Fetch reviewed GeoRelays from pinned commit
+        id: upstream
         run: |
-          wget https://raw.githubusercontent.com/permissionlesstech/georelays/refs/heads/main/nostr_relays.csv
-          mv nostr_relays.csv ./app/src/main/assets/nostr_relays.csv
+          set -euo pipefail
+          source_commit=$(git ls-remote --refs "$SOURCE_REPOSITORY" refs/heads/main | awk 'NR == 1 { print $1 }')
+          if [[ ! "$source_commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve an immutable upstream commit"
+            exit 1
+          fi
+          source_url="https://raw.githubusercontent.com/permissionlesstech/bitchat/$source_commit/relays/online_relays_gps.csv"
+          effective_url=$(curl --fail --show-error --silent --location \
+            --proto "=https" --proto-redir "=https" --tlsv1.2 \
+            --max-time 60 --retry 3 --retry-all-errors \
+            --output "$RUNNER_TEMP/nostr_relays.csv" \
+            --write-out "%{url_effective}" \
+            "$source_url")
+          if [[ "$effective_url" != "$source_url" ]]; then
+            echo "::error::Unexpected GeoRelay redirect target: $effective_url"
+            exit 1
+          fi
+          echo "source_commit=$source_commit" >> "$GITHUB_OUTPUT"
+
+      - name: Validate candidate CSV
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/nostr_relays.csv" <<'PY'
+          import csv, math, pathlib, sys
+
+          path = pathlib.Path(sys.argv[1])
+          raw = path.read_bytes()
+          if len(raw) == 0 or len(raw) > 512 * 1024:
+              raise SystemExit(f"Invalid relay CSV size: {len(raw)} bytes")
+
+          rows = list(csv.reader(raw.decode("utf-8").splitlines()))
+          if not rows or [c.strip().lower() for c in rows[0][:3]] != ["relay url", "latitude", "longitude"]:
+              raise SystemExit("Invalid relay CSV header")
+
+          valid = 0
+          for row in rows[1:]:
+              if not row or not any(c.strip() for c in row):
+                  continue
+              if len(row) < 3:
+                  raise SystemExit(f"Malformed CSV row: {row}")
+              host = row[0].strip()
+              lat = float(row[1].strip())
+              lon = float(row[2].strip())
+              if not host or not (math.isfinite(lat) and -90.0 <= lat <= 90.0):
+                  raise SystemExit(f"Invalid latitude in row: {row}")
+              if not (math.isfinite(lon) and -180.0 <= lon <= 180.0):
+                  raise SystemExit(f"Invalid longitude in row: {row}")
+              valid += 1
+
+          if valid < 50 or valid > 5000:
+              raise SystemExit(f"Unexpected relay count: {valid}")
+          print(f"Validated {valid} relay entries ({len(raw)} bytes)")
+          PY
+          mv "$RUNNER_TEMP/nostr_relays.csv" ./app/src/main/assets/nostr_relays.csv
 
       - name: Check for changes
         id: git-check
         run: |
-          git diff --exit-code || echo "changes=true" >> $GITHUB_OUTPUT
-    
+          git diff --exit-code -- app/src/main/assets/nostr_relays.csv || echo "changes=true" >> "$GITHUB_OUTPUT"
+
       - name: Commit and push changes
         if: steps.git-check.outputs.changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_COMMIT: ${{ steps.upstream.outputs.source_commit }}
         run: |
+          set -euo pipefail
+          gh auth setup-git
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add app/src/main/assets/nostr_relays.csv
-          git commit -m "Automated update of relay data - $(date -u)"
+          git commit -m "Automated update of relay data - $(date -u)" -m "Reviewed-source: permissionlesstech/bitchat@$SOURCE_COMMIT"
           git push
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
