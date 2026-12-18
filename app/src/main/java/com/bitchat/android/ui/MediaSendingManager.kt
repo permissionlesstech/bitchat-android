@@ -49,7 +49,7 @@ class MediaSendingManager(
     companion object {
         private const val TAG = "MediaSendingManager"
         private const val MAX_FILE_SIZE = com.bitchat.android.util.AppConstants.Media.MAX_FILE_SIZE_BYTES
-        private const val PENDING_PRIVATE_MEDIA_TIMEOUT_MS = 15_000L
+        internal const val PENDING_PRIVATE_MEDIA_TIMEOUT_MS = 15_000L
         private val PICKED_FILE_PREFIX = Regex("^send_\\d+_(?=.)")
     }
 

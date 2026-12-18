@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -513,6 +515,44 @@ class MediaSendingManagerMigrationTest {
     }
 
     @Test
+    fun `media moves to the internet when the secure session times out after the contact left`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+
+        peerIsConnected(false)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals(BitchatMessageType.Image, message.type)
+        verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+    }
+
+    @Test
+    fun `secure session timeout while the contact is still nearby stays on the mesh`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val notice = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals("system", notice.sender)
+        assertTrue(notice.content.contains("secure session setup timed out"))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
     fun `file the internet route refuses is explained and not echoed`() {
         whenever(internetMedia.canReach(peerID)).thenReturn(true)
         whenever(internetMedia.rejectionReason(any())).thenReturn("unsupported")
@@ -538,6 +578,20 @@ class MediaSendingManagerMigrationTest {
         whenever(internetMedia.cancel(messageID)).thenReturn(true)
         manager.cancelMediaSend(messageID)
         assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
+    }
+
+    /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
+    private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
+        val dispatcher = UnconfinedTestDispatcher(scheduler)
+        return MediaSendingManager(
+            state,
+            MessageManager(state),
+            mock(),
+            CoroutineScope(SupervisorJob() + dispatcher),
+            internetMedia = internetMedia,
+            mediaWorkDispatcher = dispatcher,
+            getMeshService = { mesh }
+        )
     }
 
     private fun peerIsConnected(isConnected: Boolean) {
