@@ -1,9 +1,17 @@
 package com.bitchat.android
 
 import android.app.Application
-import com.bitchat.android.nostr.RelayDirectory
-import com.bitchat.android.ui.theme.ThemePreferenceManager
+import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorAppBackground
+import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.ui.debug.TransportToggles
+import com.bitchat.android.ui.theme.ThemePreferenceManager
+import com.bitchat.android.wifiaware.WifiAwareController
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Main application class for bitchat Android
@@ -14,7 +22,29 @@ class BitchatApplication : Application() {
         super.onCreate()
 
         // Start the single process-wide power policy before transport components are constructed.
-        com.bitchat.android.mesh.PowerManager.getInstance(this).start()
+        PowerManager.getInstance(this).start()
+
+        // Bind :core:tor's background-state port to PowerManager before Tor initializes.
+        ArtiTorManager.setAppBackgroundProvider(
+            TorAppBackground { application ->
+                PowerManager.getInstance(application).profile
+                    .map { it.isBackground }
+                    .distinctUntilChanged()
+            }
+        )
+
+        // Bind :core:mesh's debug transport toggle port to phone-owned transports.
+        DebugSettingsManager.getInstance().setTransportToggles(
+            object : TransportToggles {
+                override fun setBleEnabled(enabled: Boolean) {
+                    MeshServiceHolder.meshService?.setBleTransportEnabled(enabled)
+                }
+
+                override fun setWifiAwareEnabled(enabled: Boolean) {
+                    WifiAwareController.setEnabled(enabled)
+                }
+            }
+        )
 
         // Initialize Tor first so any early network goes over Tor
         try {

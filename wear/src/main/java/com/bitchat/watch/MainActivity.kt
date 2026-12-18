@@ -67,9 +67,9 @@ import com.bitchat.watch.ui.WearFormScreen
 import com.bitchat.watch.ui.formHeader
 import com.bitchat.watch.ui.sendPrivateMessage
 import com.bitchat.watch.ui.sendPublicMessage
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.BitchatWearTheme
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 sealed interface WearScreen {
     data object Chat : WearScreen
