@@ -15,7 +15,9 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 
 `NostrProtocol.decryptPrivateMessageDetailed` enforces all of the following before returning plaintext:
 
-1. Outer ciphertext UTF-8 length `<= 87,472` bytes (the NIP-44 v2 maximum).
+1. Outer ciphertext UTF-8 length is bounded per format, and the same bound applies to each decrypted inner layer:
+   - `NIP44_V2`: `<= 87,472` bytes, the NIP-44 v2 maximum.
+   - `LEGACY_V2` (`v2:` prefix): `<= 655,360` bytes (640 KiB). The largest legacy envelope the sender produces is a maximum-length private-group message, about 573 KB, so the receiver is never stricter than the sender.
 2. Outer event `kind == 1059` (`GIFT_WRAP`), exclusively addressed to the recipient's x-only public key via `p` tag(s), with a valid BIP-340 Schnorr signature.
 3. Unwrapped inner seal has `kind == 13` (`SEAL`), empty `tags`, and a valid BIP-340 Schnorr signature.
 4. Inner seal encryption format matches the outer gift-wrap encryption format (prevents downgrade or format-confusion attacks).

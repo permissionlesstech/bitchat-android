@@ -95,7 +95,21 @@ object NostrProtocol {
         }
     }
 
+    /** Largest base64 NIP-44 v2 payload (65,535 plaintext bytes), per the NIP-44 spec. */
     const val MAXIMUM_PRIVATE_ENVELOPE_CIPHERTEXT_BYTES = 87_472
+
+    /**
+     * Bound for BitChat legacy `v2:` envelopes, which have no spec maximum. The largest one our
+     * sender produces is a group message at `GroupMessageDelivery.MAX_CONTENT_LENGTH` code points
+     * of four-byte UTF-8, about 573 KB after the three base64 layers. Kept with headroom so the
+     * receiver is never stricter than the sender.
+     */
+    const val MAXIMUM_LEGACY_ENVELOPE_CIPHERTEXT_BYTES = 640 * 1024
+
+    private fun maximumCiphertextBytes(format: EnvelopeFormat): Int = when (format) {
+        EnvelopeFormat.LEGACY_V2 -> MAXIMUM_LEGACY_ENVELOPE_CIPHERTEXT_BYTES
+        EnvelopeFormat.NIP44_V2 -> MAXIMUM_PRIVATE_ENVELOPE_CIPHERTEXT_BYTES
+    }
     const val MAX_DM_RELAYS = 8
     private const val MAX_INNER_TAGS = 256
     private const val MAX_INNER_TAG_ELEMENTS = 16
@@ -235,7 +249,12 @@ object NostrProtocol {
     ): DecryptedPrivateMessage? {
         return try {
             // 0. Bound and authenticate the untrusted outer envelope before any decryption work.
-            if (giftWrap.content.toByteArray(Charsets.UTF_8).size > MAXIMUM_PRIVATE_ENVELOPE_CIPHERTEXT_BYTES) {
+            val outerFormat = if (giftWrap.content.startsWith("v2:")) {
+                EnvelopeFormat.LEGACY_V2
+            } else {
+                EnvelopeFormat.NIP44_V2
+            }
+            if (giftWrap.content.toByteArray(Charsets.UTF_8).size > maximumCiphertextBytes(outerFormat)) {
                 Log.w(TAG, "Rejecting DM: oversized outer envelope ciphertext")
                 return null
             }
@@ -251,12 +270,6 @@ object NostrProtocol {
             if (!outerSignatureAlreadyVerified && !giftWrap.isValidSignature()) {
                 Log.w(TAG, "Rejecting DM: invalid outer gift wrap signature")
                 return null
-            }
-
-            val outerFormat = if (giftWrap.content.startsWith("v2:")) {
-                EnvelopeFormat.LEGACY_V2
-            } else {
-                EnvelopeFormat.NIP44_V2
             }
 
             // 1. Unwrap the gift wrap
@@ -1062,7 +1075,7 @@ object NostrProtocol {
         recipientPrivateKeyHex: String,
         format: EnvelopeFormat
     ): String? {
-        if (ciphertext.toByteArray(Charsets.UTF_8).size > MAXIMUM_PRIVATE_ENVELOPE_CIPHERTEXT_BYTES) {
+        if (ciphertext.toByteArray(Charsets.UTF_8).size > maximumCiphertextBytes(format)) {
             return null
         }
         return when (format) {
@@ -1095,7 +1108,7 @@ object NostrProtocol {
                 recipientPrivateKeyHex = recipientPrivateKey,
                 format = format
             ) ?: return null
-            parseInnerEventJson(decrypted)
+            parseInnerEventJson(decrypted, maximumCiphertextBytes(format))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to unwrap gift wrap: ${e.message}")
             null
@@ -1114,15 +1127,15 @@ object NostrProtocol {
                 recipientPrivateKeyHex = recipientPrivateKey,
                 format = format
             ) ?: return null
-            parseInnerEventJson(decrypted)
+            parseInnerEventJson(decrypted, maximumCiphertextBytes(format))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to open seal: ${e.message}")
             null
         }
     }
 
-    private fun parseInnerEventJson(decryptedJson: String): NostrEvent? {
-        if (decryptedJson.toByteArray(Charsets.UTF_8).size > MAXIMUM_PRIVATE_ENVELOPE_CIPHERTEXT_BYTES) {
+    private fun parseInnerEventJson(decryptedJson: String, maximumBytes: Int): NostrEvent? {
+        if (decryptedJson.toByteArray(Charsets.UTF_8).size > maximumBytes) {
             return null
         }
         val jsonElement = JsonParser.parseString(decryptedJson)
