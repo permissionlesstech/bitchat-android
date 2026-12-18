@@ -82,6 +82,36 @@ class GossipSyncGroupTest {
         fixture.scope.cancel()
     }
 
+    @Test
+    fun `group messages older than six hours or from the future are not stored`() {
+        val fixture = fixture(dispatcher)
+        val sixHoursMs = 6 * 60 * 60 * 1000L
+        fixture.manager.onPublicPacketSeen(
+            packet(MessageType.GROUP_MESSAGE, byteArrayOf(1), NOW_MS - sixHoursMs - 1)
+        )
+        fixture.manager.onPublicPacketSeen(
+            packet(MessageType.GROUP_MESSAGE, byteArrayOf(2), NOW_MS + 120_001)
+        )
+        assertEquals(0, fixture.servedGroupMessages())
+        fixture.scope.cancel()
+    }
+
+    @Test
+    fun `group messages age out after six hours`() {
+        val fixture = fixture(dispatcher)
+        fixture.manager.onPublicPacketSeen(packet(MessageType.GROUP_MESSAGE, byteArrayOf(1)))
+        fixture.manager.onPublicPacketSeen(
+            packet(MessageType.GROUP_MESSAGE, byteArrayOf(2), NOW_MS + 60_000)
+        )
+        assertEquals(2, fixture.servedGroupMessages())
+
+        fixture.clock.nowMs += 6 * 60 * 60 * 1000L + 1
+        assertEquals("The cached window expires with its oldest entry", 1, fixture.servedGroupMessages())
+        fixture.clock.nowMs += 60_000
+        assertEquals(0, fixture.servedGroupMessages())
+        fixture.scope.cancel()
+    }
+
     private fun Fixture.servedGroupMessages(): Int {
         delegate.sentTypes.clear()
         manager.handleRequestSync(
@@ -97,6 +127,7 @@ class GossipSyncGroupTest {
 
     private fun fixture(dispatcher: CoroutineDispatcher = Dispatchers.Default): Fixture {
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val clock = Clock()
         val manager = GossipSyncManager(
             myPeerID = MY_ID,
             scope = scope,
@@ -104,32 +135,41 @@ class GossipSyncGroupTest {
                 override fun seenCapacity() = 100
                 override fun gcsMaxBytes() = 400
                 override fun gcsTargetFpr() = 0.01
-            }
+            },
+            wallClockMs = { clock.nowMs }
         )
         val delegate = RecordingSyncDelegate()
         manager.delegate = delegate
-        return Fixture(scope, manager, delegate)
+        return Fixture(scope, manager, delegate, clock)
     }
 
-    private fun packet(type: MessageType, payload: ByteArray) = BitchatPacket(
-        type = type.value,
-        senderID = ByteArray(8) { 0x11 },
-        recipientID = SpecialRecipients.BROADCAST,
-        timestamp = 1u,
-        payload = payload,
-        ttl = 1u
-    )
+    private fun packet(type: MessageType, payload: ByteArray, timestampMs: Long = NOW_MS) =
+        BitchatPacket(
+            type = type.value,
+            senderID = ByteArray(8) { 0x11 },
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = timestampMs.toULong(),
+            payload = payload,
+            ttl = 1u
+        )
 
     private data class Fixture(
         val scope: CoroutineScope,
         val manager: GossipSyncManager,
-        val delegate: RecordingSyncDelegate
+        val delegate: RecordingSyncDelegate,
+        val clock: Clock
     )
+
+    private class Clock {
+        @Volatile
+        var nowMs = NOW_MS
+    }
 
     companion object {
         private const val MY_ID = "0011223344556677"
         private const val SENDER_ID = "1111111111111111"
         private const val PEER_ID = "8899aabbccddeeff"
+        private const val NOW_MS = 1_700_000_000_000L
     }
 }
 

@@ -428,6 +428,55 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `returning members make each message repeat at most every ten seconds`() {
+        val group = trip(bob, carol)
+        network.lossyLinks += setOf(bob, carol)
+        send(alice, "lost on the way")
+        network.lossyLinks -= setOf(bob, carol)
+        val payload = alice.environment.broadcasts.last()
+        val outboxWrites = alice.outboxVault.writes
+        fun repeats() = alice.environment.broadcasts.count { it.contentEquals(payload) } - 1
+
+        // Links flap, both members return, and a new session comes up for one of them.
+        repeat(3) {
+            network.unlink(alice, bob)
+            network.link(alice, bob)
+        }
+        network.link(alice, carol)
+        alice.coordinator.onPeerConnected(bob.fingerprint)
+        network.run()
+        assertEquals(1, repeats())
+        assertEquals(listOf("lost on the way"), bob.texts(group))
+        assertEquals(listOf("lost on the way"), carol.texts(group))
+        assertEquals("Repeats leave the stored outbox alone", outboxWrites, alice.outboxVault.writes)
+        assertEquals(DeliveryStatus.Sent, alice.status("lost on the way"))
+
+        network.advance(10_000)
+        network.link(alice, bob)
+        assertEquals(2, repeats())
+    }
+
+    @Test
+    fun `a removed member cannot make the admin repeat the notice more than every ten seconds`() {
+        val group = trip(bob, carol)
+        network.staleSessions += bob
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        fun notices() = alice.environment.sentStates.count { it.to == bob.environment.myPeerID }
+
+        val first = notices()
+        repeat(3) {
+            network.unlink(alice, bob)
+            network.link(alice, bob)
+        }
+        assertEquals(first + 1, notices())
+
+        network.advance(10_000)
+        network.link(alice, bob)
+        assertEquals(first + 2, notices())
+    }
+
+    @Test
     fun `a lost removal notice is sent again`() {
         val group = trip(bob, carol)
         network.staleSessions += bob

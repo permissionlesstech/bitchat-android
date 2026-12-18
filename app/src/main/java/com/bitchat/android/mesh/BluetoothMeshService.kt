@@ -631,9 +631,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 } catch (_: Exception) { }
             }
 
-            override suspend fun handleGroupMessage(routed: RoutedPacket) {
-                messageHandler.handleGroupMessage(routed)
+            override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
+                if (!messageHandler.handleGroupMessage(routed)) return false
                 try { gossipSyncManager.onPublicPacketSeen(routed.packet) } catch (_: Exception) { }
+                return true
             }
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =

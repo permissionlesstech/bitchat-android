@@ -15,6 +15,8 @@ internal class GroupMessageDelivery(
     private data class Delivery(val messageID: String, val fingerprint: String)
 
     private val inFlight = mutableSetOf<Delivery>()
+    /** When each queued message was last repeated on the mesh, by conversation and message ID. */
+    private val lastMeshResendMs = mutableMapOf<Pair<String, String>, Long>()
     private var nostrBinding: Pair<String, SignedNostrBinding>? = null
     private var retry: GroupEnvironment.Cancellable? = null
     private var connection = 0
@@ -103,10 +105,28 @@ internal class GroupMessageDelivery(
         if (environment.isNostrConnected) flushOverNostr()
     }
 
-    /** A member came back into range. Gossip sync covers older messages. */
+    /**
+     * A member came back into range, and what we sent before may not have reached them. Repeats
+     * recent messages they still wait for. Gossip sync covers older ones.
+     *
+     * Every repeat floods the whole mesh, and links flap, so each message is repeated at most
+     * once per [MESH_RESEND_INTERVAL_MS], however many members return.
+     */
     fun onPeerConnected(fingerprint: String) {
         if (!store.isReady || !outbox.load()) return
-        outbox.resendOverMesh(fingerprint, environment.nowMs - MESH_RESEND_WINDOW_MS)
+        if (environment.connectedPeerID(fingerprint) == null) return
+        val nowMs = environment.nowMs
+        val sinceMs = nowMs - MESH_RESEND_WINDOW_MS
+        lastMeshResendMs.values.removeAll { it < sinceMs }
+        outbox.messages.forEach { message ->
+            if (!message.sentOverMesh || fingerprint !in message.waiting) return@forEach
+            if (message.createdAtMs < sinceMs) return@forEach
+            val id = message.conversationID to message.messageID
+            val lastMs = lastMeshResendMs[id]
+            if (lastMs != null && nowMs - lastMs < MESH_RESEND_INTERVAL_MS) return@forEach
+            lastMeshResendMs[id] = nowMs
+            environment.broadcastMessage(message.payload.bytes)
+        }
     }
 
     fun onRelaysDisconnected() {
@@ -117,6 +137,7 @@ internal class GroupMessageDelivery(
     }
 
     fun removeGroup(conversationID: String) {
+        lastMeshResendMs.keys.removeAll { it.first == conversationID }
         outbox.removeGroup(conversationID)
     }
 
@@ -127,6 +148,7 @@ internal class GroupMessageDelivery(
 
     fun forgetIdentity() {
         onRelaysDisconnected()
+        lastMeshResendMs.clear()
         nostrBinding = null
     }
 
@@ -208,5 +230,6 @@ internal class GroupMessageDelivery(
         const val MAX_CONTENT_LENGTH = 60_000
         private const val RETRY_MS = 15_000L
         private const val MESH_RESEND_WINDOW_MS = 10 * 60 * 1000L
+        private const val MESH_RESEND_INTERVAL_MS = 10_000L
     }
 }

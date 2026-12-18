@@ -32,7 +32,8 @@ internal class GroupKeyDelivery(
     private val inFlight = mutableMapOf<Recipient, Attempt>()
     /** People removed from groups we administer since the app started. Kept in memory only. */
     private val removed = LinkedHashMap<Recipient, GroupMember>()
-    private val lastReplayMs = mutableMapOf<Recipient, Long>()
+    /** When each recipient last got a state or removal notice they should already have. */
+    private val lastResendMs = mutableMapOf<Recipient, Long>()
     private val retries = mutableMapOf<Recipient, Retry>()
     private var connection = 0
     private var timer: GroupEnvironment.Cancellable? = null
@@ -55,7 +56,7 @@ internal class GroupKeyDelivery(
             else replay(record, fingerprint)
         }
         removed.filterKeys { it.fingerprint == fingerprint }.forEach { (recipient, member) ->
-            store.record(recipient.conversationID)?.let { sendRemovalNotice(member, it) }
+            store.record(recipient.conversationID)?.let { resendRemovalNotice(member, it) }
         }
     }
 
@@ -72,7 +73,7 @@ internal class GroupKeyDelivery(
         inFlight.keys.removeAll { it.conversationID == conversationID }
         retries.keys.removeAll { it.conversationID == conversationID }
         removed.keys.removeAll { it.conversationID == conversationID }
-        lastReplayMs.keys.removeAll { it.conversationID == conversationID }
+        lastResendMs.keys.removeAll { it.conversationID == conversationID }
     }
 
     /** Answers a member who saw a message they could not open. */
@@ -84,7 +85,7 @@ internal class GroupKeyDelivery(
         if (member == null) {
             // Someone we removed who missed the notice.
             val former = removed[Recipient(record.group.peerID, senderFingerprint)] ?: return
-            if (request.verify(former.signingKey)) sendRemovalNotice(former, record)
+            if (request.verify(former.signingKey)) resendRemovalNotice(former, record)
             return
         }
         if (!isAdmin(record) || request.currentEpoch > record.group.epoch) return
@@ -106,6 +107,20 @@ internal class GroupKeyDelivery(
         removed[recipient] = member
         while (removed.size > MAX_REMEMBERED_REMOVALS) removed.remove(removed.keys.first())
         sendRemovalNotice(member, record)
+    }
+
+    /**
+     * Repeats a removal notice that may have been lost. Each one is a signature and a relay
+     * event, and a removed member controls how often they reconnect or ask, so it is limited.
+     */
+    private fun resendRemovalNotice(member: GroupMember, record: GroupRecord) {
+        if (!isAdmin(record) || record.group.isMember(member.fingerprint)) {
+            removed.remove(Recipient(record.group.peerID, member.fingerprint))
+            return
+        }
+        if (mayResend(Recipient(record.group.peerID, member.fingerprint))) {
+            sendRemovalNotice(member, record)
+        }
     }
 
     private fun sendRemovalNotice(member: GroupMember, record: GroupRecord) {
@@ -152,13 +167,17 @@ internal class GroupKeyDelivery(
     private fun replay(record: GroupRecord, fingerprint: String) {
         if (!isAdmin(record) || fingerprint == environment.myFingerprint()) return
         val peerID = environment.connectedPeerID(fingerprint) ?: return
-        val recipient = Recipient(record.group.peerID, fingerprint)
-        val nowMs = environment.nowMs
-        val lastMs = lastReplayMs[recipient]
-        if (lastMs != null && nowMs - lastMs < REPLAY_INTERVAL_MS) return
-        lastReplayMs[recipient] = nowMs
+        if (!mayResend(Recipient(record.group.peerID, fingerprint))) return
         val payload = signedState(record.group, record.key) ?: return
         environment.sendState(payload, PendingState.KEY_UPDATE, peerID)
+    }
+
+    private fun mayResend(recipient: Recipient): Boolean {
+        val nowMs = environment.nowMs
+        val lastMs = lastResendMs[recipient]
+        if (lastMs != null && nowMs - lastMs < RESEND_INTERVAL_MS) return false
+        lastResendMs[recipient] = nowMs
+        return true
     }
 
     private fun publish(payload: ByteArray, recipient: Recipient, attempt: Attempt) {
@@ -235,8 +254,8 @@ internal class GroupKeyDelivery(
     companion object {
         const val MAX_ATTEMPTS = 8
         private const val MAX_REMEMBERED_REMOVALS = 256
-        /** Links that flap must not repeat the state on every return. */
-        private const val REPLAY_INTERVAL_MS = 10_000L
+        /** Links that flap must not repeat a state or removal notice on every return. */
+        private const val RESEND_INTERVAL_MS = 10_000L
         private const val FIRST_RETRY_MS = 15_000L
         private const val MAX_RETRY_MS = 300_000L
     }

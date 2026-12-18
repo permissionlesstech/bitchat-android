@@ -1,5 +1,6 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.mesh.GroupMessagePacketPolicy
 import com.bitchat.android.util.hexEncodedString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -191,6 +192,17 @@ class GroupProtocolTest {
     fun `iOS Crew Mode messages open without their extra fields`() {
         assertEquals("✅ Safe", open(iosVector("message-checkin")).content)
         assertEquals("", open(iosVector("message-beacon")).content)
+    }
+
+    @Test
+    fun `relays without groups accept the envelopes of both clients`() {
+        // Wear and other relays check the framing without the groups package.
+        listOf(
+            iosVector("message"), iosVector("message-checkin"), iosVector("message-beacon"), message()
+        ).forEach { payload ->
+            assertNotNull(GroupMessageEnvelope.decode(payload))
+            assertTrue(GroupMessagePacketPolicy.hasEnvelopeShape(payload))
+        }
     }
 
     @Test

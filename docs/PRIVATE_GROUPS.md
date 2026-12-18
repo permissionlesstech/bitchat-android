@@ -144,19 +144,23 @@ soon as iOS stops requiring them.
   connection.
 - Nothing confirms delivery over the mesh. A link can drop while a payload is on its
   way, and a session can be stale after the other phone restarted. When a member comes
-  back into range or a new session comes up, admins send them the current state again
-  (at most every 10 seconds), and every sender repeats queued messages from the last 10
-  minutes that the member may have missed. Older ones are left to gossip sync. People
-  removed since the app started get their notice again when they reconnect or ask for a
-  key.
+  back into range or a new session comes up, admins send them the current state again,
+  and every sender repeats queued messages from the last 10 minutes that the member may
+  have missed. Older ones are left to gossip sync. People removed since the app started
+  get their notice again when they reconnect or ask for a key. A state or notice is
+  repeated at most every 10 seconds for each member. A message reaches the whole mesh,
+  so it is repeated at most every 10 seconds however many members return.
 - A message goes out on the mesh at once and to each member with a known Nostr key.
   If no member is nearby and no relay accepted it, it waits in an encrypted outbox for
   up to 24 hours and is then marked as not delivered.
 - Members' Nostr keys come from favorites first, then from proofs in messages, then
   from the roster.
-- Devices keep the latest 200 group messages from the mesh, at most 4 MiB, for members
-  who come back into range. This includes devices outside the group, which cannot read
-  them.
+- Devices keep the latest 200 group messages from the mesh, at most 4 MiB and at most
+  6 hours old, for members who come back into range. This includes devices outside the
+  group, which cannot read them.
+- The outer packet is unsigned, so, as on iOS, a device stores, relays or opens a group
+  message only if it is a broadcast, dated at most 2 minutes ahead and 6 hours back, and
+  carries a well-formed envelope with more than 16 bytes of ciphertext.
 
 ## Limits
 

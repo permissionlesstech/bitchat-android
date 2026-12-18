@@ -1,6 +1,7 @@
 package com.bitchat.android.sync
 
 import android.util.Log
+import com.bitchat.android.mesh.GroupMessagePacketPolicy
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.model.RequestSyncPacket
@@ -217,6 +218,8 @@ class GossipSyncManager(
         val isGroupMessage = mt == MessageType.GROUP_MESSAGE && isBroadcast
         val isAnnouncement = (mt == MessageType.ANNOUNCE)
         if (!isBroadcastMessage && !isGroupMessage && !isAnnouncement) return
+        // Old group packets would only take sync slots that public messages need.
+        if (isGroupMessage && !GroupMessagePacketPolicy.isFresh(packet, wallClockMs())) return
 
         val idBytes = PacketIdUtil.computeIdBytes(packet)
         val id = idBytes.toHexString()
@@ -390,7 +393,13 @@ class GossipSyncManager(
         }
         if (types.contains(MessageType.GROUP_MESSAGE)) {
             synchronized(groupMessages) {
-                candidates.addAll(groupMessages.entries.map { it.key to it.value })
+                // Nothing else ages group messages out, and iOS drops them after six hours.
+                groupMessages.values.removeAll { !GroupMessagePacketPolicy.isFresh(it, now) }
+                for ((id, packet) in groupMessages) {
+                    candidates.add(id to packet)
+                    earliestExpiryWallMs =
+                        minOf(earliestExpiryWallMs, GroupMessagePacketPolicy.expiresAtMs(packet))
+                }
             }
         }
         // Stable tie-breaking makes equal caches advertise the same window on different nodes.

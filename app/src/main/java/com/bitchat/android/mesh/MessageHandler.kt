@@ -245,11 +245,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         }
     }
 
-    fun handleGroupMessage(routed: RoutedPacket) {
-        delegate?.onGroupMessageReceived(
-            routed.packet.payload,
-            routed.packet.timestamp.toLong()
-        )
+    /** Returns false for packets that must be neither stored, relayed nor counted as liveness. */
+    fun handleGroupMessage(
+        routed: RoutedPacket,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val packet = routed.packet
+        if (!GroupMessagePacketPolicy.isAcceptable(packet, nowMs)) return false
+        delegate?.onGroupMessageReceived(packet.payload, packet.timestamp.toLong())
+        return true
     }
     
     /**
