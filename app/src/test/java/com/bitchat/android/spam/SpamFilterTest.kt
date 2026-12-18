@@ -429,4 +429,22 @@ class SpamFilterTest {
         assertEquals(SpamVerdict.ALLOWED, send("आज बाज़ार कितने बजे बंद होगा?", sender = "c"))
         assertEquals(SpamVerdict.ALLOWED, send("क्या किसी के पास छाता है जो मैं ले सकूँ?", sender = "d"))
     }
+
+    @Test
+    fun `reactions are exempt from the repetition rules but not from the message rate`() {
+        // The same reaction from many people, and one person toggling it, is not spam.
+        repeat(4) { sender ->
+            assertEquals(SpamVerdict.ALLOWED, filter.check(reaction("p$sender", "r$sender"), "p$sender"))
+        }
+        repeat(6) { assertEquals(SpamVerdict.ALLOWED, filter.check(reaction("flood", "f$it"), "flood")) }
+        assertEquals(SpamVerdict.MESSAGE_RATE, filter.check(reaction("flood", "f6"), "flood"))
+    }
+
+    private fun reaction(sender: String, id: String) = BitchatMessage(
+        id = id,
+        sender = sender,
+        content = "[react:abcd1234:👍]",
+        timestamp = java.util.Date(now),
+        senderPeerID = sender
+    )
 }

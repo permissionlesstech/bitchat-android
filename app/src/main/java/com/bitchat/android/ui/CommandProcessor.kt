@@ -34,7 +34,7 @@ class CommandProcessor(
     
     // MARK: - Command Processing
     
-    fun processCommand(command: String, meshService: MeshService, myPeerID: String, onSendMessage: (String, List<String>, String?) -> Unit, viewModel: ChatViewModel? = null): Boolean {
+    fun processCommand(command: String, meshService: MeshService, myPeerID: String, onSendMessage: (String, List<String>, String?, Long) -> Unit, viewModel: ChatViewModel? = null): Boolean {
         if (!command.startsWith("/")) return false
         
         val parts = command.split(" ")
@@ -297,7 +297,7 @@ class CommandProcessor(
         object_: String, 
         meshService: MeshService,
         myPeerID: String,
-        onSendMessage: (String, List<String>, String?) -> Unit,
+        onSendMessage: (String, List<String>, String?, Long) -> Unit,
         viewModel: ChatViewModel?
     ) {
         if (parts.size > 1) {
@@ -322,7 +322,7 @@ class CommandProcessor(
                 )
             } else if (isInLocationChannel) {
                 // Let the transport layer add the echo; just send it out
-                onSendMessage(actionMessage, emptyList(), null)
+                onSendMessage(actionMessage, emptyList(), null, System.currentTimeMillis())
             } else {
                 state.getCurrentChannelValue()?.let { channel ->
                     if (channelManager.refuseSendIfPasswordProtected(channel)) return
@@ -338,10 +338,10 @@ class CommandProcessor(
                 
                 if (state.getCurrentChannelValue() != null) {
                     channelManager.addChannelMessage(state.getCurrentChannelValue()!!, message, myPeerID)
-                    onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue())
+                    onSendMessage(actionMessage, emptyList(), state.getCurrentChannelValue(), message.timestamp.time)
                 } else {
                     messageManager.addMessage(message)
-                    onSendMessage(actionMessage, emptyList(), null)
+                    onSendMessage(actionMessage, emptyList(), null, message.timestamp.time)
                 }
             }
         } else {
@@ -376,7 +376,7 @@ class CommandProcessor(
         command: String,
         meshService: MeshService,
         myPeerID: String,
-        onSendMessage: (String, List<String>, String?) -> Unit,
+        onSendMessage: (String, List<String>, String?, Long) -> Unit,
         viewModel: ChatViewModel?
     ) {
         val args = command.trim().split(Regex("\\s+")).drop(1)
@@ -413,6 +413,7 @@ class CommandProcessor(
                 )
                 return
             }
+            val sentAt = Date()
             val isLocationChannel =
                 state.selectedLocationChannel.value is com.bitchat.android.geohash.ChannelID.Location
             if (!isLocationChannel) {
@@ -422,7 +423,7 @@ class CommandProcessor(
                 val message = BitchatMessage(
                     sender = state.getNicknameValue() ?: myPeerID,
                     content = token,
-                    timestamp = Date(),
+                    timestamp = sentAt,
                     isRelay = false,
                     senderPeerID = myPeerID,
                     channel = state.getCurrentChannelValue()
@@ -431,7 +432,7 @@ class CommandProcessor(
                 if (channel != null) channelManager.addChannelMessage(channel, message, myPeerID)
                 else messageManager.addMessage(message)
             }
-            onSendMessage(token, emptyList(), state.getCurrentChannelValue())
+            onSendMessage(token, emptyList(), state.getCurrentChannelValue(), sentAt.time)
         }
 
         addSystemMessage(

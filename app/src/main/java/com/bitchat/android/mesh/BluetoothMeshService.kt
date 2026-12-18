@@ -520,6 +520,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             // Callbacks
+            override fun hasMessage(messageID: String): Boolean =
+                com.bitchat.android.services.AppStateStore.hasSeenMessage(messageID)
+
             override fun onMessageReceived(message: BitchatMessage) {
                 // Private-message admission is authoritative. In particular, do not forward a
                 // callback or notify after panic mode rejected the message while wiping state.
@@ -532,7 +535,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 delegate?.didReceiveMessage(message)
 
                 // If no UI delegate attached (app closed), show DM notification via service manager
-                if (delegate == null && message.isPrivate && message.sender != "system") {
+                if (
+                    delegate == null && message.isPrivate && message.sender != "system" &&
+                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
+                ) {
                     try {
                         val senderPeerID = message.senderPeerID
                         if (senderPeerID != null) {
@@ -903,7 +909,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     /**
      * Send public message
      */
-    fun sendMessage(content: String, mentions: List<String> = emptyList(), channel: String? = null) {
+    fun sendMessage(
+        content: String,
+        mentions: List<String> = emptyList(),
+        channel: String? = null,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
         if (content.isEmpty()) return
         
         serviceScope.launch {
@@ -912,7 +923,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 type = MessageType.MESSAGE.value,
                 senderID = hexStringToByteArray(myPeerID),
                 recipientID = SpecialRecipients.BROADCAST,
-                timestamp = System.currentTimeMillis().toULong(),
+                timestamp = timestampMs.toULong(),
                 payload = content.toByteArray(Charsets.UTF_8),
                 signature = null,
                 ttl = MAX_TTL
@@ -1072,7 +1083,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     preparedPackets = built.fragments
                 )
                 PrivateMediaPreparation.Ready(
-                    PreparedPrivateMediaTransfer(transferId, built.wireMode) {
+                    PreparedPrivateMediaTransfer(transferId, built.wireMode, built.messageID) {
                         if (!isActive || terminated || !isBleTransportEnabled()) {
                             false
                         } else {

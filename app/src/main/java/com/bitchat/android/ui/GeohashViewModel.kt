@@ -172,6 +172,7 @@ class GeohashViewModel(
                     nickname,
                     teleported
                 )
+                messageManager.setChannelMessageWireID("geo:${channel.geohash}", tempId, event.id)
                 val relayManager = NostrRelayManager.getInstance(getApplication())
                 relayManager.sendEventToGeohash(
                     event,

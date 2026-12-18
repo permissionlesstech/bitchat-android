@@ -11,6 +11,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.ContactDirectory
@@ -167,18 +168,21 @@ class NostrDirectMessageHandler(
                     return
                 }
 
+                val type = RemoteMediaReference.messageTypeOf(pm.content)
                 val message = BitchatMessage(
                     id = pm.messageID,
                     sender = senderNickname,
                     content = pm.content,
-                    type = RemoteMediaReference.messageTypeOf(pm.content),
+                    type = type,
                     timestamp = timestamp,
                     isRelay = false,
                     isPrivate = true,
                     recipientNickname = state.getNicknameValue(),
                     senderPeerID = conversationID,
                     senderNostrPubkey = senderPubkey,
-                    deliveryStatus = DeliveryStatus.Delivered(to = state.getNicknameValue() ?: "Unknown", at = Date())
+                    deliveryStatus = DeliveryStatus.Delivered(to = state.getNicknameValue() ?: "Unknown", at = Date()),
+                    // Kept once the content becomes a local path, so reactions still find it.
+                    wireMessageID = pm.messageID.takeIf { type != BitchatMessageType.Message }
                 )
 
                 val isViewing = state.getSelectedPrivateChatPeerValue() == conversationID

@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.mediaFileName
 
 /**
@@ -14,6 +15,7 @@ object NotificationTextUtils {
      * - Image: "📷 sent an image"
      * - Audio: "🎤 sent a voice message"
      * - File (pdf): "📄 file.pdf"
+     * - Reaction: "reacted 👍"
      * - Text: original message content
      */
     fun buildPrivateMessagePreview(message: BitchatMessage): String {
@@ -39,7 +41,8 @@ object NotificationTextUtils {
                         "📎 sent a file"
                     }
                 }
-                else -> message.content
+                else -> MessageReactionCodec.parse(message)?.let { "reacted ${it.emoji}" }
+                    ?: message.content
             }
         } catch (_: Exception) {
             // Fallback to original content on any error

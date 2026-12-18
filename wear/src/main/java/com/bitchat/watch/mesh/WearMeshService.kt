@@ -302,8 +302,12 @@ class WearMeshService private constructor(private val context: Context) {
         }
     }
 
-    fun sendMessage(content: String, mentions: List<String> = emptyList()) {
-        meshCore.sendMessage(content, mentions, null)
+    fun sendMessage(
+        content: String,
+        mentions: List<String> = emptyList(),
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        meshCore.sendMessage(content, mentions, null, timestampMs)
     }
 
     fun sendPrivateMessage(content: String, recipientPeerID: String, recipientNickname: String) {
@@ -385,21 +389,39 @@ class WearMeshService private constructor(private val context: Context) {
      * dispatchFileSend): ensures an established session, then retries transient
      * preparation states (AwaitingPeerState/NeedsHandshake) before giving up.
      */
-    fun sendFilePrivateEncrypted(recipientPeerID: String, file: com.bitchat.android.model.BitchatFilePacket) {
+    /**
+     * Sends [file] end-to-end encrypted once a secure session is up, then calls [onSent] with the
+     * ID both ends know it by (null when it has none). Nothing is reported if it never goes out.
+     */
+    /**
+     * Sends a file over Noise once a session exists, waiting up to 15 s for one.
+     *
+     * [onSent] gets the ID both ends know the message by, when it has one. [onFailed] runs when
+     * the file cannot be sent: no session, a refused preparation, or the time ran out.
+     */
+    fun sendFilePrivateEncrypted(
+        recipientPeerID: String,
+        file: com.bitchat.android.model.BitchatFilePacket,
+        onSent: (messageID: String?) -> Unit = {},
+        onFailed: () -> Unit = {}
+    ) {
         serviceScope.launch {
             val sessionDeadline = System.currentTimeMillis() + 15_000
             while (!hasEstablishedSession(recipientPeerID) && System.currentTimeMillis() < sessionDeadline) {
                 try { initiateNoiseHandshake(recipientPeerID) } catch (_: Exception) { }
                 delay(500)
             }
-            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(
-                file.encode() ?: return@launch
-            )
+            val encoded = file.encode()
+            if (encoded == null) {
+                onFailed()
+                return@launch
+            }
+            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(encoded)
             val prepDeadline = System.currentTimeMillis() + 30_000
             while (System.currentTimeMillis() < prepDeadline) {
                 when (val prep = meshCore.prepareFilePrivate(recipientPeerID, file, transferId, allowLegacyFallback = false)) {
                     is com.bitchat.android.mesh.PrivateMediaPreparation.Ready -> {
-                        prep.transfer.commit()
+                        if (prep.transfer.commit()) onSent(prep.transfer.messageID) else onFailed()
                         return@launch
                     }
                     com.bitchat.android.mesh.PrivateMediaPreparation.AwaitingPeerState,
@@ -411,11 +433,13 @@ class WearMeshService private constructor(private val context: Context) {
                     }
                     else -> {
                         Log.w(TAG, "private voice note preparation failed: $prep")
+                        onFailed()
                         return@launch
                     }
                 }
             }
             Log.w(TAG, "private voice note preparation timed out")
+            onFailed()
         }
     }
 

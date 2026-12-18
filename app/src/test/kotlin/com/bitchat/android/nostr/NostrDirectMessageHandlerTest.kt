@@ -244,6 +244,8 @@ class NostrDirectMessageHandlerTest {
         val message = state.getPrivateChatsValue().values.single().single()
         assertEquals(BitchatMessageType.Image, message.type)
         assertEquals(RemoteMediaFixture.URL, message.remoteMedia?.url)
+        // Reactions find it by this ID once the content has become a local path.
+        assertEquals("photo", message.wireMessageID)
         assertEquals("📷 sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
     }
 

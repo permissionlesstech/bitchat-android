@@ -177,10 +177,6 @@
     <string name="choose_action_user">اختر إجراءً لهذا المستخدم</string>
     <string name="action_copy_message_title">نسخ الرسالة</string>
     <string name="action_copy_message_subtitle">انسخ هذه الرسالة إلى الحافظة</string>
-    <string name="action_slap_title">صفع %1$s</string>
-    <string name="action_slap_subtitle">إرسال صفعة ودّية</string>
-    <string name="action_hug_title">عناق %1$s</string>
-    <string name="action_hug_subtitle">إرسال عناق ودي</string>
     <string name="action_block_title">حظر %1$s</string>
     <string name="action_block_subtitle">حظر جميع رسائل هذا المستخدم</string>
 
@@ -287,6 +283,24 @@
     <string name="media_type_file">ملف</string>
 
     <!-- مساعدو نص الإشعارات -->
+    <string name="reaction_preview">تفاعل: %1$s</string>
+    <string name="cd_react_with">التفاعل باستخدام %1$s</string>
+    <string name="cd_more_emoji">المزيد من الرموز التعبيرية</string>
+    <string name="emoji_search_hint">البحث عن رمز تعبيري</string>
+    <string name="emoji_search_results">النتائج</string>
+    <string name="emoji_search_empty">لا توجد رموز تعبيرية لـ ”%1$s“</string>
+    <string name="cd_clear_search">مسح البحث</string>
+    <string name="cd_emoji_variants">درجات لون البشرة</string>
+    <string name="emoji_category_recent">المستخدمة مؤخرًا</string>
+    <string name="emoji_category_smileys">الوجوه والمشاعر</string>
+    <string name="emoji_category_people">الأشخاص</string>
+    <string name="emoji_category_animals">الحيوانات والطبيعة</string>
+    <string name="emoji_category_food">الطعام والشراب</string>
+    <string name="emoji_category_travel">السفر والأماكن</string>
+    <string name="emoji_category_activity">الأنشطة</string>
+    <string name="emoji_category_objects">الأشياء</string>
+    <string name="emoji_category_symbols">الرموز</string>
+    <string name="emoji_category_flags">الأعلام</string>
     <string name="notification_sent_image">📷 أرسل صورة</string>
     <string name="notification_sent_voice">🎤 أرسل مذكرة صوتية</string>
     <string name="notification_sent_file">📎 أرسل ملفًا</string>

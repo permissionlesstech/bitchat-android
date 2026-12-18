@@ -27,6 +27,9 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.ReactionTargets
+import com.bitchat.android.ui.reactions.ReactionSendPacer
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -966,7 +969,7 @@ class ChatViewModel(
         // Check for commands
         if (content.startsWith("/")) {
             val selectedLocationForCommand = state.selectedLocationChannel.value
-            commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel ->
+            commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel, timestampMs ->
                 if (selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
                     // Route command-generated public messages via Nostr in geohash channels
                     geohashViewModel.sendGeohashMessage(
@@ -978,53 +981,83 @@ class ChatViewModel(
                 } else if (channel != null && channelManager.refuseSendIfPasswordProtected(channel)) {
                     // Refused with a visible notice; never falls back to plaintext.
                 } else {
-                    mesh.sendMessage(messageContent, mentions, channel)
+                    mesh.sendMessage(messageContent, mentions, channel, timestampMs)
                 }
             }, this)
             onAccepted(true)
             return
         }
         
-        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        val currentChannelValue = state.getCurrentChannelValue()
-        
         if (selectedPeer != null) {
             sendPrivateConversationMessage(selectedPeer, content, onAccepted)
         } else {
-            // Check if we're in a location channel
-            val selectedLocationChannel = state.selectedLocationChannel.value
-            if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
-                // Send to geohash channel via Nostr ephemeral event
-                geohashViewModel.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
+            onAccepted(sendPublicTimelineMessage(content))
+        }
+    }
+
+    /** Sends [content] to the public timeline on screen; returns false when it was refused. */
+    private fun sendPublicTimelineMessage(content: String): Boolean {
+        // Check if we're in a location channel
+        val selectedLocationChannel = state.selectedLocationChannel.value
+        if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
+            // Send to geohash channel via Nostr ephemeral event
+            geohashViewModel.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
+            return true
+        }
+
+        // Send public/channel message via mesh
+        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
+        val currentChannelValue = state.getCurrentChannelValue()
+        if (currentChannelValue != null &&
+            channelManager.refuseSendIfPasswordProtected(currentChannelValue)
+        ) {
+            return false
+        }
+
+        val message = BitchatMessage(
+            sender = state.getNicknameValue() ?: mesh.myPeerID,
+            content = content,
+            timestamp = Date(),
+            isRelay = false,
+            senderPeerID = mesh.myPeerID,
+            mentions = if (mentions.isNotEmpty()) mentions else null,
+            channel = currentChannelValue
+        )
+
+        if (currentChannelValue != null) {
+            channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
+        } else {
+            messageManager.addMessage(message)
+        }
+        mesh.sendMessage(content, mentions, currentChannelValue, message.timestamp.time)
+        return true
+    }
+
+    private val reactionPacer = ReactionSendPacer(viewModelScope)
+
+    /**
+     * Adds this user's [emoji] to [message], or takes it back if it is already there.
+     *
+     * [conversationPeerID] is the peer whose private chat shows the message, or null for the
+     * public timeline on screen. A private message is never reacted to in public.
+     */
+    fun toggleReaction(
+        message: BitchatMessage,
+        emoji: String,
+        conversationPeerID: String? = null
+    ) {
+        val targetID = ReactionTargets.targetID(message) ?: return
+        if (message.isPrivate != (conversationPeerID != null)) return
+        val payload = MessageReactionCodec.encode(emoji, targetID)
+        if (MessageReactionCodec.parse(payload) == null) return
+
+        reactionPacer.submit(payload) {
+            if (conversationPeerID != null) {
+                sendPrivateChatSheetMessage(conversationPeerID, payload)
             } else {
-                // Send public/channel message via mesh
-                if (currentChannelValue != null &&
-                    channelManager.refuseSendIfPasswordProtected(currentChannelValue)
-                ) {
-                    onAccepted(false)
-                    return
-                }
-
-                val message = BitchatMessage(
-                    sender = state.getNicknameValue() ?: mesh.myPeerID,
-                    content = content,
-                    timestamp = Date(),
-                    isRelay = false,
-                    senderPeerID = mesh.myPeerID,
-                    mentions = if (mentions.isNotEmpty()) mentions else null,
-                    channel = currentChannelValue
-                )
-
-                if (currentChannelValue != null) {
-                    channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
-                    mesh.sendMessage(content, mentions, currentChannelValue)
-                } else {
-                    messageManager.addMessage(message)
-                    mesh.sendMessage(content, mentions, null)
-                }
+                sendPublicTimelineMessage(payload)
             }
-            onAccepted(true)
         }
     }
 
@@ -1576,6 +1609,11 @@ class ChatViewModel(
 
         // The spam filter keeps recent message text and sender keys for its repeat checks
         com.bitchat.android.spam.SpamFilter.shared.reset()
+
+        // The emoji picker remembers recently used emoji and skin tones
+        if (!com.bitchat.android.ui.reactions.emoji.clearEmojiPickerHistory(getApplication())) {
+            wipeComplete = false
+        }
         
         // Clear all cryptographic data
         if (!clearAllCryptographicData()) wipeComplete = false
