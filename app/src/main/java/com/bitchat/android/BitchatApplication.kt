@@ -5,51 +5,40 @@ import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
 import com.bitchat.android.nostr.RelayDirectory
-import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.ui.debug.DebugSettingsManager
 import com.bitchat.android.ui.debug.TransportToggles
 import com.bitchat.android.ui.theme.ThemePreferenceManager
-import com.bitchat.android.wifiaware.WifiAwareController
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import dagger.Lazy
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
  * Main application class for bitchat Android
  */
+@HiltAndroidApp
 class BitchatApplication : Application() {
+
+    @Inject lateinit var powerManager: Lazy<PowerManager>
+    @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
+    @Inject lateinit var torManager: Lazy<ArtiTorManager>
+    @Inject lateinit var debugSettingsManager: Lazy<DebugSettingsManager>
+    @Inject lateinit var transportToggles: Lazy<TransportToggles>
 
     override fun onCreate() {
         super.onCreate()
 
         // Start the single process-wide power policy before transport components are constructed.
-        PowerManager.getInstance(this).start()
+        powerManager.get().start()
 
         // Bind :core:tor's background-state port to PowerManager before Tor initializes.
-        ArtiTorManager.setAppBackgroundProvider(
-            TorAppBackground { application ->
-                PowerManager.getInstance(application).profile
-                    .map { it.isBackground }
-                    .distinctUntilChanged()
-            }
-        )
+        ArtiTorManager.setAppBackgroundProvider(torAppBackground.get())
 
         // Bind :core:mesh's debug transport toggle port to phone-owned transports.
-        DebugSettingsManager.getInstance().setTransportToggles(
-            object : TransportToggles {
-                override fun setBleEnabled(enabled: Boolean) {
-                    MeshServiceHolder.meshService?.setBleTransportEnabled(enabled)
-                }
-
-                override fun setWifiAwareEnabled(enabled: Boolean) {
-                    WifiAwareController.setEnabled(enabled)
-                }
-            }
-        )
+        debugSettingsManager.get().setTransportToggles(transportToggles.get())
 
         // Initialize Tor first so any early network goes over Tor
         try {
-            val torProvider = ArtiTorManager.getInstance()
-            torProvider.init(this)
+            torManager.get().init(this)
         } catch (_: Exception){}
 
         // Initialize relay directory (loads assets/nostr_relays.csv)

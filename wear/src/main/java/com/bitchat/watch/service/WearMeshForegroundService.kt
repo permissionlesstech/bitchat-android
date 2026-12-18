@@ -25,6 +25,7 @@ import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.notification.WearNotificationPolicy
 import com.bitchat.watch.ui.WearChatState
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
  * Keeps the BLE mesh (scan + advertise + GATT) alive while the app is backgrounded or the watch
  * goes ambient. Bluetooth mesh only; no internet connectivity is used or declared.
  */
+@AndroidEntryPoint
 class WearMeshForegroundService : Service() {
 
     companion object {

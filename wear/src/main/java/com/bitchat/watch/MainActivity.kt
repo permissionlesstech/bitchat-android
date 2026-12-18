@@ -70,6 +70,7 @@ import com.bitchat.watch.ui.sendPublicMessage
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.BitchatWearTheme
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import dagger.hilt.android.AndroidEntryPoint
 
 sealed interface WearScreen {
     data object Chat : WearScreen
@@ -81,6 +82,7 @@ sealed interface WearScreen {
     data class TextInput(val peerID: String?) : WearScreen
 }
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private var hasPermissions by mutableStateOf(false)

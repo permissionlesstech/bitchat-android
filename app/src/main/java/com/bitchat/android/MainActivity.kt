@@ -48,30 +48,36 @@ import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.wifiaware.WifiAwareController
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.services.VerificationService
+import com.bitchat.android.service.AppShutdownCoordinator
+import com.bitchat.android.service.ForegroundServiceStartRetry
+import com.bitchat.android.ui.session.ChatMeshDelegate
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class MainActivity : OrientationAwareActivity() {
+
+    @Inject lateinit var shutdownCoordinator: AppShutdownCoordinator
+    @Inject lateinit var chatMeshDelegate: ChatMeshDelegate
 
     private lateinit var permissionManager: PermissionManager
     private lateinit var onboardingCoordinator: OnboardingCoordinator
     private lateinit var bluetoothStatusManager: BluetoothStatusManager
     private lateinit var locationStatusManager: LocationStatusManager
     private lateinit var batteryOptimizationManager: BatteryOptimizationManager
-    
+
     // Core mesh service - provided by the foreground service holder
     private lateinit var meshService: BluetoothMeshService
     private lateinit var unifiedMeshService: MeshService
     private val mainViewModel: MainViewModel by viewModels()
-    private var pendingMeshForegroundServiceStart = false
-    private val chatViewModel: ChatViewModel by viewModels { 
-        object : ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-                @Suppress("UNCHECKED_CAST")
-                return ChatViewModel(application, meshService, unifiedMeshService) as T
-            }
+    private val foregroundServiceStartRetry by lazy {
+        ForegroundServiceStartRetry(lifecycle) {
+            com.bitchat.android.service.MeshForegroundService.start(applicationContext)
         }
     }
+    private val chatViewModel: ChatViewModel by viewModels()
     
     private val forceFinishReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
@@ -84,13 +90,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                if (pendingMeshForegroundServiceStart) {
-                    startMeshForegroundServiceBestEffort()
-                }
-            }
-        })
+        lifecycle.addObserver(foregroundServiceStartRetry)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             this.setRecentsScreenshotEnabled(false)
         }
@@ -121,7 +121,10 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        com.bitchat.android.service.AppShutdownCoordinator.cancelPendingShutdown()
+        if (shutdownCoordinator.reopenAfterShutdown()) {
+            finish()
+            return
+        }
         
         // Enable edge-to-edge display for modern Android look
         enableEdgeToEdge()
@@ -191,7 +194,7 @@ class MainActivity : OrientationAwareActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WifiAwareController.running.collect { running ->
                     if (running && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        unifiedMeshService.delegate = chatViewModel
+                        unifiedMeshService.delegate = chatMeshDelegate
                     }
                 }
             }
@@ -605,19 +608,7 @@ class MainActivity : OrientationAwareActivity() {
     }
 
     private fun startMeshForegroundServiceBestEffort() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            pendingMeshForegroundServiceStart = true
-            Log.i("MainActivity", "Deferring foreground mesh service start until activity is started")
-            return
-        }
-
-        try {
-            pendingMeshForegroundServiceStart =
-                !com.bitchat.android.service.MeshForegroundService.start(applicationContext)
-        } catch (e: Exception) {
-            pendingMeshForegroundServiceStart = true
-            Log.w("MainActivity", "Unable to start foreground mesh service; will retry when activity is started", e)
-        }
+        foregroundServiceStartRetry.requestStart()
     }
     
     /**
@@ -707,7 +698,7 @@ class MainActivity : OrientationAwareActivity() {
                 }
 
                 // Set up unified mesh delegate and start enabled transports
-                unifiedMeshService.delegate = chatViewModel
+                unifiedMeshService.delegate = chatMeshDelegate
                 unifiedMeshService.startServices()
                 startMeshForegroundServiceBestEffort()
 
@@ -737,7 +728,10 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        com.bitchat.android.service.AppShutdownCoordinator.cancelPendingShutdown()
+        if (shutdownCoordinator.reopenAfterShutdown()) {
+            finish()
+            return
+        }
         
         // Handle notification intents when app is already running
         if (mainViewModel.onboardingState.value == OnboardingState.COMPLETE) {
@@ -753,8 +747,8 @@ class MainActivity : OrientationAwareActivity() {
 
         // Check Bluetooth and Location status on resume and handle accordingly
         if (mainViewModel.onboardingState.value == OnboardingState.COMPLETE) {
-            // Reattach mesh delegate to new ChatViewModel instance after Activity recreation
-            try { unifiedMeshService.delegate = chatViewModel } catch (_: Exception) { }
+            // Reattach mesh delegate after Activity recreation
+            try { unifiedMeshService.delegate = chatMeshDelegate } catch (_: Exception) { }
 
             // Check if Bluetooth was disabled while app was backgrounded
             val currentBluetoothStatus = bluetoothStatusManager.checkBluetoothStatus()

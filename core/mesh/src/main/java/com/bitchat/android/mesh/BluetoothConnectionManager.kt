@@ -355,13 +355,14 @@ class BluetoothConnectionManager(
             // Stop component managers
             clientManager.stop()
             serverManager.stop()
-            
+            try { packetBroadcaster.shutdown() } catch (_: Exception) { }
+
             // Stop connection tracker
             connectionTracker.stop()
-            
+
             // Cancel the coroutine scope
             connectionScope.cancel()
-            
+
             Log.i(TAG, "All Bluetooth services stopped")
         }
     }

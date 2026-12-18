@@ -73,7 +73,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(result, true)
@@ -89,7 +89,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(result, true)
@@ -102,7 +102,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> }, viewModel = null
+      onSendMessage = { _, _, _, _ -> }, host = null
     )
 
     assertEquals(result, true)
@@ -141,7 +141,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "self",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertTrue(locallyRead.contains(message.id))
@@ -218,7 +218,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "self",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
   }
 
@@ -234,7 +234,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(
@@ -255,7 +255,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals("#backchannel", chatState.getCurrentChannelValue())
@@ -280,7 +280,7 @@ class CommandProcessorTest {
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf("peer-1" to "alice"))
 
     // Typing "@a" opens the mention popup.
-    commandProcessor.updateMentionSuggestions("@a", meshService, viewModel = null)
+    commandProcessor.updateMentionSuggestions("@a", meshService)
     assertTrue(chatState.getShowMentionSuggestionsValue())
 
     commandProcessor.clearSuggestions()
