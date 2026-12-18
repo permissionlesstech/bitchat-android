@@ -502,6 +502,20 @@ class ChatViewModel @Inject constructor(
 
     fun endPrivateChat() = privateChatSession.end()
 
+    fun endPrivateChatIfShowing(peerID: String) = privateChatSession.end(expectedConversationID = peerID)
+
+    fun findMessageById(messageID: String?): BitchatMessage? {
+        if (messageID == null) return null
+        state.messages.value.lastOrNull { it.id == messageID }?.let { return it }
+        state.channelMessages.value.values.forEach { list ->
+            list.lastOrNull { it.id == messageID }?.let { return it }
+        }
+        state.privateChats.value.values.forEach { list ->
+            list.lastOrNull { it.id == messageID }?.let { return it }
+        }
+        return null
+    }
+
     internal suspend fun deletePrivateConversation(peerOrConversationID: String): DeletedPrivateConversation? =
         conversationDirectory.deletePrivateConversation(peerOrConversationID)
 

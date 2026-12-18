@@ -173,10 +173,8 @@ fun MeshPeerListSheet(
     )
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
@@ -1742,7 +1740,8 @@ fun PrivateChatSheet(
     isPresented: Boolean,
     peerID: String,
     viewModel: ChatViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() }
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
@@ -1771,9 +1770,14 @@ fun PrivateChatSheet(
     val activeMeshPeerID = contactResolution.meshPeerID
     val isWifiAware = activeMeshPeerID in wifiAwareConnected.keys || peerID in wifiAwareConnected.keys
 
-    // Start private chat when screen opens
+    // Start private chat when screen opens and release ownership cleanly when popped.
     LaunchedEffect(peerID) {
         viewModel.startPrivateChat(peerID)
+    }
+    DisposableEffect(peerID) {
+        onDispose {
+            viewModel.endPrivateChatIfShowing(peerID)
+        }
     }
 
     val isNostrPeer = peerID.startsWith("nostr_") || peerID.startsWith("nostr:")
@@ -1925,9 +1929,8 @@ fun PrivateChatSheet(
     }
 
     if (isPresented) {
-        BitchatBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = Modifier.imePadding()
         ) {
             val reactionPicker = rememberReactionPickerState()
             val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
@@ -1969,12 +1972,28 @@ fun PrivateChatSheet(
                     // Input section. No divider here: ChatInputSection draws its own fade and
                     // hairline.
 
-                    var messageText by remember(peerID) {
+                    var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
+                    var messageText by remember {
+                        val initial = viewModel.conversationDraft(peerID)
                         mutableStateOf(
                             androidx.compose.ui.text.input.TextFieldValue(
-                                viewModel.conversationDraft(peerID)
+                                text = initial,
+                                selection = androidx.compose.ui.text.TextRange(initial.length)
                             )
                         )
+                    }
+                    LaunchedEffect(peerID) {
+                        val resolved = resolvePrivateChatDraftOnPeerChange(
+                            previousPeerID = trackedDraftPeerID,
+                            newPeerID = peerID,
+                            currentValue = messageText,
+                            canonicalize = ContactDirectory::canonicalConversationId,
+                            loadDraft = viewModel::conversationDraft
+                        )
+                        trackedDraftPeerID = peerID
+                        if (resolved != messageText) {
+                            messageText = resolved
+                        }
                     }
 
                     ChatInputSection(
@@ -2131,7 +2150,7 @@ fun PrivateChatSheet(
                             // cluster reads close, encryption, verification, then favorite.
                             if (!isNostrPeer && !isNostrReachableFavorite) {
                                 ConversationHeaderAction(
-                                    onClick = { viewModel.showSecurityVerificationSheet() },
+                                    onClick = { onShowSecurityVerification(peerID) },
                                     contentDescription = stringResource(R.string.verify_title)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

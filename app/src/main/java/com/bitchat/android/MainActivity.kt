@@ -7,24 +7,49 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.navigation.AboutRoute
+import com.bitchat.android.navigation.AppNavigator
+import com.bitchat.android.navigation.BitchatNavDisplay
+import com.bitchat.android.navigation.ChatRoute
+import com.bitchat.android.navigation.ChatUserRoute
+import com.bitchat.android.navigation.DebugSettingsRoute
+import com.bitchat.android.navigation.LaunchIntentPolicy
+import com.bitchat.android.navigation.LocationChannelsRoute
+import com.bitchat.android.navigation.MeshPeerListRoute
+import com.bitchat.android.navigation.OnboardingRoute
+import com.bitchat.android.navigation.PlaceFeedRoute
+import com.bitchat.android.navigation.PrivateChatRoute
+import com.bitchat.android.navigation.ScreenTransitions
+import com.bitchat.android.navigation.SecurityVerificationRoute
+import com.bitchat.android.navigation.SessionDialogs
+import com.bitchat.android.navigation.VerificationRoute
+import com.bitchat.android.navigation.rootRouteFor
+import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
 import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.OnboardingRouteContent
@@ -33,12 +58,23 @@ import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.services.VerificationService
+import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
+import com.bitchat.android.ui.ChatUserSheet
 import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.LocationChannelsSheet
+import com.bitchat.android.ui.MeshPeerListSheet
 import com.bitchat.android.ui.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
+import com.bitchat.android.ui.PrivateChatSheet
+import com.bitchat.android.ui.SecurityVerificationSheet
+import com.bitchat.android.ui.VerificationSheet
+import com.bitchat.android.ui.debug.DebugSettingsSheet
+import com.bitchat.android.ui.placefeed.PlaceFeedSheetPresenter
 import com.bitchat.android.ui.session.ChatMeshDelegate
+import com.bitchat.android.ui.session.ChatSessionStartup
 import com.bitchat.android.ui.session.MeshAccess
+import com.bitchat.android.ui.session.PrivateChatSession
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController
@@ -54,8 +90,13 @@ class MainActivity : OrientationAwareActivity() {
     @Inject lateinit var meshAccess: MeshAccess
     @Inject lateinit var startupGate: AppStartupGate
     @Inject lateinit var readiness: ReadinessSource
+    @Inject lateinit var navigator: AppNavigator
+    @Inject lateinit var privateChatSession: PrivateChatSession
+    @Inject lateinit var chatSessionStartup: ChatSessionStartup
+    @Inject lateinit var liveVoiceManager: LiveVoiceManager
 
     private val chatViewModel: ChatViewModel by viewModels()
+    private var launchIntentHandled = false
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -111,58 +152,227 @@ class MainActivity : OrientationAwareActivity() {
 
         enableEdgeToEdge()
 
+        launchIntentHandled = LaunchIntentPolicy.launchIntentAlreadyHandled(
+            hasSavedInstanceState = savedInstanceState != null,
+            alreadyHandledInRetainedSession = launchIntentHandled
+        )
+
         foregroundServiceStartRetry.requestStart()
         startupGate.setForegroundServiceRequester(foregroundServiceStartRetry::requestStart)
         startupGate.startIfNeeded()
 
+        val initialRoot = rootRouteFor(
+            phase = startupGate.phase.value,
+            firstLaunch = startupGate.isFirstTimeLaunch,
+            retrying = startupGate.retrying.value
+        )
+        if (navigator.backStack.isEmpty()) {
+            val savedStack = savedInstanceState?.getStringArrayList(KEY_NAV_BACK_STACK)
+            if (!navigator.restore(savedStack)) {
+                navigator.initializeIfEmpty(initialRoot)
+            }
+        }
+
+        privateChatSession.onNavigateToPrivateChat = { conversationID ->
+            runOnUiThread {
+                navigator.goTo(PrivateChatRoute(conversationID))
+            }
+        }
+        privateChatSession.onClosePrivateChat = { conversationID ->
+            runOnUiThread {
+                navigator.popTopWhile { route ->
+                    route is PrivateChatRoute &&
+                        privateChatSession.isSameConversation(route.conversationID, conversationID)
+                }
+            }
+        }
+
         setContent {
             BitchatTheme {
                 val phase by startupGate.phase.collectAsState()
+                val retrying by startupGate.retrying.collectAsState()
+                var showPanicConfirmation by remember { mutableStateOf(false) }
 
-                LaunchedEffect(phase) {
-                    if (phase == AppPhase.READY && startupGate.takeInitCompleted()) {
+                LaunchedEffect(Unit) {
+                    chatSessionStartup.start()
+                }
+
+                // Keep the Navigation 3 root synchronized with AppStartupGate.phase.
+                LaunchedEffect(phase, retrying) {
+                    val desiredRoot = rootRouteFor(
+                        phase = phase,
+                        firstLaunch = startupGate.isFirstTimeLaunch,
+                        retrying = retrying
+                    )
+                    if (navigator.root != desiredRoot) {
+                        navigator.reset(desiredRoot)
+                    }
+                    if (phase == AppPhase.READY && startupGate.takeInitCompleted() && !launchIntentHandled) {
+                        launchIntentHandled = true
                         handleNotificationIntent(intent)
                         handleVerificationIntent(intent)
                     }
                 }
 
-                Scaffold(
+                AppForegroundEffect(
+                    liveVoiceManager = liveVoiceManager
+                )
+
+                val currentChannel by chatViewModel.currentChannel.collectAsState()
+                val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
+                val topRoute = navigator.top
+                LaunchedEffect(topRoute, currentChannel, selectedLocationChannel) {
+                    when {
+                        topRoute is PrivateChatRoute ->
+                            liveVoiceManager.showDirectMessage(topRoute.conversationID)
+                        topRoute == ChatRoute &&
+                            currentChannel == null &&
+                            selectedLocationChannel is ChannelID.Mesh ->
+                            liveVoiceManager.showPublicMesh()
+                        else ->
+                            liveVoiceManager.clearVisibleConversation()
+                    }
+                }
+
+                Surface(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = MaterialTheme.colorScheme.background
-                ) { innerPadding ->
-                    when (phase) {
-                        AppPhase.ONBOARDING,
-                        AppPhase.INIT_FAILED -> {
-                            OnboardingRouteContent(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    BitchatNavDisplay(
+                        navigator = navigator,
+                        onExit = { moveTaskToBack(true) },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        entry<OnboardingRoute>(metadata = ScreenTransitions.rootMetadata()) {
+                            OnboardingRouteContent(modifier = Modifier.fillMaxSize())
+                        }
+
+                        entry<ChatRoute>(metadata = ScreenTransitions.rootMetadata()) {
+                            ChatScreen(
+                                viewModel = chatViewModel,
+                                onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
+                                onOpenAbout = { navigator.goTo(AboutRoute) },
+                                onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
+                                onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
+                                onOpenChatUser = { nick, msgId ->
+                                    navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
+                                },
+                                onRequestPanicConfirmation = { showPanicConfirmation = true }
                             )
                         }
-                        AppPhase.CHECKING,
-                        AppPhase.INITIALIZING,
-                        AppPhase.READY -> {
-                            BackHandler(enabled = true) {
-                                if (!chatViewModel.handleBackPressed()) {
-                                    moveTaskToBack(true)
-                                }
-                            }
-                            ChatScreen(viewModel = chatViewModel)
+
+                        entry<MeshPeerListRoute> {
+                            MeshPeerListSheet(
+                                isPresented = true,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.goBack() },
+                                onShowVerification = { navigator.goTo(VerificationRoute()) }
+                            )
                         }
+
+                        entry<PrivateChatRoute> { route ->
+                            PrivateChatSheet(
+                                isPresented = true,
+                                peerID = route.conversationID,
+                                viewModel = chatViewModel,
+                                onDismiss = {
+                                    chatViewModel.endPrivateChatIfShowing(route.conversationID)
+                                    navigator.goBack()
+                                },
+                                onShowSecurityVerification = { convId ->
+                                    navigator.goTo(SecurityVerificationRoute(convId))
+                                }
+                            )
+                        }
+
+                        entry<AboutRoute> {
+                            AboutSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                onShowDebug = { navigator.goTo(DebugSettingsRoute) }
+                            )
+                        }
+
+                        entry<DebugSettingsRoute> {
+                            DebugSettingsSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                meshService = chatViewModel.meshService
+                            )
+                        }
+
+                        entry<LocationChannelsRoute> {
+                            LocationChannelsSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                viewModel = chatViewModel
+                            )
+                        }
+
+                        entry<PlaceFeedRoute> {
+                            PlaceFeedSheetPresenter(
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.goBack() }
+                            )
+                        }
+
+                        entry<VerificationRoute> { route ->
+                            VerificationSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                viewModel = chatViewModel,
+                                targetPeerID = route.peerID
+                            )
+                        }
+
+                        sheetEntry<ChatUserRoute> { route ->
+                            ChatUserSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                targetNickname = route.nickname,
+                                selectedMessage = chatViewModel.findMessageById(route.messageID),
+                                viewModel = chatViewModel
+                            )
+                        }
+
+                        sheetEntry<SecurityVerificationRoute> { route ->
+                            SecurityVerificationSheet(
+                                isPresented = true,
+                                onDismiss = { navigator.goBack() },
+                                viewModel = chatViewModel,
+                                peerIDOverride = route.conversationID
+                            )
+                        }
+                    }
+
+                    if (navigator.root == ChatRoute) {
+                        SessionDialogs(
+                            showPasswordPrompt = chatViewModel.showPasswordPrompt,
+                            passwordPromptChannel = chatViewModel.passwordPromptChannel,
+                            onSubmitChannelPassword = { ch, pw -> chatViewModel.joinChannel(ch, pw) },
+                            onDismissPasswordPrompt = chatViewModel::hidePasswordPrompt,
+                            legacyPrivateMediaConsent = chatViewModel.legacyPrivateMediaConsent,
+                            onApproveLegacyPrivateMedia = chatViewModel::approveLegacyPrivateMedia,
+                            onCancelLegacyPrivateMedia = chatViewModel::cancelLegacyPrivateMedia,
+                            showPanicConfirmation = showPanicConfirmation,
+                            onConfirmPanic = {
+                                showPanicConfirmation = false
+                                chatViewModel.clearSuggestions()
+                                chatViewModel.panicClearAllData()
+                            },
+                            onDismissPanicConfirmation = { showPanicConfirmation = false }
+                        )
                     }
                 }
             }
         }
 
-        // Observe Bluetooth / Location broadcasts while UI is started so disabling a radio
-        // during chat transitions cleanly back to onboarding.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 readiness.observeSystemEvents().collect(startupGate::onSystemEvent)
             }
         }
 
-        // Keep the unified mesh delegate attached when Wi-Fi Aware starts after the UI.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WifiAwareController.running.collect { running ->
@@ -171,6 +381,13 @@ class MainActivity : OrientationAwareActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::navigator.isInitialized && navigator.backStack.isNotEmpty()) {
+            outState.putStringArrayList(KEY_NAV_BACK_STACK, navigator.snapshot())
         }
     }
 
@@ -215,6 +432,8 @@ class MainActivity : OrientationAwareActivity() {
     }
 
     override fun onDestroy() {
+        privateChatSession.onNavigateToPrivateChat = null
+        privateChatSession.onClosePrivateChat = null
         startupGate.setForegroundServiceRequester(null)
         try {
             unregisterReceiver(forceFinishReceiver)
@@ -235,15 +454,15 @@ class MainActivity : OrientationAwareActivity() {
         when {
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
-                if (peerID != null) {
-                    chatViewModel.showMeshPeerList()
-                    chatViewModel.showPrivateChatSheet(peerID)
+                if (peerID != null && navigator.popTo(ChatRoute)) {
+                    navigator.goTo(MeshPeerListRoute)
+                    navigator.goTo(PrivateChatRoute(peerID))
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }
             shouldOpenGeohashChat -> {
                 val geohash = intent.getStringExtra(NotificationManager.EXTRA_GEOHASH)
-                if (geohash != null) {
+                if (geohash != null && navigator.popTo(ChatRoute)) {
                     val level = when (geohash.length) {
                         7 -> GeohashChannelLevel.BLOCK
                         6 -> GeohashChannelLevel.NEIGHBORHOOD
@@ -265,7 +484,11 @@ class MainActivity : OrientationAwareActivity() {
         val uri = intent.data ?: return
         if (uri.scheme != "bitchat" || uri.host != "verify") return
 
-        chatViewModel.showVerificationSheet()
+        // Never push verification over onboarding or an uninitialized stack; always unwind
+        // cleanly to ChatRoute first and pass peerID = null so stale private-chat selection
+        // cannot bleed into an external verification deep link.
+        if (!navigator.popTo(ChatRoute)) return
+        navigator.goTo(VerificationRoute(peerID = null))
         val qr = VerificationService.verifyScannedQR(uri.toString())
         if (qr != null) {
             chatViewModel.beginQRVerification(qr)
@@ -274,5 +497,32 @@ class MainActivity : OrientationAwareActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val KEY_NAV_BACK_STACK = "nav_back_stack"
+    }
+}
+
+@Composable
+private fun AppForegroundEffect(
+    liveVoiceManager: LiveVoiceManager
+) {
+    val processLifecycleOwner = remember { ProcessLifecycleOwner.get() }
+    DisposableEffect(processLifecycleOwner, liveVoiceManager) {
+        val lifecycle = processLifecycleOwner.lifecycle
+        val observer = object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                liveVoiceManager.setAppForeground(true)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                liveVoiceManager.setAppForeground(false)
+            }
+        }
+        lifecycle.addObserver(observer)
+        val started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        liveVoiceManager.setAppForeground(started)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            liveVoiceManager.setAppForeground(false)
+        }
     }
 }
