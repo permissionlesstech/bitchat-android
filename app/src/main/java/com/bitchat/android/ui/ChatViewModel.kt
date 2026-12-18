@@ -6,6 +6,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.favorites.FavoritesChangeListener
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -202,7 +203,8 @@ class ChatViewModel(
         state,
         messageManager,
         channelManager,
-        viewModelScope
+        viewModelScope,
+        RemoteMediaService.getInstance(application)
     ) { mesh }
     
     // Delegate handler for mesh callbacks
@@ -1544,6 +1546,9 @@ class ChatViewModel(
         val conversationsCleared =
             com.bitchat.android.services.AppStateStore
                 .panicClearPrivateConversations()
+
+        // Stored content can no longer change; end transfers that could still write media files.
+        RemoteMediaService.getInstance(getApplication()).cancelAll()
 
         // Clear all UI managers
         com.bitchat.android.services.AppStateStore.clear()

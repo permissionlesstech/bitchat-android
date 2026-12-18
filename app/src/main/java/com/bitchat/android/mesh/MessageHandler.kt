@@ -106,6 +106,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                             id = privateMessage.messageID,
                             sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
                             content = privateMessage.content,
+                            type = com.bitchat.android.model.RemoteMediaReference
+                                .messageTypeOf(privateMessage.content),
                             timestamp = java.util.Date(packet.timestamp.toLong()),
                             isRelay = false,
                             originalSender = null,
@@ -673,25 +675,16 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val peerInfo = delegate?.getPeerInfo(fromPeerID)
             val noiseKey = peerInfo?.noisePublicKey
             if (noiseKey != null) {
-                com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+                val changed = com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
                 if (control.npub != null) {
                     com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, control.npub)
                     com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(fromPeerID, control.npub)
                 }
+                // A repeated control (e.g. re-sent on reconnect) changes nothing worth announcing.
+                if (!changed) return
 
                 val rel = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
-                val guidance = if (control.isFavorite) {
-                    if (rel?.isFavorite == true) {
-                        " — mutual! You can continue DMs via Nostr when out of mesh."
-                    } else {
-                        " — favorite back to continue DMs later."
-                    }
-                } else {
-                    ". DMs over Nostr will pause unless you both favorite again."
-                }
-
-                val action = if (control.isFavorite) "favorited" else "unfavorited"
-                val notice = "${peerInfo.nickname} $action you$guidance"
+                val notice = control.notice(peerInfo.nickname, weFavoriteThem = rel?.isFavorite == true)
                 val sys = com.bitchat.android.model.BitchatMessage(
                     sender = "system",
                     content = notice,
