@@ -48,6 +48,19 @@ class PacketPayloadLimitsTest {
         assertEquals(32, PacketPayloadLimits.maxDeflateRatio(MessageType.NOISE_ENCRYPTED.value))
         assertEquals(1032, PacketPayloadLimits.maxDeflateRatio(MessageType.MESSAGE.value))
         assertEquals(1032, PacketPayloadLimits.maxDeflateRatio(0x7Fu))
+        // Per-type fragment frame limits match iOS PacketPayloadLimits.maxFrameBytes(forType:)
+        assertEquals(1_179_760, PacketPayloadLimits.MAX_FRAMED_FILE_BYTES)
+        assertEquals(2_396, PacketPayloadLimits.MAX_FRAME_OVERHEAD_BYTES)
+        assertEquals(1_182_156, PacketPayloadLimits.maxFrameBytes(MessageType.FILE_TRANSFER.value))
+        assertEquals(1_182_156, PacketPayloadLimits.maxFrameBytes(MessageType.NOISE_ENCRYPTED.value))
+        assertEquals(AppConstants.Fragmentation.MAX_FRAGMENT_TOTAL_BYTES, PacketPayloadLimits.maxFrameBytes(MessageType.FILE_TRANSFER.value))
+        assertEquals(128 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(MessageType.MESSAGE.value))
+        assertEquals(128 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(MessageType.GROUP_MESSAGE.value))
+        assertEquals(64 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(0x04u))
+        assertEquals(64 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(0x28u))
+        assertEquals(8 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(MessageType.REQUEST_SYNC.value))
+        assertEquals(4 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(MessageType.ANNOUNCE.value))
+        assertEquals(128 * 1024 + 2_396, PacketPayloadLimits.maxFrameBytes(0x7Fu))
     }
 
     @Test
