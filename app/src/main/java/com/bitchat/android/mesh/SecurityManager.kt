@@ -5,6 +5,7 @@ import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.sync.PacketIdUtil
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
@@ -191,10 +192,12 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
 
     /**
-     * Verify a packet signature against the signing key learned from the
-     * peer's verified announcement. Signatures cover the canonical packet,
-     * not only its payload; otherwise routing and recipient fields could be
-     * changed without invalidating the signature.
+     * Apply the signature policy for the packet type. ANNOUNCE is checked
+     * against its carried key and existing identity state. MESSAGE,
+     * FILE_TRANSFER, VOICE_FRAME and LEAVE use the live registry entry's
+     * signing key whenever the sender is present; when the sender is absent
+     * from the live registry, broadcast MESSAGE, broadcast FILE_TRANSFER, and
+     * LEAVE fall back to the persisted authenticated signing key.
      */
     fun verifySignature(packet: BitchatPacket, peerID: String): Boolean {
         return verifyPacketSignature(packet, peerID)
@@ -260,14 +263,13 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
-     * Verify packet signature using peer's signing public key
-     * Returns true only if signature is present and valid
+     * Verify signatures for the packet types in [SIGNED_MESSAGE_TYPES].
+     * Other packet types pass this check without signature verification.
      */
     private fun verifyPacketSignature(packet: BitchatPacket, peerID: String): Boolean {
         try {
             val msgType = MessageType.fromValue(packet.type)
-            // Public packets that mutate identity, presence, or user-visible state must prove the
-            // signing key learned from a verified announcement. LEAVE is included so an attacker
+            // These packet types require signature verification. LEAVE is included so an attacker
             // cannot evict a claimed peer or amplify a forged departure through relay.
             if (msgType !in SIGNED_MESSAGE_TYPES) {
                 return true
@@ -322,13 +324,25 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 return false
             }
             
-            // 2. Get Signing Public Key
+            // 2. Get Signing Public Key: use the live registry entry whenever the sender is
+            //    present; only fall back to the persisted authenticated identity when the sender
+            //    is absent from the live registry and the packet is a broadcast MESSAGE,
+            //    broadcast FILE_TRANSFER, or LEAVE.
             val peerInfo = delegate?.getPeerInfo(peerID)
-            val signingPublicKey = peerInfo?.signingPublicKey
+            val canUsePersistedKey = when (msgType) {
+                MessageType.LEAVE -> true
+                MessageType.MESSAGE, MessageType.FILE_TRANSFER ->
+                    packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST)
+                else -> false
+            }
+            val signingPublicKey = when {
+                peerInfo != null -> peerInfo.signingPublicKey
+                canUsePersistedKey -> delegate?.getPersistedSigningKey(peerID)
+                else -> null
+            }
             
             if (signingPublicKey == null) {
-                // If we don't have a key (and it's not an announce), we can't verify.
-                // For security, we must reject packets from unknown peers unless it's an announce.
+                // Without a live or persisted key, this sender's signature cannot be verified.
                 Log.w(TAG, "Signature check for $peerID: NO_SIGNING_KEY_AVAILABLE (packet type ${packet.type})")
                 return false
             }
@@ -500,4 +514,6 @@ interface SecurityManagerDelegate {
     fun sendHandshakeResponse(peerID: String, response: ByteArray)
     fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
+    /** Signing key from a previously authenticated peer, used when the sender is absent from the live registry. */
+    fun getPersistedSigningKey(peerID: String): ByteArray? = null
 }
