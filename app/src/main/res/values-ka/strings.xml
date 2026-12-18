@@ -175,6 +175,15 @@
     <!-- მომხმარებლის ქმედებების შიტი -->
     <string name="choose_action_message_or_user">აირჩიეთ ქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
     <string name="choose_action_user">აირჩიეთ ქმედება ამ მომხმარებლისთვის</string>
+    <string name="action_reply_title">პასუხი</string>
+    <string name="reply_banner_title">პასუხი @%1$s</string>
+    <string name="cd_cancel_reply">პასუხის გაუქმება</string>
+    <string name="cd_quoted_message">პასუხი %1$s-ს: %2$s</string>
+    <string name="reply_show_original">ორიგინალი შეტყობინების ჩვენება</string>
+    <string name="reply_original_not_loaded">ორიგინალი შეტყობინება ამ ჩატში არ არის</string>
+    <string name="reply_preview_photo">ფოტო</string>
+    <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
+    <string name="reply_preview_file">ფაილი</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
     <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
     <string name="action_block_title">%1$s-ის დაბლოკვა</string>

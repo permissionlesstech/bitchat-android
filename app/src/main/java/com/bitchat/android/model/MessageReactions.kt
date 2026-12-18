@@ -297,6 +297,13 @@ object SwiftText {
     /** `String.trimmingCharacters(in: .whitespacesAndNewlines)`. */
     fun trimWhitespaceAndNewlines(text: String): String = text.trim(::isWhitespaceOrNewline)
 
+    /** `String.trimmingCharacters(in: .whitespaces)`: spaces and tab, but not line breaks. */
+    fun trimWhitespaces(text: String): String = text.trim(::isWhitespace)
+
+    /** Swift's `CharacterSet.whitespaces`: Unicode space separators and tab. */
+    fun isWhitespace(char: Char): Boolean =
+        char == '\t' || Character.getType(char).toByte() == Character.SPACE_SEPARATOR
+
     /** Swift's `CharacterSet.whitespacesAndNewlines`: Unicode spaces, tab and line breaks. */
     fun isWhitespaceOrNewline(char: Char): Boolean = when (char) {
         '\t', '\n', '\u000B', '\u000C', '\r', '\u0085' -> true

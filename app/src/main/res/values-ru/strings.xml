@@ -155,6 +155,15 @@
 
     <string name="choose_action_message_or_user">выберите действие для сообщения или пользователя</string>
     <string name="choose_action_user">выберите действие для пользователя</string>
+    <string name="action_reply_title">Ответить</string>
+    <string name="reply_banner_title">Ответ @%1$s</string>
+    <string name="cd_cancel_reply">Отменить ответ</string>
+    <string name="cd_quoted_message">Ответ %1$s: %2$s</string>
+    <string name="reply_show_original">Показать исходное сообщение</string>
+    <string name="reply_original_not_loaded">Исходного сообщения нет в этом чате</string>
+    <string name="reply_preview_photo">Фото</string>
+    <string name="reply_preview_voice">Голосовое сообщение</string>
+    <string name="reply_preview_file">Файл</string>
     <string name="action_copy_message_title">копировать сообщение</string>
     <string name="action_copy_message_subtitle">скопировать сообщение в буфер</string>
     <string name="action_block_title">заблокировать %1$s</string>

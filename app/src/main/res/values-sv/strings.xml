@@ -155,6 +155,15 @@
 
     <string name="choose_action_message_or_user">välj en åtgärd för meddelandet eller användaren</string>
     <string name="choose_action_user">välj en åtgärd för den här användaren</string>
+    <string name="action_reply_title">Svara</string>
+    <string name="reply_banner_title">Svarar @%1$s</string>
+    <string name="cd_cancel_reply">Avbryt svar</string>
+    <string name="cd_quoted_message">Svar till %1$s: %2$s</string>
+    <string name="reply_show_original">Visa originalmeddelandet</string>
+    <string name="reply_original_not_loaded">Originalmeddelandet finns inte i den här chatten</string>
+    <string name="reply_preview_photo">Bild</string>
+    <string name="reply_preview_voice">Röstmeddelande</string>
+    <string name="reply_preview_file">Fil</string>
     <string name="action_copy_message_title">kopiera meddelande</string>
     <string name="action_copy_message_subtitle">kopiera meddelandet till urklipp</string>
     <string name="action_block_title">blockera %1$s</string>

@@ -175,6 +175,15 @@
     <!-- صارف ایکشن شیٹ -->
     <string name="choose_action_message_or_user">اس پیغام یا صارف کے لیے ایکشن منتخب کریں</string>
     <string name="choose_action_user">اس صارف کے لیے ایکشن منتخب کریں</string>
+    <string name="action_reply_title">جواب دیں</string>
+    <string name="reply_banner_title">\@%1$s کو جواب دیا جا رہا ہے</string>
+    <string name="cd_cancel_reply">جواب منسوخ کریں</string>
+    <string name="cd_quoted_message">%1$s کو جواب: %2$s</string>
+    <string name="reply_show_original">اصل پیغام دکھائیں</string>
+    <string name="reply_original_not_loaded">اصل پیغام اس چیٹ میں نہیں ہے</string>
+    <string name="reply_preview_photo">تصویر</string>
+    <string name="reply_preview_voice">صوتی پیغام</string>
+    <string name="reply_preview_file">فائل</string>
     <string name="action_copy_message_title">پیغام کاپی کریں</string>
     <string name="action_copy_message_subtitle">اس پیغام کو کلپ بورڈ میں کاپی کریں</string>
     <string name="action_block_title">%1$s کو بلاک کریں</string>

@@ -216,6 +216,15 @@
   <string name="unknown">未知</string>
   <string name="choose_action_message_or_user">为此消息或用户选择一个操作</string>
   <string name="choose_action_user">为此用户选择一个操作</string>
+  <string name="action_reply_title">回复</string>
+  <string name="reply_banner_title">回复 @%1$s</string>
+  <string name="cd_cancel_reply">取消回复</string>
+  <string name="cd_quoted_message">回复 %1$s：%2$s</string>
+  <string name="reply_show_original">显示原消息</string>
+  <string name="reply_original_not_loaded">原消息不在此聊天中</string>
+  <string name="reply_preview_photo">照片</string>
+  <string name="reply_preview_voice">语音消息</string>
+  <string name="reply_preview_file">文件</string>
   <string name="action_copy_message_title">复制消息</string>
   <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
   <string name="action_block_title">屏蔽 %1$s</string>

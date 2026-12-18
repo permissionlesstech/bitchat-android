@@ -175,6 +175,15 @@
     <!-- 사용자 작업 시트 -->
     <string name="choose_action_message_or_user">이 메시지 또는 사용자에 대한 동작 선택</string>
     <string name="choose_action_user">이 사용자에 대한 동작 선택</string>
+    <string name="action_reply_title">답장</string>
+    <string name="reply_banner_title">\@%1$s에게 답장</string>
+    <string name="cd_cancel_reply">답장 취소</string>
+    <string name="cd_quoted_message">%1$s님에게 답장: %2$s</string>
+    <string name="reply_show_original">원본 메시지 보기</string>
+    <string name="reply_original_not_loaded">원본 메시지가 이 채팅에 없습니다</string>
+    <string name="reply_preview_photo">사진</string>
+    <string name="reply_preview_voice">음성 메시지</string>
+    <string name="reply_preview_file">파일</string>
     <string name="action_copy_message_title">메시지 복사</string>
     <string name="action_copy_message_subtitle">이 메시지를 클립보드에 복사</string>
     <string name="action_block_title">%1$s 차단</string>

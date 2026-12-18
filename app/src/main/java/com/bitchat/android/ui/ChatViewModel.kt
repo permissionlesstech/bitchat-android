@@ -30,6 +30,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.ReactionSendPacer
+import com.bitchat.android.ui.replies.privateComposerKey
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -1125,6 +1126,52 @@ class ChatViewModel(
 
     private val reactionPacer = ReactionSendPacer(viewModelScope)
 
+    /** The message each composer is replying to, keyed by [com.bitchat.android.ui.replies.timelineComposerKey] and [privateComposerKey]. */
+    private val composerReplies = com.bitchat.android.ui.replies.ComposerReplies()
+    val replyTargets: StateFlow<Map<String, com.bitchat.android.model.ReplyTarget>> =
+        composerReplies.targets
+
+    fun startReply(composer: String, target: com.bitchat.android.model.ReplyTarget) {
+        composerReplies.set(composer, target)
+    }
+
+    fun cancelReply(composer: String) {
+        composerReplies.cancel(composer)
+    }
+
+    /**
+     * Sends [text] typed into the timeline [composer], quoting the message it replies to. The
+     * reply ends once the message is accepted.
+     */
+    fun sendComposerMessage(
+        composer: String,
+        text: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        val target = replyTargets.value[composer]
+        sendMessage(composerReplies.payload(composer, text)) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
+    /** Like [sendComposerMessage], for the private chat sheet's composer for [sheetPeerID]. */
+    fun sendPrivateChatSheetComposerMessage(
+        sheetPeerID: String,
+        text: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        val composer = privateComposerKey(sheetPeerID)
+        val target = replyTargets.value[composer]
+        // A one-to-one message must fit the field every client reads; a group's has room.
+        val limit = if (GroupIds.isGroup(sheetPeerID)) null
+        else com.bitchat.android.model.PrivateMessagePacket.MAX_PLAIN_CONTENT_BYTES
+        sendPrivateChatSheetMessage(sheetPeerID, composerReplies.payload(composer, text, limit)) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
     /**
      * Adds this user's [emoji] to [message], or takes it back if it is already there.
      *
@@ -1686,6 +1733,7 @@ class ChatViewModel(
         privateChatManager.clearAllPrivateChats()
         dataManager.clearAllData()
         conversationListPreferences.clearAll()
+        composerReplies.clearAll()
         
         // Every stage that wipes data at rest reports here. The success message is a
         // security assurance, so it requires all of them, not just the conversation database.

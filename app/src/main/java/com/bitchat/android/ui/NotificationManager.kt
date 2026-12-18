@@ -20,6 +20,7 @@ import androidx.core.content.LocusIdCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.service.ConversationNotificationReceiver
 import com.bitchat.android.services.ContactDirectory
@@ -530,7 +531,7 @@ class NotificationManager(
         val notification = GeohashNotification(
             geohash = geohash,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            messageContent = MessageReplyCodec.bodyOf(messageContent),
             timestamp = System.currentTimeMillis(),
             isMention = isMention,
             isFirstMessage = isFirstMessage,
@@ -755,7 +756,7 @@ class NotificationManager(
         val notification = PendingNotification(
             senderPeerID = senderPeerID ?: meshMentionKey,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            messageContent = MessageReplyCodec.bodyOf(messageContent),
             timestamp = System.currentTimeMillis()
         )
 

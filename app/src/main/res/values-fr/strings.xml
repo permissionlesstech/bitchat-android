@@ -168,6 +168,15 @@
     <!-- Feuille d’actions utilisateur -->
     <string name="choose_action_message_or_user">choisis une action pour ce message ou cet utilisateur</string>
     <string name="choose_action_user">choisis une action pour cet utilisateur</string>
+    <string name="action_reply_title">Répondre</string>
+    <string name="reply_banner_title">Réponse à @%1$s</string>
+    <string name="cd_cancel_reply">Annuler la réponse</string>
+    <string name="cd_quoted_message">Réponse à %1$s : %2$s</string>
+    <string name="reply_show_original">Afficher le message d\'origine</string>
+    <string name="reply_original_not_loaded">Le message d\'origine n\'est pas dans cette discussion</string>
+    <string name="reply_preview_photo">Photo</string>
+    <string name="reply_preview_voice">Message vocal</string>
+    <string name="reply_preview_file">Fichier</string>
     <string name="action_copy_message_title">copier le message</string>
     <string name="action_copy_message_subtitle">copier ce message dans le presse‑papiers</string>
     <string name="action_block_title">bloquer %1$s</string>

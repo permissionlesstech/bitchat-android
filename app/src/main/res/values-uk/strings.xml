@@ -201,6 +201,15 @@
     <string name="unknown">невідомо</string>
     <string name="choose_action_message_or_user">виберіть дію для цього повідомлення або користувача</string>
     <string name="choose_action_user">виберіть дію для цього користувача</string>
+    <string name="action_reply_title">Відповісти</string>
+    <string name="reply_banner_title">Відповідь @%1$s</string>
+    <string name="cd_cancel_reply">Скасувати відповідь</string>
+    <string name="cd_quoted_message">Відповідь %1$s: %2$s</string>
+    <string name="reply_show_original">Показати оригінальне повідомлення</string>
+    <string name="reply_original_not_loaded">Оригінального повідомлення немає в цьому чаті</string>
+    <string name="reply_preview_photo">Фото</string>
+    <string name="reply_preview_voice">Голосове повідомлення</string>
+    <string name="reply_preview_file">Файл</string>
     <string name="action_copy_message_title">скопіювати повідомлення</string>
     <string name="action_copy_message_subtitle">скопіювати це повідомлення в буфер обміну</string>
     <string name="action_block_title">заблокувати %1$s</string>

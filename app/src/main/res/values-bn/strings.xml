@@ -175,6 +175,15 @@
     <!-- ব্যবহারকারী অ্যাকশন শিট -->
     <string name="choose_action_message_or_user">এই বার্তা বা ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
     <string name="choose_action_user">এই ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
+    <string name="action_reply_title">উত্তর দিন</string>
+    <string name="reply_banner_title">\@%1$s-এর উত্তর দেওয়া হচ্ছে</string>
+    <string name="cd_cancel_reply">উত্তর বাতিল করুন</string>
+    <string name="cd_quoted_message">%1$s-কে উত্তর: %2$s</string>
+    <string name="reply_show_original">মূল বার্তা দেখান</string>
+    <string name="reply_original_not_loaded">মূল বার্তাটি এই চ্যাটে নেই</string>
+    <string name="reply_preview_photo">ছবি</string>
+    <string name="reply_preview_voice">ভয়েস বার্তা</string>
+    <string name="reply_preview_file">ফাইল</string>
     <string name="action_copy_message_title">বার্তা কপি করুন</string>
     <string name="action_copy_message_subtitle">এই বার্তাটি ক্লিপবোর্ডে কপি করুন</string>
     <string name="action_block_title">%1$s কে ব্লক করুন</string>

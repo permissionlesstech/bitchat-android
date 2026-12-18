@@ -175,6 +175,15 @@
     <!-- Hoja de acciones de usuario -->
     <string name="choose_action_message_or_user">Elegir acción para este mensaje o usuario</string>
     <string name="choose_action_user">Elegir acción para este usuario</string>
+    <string name="action_reply_title">Responder</string>
+    <string name="reply_banner_title">Respondiendo a @%1$s</string>
+    <string name="cd_cancel_reply">Cancelar respuesta</string>
+    <string name="cd_quoted_message">Respuesta a %1$s: %2$s</string>
+    <string name="reply_show_original">Mostrar mensaje original</string>
+    <string name="reply_original_not_loaded">El mensaje original no está en este chat</string>
+    <string name="reply_preview_photo">Foto</string>
+    <string name="reply_preview_voice">Mensaje de voz</string>
+    <string name="reply_preview_file">Archivo</string>
     <string name="action_copy_message_title">Copiar mensaje</string>
     <string name="action_copy_message_subtitle">Copiar este mensaje al portapapeles</string>
     <string name="action_block_title">Bloquear a %1$s</string>
