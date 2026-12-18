@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.session
 
 import android.app.Application
+import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -9,6 +10,7 @@ import com.bitchat.android.mesh.TransferProgressManager
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.NostrTransport
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
@@ -68,6 +70,7 @@ class ChatSessionStartup @Inject constructor(
         val scope = sessionScope.scope
 
         loadPersistedState()
+        announcePanicOutcomeIfPresent()
         ContactDirectory.initialize(application) { meshAccess.unified }
         AppStateStore.canonicalizePrivateChats()
         AppStateStore.reloadConversationPersistence(application)
@@ -146,6 +149,17 @@ class ChatSessionStartup @Inject constructor(
     fun resetIdentityCache() {
         lastCachedPeerIdentities = null
         lastCachedPeerGeneration = -1L
+    }
+
+    private fun announcePanicOutcomeIfPresent() {
+        val outcome = PanicOutcome.consume(application) ?: return
+        val resId = when (outcome) {
+            PanicOutcome.COMPLETE -> R.string.system_panic_completed
+            PanicOutcome.INCOMPLETE -> R.string.system_panic_incomplete
+        }
+        runCatching {
+            messageManager.addSystemMessage(application.getString(resId))
+        }
     }
 
     private fun loadPersistedState() {
