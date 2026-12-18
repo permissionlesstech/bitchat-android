@@ -171,7 +171,6 @@ class GeohashBookmarksStore private constructor(private val context: Context) {
         resolving.add(gh)
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val geocoderProvider = GeocoderFactory.get(context)
                 val name: String? = if (gh.length <= 2) {
                     // Composite admin name from multiple points
                     val b = Geohash.decodeToBounds(gh)
@@ -185,7 +184,7 @@ class GeohashBookmarksStore private constructor(private val context: Context) {
                     val admins = linkedSetOf<String>()
                     for (loc in points) {
                         try {
-                            val list = geocoderProvider.getFromLocation(loc.latitude, loc.longitude, 1)
+                            val list = GeocoderFactory.get(context).getFromLocation(loc.latitude, loc.longitude, 1)
                             val a = list.firstOrNull()
                             val admin = a?.adminArea?.takeIf { !it.isNullOrEmpty() }
                             val country = a?.countryName?.takeIf { !it.isNullOrEmpty() }
@@ -201,7 +200,7 @@ class GeohashBookmarksStore private constructor(private val context: Context) {
                     }
                 } else {
                     val center = Geohash.decodeToCenter(gh)
-                    val list = geocoderProvider.getFromLocation(center.first, center.second, 1)
+                    val list = GeocoderFactory.get(context).getFromLocation(center.first, center.second, 1)
                     val a = list.firstOrNull()
                     pickNameForLength(gh.length, a)
                 }
