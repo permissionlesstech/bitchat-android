@@ -12,15 +12,22 @@ channel, location channel, or private message) whose whole content is:
 [react:<target>:<emoji>]
 ```
 
-- `<target>` is the first 8 characters of the target message's ID. Receivers accept 1 to 16
-  characters and compare case-insensitively.
-- `<emoji>` is 1 to 4 user-perceived characters, with no whitespace and no `@`.
-- Leading and trailing whitespace around the whole content is ignored. Any other text makes it an
-  ordinary message that is shown as written.
+- The content splits at the first `:` after `[react:`. `<target>` is the first 8 characters of
+  the target message's ID. Receivers accept 1 to 16 characters and compare case-insensitively.
+- `<emoji>` is 1 to 4 user-perceived characters (grapheme clusters, as Swift's `String.count`).
+  Senders put an emoji there, and receivers accept any characters, as iOS does.
+- Whitespace around the whole content is ignored, using exactly Swift's
+  `.whitespacesAndNewlines`: Unicode space separators, tab, line feed through carriage return,
+  U+0085, U+2028, and U+2029. Any other text makes it an ordinary message that is shown as written.
 - Only text messages can be reactions; messages from `system` never are.
 
 Sending the same reaction again takes it back. Each person has a reaction or not: an odd number of
 identical reactions from one sender counts, an even number does not.
+
+A sender is this user when the message carries this device's peer ID or is a location-channel echo,
+or, in a private chat only, carries this user's nickname. Anyone else in a private chat is the one
+other person, whichever transport (mesh or Nostr) their message came over, so a reaction sent over
+mesh and taken back over Nostr is gone. In public chats a sender is their Nostr key or peer ID.
 
 ## Message IDs
 
@@ -28,7 +35,7 @@ Reactions name their target by an ID every device agrees on:
 
 | Conversation | ID |
 | --- | --- |
-| Public mesh and mesh channels | First 32 hex characters of `SHA-256("<sender peer ID, lowercase hex>|<timestamp ms>|<trimmed content>")` |
+| Public mesh and mesh channels | First 32 hex characters of `SHA-256("<sender peer ID, lowercase hex>|<timestamp ms>|<content trimmed as above>")` |
 | Location channels | The Nostr event ID |
 | Private messages | The private message ID |
 | Private photos and voice notes | The `media-…` ID in [PRIVATE_MEDIA_V1.md](PRIVATE_MEDIA_V1.md#message-identity) |
@@ -42,12 +49,14 @@ UUID carry per-device IDs, as on iOS. They cannot be reacted to.
 ## Display
 
 - Reaction messages are never shown as text. A reaction whose target is not on this device is
-  hidden, like on iOS.
+  hidden too, as on iOS: it is a control message, and showing it as text would leak the syntax.
 - Under a message, each emoji shows how many people chose it. This user's own choice is
   highlighted.
-- Reactions never count as unread. A private reaction notifies like a message, reading
-  "reacted 👍"; taking one back does not notify.
-- Reactions are exempt from the spam filter's repetition and character rules but count toward
-  the per-sender message rate.
-- A device sends the same reaction at most once per second, because location-channel events
-  are timed in whole seconds.
+- Reactions never count as unread, vibrate, or raise a mention alert. A private reaction
+  notifies like a message, reading "reacted 👍"; taking one back does not notify. Phone and watch
+  share this rule (`ReactionNotificationPolicy`).
+- Reactions are exempt from the spam filter's repetition and character rules but deliberately
+  count toward the per-sender message rate, so a flood of reactions is still a flood.
+- A repeat of the same reaction is sent no sooner than one second after the previous one, because
+  location-channel events are timed in whole seconds and an add and removal within one second
+  would merge. Repeats are delayed, never dropped, so the last tap always wins.

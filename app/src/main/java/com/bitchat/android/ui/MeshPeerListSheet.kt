@@ -1845,7 +1845,7 @@ fun PrivateChatSheet(
                     var isScrolledUp by remember { mutableStateOf(false) }
 
                     MessagesList(
-                        messages = messages,
+                        timeline = messages,
                         currentUserNickname = nickname,
                         meshService = viewModel.meshServiceFacade,
                         modifier = Modifier.weight(1f),

@@ -270,6 +270,49 @@ object AppStateStore {
     }
 
     /**
+     * Puts [replacement] where the message [oldID] was, so a message that learns its shared ID
+     * keeps its place: a live voice note once the recording is final, or a sent photo once its
+     * transfer has an ID. The read state carries over. Appends when [oldID] is not there.
+     */
+    fun replacePrivateMessage(
+        peerID: String,
+        oldID: String,
+        replacement: BitchatMessage,
+        forceRead: Boolean = false
+    ) {
+        if (oldID == replacement.id) return upsertPrivateMessage(peerID, replacement, forceRead)
+        synchronized(this) {
+            if (privateConversationWritesSuspended) return
+            val canonicalID = ContactDirectory.canonicalConversationId(peerID)
+            val map = _privateMessages.value.toMutableMap()
+            val matchingKey = map.keys.firstOrNull {
+                ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
+            } ?: canonicalID
+            val messages = map[matchingKey].orEmpty()
+                .filterNot { it.id == replacement.id }
+                .toMutableList()
+            val index = messages.indexOfFirst { it.id == oldID }
+            if (index >= 0) messages[index] = replacement else messages += replacement
+            seenMessageIds.add(replacement.id)
+            PrivateMessageArrivalOrder.transfer(oldID, replacement.id)
+            map[matchingKey] = messages
+            _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
+            val isRead = forceRead || oldID in _readPrivateMessageIDs.value
+            _readPrivateMessageIDs.value = (_readPrivateMessageIDs.value - oldID).let {
+                if (isRead) it + replacement.id else it
+            }
+            conversationRepository?.replaceMessage(
+                oldMessageID = oldID,
+                conversationID = canonicalID,
+                aliases = privateConversationAliases(peerID, canonicalID),
+                displayName = ContactDirectory.resolve(canonicalID).displayName,
+                message = replacement,
+                isRead = isRead
+            )
+        }
+    }
+
+    /**
      * Persists an incoming private message before it is admitted to UI, unread, haptic, or
      * notification state. Transport callbacks invoke this from their background worker.
      */

@@ -96,6 +96,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
@@ -236,7 +237,8 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
 
 @Composable
 fun MessagesList(
-    messages: List<BitchatMessage>,
+    /** The conversation as stored, reaction messages included. */
+    timeline: List<BitchatMessage>,
     currentUserNickname: String,
     meshService: MeshService,
     modifier: Modifier = Modifier,
@@ -269,17 +271,14 @@ fun MessagesList(
     reactionPicker: ReactionPickerState? = null,
     onToggleReaction: ((BitchatMessage, String) -> Unit)? = null
 ) {
-    // Reactions travel as messages. From here on only the ones people wrote are messages.
-    val timeline = messages
+    // Reactions travel as messages; only the messages people wrote are shown as rows.
     val myPeerID = meshService.myPeerID
     val reactionAggregator = remember(conversationKey) { ReactionAggregator() }
-    val reactions = remember(reactionAggregator, timeline, myPeerID) {
-        reactionAggregator.summarize(timeline, myPeerID)
+    val shown = remember(reactionAggregator, timeline, myPeerID, currentUserNickname) {
+        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, currentUserNickname))
     }
-    val messages = remember(timeline, reactions) {
-        if (reactions.controlMessageIDs.isEmpty()) timeline
-        else timeline.filterNot { it.id in reactions.controlMessageIDs }
-    }
+    val messages = shown.messages
+    val reactions = shown.summary
     if (reactionPicker != null) {
         SideEffect {
             reactionPicker.summary = reactions

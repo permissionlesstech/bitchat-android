@@ -104,7 +104,7 @@ fun ChatScreen(
     }
 
     ChatScaffold(
-        messages = messages,
+        timeline = messages,
         myPeerID = myPeerID,
         emptyText = "No messages yet\nSay hi to the mesh",
         voice = voice,

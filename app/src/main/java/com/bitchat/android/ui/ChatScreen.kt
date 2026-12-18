@@ -298,7 +298,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 isMeshTimeline && nearbyNotesRevealed && nearbyNotes.isNotEmpty()
 
             MessagesList(
-                messages = displayMessages,
+                timeline = displayMessages,
                 currentUserNickname = nickname,
                 meshService = viewModel.meshServiceFacade,
                 mentionPeerIdentities = mentionPeerIdentities,

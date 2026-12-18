@@ -17,8 +17,14 @@ data class ReactionSummary(
     }
 }
 
+/** A conversation as it is shown: the messages people wrote, and the reactions on them. */
+data class ReactionTimeline(
+    val messages: List<BitchatMessage>,
+    val summary: ReactionSummary
+)
+
 /**
- * Wire format for emoji reactions, shared with iOS `MessageInteractionCodec`.
+ * Wire format for emoji reactions, shared with iOS `MessageInteractionCodec.parseReaction`.
  *
  * A reaction is an ordinary message whose whole content is
  * `[react:<first 8 characters of the target message ID>:<emoji>]`. Sending the same one again
@@ -28,42 +34,54 @@ object MessageReactionCodec {
     val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🔥")
 
     private const val PREFIX = "[react:"
-    private const val SENT_TARGET_LENGTH = 8
-    private const val MAX_TARGET_LENGTH = 16
+    private const val SUFFIX = "]"
+    internal const val SENT_TARGET_LENGTH = 8
+    private const val MAX_TARGET_CHARACTERS = 16
     private const val MAX_EMOJI_CHARACTERS = 4
-    /** Keeps stacks of combining marks, which count as a single character, out of the chips. */
-    private const val MAX_CODE_POINTS = 80
-    private val MESH_PEER_ID = Regex("[0-9a-fA-F]{16}")
 
     fun encode(emoji: String, targetID: String): String =
-        "$PREFIX${targetID.take(SENT_TARGET_LENGTH)}:${emoji.trim()}]"
+        "$PREFIX${targetID.take(SENT_TARGET_LENGTH)}:${emoji.trim()}$SUFFIX"
 
+    /** Exactly the iOS rules, so both apps agree on what is a reaction and what is text. */
     fun parse(content: String): ParsedReaction? {
         // Nearly every message is rejected here, without allocating.
-        val start = content.indexOfFirst { !it.isWhitespace() }
+        val start = content.indexOfFirst { !SwiftText.isWhitespaceOrNewline(it) }
         if (start < 0 || !content.startsWith(PREFIX, start)) return null
-        if (content.length > MAX_CODE_POINTS * 2) return null
-        if (content.codePointCount(0, content.length) > MAX_CODE_POINTS) return null
 
-        val trimmed = content.trim()
-        if (!trimmed.endsWith("]")) return null
-        val fields = trimmed.substring(PREFIX.length, trimmed.length - 1)
+        val trimmed = SwiftText.trimWhitespaceAndNewlines(content)
+        if (!trimmed.startsWith(PREFIX) || !trimmed.endsWith(SUFFIX)) return null
+        if (trimmed.length < PREFIX.length + SUFFIX.length) return null
+        val fields = trimmed.substring(PREFIX.length, trimmed.length - SUFFIX.length)
         val separator = fields.indexOf(':')
-        if (separator !in 1..MAX_TARGET_LENGTH) return null
+        if (separator < 0) return null
         val target = fields.substring(0, separator)
         val emoji = fields.substring(separator + 1)
+        if (target.isEmpty() || characterCount(target) > MAX_TARGET_CHARACTERS) return null
         if (emoji.isEmpty() || characterCount(emoji) > MAX_EMOJI_CHARACTERS) return null
-        // A forged mention or prose must stay a visible, filterable message.
-        if (fields.any { it == '@' || it.isWhitespace() }) return null
         return ParsedReaction(target, emoji)
     }
 
     /** The reaction carried by [message], or null when it should be shown as a normal message. */
     fun parse(message: BitchatMessage): ParsedReaction? =
-        if (message.type != BitchatMessageType.Message || message.sender == "system") null
+        if (message.type != BitchatMessageType.Message || message.sender == SYSTEM_SENDER) null
         else parse(message.content)
 
     fun isReaction(message: BitchatMessage): Boolean = parse(message) != null
+
+    /** User-perceived characters, which is what Swift's `String.count` counts. */
+    private fun characterCount(text: String): Int {
+        val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
+        var count = 0
+        while (characters.next() != BreakIterator.DONE) count++
+        return count
+    }
+
+    internal const val SYSTEM_SENDER = "system"
+}
+
+/** Which message a reaction names, by the ID every device knows it by. */
+object ReactionTargets {
+    private val MESH_PEER_ID = Regex("[0-9a-fA-F]{16}")
 
     /**
      * The ID other devices know [message] by, or null when they share none and a reaction could
@@ -71,7 +89,7 @@ object MessageReactionCodec {
      * location-channel message that has not been published yet.
      */
     fun targetID(message: BitchatMessage): String? {
-        if (message.sender == "system") return null
+        if (message.sender == MessageReactionCodec.SYSTEM_SENDER) return null
         if (message.type != BitchatMessageType.Message) {
             // Private photos and voice notes share an ID with the other end; other media does not.
             return message.id.takeIf {
@@ -80,7 +98,7 @@ object MessageReactionCodec {
         }
         val sender = message.senderPeerID
         return when {
-            isReaction(message) -> null
+            MessageReactionCodec.isReaction(message) -> null
             message.wireMessageID != null -> message.wireMessageID
             message.isPrivate -> message.id
             sender == null || sender.startsWith(OWN_GEOHASH_SENDER_PREFIX) -> null
@@ -90,49 +108,83 @@ object MessageReactionCodec {
         }
     }
 
+    internal fun shortKey(id: String): String =
+        id.take(MessageReactionCodec.SENT_TARGET_LENGTH).lowercase()
+
+    /** Local echoes in location channels carry this instead of the per-geohash public key. */
+    internal const val OWN_GEOHASH_SENDER_PREFIX = "geohash:"
+}
+
+/**
+ * Who sent a reaction, for deciding whether a second identical one takes the first back.
+ *
+ * Never the nickname alone while an ID exists: anyone can pick somebody else's name. In a
+ * one-to-one chat the other person's ID changes with the transport (mesh or Nostr), so everyone
+ * who is not this user is the same person there.
+ */
+internal sealed interface Reactor {
+    data object Me : Reactor
+    data object OtherPerson : Reactor
+    data class Key(val value: String) : Reactor
+
+    companion object {
+        fun of(message: BitchatMessage, isOwn: (BitchatMessage) -> Boolean): Reactor = when {
+            isOwn(message) -> Me
+            message.isPrivate -> OtherPerson
+            else -> Key(
+                (message.senderNostrPubkey ?: message.senderPeerID)?.lowercase()
+                    ?: "name:${message.sender}"
+            )
+        }
+    }
+}
+
+/** How reactions accumulate over a conversation: each repeat by the same person toggles it. */
+object ReactionHistory {
     /**
      * Whether [message] took back a reaction, given the [conversation] it belongs to (which may
-     * already contain it). Only meaningful for one-to-one conversations.
+     * already contain it).
      */
-    fun isRemoval(message: BitchatMessage, conversation: List<BitchatMessage>): Boolean {
-        val reaction = parse(message) ?: return false
-        val earlier = conversation.count { candidate ->
-            candidate.id != message.id &&
-                candidate.senderPeerID == message.senderPeerID &&
-                parse(candidate)?.matches(reaction) == true
-        }
-        return earlier % 2 == 1
+    fun isRemoval(
+        message: BitchatMessage,
+        conversation: List<BitchatMessage>,
+        isOwn: (BitchatMessage) -> Boolean
+    ): Boolean {
+        val reaction = MessageReactionCodec.parse(message) ?: return false
+        val reactor = Reactor.of(message, isOwn)
+        val earlier = conversation.filter { it.id != message.id }
+        return standsAfter(earlier, reaction, reactor, isOwn)
     }
 
     /**
      * The newest message worth previewing in a conversation list, from [messages] in order. A
      * reaction that was taken back is skipped together with its removal.
      */
-    fun latestForPreview(messages: List<BitchatMessage>): BitchatMessage? {
+    fun latestForPreview(
+        messages: List<BitchatMessage>,
+        isOwn: (BitchatMessage) -> Boolean
+    ): BitchatMessage? {
         val last = messages.lastOrNull() ?: return null
-        if (!isReaction(last)) return last
+        if (!MessageReactionCodec.isReaction(last)) return last
         return messages.lastOrNull { candidate ->
-            val reaction = parse(candidate) ?: return@lastOrNull true
-            messages.count {
-                it.senderPeerID == candidate.senderPeerID && parse(it)?.matches(reaction) == true
-            } % 2 == 1
+            val reaction = MessageReactionCodec.parse(candidate) ?: return@lastOrNull true
+            standsAfter(messages, reaction, Reactor.of(candidate, isOwn), isOwn)
         } ?: last
     }
 
-    internal fun shortKey(id: String): String = id.take(SENT_TARGET_LENGTH).lowercase()
+    /** Whether [reactor]'s [reaction] is in place after [messages]: an odd number of sends. */
+    private fun standsAfter(
+        messages: List<BitchatMessage>,
+        reaction: ParsedReaction,
+        reactor: Reactor,
+        isOwn: (BitchatMessage) -> Boolean
+    ): Boolean = messages.count { candidate ->
+        MessageReactionCodec.parse(candidate)?.matches(reaction) == true &&
+            Reactor.of(candidate, isOwn) == reactor
+    } % 2 == 1
 
-    private fun ParsedReaction.matches(other: ParsedReaction): Boolean =
+    internal fun ParsedReaction.matches(other: ParsedReaction): Boolean =
         emoji == other.emoji && targetShortID.equals(other.targetShortID, ignoreCase = true)
-
-    private fun characterCount(text: String): Int {
-        val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
-        var count = 0
-        while (characters.next() != BreakIterator.DONE) count++
-        return count
-    }
-
-    /** Local echoes in location channels carry this instead of the per-geohash public key. */
-    internal const val OWN_GEOHASH_SENDER_PREFIX = "geohash:"
 }
 
 /**
@@ -144,14 +196,29 @@ object MessageReactionCodec {
 class ReactionAggregator {
     private val sharedIDs = HashMap<String, String>()
 
-    fun summarize(messages: List<BitchatMessage>, myPeerID: String): ReactionSummary {
+    /** [messages] without their reaction messages, and the reactions those carried. */
+    fun timeline(
+        messages: List<BitchatMessage>,
+        isOwn: (BitchatMessage) -> Boolean
+    ): ReactionTimeline {
+        val summary = summarize(messages, isOwn)
+        val visible = if (summary.controlMessageIDs.isEmpty()) messages
+        else messages.filterNot { it.id in summary.controlMessageIDs }
+        return ReactionTimeline(visible, summary)
+    }
+
+    fun summarize(
+        messages: List<BitchatMessage>,
+        isOwn: (BitchatMessage) -> Boolean
+    ): ReactionSummary {
         val reactions = messages.mapNotNull { message ->
             MessageReactionCodec.parse(message)?.let { message to it }
         }
         if (reactions.isEmpty()) return ReactionSummary.EMPTY
 
+        // Every reaction is hidden, including one whose target is not here, as on iOS.
         val controlIDs = reactions.mapTo(HashSet()) { it.first.id }
-        val wanted = reactions.mapTo(HashSet()) { MessageReactionCodec.shortKey(it.second.targetShortID) }
+        val wanted = reactions.mapTo(HashSet()) { ReactionTargets.shortKey(it.second.targetShortID) }
         val targets = HashMap<String, Pair<BitchatMessage, String>>()
         if (sharedIDs.size > MAX_REMEMBERED_IDS) sharedIDs.clear()
         for (message in messages) {
@@ -159,30 +226,32 @@ class ReactionAggregator {
             // An own location-channel message gets its shared ID later, so a miss is not cached.
             val sharedID = message.wireMessageID
                 ?: sharedIDs[message.id]
-                ?: MessageReactionCodec.targetID(message)?.also { sharedIDs[message.id] = it }
+                ?: ReactionTargets.targetID(message)?.also { sharedIDs[message.id] = it }
                 ?: continue
-            val key = MessageReactionCodec.shortKey(sharedID)
+            val key = ReactionTargets.shortKey(sharedID)
             if (key in wanted) targets[key] = message to sharedID
         }
 
         // Insertion order keeps chips in the order the emoji were first used.
-        val actors = HashMap<String, LinkedHashMap<String, MutableSet<String>>>()
+        val reactors = HashMap<String, LinkedHashMap<String, MutableSet<Reactor>>>()
         for ((message, reaction) in reactions) {
             val (target, sharedID) =
-                targets[MessageReactionCodec.shortKey(reaction.targetShortID)] ?: continue
+                targets[ReactionTargets.shortKey(reaction.targetShortID)] ?: continue
             if (!sharedID.startsWith(reaction.targetShortID, ignoreCase = true)) continue
-            val chosenBy = actors
+            val chosenBy = reactors
                 .getOrPut(target.id) { LinkedHashMap() }
                 .getOrPut(reaction.emoji) { HashSet() }
-            val actor = actorKey(message, myPeerID)
-            if (!chosenBy.add(actor)) chosenBy.remove(actor)
+            val reactor = Reactor.of(message, isOwn)
+            if (!chosenBy.add(reactor)) chosenBy.remove(reactor)
         }
 
         return ReactionSummary(
-            byMessageID = actors.mapNotNull { (messageID, byEmoji) ->
+            byMessageID = reactors.mapNotNull { (messageID, byEmoji) ->
                 byEmoji
                     .filterValues { it.isNotEmpty() }
-                    .map { (emoji, chosenBy) -> MessageReaction(emoji, chosenBy.size, ME in chosenBy) }
+                    .map { (emoji, chosenBy) ->
+                        MessageReaction(emoji, chosenBy.size, Reactor.Me in chosenBy)
+                    }
                     .takeIf { it.isNotEmpty() }
                     ?.let { messageID to it }
             }.toMap(),
@@ -190,21 +259,39 @@ class ReactionAggregator {
         )
     }
 
-    /** Never the nickname alone while an ID exists: anyone can pick somebody else's name. */
-    private fun actorKey(message: BitchatMessage, myPeerID: String): String {
-        val sender = message.senderPeerID
-        return when {
-            sender != null && sender.equals(myPeerID, ignoreCase = true) -> ME
-            sender != null && sender.startsWith(MessageReactionCodec.OWN_GEOHASH_SENDER_PREFIX) -> ME
-            // The other person's ID changes with the transport (mesh or Nostr), so in a
-            // one-to-one chat everyone who is not me is the same person.
-            message.isPrivate -> "peer"
-            else -> (message.senderNostrPubkey ?: sender)?.lowercase() ?: "name:${message.sender}"
-        }
-    }
-
     private companion object {
-        const val ME = "me"
         const val MAX_REMEMBERED_IDS = 4_000
+    }
+}
+
+/** Which messages this user sent, for telling their reactions from everyone else's. */
+object OwnMessages {
+    /**
+     * Matches by the current peer ID, a location-channel echo, or, in a one-to-one chat only,
+     * the nickname: the peer ID changes between sessions, and a stored chat holds only two
+     * people. In public chats anyone can take a nickname, so it proves nothing there.
+     */
+    fun matcher(myPeerID: String, nickname: String?): (BitchatMessage) -> Boolean = { message ->
+        val sender = message.senderPeerID
+        sender?.equals(myPeerID, ignoreCase = true) == true ||
+            sender?.startsWith(ReactionTargets.OWN_GEOHASH_SENDER_PREFIX) == true ||
+            (message.isPrivate && !nickname.isNullOrEmpty() && message.sender == nickname)
+    }
+}
+
+/** Text handling that must match Swift exactly where both apps hash or compare the result. */
+object SwiftText {
+    /** `String.trimmingCharacters(in: .whitespacesAndNewlines)`. */
+    fun trimWhitespaceAndNewlines(text: String): String = text.trim(::isWhitespaceOrNewline)
+
+    /** Swift's `CharacterSet.whitespacesAndNewlines`: Unicode spaces, tab and line breaks. */
+    fun isWhitespaceOrNewline(char: Char): Boolean = when (char) {
+        '\t', '\n', '\u000B', '\u000C', '\r', '\u0085' -> true
+        else -> when (Character.getType(char).toByte()) {
+            Character.SPACE_SEPARATOR,
+            Character.LINE_SEPARATOR,
+            Character.PARAGRAPH_SEPARATOR -> true
+            else -> false
+        }
     }
 }

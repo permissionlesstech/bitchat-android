@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,9 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
+import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
@@ -72,7 +75,8 @@ import kotlinx.coroutines.flow.first
  */
 @Composable
 fun ChatScaffold(
-    messages: List<BitchatMessage>,
+    /** The conversation as stored, reaction messages included. */
+    timeline: List<BitchatMessage>,
     myPeerID: String,
     emptyText: String,
     voice: VoiceNoteController,
@@ -80,14 +84,14 @@ fun ChatScaffold(
     header: @Composable (expanded: Boolean) -> Unit,
     actionBar: @Composable () -> Unit
 ) {
-    // Reactions travel as messages. From here on only the ones people wrote are messages.
-    val timeline = messages
+    // Reactions travel as messages; only the messages people wrote are shown as rows.
     val reactionAggregator = remember { ReactionAggregator() }
-    val reactions = remember(timeline, myPeerID) { reactionAggregator.summarize(timeline, myPeerID) }
-    val messages = remember(timeline, reactions) {
-        if (reactions.controlMessageIDs.isEmpty()) timeline
-        else timeline.filterNot { it.id in reactions.controlMessageIDs }
+    val nickname by AppStateStore.nickname.collectAsState()
+    val shown = remember(timeline, myPeerID, nickname) {
+        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, nickname))
     }
+    val messages = shown.messages
+    val reactions = shown.summary
     val columnState = rememberTransformingLazyColumnState()
 
     // Haptics on incoming messages.

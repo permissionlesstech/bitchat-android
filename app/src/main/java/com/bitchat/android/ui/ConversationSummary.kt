@@ -4,6 +4,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.ReactionHistory
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
@@ -78,17 +79,19 @@ internal fun buildConversationSummaries(
         val latest = messages.maxWithOrNull(
             compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }
         ) ?: return@mapNotNull null
+        fun isOutgoing(message: BitchatMessage): Boolean =
+            message.sender.lowercase() in currentUsers ||
+                message.senderPeerID?.lowercase() in currentUsers
+
         // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
         val preview = if (MessageReactionCodec.isReaction(latest)) {
-            MessageReactionCodec.latestForPreview(
-                messages.sortedWith(compareBy<BitchatMessage>(::activityOrder).thenBy { it.id })
+            ReactionHistory.latestForPreview(
+                messages.sortedWith(compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }),
+                ::isOutgoing
             ) ?: latest
         } else {
             latest
         }
-        fun isOutgoing(message: BitchatMessage): Boolean =
-            message.sender.lowercase() in currentUsers ||
-                message.senderPeerID?.lowercase() in currentUsers
 
         val incoming = messages.filterNot {
             isOutgoing(it) || it.sender == "system"

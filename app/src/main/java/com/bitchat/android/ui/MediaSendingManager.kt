@@ -151,10 +151,8 @@ class MediaSendingManager(
                 }
 
                 BitchatFilePacket(
-                    // A live voice note keeps its burst name, which receivers match it by.
-                    fileName = file.name.takeIf {
-                        com.bitchat.android.features.voice.LiveVoiceManager.burstIDFromVoiceFileName(it) != null
-                    } ?: OutgoingMediaFileName.voiceNote(),
+                    fileName = com.bitchat.android.features.voice.LiveVoiceManager
+                        .outgoingVoiceNoteName(file.name),
                     fileSize = file.length(),
                     mimeType = "audio/mp4",
                     content = file.readBytes()

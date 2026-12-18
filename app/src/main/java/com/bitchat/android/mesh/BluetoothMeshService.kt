@@ -494,7 +494,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // If no UI delegate attached (app closed), show DM notification via service manager
                 if (
                     delegate == null && message.isPrivate && message.sender != "system" &&
-                    com.bitchat.android.ui.NotificationTextUtils.isWorthNotifying(message)
+                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
                 ) {
                     try {
                         val senderPeerID = message.senderPeerID

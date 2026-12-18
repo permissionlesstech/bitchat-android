@@ -39,7 +39,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class ReactionHoldGestureTest {
+class ReactionHoldGestureRobolectricTest {
 
     private val compose = createComposeRule()
 

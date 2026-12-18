@@ -147,8 +147,10 @@ androidx-security-crypto = { module = "androidx.security:security-crypto", versi
 # QR
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing-core" }
 
-# EXIF
+# Emoji picker
 androidx-emoji2-emojipicker = { module = "androidx.emoji2:emoji2-emojipicker", version.ref = "emoji2" }
+
+# EXIF
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 
 # CameraX / ML Kit

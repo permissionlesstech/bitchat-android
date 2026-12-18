@@ -55,6 +55,8 @@ class PrivateMediaMessageIdentityTest {
             "img_11111111-1111-1111-1111-111111111111.jpeg",
             "voice_20260725_105708_11111111-1111-1111-1111-111111111111.m4a",
             "voice_0011223344556677.m4a",
+            // Swift's split drops the empty piece after a trailing underscore.
+            "img_11111111-1111-1111-1111-111111111111_.jpg",
         ).forEach { assertNotNull(it, PrivateMediaMessageIdentity.stableID(alice, bob, it)) }
     }
 
@@ -98,9 +100,9 @@ class PrivateMediaMessageIdentityTest {
             senderPeerID = alice
         )
 
-        assertEquals(id, MessageReactionCodec.targetID(media(id, BitchatMessageType.Image, true)))
-        assertEquals(id, MessageReactionCodec.targetID(media(id, BitchatMessageType.Audio, true)))
-        assertNull(MessageReactionCodec.targetID(media("RANDOM-ID", BitchatMessageType.Image, true)))
-        assertNull(MessageReactionCodec.targetID(media(id, BitchatMessageType.Image, false)))
+        assertEquals(id, ReactionTargets.targetID(media(id, BitchatMessageType.Image, true)))
+        assertEquals(id, ReactionTargets.targetID(media(id, BitchatMessageType.Audio, true)))
+        assertNull(ReactionTargets.targetID(media("RANDOM-ID", BitchatMessageType.Image, true)))
+        assertNull(ReactionTargets.targetID(media(id, BitchatMessageType.Image, false)))
     }
 }

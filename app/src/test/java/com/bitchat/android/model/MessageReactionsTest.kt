@@ -2,6 +2,7 @@ package com.bitchat.android.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,16 @@ class MessageReactionsTest {
     }
 
     @Test
+    fun `message IDs trim exactly the whitespace Swift trims`() {
+        val id = { content: String -> MeshMessageIdentity.stableID("0123456789abcdef", 1L, content) }
+
+        // No-break and ideographic spaces and Unicode line breaks are trimmed, as on iOS.
+        assertEquals(id("hi"), id("\u00A0\u3000hi\u2028\u0085"))
+        // Information separators are not whitespace to Swift, though Kotlin's trim() strips them.
+        assertNotEquals(id("hi"), id("\u001Chi"))
+    }
+
+    @Test
     fun `a reaction names the first eight characters of its target`() {
         assertEquals(
             "[react:d54baeb4:👍]",
@@ -40,6 +51,24 @@ class MessageReactionsTest {
     }
 
     @Test
+    fun `accepts exactly what iOS accepts`() {
+        // Split at the first colon, and no limits on the characters themselves.
+        assertEquals(ParsedReaction("a", "b:c"), MessageReactionCodec.parse("[react:a:b:c]"))
+        assertEquals(ParsedReaction("abcd1234", "@me"), MessageReactionCodec.parse("[react:abcd1234:@me]"))
+        assertEquals(ParsedReaction("abcd1234", "a b"), MessageReactionCodec.parse("[react:abcd1234:a b]"))
+        assertEquals(
+            ParsedReaction("abcd1234", "👍"),
+            MessageReactionCodec.parse("\u00A0[react:abcd1234:👍]\u3000\n")
+        )
+        // Lengths are counted in characters as people see them, not in UTF-16 units.
+        val family = "👨‍👩‍👧‍👦"
+        assertEquals(ParsedReaction("abcd1234", family.repeat(4)), MessageReactionCodec.parse("[react:abcd1234:${family.repeat(4)}]"))
+        assertEquals(ParsedReaction("é".repeat(16), "👍"), MessageReactionCodec.parse("[react:${"é".repeat(16)}:👍]"))
+        assertNull(MessageReactionCodec.parse("[react:${"é".repeat(17)}:👍]"))
+        assertNull(MessageReactionCodec.parse("\u001C[react:abcd1234:👍]"))
+    }
+
+    @Test
     fun `anything else stays a visible message`() {
         listOf(
             "[react:7831339C:👍] buy widgets now",
@@ -48,7 +77,6 @@ class MessageReactionsTest {
             "[react:abcd1234:]",
             "[react:abcd1234:12345]",
             "[react:abcd1234:@alice]",
-            "[react:abcd1234:a b]",
             "[react:abcd1234:👍",
             "react:abcd1234:👍]",
             "hello",
@@ -69,11 +97,11 @@ class MessageReactionsTest {
 
     @Test
     fun `media and own unpublished location messages cannot be reacted to`() {
-        assertNull(MessageReactionCodec.targetID(message("/tmp/a.jpg").copy(type = BitchatMessageType.Image)))
-        assertNull(MessageReactionCodec.targetID(message("hi", senderPeerID = "geohash:u4pruyd")))
+        assertNull(ReactionTargets.targetID(message("/tmp/a.jpg").copy(type = BitchatMessageType.Image)))
+        assertNull(ReactionTargets.targetID(message("hi", senderPeerID = "geohash:u4pruyd")))
         assertEquals(
             "event-id",
-            MessageReactionCodec.targetID(
+            ReactionTargets.targetID(
                 message("hi", senderPeerID = "geohash:u4pruyd").copy(wireMessageID = "event-id")
             )
         )
@@ -81,8 +109,8 @@ class MessageReactionsTest {
 
     @Test
     fun `private and location messages keep their own IDs`() {
-        assertEquals("dm-1", MessageReactionCodec.targetID(message("hi", id = "dm-1").copy(isPrivate = true)))
-        assertEquals("ev", MessageReactionCodec.targetID(message("hi", id = "ev", senderPeerID = "nostr:abcd")))
+        assertEquals("dm-1", ReactionTargets.targetID(message("hi", id = "dm-1").copy(isPrivate = true)))
+        assertEquals("ev", ReactionTargets.targetID(message("hi", id = "ev", senderPeerID = "nostr:abcd")))
     }
 
     // --- Counting
@@ -90,7 +118,7 @@ class MessageReactionsTest {
     @Test
     fun `reactions are counted per person and taken back by sending them again`() {
         val target = message("hello", senderPeerID = alice, time = 10)
-        val key = MessageReactionCodec.targetID(target)!!
+        val key = ReactionTargets.targetID(target)!!
         val summary = summarize(
             target,
             reaction("👍", key, bob, "r1"),
@@ -144,14 +172,51 @@ class MessageReactionsTest {
         val added = reaction("👍", "aaaaaaaa", alice, "r1")
         val removed = reaction("👍", "aaaaaaaa", alice, "r2")
 
-        assertEquals(hello, MessageReactionCodec.latestForPreview(listOf(hello, added, removed)))
-        assertEquals(added, MessageReactionCodec.latestForPreview(listOf(hello, added)))
-        assertTrue(MessageReactionCodec.isRemoval(removed, listOf(hello, added, removed)))
-        assertFalse(MessageReactionCodec.isRemoval(added, listOf(hello, added)))
+        assertEquals(hello, ReactionHistory.latestForPreview(listOf(hello, added, removed), isOwn))
+        assertEquals(added, ReactionHistory.latestForPreview(listOf(hello, added), isOwn))
+        assertTrue(ReactionHistory.isRemoval(removed, listOf(hello, added, removed), isOwn))
+        assertFalse(ReactionHistory.isRemoval(added, listOf(hello, added), isOwn))
     }
 
+    @Test
+    fun `a private reaction taken back over another transport is still a removal`() {
+        val added = reaction("👍", "dm-1", alice, "r1").copy(isPrivate = true)
+        val removedOverNostr = reaction("👍", "dm-1", "nostr_abcd", "r2").copy(isPrivate = true)
+        val mine = reaction("👍", "dm-1", me, "r3").copy(isPrivate = true)
+
+        assertTrue(ReactionHistory.isRemoval(removedOverNostr, listOf(added, removedOverNostr), isOwn))
+        // This user's own reaction is someone else's, and does not take theirs back.
+        assertFalse(ReactionHistory.isRemoval(mine, listOf(added, mine), isOwn))
+    }
+
+    @Test
+    fun `own messages are known by peer ID, location echo, or nickname in private only`() {
+        val isMine = OwnMessages.matcher(me, "me-nick")
+
+        assertTrue(isMine(message("x", senderPeerID = me.uppercase())))
+        assertTrue(isMine(message("x", senderPeerID = "geohash:u4pruyd")))
+        assertTrue(isMine(message("x", sender = "me-nick", senderPeerID = "0000000000000099").copy(isPrivate = true)))
+        assertFalse(isMine(message("x", sender = "me-nick", senderPeerID = bob)))
+    }
+
+    @Test
+    fun `the timeline drops reaction messages and keeps the rest in order`() {
+        val first = message("one", senderPeerID = alice, id = "m1")
+        val second = message("two", senderPeerID = bob, id = "m2")
+        val key = ReactionTargets.targetID(first)!!
+        val timeline = ReactionAggregator().timeline(
+            listOf(first, reaction("👍", key, bob, "r1"), second),
+            isOwn
+        )
+
+        assertEquals(listOf(first, second), timeline.messages)
+        assertEquals(listOf(MessageReaction("👍", 1, false)), timeline.summary.byMessageID["m1"])
+    }
+
+    private val isOwn = OwnMessages.matcher(me, null)
+
     private fun summarize(vararg messages: BitchatMessage) =
-        ReactionAggregator().summarize(messages.toList(), me)
+        ReactionAggregator().summarize(messages.toList(), isOwn)
 
     private fun reaction(
         emoji: String,

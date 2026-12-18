@@ -16,6 +16,7 @@ import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.ui.NotificationTextUtils
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.MainActivity
@@ -128,7 +129,7 @@ class WearMeshForegroundService : Service() {
         val senderPeerID = message.senderPeerID ?: return
         if (message.sender == "system") return
 
-        if (!NotificationTextUtils.isWorthNotifying(message)) return
+        if (!ReactionNotificationPolicy.shouldNotify(message, mesh.myPeerID)) return
 
         if (!MessageReactionCodec.isReaction(message)) {
             WearChatState.onPrivateMessageArrived(senderPeerID)

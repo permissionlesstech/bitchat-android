@@ -91,6 +91,15 @@ class LiveVoiceManager private constructor(private val context: Context) {
                 value.length == 16 && value.all { it.digitToIntOrNull(16) != null }
             }?.lowercase()
         }
+
+        /**
+         * The name a recorded voice note is sent under. A live burst keeps its own, so the
+         * receiver swaps it for the stream it already played and both ends derive the same
+         * message ID; any other note gets a fresh unique name.
+         */
+        fun outgoingVoiceNoteName(localFileName: String): String =
+            localFileName.takeIf { burstIDFromVoiceFileName(it) != null }
+                ?: com.bitchat.android.model.OutgoingMediaFileName.voiceNote()
     }
 
     private data class AssemblyKey(
@@ -265,10 +274,12 @@ class LiveVoiceManager private constructor(private val context: Context) {
             isPrivate = messageScope == LiveVoiceScope.DIRECT_MESSAGE
         )
         if (messageScope == LiveVoiceScope.DIRECT_MESSAGE) {
-            AppStateStore.upsertPrivateMessage(peerID, replacement, isVisible(messageScope, peerID))
-            if (sharedID != null && sharedID != finished.messageID) {
-                AppStateStore.removePrivateMessage(finished.messageID)
-            }
+            AppStateStore.replacePrivateMessage(
+                peerID = peerID,
+                oldID = finished.messageID,
+                replacement = replacement,
+                forceRead = isVisible(messageScope, peerID)
+            )
         } else {
             AppStateStore.upsertPublicMessage(replacement)
         }

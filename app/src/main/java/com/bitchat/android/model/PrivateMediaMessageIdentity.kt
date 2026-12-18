@@ -35,7 +35,9 @@ object PrivateMediaMessageIdentity {
             stem.startsWith("voice_") -> if (extension != "m4a") return null
             else -> return null
         }
-        val hasUUID = UUID_TEXT.matches(stem.substringAfterLast('_'))
+        // Swift's `split(separator:)` drops empty pieces, so a trailing `_` does not hide the UUID.
+        val lastToken = stem.split('_').lastOrNull { it.isNotEmpty() }.orEmpty()
+        val hasUUID = UUID_TEXT.matches(lastToken)
         val hasBurstID = stem.startsWith("voice_") && BURST_ID.matches(stem.removePrefix("voice_"))
         if (!hasUUID && !hasBurstID) return null
 

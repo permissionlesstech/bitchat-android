@@ -294,6 +294,31 @@ class ConversationRepository internal constructor(
         false
     }
 
+    /** Gives a stored message a new ID and content without moving it in the conversation. */
+    fun replaceMessage(
+        oldMessageID: String,
+        conversationID: String,
+        aliases: Set<String>,
+        displayName: String?,
+        message: BitchatMessage,
+        isRead: Boolean
+    ) {
+        scope.launch {
+            try {
+                val result = database.replaceMessage(
+                    oldMessageID, conversationID, aliases, displayName, message, isRead
+                )
+                deleteStoredMedia(result.orphanedMediaPaths)
+                _storeState.value = ConversationStoreState.Ready
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to replace private message", error)
+                _storeState.value = ConversationStoreState.Error(
+                    error.message ?: "Unable to save conversation"
+                )
+            }
+        }
+    }
+
     fun deleteMessage(messageID: String) {
         scope.launch {
             try {
@@ -1016,6 +1041,54 @@ internal class ConversationDatabase(
             pruneDeletedMessageIDsLocked(this)
             unreferencedAttachmentPathsLocked(this, attachmentCandidates)
         }
+
+    /**
+     * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
+     * that learns its shared ID does not move to the end of the conversation. Falls back to a
+     * plain upsert when the old row is gone or the new ID is already stored.
+     */
+    fun replaceMessage(
+        oldMessageID: String,
+        conversationID: String,
+        aliases: Set<String>,
+        displayName: String?,
+        message: BitchatMessage,
+        isRead: Boolean
+    ): ConversationUpsertResult {
+        val normalizedID = conversationID.trim()
+        val replaced = writableDatabase.inTransaction {
+            if (normalizedID.isBlank() || isDeletedMessageLocked(this, message.id)) {
+                return@inTransaction null
+            }
+            val sequence = rawQuery(
+                "SELECT arrival_sequence FROM private_messages WHERE message_id = ?",
+                arrayOf(oldMessageID)
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+                ?: return@inTransaction null
+            val newIDStored = rawQuery(
+                "SELECT 1 FROM private_messages WHERE message_id = ?",
+                arrayOf(message.id)
+            ).use { it.moveToFirst() }
+            if (newIDStored) return@inTransaction null
+
+            val attachmentCandidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
+            delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
+            val values = message.toContentValues(normalizedID, isRead)
+                .apply { put("arrival_sequence", sequence) }
+            insertOrThrow("private_messages", null, values)
+            registerAttachmentLocked(this, message)
+            ConversationUpsertResult(
+                inserted = true,
+                orphanedMediaPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
+            )
+        }
+        return replaced
+            ?: upsertMessage(normalizedID, aliases, displayName, message, isRead).let { result ->
+                result.copy(
+                    orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
+                )
+            }
+    }
 
     fun deleteMessage(messageID: String): Set<String> =
         writableDatabase.inTransaction {

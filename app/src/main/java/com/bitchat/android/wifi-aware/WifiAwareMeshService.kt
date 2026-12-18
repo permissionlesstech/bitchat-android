@@ -213,7 +213,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
 
         if (
             delegate == null && message.isPrivate &&
-            com.bitchat.android.ui.NotificationTextUtils.isWorthNotifying(message)
+            com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
         ) {
             try {
                 val senderPeerID = message.senderPeerID

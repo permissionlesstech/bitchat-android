@@ -184,12 +184,15 @@ SHA-256( "bitchat-private-media-message-v1"
 transmitted `BitchatFilePacket` name, UTF-8 encoded. Only these names qualify; anything else gets
 a random per-device ID:
 
-- `img_*.jpg` or `img_*.jpeg` whose last `_`-separated part is a UUID;
-- `voice_*.m4a` whose last `_`-separated part is a UUID;
-- a live voice note's `voice_<16 hex>.m4a`.
+- `img_*.jpg` or `img_*.jpeg` whose last non-empty `_`-separated part is a UUID (empty parts
+  are skipped, as Swift's `split(separator:)` does);
+- `voice_*.m4a` whose last non-empty `_`-separated part is a UUID;
+- a live voice note's `voice_<16 hex>.m4a`. A recorded live burst is sent under this name, not
+  renamed, so both ends derive the same ID for it.
 
 Senders name photos `img_<yyyyMMdd_HHmmss UTC>_<UPPERCASE UUID>.jpg` and voice notes
 `voice_<yyyyMMdd_HHmmss UTC>_<UPPERCASE UUID>.m4a`, so the name never reveals a time zone. A
 receiver that already has a message with the derived ID acknowledges it again and drops the
-copy. Raw directed (`0x22`) media keeps random IDs. The golden vector is in
+copy. A sender that shows its copy before the transfer is prepared gives it a temporary ID and
+then moves it, in place, to the derived ID. Raw directed (`0x22`) media keeps random IDs. The golden vector is in
 `PrivateMediaMessageIdentityTest`.

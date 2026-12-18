@@ -27,6 +27,8 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.ReactionTargets
+import com.bitchat.android.ui.reactions.ReactionSendPacer
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -74,7 +76,6 @@ class ChatViewModel(
     companion object {
         private const val TAG = "ChatViewModel"
         private const val CONVERSATION_DISCONNECT_GRACE_MS = 3_000L
-        private const val REACTION_TOGGLE_INTERVAL_MS = 1_000L
     }
 
     fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
@@ -1031,7 +1032,7 @@ class ChatViewModel(
         return true
     }
 
-    private val recentReactionToggles = mutableMapOf<String, Long>()
+    private val reactionPacer = ReactionSendPacer(viewModelScope)
 
     /**
      * Adds this user's [emoji] to [message], or takes it back if it is already there.
@@ -1044,21 +1045,17 @@ class ChatViewModel(
         emoji: String,
         conversationPeerID: String? = null
     ) {
-        val targetID = MessageReactionCodec.targetID(message) ?: return
+        val targetID = ReactionTargets.targetID(message) ?: return
         if (message.isPrivate != (conversationPeerID != null)) return
         val payload = MessageReactionCodec.encode(emoji, targetID)
         if (MessageReactionCodec.parse(payload) == null) return
 
-        // Location-channel events are timed in whole seconds, so an add and a removal within the
-        // same second would be one event, and everyone else would miss the removal.
-        val now = android.os.SystemClock.elapsedRealtime()
-        recentReactionToggles.values.removeAll { now - it >= REACTION_TOGGLE_INTERVAL_MS }
-        if (recentReactionToggles.putIfAbsent(payload, now) != null) return
-
-        if (conversationPeerID != null) {
-            sendPrivateChatSheetMessage(conversationPeerID, payload)
-        } else {
-            sendPublicTimelineMessage(payload)
+        reactionPacer.submit(payload) {
+            if (conversationPeerID != null) {
+                sendPrivateChatSheetMessage(conversationPeerID, payload)
+            } else {
+                sendPublicTimelineMessage(payload)
+            }
         }
     }
 

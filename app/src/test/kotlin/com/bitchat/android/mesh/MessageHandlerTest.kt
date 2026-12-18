@@ -18,6 +18,7 @@ import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,6 +28,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -249,6 +251,73 @@ class MessageHandlerTest {
             verify(delegate).onMessageReceived(any())
         }
     }
+
+    @Test
+    fun `an encrypted private photo takes the ID both ends derive and is acknowledged by it`() {
+        runBlocking {
+            val sharedID = receiveEncryptedPhoto(alreadyHere = false)
+
+            argumentCaptor<com.bitchat.android.model.BitchatMessage>().apply {
+                verify(delegate).onMessageReceived(capture())
+                assertEquals(sharedID, firstValue.id)
+            }
+            verify(delegate).encryptForPeer(eq(deliveryAck(sharedID)), eq(peerID))
+        }
+    }
+
+    @Test
+    fun `a resent photo that is already here is acknowledged again but not stored twice`() {
+        runBlocking {
+            val sharedID = receiveEncryptedPhoto(alreadyHere = true)
+
+            verify(delegate, never()).onMessageReceived(any())
+            verify(delegate).encryptForPeer(eq(deliveryAck(sharedID)), eq(peerID))
+        }
+    }
+
+    private suspend fun receiveEncryptedPhoto(alreadyHere: Boolean): String {
+        val fileName = "img_20260101_000000_11111111-2222-3333-4444-555555555555.jpg"
+        val sharedID = com.bitchat.android.model.PrivateMediaMessageIdentity
+            .stableID(peerID, myPeerID, fileName)!!
+        val file = BitchatFilePacket(
+            fileName = fileName,
+            fileSize = 4,
+            mimeType = "image/jpeg",
+            content = byteArrayOf(1, 2, 3, 4)
+        )
+        val ciphertext = byteArrayOf(0x41, 0x42, 0x43)
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.FILE_TRANSFER, file.encode()!!).encode(),
+                authenticatedSession
+            )
+        )
+        whenever(delegate.hasMessage(sharedID)).thenReturn(alreadyHere)
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.getMyNickname()).thenReturn("me")
+        whenever(delegate.encryptForPeer(any(), eq(peerID))).thenReturn(byteArrayOf(0x55))
+
+        handler.handleNoiseEncrypted(
+            RoutedPacket(
+                BitchatPacket(
+                    version = 2u,
+                    type = MessageType.NOISE_ENCRYPTED.value,
+                    senderID = peerID.hexToBytes(),
+                    recipientID = myPeerID.hexToBytes(),
+                    timestamp = System.currentTimeMillis().toULong(),
+                    payload = ciphertext,
+                    signature = signature,
+                    ttl = 7u
+                ),
+                peerID,
+                "direct-link"
+            )
+        )
+        return sharedID
+    }
+
+    private fun deliveryAck(messageID: String): ByteArray =
+        NoisePayload(NoisePayloadType.DELIVERED, messageID.toByteArray(Charsets.UTF_8)).encode()
 
     @Test
     fun `valid encrypted peer state is delivered and malformed state is ignored`() = runBlocking {

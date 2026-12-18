@@ -78,6 +78,7 @@ import androidx.compose.ui.zIndex
 import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.roundToInt
 
@@ -167,7 +168,7 @@ private fun ReactionPickerOverlay(
 
     BackHandler(enabled = isOpen) { state.dismiss() }
 
-    val canReact = remember(message) { MessageReactionCodec.targetID(message) != null }
+    val canReact = remember(message) { ReactionTargets.targetID(message) != null }
     val mine = remember(state.summary, message.id) {
         state.summary.byMessageID[message.id].orEmpty()
             .filter { it.isMine }
