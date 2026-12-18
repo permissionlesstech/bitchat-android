@@ -253,12 +253,24 @@ class NoiseSessionManager(
      * @throws NoiseSessionError.SessionNotEstablished when there is no established session.
      */
     @Synchronized
-    fun initiateReconnectHandshake(peerID: String, retryOnTimeout: Boolean = false): ByteArray? {
+    fun initiateReconnectHandshake(
+        peerID: String,
+        retryOnTimeout: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
+    ): ByteArray? {
         val established = getSession(peerID)
         if (established == null || !established.isEstablished()) {
             throw NoiseSessionError.SessionNotEstablished
         }
-        if (responderCandidates[peerID]?.isHandshaking() == true) return null
+        val existingCandidate = responderCandidates[peerID]
+        if (existingCandidate != null && existingCandidate.isHandshaking()) {
+            if (!isHandshakeStale(existingCandidate, nowMs)) {
+                return null
+            }
+            if (responderCandidates.remove(peerID, existingCandidate)) {
+                existingCandidate.destroy()
+            }
+        }
         val next = createSession(peerID, isInitiator = true)
         val msg = try {
             next.startHandshake()

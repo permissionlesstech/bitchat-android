@@ -16,13 +16,29 @@ internal class NoiseLinkAuthState(
 ) {
     private data class Owner(val peerID: String, val relayAddress: String)
 
+    private data class Attempt(val peerID: String, val timestampMs: Long)
+
+    /**
+     * In-flight revalidation reservation returned by [reserveRevalidation]. Callers that end up
+     * not starting or not transmitting a reconnect handshake pass it to [releaseRevalidation] so
+     * the link's cooldown is not consumed by a skipped or failed attempt.
+     */
+    class RevalidationReservation internal constructor(
+        internal val linkID: String,
+        internal val peerID: String,
+        internal val timestampMs: Long,
+        internal val previousPeerID: String?,
+        internal val previousTimestampMs: Long?
+    )
+
     private val authenticatedOwners = HashMap<String, Owner>()
-    private val lastAttemptAt = HashMap<String, Long>()
+    private val lastAttempts = HashMap<String, Attempt>()
 
     /** Record that [peerID]'s current session completed its handshake on this exact link. */
     @Synchronized
     fun markAuthenticated(linkID: String, relayAddress: String, peerID: String) {
         authenticatedOwners[linkID] = Owner(peerID, relayAddress)
+        lastAttempts.remove(linkID)
     }
 
     @Synchronized
@@ -33,47 +49,99 @@ internal class NoiseLinkAuthState(
     @Synchronized
     fun retireLink(linkID: String) {
         authenticatedOwners.remove(linkID)
-        lastAttemptAt.remove(linkID)
+        lastAttempts.remove(linkID)
     }
 
-    /** Forget every proof owned by a departed peer. */
+    /**
+     * Forget link proofs belonging to [peerID]'s previous session generation without clearing
+     * active per-link revalidation rate limits.
+     */
+    @Synchronized
+    fun retirePeerProofs(peerID: String) {
+        authenticatedOwners.entries.removeAll { it.value.peerID == peerID }
+    }
+
+    /** Forget every proof and revalidation attempt owned by a departed peer. */
     @Synchronized
     fun retireLinks(ownedBy: String) {
-        val departed = authenticatedOwners.filterValues { it.peerID == ownedBy }.keys
-        departed.forEach(::retireLink)
+        authenticatedOwners.entries.removeAll { it.value.peerID == ownedBy }
+        lastAttempts.entries.removeAll { it.value.peerID == ownedBy }
     }
 
     @Synchronized
     fun removeAll() {
         authenticatedOwners.clear()
-        lastAttemptAt.clear()
+        lastAttempts.clear()
     }
 
     /**
-     * Whether a verified direct ANNOUNCE from [peerID] on [linkID] warrants revalidating the
-     * cached session. Records the attempt when it returns true.
+     * Reserve a revalidation attempt when a verified direct ANNOUNCE from [peerID] on [linkID]
+     * warrants revalidating the cached session. Returns null when no revalidation should run.
      *
      * @param isCurrentPeerLink whether a recorded link is still connected and bound to the peer.
      */
     @Synchronized
+    fun reserveRevalidation(
+        linkID: String,
+        peerID: String,
+        hasEstablishedSession: Boolean,
+        nowMs: Long,
+        isCurrentPeerLink: (linkID: String, relayAddress: String, peerID: String) -> Boolean
+    ): RevalidationReservation? {
+        if (!hasEstablishedSession) return null
+        if (isAuthenticated(linkID, peerID)) return null
+        val hasAuthenticatedPeerLink = authenticatedOwners.any { (ownedLinkID, owner) ->
+            owner.peerID == peerID && isCurrentPeerLink(ownedLinkID, owner.relayAddress, peerID)
+        }
+        if (hasAuthenticatedPeerLink) return null
+        val previous = lastAttempts[linkID]
+        if (previous != null && nowMs - previous.timestampMs < minimumRetryIntervalMs) return null
+        val current = Attempt(peerID, nowMs)
+        lastAttempts[linkID] = current
+        return RevalidationReservation(
+            linkID = linkID,
+            peerID = peerID,
+            timestampMs = nowMs,
+            previousPeerID = previous?.peerID,
+            previousTimestampMs = previous?.timestampMs
+        )
+    }
+
+    /**
+     * Release an unused [reservation] (for example when a replacement handshake was already in
+     * progress or the packet could not be broadcast), restoring any earlier attempt timestamp.
+     */
+    @Synchronized
+    fun releaseRevalidation(reservation: RevalidationReservation) {
+        val current = lastAttempts[reservation.linkID] ?: return
+        if (current.peerID != reservation.peerID || current.timestampMs != reservation.timestampMs) {
+            return
+        }
+        val previousPeerID = reservation.previousPeerID
+        val previousTimestampMs = reservation.previousTimestampMs
+        if (previousPeerID != null && previousTimestampMs != null) {
+            lastAttempts[reservation.linkID] = Attempt(previousPeerID, previousTimestampMs)
+        } else {
+            lastAttempts.remove(reservation.linkID)
+        }
+    }
+
+    /**
+     * Convenience wrapper for callers and tests that immediately commit a revalidation attempt.
+     */
     fun shouldRevalidate(
         linkID: String,
         peerID: String,
         hasEstablishedSession: Boolean,
         nowMs: Long,
         isCurrentPeerLink: (linkID: String, relayAddress: String, peerID: String) -> Boolean
-    ): Boolean {
-        if (!hasEstablishedSession) return false
-        if (isAuthenticated(linkID, peerID)) return false
-        val hasAuthenticatedPeerLink = authenticatedOwners.any { (ownedLinkID, owner) ->
-            owner.peerID == peerID && isCurrentPeerLink(ownedLinkID, owner.relayAddress, peerID)
-        }
-        if (hasAuthenticatedPeerLink) return false
-        val previous = lastAttemptAt[linkID]
-        if (previous != null && nowMs - previous < minimumRetryIntervalMs) return false
-        lastAttemptAt[linkID] = nowMs
-        return true
-    }
+    ): Boolean = reserveRevalidation(
+        linkID = linkID,
+        peerID = peerID,
+        hasEstablishedSession = hasEstablishedSession,
+        nowMs = nowMs,
+        isCurrentPeerLink = isCurrentPeerLink
+    ) != null
 
     companion object {
         const val MINIMUM_RETRY_INTERVAL_MS = 60_000L

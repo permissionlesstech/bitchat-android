@@ -117,7 +117,7 @@ class MeshCore(
     private val voiceFrameQueue = Channel<VoiceFrameRequest>(capacity = 128)
     private val directPeers = ConcurrentHashMap.newKeySet<String>()
     private val handshakeRecovery = NoiseHandshakeRecoveryDispatcher(
-        isPeerReachable = { peerID -> peerManager.isPeerActive(peerID) },
+        isPeerReachable = { peerID -> isActive && peerManager.isPeerActive(peerID) },
         prepare = encryptionService::prepareHandshakeRecovery,
         cancel = encryptionService::cancelHandshakeRecovery,
         sendHandshake = ::broadcastNoiseHandshake
@@ -144,6 +144,7 @@ class MeshCore(
 
     var delegate: MeshDelegate? = null
 
+    @Volatile
     private var isActive = false
 
     init {
@@ -377,6 +378,9 @@ class MeshCore(
             override fun hasNoiseSession(peerID: String): Boolean {
                 return encryptionService.hasEstablishedSession(peerID)
             }
+
+            override fun hasOtherTransportNoiseSession(peerID: String): Boolean =
+                TransportBridgeService.hasOtherTransportSession(transport.id, peerID)
 
             override fun removeNoiseSession(peerID: String) {
                 try {

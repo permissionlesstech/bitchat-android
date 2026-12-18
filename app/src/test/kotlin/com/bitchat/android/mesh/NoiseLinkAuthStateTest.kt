@@ -80,14 +80,57 @@ class NoiseLinkAuthStateTest {
     }
 
     @Test
-    fun `departed peer loses its link proofs`() {
+    fun `departed peer loses its link proofs and unauthenticated revalidation attempts`() {
         state.markAuthenticated(OLD_LINK, OLD_ADDRESS, PEER)
         currentLinks += OLD_LINK
+        assertTrue(shouldRevalidate(NEW_LINK, nowMs = 0).not())
 
         state.retireLinks(PEER)
 
         assertTrue(shouldRevalidate(OLD_LINK, nowMs = 0))
+        // Departing again clears the unauthenticated attempt timestamp on OLD_LINK too.
+        state.retireLinks(PEER)
+        assertTrue(shouldRevalidate(OLD_LINK, nowMs = 1))
     }
+
+    @Test
+    fun `releasing an unused reservation does not burn the link cooldown`() {
+        val reservation = reserveRevalidation(NEW_LINK, nowMs = 100)
+        assertTrue(reservation != null)
+        assertFalse(shouldRevalidate(NEW_LINK, nowMs = 101))
+
+        state.releaseRevalidation(reservation!!)
+
+        // After releasing, the link is immediately eligible again.
+        assertTrue(shouldRevalidate(NEW_LINK, nowMs = 102))
+        assertFalse(shouldRevalidate(NEW_LINK, nowMs = 103))
+    }
+
+    @Test
+    fun `retiring peer proofs invalidates old session proofs while preserving cooldowns`() {
+        state.markAuthenticated(OLD_LINK, OLD_ADDRESS, PEER)
+        currentLinks += OLD_LINK
+        assertFalse(shouldRevalidate(NEW_LINK, nowMs = 0))
+
+        state.retirePeerProofs(PEER)
+
+        assertTrue(shouldRevalidate(NEW_LINK, nowMs = 1))
+        // Retiring proofs again does not clear the active cooldown on NEW_LINK.
+        state.retirePeerProofs(PEER)
+        assertFalse(shouldRevalidate(NEW_LINK, nowMs = 2))
+    }
+
+    private fun reserveRevalidation(
+        linkID: String,
+        nowMs: Long,
+        hasEstablishedSession: Boolean = true
+    ): NoiseLinkAuthState.RevalidationReservation? = state.reserveRevalidation(
+        linkID = linkID,
+        peerID = PEER,
+        hasEstablishedSession = hasEstablishedSession,
+        nowMs = nowMs,
+        isCurrentPeerLink = { link, _, _ -> link in currentLinks }
+    )
 
     private fun shouldRevalidate(
         linkID: String,

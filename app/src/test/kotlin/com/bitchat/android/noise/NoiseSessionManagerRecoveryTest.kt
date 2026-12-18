@@ -177,6 +177,26 @@ class NoiseSessionManagerRecoveryTest {
     }
 
     @Test
+    fun `reconnect handshake evicts a stale replacement candidate`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+
+        // An unanswered responder candidate becomes stale before the next periodic sweep runs.
+        val abandonedMessage1 = manager(bob).initiateHandshake(alice.peerID)!!
+        assertNotNull(aliceManager.processHandshakeMessage(bob.peerID, abandonedMessage1))
+
+        val message1 = aliceManager.initiateReconnectHandshake(
+            peerID = bob.peerID,
+            retryOnTimeout = true,
+            nowMs = System.currentTimeMillis() + 11_000
+        )
+        assertNotNull(message1)
+        assertFalse(aliceManager.hasEstablishedSession(bob.peerID))
+        assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
+    }
+
+    @Test
     fun `reconnect handshake requires an established session`() {
         val aliceManager = manager(alice)
         try {
