@@ -18,6 +18,10 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.mesh.BluetoothMeshService
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +30,26 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class MeshForegroundService : Service() {
+
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    internal interface ServiceEntryPoint {
+        fun shutdownCoordinator(): AppShutdownCoordinator
+    }
+
+    internal var shutdownCoordinatorOverride: AppShutdownCoordinator? = null
+
+    private fun shutdownCoordinator(): AppShutdownCoordinator? {
+        shutdownCoordinatorOverride?.let { return it }
+        return try {
+            EntryPointAccessors.fromApplication(
+                applicationContext,
+                ServiceEntryPoint::class.java
+            ).shutdownCoordinator()
+        } catch (_: IllegalStateException) {
+            null
+        }
+    }
 
     companion object {
         private const val CHANNEL_ID = "bitchat_mesh_service"
@@ -128,8 +152,17 @@ class MeshForegroundService : Service() {
             }
         )
         createChannel()
+        ensurePeerCountObserverRunning()
+    }
 
-        // Notification content is driven by peer-state changes, not a permanent timer.
+    /**
+     * Ensures the peer-count observer coroutine is active. Called from both [onCreate] and
+     * [onStartCommand] because Android can reuse the same Service instance if `ACTION_START`
+     * arrives after `ACTION_STOP` before `onDestroy` completes.
+     */
+    private fun ensurePeerCountObserverRunning() {
+        if (!::peerAvailabilityNotifier.isInitialized) return
+        if (updateJob?.isActive == true) return
         updateJob = scope.launch {
             com.bitchat.android.services.AppStateStore.peers
                 .map { peers -> peers.distinct().size }
@@ -148,11 +181,16 @@ class MeshForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (isShuttingDown && intent?.action == ACTION_START) {
-            AppShutdownCoordinator.cancelPendingShutdown()
-            isShuttingDown = false
-        }
-        if (isShuttingDown && intent?.action != ACTION_QUIT) {
+        if (isShuttingDown) {
+            // If started via startForegroundService(ACTION_START) while a quit is finishing,
+            // satisfy Android's foreground promotion deadline immediately and ask the shutdown
+            // coordinator to restart into a fresh process rather than reviving a half-torn-down one.
+            if (intent?.action == ACTION_START) {
+                if (!isInForeground) {
+                    startForegroundCompat(buildNotification(0))
+                }
+                shutdownCoordinator()?.reopenAfterShutdown()
+            }
             return START_NOT_STICKY
         }
         when (intent?.action) {
@@ -177,7 +215,7 @@ class MeshForegroundService : Service() {
                 clearMeshNotifications()
                 isInForeground = false
                 // Fully stop all background activity, stop Tor (without changing setting), then kill the app
-                AppShutdownCoordinator.requestFullShutdownAndKill(
+                shutdownCoordinator()?.requestFullShutdownAndKill(
                     app = application,
                     mesh = unifiedMeshService,
                     notificationManager = notificationManager,
@@ -221,6 +259,7 @@ class MeshForegroundService : Service() {
             return START_NOT_STICKY
         }
 
+        ensurePeerCountObserverRunning()
         ensureMeshStarted()
         return START_STICKY
     }

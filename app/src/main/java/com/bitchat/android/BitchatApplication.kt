@@ -1,25 +1,63 @@
 package com.bitchat.android
 
 import android.app.Application
-import com.bitchat.android.nostr.RelayDirectory
-import com.bitchat.android.ui.theme.ThemePreferenceManager
+import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
+import com.bitchat.android.net.TorAppBackground
+import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.panic.PanicCleanup
+import com.bitchat.android.panic.PanicOutcome
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.ui.debug.TransportToggles
+import com.bitchat.android.ui.theme.ThemePreferenceManager
+import dagger.Lazy
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
  * Main application class for bitchat Android
  */
+@HiltAndroidApp
 class BitchatApplication : Application() {
 
+    @Inject lateinit var powerManager: Lazy<PowerManager>
+    @Inject lateinit var torAppBackground: Lazy<TorAppBackground>
+    @Inject lateinit var torManager: Lazy<ArtiTorManager>
+    @Inject lateinit var debugSettingsManager: Lazy<DebugSettingsManager>
+    @Inject lateinit var transportToggles: Lazy<TransportToggles>
+    @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
+
     override fun onCreate() {
+        // Must execute BEFORE super.onCreate() / Hilt injection / Tor / Nostr / SQLite / FGS.
+        val pendingWipe = StartupWipe.finishPendingWipe(this)
         super.onCreate()
 
+        if (StartupWipe.isIncompleteOnLaunch) {
+            // Fail-closed: do not initialize identity, databases, Tor, Nostr, or transports.
+            // MainActivity displays WipeIncompleteScreen so the user can retry without a crash loop.
+            return
+        }
+
+        if (pendingWipe.foundPending) {
+            val cleanupsConfirmed = StartupWipe.replayCleanups(panicCleanups.get())
+            if (!cleanupsConfirmed) {
+                PanicOutcome.record(this, PanicOutcome.INCOMPLETE)
+            }
+        }
+
         // Start the single process-wide power policy before transport components are constructed.
-        com.bitchat.android.mesh.PowerManager.getInstance(this).start()
+        powerManager.get().start()
+
+        // Bind :core:tor's background-state port to PowerManager before Tor initializes.
+        ArtiTorManager.setAppBackgroundProvider(torAppBackground.get())
+
+        // Bind :core:mesh's debug transport toggle port to phone-owned transports.
+        debugSettingsManager.get().setTransportToggles(transportToggles.get())
 
         // Initialize Tor first so any early network goes over Tor
         try {
-            val torProvider = ArtiTorManager.getInstance()
-            torProvider.init(this)
+            torManager.get().init(this)
         } catch (_: Exception){}
 
         // Initialize relay directory (loads assets/nostr_relays.csv)

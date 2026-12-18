@@ -45,6 +45,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
@@ -327,9 +328,7 @@ fun DebugSettingsSheet(
 
     if (!isPresented) return
 
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-    ) {
+    BitchatScreenContainer {
         // Mark debug sheet visible/invisible to gate heavy work
         LaunchedEffect(Unit) { DebugSettingsManager.getInstance().setDebugSheetVisible(true) }
         DisposableEffect(Unit) {

@@ -10,8 +10,11 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -45,6 +48,7 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatSheetSendRobolectricTest {
     private val dispatcher = StandardTestDispatcher()
+    private lateinit var sessionScope: CoroutineScope
     private val application: Application = RuntimeEnvironment.getApplication()
     private val blockedPeerID = "1111111111111111"
     private val otherPeerID = "2222222222222222"
@@ -72,7 +76,13 @@ class PrivateChatSheetSendRobolectricTest {
         notificationConstruction = Mockito.mockConstruction(NotificationManager::class.java)
         // Built lazily on an IO thread otherwise, where the thread-scoped stub above does not apply.
         SeenMessageStore.getInstance(application)
-        viewModel = ChatViewModel(application, mock<BluetoothMeshService>(), mesh)
+        sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        viewModel = ChatViewModel.createForTest(
+            application = application,
+            bluetoothMeshService = mock<BluetoothMeshService>(),
+            unifiedMeshService = mesh,
+            scope = sessionScope
+        )
         // Set after construction, which installs the keystore-backed repository.
         conversationRepository = ConversationRepository(
             context = application,
@@ -90,6 +100,7 @@ class PrivateChatSheetSendRobolectricTest {
 
     @After
     fun tearDown() {
+        sessionScope.cancel()
         AppStateStore.setConversationRepositoryForTest(null)
         conversationRepository.closeForTest()
         application.deleteDatabase(conversationDatabaseName)

@@ -61,8 +61,8 @@ import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.roundFitSize
-import com.bitchat.watch.ui.theme.BitchatMotion
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.delay
 import java.io.File
 
