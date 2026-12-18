@@ -58,11 +58,40 @@ A new type that needs more than a v1 frame (65,535 bytes) must be added to this
 table, on both platforms, before it ships, or current receivers drop it at
 decode.
 
+## Fragment reassembly limits
+
+Fragment reassembly (`FragmentManager`) and non-prepared outbound planning
+(`FragmentingPacketSender`) enforce the same per-type frame bounds as iOS
+`BLEFragmentAssemblyBuffer` and `PacketPayloadLimits.maxFrameBytes(forType:)`:
+
+- **Count ceiling:** at most **10,000** fragments per stream (matching iOS
+  `BLEFragmentHeader`). Private media v1 outbound sends retain the **256**-fragment
+  compatibility cap (`PRIVATE_MEDIA_V1.md`).
+- **Per-type frame ceiling (`maxFrameBytes(T)`):** `payloadCap(T) + 2,396` bytes
+  (v2 header, sender, recipient, 255-hop route, compressed size, signature, and max
+  padding). For `FILE_TRANSFER` and `NOISE_ENCRYPTED`, `payloadCap` is iOS's
+  `FileTransferLimits.maxFramedFileBytes` (`1,179,760` B), giving a `1,182,156` B
+  frame ceiling (comfortably fitting a 1 MiB file plus metadata and framing). Non-media
+  types use their `cap(T)` from the table above (`6,492` B for control packets,
+  `10,588` B for `REQUEST_SYNC`, `67,932` B for envelopes, `133,468` B for messages
+  and unknown types).
+- **Global buffer & map overhead:** at most **64** active sets and **4 MiB** total
+  buffered bytes across all streams. Each distinct retained fragment index charges
+  **64 bytes** of map overhead in addition to its data bytes so tiny-fragment floods
+  stay bounded; identical duplicates add no charge.
+- **Sliding inactivity timeout & max lifetime:** assemblies expire **30 seconds**
+  after the last newly stored fragment index (not the first fragment) or **5 minutes**
+  after the first fragment (measured on a monotonic clock), so multi-second transfers
+  near 1 MiB complete while stalled streams, duplicate replays, and slow-loris drips
+  cannot pin reassembly slots indefinitely.
+- **Type integrity:** nested fragments (`originalType == FRAGMENT`) are rejected on
+  arrival, and a completed reassembly whose decoded packet type differs from the
+  claimed `originalType` is dropped and immediately freed.
+
 ## Not covered here
 
-iOS also bounds fragment reassembly by the frame its claimed type can fill and
-gives the gossip stores byte budgets. Android bounds only stored group messages
-by size (4 MiB) and has not ported the rest yet.
+iOS also gives the gossip stores byte budgets. Android bounds stored group messages
+by size (4 MiB) and has not ported the rest of the gossip byte budgets yet.
 
 ## Tests
 
@@ -70,5 +99,9 @@ by size (4 MiB) and has not ported the rest yet.
   bodies at and one byte past the announce and message caps, inside and past
   the media 32:1 expansion bound, and past the non-media 1032:1 bound.
 - `PacketPayloadLimitsTest`: every capped type at and past its cap, compressed
-  and uncompressed, plus exact 32:1 and 1032:1 ratio boundaries.
+  and uncompressed, exact 32:1 and 1032:1 ratio boundaries, and per-type
+  `maxFrameBytes` limits.
 - `BinaryProtocolTest`: media encoder behavior either side of the 32:1 ratio.
+- `FragmentManagerTest` & `FragmentingPacketSenderTest`: >256-fragment (~1 MiB)
+  reassembly and outbound sending, 10,000-fragment boundary, per-type frame caps,
+  nested/spoofed inner types, 64-byte map-entry global budget, and sliding timeout.

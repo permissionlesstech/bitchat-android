@@ -958,15 +958,15 @@ def scenario_identity_reset(a: Device, b: Device) -> dict:
 
 
 def scenario_file_oversize(a: Device, b: Device, fixtures: dict[str, dict]) -> dict:
-    """Oversized broadcast file must be rejected sender-side (>256 fragments)."""
-    fixture = fixtures["medium_512k.bin"]
+    """Oversized broadcast file must be rejected sender-side (> framed-file ceiling)."""
+    fixture = fixtures["large_2m.bin"]
     remote = a.push_fixture(fixture["path"])
     send = a.cmd("file_send", timeout_ms=60_000, path=remote)
     rejected = send.get("status") == "error" and "rejected" in send.get("error", "")
     if not rejected:
         raise MeshLabError(f"expected sender-side rejection, got: {send}")
     # Receiver must not see any file appear.
-    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="medium_512k")
+    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="large_2m")
     if recv.get("status") == "ok":
         raise MeshLabError(f"receiver unexpectedly saved an oversized file: {recv}")
     return {"send": send, "receiver_saw_file": False}
@@ -979,14 +979,14 @@ SCENARIOS = {
     "broadcast_spam": scenario_broadcast_spam,
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
-    # Broadcast transfers are receiver-capped at 256 fragments (~120 KB); only
-    # the small fixture is end-to-end receivable.
+    # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
+    # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(
         a, b,
         make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["small_1k.bin"]),
     ),
     "file_oversize": lambda a, b: scenario_file_oversize(
-        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")))
+        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["large_2m.bin"])
     ),
     # Private media is hard-capped at 256 fragments (PrivateMediaTransfer), so only
     # the small fixture fits; larger sizes are expected to be rejected by the sender.
