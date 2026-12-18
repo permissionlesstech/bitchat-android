@@ -300,6 +300,9 @@ internal class TestEnvironment(
         return conversation.add(message)
     }
 
+    override fun conversation(conversationID: String): List<BitchatMessage> =
+        messages[conversationID].orEmpty().toList()
+
     override fun setDeliveryStatus(messageID: String, status: DeliveryStatus) {
         statuses[messageID] = status
     }

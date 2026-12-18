@@ -111,6 +111,11 @@ Everyone in a group holds the group key, so encryption alone does not show who w
 a message. A message is shown only if its signature is valid and its key is in the
 roster. Messages dated more than two minutes ahead are dropped.
 
+Emoji reactions are group messages in the format of
+[MESSAGE_REACTIONS.md](MESSAGE_REACTIONS.md), as on iOS, and name their target by its
+message ID. Each member's reactions count on their own. A reaction notifies as
+"reacted 👍"; taking one back does not notify.
+
 The Nostr proof has two signatures over
 `"bitchat-group-nostr-bind-v1" ‖ Ed25519 key ‖ Nostr key`: Ed25519 over the bytes
 (`0x08`) and BIP-340 over their SHA-256 (`0x09`). An invalid proof is ignored and

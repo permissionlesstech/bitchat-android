@@ -259,6 +259,8 @@ fun MessagesList(
      * so the new channel opened at a stale position and then animated itself into place.
      */
     conversationKey: Any? = null,
+    /** A private group, where each member's reactions count on their own. */
+    isGroupConversation: Boolean = false,
     forceScrollToBottom: Boolean = false,
     onScrolledUpChanged: ((Boolean) -> Unit)? = null,
     onNicknameClick: ((String) -> Unit)? = null,
@@ -275,8 +277,16 @@ fun MessagesList(
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val myPeerID = meshService.myPeerID
     val reactionAggregator = remember(conversationKey) { ReactionAggregator() }
-    val shown = remember(reactionAggregator, timeline, myPeerID, currentUserNickname) {
-        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, currentUserNickname))
+    val shown = remember(
+        reactionAggregator, timeline, myPeerID, currentUserNickname, isGroupConversation
+    ) {
+        // Group members can share a nickname, so only the peer ID marks this user's own messages.
+        val ownNickname = currentUserNickname.takeUnless { isGroupConversation }
+        reactionAggregator.timeline(
+            timeline,
+            OwnMessages.matcher(myPeerID, ownNickname),
+            isGroupConversation
+        )
     }
     val messages = shown.messages
     val reactions = shown.summary

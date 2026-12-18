@@ -2,6 +2,7 @@ package com.bitchat.android.groups
 
 import com.bitchat.android.R
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.PeerCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -812,6 +813,35 @@ class GroupCoordinatorTest {
         bob.environment.openConversation = null
         send(alice, "loud")
         assertEquals(listOf("loud"), bob.environment.notifications.drop(before))
+    }
+
+    @Test
+    fun `a reaction notifies as a reaction, and taking it back does not notify`() {
+        val group = trip(bob)
+        send(alice, "summit at noon")
+        val target = bob.environment.messages[group]!!.last().id
+        val before = bob.environment.notifications.size
+        val reaction = MessageReactionCodec.encode("👍", target)
+        send(alice, reaction)
+        send(alice, reaction)
+        assertEquals(listOf("reacted 👍"), bob.environment.notifications.drop(before))
+        assertEquals(2, bob.environment.messages[group]!!.count { it.content == reaction })
+    }
+
+    @Test
+    fun `the same reaction from two members notifies twice`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        send(alice, "summit at noon")
+        val target = carol.environment.messages[group]!!.last().id
+        val before = alice.environment.notifications.size
+        val reaction = MessageReactionCodec.encode("👍", target)
+        send(bob, reaction)
+        send(carol, reaction)
+        assertEquals(
+            listOf("reacted 👍", "reacted 👍"),
+            alice.environment.notifications.drop(before)
+        )
     }
 
     @Test

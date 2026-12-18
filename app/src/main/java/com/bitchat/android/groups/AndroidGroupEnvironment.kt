@@ -235,6 +235,9 @@ internal class AndroidGroupEnvironment(
     override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =
         AppStateStore.addPrivateMessage(conversationID, message)
 
+    override fun conversation(conversationID: String): List<BitchatMessage> =
+        AppStateStore.privateMessages.value[conversationID].orEmpty()
+
     override fun setDeliveryStatus(messageID: String, status: DeliveryStatus) =
         AppStateStore.updatePrivateMessageStatus(messageID, status)
 

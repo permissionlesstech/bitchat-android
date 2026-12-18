@@ -1899,6 +1899,7 @@ fun PrivateChatSheet(
                         meshService = viewModel.meshServiceFacade,
                         modifier = Modifier.weight(1f),
                         conversationKey = "dm:$peerID",
+                        isGroupConversation = isGroupConversation,
                         forceScrollToBottom = forceScrollToBottom,
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },

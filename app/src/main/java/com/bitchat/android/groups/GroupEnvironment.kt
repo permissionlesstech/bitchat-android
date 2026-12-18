@@ -85,6 +85,8 @@ internal interface GroupEnvironment {
 
     /** Returns false if the message is already known. */
     fun appendMessage(conversationID: String, message: BitchatMessage): Boolean
+    /** The messages shown in [conversationID], oldest first. */
+    fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)
     fun deleteConversation(conversationID: String)
     /** Shows a system line on the public timeline. */

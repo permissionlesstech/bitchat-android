@@ -2,6 +2,9 @@ package com.bitchat.android.groups
 
 import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.model.ReactionHistory
+import com.bitchat.android.ui.NotificationTextUtils
 import java.util.Date
 
 /**
@@ -124,27 +127,35 @@ internal class GroupInbox(
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
         val sender = member.nickname.ifBlank { plaintext.senderNickname }
-        val isNew = environment.appendMessage(
-            group.peerID,
-            BitchatMessage(
-                id = plaintext.messageID,
-                sender = sender,
-                content = plaintext.content,
-                timestamp = Date(timestampMs),
-                isPrivate = true,
-                recipientNickname = group.name,
-                senderPeerID = member.fingerprint.take(16)
-            )
+        val message = BitchatMessage(
+            id = plaintext.messageID,
+            sender = sender,
+            content = plaintext.content,
+            timestamp = Date(timestampMs),
+            isPrivate = true,
+            recipientNickname = group.name,
+            senderPeerID = member.fingerprint.take(16)
         )
+        val isNew = environment.appendMessage(group.peerID, message)
         if (isNew && !environment.isViewing(group.peerID) &&
             nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
         ) {
+            val text = notificationText(message, group.peerID) ?: return
             environment.notify(
                 group.peerID,
                 environment.text(R.string.group_notification_title, sender, group.name),
-                plaintext.content
+                text
             )
         }
+    }
+
+    /** What a notification says about [message], or null for a reaction taken back. */
+    private fun notificationText(message: BitchatMessage, conversationID: String): String? {
+        // Anyone in a group can share a nickname, so own messages are known by peer ID only.
+        val isOwn = OwnMessages.matcher(environment.myPeerID, nickname = null)
+        val conversation = environment.conversation(conversationID)
+        if (ReactionHistory.isRemoval(message, conversation, isOwn, isGroup = true)) return null
+        return NotificationTextUtils.buildPrivateMessagePreview(message)
     }
 
     private fun learnRoute(
