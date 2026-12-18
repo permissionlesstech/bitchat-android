@@ -48,6 +48,39 @@ share the Noise manager lock. A same-static replacement therefore cannot reuse
 the previous generation's proof or destroy a session while a bound mutation is
 in progress.
 
+## Session recovery
+
+All three behaviours follow the iOS client and use the ordinary XX wire messages.
+
+- When an undecryptable `NOISE_ENCRYPTED` packet arrives from a verified peer
+  with no established session, the mesh layer starts a fresh handshake (if one
+  is not already in progress). Packets from unknown or unverified peers,
+  packets carrying an invalid Ed25519 signature, and relayed/bridged packets
+  (`ttl < MAX_TTL`) when another local transport already holds an established
+  session for that peer are ignored.
+- An initiator handshake started by the mesh layer owns one automatic retry. If
+  it makes no progress for 10 seconds, the session manager expires it and
+  raises a recovery request. The mesh layer sends the retry only while the
+  transport is active and the peer is still active; otherwise the request is
+  cancelled. The retry itself never retries. Establishment, a new handshake, or
+  peer removal cancels a pending request, and a request that finds a handshake
+  already in progress transfers its retry to that handshake.
+- The BLE mesh records the exact direct link each handshake completed on while
+  that link is current and not observed for a different peer, retiring proofs
+  belonging to any previous session generation. When a verified direct announce
+  arrives on a link that no current link proof covers and an established
+  session exists, the session is revalidated with a fresh handshake. The
+  replacement initiator produces message 1 before the cached transport is
+  retired, so no new traffic is encrypted under keys the reconnected peer may
+  have lost. Revalidation runs at most once per link per minute; skipped,
+  deferred, or unsent attempts release the cooldown reservation, and link IDs
+  are unique per connection.
+- Because local transports (`BLE`, `WIFI`) hold independent Noise session
+  managers under the same peer ID, a transport does not forward bridged locally
+  originated `NOISE_HANDSHAKE` or `NOISE_ENCRYPTED` packets directly to a peer
+  it already has a direct connection to. Third-party relayed packets continue
+  to bridge across transports normally.
+
 ## Remaining TOFU boundary
 
 The first public announcement is still self-signed trust-on-first-use. An
@@ -60,3 +93,25 @@ Consequently, discovery metadata or capability bits in an announcement are
 hints, not proof of Noise-key possession. Security-sensitive capabilities must
 be confirmed inside the authenticated Noise channel before they are pinned or
 used to authorize a downgrade-sensitive behavior.
+
+## Verification QR freshness
+
+Verification QR timestamps are signed Unix seconds. The scanner accepts a
+validly signed QR only when its timestamp is within 300 seconds of the local
+clock in either direction (inclusive), unless the caller supplies a different
+age limit. Future dating does not extend this window. An absolute timestamp
+difference larger than `Long.MAX_VALUE` saturates to `Long.MAX_VALUE`; signed
+subtraction or absolute-value overflow must never produce a small accepted age.
+
+Fixed freshness vectors at synthetic receiver time `1700000000` seconds:
+
+| QR timestamp | Absolute skew | Default freshness result |
+|---|---:|---|
+| `1699999700` | 300 | accept |
+| `1700000300` | 300 | accept |
+| `1699999699` | 301 | reject |
+| `1700000301` | 301 | reject |
+| `-9223372036854775808` | saturated | reject |
+| `9223372036854775807` | greater than 300 | reject |
+
+Signature and key validation still apply after this freshness check.
