@@ -192,7 +192,9 @@ class ConversationRepository internal constructor(
     suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
         withContext(dispatcher) {
             try {
-                database.replaceMessageContent(messageID, content)
+                val result = database.replaceMessageContent(messageID, content)
+                deleteStoredMedia(result.orphanedMediaPaths)
+                result.replaced
             } catch (error: Exception) {
                 Log.e(TAG, "Unable to persist message content: ${error.message}")
                 false
@@ -364,6 +366,11 @@ internal data class ConversationReadResult(
 
 internal data class ConversationUpsertResult(
     val inserted: Boolean,
+    val orphanedMediaPaths: Set<String>
+)
+
+internal data class ConversationContentReplacement(
+    val replaced: Boolean,
     val orphanedMediaPaths: Set<String>
 )
 
@@ -900,9 +907,13 @@ internal class ConversationDatabase(
         }
     }
 
-    /** Returns false if the message does not exist (any more). */
-    fun replaceMessageContent(messageID: String, content: String): Boolean =
-        writableDatabase.inTransaction {
+    /**
+     * Points a message at new content, such as a just-downloaded media file. That file adds media
+     * bytes no insert accounted for, so the retention limits are enforced right away.
+     * `replaced` is false if the message does not exist (any more).
+     */
+    fun replaceMessageContent(messageID: String, content: String): ConversationContentReplacement {
+        val replaced = writableDatabase.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
                     "FROM private_messages WHERE message_id = ?",
@@ -922,6 +933,11 @@ internal class ConversationDatabase(
             registerAttachmentLocked(this, replacement)
             true
         }
+        return ConversationContentReplacement(
+            replaced = replaced,
+            orphanedMediaPaths = if (replaced) pruneToRetentionLimits() else emptySet()
+        )
+    }
 
     fun updateDeliveryStatus(messageID: String, status: DeliveryStatus) {
         val db = writableDatabase
