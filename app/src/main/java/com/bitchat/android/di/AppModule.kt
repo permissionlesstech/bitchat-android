@@ -14,6 +14,8 @@ import com.bitchat.android.net.TorAppBackground
 import com.bitchat.android.nostr.LocationNotesManager
 import com.bitchat.android.nostr.NearbyNotesController
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.onboarding.DeviceReadiness
+import com.bitchat.android.onboarding.ReadinessSource
 import com.bitchat.android.panic.AppProcessRestarter
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.service.MeshServiceHolder
@@ -44,6 +46,10 @@ abstract class AppBindingsModule {
     @Binds
     @Singleton
     abstract fun bindProcessRestarter(impl: AppProcessRestarter): ProcessRestarter
+
+    @Binds
+    @Singleton
+    abstract fun bindReadinessSource(impl: DeviceReadiness): ReadinessSource
 }
 
 @Module
