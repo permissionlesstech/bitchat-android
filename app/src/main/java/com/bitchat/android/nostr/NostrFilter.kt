@@ -83,13 +83,16 @@ data class NostrFilter(
         }
         
         /**
-         * Create filter for geohash-scoped text notes (kind=1 with g tag)
+         * Create filter for geohash-scoped Place Feed (kind 1 posts/replies, kind 7 reactions,
+         * kind 5 deletions) across a center cell and its neighbors in a single REQ.
+         * Matches iOS `NostrFilter.geohashFeed`.
          */
-        fun geohashNotes(geohash: String, since: Long? = null, limit: Int = 200): NostrFilter {
+        fun geohashFeed(geohashes: List<String>, since: Long? = null, limit: Int = 200): NostrFilter {
+            val normalized = geohashes.map { it.lowercase() }.distinct()
             return NostrFilter(
-                kinds = listOf(NostrKind.TEXT_NOTE),
+                kinds = listOf(NostrKind.TEXT_NOTE, NostrKind.REACTION, NostrKind.DELETION),
                 since = since?.let { (it / 1000).toInt() },
-                tagFilters = mapOf("g" to listOf(geohash)),
+                tagFilters = mapOf("g" to normalized),
                 limit = limit
             )
         }
@@ -239,5 +242,12 @@ data class NostrFilter(
      */
     fun getGeohash(): String? {
         return tagFilters?.get("g")?.firstOrNull()
+    }
+
+    /**
+     * Get all geohash values from g tag filter (if present)
+     */
+    fun getGeohashes(): List<String> {
+        return tagFilters?.get("g") ?: emptyList()
     }
 }

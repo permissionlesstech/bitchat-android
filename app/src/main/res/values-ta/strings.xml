@@ -110,7 +110,6 @@
   <string name="cd_add_bookmark">புக்மார்க் சேர்</string>
   <string name="cd_nostr_reachable">Nostr அணுகக்கூடியது</string>
   <string name="cd_unread_private_messages">படிக்காத தனிப்பட்ட செய்திகள்</string>
-  <string name="cd_location_notes">இருப்பிட குறிப்புகள்</string>
   <string name="cd_teleported">டெலிபோர்ட் செய்யப்பட்டது</string>
   <string name="cd_open_location_channels">இருப்பிடம் மற்றும் சேனல் அமைப்புகளைத் திற</string>
   <string name="cd_connected_peers">இணைக்கப்பட்ட பியர்ஸ்</string>
@@ -233,19 +232,7 @@
   <string name="location_level_city">நகரம்</string>
   <string name="location_level_province">மாகாணம்</string>
   <string name="location_level_region">பிராந்தியம்</string>
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d குறிப்பு</item>
-    <item quantity="other">#%1$s ± 1 • %2$d குறிப்புகள்</item>
-  </plurals>
-  <string name="location_notes_description">இந்த இருப்பிடத்திற்கு மற்ற பார்வையாளர்கள் காணும்படி குறுகிய நிரந்தர குறிப்புகளைச் சேர்க்கவும்.</string>
-  <string name="location_notes_relays_unavailable">ஜியோ ரிலேகள் கிடைக்கவில்லை; குறிப்புகள் இடைநிறுத்தப்பட்டன</string>
-  <string name="location_notes_no_relays_title">அருகில் ஜியோ ரிலேகள் இல்லை</string>
-  <string name="location_notes_no_relays_desc">குறிப்புகள் ஜியோ ரிலேகளை நம்பியுள்ளன. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
-  <string name="loading_location_notes">குறிப்புகளை ஏற்றுகிறது…</string>
-  <string name="location_notes_empty_title">இதுவரை குறிப்புகள் இல்லை</string>
-  <string name="location_notes_empty_desc">இந்த இடத்திற்கு முதலில் ஒன்றைச் சேர்க்கவும்.</string>
   <string name="dismiss">நிராகரி</string>
-  <string name="location_notes_input_placeholder">இந்த இடத்திற்கான குறிப்பைச் சேர்க்கவும்</string>
   <string name="debug_tools">பிழைதிருத்த கருவிகள்</string>
   <string name="debug_tools_desc">கண்டறிதல் மற்றும் கட்டுப்பாட்டிற்கான டெவலப்பர் கருவிகள்</string>
   <string name="debug_verbose_logging">விரிவான பதிவு</string>

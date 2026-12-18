@@ -345,19 +345,7 @@
         <item quantity="other">%d명</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d개의 노트</item>
-    <item quantity="other">#%1$s ± 1 • %2$d개의 노트</item>
-  </plurals>
-  <string name="location_notes_description">다른 방문자들이 볼 수 있도록 이 위치에 짧은 영구 노트를 추가하세요.</string>
-  <string name="location_notes_relays_unavailable">지오 릴레이를 사용할 수 없음; 노트 일시 중지됨</string>
-  <string name="location_notes_no_relays_title">주변에 지오 릴레이가 없음</string>
-  <string name="location_notes_no_relays_desc">노트는 지오 릴레이에 의존합니다. 연결을 확인하고 다시 시도하세요.</string>
-  <string name="loading_location_notes">노트 불러오는 중…</string>
-  <string name="location_notes_empty_title">아직 노트가 없습니다</string>
-  <string name="location_notes_empty_desc">이 장소에 첫 번째 노트를 추가해 보세요.</string>
   <string name="dismiss">닫기</string>
-  <string name="location_notes_input_placeholder">이 장소에 노트 추가</string>
     <string name="bluetooth_recommended">블루투스 권장</string>
     <string name="mesh_service_notification_content">메시 실행 중 — %1$d 피어</string>
 
@@ -397,9 +385,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">정보 열기</string>
-  <string name="nearby_notes_reveal">여기 남겨진 쪽지 확인</string>
-  <string name="nearby_notes_one">여기 남겨진 쪽지 1개 — 탭하여 읽기</string>
-  <string name="nearby_notes_many">여기 남겨진 쪽지 %d개 — 탭하여 읽기</string>
     <string name="about_language">언어</string>
     <string name="about_app_language">앱 언어</string>
     <string name="about_system_default">시스템 기본값</string>

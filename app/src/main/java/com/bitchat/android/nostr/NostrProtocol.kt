@@ -1,10 +1,12 @@
 package com.bitchat.android.nostr
 
 import android.util.Log
+import com.bitchat.android.net.PublicInternet
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.BreakIterator
 
 /**
  * NIP-17 Protocol Implementation for Private Direct Messages
@@ -14,6 +16,39 @@ object NostrProtocol {
     
     private const val TAG = "NostrProtocol"
     private val gson = Gson()
+
+    /** Minimum committed NIP-13 leading-zero bit count for verified PoW badges & filters. */
+    const val VERIFIED_POW_THRESHOLD_BITS = 8
+
+    /** Maximum NIP-92 `imeta` attachments parsed or attached per Place Feed post. */
+    const val MAX_ATTACHMENTS_PER_NOTE = 4
+
+    /** NIP-10 thread reference parsed from or encoded into a kind-1 event's tags. */
+    data class ThreadReference(
+        val rootEventID: String,
+        val replyEventID: String? = null,
+        val replyAuthorPubkey: String? = null
+    )
+
+    /**
+     * NIP-92 `imeta` attachment metadata for a Blossom content-addressed image blob.
+     * Strictly requires a validated public HTTPS URL and 64-char hex SHA-256 hash.
+     */
+    data class MediaAttachment(
+        val url: String,
+        val mimeType: String,
+        val sha256Hex: String,
+        val sizeBytes: Int? = null,
+        val dimensions: String? = null
+    ) {
+        val id: String get() = "$sha256Hex|$url"
+    }
+
+    /** Parsed NIP-25 kind-7 reaction target. */
+    data class ReactionTarget(
+        val targetEventID: String,
+        val emoji: String
+    )
     
     /**
      * Create NIP-17 private message gift-wrap (receiver copy only per iOS)
@@ -101,31 +136,391 @@ object NostrProtocol {
     }
     
     /**
-     * Create a geohash-scoped text note (kind 1) with optional nickname
-     * This creates a persistent text note that can be retrieved later
+     * Create a geohash-scoped text note (kind 1) for Place Feed, compatible with iOS
+     * `NostrProtocol.createGeohashTextNote`. Supports optional NIP-40 expiration, urgency,
+     * teleport marker, NIP-10 thread reply tags, NIP-92 `imeta` attachments, and optional
+     * NIP-13 Proof-of-Work mining.
      */
     suspend fun createGeohashTextNote(
         content: String,
         geohash: String,
         senderIdentity: NostrIdentity,
-        nickname: String? = null
+        nickname: String? = null,
+        expiresAtSeconds: Long? = null,
+        urgent: Boolean = false,
+        replyTo: ThreadReference? = null,
+        teleported: Boolean = false,
+        attachments: List<MediaAttachment> = emptyList(),
+        createdAtSeconds: Int = (System.currentTimeMillis() / 1000).toInt(),
+        powDifficulty: Int? = null
     ): NostrEvent = withContext(Dispatchers.Default) {
         val tags = mutableListOf<List<String>>()
-        tags.add(listOf("g", geohash))
-        
-        if (!nickname.isNullOrEmpty()) {
-            tags.add(listOf("n", nickname))
+        tags.add(listOf("g", geohash.lowercase()))
+
+        val trimmedNick = nickname?.trim()
+        if (!trimmedNick.isNullOrEmpty()) {
+            tags.add(listOf("n", trimmedNick))
         }
-        
-        val event = NostrEvent(
+
+        if (expiresAtSeconds != null && expiresAtSeconds > 0L) {
+            tags.add(listOf("expiration", expiresAtSeconds.toString()))
+        }
+
+        if (urgent) {
+            tags.add(listOf("t", "urgent"))
+        }
+
+        if (teleported) {
+            tags.add(listOf("t", "teleport"))
+        }
+
+        if (replyTo != null && isValidHexIdentifier(replyTo.rootEventID)) {
+            val rootId = replyTo.rootEventID.lowercase()
+            tags.add(listOf("e", rootId, "", "root"))
+            val directReply = replyTo.replyEventID?.lowercase()
+            if (directReply != null && directReply != rootId && isValidHexIdentifier(directReply)) {
+                tags.add(listOf("e", directReply, "", "reply"))
+            }
+            val authorPubkey = replyTo.replyAuthorPubkey?.lowercase()
+            if (authorPubkey != null && isValidHexIdentifier(authorPubkey)) {
+                tags.add(listOf("p", authorPubkey))
+            }
+        }
+
+        for (attachment in attachments.take(MAX_ATTACHMENTS_PER_NOTE)) {
+            tags.add(imetaTag(attachment))
+        }
+
+        var event = NostrEvent(
             pubkey = senderIdentity.publicKeyHex,
-            createdAt = (System.currentTimeMillis() / 1000).toInt(),
+            createdAt = createdAtSeconds,
             kind = NostrKind.TEXT_NOTE,
             tags = tags,
             content = content
         )
-        
+
+        val effectivePow = powDifficulty ?: run {
+            val powSettings = PoWPreferenceManager.getCurrentSettings()
+            if (powSettings.enabled && powSettings.difficulty > 0) powSettings.difficulty else 0
+        }
+        if (effectivePow > 0) {
+            try {
+                PoWPreferenceManager.startMining()
+                val mined = NostrProofOfWork.mineEvent(
+                    event = event,
+                    targetDifficulty = effectivePow,
+                    maxIterations = 2_000_000
+                )
+                if (mined != null) {
+                    event = mined
+                }
+            } finally {
+                PoWPreferenceManager.stopMining()
+            }
+        }
+
         return@withContext senderIdentity.signEvent(event)
+    }
+
+    /**
+     * Create a NIP-25 reaction (kind 7) targeting a Place Feed post or reply.
+     * Carries the place's `g` tag so the single per-place subscription receives both posts
+     * and reactions without extra Tor sockets. Matches iOS `createGeohashReactionEvent`.
+     */
+    suspend fun createGeohashReactionEvent(
+        emoji: String,
+        targetEventID: String,
+        targetAuthorPubkey: String?,
+        geohash: String,
+        senderIdentity: NostrIdentity,
+        createdAtSeconds: Int = (System.currentTimeMillis() / 1000).toInt()
+    ): NostrEvent = withContext(Dispatchers.Default) {
+        val normalizedEmoji = normalizeReactionContent(emoji) ?: "❤️"
+        val tags = mutableListOf(
+            listOf("g", geohash.lowercase()),
+            listOf("e", targetEventID.trim().lowercase())
+        )
+        val author = targetAuthorPubkey?.trim()?.lowercase()
+        if (author != null && isValidHexIdentifier(author)) {
+            tags.add(listOf("p", author))
+        }
+        val event = NostrEvent(
+            pubkey = senderIdentity.publicKeyHex,
+            createdAt = createdAtSeconds,
+            kind = NostrKind.REACTION,
+            tags = tags,
+            content = normalizedEmoji
+        )
+        return@withContext senderIdentity.signEvent(event)
+    }
+
+    /**
+     * Create a NIP-09 deletion request (kind 5) for one of our own events.
+     * Matches iOS `createDeleteEvent`.
+     */
+    suspend fun createDeleteEvent(
+        eventID: String,
+        senderIdentity: NostrIdentity,
+        geohash: String? = null,
+        createdAtSeconds: Int = (System.currentTimeMillis() / 1000).toInt()
+    ): NostrEvent = withContext(Dispatchers.Default) {
+        val tags = mutableListOf(listOf("e", eventID.trim().lowercase()))
+        val normGeohash = geohash?.trim()?.lowercase()
+        if (!normGeohash.isNullOrEmpty()) {
+            tags.add(listOf("g", normGeohash))
+        }
+        val event = NostrEvent(
+            pubkey = senderIdentity.publicKeyHex,
+            createdAt = createdAtSeconds,
+            kind = NostrKind.DELETION,
+            tags = tags,
+            content = ""
+        )
+        return@withContext senderIdentity.signEvent(event)
+    }
+
+    /**
+     * Passive read-only NIP-13 PoW validator matching iOS `validatedPoWDifficulty`.
+     * Returns the committed target difficulty if `["nonce", <nonce>, <target>]` is valid
+     * (`1..256`) and the event ID meets at least that many leading zero bits; else 0.
+     */
+    fun validatedPoWDifficulty(idHex: String, tags: List<List<String>>): Int {
+        val nonceTag = tags.firstOrNull { it.size >= 3 && it[0] == "nonce" } ?: return 0
+        val committed = nonceTag[2].toIntOrNull() ?: return 0
+        if (committed <= 0 || committed > 256) return 0
+        val normalizedId = idHex.trim().lowercase()
+        if (normalizedId.length != 64 || !isValidHexIdentifier(normalizedId)) return 0
+        val leadingZeros = NostrProofOfWork.calculateDifficulty(normalizedId)
+        return if (leadingZeros >= committed) committed else 0
+    }
+
+    /**
+     * Parse a NIP-10 thread reference from a kind-1 note's tags.
+     * Prefers marked `e` tags (`root` / `reply`, ignoring `mention`); falls back to
+     * positional `e` tags when no markers are present. Matches iOS `parseThreadReference`.
+     */
+    fun parseThreadReference(tags: List<List<String>>): ThreadReference? {
+        var markedRoot: String? = null
+        var markedReply: String? = null
+        val positionalEventIDs = mutableListOf<String>()
+        var replyAuthorPubkey: String? = null
+
+        for (tag in tags) {
+            if (tag.size < 2) continue
+            when (tag[0].lowercase()) {
+                "e" -> {
+                    val candidate = tag[1].trim().lowercase()
+                    if (!isValidHexIdentifier(candidate)) continue
+                    val marker = if (tag.size >= 4) tag[3].trim().lowercase() else ""
+                    when (marker) {
+                        "root" -> if (markedRoot == null) markedRoot = candidate
+                        "reply" -> markedReply = candidate
+                        "mention" -> continue
+                        else -> positionalEventIDs.add(candidate)
+                    }
+                }
+                "p" -> {
+                    val candidate = tag[1].trim().lowercase()
+                    if (isValidHexIdentifier(candidate)) {
+                        replyAuthorPubkey = candidate
+                    }
+                }
+            }
+        }
+
+        if (markedRoot != null) {
+            return ThreadReference(
+                rootEventID = markedRoot,
+                replyEventID = if (markedReply == markedRoot) null else markedReply,
+                replyAuthorPubkey = replyAuthorPubkey
+            )
+        }
+        if (markedReply != null) {
+            return ThreadReference(
+                rootEventID = markedReply,
+                replyEventID = null,
+                replyAuthorPubkey = replyAuthorPubkey
+            )
+        }
+        val first = positionalEventIDs.firstOrNull() ?: return null
+        val last = if (positionalEventIDs.size > 1) positionalEventIDs.last() else null
+        return ThreadReference(
+            rootEventID = first,
+            replyEventID = if (last == first) null else last,
+            replyAuthorPubkey = replyAuthorPubkey
+        )
+    }
+
+    /**
+     * Parse a NIP-40 `expiration` tag value (Unix seconds).
+     * Non-numeric, negative, or out-of-range values return null cleanly.
+     */
+    fun parseExpirationEpochSeconds(rawValue: String): Long? {
+        val trimmed = rawValue.trim()
+        if (trimmed.isEmpty()) return null
+        val parsed = trimmed.toLongOrNull() ?: return null
+        return if (parsed > 0L) parsed else null
+    }
+
+    /**
+     * Parse a NIP-25 kind-7 reaction event into its target event ID (first valid `e` tag)
+     * and normalized display emoji. Matches iOS `parseReactionTarget`.
+     */
+    fun parseReactionTarget(event: NostrEvent): ReactionTarget? {
+        if (event.kind != NostrKind.REACTION) return null
+        val emoji = normalizeReactionContent(event.content) ?: return null
+        for (tag in event.tags) {
+            if (tag.size >= 2 && tag[0].equals("e", ignoreCase = true)) {
+                val candidate = tag[1].trim().lowercase()
+                if (isValidHexIdentifier(candidate)) {
+                    return ReactionTarget(targetEventID = candidate, emoji = emoji)
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Normalize NIP-25 reaction content: empty or `"+"` maps to `"❤️"`, `"-"` is ignored,
+     * and custom strings are restricted to a single emoji grapheme cluster (<= 16 UTF-8 bytes)
+     * so arbitrary text cannot render as a reaction pill. Matches iOS `normalizeReactionContent`.
+     */
+    fun normalizeReactionContent(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed == "+") return "❤️"
+        if (trimmed == "-") return null
+        if (trimmed.toByteArray(Charsets.UTF_8).size > 16) return null
+
+        val iterator = BreakIterator.getCharacterInstance()
+        iterator.setText(trimmed)
+        var graphemeCount = 0
+        while (iterator.next() != BreakIterator.DONE) {
+            graphemeCount++
+            if (graphemeCount > 1) return null
+        }
+        if (graphemeCount != 1) return null
+
+        var hasEmojiCodepoint = false
+        var i = 0
+        while (i < trimmed.length) {
+            val cp = trimmed.codePointAt(i)
+            i += Character.charCount(cp)
+            if (isEmojiScalar(cp)) {
+                hasEmojiCodepoint = true
+                break
+            }
+        }
+        return if (hasEmojiCodepoint) trimmed else null
+    }
+
+    private fun isEmojiScalar(cp: Int): Boolean {
+        if (cp == 0xFE0F) return true
+        if (cp in 0x1F000..0x1FAFF) return true
+        if (cp in 0x2600..0x27BF) return true
+        if (cp in 0x2300..0x23FF) return true
+        if (cp in 0x2B00..0x2BFF) return true
+        if (cp == 0x203C || cp == 0x2049 || cp == 0x2122 || cp == 0x2139 ||
+            cp == 0x00A9 || cp == 0x00AE || cp == 0x3030 || cp == 0x303D ||
+            cp == 0x3297 || cp == 0x3299
+        ) return true
+        return cp > 0x7F && Character.getType(cp) == Character.OTHER_SYMBOL.toInt()
+    }
+
+    /** Encode a [MediaAttachment] as a NIP-92 `imeta` tag matching iOS. */
+    fun imetaTag(attachment: MediaAttachment): List<String> {
+        val fields = mutableListOf(
+            "imeta",
+            "url ${attachment.url}",
+            "m ${attachment.mimeType.lowercase()}",
+            "x ${attachment.sha256Hex.lowercase()}"
+        )
+        attachment.sizeBytes?.takeIf { it > 0 }?.let { fields.add("size $it") }
+        attachment.dimensions?.trim()?.takeIf { it.isNotEmpty() }?.let { fields.add("dim $it") }
+        return fields
+    }
+
+    /**
+     * Parse up to [MAX_ATTACHMENTS_PER_NOTE] validated NIP-92 `imeta` tags.
+     * Rejects non-HTTPS URLs, local/private hosts, non-image MIME types, and missing/invalid
+     * 64-char SHA-256 digests (`x`). Matches iOS `parseMediaAttachments`.
+     */
+    fun parseMediaAttachments(tags: List<List<String>>): List<MediaAttachment> {
+        val attachments = mutableListOf<MediaAttachment>()
+        val seenHashes = mutableSetOf<String>()
+
+        for (tag in tags) {
+            if (tag.size < 2 || !tag[0].equals("imeta", ignoreCase = true)) continue
+            var urlString: String? = null
+            var mimeType = "image/jpeg"
+            var sha256Hex: String? = null
+            var sizeBytes: Int? = null
+            var dimensions: String? = null
+
+            for (idx in 1 until tag.size) {
+                val field = tag[idx]
+                val spaceIdx = field.indexOf(' ')
+                if (spaceIdx <= 0) continue
+                val key = field.substring(0, spaceIdx).lowercase()
+                val value = field.substring(spaceIdx + 1).trim()
+                if (value.isEmpty()) continue
+                when (key) {
+                    "url" -> urlString = value
+                    "m" -> if (value.length <= 64) mimeType = value.lowercase()
+                    "x" -> {
+                        val lower = value.lowercase()
+                        if (lower.length == 64 && isValidHexIdentifier(lower)) {
+                            sha256Hex = lower
+                        }
+                    }
+                    "size" -> value.toIntOrNull()?.takeIf { it > 0 }?.let { sizeBytes = it }
+                    "dim" -> if (value.length <= 24) dimensions = value
+                }
+            }
+
+            val rawUrl = urlString ?: continue
+            val validatedUrl = PublicInternet.httpsUrl(rawUrl)?.toString() ?: continue
+            val hash = sha256Hex ?: continue
+            if (!mimeType.startsWith("image/")) continue
+            if (!seenHashes.add(hash)) continue
+
+            attachments.add(
+                MediaAttachment(
+                    url = validatedUrl,
+                    mimeType = mimeType,
+                    sha256Hex = hash,
+                    sizeBytes = sizeBytes,
+                    dimensions = dimensions
+                )
+            )
+            if (attachments.size >= MAX_ATTACHMENTS_PER_NOTE) break
+        }
+        return attachments
+    }
+
+    /**
+     * Decode either a 64-character hex pubkey or an `npub1...` Bech32 string
+     * into canonical lowercase 64-char hex. Matches iOS `normalizePubkeyHex`.
+     */
+    fun normalizePubkeyHex(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return null
+        val lower = trimmed.lowercase()
+        if (lower.startsWith("npub1")) {
+            return try {
+                val (hrp, data) = Bech32.decode(lower)
+                if (hrp == "npub" && data.size == 32) data.toHexString().lowercase() else null
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return if (lower.length == 64 && isValidHexIdentifier(lower)) lower else null
+    }
+
+    internal fun isValidHexIdentifier(value: String): Boolean {
+        if (value.isEmpty() || value.length > 64) return false
+        return value.all { ch ->
+            ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F'
+        }
     }
 
     /**

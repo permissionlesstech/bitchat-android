@@ -345,19 +345,7 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 件のメモ</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 件のメモ</item>
-  </plurals>
-  <string name="location_notes_description">他の訪問者が見つけられるよう、この場所に短いメモを追加しましょう。</string>
-  <string name="location_notes_relays_unavailable">ジオリレーが利用できません。メモを一時停止中</string>
-  <string name="location_notes_no_relays_title">近くにジオリレーがありません</string>
-  <string name="location_notes_no_relays_desc">メモはジオリレーに依存します。接続を確認して再試行してください。</string>
-  <string name="loading_location_notes">メモを読み込み中…</string>
-  <string name="location_notes_empty_title">まだメモはありません</string>
-  <string name="location_notes_empty_desc">この場所の最初のメモを追加しましょう。</string>
   <string name="dismiss">閉じる</string>
-  <string name="location_notes_input_placeholder">この場所へのメモを追加</string>
     <string name="bluetooth_recommended">Bluetooth推奨</string>
     <string name="mesh_service_notification_content">メッシュ実行中 — %1$d ピア</string>
 
@@ -397,9 +385,6 @@
   <string name="verify_success_body">%1$s を検証しました</string>
   <string name="verify_success_system_message">%1$s を検証しました</string>
     <string name="cd_open_about">このアプリについてを開く</string>
-  <string name="nearby_notes_reveal">ここに残されたメモを確認</string>
-  <string name="nearby_notes_one">ここに1件のメモがあります — タップして読む</string>
-  <string name="nearby_notes_many">ここに%d件のメモがあります — タップして読む</string>
     <string name="about_language">言語</string>
     <string name="about_app_language">アプリの言語</string>
     <string name="about_system_default">システムのデフォルト</string>

@@ -345,19 +345,7 @@
         <item quantity="other">%d personas</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d nota</item>
-    <item quantity="other">#%1$s ± 1 • %2$d notas</item>
-  </plurals>
-  <string name="location_notes_description">agrega notas cortas y permanentes a este lugar para que otros visitantes las encuentren.</string>
-  <string name="location_notes_relays_unavailable">relés geográficos no disponibles; notas en pausa</string>
-  <string name="location_notes_no_relays_title">no hay relés geográficos cercanos</string>
-  <string name="location_notes_no_relays_desc">las notas dependen de relés geográficos. verifica la conexión e inténtalo de nuevo.</string>
-  <string name="loading_location_notes">cargando notas…</string>
-  <string name="location_notes_empty_title">aún no hay notas</string>
-  <string name="location_notes_empty_desc">sé el primero en añadir una para este sitio.</string>
   <string name="dismiss">cerrar</string>
-  <string name="location_notes_input_placeholder">agrega una nota para este lugar</string>
     <string name="bluetooth_recommended">Bluetooth recomendado</string>
     <string name="mesh_service_notification_content">Mesh en ejecución — %1$d pares</string>
 
@@ -397,9 +385,6 @@
   <string name="verify_success_body">Verificaste a %1$s</string>
   <string name="verify_success_system_message">verificado %1$s</string>
     <string name="cd_open_about">Abrir Acerca de</string>
-  <string name="nearby_notes_reveal">buscar notas dejadas aquí</string>
-  <string name="nearby_notes_one">1 nota dejada aquí — toca para leer</string>
-  <string name="nearby_notes_many">%d notas dejadas aquí — toca para leer</string>
     <string name="about_language">Idioma</string>
     <string name="about_app_language">Idioma de la app</string>
     <string name="about_system_default">Predeterminado del sistema</string>
