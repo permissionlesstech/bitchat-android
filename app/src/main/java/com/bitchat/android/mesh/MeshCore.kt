@@ -52,6 +52,7 @@ class MeshCore(
          */
         val onMessageReceived: ((BitchatMessage) -> Boolean)? = null,
         val onAnnounceProcessed: ((RoutedPacket, Boolean) -> Unit)? = null,
+        val onDirectLinkAuthenticated: ((peerID: String, relayAddress: String, ingressLinkID: String) -> Unit)? = null,
         val readReceiptInterceptor: ((String, String) -> Boolean)? = null,
         val onReadReceiptSent: ((String) -> Unit)? = null,
         val announcementNicknameProvider: (() -> String?)? = null,
@@ -273,13 +274,21 @@ class MeshCore(
                     authenticatedRemoteStaticKey,
                     authenticatedSessionToken
                 )
+                if (directRelayAddress != null && ingressLinkID != null) {
+                    hooks.onDirectLinkAuthenticated?.invoke(peerID, directRelayAddress, ingressLinkID)
+                }
                 scope.launch {
                     delay(100)
                     sendAnnouncementToPeer(peerID)
                 }
             }
 
-            override fun sendHandshakeResponse(peerID: String, response: ByteArray) {
+            override fun sendHandshakeResponse(
+                peerID: String,
+                response: ByteArray,
+                relayAddress: String?,
+                ingressLinkID: String?
+            ) {
                 val responsePacket = BitchatPacket(
                     version = 1u,
                     type = MessageType.NOISE_HANDSHAKE.value,
@@ -289,7 +298,13 @@ class MeshCore(
                     payload = response,
                     ttl = maxTtl
                 )
-                dispatchGlobal(RoutedPacket(signPacketBeforeBroadcast(responsePacket)))
+                val signedPacket = signPacketBeforeBroadcast(responsePacket)
+                if (relayAddress != null && ingressLinkID != null &&
+                    transport.sendPacketToLink(relayAddress, ingressLinkID, signedPacket)
+                ) {
+                    return
+                }
+                dispatchGlobal(RoutedPacket(signedPacket))
             }
 
             override fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)

@@ -362,7 +362,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 }
             }
             
-            override fun sendHandshakeResponse(peerID: String, response: ByteArray) {
+            override fun sendHandshakeResponse(
+                peerID: String,
+                response: ByteArray,
+                relayAddress: String?,
+                ingressLinkID: String?
+            ) {
                 // Send Noise handshake response
                 val responsePacket = BitchatPacket(
                     version = 1u,
@@ -375,7 +380,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 )
                 // Sign the handshake response
                 val signedPacket = signPacketBeforeBroadcast(responsePacket)
-                broadcastRoutedPacket(RoutedPacket(signedPacket))
+                if (relayAddress != null && ingressLinkID != null) {
+                    connectionManager.sendPacketToLink(relayAddress, ingressLinkID, signedPacket)
+                } else {
+                    broadcastRoutedPacket(RoutedPacket(signedPacket))
+                }
             }
             
             override fun getPeerInfo(peerID: String): PeerInfo? {
@@ -649,6 +658,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 if (result !is AnnounceHandlingResult.Accepted) return false
 
                 DirectLinkAnnouncementPolicy.observationFor(routed, MAX_TTL)?.let { observation ->
+                    connectionManager.noteDirectAnnounce(
+                        observation.relayAddress,
+                        observation.ingressLinkID,
+                        observation.peerID
+                    )
                     if (connectionManager.observePeerIfCurrent(
                             observation.relayAddress,
                             observation.ingressLinkID,

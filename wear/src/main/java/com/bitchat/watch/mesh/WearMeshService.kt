@@ -83,10 +83,18 @@ class WearMeshService private constructor(private val context: Context) {
             },
             hooks = MeshCore.Hooks(
                 onMessageReceived = { message -> handleMessageReceived(message) },
+                onDirectLinkAuthenticated = { peerID, relayAddress, ingressLinkID ->
+                    connectionManager.noteAuthenticatedSession(relayAddress, ingressLinkID, peerID)
+                },
                 onAnnounceProcessed = { routed, _ ->
                     // Mirror the phone's BluetoothMeshService: learn the direct BLE
                     // address↔peerID mapping from direct-link announcements.
                     DirectLinkAnnouncementPolicy.observationFor(routed, MAX_TTL)?.let { obs ->
+                        connectionManager.noteDirectAnnounce(
+                            obs.relayAddress,
+                            obs.ingressLinkID,
+                            obs.peerID
+                        )
                         val observed = connectionManager.observePeerIfCurrent(
                             obs.relayAddress,
                             obs.ingressLinkID,

@@ -530,7 +530,7 @@ class SecurityManagerTest {
 
         assertTrue(accepted)
         assertTrue(fakeEncryptionService.removePeerCalls == 0)
-        verify(mockDelegate).sendHandshakeResponse(otherPeerID, response)
+        verify(mockDelegate).sendHandshakeResponse(eq(otherPeerID), eq(response), anyOrNull(), anyOrNull())
         verify(mockDelegate, never()).onKeyExchangeCompleted(
             any(), any(), any(), anyOrNull(), anyOrNull()
         )
@@ -546,7 +546,7 @@ class SecurityManagerTest {
 
         assertFalse(securityManager.handleNoiseHandshake(routed))
         assertTrue(fakeEncryptionService.removePeerCalls == 0)
-        verify(mockDelegate, never()).sendHandshakeResponse(any(), any())
+        verify(mockDelegate, never()).sendHandshakeResponse(any(), any(), anyOrNull(), anyOrNull())
         verify(mockDelegate, never()).onKeyExchangeCompleted(
             any(), any(), any(), anyOrNull(), anyOrNull()
         )
@@ -588,7 +588,7 @@ class SecurityManagerTest {
             "direct-link",
             "direct-link-token"
         )
-        verify(mockDelegate, never()).sendHandshakeResponse(any(), any())
+        verify(mockDelegate, never()).sendHandshakeResponse(any(), any(), anyOrNull(), anyOrNull())
         assertTrue(fakeEncryptionService.removePeerCalls == 0)
     }
 
