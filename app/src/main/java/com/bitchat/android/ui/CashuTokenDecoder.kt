@@ -4,6 +4,8 @@ import com.google.gson.JsonParser
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.math.BigDecimal
 import java.util.Base64
 import java.util.Currency
@@ -68,8 +70,8 @@ object CashuTokenDecoder {
         val payload = decodeBase64Url(token.substring(6)) ?: return null
         if (payload.isEmpty()) return null
         val info = when (token[5]) {
-            'A' -> decodeV3(payload)
-            'B' -> decodeV4(payload) ?: if (strict) null else TokenInfo('B', null, null, null, null)
+            'A' -> decodeV3(payload, strict)
+            'B' -> decodeV4(payload, strict) ?: if (strict) null else TokenInfo('B', null, null, null, null)
             else -> null
         } ?: return null
         return if (!strict || (info.amount != null && info.amount > 0)) info else null
@@ -117,13 +119,18 @@ object CashuTokenDecoder {
 
     private fun decodeBase64Url(input: String): ByteArray? {
         val normalized = input.replace('-', '+').replace('_', '/').trimEnd('=')
+        val paddingCount = input.length - normalized.length
+        if (paddingCount > 2) return null
         if (normalized.length % 4 == 1) return null
+        if (paddingCount != 0 && paddingCount != (4 - normalized.length % 4) % 4) return null
         val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
         return runCatching { Base64.getDecoder().decode(padded) }.getOrNull()
     }
 
-    private fun decodeV3(payload: ByteArray): TokenInfo? = runCatching {
-        val root = JsonParser.parseString(String(payload, StandardCharsets.UTF_8)).asJsonObject
+    private fun decodeV3(payload: ByteArray, strict: Boolean): TokenInfo? = runCatching {
+        val json = decodeTokenUtf8(payload) ?: return null
+        if (strict && jsonObjectRepeatsKey(json, "amount")) return null
+        val root = JsonParser.parseString(json).asJsonObject
         val entries = root.getAsJsonArray("token")?.takeIf { it.size() > 0 } ?: return null
         var total = 0L
         var sawAmount = false
@@ -133,10 +140,14 @@ object CashuTokenDecoder {
             if (mintHost == null) mintHost = sanitizeHost(entry.get("mint")?.takeIf { it.isJsonPrimitive }?.asString)
             val proofs = entry.getAsJsonArray("proofs") ?: continue
             for (proofElement in proofs) {
-                val amountElement = proofElement.takeIf { it.isJsonObject }?.asJsonObject?.get("amount") ?: continue
-                if (!amountElement.isJsonPrimitive || !amountElement.asJsonPrimitive.isNumber) continue
-                val value = runCatching { amountElement.asBigDecimal.longValueExact() }.getOrNull() ?: continue
-                if (value <= 0 || value > MAX_AMOUNT) continue
+                val amountElement = proofElement.takeIf { it.isJsonObject }?.asJsonObject?.get("amount")
+                val value = amountElement?.takeIf {
+                    it.isJsonPrimitive && it.asJsonPrimitive.isNumber
+                }?.let { runCatching { it.asBigDecimal.longValueExact() }.getOrNull() }
+                if (value == null || value <= 0 || value > MAX_AMOUNT) {
+                    if (strict) return null
+                    continue
+                }
                 if (total > MAX_AMOUNT - value) return null
                 total += value
                 sawAmount = true
@@ -151,7 +162,7 @@ object CashuTokenDecoder {
         )
     }.getOrNull()
 
-    private fun decodeV4(payload: ByteArray): TokenInfo? {
+    private fun decodeV4(payload: ByteArray, strict: Boolean): TokenInfo? {
         val root = CborReader(payload).parseComplete() as? CborValue.MapValue ?: return null
         var total = 0L
         var sawAmount = false
@@ -164,24 +175,116 @@ object CashuTokenDecoder {
                 "u" -> unit = sanitizeUnit((value as? CborValue.Text)?.value)
                 "d" -> memo = sanitizeMemo((value as? CborValue.Text)?.value)
                 "t" -> for (group in (value as? CborValue.ArrayValue)?.values.orEmpty()) {
-                    for ((groupKey, groupValue) in (group as? CborValue.MapValue)?.pairs.orEmpty()) {
+                    val pairs = (group as? CborValue.MapValue)?.pairs
+                    if (pairs == null) {
+                        if (strict) return null
+                        continue
+                    }
+                    var sawProofs = false
+                    for ((groupKey, groupValue) in pairs) {
                         if ((groupKey as? CborValue.Text)?.value != "p") continue
+                        sawProofs = true
                         for (proof in (groupValue as? CborValue.ArrayValue)?.values.orEmpty()) {
-                            for ((proofKey, proofValue) in (proof as? CborValue.MapValue)?.pairs.orEmpty()) {
-                                if ((proofKey as? CborValue.Text)?.value != "a") continue
-                                val amount = (proofValue as? CborValue.Unsigned)?.value ?: continue
-                                if (amount == 0L || amount > MAX_AMOUNT) continue
-                                if (total > MAX_AMOUNT - amount) return null
-                                total += amount
-                                sawAmount = true
+                            val amountField = (proof as? CborValue.MapValue)?.pairs?.firstOrNull { (key, _) ->
+                                (key as? CborValue.Text)?.value == "a"
+                            }?.second
+                            val amount = (amountField as? CborValue.Unsigned)?.value
+                            if (amount == null || amount == 0L || amount > MAX_AMOUNT) {
+                                if (strict) return null
+                                continue
                             }
+                            if (total > MAX_AMOUNT - amount) return null
+                            total += amount
+                            sawAmount = true
                         }
                     }
+                    if (strict && !sawProofs) return null
                 }
             }
         }
         return TokenInfo('B', total.takeIf { sawAmount }, unit, mintHost, memo)
     }
+
+    /**
+     * Gson keeps one value when a proof repeats `amount`, so the displayed total and the
+     * bytes `/pay` forwards can disagree. Strict mode rejects that token instead.
+     */
+    private fun jsonObjectRepeatsKey(json: String, key: String): Boolean {
+        val frames = ArrayDeque<JsonFrame>()
+        var index = 0
+        fun skipWhitespace() {
+            while (index < json.length && json[index].isWhitespace()) index++
+        }
+        while (index < json.length) {
+            skipWhitespace()
+            if (index >= json.length) break
+            when (json[index]) {
+                '{' -> {
+                    frames.addLast(JsonFrame(inObject = true, expectKey = true, keys = HashSet()))
+                    index++
+                }
+                '}' -> {
+                    val frame = frames.removeLastOrNull() ?: return false
+                    if (!frame.inObject) return false
+                    index++
+                }
+                '[' -> {
+                    frames.addLast(JsonFrame(inObject = false, expectKey = false, keys = HashSet()))
+                    index++
+                }
+                ']' -> {
+                    val frame = frames.removeLastOrNull() ?: return false
+                    if (frame.inObject) return false
+                    index++
+                }
+                ',' -> {
+                    index++
+                    val frame = frames.lastOrNull() ?: return false
+                    if (frame.inObject) frame.expectKey = true
+                }
+                ':' -> index++
+                '"' -> {
+                    val text = readJsonString(json, index) ?: return false
+                    index = text.end
+                    val frame = frames.lastOrNull()
+                    if (frame != null && frame.inObject && frame.expectKey) {
+                        if (!frame.keys.add(text.value) && text.value == key) return true
+                        frame.expectKey = false
+                    }
+                }
+                else -> index++
+            }
+        }
+        return false
+    }
+
+    private fun readJsonString(json: String, start: Int): JsonString? {
+        var index = start + 1
+        val out = StringBuilder()
+        while (index < json.length) {
+            when (val char = json[index]) {
+                '"' -> return JsonString(out.toString(), index + 1)
+                '\\' -> {
+                    if (index + 1 >= json.length) return null
+                    out.append(json[index + 1])
+                    index += 2
+                }
+                else -> {
+                    out.append(char)
+                    index++
+                }
+            }
+        }
+        return null
+    }
+
+    private class JsonFrame(
+        val inObject: Boolean,
+        var expectKey: Boolean,
+        val keys: HashSet<String>
+    )
+
+    private class JsonString(val value: String, val end: Int)
 
     private fun sanitizeHost(value: String?): String? = value
         ?.takeIf { it.length <= 512 }
@@ -207,6 +310,13 @@ object CashuTokenDecoder {
     private val TOKEN_REGEX = Regex("""(?i:cashu:(?://)?)?cashu[AB][A-Za-z0-9_+/%=-]{6,}""")
 }
 
+private fun decodeTokenUtf8(bytes: ByteArray): String? = runCatching {
+    StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes)).toString()
+}.getOrNull()
+
 private sealed interface CborValue {
     data class Unsigned(val value: Long) : CborValue
     data class Text(val value: String) : CborValue
@@ -231,13 +341,17 @@ private class CborReader(private val bytes: ByteArray) {
             0 -> CborValue.Unsigned(argument.takeIf { it <= Long.MAX_VALUE }?.toLong() ?: return null)
             1 -> CborValue.Opaque
             2 -> if (readBytes(argument) != null) CborValue.Opaque else null
-            3 -> readBytes(argument)?.toString(StandardCharsets.UTF_8)?.let(CborValue::Text)
+            3 -> readBytes(argument)?.let(::decodeTokenUtf8)?.let(CborValue::Text)
             4 -> parseContainer(argument, depth) { CborValue.ArrayValue(it) }
             5 -> {
                 if (argument > 10_000 || argument > itemBudget / 2) return null
                 val pairs = ArrayList<Pair<CborValue, CborValue>>(argument.coerceAtMost(64).toInt())
+                val textKeys = HashSet<String>()
                 repeat(argument.toInt()) {
-                    pairs += (parseValue(depth + 1) ?: return null) to (parseValue(depth + 1) ?: return null)
+                    val key = parseValue(depth + 1) ?: return null
+                    val value = parseValue(depth + 1) ?: return null
+                    if (key is CborValue.Text && !textKeys.add(key.value)) return null
+                    pairs += key to value
                 }
                 CborValue.MapValue(pairs)
             }
