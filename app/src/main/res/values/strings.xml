@@ -475,6 +475,16 @@
   <!-- Chat user sheet actions -->
   <string name="choose_action_message_or_user">Choose an action for this message or user</string>
   <string name="choose_action_user">Choose an action for this user</string>
+  <string name="action_reply_title">Reply</string>
+  <string name="reply_banner_title">Replying to @%1$s</string>
+  <string name="cd_cancel_reply">Cancel reply</string>
+  <string name="cd_quoted_message">Reply to %1$s: %2$s</string>
+  <string name="reply_show_original">Show original message</string>
+  <string name="reply_original_not_loaded">The original message is not in this chat</string>
+  <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
+  <string name="reply_preview_photo">Photo</string>
+  <string name="reply_preview_voice">Voice message</string>
+  <string name="reply_preview_file">File</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
   <string name="action_block_title">Block %1$s</string>

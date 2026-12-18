@@ -218,6 +218,15 @@
   <string name="unknown">לא ידוע</string>
   <string name="choose_action_message_or_user">בחר פעולה עבור הודעה או משתמש זה</string>
   <string name="choose_action_user">בחר פעולה עבור משתמש זה</string>
+  <string name="action_reply_title">השב</string>
+  <string name="reply_banner_title">משיב אל @%1$s</string>
+  <string name="cd_cancel_reply">בטל תגובה</string>
+  <string name="cd_quoted_message">תשובה ל-%1$s: %2$s</string>
+  <string name="reply_show_original">הצג את ההודעה המקורית</string>
+  <string name="reply_original_not_loaded">ההודעה המקורית לא נמצאת בצ\'אט הזה</string>
+  <string name="reply_preview_photo">תמונה</string>
+  <string name="reply_preview_voice">הודעה קולית</string>
+  <string name="reply_preview_file">קובץ</string>
   <string name="action_copy_message_title">העתק הודעה</string>
   <string name="action_copy_message_subtitle">העתק הודעה זו ללוח</string>
   <string name="action_block_title">חסום את %1$s</string>

@@ -175,6 +175,15 @@
     <!-- ورقة إجراءات المستخدم -->
     <string name="choose_action_message_or_user">اختر إجراءً لهذه الرسالة أو هذا المستخدم</string>
     <string name="choose_action_user">اختر إجراءً لهذا المستخدم</string>
+    <string name="action_reply_title">رد</string>
+    <string name="reply_banner_title">الرد على @%1$s</string>
+    <string name="cd_cancel_reply">إلغاء الرد</string>
+    <string name="cd_quoted_message">رد على %1$s: %2$s</string>
+    <string name="reply_show_original">عرض الرسالة الأصلية</string>
+    <string name="reply_original_not_loaded">الرسالة الأصلية ليست في هذه المحادثة</string>
+    <string name="reply_preview_photo">صورة</string>
+    <string name="reply_preview_voice">رسالة صوتية</string>
+    <string name="reply_preview_file">ملف</string>
     <string name="action_copy_message_title">نسخ الرسالة</string>
     <string name="action_copy_message_subtitle">انسخ هذه الرسالة إلى الحافظة</string>
     <string name="action_block_title">حظر %1$s</string>

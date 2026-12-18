@@ -366,6 +366,15 @@
     <!-- Chat user sheet actions -->
     <string name="choose_action_message_or_user">Aukeratu ekintza bat mezu edo erabiltzaile honetarako</string>
     <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
+    <string name="action_reply_title">Erantzun</string>
+    <string name="reply_banner_title">\@%1$s(r)i erantzuten</string>
+    <string name="cd_cancel_reply">Utzi erantzuna</string>
+    <string name="cd_quoted_message">%1$s(r)i erantzuna: %2$s</string>
+    <string name="reply_show_original">Erakutsi jatorrizko mezua</string>
+    <string name="reply_original_not_loaded">Jatorrizko mezua ez dago txat honetan</string>
+    <string name="reply_preview_photo">Argazkia</string>
+    <string name="reply_preview_voice">Ahots-mezua</string>
+    <string name="reply_preview_file">Fitxategia</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
     <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
     <string name="action_block_title">Blokeatu %1$s</string>

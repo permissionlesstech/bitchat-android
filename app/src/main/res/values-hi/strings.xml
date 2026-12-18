@@ -175,6 +175,15 @@
     <!-- उपयोगकर्ता क्रिया शीट -->
     <string name="choose_action_message_or_user">इस संदेश या उपयोगकर्ता के लिए क्रिया चुनें</string>
     <string name="choose_action_user">इस उपयोगकर्ता के लिए क्रिया चुनें</string>
+    <string name="action_reply_title">उत्तर दें</string>
+    <string name="reply_banner_title">\@%1$s को उत्तर दे रहे हैं</string>
+    <string name="cd_cancel_reply">उत्तर रद्द करें</string>
+    <string name="cd_quoted_message">%1$s को जवाब: %2$s</string>
+    <string name="reply_show_original">मूल संदेश दिखाएं</string>
+    <string name="reply_original_not_loaded">मूल संदेश इस चैट में नहीं है</string>
+    <string name="reply_preview_photo">फ़ोटो</string>
+    <string name="reply_preview_voice">वॉइस संदेश</string>
+    <string name="reply_preview_file">फ़ाइल</string>
     <string name="action_copy_message_title">संदेश कॉपी करें</string>
     <string name="action_copy_message_subtitle">इस संदेश को क्लिपबोर्ड में कॉपी करें</string>
     <string name="action_block_title">%1$s को ब्लॉक करें</string>

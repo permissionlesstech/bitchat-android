@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.model.mediaFileName
 
 /**
@@ -16,6 +17,7 @@ object NotificationTextUtils {
      * - Audio: "🎤 sent a voice message"
      * - File (pdf): "📄 file.pdf"
      * - Reaction: "reacted 👍"
+ * - Reply: what its author wrote, without the quote
      * - Text: original message content
      */
     fun buildPrivateMessagePreview(message: BitchatMessage): String {
@@ -42,7 +44,7 @@ object NotificationTextUtils {
                     }
                 }
                 else -> MessageReactionCodec.parse(message)?.let { "reacted ${it.emoji}" }
-                    ?: message.content
+                    ?: MessageReplyCodec.bodyOf(message.content)
             }
         } catch (_: Exception) {
             // Fallback to original content on any error

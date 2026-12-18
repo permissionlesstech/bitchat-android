@@ -175,6 +175,15 @@
     <!-- Takelaka hetsika mpampiasa -->
     <string name="choose_action_message_or_user">safidio hetsika ho an\'ity hafatra na mpampiasa ity</string>
     <string name="choose_action_user">safidio hetsika ho an\'ity mpampiasa ity</string>
+    <string name="action_reply_title">Valio</string>
+    <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
+    <string name="cd_cancel_reply">Foano ny valiny</string>
+    <string name="cd_quoted_message">Valiny ho an\'i %1$s: %2$s</string>
+    <string name="reply_show_original">Asehoy ny hafatra tany am-boalohany</string>
+    <string name="reply_original_not_loaded">Tsy ao amin\'ity resaka ity ny hafatra tany am-boalohany</string>
+    <string name="reply_preview_photo">Sary</string>
+    <string name="reply_preview_voice">Hafatra feo</string>
+    <string name="reply_preview_file">Rakitra</string>
     <string name="action_copy_message_title">adikao ny hafatra</string>
     <string name="action_copy_message_subtitle">adikao ity hafatra ity any amin\'ny clipboard</string>
     <string name="action_block_title">hanorina %1$s</string>

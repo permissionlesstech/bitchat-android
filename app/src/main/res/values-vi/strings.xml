@@ -175,6 +175,15 @@
     <!-- Sheet hành động người dùng -->
     <string name="choose_action_message_or_user">Chọn hành động cho tin nhắn hoặc người dùng này</string>
     <string name="choose_action_user">Chọn hành động cho người dùng này</string>
+    <string name="action_reply_title">Trả lời</string>
+    <string name="reply_banner_title">Đang trả lời @%1$s</string>
+    <string name="cd_cancel_reply">Hủy trả lời</string>
+    <string name="cd_quoted_message">Trả lời %1$s: %2$s</string>
+    <string name="reply_show_original">Hiện tin nhắn gốc</string>
+    <string name="reply_original_not_loaded">Tin nhắn gốc không có trong cuộc trò chuyện này</string>
+    <string name="reply_preview_photo">Ảnh</string>
+    <string name="reply_preview_voice">Tin nhắn thoại</string>
+    <string name="reply_preview_file">Tệp</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
     <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào clipboard</string>
     <string name="action_block_title">Chặn %1$s</string>

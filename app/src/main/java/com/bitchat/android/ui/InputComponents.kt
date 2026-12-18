@@ -309,6 +309,8 @@ internal fun ComposerActionSurface(
 fun MessageInput(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    /** Each new non-null value focuses the field and raises the keyboard, as when a reply starts. */
+    focusRequestKey: Any? = null,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
     onSendImageNote: (String?, String?, String) -> Unit,
@@ -327,6 +329,13 @@ fun MessageInput(
     val isFocused = remember { mutableStateOf(false) }
     val hasText = value.text.isNotBlank()
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequestKey) {
+        if (focusRequestKey != null) {
+            runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
     var isRecording by remember { mutableStateOf(false) }
     var isLiveRecording by remember { mutableStateOf(false) }
     var elapsedMs by remember { mutableStateOf(0L) }

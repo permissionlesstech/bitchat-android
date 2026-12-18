@@ -175,6 +175,15 @@
     <!-- ユーザーアクション シート -->
     <string name="choose_action_message_or_user">このメッセージまたはユーザーの操作を選択</string>
     <string name="choose_action_user">このユーザーの操作を選択</string>
+    <string name="action_reply_title">返信</string>
+    <string name="reply_banner_title">\@%1$sに返信</string>
+    <string name="cd_cancel_reply">返信をキャンセル</string>
+    <string name="cd_quoted_message">%1$sへの返信: %2$s</string>
+    <string name="reply_show_original">元のメッセージを表示</string>
+    <string name="reply_original_not_loaded">元のメッセージはこのチャットにありません</string>
+    <string name="reply_preview_photo">写真</string>
+    <string name="reply_preview_voice">音声メッセージ</string>
+    <string name="reply_preview_file">ファイル</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
     <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
     <string name="action_block_title">%1$s をブロック</string>

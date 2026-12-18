@@ -216,6 +216,15 @@
     <string name="unknown">nieznany</string>
     <string name="choose_action_message_or_user">wybierz działanie dla tej wiadomości lub użytkownika</string>
     <string name="choose_action_user">wybierz działanie dla tego użytkownika</string>
+    <string name="action_reply_title">Odpowiedz</string>
+    <string name="reply_banner_title">Odpowiedź do @%1$s</string>
+    <string name="cd_cancel_reply">Anuluj odpowiedź</string>
+    <string name="cd_quoted_message">Odpowiedź do %1$s: %2$s</string>
+    <string name="reply_show_original">Pokaż oryginalną wiadomość</string>
+    <string name="reply_original_not_loaded">Oryginalnej wiadomości nie ma w tym czacie</string>
+    <string name="reply_preview_photo">Zdjęcie</string>
+    <string name="reply_preview_voice">Wiadomość głosowa</string>
+    <string name="reply_preview_file">Plik</string>
     <string name="action_copy_message_title">kopiuj wiadomość</string>
     <string name="action_copy_message_subtitle">skopiuj tę wiadomość do schowka</string>
     <string name="action_block_title">zablokuj %1$s</string>

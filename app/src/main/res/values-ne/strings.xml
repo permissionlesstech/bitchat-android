@@ -168,6 +168,15 @@
     <!-- प्रयोगकर्ता कार्य शीट -->
     <string name="choose_action_message_or_user">यो सन्देश वा प्रयोगकर्ताका लागि कार्य छान्नुहोस्</string>
     <string name="choose_action_user">यस प्रयोगकर्ताका लागि कार्य छान्नुहोस्</string>
+    <string name="action_reply_title">जवाफ दिनुहोस्</string>
+    <string name="reply_banner_title">\@%1$s लाई जवाफ दिँदै</string>
+    <string name="cd_cancel_reply">जवाफ रद्द गर्नुहोस्</string>
+    <string name="cd_quoted_message">%1$s लाई जवाफ: %2$s</string>
+    <string name="reply_show_original">मूल सन्देश देखाउनुहोस्</string>
+    <string name="reply_original_not_loaded">मूल सन्देश यो च्याटमा छैन</string>
+    <string name="reply_preview_photo">फोटो</string>
+    <string name="reply_preview_voice">भ्वाइस सन्देश</string>
+    <string name="reply_preview_file">फाइल</string>
     <string name="action_copy_message_title">सन्देश प्रतिलिपि</string>
     <string name="action_copy_message_subtitle">यो सन्देश क्लिपबोर्डमा प्रतिलिपि गर्नुहोस्</string>
     <string name="action_block_title">%1$s लाई ब्लक गर्नुहोस्</string>

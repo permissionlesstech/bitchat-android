@@ -1881,6 +1881,10 @@ fun PrivateChatSheet(
             sheetState = sheetState,
         ) {
             val reactionPicker = rememberReactionPickerState()
+            val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
+            val composerKey = com.bitchat.android.ui.replies.privateComposerKey(peerID)
+            val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
+            val replyTarget = replyTargets[composerKey]
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier.fillMaxSize()
@@ -1900,6 +1904,7 @@ fun PrivateChatSheet(
                         modifier = Modifier.weight(1f),
                         conversationKey = "dm:$peerID",
                         isGroupConversation = isGroupConversation,
+                        replyLabels = replyLabels,
                         forceScrollToBottom = forceScrollToBottom,
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },
@@ -1933,7 +1938,7 @@ fun PrivateChatSheet(
                         },
                         onSend = {
                             if (messageText.text.trim().isNotEmpty()) {
-                                viewModel.sendPrivateChatSheetMessage(peerID, messageText.text.trim()) { accepted ->
+                                viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
                                     if (accepted) {
                                         messageText =
                                             androidx.compose.ui.text.input.TextFieldValue("")
@@ -1964,7 +1969,16 @@ fun PrivateChatSheet(
                         nickname = nickname,
                         colorScheme = colorScheme,
                         // No media in groups, and none to a throwaway geohash identity
-                        showMediaButtons = !isGroupConversation && !isNostrPeer
+                        showMediaButtons = !isGroupConversation && !isNostrPeer,
+                        replyTarget = replyTarget,
+                        replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+                            quotedSender = replyTarget?.sender.orEmpty(),
+                            quoted = replyTarget?.let { target ->
+                                messages.lastOrNull { it.id == target.messageID }
+                            },
+                            isOwnName = replyTarget?.sender == nickname
+                        ),
+                        onCancelReply = { viewModel.cancelReply(composerKey) }
                     )
                 }
 
@@ -2075,7 +2089,16 @@ fun PrivateChatSheet(
                 ReactionPickerHost(
                     state = reactionPicker,
                     menuActions = { message ->
-                        messageMenuActions(message, viewModel, aboutAuthor = false)
+                        messageMenuActions(
+                            message,
+                            viewModel,
+                            aboutAuthor = false,
+                            onReply = { replied ->
+                                com.bitchat.android.ui.replies.QuotedReplies
+                                    .target(replied, replyLabels)
+                                    ?.let { viewModel.startReply(composerKey, it) }
+                            }
+                        )
                     },
                     onReact = { message, emoji ->
                         viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)

@@ -208,6 +208,15 @@
   <string name="unknown">தெரியாதது</string>
   <string name="choose_action_message_or_user">இந்த செய்தி அல்லது பயனருக்கான செயலைத் தேர்ந்தெடு</string>
   <string name="choose_action_user">இந்த பயனருக்கான செயலைத் தேர்ந்தெடு</string>
+  <string name="action_reply_title">பதிலளி</string>
+  <string name="reply_banner_title">\@%1$s-க்குப் பதிலளிக்கிறது</string>
+  <string name="cd_cancel_reply">பதிலை ரத்து செய்</string>
+  <string name="cd_quoted_message">%1$s க்கு பதில்: %2$s</string>
+  <string name="reply_show_original">அசல் செய்தியைக் காட்டு</string>
+  <string name="reply_original_not_loaded">அசல் செய்தி இந்த அரட்டையில் இல்லை</string>
+  <string name="reply_preview_photo">புகைப்படம்</string>
+  <string name="reply_preview_voice">குரல் செய்தி</string>
+  <string name="reply_preview_file">கோப்பு</string>
   <string name="action_copy_message_title">செய்தியை நகலெடு</string>
   <string name="action_copy_message_subtitle">இந்த செய்தியை கிளிப்போர்டுக்கு நகலெடு</string>
   <string name="action_block_title">%1$s ஐ தடு</string>

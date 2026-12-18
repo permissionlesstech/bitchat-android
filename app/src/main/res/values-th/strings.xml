@@ -175,6 +175,15 @@
     <!-- แผ่นการทำงานของผู้ใช้ -->
     <string name="choose_action_message_or_user">เลือกการทำงานสำหรับข้อความนี้หรือผู้ใช้นี้</string>
     <string name="choose_action_user">เลือกการทำงานสำหรับผู้ใช้นี้</string>
+    <string name="action_reply_title">ตอบกลับ</string>
+    <string name="reply_banner_title">กำลังตอบกลับ @%1$s</string>
+    <string name="cd_cancel_reply">ยกเลิกการตอบกลับ</string>
+    <string name="cd_quoted_message">ตอบกลับ %1$s: %2$s</string>
+    <string name="reply_show_original">แสดงข้อความต้นฉบับ</string>
+    <string name="reply_original_not_loaded">ข้อความต้นฉบับไม่อยู่ในแชทนี้</string>
+    <string name="reply_preview_photo">รูปภาพ</string>
+    <string name="reply_preview_voice">ข้อความเสียง</string>
+    <string name="reply_preview_file">ไฟล์</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
     <string name="action_copy_message_subtitle">คัดลอกข้อความนี้ไปยังคลิปบอร์ด</string>
     <string name="action_block_title">บล็อก %1$s</string>

@@ -102,6 +102,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
     val reactionPicker = rememberReactionPickerState()
+    val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
+    val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
 
     LaunchedEffect(selectedPrivatePeer) {
         messageText = TextFieldValue(
@@ -221,6 +223,14 @@ fun ChatScreen(viewModel: ChatViewModel) {
         }
     }
 
+    val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
+    val replyTarget = replyTargets[composerKey]
+    val replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+        quotedSender = replyTarget?.sender.orEmpty(),
+        quoted = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } },
+        isOwnName = replyTarget?.sender == nickname
+    )
+
     val knownMentionPeers = remember(
         currentChannel,
         selectedLocationChannel,
@@ -304,6 +314,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 mentionPeerIdentities = mentionPeerIdentities,
                 modifier = Modifier.fillMaxSize(),
                 conversationKey = conversationKey,
+                replyLabels = replyLabels,
                 contentPadding = PaddingValues(
                     top = statusBarHeight + headerHeight +
                         (if (showNotesStrip) notesStripHeight else 0.dp),
@@ -398,7 +409,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         },
         onSend = {
             if (messageText.text.trim().isNotEmpty()) {
-                viewModel.sendMessage(messageText.text.trim()) { accepted ->
+                viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
                     if (accepted) {
                         messageText = TextFieldValue("")
                         viewModel.setConversationDraft(selectedPrivatePeer, "")
@@ -448,7 +459,10 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 currentChannel = currentChannel,
                 nickname = nickname,
                 colorScheme = colorScheme,
-                showMediaButtons = showMediaButtons
+                showMediaButtons = showMediaButtons,
+                replyTarget = replyTarget,
+                replyAccent = replyAccent,
+                onCancelReply = { viewModel.cancelReply(composerKey) }
             )
           }
         }
@@ -510,7 +524,17 @@ fun ChatScreen(viewModel: ChatViewModel) {
 
         ReactionPickerHost(
             state = reactionPicker,
-            menuActions = { message -> messageMenuActions(message, viewModel, aboutAuthor = true) },
+            menuActions = { message ->
+                messageMenuActions(
+                    message,
+                    viewModel,
+                    aboutAuthor = true,
+                    onReply = { replied ->
+                        com.bitchat.android.ui.replies.QuotedReplies.target(replied, replyLabels)
+                            ?.let { viewModel.startReply(composerKey, it) }
+                    }
+                )
+            },
             onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
         )
     }
@@ -667,6 +691,10 @@ fun ChatInputSection(
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
+    /** The message being replied to, shown above the field until it is sent or cancelled. */
+    replyTarget: com.bitchat.android.model.ReplyTarget? = null,
+    replyAccent: androidx.compose.ui.graphics.Color = colorScheme.primary,
+    onCancelReply: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -739,9 +767,35 @@ fun ChatInputSection(
                 HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
             }
         }
+        // Kept through the exit animation, which would otherwise have nothing left to show.
+        var shownReply by remember { mutableStateOf(replyTarget) }
+        if (replyTarget != null && replyTarget != shownReply) shownReply = replyTarget
+        AnimatedVisibility(
+            visible = replyTarget != null,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                expandVertically(
+                    animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Bottom
+                ),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                shrinkVertically(
+                    animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Bottom
+                )
+        ) {
+            shownReply?.let { target ->
+                com.bitchat.android.ui.replies.ReplyComposerBanner(
+                    sender = target.sender,
+                    snippet = target.snippet,
+                    accent = replyAccent,
+                    onCancel = onCancelReply,
+                )
+            }
+        }
         MessageInput(
             value = messageText,
             onValueChange = onMessageTextChange,
+            focusRequestKey = replyTarget?.messageID,
             onSend = onSend,
             onSendVoiceNote = onSendVoiceNote,
             onSendImageNote = onSendImageNote,

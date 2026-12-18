@@ -155,6 +155,15 @@
 
     <string name="choose_action_message_or_user">bu mesaj veya kullanıcı için bir işlem seç</string>
     <string name="choose_action_user">bu kullanıcı için bir işlem seç</string>
+    <string name="action_reply_title">Yanıtla</string>
+    <string name="reply_banner_title">\@%1$s kullanıcısına yanıt</string>
+    <string name="cd_cancel_reply">Yanıtı iptal et</string>
+    <string name="cd_quoted_message">%1$s kişisine yanıt: %2$s</string>
+    <string name="reply_show_original">Orijinal mesajı göster</string>
+    <string name="reply_original_not_loaded">Orijinal mesaj bu sohbette değil</string>
+    <string name="reply_preview_photo">Fotoğraf</string>
+    <string name="reply_preview_voice">Sesli mesaj</string>
+    <string name="reply_preview_file">Dosya</string>
     <string name="action_copy_message_title">mesajı kopyala</string>
     <string name="action_copy_message_subtitle">mesajı panoya kopyala</string>
     <string name="action_block_title">%1$s kişisini engelle</string>
