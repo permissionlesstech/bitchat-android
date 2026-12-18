@@ -5,11 +5,10 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReadReceipt
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentityBridge
-import com.bitchat.android.nostr.NostrPeerInteropStore
-import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
@@ -402,22 +401,11 @@ class MessageRouter private constructor(
         }
     }
 
-    private fun resolveAccountDmPubkey(conversationID: String, rawPeerID: String): String? {
-        if (GeohashConversationRegistry.get(conversationID) != null ||
-            GeohashConversationRegistry.get(rawPeerID) != null
-        ) {
-            return null
-        }
-        return NostrPeerInteropStore.shared.accountDmPubkey(conversationID)
-            ?: NostrPeerInteropStore.shared.accountDmPubkey(rawPeerID)
-    }
+    private fun resolveAccountDmPubkey(conversationID: String, rawPeerID: String): String? =
+        AccountNostrConversations.pubkeyHex(rawPeerID, conversationID)
 
-    private fun isStandardNip17PlaintextPeer(peerID: String, conversationID: String): Boolean {
-        val pubkeyHex = resolveAccountDmPubkey(conversationID, peerID)
-            ?: ContactDirectory.resolve(conversationID).nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
-            ?: return false
-        return NostrPeerInteropStore.shared.mode(pubkeyHex) == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
-    }
+    private fun isStandardNip17PlaintextPeer(peerID: String, conversationID: String): Boolean =
+        AccountNostrConversations.isStandardNip17Plaintext(peerID, conversationID)
 
     private fun canSendViaNostr(peerID: String): Boolean {
         return try {

@@ -316,6 +316,9 @@ class NostrDirectMessageHandler(
     private fun senderDisplayName(conversationID: String, senderPubkey: String, geohash: String): String {
         if (geohash.isEmpty()) {
             contactNameProvider(conversationID)?.takeIf { it.isNotBlank() }?.let { return it }
+            // Geohash nicknames ("anon#…") belong to location personas, never to the account
+            // identity, so an unnamed account peer is labelled by its own key.
+            AccountNostrConversations.shortNpub(senderPubkey)?.let { return it }
         }
         return repo.displayNameForNostrPubkeyUI(senderPubkey)
     }

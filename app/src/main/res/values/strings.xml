@@ -458,6 +458,7 @@
   <string name="remote_media_loading">Loading…</string>
   <string name="remote_media_tap_to_retry">%1$s Tap to retry.</string>
   <string name="remote_media_not_sent">Private media was not sent: %1$s</string>
+  <string name="private_media_unsupported_standard_nostr">Private media can\'t be sent to this Nostr contact. Their app only receives text.</string>
   <string name="remote_media_error_tor">Tor is not connected yet.</string>
   <string name="remote_media_error_server">The media server could not be reached.</string>
   <string name="remote_media_error_gone">The file is no longer available.</string>

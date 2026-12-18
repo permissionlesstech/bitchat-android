@@ -292,7 +292,8 @@ class ChatViewModel(
         messageManager,
         channelManager,
         viewModelScope,
-        RemoteMediaService.getInstance(application)
+        RemoteMediaService.getInstance(application),
+        getString = application::getString
     ) { mesh }
     
     // Delegate handler for mesh callbacks
