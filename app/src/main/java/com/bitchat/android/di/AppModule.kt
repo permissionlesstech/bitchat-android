@@ -17,7 +17,12 @@ import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.onboarding.DeviceReadiness
 import com.bitchat.android.onboarding.ReadinessSource
 import com.bitchat.android.panic.AppProcessRestarter
+import com.bitchat.android.panic.ClipboardPanicCleanup
+import com.bitchat.android.panic.DebugBuffersPanicCleanup
+import com.bitchat.android.panic.NotificationsPanicCleanup
+import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.ProcessRestarter
+import dagger.multibindings.IntoSet
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.SeenMessageStore
@@ -50,6 +55,18 @@ abstract class AppBindingsModule {
     @Binds
     @Singleton
     abstract fun bindReadinessSource(impl: DeviceReadiness): ReadinessSource
+
+    @Binds
+    @IntoSet
+    abstract fun bindNotificationsPanicCleanup(impl: NotificationsPanicCleanup): PanicCleanup
+
+    @Binds
+    @IntoSet
+    abstract fun bindClipboardPanicCleanup(impl: ClipboardPanicCleanup): PanicCleanup
+
+    @Binds
+    @IntoSet
+    abstract fun bindDebugBuffersPanicCleanup(impl: DebugBuffersPanicCleanup): PanicCleanup
 }
 
 @Module

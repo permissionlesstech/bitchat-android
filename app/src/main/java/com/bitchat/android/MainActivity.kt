@@ -55,6 +55,9 @@ import com.bitchat.android.onboarding.AppPhase
 import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.OnboardingRouteContent
 import com.bitchat.android.onboarding.ReadinessSource
+import com.bitchat.android.panic.ProcessRestarter
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.panic.WipeIncompleteScreen
 import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
@@ -96,6 +99,7 @@ class MainActivity : OrientationAwareActivity() {
     @Inject lateinit var chatSessionStartup: ChatSessionStartup
     @Inject lateinit var liveVoiceManager: LiveVoiceManager
     @Inject lateinit var nearbyNotesController: NearbyNotesController
+    @Inject lateinit var processRestarter: ProcessRestarter
 
     private val chatViewModel: ChatViewModel by viewModels()
     private var launchIntentHandled = false
@@ -154,7 +158,24 @@ class MainActivity : OrientationAwareActivity() {
 
         enableEdgeToEdge()
 
-        launchIntentHandled = LaunchIntentPolicy.launchIntentAlreadyHandled(
+        if (StartupWipe.isIncompleteOnLaunch) {
+            setContent {
+                BitchatTheme {
+                    WipeIncompleteScreen(
+                        onRetryWipe = {
+                            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                StartupWipe.finishPendingWipe(applicationContext)
+                                processRestarter.restart(reopenOnlyIfInFront = false)
+                            }
+                        }
+                    )
+                }
+            }
+            return
+        }
+
+        val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
+        launchIntentHandled = staleSavedScreens || LaunchIntentPolicy.launchIntentAlreadyHandled(
             hasSavedInstanceState = savedInstanceState != null,
             alreadyHandledInRetainedSession = launchIntentHandled
         )
@@ -169,7 +190,9 @@ class MainActivity : OrientationAwareActivity() {
             retrying = startupGate.retrying.value
         )
         if (navigator.backStack.isEmpty()) {
-            val savedStack = savedInstanceState?.getStringArrayList(KEY_NAV_BACK_STACK)
+            val savedStack = if (staleSavedScreens) null else {
+                savedInstanceState?.getStringArrayList(KEY_NAV_BACK_STACK)
+            }
             if (!navigator.restore(savedStack)) {
                 navigator.initializeIfEmpty(initialRoot)
             }
@@ -421,6 +444,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (StartupWipe.isIncompleteOnLaunch) return
         startupGate.onResumed()
         if (startupGate.phase.value == AppPhase.READY) {
             try {
@@ -431,6 +455,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (StartupWipe.isIncompleteOnLaunch) return
         if (startupGate.phase.value == AppPhase.READY) {
             try {
                 meshAccess.unified.delegate = null
@@ -439,9 +464,13 @@ class MainActivity : OrientationAwareActivity() {
     }
 
     override fun onDestroy() {
-        privateChatSession.onNavigateToPrivateChat = null
-        privateChatSession.onClosePrivateChat = null
-        startupGate.setForegroundServiceRequester(null)
+        if (::privateChatSession.isInitialized) {
+            privateChatSession.onNavigateToPrivateChat = null
+            privateChatSession.onClosePrivateChat = null
+        }
+        if (::startupGate.isInitialized) {
+            startupGate.setForegroundServiceRequester(null)
+        }
         try {
             unregisterReceiver(forceFinishReceiver)
         } catch (_: Exception) { }

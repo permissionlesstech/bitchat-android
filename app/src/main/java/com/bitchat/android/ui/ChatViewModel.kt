@@ -28,7 +28,8 @@ import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.nostr.LocationNotesManager
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrRelayManager
-import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.panic.PanicClear
+import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DeletedPrivateConversation
@@ -81,12 +82,7 @@ class ChatViewModel @Inject constructor(
     private val messageSender: MessageSender,
     private val chatSessionStartup: ChatSessionStartup,
     private val chatMeshDelegate: ChatMeshDelegate,
-    private val groupRuntime: GroupRuntime,
-    private val remoteMediaService: RemoteMediaService,
-    private val locationChannelManager: Lazy<LocationChannelManager>,
-    private val conversationListPreferences: ConversationListPreferences,
-    private val seenMessageStore: SeenMessageStore,
-    private val identityManager: SecureIdentityStateManager,
+    private val panicClear: PanicClear,
     private val meshAccess: MeshAccess
 ) : AndroidViewModel(application) {
 
@@ -279,6 +275,22 @@ class ChatViewModel @Inject constructor(
                 verificationHandler = verificationHandler,
                 mediaSendingManager = mediaSendingManager
             )
+            val panicClear = PanicClear(
+                application = application,
+                locationChannelManager = locationChannelManagerLazy,
+                groupRuntime = groupRuntime,
+                mediaSendingManager = mediaSendingManager,
+                remoteMediaService = remoteMediaService,
+                geohashSession = geohashSession,
+                meshAccess = meshAccess,
+                messageManager = messageManager,
+                channelManager = channelManager,
+                privateChatManager = privateChatManager,
+                messageSender = messageSender,
+                chatSessionStartup = chatSessionStartup,
+                cleanups = emptySet(),
+                restarter = ProcessRestarter {}
+            )
             return ChatViewModel(
                 application = application,
                 state = state,
@@ -298,12 +310,7 @@ class ChatViewModel @Inject constructor(
                 messageSender = messageSender,
                 chatSessionStartup = chatSessionStartup,
                 chatMeshDelegate = chatMeshDelegate,
-                groupRuntime = groupRuntime,
-                remoteMediaService = remoteMediaService,
-                locationChannelManager = locationChannelManagerLazy,
-                conversationListPreferences = conversationListPreferences,
-                seenMessageStore = seenMessageStore,
-                identityManager = identityManager,
+                panicClear = panicClear,
                 meshAccess = meshAccess
             )
         }
@@ -617,133 +624,10 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    // MARK: - Emergency Clear (replaced by fail-closed SandboxWipe + restart in Stage 5)
-    private var panicClearInProgress = false
-
+    // MARK: - Emergency Clear (Fail-closed SandboxWipe + fresh process restart)
     fun panicClearAllData() {
-        if (panicClearInProgress) return
-        panicClearInProgress = true
         viewModelScope.launch {
-            try {
-                performPanicClearAllData()
-            } finally {
-                panicClearInProgress = false
-            }
+            panicClear.execute()
         }
-    }
-
-    private suspend fun performPanicClearAllData() {
-        Log.w(TAG, "🚨 PANIC MODE ACTIVATED - Clearing all sensitive data")
-        runCatching { locationChannelManager.get().disableLocationServices() }
-        groupRuntime.suspendForPanic()
-        mediaSendingManager.clearPendingPrivateMediaConsent()
-
-        chatSessionStartup.resetIdentityCache()
-        runCatching { meshAccess.unified.clearAllInternalData() }
-        val conversationsCleared = AppStateStore.panicClearPrivateConversations()
-
-        remoteMediaService.cancelAll()
-
-        AppStateStore.clear()
-        messageManager.clearAllMessages()
-        channelManager.clearAllChannels()
-        privateChatManager.clearAllPrivateChats()
-        dataManager.clearAllData()
-        conversationListPreferences.clearAll()
-        messageSender.clearAllReplies()
-
-        var wipeComplete = true
-
-        if (!groupRuntime.wipe()) {
-            Log.e(TAG, "Private-group panic wipe could not be completed")
-            wipeComplete = false
-        }
-        try { seenMessageStore.clear() } catch (_: Exception) { wipeComplete = false }
-        try { MessageRouter.tryGetInstance()?.clearAll() } catch (_: Exception) { wipeComplete = false }
-        SpamFilter.shared.reset()
-        if (!clearEmojiPickerHistory(getApplication())) wipeComplete = false
-        if (!clearAllCryptographicData()) wipeComplete = false
-
-        notificationManager.clearAllNotifications(removeConversationShortcuts = true)
-        if (!FileUtils.clearAllMedia(getApplication())) wipeComplete = false
-
-        try {
-            try {
-                GeohashBookmarksStore.getInstance(getApplication()).clearAll()
-            } catch (_: Exception) {
-                wipeComplete = false
-            }
-            try {
-                locationChannelManager.get().clearPersistedChannel()
-            } catch (_: Exception) {
-                wipeComplete = false
-            }
-            if (!geohashSession.panicReset(reconnectRelays = conversationsCleared)) wipeComplete = false
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to reset Nostr/geohash: ${e.message}")
-            wipeComplete = false
-        }
-
-        val newNickname = "anon${Random.nextInt(1000, 9999)}"
-        state.setNickname(newNickname)
-        dataManager.saveNickname(newNickname)
-
-        if (!conversationsCleared) {
-            Log.e(TAG, "🚨 PANIC MODE INCOMPLETE - conversation database wipe failed")
-            messageManager.addSystemMessage(
-                getApplication<Application>().getString(R.string.system_panic_incomplete)
-            )
-            return
-        }
-
-        AppStateStore.resumePrivateConversationsAfterPanic()
-        groupRuntime.resumeAfterPanic()
-        recreateMeshServiceAfterPanic()
-
-        val outcome = if (wipeComplete) {
-            R.string.system_panic_completed
-        } else {
-            Log.e(TAG, "🚨 PANIC MODE INCOMPLETE - a wipe stage did not confirm")
-            R.string.system_panic_incomplete
-        }
-        messageManager.addSystemMessage(getApplication<Application>().getString(outcome))
-        Log.w(TAG, "🚨 PANIC MODE COMPLETED - New identity: ${meshAccess.myPeerID}")
-    }
-
-    private fun recreateMeshServiceAfterPanic() {
-        val oldPeerID = meshAccess.myPeerID
-        MeshServiceHolder.clear()
-        val freshMeshService = MeshServiceHolder.getOrCreate(getApplication())
-        val freshUnifiedMeshService = MeshServiceHolder.getUnifiedOrCreate(getApplication())
-        meshAccess.replaceForPanic(freshMeshService, freshUnifiedMeshService)
-        freshUnifiedMeshService.delegate = chatMeshDelegate
-        freshUnifiedMeshService.startServices()
-        freshUnifiedMeshService.sendBroadcastAnnounce()
-        Log.d(TAG, "✅ Mesh service recreated. Old peerID: $oldPeerID, New peerID: ${meshAccess.myPeerID}")
-    }
-
-    private fun clearAllCryptographicData(): Boolean {
-        var cleared = true
-        try {
-            if (!meshAccess.unified.clearAllEncryptionData()) cleared = false
-            try {
-                if (!identityManager.clearIdentityData()) cleared = false
-                if (!identityManager.clearSecureValuesSynchronously("favorite_relationships", "favorite_peerid_index")) {
-                    cleared = false
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "❌ Failed to clear secure identity state: ${e.message}")
-                cleared = false
-            }
-            try {
-                FavoritesPersistenceService.shared.clearAllFavorites()
-            } catch (_: Exception) {
-                cleared = false
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Error clearing cryptographic data: ${e.message}")
-            cleared = false
-        }
-        return cleared
     }
 }

@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 import java.security.MessageDigest
 import android.util.Base64
 import android.util.Log
@@ -48,9 +51,28 @@ class SecureIdentityStateManager {
 
         // Share a single EncryptedSharedPreferences instance per application context to avoid
         // repeating Android Keystore MasterKey IPC and Tink keyset initialization across callers.
+        private val storageLock = ReentrantReadWriteLock()
         private val prefsInitLock = Any()
         private var cachedAppContext: Context? = null
         private var cachedEncryptedPrefs: SharedPreferences? = null
+
+        /** Runs [block] while excluding concurrent panic wipes from tearing down Keystore/prefs. */
+        fun <T> outsideAnyWipe(block: () -> T): T = storageLock.read(block)
+
+        /** Acquires exclusive access during panic wipe so no thread can rebuild MasterKey mid-wipe. */
+        fun <T> excludingOtherThreads(block: () -> T): T = storageLock.write(block)
+
+        /** Drops cached EncryptedSharedPreferences and read-through caches after a sandbox wipe. */
+        fun dropSharedStorage() {
+            synchronized(prefsInitLock) {
+                cachedAppContext = null
+                cachedEncryptedPrefs = null
+            }
+            synchronized(privateMediaPinsLock) {
+                privateMediaPinsEpoch++
+                encryptedStringSetCache.clear()
+            }
+        }
 
         // In-memory read-through cache for hot encrypted string-set keys on the shared
         // EncryptedSharedPreferences instance. Test-only plain SharedPreferences bypass this
@@ -73,30 +95,31 @@ class SecureIdentityStateManager {
             return true
         }
 
-        private fun getOrCreateEncryptedPrefs(context: Context): SharedPreferences {
-            val appCtx = context.applicationContext ?: context
-            synchronized(prefsInitLock) {
-                if (cachedAppContext === appCtx) {
-                    cachedEncryptedPrefs?.let { return it }
+        private fun getOrCreateEncryptedPrefs(context: Context): SharedPreferences =
+            storageLock.read {
+                val appCtx = context.applicationContext ?: context
+                synchronized(prefsInitLock) {
+                    if (cachedAppContext === appCtx) {
+                        cachedEncryptedPrefs?.let { return@read it }
+                    }
+                    val masterKey = MasterKey.Builder(appCtx, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    val created = EncryptedSharedPreferences.create(
+                        appCtx,
+                        PREFS_NAME,
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                    cachedAppContext = appCtx
+                    cachedEncryptedPrefs = created
+                    synchronized(privateMediaPinsLock) {
+                        encryptedStringSetCache.clear()
+                    }
+                    created
                 }
-                val masterKey = MasterKey.Builder(appCtx, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                val created = EncryptedSharedPreferences.create(
-                    appCtx,
-                    PREFS_NAME,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-                cachedAppContext = appCtx
-                cachedEncryptedPrefs = created
-                synchronized(privateMediaPinsLock) {
-                    encryptedStringSetCache.clear()
-                }
-                return created
             }
-        }
     }
     
     private val prefs: SharedPreferences
