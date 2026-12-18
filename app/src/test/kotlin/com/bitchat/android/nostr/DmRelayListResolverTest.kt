@@ -1,0 +1,209 @@
+package com.bitchat.android.nostr
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DmRelayListResolverTest {
+
+    @Test
+    fun `parses verified kind-10050, rejects forged or non-public URLs, and unsubscribes on match`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        var nowMs = 1_000_000L
+
+        val subscribed = mutableListOf<Triple<String, NostrFilter, (NostrEvent) -> Unit>>()
+        val unsubscribed = mutableListOf<String>()
+
+        val resolver = DmRelayListResolver(
+            subscribe = { filter, id, _, handler ->
+                subscribed += Triple(id, filter, handler)
+            },
+            unsubscribe = { id -> unsubscribed += id },
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { nowMs },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 60_000L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+
+        val peer = NostrIdentity.generate()
+        val attacker = NostrIdentity.generate()
+        val resolvedCallbacks = mutableListOf<List<String>>()
+
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { resolvedCallbacks += it })
+        // Duplicate call while in flight is skipped.
+        assertFalse(resolver.resolveIfStale(peer.publicKeyHex))
+        assertEquals(1, subscribed.size)
+
+        val (subId, filter, handler) = subscribed.single()
+        assertEquals(listOf(NostrKind.DM_RELAY_LIST), filter.kinds)
+        assertEquals(listOf(peer.publicKeyHex), filter.authors)
+
+        // 1. Forged signature event is ignored; subscription remains active.
+        val validBase = NostrProtocol.createDmRelayListEvent(
+            listOf("wss://forged.example.org"),
+            peer
+        )
+        handler(validBase.copy(sig = "0".repeat(128)))
+        assertTrue(store.dmRelays(peer.publicKeyHex).isEmpty())
+        assertTrue(unsubscribed.isEmpty())
+
+        // 2. Event signed by a different author is ignored.
+        handler(
+            NostrProtocol.createDmRelayListEvent(
+                listOf("wss://attacker.example.org"),
+                attacker
+            )
+        )
+        assertTrue(store.dmRelays(peer.publicKeyHex).isEmpty())
+        assertTrue(unsubscribed.isEmpty())
+
+        // 3. Event with only private/invalid URLs is ignored.
+        val privateOnly = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = 100,
+            kind = NostrKind.DM_RELAY_LIST,
+            tags = listOf(
+                listOf("relay", "ws://insecure.example.org"),
+                listOf("relay", "wss://127.0.0.1"),
+                listOf("relay", "wss://169.254.169.254"),
+                listOf("relay", "wss://internal.local")
+            ),
+            content = ""
+        ).sign(peer.privateKeyHex)
+        handler(privateOnly)
+        assertTrue(store.dmRelays(peer.publicKeyHex).isEmpty())
+        assertTrue(unsubscribed.isEmpty())
+
+        // 4. Valid signed kind-10050 with mixed valid + private URLs caches only validated public wss:// URLs.
+        val validEvent = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = 200,
+            kind = NostrKind.DM_RELAY_LIST,
+            tags = listOf(
+                listOf("relay", "WSS://Peer-One.Example.ORG:443/"),
+                listOf("relay", "wss://10.0.0.1"),
+                listOf("relay", "wss://peer-two.example.net/nostr/")
+            ),
+            content = ""
+        ).sign(peer.privateKeyHex)
+        handler(validEvent)
+
+        val expected = listOf(
+            "wss://peer-one.example.org",
+            "wss://peer-two.example.net/nostr"
+        )
+        assertEquals(expected, store.dmRelays(peer.publicKeyHex))
+        assertEquals(listOf(expected), resolvedCallbacks)
+        assertEquals(listOf(subId), unsubscribed)
+
+        // Cooldown prevents spamming relays immediately after resolution.
+        assertFalse(resolver.resolveIfStale(peer.publicKeyHex))
+
+        // After cooldown elapses, a fresh lookup is allowed.
+        nowMs += 60_001L
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex))
+        assertEquals(2, subscribed.size)
+        resolver.clear()
+    }
+
+    @Test
+    fun `timeout unsubscribes and clear resets state for panic wipe`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        val nowMs = 2_000_000L
+
+        val subscribedIds = mutableListOf<String>()
+        val unsubscribedIds = mutableListOf<String>()
+
+        val resolver = DmRelayListResolver(
+            subscribe = { _, id, _, _ -> subscribedIds += id },
+            unsubscribe = { id -> unsubscribedIds += id },
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { nowMs },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 60_000L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+
+        val peer = NostrIdentity.generate()
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex))
+        assertEquals(1, subscribedIds.size)
+        assertTrue(unsubscribedIds.isEmpty())
+
+        testScope.advanceTimeBy(4_000L)
+        testScope.runCurrent()
+        assertEquals(subscribedIds, unsubscribedIds)
+
+        // Panic clear resets cooldown so the same pubkey can be queried immediately after wipe.
+        resolver.clear()
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex))
+        assertEquals(2, subscribedIds.size)
+
+        // Clearing while a lookup is active unsubscribes it immediately.
+        resolver.clear()
+        assertEquals(subscribedIds, unsubscribedIds)
+    }
+
+    @Test
+    fun `callers joining an in-flight lookup are notified once, and never on timeout`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        val handlers = mutableListOf<(NostrEvent) -> Unit>()
+
+        val resolver = DmRelayListResolver(
+            subscribe = { _, _, _, handler -> handlers += handler },
+            unsubscribe = {},
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { 3_000_000L },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 0L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+        val peer = NostrIdentity.generate()
+        val first = mutableListOf<List<String>>()
+        val joined = mutableListOf<List<String>>()
+
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { first += it })
+        // A second caller joins the running lookup instead of starting another one.
+        assertFalse(resolver.resolveIfStale(peer.publicKeyHex) { joined += it })
+        assertEquals(1, handlers.size)
+
+        val relayList = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = 300,
+            kind = NostrKind.DM_RELAY_LIST,
+            tags = listOf(listOf("relay", "wss://inbox.example.org")),
+            content = ""
+        ).sign(peer.privateKeyHex)
+        handlers.single()(relayList)
+        // A late duplicate from another relay does not notify anyone again.
+        handlers.single()(relayList)
+
+        val expected = listOf(listOf("wss://inbox.example.org"))
+        assertEquals(expected, first)
+        assertEquals(expected, joined)
+
+        // A lookup that times out without an answer leaves its waiter uncalled.
+        val unanswered = mutableListOf<List<String>>()
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { unanswered += it })
+        testScope.advanceTimeBy(4_000L)
+        testScope.runCurrent()
+        assertTrue(unanswered.isEmpty())
+        resolver.clear()
+    }
+}

@@ -59,6 +59,7 @@ class NostrRelayManager internal constructor(
         private const val BACKGROUND_DEAD_RELAY_BACKOFF_MS = 15 * 60_000L
         private const val BACKGROUND_DEAD_RELAY_MIN_ATTEMPTS = 4
         private const val PUBLISH_CONFIRMATION_TIMEOUT_MS = 10_000L
+        private const val MAX_DIRECT_MESSAGE_EXTRA_RELAYS = 32
         const val OWNER_LEGACY = "legacy"
         const val OWNER_BACKGROUND = "background"
         
@@ -274,6 +275,11 @@ class NostrRelayManager internal constructor(
     private val liveGeohashTokens = ConcurrentHashMap<String, Long>()
     private val liveLocationRelayTokens = ConcurrentHashMap<String, Long>()
     private val nonLiveRelayUrls = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * Recipient kind-10050 inbox relays in least-recently-used order (access-ordered), capped at
+     * [MAX_DIRECT_MESSAGE_EXTRA_RELAYS]. Guarded by itself.
+     */
+    private val directMessageExtraRelayUrls = LinkedHashMap<String, Unit>(16, 0.75f, true)
     private val liveLocationConnectionJobs = ConcurrentHashMap.newKeySet<Job>()
 
     // --- Public API for geohash-specific operation ---
@@ -698,6 +704,77 @@ class NostrRelayManager internal constructor(
         if (!queued) return
     }
     
+    /**
+     * Validates and ensures connections to extra NIP-17 kind-10050 DM relays via the existing
+     * Tor-aware WebSocket factory. Enforces public `wss://` validation and a bounded relay cap.
+     *
+     * A requested inbox relay always gets a slot: once [MAX_DIRECT_MESSAGE_EXTRA_RELAYS] inbox
+     * relays are held, the least recently requested ones are evicted and released, unless a
+     * geohash route or subscription still needs them.
+     *
+     * Returns the normalized public relay URLs that are eligible for DM fan-out.
+     */
+    fun ensureDirectMessageRelays(relayUrls: List<String>): List<String> {
+        val validated = relayUrls
+            .mapNotNull(NostrProtocol::normalizeRelayUrl)
+            .distinct()
+        if (validated.isEmpty()) return emptyList()
+
+        val eligibleExtras = validated
+            .filterNot { it in DEFAULT_RELAYS }
+            .take(MAX_DIRECT_MESSAGE_EXTRA_RELAYS)
+        val evicted = mutableListOf<String>()
+        synchronized(directMessageExtraRelayUrls) {
+            // put() also marks an already-held relay as most recently used.
+            eligibleExtras.forEach { directMessageExtraRelayUrls[it] = Unit }
+            val iterator = directMessageExtraRelayUrls.keys.iterator()
+            while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS) {
+                evicted += iterator.next()
+                iterator.remove()
+            }
+        }
+        if (evicted.isNotEmpty()) releaseRelays(evicted)
+
+        if (eligibleExtras.isNotEmpty()) {
+            val connectable = eligibleExtras.filterTo(mutableSetOf()) {
+                !liveLocationRelayTokens.containsKey(it) || it in nonLiveRelayUrls
+            }
+            if (connectable.isNotEmpty()) {
+                nonLiveRelayUrls.addAll(connectable)
+                ensureConnectionsFor(connectable)
+            }
+        }
+
+        return validated.filter { it in DEFAULT_RELAYS || it in eligibleExtras }
+    }
+
+    /**
+     * Sends a direct-message event to [DEFAULT_RELAYS] plus any validated recipient kind-10050
+     * relay hints. Connections always traverse the existing Tor-aware WebSocket client.
+     */
+    fun sendEventToDirectMessageRelays(
+        event: NostrEvent,
+        extraRelayUrls: List<String> = emptyList()
+    ) {
+        val validatedExtra = if (extraRelayUrls.isNotEmpty()) {
+            ensureDirectMessageRelays(extraRelayUrls)
+        } else {
+            emptyList()
+        }
+        val targets = (DEFAULT_RELAYS + validatedExtra).distinct()
+        sendEvent(event, relayUrls = targets)
+    }
+
+    /**
+     * Sends an event that already went to the default DM relays to the validated recipient
+     * inbox relays in [inboxRelayUrls] only, e.g. once a kind-10050 lookup completes.
+     */
+    fun sendEventToInboxRelays(event: NostrEvent, inboxRelayUrls: List<String>) {
+        val targets = ensureDirectMessageRelays(inboxRelayUrls)
+        if (targets.isEmpty()) return
+        sendEvent(event, relayUrls = targets)
+    }
+
     /** Whether a relay that carries direct messages is connected. */
     val isDirectMessageRelayConnected: Boolean
         get() = isDirectMessageRelayConnected(relays.value)
@@ -706,12 +783,23 @@ class NostrRelayManager internal constructor(
         relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
 
     /**
-     * Publishes [event] to the connected default relays and reports whether one accepted it.
+     * Publishes [event] to the connected default DM relays (plus any validated [extraRelayUrls])
+     * and reports whether at least one accepted it via NIP-01 `OK`.
      * Unlike [sendEvent], nothing is queued for later. The caller keeps the message and retries.
      */
-    fun sendEventConfirmed(event: NostrEvent, onResult: (Boolean) -> Unit) {
+    fun sendEventConfirmed(
+        event: NostrEvent,
+        extraRelayUrls: List<String> = emptyList(),
+        onResult: (Boolean) -> Unit
+    ) {
+        val validatedExtra = if (extraRelayUrls.isNotEmpty()) {
+            ensureDirectMessageRelays(extraRelayUrls)
+        } else {
+            emptyList()
+        }
+        val targetSet = (DEFAULT_RELAYS + validatedExtra).toSet()
         val sockets = relays.value
-            .filter { it.isConnected && it.url in DEFAULT_RELAYS }
+            .filter { it.isConnected && it.url in targetSet }
             .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
         if (sockets.isEmpty()) return onResult(false)
         publishConfirmations.expect(event.id, sockets.mapTo(HashSet()) { it.first }, onResult)
@@ -969,6 +1057,7 @@ class NostrRelayManager internal constructor(
     private fun forgetSessionRelays() {
         liveGeohashTokens.clear()
         liveLocationRelayTokens.clear()
+        synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.clear() }
         nonLiveRelayUrls.retainAll(DEFAULT_RELAYS.toSet())
         synchronized(relaysList) {
             relaysList.clear()

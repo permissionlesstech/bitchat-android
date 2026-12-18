@@ -59,6 +59,27 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
     }
 
     @Test
+    fun `inbox relays beyond the cap evict and release the least recently used one`() {
+        connectAndForgetInitialSockets()
+        val inboxes = (1..32).map { "wss://inbox-$it.example.org" }
+        inboxes.forEach { manager.ensureDirectMessageRelays(listOf(it)) }
+        dispatcher.scheduler.runCurrent()
+        // Requesting the first inbox again makes the second one the least recently used.
+        manager.ensureDirectMessageRelays(listOf(inboxes[0]))
+
+        val newcomer = "wss://inbox-33.example.org"
+        assertEquals(listOf(newcomer), manager.ensureDirectMessageRelays(listOf(newcomer)))
+        dispatcher.scheduler.runCurrent()
+
+        val urls = manager.getRelayStatuses().map { it.url }.toSet()
+        assertTrue(newcomer in urls)
+        assertTrue(inboxes[0] in urls)
+        assertFalse(inboxes[1] in urls)
+        assertTrue(factory.openedSinceReset.single { it.url == inboxes[1] }.closed)
+        assertFalse(factory.openedSinceReset.single { it.url == inboxes[0] }.closed)
+    }
+
+    @Test
     fun `panic wipe does not reconnect relays that only the wiped session used`() {
         connectAndForgetInitialSockets()
         manager.connectToRelays(listOf(SESSION_RELAY))

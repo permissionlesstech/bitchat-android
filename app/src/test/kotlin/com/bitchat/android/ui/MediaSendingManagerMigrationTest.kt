@@ -75,6 +75,7 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
+            getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {
@@ -129,6 +130,7 @@ class MediaSendingManagerMigrationTest {
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
                 internetMedia = mock(),
                 mediaWorkDispatcher = dispatcher,
+                getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
                 getMeshService = { mesh }
             )
 
@@ -623,6 +625,7 @@ class MediaSendingManagerMigrationTest {
             CoroutineScope(SupervisorJob() + dispatcher),
             internetMedia = internetMedia,
             mediaWorkDispatcher = dispatcher,
+            getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
             getMeshService = { mesh }
         )
     }

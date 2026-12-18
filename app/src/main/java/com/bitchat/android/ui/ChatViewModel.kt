@@ -293,7 +293,8 @@ class ChatViewModel(
         messageManager,
         channelManager,
         viewModelScope,
-        RemoteMediaService.getInstance(application)
+        RemoteMediaService.getInstance(application),
+        getString = application::getString
     ) { mesh }
     
     // Delegate handler for mesh callbacks
@@ -1030,7 +1031,10 @@ class ChatViewModel(
                 selectedPeerID = targetKey,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
                 )
                 canonical ?: targetKey
@@ -1250,7 +1254,10 @@ class ChatViewModel(
                 selectedPeerID = targetPeerID,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
             )
         )
@@ -1789,6 +1796,17 @@ class ChatViewModel(
             try {
                 val locationManager = com.bitchat.android.geohash.LocationChannelManager.getInstance(getApplication())
                 locationManager.clearPersistedChannel()
+            } catch (_: Exception) {
+                wipeComplete = false
+            }
+
+            if (!com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()) {
+                Log.e(TAG, "Nostr peer interop store panic wipe could not be completed")
+                wipeComplete = false
+            }
+            try {
+                com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+                com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
             } catch (_: Exception) {
                 wipeComplete = false
             }

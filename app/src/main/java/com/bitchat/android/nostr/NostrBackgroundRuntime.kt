@@ -39,6 +39,8 @@ object NostrBackgroundRuntime {
     @Volatile private var activeGeohash: String? = null
     @Volatile private var activeGeohashLiveToken: Long? = null
     @Volatile private var conversationGeohash: String? = null
+    /** Stealth Mode hook (PRV-1): return `false` to suppress publishing kind-10050 DM relay lists. */
+    @Volatile internal var allowDmRelayListPublish: () -> Boolean = { true }
     private lateinit var application: Application
     private lateinit var subscriptions: NostrSubscriptionManager
     private lateinit var locationChannels: LocationChannelManager
@@ -60,6 +62,7 @@ object NostrBackgroundRuntime {
 
         subscriptions.connect()
         subscribeAccountDm()
+        observeDirectMessageRelayConnectivity()
         observeSelectedChannel()
         startPresenceScheduler()
     }
@@ -102,6 +105,42 @@ object NostrBackgroundRuntime {
             id = "chat-messages",
             handler = { event ->
                 eventProcessor.onAccountDm(event, identity)
+            }
+        )
+        publishDmRelayListIfConnected()
+    }
+
+    private fun observeDirectMessageRelayConnectivity() {
+        val relayManager = NostrRelayManager.getInstance(application)
+        scope.launch {
+            relayManager.relays
+                .map { relayManager.isDirectMessageRelayConnected(it) }
+                .distinctUntilChanged()
+                .collect { connected ->
+                    if (connected) {
+                        publishDmRelayListIfConnected()
+                    }
+                }
+        }
+    }
+
+    private fun publishDmRelayListIfConnected() {
+        if (!initialized) return
+        val relayManager = NostrRelayManager.getInstance(application)
+        if (!relayManager.isDirectMessageRelayConnected) return
+        val identity = NostrIdentityBridge.getCurrentNostrIdentity(application) ?: return
+        val publisher = DmRelayListPublisher.getInstance(application)
+        publisher.publishIfChanged(
+            identity = identity,
+            relays = NostrRelayManager.defaultRelays(),
+            allowPublish = allowDmRelayListPublish,
+            send = { event, onAccepted ->
+                relayManager.sendEventConfirmed(event, onResult = onAccepted)
+            },
+            isStillCurrent = {
+                NostrIdentityBridge.getCurrentNostrIdentity(application)
+                    ?.publicKeyHex
+                    ?.equals(identity.publicKeyHex, ignoreCase = true) == true
             }
         )
     }
