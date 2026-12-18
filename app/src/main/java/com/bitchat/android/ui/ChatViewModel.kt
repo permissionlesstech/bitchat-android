@@ -1654,6 +1654,9 @@ class ChatViewModel(
 
     private suspend fun performPanicClearAllData() {
         Log.w(TAG, "🚨 PANIC MODE ACTIVATED - Clearing all sensitive data")
+        val liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(getApplication())
+        val liveVoicePanicGeneration = liveVoiceManager.suspendForPanic()
+        val wifiPanicGeneration = com.bitchat.android.wifiaware.WifiAwareController.suspendForPanic()
         try {
             com.bitchat.android.geohash.LocationChannelManager
                 .getInstance(getApplication())
@@ -1773,6 +1776,8 @@ class ChatViewModel(
             .resumePrivateConversationsAfterPanic()
         groupRuntime.resumeAfterPanic()
         recreateMeshServiceAfterPanic()
+        liveVoiceManager.resumeAfterPanic(liveVoicePanicGeneration)
+        com.bitchat.android.wifiaware.WifiAwareController.resumeAfterPanic(wifiPanicGeneration)
 
         // In a duress scenario "did it work?" must not be a guess: the natural
         // response to uncertainty is to trigger the wipe again. Announce success

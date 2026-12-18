@@ -3,8 +3,11 @@ package com.bitchat.android.wifiaware
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +17,6 @@ import kotlinx.coroutines.launch
 import androidx.annotation.VisibleForTesting
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * WifiAwareController manages lifecycle and debug surfacing for the WifiAwareMeshService.
@@ -29,11 +31,17 @@ object WifiAwareController {
     private var appContext: Context? = null
     private val lifecycleLock = Any()
     private var starting = false
-    private val restartInFlight = AtomicBoolean(false)
-    private val restartRequested = AtomicBoolean(false)
+    private var lifecycleGeneration = 0L
+    private var stopsInProgress = 0
+    private var restartAfterStart = false
+    private var restartAfterStop = false
+    private var panicSuspended = false
+    private var panicGeneration = 0L
+    private var restartJob: Job? = null
+    private var restartRequested = false
     // Monotonic. A deadline rather than a delay, so a request coalesced into a running loop
     // still holds that loop back; the latest deadline requested wins.
-    private val restartNotBeforeMs = AtomicLong(Long.MIN_VALUE)
+    private var restartNotBeforeMs = Long.MIN_VALUE
     private var awareReceiverRegistered = false
     private var lastBlockedReason: String? = null
 
@@ -57,7 +65,7 @@ object WifiAwareController {
 
     private fun heldForHotspot(): Boolean = isHeldForHotspot()
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    @Volatile private var scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val _enabled = MutableStateFlow(false)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
@@ -113,6 +121,44 @@ object WifiAwareController {
         _enabled.value = value
         if (value) startIfPossible() else stop()
     }
+
+    /** Hold replacement startup across panic cleanup, including a failed conversation wipe awaiting retry. */
+    fun suspendForPanic(): Long {
+        val (generation, jobToCancel) = synchronized(lifecycleLock) {
+            panicSuspended = true
+            panicGeneration += 1
+            restartRequested = false
+            restartNotBeforeMs = Long.MIN_VALUE
+            val activeRestart = restartJob
+            restartJob = null
+            panicGeneration to activeRestart
+        }
+        jobToCancel?.cancel()
+        stop()
+        return generation
+    }
+
+    /** A successful retry may release its hold; an older completion may not. */
+    fun resumeAfterPanic(generation: Long) {
+        val resume = synchronized(lifecycleLock) {
+            if (!panicSuspended || generation != panicGeneration) return
+            panicSuspended = false
+            if (!_enabled.value) {
+                false
+            } else if (stopsInProgress > 0) {
+                restartAfterStop = true
+                false
+            } else if (starting) {
+                restartAfterStart = true
+                false
+            } else {
+                true
+            }
+        }
+        if (resume) restartIfStillEnabled()
+    }
+
+    private fun heldForPanic(): Boolean = synchronized(lifecycleLock) { panicSuspended }
 
     /**
      * A session-scoped claim on the Wi-Fi radio.
@@ -171,10 +217,15 @@ object WifiAwareController {
     }
 
     fun startIfPossible() {
-        val reusableService = synchronized(lifecycleLock) {
+        val (reusableService, startGeneration) = synchronized(lifecycleLock) {
             if (!_enabled.value) return
+            if (panicSuspended) return
             if (heldForHotspot()) {
                 Log.d(TAG, "Not starting Wi-Fi Aware: held down for the hotspot")
+                return
+            }
+            if (stopsInProgress > 0) {
+                restartAfterStop = true
                 return
             }
             val existing = service
@@ -182,135 +233,182 @@ object WifiAwareController {
                 _running.value = true
                 return
             }
-            if (starting) return
-            starting = true
-            existing
-        }
-
-        val ctx = appContext ?: run {
-            synchronized(lifecycleLock) { starting = false }
-            return
-        }
-
-        val status = refreshSupportStatus(ctx)
-        if (!status.supported) {
-            val reason = status.reason ?: "not supported"
-            Log.w(TAG, "Wi‑Fi Aware unsupported; not starting ($reason)")
-            addBlockedDebugMessage("unsupported:$reason", "Wi-Fi Aware not supported on this device ($reason)")
-            synchronized(lifecycleLock) { starting = false }
-            return
-        }
-
-        val awareManager = WifiAwareSupport.getManager(ctx)
-        if (awareManager == null || !status.available) {
-            Log.w(TAG, "Wi-Fi Aware is not currently available; not starting")
-            addBlockedDebugMessage("unavailable", "Wi-Fi Aware is not available right now")
-            synchronized(lifecycleLock) { starting = false }
-            return
-        }
-
-        // Check system location setting: WifiAwareManager.attach() throws SecurityException if disabled
-        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
-        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            lm?.isLocationEnabled == true
-        } else {
-            @Suppress("DEPRECATION")
-            lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
-            lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
-        }
-
-        if (!locationEnabled) {
-            Log.w(TAG, "Location services are disabled; Wi-Fi Aware cannot start.")
-            addBlockedDebugMessage("location-disabled", "Enable Location Services to start Wi-Fi Aware")
-            synchronized(lifecycleLock) { starting = false }
-            return
-        }
-
-        // Android 13+: require NEARBY_WIFI_DEVICES runtime permission
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.NEARBY_WIFI_DEVICES) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                Log.w(TAG, "Missing NEARBY_WIFI_DEVICES permission; not starting Wi‑Fi Aware")
-                addBlockedDebugMessage("missing-nearby-wifi", "Grant Nearby Wi-Fi Devices to start Wi-Fi Aware")
-                synchronized(lifecycleLock) { starting = false }
+            if (starting) {
+                restartAfterStart = true
                 return
             }
+            starting = true
+            restartAfterStart = false
+            existing to lifecycleGeneration
         }
-        if (!_enabled.value || heldForHotspot()) {
-            synchronized(lifecycleLock) { starting = false }
-            return
-        }
+
         try {
-            val startedService = reusableService ?: run {
-                Log.i(TAG, "Instantiating WifiAwareMeshService...")
-                WifiAwareMeshService(ctx)
-            }
-            startedService.startServices()
+            val ctx = appContext ?: return
 
-            // Test the hold inside the same lock that publishes the service, and that
-            // stop() takes. Testing it outside leaves a window where acquiring a lease
-            // sets the flag and stop() finds nothing published yet, and this block then
-            // publishes anyway — resurrecting NAN while the hotspot owns the radio.
-            // Ordering holds because acquireHotspotLease() increments before calling
-            // stop(): either we see the flag here, or stop() sees our published service.
-            //
-            // stop() withdraws an instance by clearing `service`. A reused instance it took
-            // during this attempt is being torn down and must not be published again.
-            var retainedForRetry = false
-            val published = synchronized(lifecycleLock) {
-                val withdrawn = reusableService != null && service !== reusableService
-                val canPublish = !heldForHotspot() && !withdrawn && startedService.isRunning()
-                if (canPublish) {
-                    service = startedService
-                    _running.value = true
-                } else {
-                    if (heldForHotspot() && service === startedService) service = null
-                    // A reused instance can defer its start while recovery cleanup finishes.
-                    // Keep it for the next attempt: it was never shut down, so replacing it
-                    // would orphan it next to a second instance.
-                    retainedForRetry = service === startedService
-                    _running.value = false
-                }
-                canPublish
+            val status = refreshSupportStatus(ctx)
+            if (!status.supported) {
+                val reason = status.reason ?: "not supported"
+                Log.w(TAG, "Wi‑Fi Aware unsupported; not starting ($reason)")
+                addBlockedDebugMessage("unsupported:$reason", "Wi-Fi Aware not supported on this device ($reason)")
+                return
             }
 
-            if (published) {
-                try { com.bitchat.android.service.MeshServiceHolder.unifiedMeshService?.refreshDelegates() } catch (_: Exception) { }
-                clearBlockedDebugMessage()
-                try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware started")) } catch (_: Exception) {}
+            val awareManager = WifiAwareSupport.getManager(ctx)
+            if (awareManager == null || !status.available) {
+                Log.w(TAG, "Wi-Fi Aware is not currently available; not starting")
+                addBlockedDebugMessage("unavailable", "Wi-Fi Aware is not available right now")
+                return
+            }
+
+            // Check system location setting: WifiAwareManager.attach() throws SecurityException if disabled
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+            val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lm?.isLocationEnabled == true
             } else {
-                // stopServices() can block, so keep it out of the lock.
-                val heldForHotspot = heldForHotspot()
-                if (!retainedForRetry) {
-                    try { startedService.stopServices() } catch (_: Exception) { }
-                }
-                if (heldForHotspot) {
-                    Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
-                }
-                val detail = if (heldForHotspot) "held down for the hotspot" else "did not start"
-                try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware $detail")) } catch (_: Exception) {}
+                @Suppress("DEPRECATION")
+                lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true ||
+                lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true
             }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Failed to start WifiAwareMeshService", e)
-            _running.value = false
-            try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware failed to start: ${e.message}")) } catch (_: Exception) {}
+
+            if (!locationEnabled) {
+                Log.w(TAG, "Location services are disabled; Wi-Fi Aware cannot start.")
+                addBlockedDebugMessage("location-disabled", "Enable Location Services to start Wi-Fi Aware")
+                return
+            }
+
+            // Android 13+: require NEARBY_WIFI_DEVICES runtime permission
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.NEARBY_WIFI_DEVICES) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    Log.w(TAG, "Missing NEARBY_WIFI_DEVICES permission; not starting Wi‑Fi Aware")
+                    addBlockedDebugMessage("missing-nearby-wifi", "Grant Nearby Wi-Fi Devices to start Wi-Fi Aware")
+                    return
+                }
+            }
+            if (!_enabled.value || heldForHotspot() || heldForPanic()) {
+                return
+            }
+            try {
+                val startedService = reusableService ?: run {
+                    Log.i(TAG, "Instantiating WifiAwareMeshService...")
+                    WifiAwareMeshService(ctx)
+                }
+                startedService.startServices()
+
+                // Test the hold inside the same lock that publishes the service, and that
+                // stop() takes. Testing it outside leaves a window where acquiring a lease
+                // sets the flag and stop() finds nothing published yet, and this block then
+                // publishes anyway — resurrecting NAN while the hotspot owns the radio.
+                // Ordering holds because acquireHotspotLease() increments before calling
+                // stop(): either we see the flag here, or stop() sees our published service.
+                //
+                // stop() withdraws an instance by clearing `service`. A reused instance it took
+                // during this attempt is being torn down and must not be published again.
+                var retainedForRetry = false
+                val published = synchronized(lifecycleLock) {
+                    val withdrawn = reusableService != null && service !== reusableService
+                    val canPublish = startGeneration == lifecycleGeneration && _enabled.value &&
+                        !heldForHotspot() && !panicSuspended && !withdrawn && startedService.isRunning()
+                    if (canPublish) {
+                        service = startedService
+                        _running.value = true
+                    } else if (startGeneration == lifecycleGeneration) {
+                        if ((!_enabled.value || heldForHotspot() || panicSuspended) && service === startedService) {
+                            service = null
+                        }
+                        // A reused instance can defer its start while recovery cleanup finishes.
+                        // Keep it for the next attempt: it was never shut down, so replacing it
+                        // would orphan it next to a second instance.
+                        retainedForRetry = service === startedService
+                        _running.value = false
+                    }
+                    canPublish
+                }
+
+                if (published) {
+                    try { com.bitchat.android.service.MeshServiceHolder.unifiedMeshService?.refreshDelegates() } catch (_: Exception) { }
+                    clearBlockedDebugMessage()
+                    try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware started")) } catch (_: Exception) {}
+                } else {
+                    // stopServices() can block, so keep it out of the lock.
+                    val heldForHotspot = heldForHotspot()
+                    if (!retainedForRetry) {
+                        try { startedService.stopServices() } catch (_: Exception) { }
+                    }
+                    if (heldForHotspot) {
+                        Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
+                    }
+                    val detail = if (heldForHotspot) "held down for the hotspot" else "did not start"
+                    try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware $detail")) } catch (_: Exception) {}
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to start WifiAwareMeshService", e)
+                synchronized(lifecycleLock) {
+                    if (startGeneration == lifecycleGeneration) _running.value = false
+                }
+                try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware failed to start: ${e.message}")) } catch (_: Exception) {}
+            }
         } finally {
-            synchronized(lifecycleLock) { starting = false }
+            finishStart()
         }
+    }
+
+    private fun finishStart() {
+        val retry = synchronized(lifecycleLock) {
+            starting = false
+            val requested = restartAfterStart
+            restartAfterStart = false
+            if (!requested) {
+                false
+            } else if (stopsInProgress > 0) {
+                restartAfterStop = true
+                false
+            } else {
+                !_running.value && _enabled.value && !heldForHotspot() && !panicSuspended
+            }
+        }
+        if (retry) restartIfStillEnabled()
     }
 
     fun stop() {
         val stopped = synchronized(lifecycleLock) {
+            // Revoke starts that have not published their service yet and supersede queued starts.
+            lifecycleGeneration += 1
+            stopsInProgress += 1
+            restartAfterStart = false
+            restartAfterStop = false
             val current = service
             service = null
-            starting = false
+            // A pending start owns shared transport setup until its rejected-start cleanup ends.
+            // Keep successors waiting until finishStart releases startup ownership.
             _running.value = false
             current
         }
-        try { stopped?.stopServices() } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        clearDebugSnapshot()
-        try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
+        try {
+            try { stopped?.stopServices() } catch (_: Exception) { }
+            try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+            clearDebugSnapshot()
+            try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
+        } finally {
+            val retry = synchronized(lifecycleLock) {
+                stopsInProgress -= 1
+                if (stopsInProgress > 0) {
+                    false
+                } else {
+                    val requested = restartAfterStop
+                    restartAfterStop = false
+                    if (!requested) {
+                        false
+                    } else if (starting) {
+                        restartAfterStart = true
+                        false
+                    } else {
+                        !_running.value && _enabled.value && !heldForHotspot() && !panicSuspended
+                    }
+                }
+            }
+            if (retry) restartIfStillEnabled()
+        }
     }
 
     internal fun onServiceStopped(stoppedService: WifiAwareMeshService) {
@@ -350,56 +448,89 @@ object WifiAwareController {
         // burning attempts against the hold — would otherwise be dropped, and the old
         // loop would exhaust MAX_RESTART_ATTEMPTS without ever seeing the cleared hold,
         // leaving Aware down despite the user's setting.
-        restartNotBeforeMs.accumulateAndGet(monotonicNowMs() + delayMs) { current, requested ->
-            maxOf(current, requested)
+        val requestedDeadline = monotonicNowMs() + delayMs
+        val jobToStart = synchronized(lifecycleLock) {
+            if (panicSuspended) return
+            restartNotBeforeMs = maxOf(restartNotBeforeMs, requestedDeadline)
+            restartRequested = true
+            if (restartJob != null) {
+                Log.d(TAG, "Restart already in flight; coalescing request")
+                return
+            }
+            scope.launch(start = CoroutineStart.LAZY) {
+                runRestartLoop(coroutineContext[Job]!!)
+            }.also { restartJob = it }
         }
-        restartRequested.set(true)
+        jobToStart.start()
+    }
 
-        if (!restartInFlight.compareAndSet(false, true)) {
-            Log.d(TAG, "Restart already in flight; coalescing request")
-            return
-        }
-        scope.launch {
-            try {
-                awaitRestartDeadline()
-                do {
-                    // Consume the request before working, so anything arriving during
-                    // the attempts below schedules another pass.
-                    restartRequested.set(false)
-                    var attempt = 0
-                    while (_enabled.value && !_running.value && attempt < MAX_RESTART_ATTEMPTS) {
-                        // A failure answered during the previous attempt may have moved this.
-                        awaitRestartDeadline()
-                        if (!_enabled.value || _running.value) break
-                        val ctx = appContext
-                        if (ctx != null && !refreshSupportStatus(ctx).supported) break
-                        startIfPossible()
-                        if (_running.value) break
-                        attempt++
-                        delay(RESTART_RETRY_DELAY_MS)
+    private suspend fun runRestartLoop(currentJob: Job) {
+        try {
+            awaitRestartDeadline(currentJob)
+            do {
+                val shouldRunPass = synchronized(lifecycleLock) {
+                    if (restartJob !== currentJob || panicSuspended || !_enabled.value || _running.value) {
+                        false
+                    } else {
+                        // Consume the request before working, so anything arriving during
+                        // the attempts below schedules another pass.
+                        restartRequested = false
+                        true
                     }
-                } while (restartRequested.get() && _enabled.value && !_running.value)
-            } finally {
-                restartInFlight.set(false)
+                }
+                if (!shouldRunPass) break
+                var attempt = 0
+                while (canContinueRestart(currentJob) && attempt < MAX_RESTART_ATTEMPTS) {
+                    // A failure answered during the previous attempt may have moved this.
+                    awaitRestartDeadline(currentJob)
+                    if (!canContinueRestart(currentJob)) break
+                    val ctx = appContext
+                    if (ctx != null && !refreshSupportStatus(ctx).supported) break
+                    startIfPossible()
+                    if (_running.value) break
+                    attempt++
+                    delay(RESTART_RETRY_DELAY_MS)
+                }
+            } while (hasPendingRestart(currentJob))
+        } finally {
+            val nextJob = synchronized(lifecycleLock) {
+                if (restartJob !== currentJob) {
+                    null
+                } else {
+                    restartJob = null
+                    // A request landing between the loop exiting and clearing restartJob finds
+                    // restartJob still set and returns; pick it up here. Terminates because
+                    // each pass consumes the flag before doing any work.
+                    if (currentJob.isActive && restartRequested && _enabled.value && !_running.value && !panicSuspended) {
+                        scope.launch(start = CoroutineStart.LAZY) {
+                            runRestartLoop(coroutineContext[Job]!!)
+                        }.also { restartJob = it }
+                    } else {
+                        null
+                    }
+                }
             }
-
-            // A request landing between the loop exiting and the flag clearing finds
-            // restartInFlight still set and returns; pick it up here. Terminates because
-            // each pass consumes the flag before doing any work.
-            if (restartRequested.get() && _enabled.value && !_running.value) {
-                restartIfStillEnabled()
-            }
+            nextJob?.start()
         }
+    }
+
+    private fun canContinueRestart(currentJob: Job): Boolean = synchronized(lifecycleLock) {
+        restartJob === currentJob && _enabled.value && !_running.value && !panicSuspended
+    }
+
+    private fun hasPendingRestart(currentJob: Job): Boolean = synchronized(lifecycleLock) {
+        restartJob === currentJob && restartRequested && _enabled.value && !_running.value && !panicSuspended
     }
 
     private fun monotonicNowMs(): Long = System.nanoTime() / 1_000_000L
 
     /** Re-reads the deadline after each wait, since a coalesced request can extend it. */
-    private suspend fun awaitRestartDeadline() {
+    private suspend fun awaitRestartDeadline(currentJob: Job) {
         while (true) {
-            val remainingMs = restartNotBeforeMs.get().let { deadline ->
+            val remainingMs = synchronized(lifecycleLock) {
+                if (restartJob !== currentJob || panicSuspended) return
                 val now = monotonicNowMs()
-                if (deadline <= now) 0L else deadline - now
+                if (restartNotBeforeMs <= now) 0L else restartNotBeforeMs - now
             }
             if (remainingMs == 0L) return
             delay(remainingMs)
