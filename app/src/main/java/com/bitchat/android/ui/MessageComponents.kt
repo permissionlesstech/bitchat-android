@@ -86,6 +86,7 @@ import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
@@ -566,6 +567,23 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         modifier: Modifier = Modifier
     ) {
     val palette = LocalBitchatPalette.current
+
+    // Received media that has not been downloaded yet
+    if (message.remoteMedia != null) {
+        com.bitchat.android.ui.media.RemoteMediaMessageItem(
+            message = message,
+            currentUserNickname = currentUserNickname,
+            myPeerID = meshService.myPeerID,
+            colorScheme = colorScheme,
+            timeFormatter = timeFormatter,
+            showSender = showSender,
+            bubbles = bubbles,
+            onNicknameClick = onNicknameClick,
+            onMessageLongPress = onMessageLongPress,
+            modifier = modifier
+        )
+        return
+    }
 
     // Image special rendering
     if (message.type == BitchatMessageType.Image) {

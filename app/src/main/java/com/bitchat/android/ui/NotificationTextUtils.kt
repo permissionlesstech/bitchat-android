@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.mediaFileName
 
 /**
  * Utilities for building human-friendly notification text/previews.
@@ -22,8 +23,8 @@ object NotificationTextUtils {
                 BitchatMessageType.Audio -> "🎤 sent a voice message"
                 BitchatMessageType.File -> {
                     // Show just the filename (not the full path)
-                    val name = try { java.io.File(message.content).name } catch (_: Exception) { null }
-                    if (!name.isNullOrBlank()) {
+                    val name = message.mediaFileName
+                    if (name.isNotBlank()) {
                         val lower = name.lowercase()
                         val icon = when {
                             lower.endsWith(".pdf") -> "📄"

@@ -4,12 +4,14 @@ import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
@@ -33,6 +35,11 @@ class NostrDirectMessageHandler(
     private val dataManager: com.bitchat.android.ui.DataManager,
     private val seenStoreProvider: () -> SeenMessageStore = {
         SeenMessageStore.getInstance(application)
+    },
+    private val contactNameProvider: (String) -> String? = { conversationID ->
+        conversationID
+            .takeIf(ContactDirectory::isContactConversationID)
+            ?.let { ContactDirectory.resolve(it).displayName }
     }
 ) {
     companion object { private const val TAG = "NostrDirectMessageHandler" }
@@ -105,8 +112,8 @@ class NostrDirectMessageHandler(
                     repo.updateParticipant(geohash, senderPubkey, messageTimestamp)
                 }
 
-                val senderNickname = repo.displayNameForNostrPubkeyUI(senderPubkey)
                 val conversationID = ContactDirectory.canonicalConversationId(convKey)
+                val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash)
 
                 processNoisePayload(noisePayload, conversationID, senderNickname, messageTimestamp, senderPubkey, identity)
 
@@ -114,6 +121,18 @@ class NostrDirectMessageHandler(
                 Log.e(TAG, "onGiftWrap error: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Account DMs from a known contact carry that contact's nickname; the geohash display name is
+     * scoped to location channels and is "anon" for anyone who never posted in one. Geohash DMs
+     * use per-geohash identities, so they keep the geohash name.
+     */
+    private fun senderDisplayName(conversationID: String, senderPubkey: String, geohash: String): String {
+        if (geohash.isEmpty()) {
+            contactNameProvider(conversationID)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return repo.displayNameForNostrPubkeyUI(senderPubkey)
     }
 
     private suspend fun processNoisePayload(
@@ -152,6 +171,7 @@ class NostrDirectMessageHandler(
                     id = pm.messageID,
                     sender = senderNickname,
                     content = pm.content,
+                    type = RemoteMediaReference.messageTypeOf(pm.content),
                     timestamp = timestamp,
                     isRelay = false,
                     isPrivate = true,
@@ -209,12 +229,12 @@ class NostrDirectMessageHandler(
                 val file = BitchatFilePacket.decode(payload.data)
                 if (file != null) {
                     val uniqueMsgId = java.util.UUID.randomUUID().toString().uppercase()
-                    val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(application, file)
+                    val savedPath = FileUtils.saveIncomingFile(application, file)
                     val message = BitchatMessage(
                         id = uniqueMsgId,
                         sender = senderNickname,
                         content = savedPath,
-                        type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
+                        type = FileUtils.messageTypeForMime(file.mimeType),
                         timestamp = timestamp,
                         isRelay = false,
                         isPrivate = true,
@@ -231,7 +251,7 @@ class NostrDirectMessageHandler(
                         )
                     }
                     if (!admitted) {
-                        com.bitchat.android.features.file.FileUtils.deleteStoredMediaPaths(
+                        FileUtils.deleteStoredMediaPaths(
                             application,
                             listOf(savedPath)
                         )
@@ -264,8 +284,10 @@ class NostrDirectMessageHandler(
                 return false
             }
 
-            FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+            val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            // Re-sent or relay-replayed controls are acknowledged but don't repeat the notice.
+            if (!changed) return true
             val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
@@ -273,19 +295,9 @@ class NostrDirectMessageHandler(
                 ?.peerNickname
                 ?.takeUnless { it.equals("Unknown", ignoreCase = true) }
                 ?: senderNickname
-            val guidance = if (control.isFavorite) {
-                if (relationship?.isFavorite == true) {
-                    " - mutual! You can continue DMs via Nostr when out of mesh."
-                } else {
-                    " - favorite back to continue DMs later."
-                }
-            } else {
-                ". DMs over Nostr will pause unless you both favorite again."
-            }
-            val action = if (control.isFavorite) "favorited" else "unfavorited"
             val systemMessage = BitchatMessage(
                 sender = "system",
-                content = "$displayName $action you$guidance",
+                content = control.notice(displayName, weFavoriteThem = relationship?.isFavorite == true),
                 timestamp = timestamp,
                 isRelay = false,
                 isPrivate = true,
