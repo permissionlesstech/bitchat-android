@@ -136,10 +136,10 @@ class WearMeshService private constructor(private val context: Context) {
             connectionManager.cancelTransfer(transferId)
 
         override fun getDeviceAddressForPeer(peerID: String): String? =
-            connectionManager.addressPeerMap.entries.firstOrNull { it.value == peerID }?.key
+            connectionManager.getAddressForObservedPeer(peerID)
 
         override fun getDeviceAddressToPeerMapping(): Map<String, String> =
-            connectionManager.addressPeerMap.toMap()
+            connectionManager.getAddressPeerSnapshot()
 
         override fun getTransportDebugInfo(): String = connectionManager.getDebugInfo()
     }
@@ -164,7 +164,11 @@ class WearMeshService private constructor(private val context: Context) {
                 meshCore.processIncoming(packet, peerID, device?.address, ingressLinkID)
             }
 
-            override fun onDeviceConnected(device: BluetoothDevice) {
+            override fun onDeviceConnected(
+                device: BluetoothDevice,
+                linkID: String?,
+                isClient: Boolean
+            ) {
                 Log.i(TAG, "Device connected: ${device.address}")
                 serviceScope.launch {
                     delay(200)
@@ -180,15 +184,13 @@ class WearMeshService private constructor(private val context: Context) {
                 Log.i(TAG, "Device disconnected: ${device.address} (peerID: $peerID)")
                 try { meshCore.refreshPeerList() } catch (_: Exception) { }
                 if (peerID != null) {
-                    meshCore.setDirectConnection(peerID, false)
-                    val deviceAddress = device.address
+                    if (!connectionManager.hasObservedPeer(peerID)) {
+                        meshCore.setDirectConnection(peerID, false)
+                    }
                     serviceScope.launch {
                         delay(PEER_DISCONNECT_GRACE_MS)
                         try {
-                            val linkBack =
-                                connectionManager.addressPeerMap.containsKey(deviceAddress) ||
-                                    connectionManager.addressPeerMap.containsValue(peerID)
-                            if (!linkBack) {
+                            if (!connectionManager.hasObservedPeer(peerID)) {
                                 Log.i(TAG, "Peer $peerID did not return after disconnect; removing")
                                 meshCore.removePeer(peerID)
                             }
@@ -200,7 +202,7 @@ class WearMeshService private constructor(private val context: Context) {
             }
 
             override fun onRSSIUpdated(deviceAddress: String, rssi: Int) {
-                connectionManager.addressPeerMap[deviceAddress]?.let { peerID ->
+                connectionManager.getObservedPeerForAddress(deviceAddress)?.let { peerID ->
                     meshCore.updatePeerRSSI(peerID, rssi)
                 }
             }
@@ -456,7 +458,7 @@ class WearMeshService private constructor(private val context: Context) {
 
     fun getDebugStatus(): String = meshCore.getDebugStatus(
         transportInfo = connectionManager.getDebugInfo(),
-        deviceMap = connectionManager.addressPeerMap.toMap(),
+        deviceMap = connectionManager.getAddressPeerSnapshot(),
         title = "Wear BLE Mesh Debug Status"
     )
 

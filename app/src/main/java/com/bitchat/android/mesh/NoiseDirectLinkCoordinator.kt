@@ -9,8 +9,8 @@ import com.bitchat.android.noise.NoiseSessionError
  */
 internal class NoiseDirectLinkCoordinator(
     private val linkAuth: NoiseLinkAuthState = NoiseLinkAuthState(),
-    private val getCurrentLinkID: (relayAddress: String) -> String?,
-    private val getObservedPeer: (relayAddress: String) -> String?,
+    private val isLinkCurrent: (relayAddress: String, linkID: String) -> Boolean,
+    private val getObservedPeer: (relayAddress: String, linkID: String) -> String?,
     private val hasEstablishedSession: (peerID: String) -> Boolean,
     private val canInitiateHandshake: (peerID: String) -> Boolean,
     private val initiateReconnectHandshake: (peerID: String) -> ByteArray?,
@@ -22,11 +22,11 @@ internal class NoiseDirectLinkCoordinator(
     private val onRevalidateError: (peerID: String, error: Exception) -> Unit = { _, _ -> }
 ) {
     private fun isCurrentPeerLink(linkID: String, relayAddress: String, peerID: String): Boolean =
-        getCurrentLinkID(relayAddress) == linkID && getObservedPeer(relayAddress) == peerID
+        isLinkCurrent(relayAddress, linkID) && getObservedPeer(relayAddress, linkID) == peerID
 
     private fun canMarkAuthenticatedLink(linkID: String, relayAddress: String, peerID: String): Boolean {
-        if (getCurrentLinkID(relayAddress) != linkID) return false
-        val observedPeer = getObservedPeer(relayAddress)
+        if (!isLinkCurrent(relayAddress, linkID)) return false
+        val observedPeer = getObservedPeer(relayAddress, linkID)
         return observedPeer == null || observedPeer == peerID
     }
 
