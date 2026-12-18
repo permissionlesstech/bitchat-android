@@ -111,11 +111,20 @@ class GeohashViewModel(
         }
     }
 
-    /** Returns true only when the persisted Nostr identity was wiped; the rest is in-memory teardown. */
+    /** Returns true only when the persisted Nostr identity and interop store were wiped. */
     fun panicReset(reconnectRelays: Boolean): Boolean {
         repo.clearAll()
         GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
+        val interopCleared = try {
+            com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()
+        } catch (_: Exception) {
+            false
+        }
+        try {
+            com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+            com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
+        } catch (_: Exception) { }
         subscriptionManager.unsubscribeAllOwned()
         currentGeohashPresenceSubId = null
         activeChannelGeohash = null
@@ -129,7 +138,7 @@ class GeohashViewModel(
         NostrBackgroundRuntime.resetSubscriptions()
         try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic(reconnect = reconnectRelays && identityCleared) } catch (_: Exception) {}
         try { com.bitchat.android.nostr.LocationNotesManager.getInstance().stop() } catch (_: Exception) {}
-        return identityCleared
+        return identityCleared && interopCleared
     }
 
     fun sendGeohashMessage(content: String, channel: com.bitchat.android.geohash.GeohashChannel, myPeerID: String, nickname: String?) {
