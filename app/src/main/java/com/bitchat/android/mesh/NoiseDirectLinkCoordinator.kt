@@ -13,7 +13,7 @@ internal class NoiseDirectLinkCoordinator(
     private val getObservedPeer: (relayAddress: String) -> String?,
     private val hasEstablishedSession: (peerID: String) -> Boolean,
     private val canInitiateHandshake: (peerID: String) -> Boolean,
-    private val initiateReconnectHandshake: (peerID: String, retryOnTimeout: Boolean) -> ByteArray?,
+    private val initiateReconnectHandshake: (peerID: String) -> ByteArray?,
     private val initiateFreshHandshake: (peerID: String) -> Unit,
     private val sendHandshake: (peerID: String, message: ByteArray) -> Boolean,
     private val nowMs: () -> Long = System::currentTimeMillis,
@@ -58,7 +58,7 @@ internal class NoiseDirectLinkCoordinator(
         ) ?: return
         onRevalidateLog(peerID)
         val handshakeData = try {
-            initiateReconnectHandshake(peerID, true)
+            initiateReconnectHandshake(peerID)
         } catch (_: NoiseSessionError.SessionNotEstablished) {
             linkAuth.releaseRevalidation(reservation)
             if (canInitiateHandshake(peerID)) {

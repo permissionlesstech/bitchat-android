@@ -5,7 +5,9 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -125,18 +127,38 @@ class NoiseSessionManagerRecoveryTest {
     }
 
     @Test
-    fun `reconnect handshake retires cached keys and completes with a restarted peer`() {
+    fun `reconnect handshake keeps the session working until it completes`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val established = aliceManager.getSession(bob.peerID)
+
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+
+        // Nothing waits for the replacement: the established session still works both ways.
+        assertSame(established, aliceManager.getSession(bob.peerID))
+        assertTrue(aliceManager.hasEstablishedSession(bob.peerID))
+        assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
+        assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+
+        val message2 = bobManager.processHandshakeMessage(alice.peerID, message1)!!
+        val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
+        assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
+
+        assertNotSame(established, aliceManager.getSession(bob.peerID))
+        assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
+        assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `reconnect handshake completes with a restarted peer`() {
         val aliceManager = manager(alice)
         val bobManager = manager(bob)
         completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
 
         // Bob restarts and loses his session; alice still holds the old one.
         val restartedBob = manager(bob)
-        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID, retryOnTimeout = true)!!
-
-        assertFalse(aliceManager.hasEstablishedSession(bob.peerID))
-        assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
-
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
         val message2 = restartedBob.processHandshakeMessage(alice.peerID, message1)!!
         val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
         assertNull(restartedBob.processHandshakeMessage(alice.peerID, message3))
@@ -146,18 +168,90 @@ class NoiseSessionManagerRecoveryTest {
     }
 
     @Test
-    fun `reconnect handshake completes with a peer that kept its session`() {
+    fun `packets in flight under the replaced keys still decrypt on both sides`() {
         val aliceManager = manager(alice)
         val bobManager = manager(bob)
         completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
 
-        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID, retryOnTimeout = true)!!
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+        val fromAliceBeforeSwitch = aliceManager.encrypt("a1".toByteArray(), bob.peerID)
+        val fromBobBeforeHandshake = bobManager.encrypt("b1".toByteArray(), alice.peerID)
         val message2 = bobManager.processHandshakeMessage(alice.peerID, message1)!!
         val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
+        // Alice has switched; Bob has not seen message 3 yet and still sends under the old keys.
+        val fromBobBeforeSwitch = bobManager.encrypt("b2".toByteArray(), alice.peerID)
         assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
 
+        assertArrayEquals("a1".toByteArray(), bobManager.decrypt(fromAliceBeforeSwitch, alice.peerID))
+        assertArrayEquals("b1".toByteArray(), aliceManager.decrypt(fromBobBeforeHandshake, bob.peerID))
+        assertArrayEquals("b2".toByteArray(), aliceManager.decrypt(fromBobBeforeSwitch, bob.peerID))
         assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
         assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `a packet from the replaced session carries the replaced generation`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val oldGeneration = aliceManager.getAuthenticatedSession(bob.peerID)
+
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+        val fromBobBeforeSwitch = bobManager.encrypt("old".toByteArray(), alice.peerID)
+        val message2 = bobManager.processHandshakeMessage(alice.peerID, message1)!!
+        assertNotNull(aliceManager.processHandshakeMessage(bob.peerID, message2))
+
+        val result = aliceManager.decryptWithSession(fromBobBeforeSwitch, bob.peerID)
+        assertEquals(oldGeneration, result.authenticatedSession)
+        assertNotEquals(aliceManager.getAuthenticatedSession(bob.peerID), result.authenticatedSession)
+    }
+
+    @Test
+    fun `the replaced session expires`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val (first, second) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+        assertArrayEquals("old 1".toByteArray(), aliceManager.decrypt(first, bob.peerID))
+
+        aliceManager.cleanupStaleHandshakes(
+            System.currentTimeMillis() + NoiseSessionManager.PREVIOUS_SESSION_LIFETIME_MS
+        )
+
+        assertFailsToDecrypt(aliceManager, second, bob.peerID)
+        assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `removing the session also removes the replaced one`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val (oldPacket, _) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+
+        aliceManager.removeSession(bob.peerID)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+
+        assertFailsToDecrypt(aliceManager, oldPacket, bob.peerID)
+        assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `a stalled reconnect handshake leaves the established session in place`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        val requests = recordRecoveries(aliceManager)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val established = aliceManager.getSession(bob.peerID)
+
+        assertNotNull(aliceManager.initiateReconnectHandshake(bob.peerID))
+        expire(aliceManager)
+
+        assertSame(established, aliceManager.getSession(bob.peerID))
+        assertTrue(requests.isEmpty())
+        assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
+        // A later revalidation can start again.
+        assertNotNull(aliceManager.initiateReconnectHandshake(bob.peerID))
     }
 
     @Test
@@ -171,7 +265,7 @@ class NoiseSessionManagerRecoveryTest {
         val message1 = manager(bob).initiateHandshake(alice.peerID)!!
         assertNotNull(aliceManager.processHandshakeMessage(bob.peerID, message1))
 
-        assertNull(aliceManager.initiateReconnectHandshake(bob.peerID, retryOnTimeout = true))
+        assertNull(aliceManager.initiateReconnectHandshake(bob.peerID))
         assertSame(established, aliceManager.getSession(bob.peerID))
         assertTrue(aliceManager.hasEstablishedSession(bob.peerID))
     }
@@ -181,6 +275,7 @@ class NoiseSessionManagerRecoveryTest {
         val aliceManager = manager(alice)
         val bobManager = manager(bob)
         completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val established = aliceManager.getSession(bob.peerID)
 
         // An unanswered responder candidate becomes stale before the next periodic sweep runs.
         val abandonedMessage1 = manager(bob).initiateHandshake(alice.peerID)!!
@@ -188,23 +283,56 @@ class NoiseSessionManagerRecoveryTest {
 
         val message1 = aliceManager.initiateReconnectHandshake(
             peerID = bob.peerID,
-            retryOnTimeout = true,
             nowMs = System.currentTimeMillis() + 11_000
         )
         assertNotNull(message1)
-        assertFalse(aliceManager.hasEstablishedSession(bob.peerID))
-        assertTrue(aliceManager.getSession(bob.peerID)!!.isHandshaking())
+        assertSame(established, aliceManager.getSession(bob.peerID))
+
+        // The new candidate, not the abandoned one, completes with bob.
+        val message2 = bobManager.processHandshakeMessage(alice.peerID, message1!!)!!
+        val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
+        assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
+        assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
     }
 
     @Test
     fun `reconnect handshake requires an established session`() {
         val aliceManager = manager(alice)
         try {
-            aliceManager.initiateReconnectHandshake(bob.peerID, retryOnTimeout = true)
+            aliceManager.initiateReconnectHandshake(bob.peerID)
             fail("Reconnect must fail without an established session")
         } catch (_: NoiseSessionError.SessionNotEstablished) {
         }
         assertNull(aliceManager.getSession(bob.peerID))
+    }
+
+    /**
+     * Alice revalidates with Bob; returns two packets Bob encrypted under the replaced keys before
+     * he learned of the new session.
+     */
+    private fun replaceKeepingTwoOldPackets(
+        aliceManager: NoiseSessionManager,
+        bobManager: NoiseSessionManager
+    ): Pair<ByteArray, ByteArray> {
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+        val first = bobManager.encrypt("old 1".toByteArray(), alice.peerID)
+        val second = bobManager.encrypt("old 2".toByteArray(), alice.peerID)
+        val message2 = bobManager.processHandshakeMessage(alice.peerID, message1)!!
+        val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
+        assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
+        return first to second
+    }
+
+    private fun assertFailsToDecrypt(
+        manager: NoiseSessionManager,
+        ciphertext: ByteArray,
+        senderPeerID: String
+    ) {
+        try {
+            manager.decrypt(ciphertext, senderPeerID)
+            fail("Expected decryption to fail")
+        } catch (_: Exception) {
+        }
     }
 
     private fun recordRecoveries(manager: NoiseSessionManager): MutableList<NoiseHandshakeRecoveryRequest> {

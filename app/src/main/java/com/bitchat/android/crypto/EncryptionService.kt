@@ -323,15 +323,15 @@ open class EncryptionService(private val context: Context) {
     }
 
     /**
-     * Revalidate an established session with a fresh handshake, retiring the cached transport
-     * only once message 1 exists. Returns null while a replacement handshake is in progress.
+     * Revalidate an established session with a fresh handshake, which keeps working until the
+     * replacement completes. Returns null while a replacement handshake is in progress.
      *
      * @throws com.bitchat.android.noise.NoiseSessionError.SessionNotEstablished without one.
      */
     @Throws(Exception::class)
-    fun initiateReconnectHandshake(peerID: String, retryOnTimeout: Boolean): ByteArray? {
+    fun initiateReconnectHandshake(peerID: String): ByteArray? {
         Log.d(TAG, "🤝 Revalidating Noise session with $peerID")
-        return noiseService.initiateReconnectHandshake(peerID, retryOnTimeout)
+        return noiseService.initiateReconnectHandshake(peerID)
     }
 
     fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =

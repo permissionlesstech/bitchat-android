@@ -11,7 +11,7 @@ class NoiseDirectLinkCoordinatorTest {
     private val establishedPeers = mutableSetOf<String>()
     private val activePeers = mutableSetOf(PEER)
     private var now = 1_000L
-    private var reconnectHandler: (String, Boolean) -> ByteArray? = { _, _ -> byteArrayOf(0x01) }
+    private var reconnectHandler: (String) -> ByteArray? = { byteArrayOf(0x01) }
     private var sendResult = true
 
     private val sentHandshakes = mutableListOf<String>()
@@ -24,7 +24,7 @@ class NoiseDirectLinkCoordinatorTest {
         getObservedPeer = observedPeerByAddress::get,
         hasEstablishedSession = establishedPeers::contains,
         canInitiateHandshake = activePeers::contains,
-        initiateReconnectHandshake = { peerID, retry -> reconnectHandler(peerID, retry) },
+        initiateReconnectHandshake = { peerID -> reconnectHandler(peerID) },
         initiateFreshHandshake = { peerID -> freshHandshakes += peerID },
         sendHandshake = { peerID, _ ->
             if (sendResult) sentHandshakes += peerID
@@ -97,19 +97,19 @@ class NoiseDirectLinkCoordinatorTest {
         establishedPeers += PEER
 
         // 1. Deferred (replacement candidate already in flight) -> returns null.
-        reconnectHandler = { _, _ -> null }
+        reconnectHandler = { null }
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
         assertTrue(sentHandshakes.isEmpty())
 
         // 2. Unexpected exception during reconnect start.
-        reconnectHandler = { _, _ -> throw IllegalStateException("boom") }
+        reconnectHandler = { throw IllegalStateException("boom") }
         now += 1
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
         assertEquals(listOf(PEER), loggedErrors)
         assertTrue(sentHandshakes.isEmpty())
 
         // 3. Transport refuses broadcast.
-        reconnectHandler = { _, _ -> byteArrayOf(0x02) }
+        reconnectHandler = { byteArrayOf(0x02) }
         sendResult = false
         now += 1
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
@@ -132,7 +132,7 @@ class NoiseDirectLinkCoordinatorTest {
         currentLinksByAddress[ADDR_A] = LINK_1
         observedPeerByAddress[ADDR_A] = PEER
         establishedPeers += PEER
-        reconnectHandler = { _, _ -> throw NoiseSessionError.SessionNotEstablished }
+        reconnectHandler = { throw NoiseSessionError.SessionNotEstablished }
 
         // Inactive/departed peer or paused transport must not start a fresh handshake.
         activePeers.clear()

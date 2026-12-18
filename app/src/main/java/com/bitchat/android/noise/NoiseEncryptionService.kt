@@ -209,8 +209,8 @@ class NoiseEncryptionService(private val context: Context) {
      * [NoiseSessionManager.initiateReconnectHandshake].
      */
     @Throws(Exception::class)
-    fun initiateReconnectHandshake(peerID: String, retryOnTimeout: Boolean): ByteArray? =
-        sessionManager.initiateReconnectHandshake(peerID, retryOnTimeout)
+    fun initiateReconnectHandshake(peerID: String): ByteArray? =
+        sessionManager.initiateReconnectHandshake(peerID)
 
     fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =
         sessionManager.prepareHandshakeRecovery(request)

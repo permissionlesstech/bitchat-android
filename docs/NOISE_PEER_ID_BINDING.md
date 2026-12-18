@@ -70,11 +70,18 @@ All three behaviours follow the iOS client and use the ordinary XX wire messages
   belonging to any previous session generation. When a verified direct announce
   arrives on a link that no current link proof covers and an established
   session exists, the session is revalidated with a fresh handshake. The
-  replacement initiator produces message 1 before the cached transport is
-  retired, so no new traffic is encrypted under keys the reconnected peer may
-  have lost. Revalidation runs at most once per link per minute; skipped,
-  deferred, or unsent attempts release the cooldown reservation, and link IDs
-  are unique per connection.
+  replacement runs as a candidate beside the established session, which keeps
+  encrypting and decrypting until the replacement completes. A replacement that
+  stalls expires after 10 seconds and leaves the established session in place.
+  Revalidation runs at most once per link per minute; skipped, deferred, or
+  unsent attempts release the cooldown reservation, and link IDs are unique per
+  connection.
+- Whenever a completed handshake replaces an established session, on either
+  side, the replaced session is kept for 30 seconds to decrypt packets that were
+  already in flight under it, like WireGuard's "previous" session. Nothing is
+  encrypted under it. A packet it decrypts carries the replaced generation's
+  binding, so generation-bound state (authenticated peer state) rejects it.
+  Removing a peer's session also removes the replaced one.
 - Because local transports (`BLE`, `WIFI`) hold independent Noise session
   managers under the same peer ID, a transport does not forward bridged locally
   originated `NOISE_HANDSHAKE` or `NOISE_ENCRYPTED` packets directly to a peer
