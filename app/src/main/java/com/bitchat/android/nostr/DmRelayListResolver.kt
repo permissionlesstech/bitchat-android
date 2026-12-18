@@ -65,11 +65,15 @@ class DmRelayListResolver internal constructor(
         }
     }
 
-    private data class ActiveLookup(
+    private class ActiveLookup(
         val subscriptionId: String,
-        val job: Job,
-        val generation: Long
-    )
+        val generation: Long,
+        /** Callers waiting for this lookup's result. Guarded by [lock]. */
+        val waiters: MutableList<(List<String>) -> Unit>
+    ) {
+        @Volatile
+        var job: Job? = null
+    }
 
     private val lock = Any()
     private val lastQueriedAtMs = LinkedHashMap<String, Long>()
@@ -78,10 +82,14 @@ class DmRelayListResolver internal constructor(
     private val generation = AtomicLong(0L)
 
     /**
-     * Triggers a bounded one-shot kind-10050 lookup for [pubkeyHex] unless a lookup is already
-     * in flight or was performed within [queryCooldownMs].
+     * Triggers a bounded one-shot kind-10050 lookup for [pubkeyHex] unless one was performed
+     * within [queryCooldownMs].
      *
-     * Returns `true` if a new subscription was started, `false` if skipped.
+     * [onResolved] receives the stored (sanitized) relay list once, when a newer list is found.
+     * If a lookup for [pubkeyHex] is already in flight, [onResolved] joins it instead of being
+     * dropped. It is not called when the lookup is skipped, times out or finds nothing.
+     *
+     * Returns `true` if a new subscription was started, `false` if skipped or joined.
      */
     fun resolveIfStale(
         pubkeyHex: String,
@@ -95,24 +103,32 @@ class DmRelayListResolver internal constructor(
 
         val now = clockMs()
         val currentGen = generation.get()
-        val subscriptionId: String
+        val lookup: ActiveLookup
         synchronized(lock) {
-            if (inFlight.containsKey(normalized)) return false
+            inFlight[normalized]?.let { active ->
+                onResolved?.let(active.waiters::add)
+                return false
+            }
             if (inFlight.size >= MAX_CONCURRENT_LOOKUPS) return false
             val lastQueried = lastQueriedAtMs[normalized]
             if (lastQueried != null && now - lastQueried < queryCooldownMs) return false
 
             putBounded(lastQueriedAtMs, normalized, now)
-            subscriptionId = "dm-relays-${normalized.take(12)}-${UUID.randomUUID().toString().take(8)}"
+            lookup = ActiveLookup(
+                subscriptionId = "dm-relays-${normalized.take(12)}-${UUID.randomUUID().toString().take(8)}",
+                generation = currentGen,
+                waiters = listOfNotNull(onResolved).toMutableList()
+            )
+            inFlight[normalized] = lookup
         }
+        val subscriptionId = lookup.subscriptionId
 
         val filter = NostrFilter.dmRelayListsFor(listOf(normalized), limit = 1)
 
-        val timeoutJob = scope.launch {
+        lookup.job = scope.launch {
             delay(lookupTimeoutMs)
             finishLookup(normalized, subscriptionId)
         }
-        inFlight[normalized] = ActiveLookup(subscriptionId, timeoutJob, currentGen)
 
         runCatching {
             subscribe(filter, subscriptionId, targets) { event ->
@@ -133,8 +149,10 @@ class DmRelayListResolver internal constructor(
                 }
                 if (isNewer) {
                     peerInteropStore.recordDmRelays(parsedRelays, normalized)
-                    finishLookup(normalized, subscriptionId)
-                    onResolved?.invoke(parsedRelays)
+                    val stored = peerInteropStore.dmRelays(normalized)
+                    finishLookup(normalized, subscriptionId).forEach { waiter ->
+                        runCatching { waiter(stored) }
+                    }
                 }
             }
         }.onFailure {
@@ -155,25 +173,26 @@ class DmRelayListResolver internal constructor(
             snapshot
         }
         active.forEach { lookup ->
-            lookup.job.cancel()
+            lookup.job?.cancel()
             runCatching { unsubscribe(lookup.subscriptionId) }
         }
     }
 
-    private fun finishLookup(normalizedPubkey: String, subscriptionId: String) {
-        var removedLookup: ActiveLookup? = null
-        inFlight.compute(normalizedPubkey) { _, current ->
-            if (current != null && current.subscriptionId == subscriptionId) {
-                removedLookup = current
-                null
-            } else {
-                current
-            }
+    /** Ends the lookup if it is still current and returns its waiters, which run at most once. */
+    private fun finishLookup(
+        normalizedPubkey: String,
+        subscriptionId: String
+    ): List<(List<String>) -> Unit> {
+        val (removed, waiters) = synchronized(lock) {
+            val current = inFlight[normalizedPubkey]
+                ?.takeIf { it.subscriptionId == subscriptionId }
+                ?: return emptyList()
+            inFlight.remove(normalizedPubkey)
+            current to current.waiters.toList().also { current.waiters.clear() }
         }
-        removedLookup?.let {
-            it.job.cancel()
-            runCatching { unsubscribe(it.subscriptionId) }
-        }
+        removed.job?.cancel()
+        runCatching { unsubscribe(removed.subscriptionId) }
+        return waiters
     }
 
     private fun <V> putBounded(map: LinkedHashMap<String, V>, key: String, value: V) {

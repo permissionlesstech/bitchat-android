@@ -43,6 +43,10 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
   - Records `STANDARD_NIP17_PLAINTEXT` and maps `nostr_<16hex> -> <64hex>` as an account DM alias.
   - Delivers the message with stable ID (`rumorId` when 64-hex, else deterministic SHA-256 fallback) and sends no BitChat receipts.
   - Attempting to send private media to a `STANDARD_NIP17_PLAINTEXT` peer is blocked cleanly so BitChat remote-media markers and keys are never leaked to external clients.
+- **NIP-17 self-copies (`rumor.pubkey == our account pubkey`):** another client on this account wrapped a copy of its own outgoing DM to us.
+  - Never treated as a DM from a peer, and never records a mode for our own pubkey. Geohash self-copies are dropped.
+  - Plain-text copies are stored as outgoing history (`Sent`, never unread, no receipts) in the conversation with the first `p`-tag recipient that is not us. `bitchat1:` copies are dropped.
+  - Records the recipient's account DM alias and, if the recipient has no mode and is not a BitChat favorite, `STANDARD_NIP17_PLAINTEXT`, so a reply from Android reaches them the way the other client did.
 
 ## 3. Account vs. Geohash Identity Isolation
 
@@ -64,8 +68,9 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 ### Resolving Recipient Kind 10050 Relays & Fan-Out
 
 - `NostrProtocol.normalizeRelayUrl` validates every relay URL via `PublicInternet.httpsUrl` (converting `wss://` to `https://`), rejecting non-`wss://` schemes, credentials, queries, fragments, localhost, `.local`, `.internal`, `.home.arpa`, `.onion`, and private/link-local/reserved IP addresses, deduplicating, and capping at `8` relays per peer.
-- `DmRelayListResolver` performs a bounded, deduplicated one-shot subscription (`NostrFilter.dmRelayListsFor`) on default relays with a per-pubkey cooldown and short timeout, unsubscribing on the first verified newer kind-`10050` event or on timeout.
+- `DmRelayListResolver` performs a bounded, deduplicated one-shot subscription (`NostrFilter.dmRelayListsFor`) on default relays with a per-pubkey cooldown and short timeout, unsubscribing on the first verified newer kind-`10050` event or on timeout. Callers that arrive while a lookup is in flight join it, and every waiter is notified once with the stored relay list. Nobody is notified on timeout.
 - `NostrRelayManager.ensureDirectMessageRelays` and `sendEventToDirectMessageRelays` fan out outbound account DMs to `DEFAULT_RELAYS + verifiedPeerDmRelays` (capped at `32` extra DM relays) strictly through the existing Tor-aware WebSocket client (`OkHttpProvider.webSocketClient()`), never bypassing Tor.
+- Every `NIP44_V2` account send first goes to the default relays plus the cached inbox relays, then asks the resolver to refresh the recipient's list, even when a cached list exists (the cooldown bounds the traffic). When the refresh finds inbox relays the send missed, `sendEventToInboxRelays` delivers the same events to those relays only. A first message to a peer that reads only its own inbox therefore still arrives, and once a peer moves to new inbox relays, later messages reach the new ones.
 
 ## 5. Encrypted Persistence & Panic Wipe
 

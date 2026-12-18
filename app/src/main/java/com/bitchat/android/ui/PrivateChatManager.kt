@@ -423,6 +423,20 @@ class PrivateChatManager(
     }
 
     /**
+     * Durably records a message this account sent from another client (a NIP-17 self-copy) as
+     * outgoing history. It is never counted as unread and never triggers receipts.
+     */
+    suspend fun recordOutgoingCopyDurably(conversationID: String, message: BitchatMessage): Boolean {
+        if (isPeerBlocked(conversationID)) return false
+        messageManager.initializePrivateChat(conversationID)
+        return messageManager.addPrivateMessageDurably(
+            peerID = conversationID,
+            message = message,
+            forceRead = true
+        )
+    }
+
+    /**
      * Durable admission for transports that do not pass through the mesh admission pipeline.
      *
      * Nostr acknowledgements are emitted by the caller only after this returns true, which lets a
