@@ -154,6 +154,29 @@ class MessageRouter private constructor(
         }
     }
 
+    /**
+     * Whether private messages reach this contact through Nostr relays. False for geohash DMs,
+     * which are conversations with a throwaway identity rather than with a contact.
+     */
+    fun canReachOverInternet(peerID: String): Boolean {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        return !com.bitchat.android.nostr.GeohashAliasRegistry.contains(conversationID) &&
+            canSendViaNostr(conversationID)
+    }
+
+    /** Sends through Nostr even if the mesh is available. Returns false if there is no such route. */
+    fun sendOverInternet(
+        content: String,
+        toPeerID: String,
+        recipientNickname: String,
+        messageID: String
+    ): Boolean {
+        if (!canReachOverInternet(toPeerID)) return false
+        val nostrTarget = ContactDirectory.resolve(toPeerID).noiseKeyHex ?: toPeerID
+        nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
+        return true
+    }
+
     fun sendReadReceipt(receipt: ReadReceipt, toPeerID: String) {
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }

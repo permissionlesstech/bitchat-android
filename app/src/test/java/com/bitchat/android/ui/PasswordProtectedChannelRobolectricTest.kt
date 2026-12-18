@@ -140,6 +140,7 @@ class PasswordProtectedChannelRobolectricTest {
                 messages,
                 channels,
                 scope,
+                internetMedia = mock(),
                 mediaWorkDispatcher = Dispatchers.Unconfined,
                 getMeshService = { mesh }
             )
