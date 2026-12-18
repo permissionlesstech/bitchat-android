@@ -128,7 +128,7 @@ class GeohashViewModel(
         }
         NostrBackgroundRuntime.resetSubscriptions()
         try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic(reconnect = reconnectRelays && identityCleared) } catch (_: Exception) {}
-        try { com.bitchat.android.nostr.LocationNotesManager.getInstance().stop() } catch (_: Exception) {}
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedManager.getInstance().resetForPanic() } catch (_: Exception) {}
         return identityCleared
     }
 

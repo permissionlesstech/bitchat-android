@@ -1,0 +1,419 @@
+package com.bitchat.android.nostr.placefeed
+
+import com.bitchat.android.geohash.GeohashChannel
+import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.geohash.GeohashNostrPrivacyPolicy
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrFilter
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrKind
+import com.bitchat.android.nostr.NostrProtocol
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlaceFeedManagerTest {
+
+    // Synthetic geohash from geohash specification (North Sea) — never real coordinates.
+    private val syntheticGeohash = "u4pruydq"
+    private val placeIdentity = NostrIdentity.fromSeed("synthetic-place-persona-maple")
+    private val publicIdentity = NostrIdentity.fromSeed("synthetic-public-identity-maple")
+    private val peerIdentity = NostrIdentity.fromSeed("synthetic-peer-cedar")
+
+    private class Harness(
+        val managerScope: CoroutineScope,
+        val dispatcher: CoroutineDispatcher,
+        var nowSec: Long = 1_800_000_000L,
+        var includeNeighbors: Boolean = true,
+        var relays: List<String> = listOf("wss://relay-a.example", "wss://relay-b.example"),
+        var relaysConnected: Boolean = true,
+        var liveTokenValid: Boolean = true
+    ) {
+        val relayConnectedFlow = MutableStateFlow(relaysConnected)
+        val sentEvents = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val defaultRelayEvents = mutableListOf<NostrEvent>()
+        val subscribedFilters = mutableListOf<NostrFilter>()
+        val unsubscribedIds = mutableListOf<String>()
+        var lastEventHandler: ((NostrEvent) -> Unit)? = null
+        var lastEoseHandler: (() -> Unit)? = null
+
+        fun createManager(
+            placeId: NostrIdentity,
+            publicId: NostrIdentity?
+        ): PlaceFeedManager {
+            val deps = PlaceFeedDependencies(
+                relayLookup = { _, _ -> relays },
+                subscribe = { _, filter, id, _, _, handler, onEose ->
+                    subscribedFilters.add(filter)
+                    lastEventHandler = handler
+                    lastEoseHandler = onEose
+                    id
+                },
+                unsubscribe = { id -> unsubscribedIds.add(id) },
+                sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
+                sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
+                deriveIdentity = { placeId },
+                publicIdentity = { publicId },
+                anyRelayConnected = { relaysConnected },
+                relayConnectedFlow = { relayConnectedFlow },
+                includeNeighborCells = { includeNeighbors },
+                nowSeconds = { nowSec },
+                verifySignature = { it.isValidSignature() },
+                captureLiveLocationToken = { if (liveTokenValid) 42L else null },
+                acceptsLiveLocationToken = { liveTokenValid && it == 42L },
+                ioDispatcher = dispatcher,
+                mainDispatcher = dispatcher,
+                logWarn = {},
+                logError = {}
+            )
+            return PlaceFeedManager(
+                initialDependencies = null,
+                scopeOverride = managerScope,
+                registerLiveLocationListener = false
+            ).also { it.initialize(deps) }
+        }
+    }
+
+    private suspend fun awaitCondition(timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+        withContext(Dispatchers.Default) {
+            withTimeout(timeoutMs) {
+                while (!predicate()) {
+                    kotlinx.coroutines.delay(10)
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> awaitReal(deferred: CompletableDeferred<T>): T =
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) { deferred.await() }
+        }
+
+    @Test
+    fun openPlaceSubscribesCenterPlusNeighborsOrCenterOnly() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = true)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, locationName = "Synthetic Bay", isLiveDerived = false, isTeleported = true)
+
+        assertEquals(1, harness.subscribedFilters.size)
+        val cellsWithNeighbors = harness.subscribedFilters.last().getGeohashes()
+        assertEquals(9, cellsWithNeighbors.size)
+        assertTrue(syntheticGeohash in cellsWithNeighbors)
+
+        harness.includeNeighbors = false
+        manager.refresh()
+        assertEquals(listOf(syntheticGeohash), harness.subscribedFilters.last().getGeohashes())
+    }
+
+    @Test
+    fun pullRefreshKeepsShownPostsAndCompletesAtEose() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+        val note = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic lantern swap tonight",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            createdAtSeconds = (harness.nowSec - 60).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(note)
+        harness.lastEoseHandler?.invoke()
+        assertTrue(manager.initialLoadComplete.value)
+        assertEquals(1, manager.posts.value.size)
+
+        val subscriptionsBefore = harness.subscribedFilters.size
+        manager.refresh(preserveTimeline = true)
+        assertEquals(subscriptionsBefore + 1, harness.subscribedFilters.size)
+        assertFalse(manager.initialLoadComplete.value)
+        assertEquals(1, manager.posts.value.size)
+
+        // The relay re-sends the backlog: the duplicate is dropped, then EOSE ends the refresh.
+        harness.lastEventHandler?.invoke(note)
+        harness.lastEoseHandler?.invoke()
+        assertEquals(1, manager.posts.value.size)
+        assertTrue(manager.initialLoadComplete.value)
+        assertEquals(PlaceFeedState.READY, manager.state.value)
+
+        // A different cell set cannot reuse the old timeline.
+        harness.includeNeighbors = false
+        manager.refresh(preserveTimeline = true)
+        assertTrue(manager.posts.value.isEmpty())
+
+        // A plain refresh (Retry) still starts from an empty timeline.
+        harness.lastEventHandler?.invoke(note)
+        assertEquals(1, manager.posts.value.size)
+        manager.refresh()
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun threadedRepliesReactionsAndDeletionsWorkEndToEnd() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+
+        // 1. Inbound root post from peer
+        val rootEvent = NostrProtocol.createGeohashTextNote(
+            content = "Trailhead fountain is working",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            createdAtSeconds = (harness.nowSec - 60).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(rootEvent)
+        assertEquals(1, manager.posts.value.size)
+        val rootPost = manager.posts.value.first()
+        assertEquals("cedar", rootPost.shortAuthorName)
+
+        // 2. Reply to root post
+        val replyDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Confirmed, water pressure is good",
+            nickname = "maple",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = rootPost.id, replyAuthorPubkey = rootPost.pubkey),
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { replyDone.complete(it) }
+        )
+        assertTrue(awaitReal(replyDone))
+        assertEquals(1, manager.replyCount(rootPost.id))
+        assertEquals(1, manager.posts.value.size) // Replies do not pollute top-level list
+
+        // 3. Toggle reaction ON then OFF (emits kind-7 then kind-5)
+        manager.toggleReaction("🔥", rootPost)
+        awaitCondition { manager.reactionsForPost(rootPost.id).isNotEmpty() }
+        val reactionsAfterAdd = manager.reactionsForPost(rootPost.id)
+        assertEquals(1, reactionsAfterAdd.size)
+        assertEquals("🔥", reactionsAfterAdd[0].emoji)
+        assertEquals(1, reactionsAfterAdd[0].count)
+        assertTrue(reactionsAfterAdd[0].includesCurrentUser)
+        assertTrue(harness.sentEvents.any { it.first.kind == NostrKind.REACTION })
+
+        manager.toggleReaction("🔥", rootPost)
+        awaitCondition { manager.reactionsForPost(rootPost.id).isEmpty() && harness.sentEvents.any { it.first.kind == NostrKind.DELETION } }
+        assertTrue(manager.reactionsForPost(rootPost.id).isEmpty())
+        assertTrue(harness.sentEvents.any { it.first.kind == NostrKind.DELETION })
+
+        // 4. Delete own reply via NIP-09
+        val ownReply = manager.repliesForRoot(rootPost.id).first()
+        manager.deletePost(ownReply)
+        awaitCondition { manager.replyCount(rootPost.id) == 0 }
+        assertEquals(0, manager.replyCount(rootPost.id))
+    }
+
+    @Test
+    fun outOfOrderDeletionSuppressesLaterBackfillAndIgnoresSpoofedDeleter() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val peerPost = NostrProtocol.createGeohashTextNote(
+            content = "Will be deleted before arrival",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            createdAtSeconds = (harness.nowSec - 120).toInt(),
+            powDifficulty = 0
+        )
+
+        // Spoofed deletion signed by wrong author must NOT suppress peerPost
+        val spoofedDelete = NostrProtocol.createDeleteEvent(
+            eventID = peerPost.id,
+            senderIdentity = placeIdentity,
+            geohash = syntheticGeohash,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        harness.lastEventHandler?.invoke(spoofedDelete)
+
+        // Legitimate deletion signed by peerIdentity arrives before peerPost (descending backfill)
+        val realDelete = NostrProtocol.createDeleteEvent(
+            eventID = peerPost.id,
+            senderIdentity = peerIdentity,
+            geohash = syntheticGeohash,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        harness.lastEventHandler?.invoke(realDelete)
+
+        // Now the deleted post arrives from a slow relay — must be suppressed
+        harness.lastEventHandler?.invoke(peerPost)
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun nip40ExpirationDropsExpiredOnIngestAndPrunesWhenClockAdvances() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        // Already expired post is rejected immediately
+        val expiredEvent = NostrProtocol.createGeohashTextNote(
+            content = "Already expired",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            expiresAtSeconds = harness.nowSec - 10,
+            createdAtSeconds = (harness.nowSec - 600).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(expiredEvent)
+        assertTrue(manager.posts.value.isEmpty())
+
+        // Soon-to-expire post is accepted then pruned once clock crosses boundary
+        val shortLived = NostrProtocol.createGeohashTextNote(
+            content = "Fades soon",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            expiresAtSeconds = harness.nowSec + 30,
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(shortLived)
+        assertEquals(1, manager.posts.value.size)
+
+        harness.nowSec += 60
+        manager.pruneExpiredPosts()
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun publicIdentityMirrorsToDefaultRelaysAndPlacePersonaStaysScoped() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val firstDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Place persona post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { firstDone.complete(it) }
+        )
+        assertTrue(awaitReal(firstDone))
+        assertEquals(0, harness.defaultRelayEvents.size)
+
+        val secondDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Public handle post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PUBLIC_IDENTITY,
+            powDifficulty = 0,
+            onComplete = { secondDone.complete(it) }
+        )
+        assertTrue(awaitReal(secondDone))
+        assertEquals(1, harness.defaultRelayEvents.size)
+        assertEquals(publicIdentity.publicKeyHex.lowercase(), harness.defaultRelayEvents.first().pubkey.lowercase())
+    }
+
+    @Test
+    fun eoseWithDisconnectedRelaysEntersConnectingAndRetriesWhenOnline() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, relaysConnected = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        runCurrent()
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        runCurrent()
+
+        harness.lastEoseHandler?.invoke()
+        assertEquals(PlaceFeedState.CONNECTING, manager.state.value)
+
+        // Relay comes online (e.g. Tor finished bootstrapping) -> auto-refreshes
+        val subsBefore = harness.subscribedFilters.size
+        harness.relaysConnected = true
+        harness.relayConnectedFlow.value = true
+        runCurrent()
+
+        assertTrue(harness.subscribedFilters.size > subsBefore)
+        harness.lastEoseHandler?.invoke()
+        assertEquals(PlaceFeedState.READY, manager.state.value)
+    }
+
+    @Test
+    fun liveLocationGateBlocksLivePlaceWhenRevokedAndNeverSamplesBuildingPassively() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, liveTokenValid = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        // Live-derived place must refuse to subscribe when live location token is rejected
+        manager.openPlace(syntheticGeohash, isLiveDerived = true)
+        assertNull(manager.target.value)
+        assertTrue(harness.subscribedFilters.isEmpty())
+
+        // Passive sampling policy must never include BUILDING precision
+        val channels = listOf(
+            GeohashChannel(GeohashChannelLevel.BUILDING, "u4pruydq"),
+            GeohashChannel(GeohashChannelLevel.BLOCK, "u4pruyd"),
+            GeohashChannel(GeohashChannelLevel.NEIGHBORHOOD, "u4pruy")
+        )
+        val targets = GeohashNostrPrivacyPolicy.geohashesForSampling(
+            availableChannels = channels,
+            bookmarks = listOf("u4pruydq") // explicit bookmark is intentional
+        )
+        assertTrue("u4pruyd" in targets)
+        assertTrue("u4pruy" in targets)
+        assertTrue("u4pruydq" in targets) // only because explicitly bookmarked
+
+        val withoutBookmarks = GeohashNostrPrivacyPolicy.geohashesForSampling(
+            availableChannels = channels,
+            bookmarks = emptyList()
+        )
+        assertFalse("u4pruydq" in withoutBookmarks)
+    }
+
+    @Test
+    fun panicWipeClearsAllPostsRepliesReactionsAndTarget() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val post = NostrProtocol.createGeohashTextNote(
+            content = "Sensitive local post",
+            geohash = syntheticGeohash,
+            senderIdentity = placeIdentity,
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(post)
+        assertEquals(1, manager.posts.value.size)
+
+        manager.resetForPanic()
+        assertNull(manager.target.value)
+        assertTrue(manager.posts.value.isEmpty())
+        assertTrue(manager.repliesByRootId.value.isEmpty())
+        assertTrue(manager.reactionsByPostId.value.isEmpty())
+        assertEquals(PlaceFeedState.IDLE, manager.state.value)
+        assertNull(manager.ownPlacePubkey.value)
+        assertNull(manager.ownPublicPubkey.value)
+    }
+}

@@ -145,7 +145,9 @@ class NostrRelayManager internal constructor(
          * shared deduplicator. For observers that must not consume events other subscriptions
          * still need (the globe activity sweep overlaps the open chat's subscription).
          */
-        val observeOnly: Boolean = false
+        val observeOnly: Boolean = false,
+        /** Optional callback invoked when a relay emits EOSE for this subscription. */
+        val onEose: (() -> Unit)? = null
     )
     
     // Event deduplication system
@@ -376,7 +378,8 @@ class NostrRelayManager internal constructor(
         includeDefaults: Boolean = false,
         nRelays: Int = 5,
         owner: String = OWNER_LEGACY,
-        liveLocationToken: Long? = null
+        liveLocationToken: Long? = null,
+        onEose: (() -> Unit)? = null
     ): String {
         if (!isNetworkActionAllowed(liveLocationToken)) return id
         ensureGeohashRelaysConnected(
@@ -393,7 +396,8 @@ class NostrRelayManager internal constructor(
             handler = handler,
             targetRelayUrls = relayUrls,
             owner = owner,
-            liveLocationToken = liveLocationToken
+            liveLocationToken = liveLocationToken,
+            onEose = onEose
         ).also { subscriptionId ->
             activeSubscriptions[subscriptionId]?.let { subscription ->
                 activeSubscriptions[subscriptionId] =
@@ -726,6 +730,20 @@ class NostrRelayManager internal constructor(
         }
     }
 
+    /** Whether any of the target relay URLs currently has an active connection. */
+    fun isAnyRelayConnected(relayUrls: Collection<String>): Boolean {
+        if (relayUrls.isEmpty()) return false
+        val targetSet = relayUrls.toSet()
+        return synchronized(relaysList) {
+            relaysList.any { it.isConnected && it.url in targetSet }
+        }
+    }
+
+    /** Publish an event to the built-in default relay set (e.g., for opt-in public identity posts). */
+    fun sendEventToDefaultRelays(event: NostrEvent, liveLocationToken: Long? = null) {
+        sendEvent(event, Companion.defaultRelays(), liveLocationToken)
+    }
+
     /**
      * Subscribe to events matching a filter
      * The subscription will be automatically re-established on reconnection
@@ -737,7 +755,8 @@ class NostrRelayManager internal constructor(
         targetRelayUrls: List<String>? = null,
         owner: String = OWNER_LEGACY,
         liveLocationToken: Long? = null,
-        observeOnly: Boolean = false
+        observeOnly: Boolean = false,
+        onEose: (() -> Unit)? = null
     ): String {
         val subscriptionInfo = SubscriptionInfo(
             id = id,
@@ -746,7 +765,8 @@ class NostrRelayManager internal constructor(
             targetRelayUrls = targetRelayUrls?.toSet(),
             owner = owner,
             liveLocationToken = liveLocationToken,
-            observeOnly = observeOnly
+            observeOnly = observeOnly,
+            onEose = onEose
         )
         
         runNetworkAction(liveLocationToken) {
@@ -1267,7 +1287,15 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.EndOfStoredEvents -> {
-                    // No action needed
+                    val subscriptionInfo = activeSubscriptions[response.subscriptionId]
+                    val eoseCallback = subscriptionInfo?.onEose
+                    if (eoseCallback != null) {
+                        scope.launch(Dispatchers.Main) {
+                            if (isNetworkActionAllowed(subscriptionInfo.liveLocationToken)) {
+                                eoseCallback()
+                            }
+                        }
+                    }
                 }
 
                 is NostrResponse.Ok -> {
