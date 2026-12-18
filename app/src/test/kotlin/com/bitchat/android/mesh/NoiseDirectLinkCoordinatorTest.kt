@@ -1,6 +1,10 @@
 package com.bitchat.android.mesh
 
+import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.NoiseSessionError
+import com.bitchat.android.noise.NoiseSessionManager
+import com.bitchat.android.noise.southernstorm.protocol.Noise
+import com.bitchat.android.util.toHexString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,12 +15,13 @@ class NoiseDirectLinkCoordinatorTest {
     private val establishedPeers = mutableSetOf<String>()
     private val activePeers = mutableSetOf(PEER)
     private var now = 1_000L
-    private var reconnectHandler: (String, Boolean) -> ByteArray? = { _, _ -> byteArrayOf(0x01) }
+    private var reconnectHandler: (String) -> ByteArray? = { byteArrayOf(0x01) }
     private var sendResult = true
 
     private val sentHandshakes = mutableListOf<String>()
     private val freshHandshakes = mutableListOf<String>()
     private val loggedErrors = mutableListOf<String>()
+    private val abandoned = mutableListOf<Pair<String, String>>()
 
     private val coordinator = NoiseDirectLinkCoordinator(
         linkAuth = NoiseLinkAuthState(minimumRetryIntervalMs = RETRY_INTERVAL_MS),
@@ -24,7 +29,8 @@ class NoiseDirectLinkCoordinatorTest {
         getObservedPeer = observedPeerByAddress::get,
         hasEstablishedSession = establishedPeers::contains,
         canInitiateHandshake = activePeers::contains,
-        initiateReconnectHandshake = { peerID, retry -> reconnectHandler(peerID, retry) },
+        initiateReconnectHandshake = { peerID -> reconnectHandler(peerID) },
+        abandonReconnectHandshake = { peerID, message1 -> abandoned += peerID to message1.toHexString() },
         initiateFreshHandshake = { peerID -> freshHandshakes += peerID },
         sendHandshake = { peerID, _ ->
             if (sendResult) sentHandshakes += peerID
@@ -91,29 +97,49 @@ class NoiseDirectLinkCoordinatorTest {
     }
 
     @Test
+    fun `starting a revalidation keeps the link proofs of the session still in use`() {
+        currentLinksByAddress[ADDR_A] = LINK_1
+        observedPeerByAddress[ADDR_A] = PEER
+        currentLinksByAddress[ADDR_B] = LINK_2
+        observedPeerByAddress[ADDR_B] = PEER
+        establishedPeers += PEER
+        // Another handshake completes on LINK_2 while the revalidation on LINK_1 is starting.
+        reconnectHandler = {
+            coordinator.onKeyExchangeCompleted(PEER, ADDR_B, LINK_2)
+            byteArrayOf(0x01)
+        }
+
+        coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
+        coordinator.onDirectAnnounce(observation(PEER, ADDR_B, LINK_2))
+
+        assertEquals("LINK_2's proof must survive the revalidation", listOf(PEER), sentHandshakes)
+    }
+
+    @Test
     fun `deferred reconnect, failed send, or exception releases the link cooldown reservation`() {
         currentLinksByAddress[ADDR_A] = LINK_1
         observedPeerByAddress[ADDR_A] = PEER
         establishedPeers += PEER
 
         // 1. Deferred (replacement candidate already in flight) -> returns null.
-        reconnectHandler = { _, _ -> null }
+        reconnectHandler = { null }
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
         assertTrue(sentHandshakes.isEmpty())
 
         // 2. Unexpected exception during reconnect start.
-        reconnectHandler = { _, _ -> throw IllegalStateException("boom") }
+        reconnectHandler = { throw IllegalStateException("boom") }
         now += 1
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
         assertEquals(listOf(PEER), loggedErrors)
         assertTrue(sentHandshakes.isEmpty())
 
-        // 3. Transport refuses broadcast.
-        reconnectHandler = { _, _ -> byteArrayOf(0x02) }
+        // 3. Transport refuses broadcast: the unsent attempt is withdrawn.
+        reconnectHandler = { byteArrayOf(0x02) }
         sendResult = false
         now += 1
         coordinator.onDirectAnnounce(observation(PEER, ADDR_A, LINK_1))
         assertTrue(sentHandshakes.isEmpty())
+        assertEquals(listOf(PEER to "02"), abandoned)
 
         // 4. Subsequent announce still succeeds immediately without waiting 60 seconds.
         sendResult = true
@@ -128,11 +154,70 @@ class NoiseDirectLinkCoordinatorTest {
     }
 
     @Test
+    fun `a revalidation that could not be sent does not hold up the next one`() {
+        val local = identity()
+        val remote = identity()
+        val localPeerID = NoisePeerIdentity.derivePeerID(local.second)!!
+        val remotePeerID = NoisePeerIdentity.derivePeerID(remote.second)!!
+        val manager = NoiseSessionManager(local.first, local.second, localPeerID, clock = { now })
+        val remoteManager = NoiseSessionManager(remote.first, remote.second, remotePeerID, clock = { now })
+        try {
+            val message2 = remoteManager.processHandshakeMessage(
+                localPeerID,
+                manager.initiateHandshake(remotePeerID)!!
+            )!!
+            remoteManager.processHandshakeMessage(localPeerID, manager.processHandshakeMessage(remotePeerID, message2)!!)
+            currentLinksByAddress[ADDR_A] = LINK_1
+            observedPeerByAddress[ADDR_A] = remotePeerID
+            val sent = mutableListOf<ByteArray>()
+            var transportUp = false
+            val realCoordinator = NoiseDirectLinkCoordinator(
+                linkAuth = NoiseLinkAuthState(minimumRetryIntervalMs = RETRY_INTERVAL_MS),
+                getCurrentLinkID = currentLinksByAddress::get,
+                getObservedPeer = observedPeerByAddress::get,
+                hasEstablishedSession = manager::hasEstablishedSession,
+                canInitiateHandshake = { true },
+                initiateReconnectHandshake = manager::initiateReconnectHandshake,
+                abandonReconnectHandshake = { peerID, message1 ->
+                    manager.abandonReconnectHandshake(peerID, message1)
+                },
+                initiateFreshHandshake = {},
+                sendHandshake = { _, message -> if (transportUp) sent += message; transportUp },
+                nowMs = { now }
+            )
+
+            realCoordinator.onDirectAnnounce(observation(remotePeerID, ADDR_A, LINK_1))
+            assertTrue(sent.isEmpty())
+
+            transportUp = true
+            now += 1
+            realCoordinator.onDirectAnnounce(observation(remotePeerID, ADDR_A, LINK_1))
+            assertEquals(1, sent.size)
+            assertTrue(manager.hasEstablishedSession(remotePeerID))
+        } finally {
+            manager.shutdown()
+            remoteManager.shutdown()
+        }
+    }
+
+    private fun identity(): Pair<ByteArray, ByteArray> {
+        val dh = Noise.createDH("25519")
+        return try {
+            dh.generateKeyPair()
+            val privateKey = ByteArray(32).also { dh.getPrivateKey(it, 0) }
+            val publicKey = ByteArray(32).also { dh.getPublicKey(it, 0) }
+            privateKey to publicKey
+        } finally {
+            dh.destroy()
+        }
+    }
+
+    @Test
     fun `SessionNotEstablished race falls back to fresh handshake only while peer and transport are active`() {
         currentLinksByAddress[ADDR_A] = LINK_1
         observedPeerByAddress[ADDR_A] = PEER
         establishedPeers += PEER
-        reconnectHandler = { _, _ -> throw NoiseSessionError.SessionNotEstablished }
+        reconnectHandler = { throw NoiseSessionError.SessionNotEstablished }
 
         // Inactive/departed peer or paused transport must not start a fresh handshake.
         activePeers.clear()

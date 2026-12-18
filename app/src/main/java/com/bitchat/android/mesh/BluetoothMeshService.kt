@@ -124,6 +124,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             isActive && !terminated && isBleTransportEnabled() && peerManager.isPeerActive(peerID)
         },
         initiateReconnectHandshake = encryptionService::initiateReconnectHandshake,
+        abandonReconnectHandshake = { peerID, message1 ->
+            encryptionService.abandonReconnectHandshake(peerID, message1)
+        },
         initiateFreshHandshake = { peerID -> messageHandler.delegate?.initiateNoiseHandshake(peerID) },
         sendHandshake = ::broadcastNoiseHandshake,
         onRevalidateLog = { peerID ->

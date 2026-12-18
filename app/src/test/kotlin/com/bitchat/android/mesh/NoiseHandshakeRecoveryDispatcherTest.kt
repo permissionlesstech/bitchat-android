@@ -13,10 +13,12 @@ import org.junit.Test
 class NoiseHandshakeRecoveryDispatcherTest {
     private val localIdentity = identity()
     private val remotePeerID = NoisePeerIdentity.derivePeerID(identity().second)!!
+    private var nowMs = 1_000_000L
     private val manager = NoiseSessionManager(
         localStaticPrivateKey = localIdentity.first,
         localStaticPublicKey = localIdentity.second,
-        localPeerID = NoisePeerIdentity.derivePeerID(localIdentity.second)!!
+        localPeerID = NoisePeerIdentity.derivePeerID(localIdentity.second)!!,
+        clock = { nowMs }
     )
     private val requests = mutableListOf<NoiseHandshakeRecoveryRequest>()
     private val sent = mutableListOf<String>()
@@ -63,7 +65,8 @@ class NoiseHandshakeRecoveryDispatcherTest {
 
     private fun timeOutRetryingHandshake() {
         manager.initiateHandshake(remotePeerID, retryOnTimeout = true)
-        manager.cleanupStaleHandshakes(System.currentTimeMillis() + 11_000)
+        nowMs += 11_000
+        manager.cleanupStaleHandshakes()
         assertEquals(1, requests.size)
     }
 
