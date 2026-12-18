@@ -390,11 +390,8 @@ fun PlaceFeedSheetPresenter(
         popToFeed()
     }
 
-    val enableLocation: () -> Unit = {
-        locationManager.enableLocationServices()
-        locationManager.enableLocationChannels()
-        locationManager.refreshChannels()
-    }
+    // "Use my location": permission, system location and the app toggle, re-synced on resume.
+    val locationAccess = rememberPlaceFeedLocationAccess(locationManager)
 
     val activeChannelPlace = remember(selectedChannel, locationNames, bookmarkNames) {
         (selectedChannel as? ChannelID.Location)?.let { location ->
@@ -478,7 +475,8 @@ fun PlaceFeedSheetPresenter(
                                 locationNames = locationNames,
                                 bookmarks = bookmarks,
                                 bookmarkNames = bookmarkNames,
-                                onEnableLocation = enableLocation,
+                                locationBlocker = locationAccess.blocker,
+                                onEnableLocation = locationAccess.request,
                                 onPick = ::choosePlace,
                                 onBack = null,
                                 onClose = dismiss,
@@ -544,7 +542,8 @@ fun PlaceFeedSheetPresenter(
                         locationNames = locationNames,
                         bookmarks = bookmarks,
                         bookmarkNames = bookmarkNames,
-                        onEnableLocation = enableLocation,
+                        locationBlocker = locationAccess.blocker,
+                        onEnableLocation = locationAccess.request,
                         onPick = ::choosePlace,
                         onBack = ::pop,
                         onClose = dismiss

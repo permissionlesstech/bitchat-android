@@ -12,6 +12,10 @@ import java.text.BreakIterator
  * NIP-17 Protocol Implementation for Private Direct Messages
  * Compatible with iOS implementation
  */
+/** Thrown when a requested NIP-13 difficulty could not be mined within the iteration budget. */
+class PoWMiningFailedException(val difficulty: Int) :
+    IllegalStateException("Proof of work at difficulty $difficulty did not finish")
+
 object NostrProtocol {
     
     private const val TAG = "NostrProtocol"
@@ -206,14 +210,16 @@ object NostrProtocol {
         if (effectivePow > 0) {
             try {
                 PoWPreferenceManager.startMining()
-                val mined = NostrProofOfWork.mineEvent(
+                // Expected work is 2^difficulty hashes; allow ~5x that so a requested difficulty
+                // almost never runs out of iterations.
+                val budget = if (effectivePow >= 30) Int.MAX_VALUE
+                else maxOf(2_000_000L, (1L shl effectivePow) * 5L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                // Fail closed: never silently publish an unmined note when PoW was requested.
+                event = NostrProofOfWork.mineEvent(
                     event = event,
                     targetDifficulty = effectivePow,
-                    maxIterations = 2_000_000
-                )
-                if (mined != null) {
-                    event = mined
-                }
+                    maxIterations = budget
+                ) ?: throw PoWMiningFailedException(effectivePow)
             } finally {
                 PoWPreferenceManager.stopMining()
             }
@@ -451,7 +457,10 @@ object NostrProtocol {
         for (tag in tags) {
             if (tag.size < 2 || !tag[0].equals("imeta", ignoreCase = true)) continue
             var urlString: String? = null
-            var mimeType = "image/jpeg"
+            // Fail closed: a missing or over-long `m` field rejects the attachment rather than
+            // defaulting to an image type.
+            var mimeType: String? = null
+            var mimeInvalid = false
             var sha256Hex: String? = null
             var sizeBytes: Int? = null
             var dimensions: String? = null
@@ -465,7 +474,7 @@ object NostrProtocol {
                 if (value.isEmpty()) continue
                 when (key) {
                     "url" -> urlString = value
-                    "m" -> if (value.length <= 64) mimeType = value.lowercase()
+                    "m" -> if (value.length <= 64) mimeType = value.lowercase() else mimeInvalid = true
                     "x" -> {
                         val lower = value.lowercase()
                         if (lower.length == 64 && isValidHexIdentifier(lower)) {
@@ -480,13 +489,14 @@ object NostrProtocol {
             val rawUrl = urlString ?: continue
             val validatedUrl = PublicInternet.httpsUrl(rawUrl)?.toString() ?: continue
             val hash = sha256Hex ?: continue
-            if (!mimeType.startsWith("image/")) continue
+            if (mimeInvalid) continue
+            val mime = mimeType?.takeIf { it.startsWith("image/") } ?: continue
             if (!seenHashes.add(hash)) continue
 
             attachments.add(
                 MediaAttachment(
                     url = validatedUrl,
-                    mimeType = mimeType,
+                    mimeType = mime,
                     sha256Hex = hash,
                     sizeBytes = sizeBytes,
                     dimensions = dimensions

@@ -8,12 +8,14 @@ import com.bitchat.android.nostr.NostrFilter
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrKind
 import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.PoWMiningFailedException
 import com.bitchat.android.nostr.PoWPreferenceManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,8 @@ data class PlaceFeedDependencies(
     val captureLiveLocationToken: () -> Long? = { LiveLocationPrivacyGate.captureToken() },
     val acceptsLiveLocationToken: (Long) -> Boolean = { LiveLocationPrivacyGate.accepts(it) },
     val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Where inbound Schnorr signatures are checked; kept off the main thread. */
+    val verifyDispatcher: CoroutineDispatcher = Dispatchers.Default,
     val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     val logWarn: (String) -> Unit = { msg -> runCatching { Log.w("PlaceFeedManager", msg) } },
     val logError: (String) -> Unit = { msg -> runCatching { Log.e("PlaceFeedManager", msg) } }
@@ -75,6 +79,8 @@ class PlaceFeedManager internal constructor(
 
     companion object {
         private const val GEO_RELAY_COUNT = 5
+        /** Highest NIP-13 difficulty Place Feed mines (matches the settings steps). */
+        const val MAX_POW_DIFFICULTY = 20
         private const val MAX_POSTS_IN_MEMORY = 500
         private const val MAX_REPLIES_PER_THREAD = 200
         private const val MAX_TRACKED_REPLY_THREADS = 500
@@ -167,6 +173,24 @@ class PlaceFeedManager internal constructor(
 
     private var nextReplyOrphanSweepAt = MAX_TRACKED_REPLY_THREADS
     private var nextReactionOrphanSweepAt = MAX_TRACKED_REACTION_TARGETS
+
+    /** Inbound relay traffic for the active subscription, consumed in arrival order. */
+    private sealed interface Inbound {
+        val subId: String
+        data class Event(override val subId: String, val event: NostrEvent) : Inbound
+        data class Eose(override val subId: String, val relays: List<String>) : Inbound
+    }
+    private var inboundChannel: Channel<Inbound>? = null
+    private var inboundJob: Job? = null
+
+    /**
+     * Bumped whenever the place changes, the target is cleared, or panic wipe runs. Publishing
+     * coroutines capture it up front and abandon their work (without publishing or touching
+     * state) once it no longer matches.
+     */
+    private var sessionGeneration = 0L
+    private val inFlightJobs = mutableSetOf<Job>()
+    private val inFlightReactionKeys = mutableSetOf<String>()
 
     private var initialLoadFallbackJob: Job? = null
     private var connectivityRetryJob: Job? = null
@@ -267,6 +291,13 @@ class PlaceFeedManager internal constructor(
             return
         }
 
+        if (currentTarget?.geohash != normalized) {
+            // A different place: in-flight publishes for the old place must not land here, and
+            // the old place's persona key must not be mistaken for ours while the new one loads.
+            sessionGeneration++
+            _ownPlacePubkey.value = null
+            _isSending.value = false
+        }
         activeLiveLocationToken = token
         _target.value = newTarget
         clearTimelineData()
@@ -403,20 +434,32 @@ class PlaceFeedManager internal constructor(
 
         _isSending.value = true
         _errorMessage.value = null
+        val generation = sessionGeneration
 
-        scope.launch {
+        launchTracked {
             try {
                 val identity = withContext(deps.ioDispatcher) {
                     when (identityMode) {
                         PostingIdentityMode.PLACE_PERSONA -> deps.deriveIdentity(current.geohash)
-                        PostingIdentityMode.PUBLIC_IDENTITY ->
-                            deps.publicIdentity() ?: deps.deriveIdentity(current.geohash)
+                        // Fail closed: never fall back to the place persona, which would then be
+                        // mirrored to the default relays and recorded as our public key.
+                        PostingIdentityMode.PUBLIC_IDENTITY -> deps.publicIdentity()
                     }
+                }
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (identity == null) {
+                    deps.logWarn("Public identity unavailable; refusing to post")
+                    _errorMessage.value = "Public key unavailable"
+                    onComplete?.invoke(false)
+                    return@launchTracked
                 }
                 if (token != null && !deps.acceptsLiveLocationToken(token)) {
                     stopAndClearTarget()
                     onComplete?.invoke(false)
-                    return@launch
+                    return@launchTracked
                 }
 
                 when (identityMode) {
@@ -424,10 +467,12 @@ class PlaceFeedManager internal constructor(
                     PostingIdentityMode.PUBLIC_IDENTITY -> _ownPublicPubkey.value = identity.publicKeyHex.lowercase()
                 }
 
-                val effectivePow = powDifficulty ?: run {
+                // The PoW preference is shared with chat (0-32); Place Feed caps it at the highest
+                // difficulty it offers so a post does not mine for minutes.
+                val effectivePow = (powDifficulty ?: run {
                     val settings = PoWPreferenceManager.getCurrentSettings()
                     if (settings.enabled && settings.difficulty > 0) settings.difficulty else 0
-                }
+                }).coerceIn(0, MAX_POW_DIFFICULTY)
 
                 val event = NostrProtocol.createGeohashTextNote(
                     content = trimmed,
@@ -443,10 +488,14 @@ class PlaceFeedManager internal constructor(
                     powDifficulty = effectivePow
                 )
 
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
                 if (token != null && !deps.acceptsLiveLocationToken(token)) {
                     stopAndClearTarget()
                     onComplete?.invoke(false)
-                    return@launch
+                    return@launchTracked
                 }
 
                 val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY
@@ -455,6 +504,11 @@ class PlaceFeedManager internal constructor(
                     if (mirrorToDefaults) {
                         deps.sendToDefaultRelays(event, token)
                     }
+                }
+
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
                 }
 
                 // Optimistic local echo
@@ -491,12 +545,21 @@ class PlaceFeedManager internal constructor(
                 _state.value = PlaceFeedState.READY
                 _errorMessage.value = null
                 onComplete?.invoke(true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                onComplete?.invoke(false)
+                throw e
+            } catch (e: PoWMiningFailedException) {
+                deps.logWarn("Place Feed proof of work did not finish")
+                _errorMessage.value = "Proof of work took too long. Try a lower difficulty."
+                onComplete?.invoke(false)
             } catch (e: Exception) {
                 deps.logError("Failed to publish Place Feed post: ${e.message}")
                 _errorMessage.value = "Failed to send post"
                 onComplete?.invoke(false)
             } finally {
-                _isSending.value = false
+                if (generation == sessionGeneration) {
+                    _isSending.value = false
+                }
             }
         }
     }
@@ -526,7 +589,14 @@ class PlaceFeedManager internal constructor(
             return
         }
 
-        scope.launch {
+        val targetId = post.id.lowercase()
+        val key = reactionTargetKey(targetId, normalizedEmoji)
+        // A second tap while the first is still resolving keys would publish a duplicate
+        // reaction whose event id we then lose track of (and could never delete).
+        if (!inFlightReactionKeys.add(key)) return
+        val generation = sessionGeneration
+
+        launchTracked {
             try {
                 val placeIdentity = withContext(deps.ioDispatcher) {
                     deps.deriveIdentity(current.geohash)
@@ -534,17 +604,16 @@ class PlaceFeedManager internal constructor(
                 val publicIdentity = withContext(deps.ioDispatcher) {
                     runCatching { deps.publicIdentity() }.getOrNull()
                 }
+                if (generation != sessionGeneration) return@launchTracked
                 if (token != null && !deps.acceptsLiveLocationToken(token)) {
                     stopAndClearTarget()
-                    return@launch
+                    return@launchTracked
                 }
 
                 val ownPlaceHex = placeIdentity.publicKeyHex.lowercase()
                 _ownPlacePubkey.value = ownPlaceHex
                 publicIdentity?.publicKeyHex?.lowercase()?.let { _ownPublicPubkey.value = it }
 
-                val targetId = post.id.lowercase()
-                val key = reactionTargetKey(targetId, normalizedEmoji)
                 val actors = reactionActorsByTarget[targetId]?.get(normalizedEmoji).orEmpty()
 
                 val existingSigner: Pair<String, NostrIdentity>? = when {
@@ -557,7 +626,13 @@ class PlaceFeedManager internal constructor(
                 if (existingSigner != null) {
                     val (actorHex, signer) = existingSigner
                     removeReaction(targetId, normalizedEmoji, actorHex)
+                    // Fall back to the reaction metadata in case our own stored reaction arrived
+                    // before our keys for this place resolved.
                     val reactionEventId = ownReactionEventIds.remove(key)
+                        ?: reactionMetaByEventId.entries.firstOrNull { (_, meta) ->
+                            meta.targetId == targetId && meta.emoji == normalizedEmoji &&
+                                meta.actorPubkey == actorHex
+                        }?.key
                     if (reactionEventId != null) {
                         reactionMetaByEventId.remove(reactionEventId)
                         recordDeletedEventId(reactionEventId)
@@ -567,8 +642,13 @@ class PlaceFeedManager internal constructor(
                             geohash = current.geohash,
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
+                        val signedWithPublicKey = publicIdentity != null &&
+                            actorHex == publicIdentity.publicKeyHex.lowercase()
                         withContext(deps.ioDispatcher) {
                             deps.sendEvent(deletion, relays, token)
+                            if (signedWithPublicKey) {
+                                deps.sendToDefaultRelays(deletion, token)
+                            }
                         }
                     }
                 } else {
@@ -592,9 +672,13 @@ class PlaceFeedManager internal constructor(
                         eventId = reactionId
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 deps.logError("Failed to toggle reaction: ${e.message}")
                 _errorMessage.value = "Failed to update reaction"
+            } finally {
+                inFlightReactionKeys.remove(key)
             }
         }
     }
@@ -623,19 +707,27 @@ class PlaceFeedManager internal constructor(
             return
         }
 
-        scope.launch {
+        val generation = sessionGeneration
+        launchTracked {
             try {
                 val usedPublicHandle = _ownPublicPubkey.value?.let { post.pubkey.equals(it, ignoreCase = true) } == true
                 val identity = withContext(deps.ioDispatcher) {
                     if (usedPublicHandle) {
-                        deps.publicIdentity() ?: deps.deriveIdentity(current.geohash)
+                        deps.publicIdentity()
                     } else {
                         deps.deriveIdentity(current.geohash)
                     }
                 }
+                if (generation != sessionGeneration) return@launchTracked
+                // Fail closed: a deletion signed by any other key would be ignored by relays.
+                if (identity == null || !identity.publicKeyHex.equals(post.pubkey, ignoreCase = true)) {
+                    deps.logWarn("Signing key for Place Feed deletion unavailable")
+                    _errorMessage.value = "Failed to delete post"
+                    return@launchTracked
+                }
                 if (token != null && !deps.acceptsLiveLocationToken(token)) {
                     stopAndClearTarget()
-                    return@launch
+                    return@launchTracked
                 }
 
                 val targetGeohash = post.geohash.ifEmpty { current.geohash }
@@ -655,6 +747,8 @@ class PlaceFeedManager internal constructor(
                 val normalizedId = post.id.lowercase()
                 recordDeletedEventId(normalizedId)
                 removePostOrReplyLocally(normalizedId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 deps.logError("Failed to delete post: ${e.message}")
                 _errorMessage.value = "Failed to delete post"
@@ -664,15 +758,12 @@ class PlaceFeedManager internal constructor(
 
     // MARK: - Inbound Event Processing
 
-    internal fun ingestEvent(event: NostrEvent) {
+    /** Applies an event whose signature has already been verified. Main thread only. */
+    private fun ingestVerifiedEvent(event: NostrEvent) {
         val deps = dependencies ?: return
         val token = activeLiveLocationToken
         if (token != null && !deps.acceptsLiveLocationToken(token)) {
             stopAndClearTarget()
-            return
-        }
-        if (!deps.verifySignature(event)) {
-            deps.logWarn("Rejected Place Feed event with invalid signature")
             return
         }
 
@@ -922,6 +1013,12 @@ class PlaceFeedManager internal constructor(
      * reactions/deletions/identity caches, clears Place Feed preferences and media cache.
      */
     fun resetForPanic() {
+        // Abandon in-flight posts, reactions and deletions (including PoW mining) so nothing
+        // signed with a pre-panic key is published or written back after the wipe.
+        sessionGeneration++
+        inFlightJobs.toList().forEach { it.cancel() }
+        inFlightJobs.clear()
+        inFlightReactionKeys.clear()
         _isSending.value = false
         stopAndClearTarget()
         deletedEventIds.clear()
@@ -962,6 +1059,7 @@ class PlaceFeedManager internal constructor(
         activeSubscriptionId = subId
 
         val filter = NostrFilter.geohashFeed(geohashes = cells, since = null, limit = 200)
+        val inbound = startInboundConsumer(deps)
 
         try {
             deps.subscribe(
@@ -970,16 +1068,10 @@ class PlaceFeedManager internal constructor(
                 subId,
                 relays,
                 token,
-                { event ->
-                    if (activeSubscriptionId == subId) {
-                        ingestEvent(event)
-                    }
-                },
-                {
-                    if (activeSubscriptionId == subId) {
-                        handleEose(deps, relays)
-                    }
-                }
+                // May be called on a relay socket thread: only enqueue here. Events and EOSE share
+                // one ordered queue so EOSE never overtakes events still being verified.
+                { event -> inbound.trySend(Inbound.Event(subId, event)) },
+                { inbound.trySend(Inbound.Eose(subId, relays)) }
             )
         } catch (e: Exception) {
             deps.logError("Failed to subscribe to Place Feed: ${e.message}")
@@ -997,6 +1089,46 @@ class PlaceFeedManager internal constructor(
                 handleEose(deps, relays)
             }
         }
+    }
+
+    private fun startInboundConsumer(deps: PlaceFeedDependencies): Channel<Inbound> {
+        stopInboundConsumer()
+        val channel = Channel<Inbound>(Channel.UNLIMITED)
+        inboundChannel = channel
+        inboundJob = scope.launch {
+            for (item in channel) {
+                if (activeSubscriptionId != item.subId) continue
+                when (item) {
+                    is Inbound.Event -> {
+                        val valid = withContext(deps.verifyDispatcher) {
+                            runCatching { deps.verifySignature(item.event) }.getOrDefault(false)
+                        }
+                        if (!valid) {
+                            deps.logWarn("Rejected Place Feed event with invalid signature")
+                            continue
+                        }
+                        if (activeSubscriptionId == item.subId) ingestVerifiedEvent(item.event)
+                    }
+                    is Inbound.Eose -> handleEose(deps, item.relays)
+                }
+            }
+        }
+        return channel
+    }
+
+    private fun stopInboundConsumer() {
+        inboundChannel?.close()
+        inboundChannel = null
+        inboundJob?.cancel()
+        inboundJob = null
+    }
+
+    /** Launches publishing work that panic wipe can cancel. */
+    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job {
+        val job = scope.launch(block = block)
+        inFlightJobs.add(job)
+        job.invokeOnCompletion { scope.launch { inFlightJobs.remove(job) } }
+        return job
     }
 
     private fun handleEose(deps: PlaceFeedDependencies, relays: List<String>) {
@@ -1037,6 +1169,12 @@ class PlaceFeedManager internal constructor(
             if (_target.value?.geohash == geohash) {
                 _ownPlacePubkey.value = placePub
                 _ownPublicPubkey.value = publicPub
+                // Our own stored reactions may have arrived before the keys resolved.
+                for ((eventId, meta) in reactionMetaByEventId) {
+                    if (isOwnPubkey(meta.actorPubkey)) {
+                        ownReactionEventIds.getOrPut(reactionTargetKey(meta.targetId, meta.emoji)) { eventId }
+                    }
+                }
                 rebuildAllAggregatedReactions()
             }
         }
@@ -1331,6 +1469,7 @@ class PlaceFeedManager internal constructor(
         initialLoadFallbackJob = null
         connectivityRetryJob?.cancel()
         connectivityRetryJob = null
+        stopInboundConsumer()
         activeSubscriptionId?.let { subId ->
             runCatching { dependencies?.unsubscribe?.invoke(subId) }
             activeSubscriptionId = null
@@ -1358,6 +1497,8 @@ class PlaceFeedManager internal constructor(
     }
 
     private fun stopAndClearTarget() {
+        sessionGeneration++
+        _isSending.value = false
         cancelSubscriptionOnly()
         activeLiveLocationToken = null
         activeRelays = emptyList()

@@ -103,6 +103,7 @@ internal fun PlaceFeedPlacePicker(
     locationNames: Map<GeohashChannelLevel, String>,
     bookmarks: List<String>,
     bookmarkNames: Map<String, String>,
+    locationBlocker: PlaceFeedLocationBlocker,
     onEnableLocation: () -> Unit,
     onPick: (PlaceFeedTarget) -> Unit,
     onBack: (() -> Unit)?,
@@ -184,7 +185,13 @@ internal fun PlaceFeedPlacePicker(
                     when {
                         !locationAvailable -> PlaceRow(
                             title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(R.string.place_feed_enable_location_desc),
+                            subtitle = stringResource(
+                                when (locationBlocker) {
+                                    PlaceFeedLocationBlocker.NONE -> R.string.place_feed_enable_location_desc
+                                    PlaceFeedLocationBlocker.PERMISSION_BLOCKED -> R.string.open_settings
+                                    PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
+                                }
+                            ),
                             iconRes = R.drawable.ic_spec_on_location_person,
                             selected = false,
                             titleColor = MaterialTheme.colorScheme.primary,

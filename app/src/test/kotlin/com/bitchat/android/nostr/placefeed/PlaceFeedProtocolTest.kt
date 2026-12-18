@@ -200,6 +200,32 @@ class PlaceFeedProtocolTest {
     }
 
     @Test
+    fun parseMediaAttachmentsFailsClosedOnMissingOrOverlongMime() {
+        val missingMime = listOf(
+            "imeta",
+            "url https://cdn.example.com/blob",
+            "x ${"4".repeat(64)}"
+        )
+        val overlongNonImageMime = listOf(
+            "imeta",
+            "url https://cdn.example.com/doc",
+            "m application/" + "x".repeat(60),
+            "x ${"5".repeat(64)}"
+        )
+        val overlongThenImageMime = listOf(
+            "imeta",
+            "url https://cdn.example.com/doc2",
+            "m image/" + "x".repeat(60),
+            "x ${"6".repeat(64)}"
+        )
+
+        val parsed = NostrProtocol.parseMediaAttachments(
+            listOf(missingMime, overlongNonImageMime, overlongThenImageMime)
+        )
+        assertTrue(parsed.isEmpty())
+    }
+
+    @Test
     fun normalizePubkeyHexAcceptsHexAndNpub() {
         val identity = NostrIdentity.fromSeed("synthetic-npub-test")
         assertEquals(identity.publicKeyHex.lowercase(), NostrProtocol.normalizePubkeyHex(identity.publicKeyHex.uppercase()))

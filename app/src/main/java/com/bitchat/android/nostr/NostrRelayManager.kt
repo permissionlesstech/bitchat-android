@@ -379,6 +379,12 @@ class NostrRelayManager internal constructor(
         nRelays: Int = 5,
         owner: String = OWNER_LEGACY,
         liveLocationToken: Long? = null,
+        /**
+         * Bypass the process-wide deduplicator and invoke [handler] synchronously on the socket
+         * thread. For callers that keep their own per-session id sets and must see relay replays
+         * after re-subscribing (the deduplicator never forgets an id it has seen).
+         */
+        observeOnly: Boolean = false,
         onEose: (() -> Unit)? = null
     ): String {
         if (!isNetworkActionAllowed(liveLocationToken)) return id
@@ -397,6 +403,7 @@ class NostrRelayManager internal constructor(
             targetRelayUrls = relayUrls,
             owner = owner,
             liveLocationToken = liveLocationToken,
+            observeOnly = observeOnly,
             onEose = onEose
         ).also { subscriptionId ->
             activeSubscriptions[subscriptionId]?.let { subscription ->
