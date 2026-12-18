@@ -57,6 +57,34 @@ class AppNavigator @Inject constructor() : Navigator {
     }
 
     /**
+     * Removes the last non-root occurrence of [route] from the back stack.
+     *
+     * Unlike [goBack], this is idempotent and safe when a destination dismisses itself after
+     * pushing another route (for example, `MeshPeerListRoute` opening `PrivateChatRoute` and
+     * then invoking `onDismiss`) or when dismissal fires more than once.
+     */
+    override fun remove(route: NavKey): Boolean {
+        val index = backStack.indexOfLast { it == route }
+        if (index <= 0) return false
+        backStack.removeAt(index)
+        return true
+    }
+
+    /**
+     * Removes every non-root entry matching [predicate] from the back stack.
+     */
+    fun removeMatching(predicate: (NavKey) -> Boolean): Boolean {
+        var removed = false
+        for (index in backStack.lastIndex downTo 1) {
+            if (predicate(backStack[index])) {
+                backStack.removeAt(index)
+                removed = true
+            }
+        }
+        return removed
+    }
+
+    /**
      * Pops everything above the last occurrence of [route]. Returns `true` if [route] was present
      * on the stack, or `false` (leaving the stack untouched) if [route] is absent.
      */
