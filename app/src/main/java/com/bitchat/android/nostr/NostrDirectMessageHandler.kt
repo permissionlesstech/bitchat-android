@@ -35,6 +35,11 @@ class NostrDirectMessageHandler(
     private val dataManager: com.bitchat.android.ui.DataManager,
     private val seenStoreProvider: () -> SeenMessageStore = {
         SeenMessageStore.getInstance(application)
+    },
+    private val contactNameProvider: (String) -> String? = { conversationID ->
+        conversationID
+            .takeIf(ContactDirectory::isContactConversationID)
+            ?.let { ContactDirectory.resolve(it).displayName }
     }
 ) {
     companion object { private const val TAG = "NostrDirectMessageHandler" }
@@ -107,8 +112,8 @@ class NostrDirectMessageHandler(
                     repo.updateParticipant(geohash, senderPubkey, messageTimestamp)
                 }
 
-                val senderNickname = repo.displayNameForNostrPubkeyUI(senderPubkey)
                 val conversationID = ContactDirectory.canonicalConversationId(convKey)
+                val senderNickname = senderDisplayName(conversationID, senderPubkey, geohash)
 
                 processNoisePayload(noisePayload, conversationID, senderNickname, messageTimestamp, senderPubkey, identity)
 
@@ -116,6 +121,18 @@ class NostrDirectMessageHandler(
                 Log.e(TAG, "onGiftWrap error: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Account DMs from a known contact carry that contact's nickname; the geohash display name is
+     * scoped to location channels and is "anon" for anyone who never posted in one. Geohash DMs
+     * use per-geohash identities, so they keep the geohash name.
+     */
+    private fun senderDisplayName(conversationID: String, senderPubkey: String, geohash: String): String {
+        if (geohash.isEmpty()) {
+            contactNameProvider(conversationID)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return repo.displayNameForNostrPubkeyUI(senderPubkey)
     }
 
     private suspend fun processNoisePayload(

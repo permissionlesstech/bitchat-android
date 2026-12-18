@@ -247,6 +247,80 @@ class NostrDirectMessageHandlerTest {
         assertEquals("📷 sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
     }
 
+    @Test
+    fun `account DM from a known contact shows the contact nickname`() {
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val lookedUp = mutableListOf<String>()
+        val handler = handlerWithContactNames(state) { conversationID ->
+            lookedUp += conversationID
+            "Cedar"
+        }
+        val recipient = NostrIdentity.generate()
+
+        handler.onGiftWrap(textGiftWrap("contact-dm", recipient), "", recipient)
+        waitForMessage(state, "contact-dm")
+
+        val message = state.getPrivateChatsValue().values.flatten().single { it.id == "contact-dm" }
+        assertEquals("Cedar", message.sender)
+        assertEquals(listOf(message.senderPeerID), lookedUp)
+    }
+
+    @Test
+    fun `geohash DM keeps the geohash name even when a contact name exists`() {
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val handler = handlerWithContactNames(state) { "Cedar" }
+        val recipient = NostrIdentity.generate()
+
+        handler.onGiftWrap(textGiftWrap("geo-dm", recipient), "zzzzzz", recipient)
+        waitForMessage(state, "geo-dm")
+
+        val message = state.getPrivateChatsValue().values.flatten().single { it.id == "geo-dm" }
+        assertEquals("anon", message.sender.substringBefore("#"))
+    }
+
+    private fun handlerWithContactNames(
+        state: ChatState,
+        contactName: (String) -> String?
+    ): NostrDirectMessageHandler {
+        val application = RuntimeEnvironment.getApplication()
+        val dataManager = DataManager(application)
+        val seenStore = mock<SeenMessageStore>()
+        whenever(seenStore.hasDelivered(any())).thenReturn(true)
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+        return NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore },
+            contactNameProvider = contactName
+        )
+    }
+
+    private fun textGiftWrap(messageId: String, recipient: NostrIdentity): NostrEvent {
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        return privateMessageGiftWrap(
+            content = requireNotNull(
+                NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                    content = "hello",
+                    messageID = messageId
+                )
+            ),
+            sender = NostrIdentity.generate(),
+            recipient = recipient,
+            rumorCreatedAt = now - 60,
+            giftWrapCreatedAt = now - 5
+        )
+    }
+
     private fun waitForMessage(state: ChatState, messageId: String) {
         kotlinx.coroutines.runBlocking {
             withTimeout(5_000) {
