@@ -117,8 +117,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private val packetProcessor = PacketProcessor(myPeerID)
     // Direct BLE link authentication proofs and reconnect revalidation for cached Noise sessions.
     private val noiseDirectLink = NoiseDirectLinkCoordinator(
-        getCurrentLinkID = connectionManager::getCurrentLinkID,
-        getObservedPeer = { relayAddress -> connectionManager.addressPeerMap[relayAddress] },
+        isLinkCurrent = connectionManager::isLinkCurrent,
+        getObservedPeer = connectionManager::getObservedPeerForLink,
         hasEstablishedSession = encryptionService::hasEstablishedSession,
         canInitiateHandshake = { peerID ->
             isActive && !terminated && isBleTransportEnabled() && peerManager.isPeerActive(peerID)
@@ -234,12 +234,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         // Inject dynamic direct connection check into PeerManager
         // Matches iOS logic: checks if we have an active hardware mapping for this peer
         peerManager.isPeerDirectlyConnected = { peerID ->
-            connectionManager.addressPeerMap.containsValue(peerID)
+            connectionManager.hasObservedPeer(peerID)
         }
     }
 
     private fun isDirectBlePeer(peerID: String): Boolean =
-        connectionManager.addressPeerMap.containsValue(peerID)
+        connectionManager.hasObservedPeer(peerID)
 
     override fun hasEstablishedNoiseSession(peerID: String): Boolean =
         hasEstablishedSession(peerID)
@@ -753,7 +753,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             )
         }
             
-            override fun onDeviceConnected(device: android.bluetooth.BluetoothDevice) {
+            override fun onDeviceConnected(
+                device: android.bluetooth.BluetoothDevice,
+                linkID: String?,
+                isClient: Boolean
+            ) {
                 // Send initial announcements after services are ready
                 serviceScope.launch {
                     Log.i(TAG, "Device connected: ${device.address}")
@@ -763,10 +767,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // Verbose debug: device connected
                 try {
                     val addr = device.address
-                    val peer = connectionManager.addressPeerMap[addr]
+                    val peer = linkID?.let { connectionManager.getObservedPeerForLink(addr, it) }
+                        ?: connectionManager.getObservedPeerForAddress(addr)
                     val nick = peer?.let { peerManager.getPeerNickname(it) } ?: "unknown"
                     com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
-                        .logPeerConnection(peer ?: "unknown", nick, addr, isInbound = !connectionManager.isClientConnection(addr)!!)
+                        .logPeerConnection(peer ?: "unknown", nick, addr, isInbound = !isClient)
                 } catch (_: Exception) { }
             }
 
@@ -789,14 +794,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // period (no other link, no traffic), tear down their Noise session instead of
                 // waiting for the 3-minute stale-peer sweep.
                 if (peerID != null) {
-                    val deviceAddress = device.address
                     val disconnectedAt = System.currentTimeMillis()
                     serviceScope.launch {
                         delay(PEER_DISCONNECT_GRACE_MS)
                         try {
-                            val linkBack =
-                                connectionManager.addressPeerMap.containsKey(deviceAddress) ||
-                                    connectionManager.addressPeerMap.containsValue(peerID)
+                            val linkBack = connectionManager.hasObservedPeer(peerID)
                             val lastSeen = peerManager.getPeerInfo(peerID)?.lastSeen ?: 0L
                             val seenAfterDisconnect = lastSeen > disconnectedAt
                             if (!linkBack && !seenAfterDisconnect) {
@@ -812,7 +814,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             
             override fun onRSSIUpdated(deviceAddress: String, rssi: Int) {
                 // Find the peer ID for this device address and update RSSI in PeerManager
-                connectionManager.addressPeerMap[deviceAddress]?.let { peerID ->
+                connectionManager.getObservedPeerForAddress(deviceAddress)?.let { peerID ->
                     peerManager.updatePeerRSSI(peerID, rssi)
                 }
             }
@@ -1620,21 +1622,21 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
      * Get device address for a specific peer ID
      */
     fun getDeviceAddressForPeer(peerID: String): String? {
-        return connectionManager.addressPeerMap.entries.find { it.value == peerID }?.key
+        return connectionManager.getAddressForObservedPeer(peerID)
     }
     
     /**
      * Get all device addresses mapped to their peer IDs
      */
     fun getDeviceAddressToPeerMapping(): Map<String, String> {
-        return connectionManager.addressPeerMap.toMap()
+        return connectionManager.getAddressPeerSnapshot()
     }
     
     /**
      * Print device addresses for all connected peers
      */
     fun printDeviceAddressesForPeers(): String {
-        return peerManager.getDebugInfoWithDeviceAddresses(connectionManager.addressPeerMap)
+        return peerManager.getDebugInfoWithDeviceAddresses(connectionManager.getAddressPeerSnapshot())
     }
 
     /**
@@ -1647,7 +1649,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             appendLine()
             appendLine(connectionManager.getDebugInfo())
             appendLine()
-            appendLine(peerManager.getDebugInfo(connectionManager.addressPeerMap))
+            appendLine(peerManager.getDebugInfo(connectionManager.getAddressPeerSnapshot()))
             appendLine()
             appendLine(peerManager.getFingerprintDebugInfo())
             appendLine()

@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.*
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manages GATT server operations, advertising, and server-side connections
@@ -43,9 +42,8 @@ class BluetoothGattServerManager(
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
     private val bleAdvertiser: BluetoothLeAdvertiser? = bluetoothAdapter?.bluetoothLeAdvertiser
     
-    // GATT server for peripheral mode
+    // GATT server for peripheral mode (link generations live in connectionTracker)
     private var gattServer: BluetoothGattServer? = null
-    private val serverLinkIDs = ConcurrentHashMap<String, String>()
     private var characteristic: BluetoothGattCharacteristic? = null
     private var advertiseCallback: AdvertiseCallback? = null
     private var advertiseRetryCount = 0
@@ -126,31 +124,25 @@ class BluetoothGattServerManager(
             // Ensure server is closed if present
             gattServer?.close()
             gattServer = null
-            serverLinkIDs.clear()
             return
         }
 
         isActive = false
+        stopAdvertising()
 
-        connectionScope.launch {
-            stopAdvertising()
-            
-            // Try to cancel any active connections explicitly before closing
-            try {
-                // Disconnect ALL server connections
-                val servers = connectionTracker.getConnectedDevices().values.filter { !it.isClient }
-                servers.forEach { d ->
-                    try { gattServer?.cancelConnection(d.device) } catch (_: Exception) { }
-                }
-            } catch (_: Exception) { }
-            
-            // Close GATT server
-            gattServer?.close()
-            gattServer = null
-            serverLinkIDs.clear()
-            
-            Log.i(TAG, "GATT server stopped")
-        }
+        // Cancel active server connections synchronously so callers (e.g. stopServices) can
+        // safely clear tracker state immediately after stop() returns.
+        try {
+            connectionTracker.getServerConnections().forEach { d ->
+                try { gattServer?.cancelConnection(d.device) } catch (_: Exception) { }
+            }
+        } catch (_: Exception) { }
+
+        // Close GATT server
+        gattServer?.close()
+        gattServer = null
+
+        Log.i(TAG, "GATT server stopped")
     }
     
     /**
@@ -181,36 +173,30 @@ class BluetoothGattServerManager(
                     BluetoothProfile.STATE_CONNECTED -> {
                         Log.i(TAG, "Connected to ${device.address} (server)")
                         val linkID = UUID.randomUUID().toString()
-                        serverLinkIDs[device.address] = linkID
-                        
+
                         // Get best available RSSI (scan RSSI for server connections)
                         val rssi = connectionTracker.getBestRSSI(device.address) ?: Int.MIN_VALUE
-                        
+
                         val deviceConn = BluetoothConnectionTracker.DeviceConnection(
                             device = device,
                             rssi = rssi,
-                            isClient = false,
+                            role = BluetoothConnectionTracker.ConnectionRole.SERVER,
                             linkID = linkID
                         )
                         connectionTracker.addDeviceConnection(device.address, deviceConn)
 
                         connectionScope.launch {
                             delay(1000)
-                            if (isActive) { // Check if still active
-                                delegate?.onDeviceConnected(device)
+                            if (isActive && connectionTracker.isLinkCurrent(device.address, linkID)) {
+                                delegate?.onDeviceConnected(device, linkID, isClient = false)
                             }
                         }
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         Log.i(TAG, "Disconnected from ${device.address} (server)")
-                        val linkID = serverLinkIDs.remove(device.address)
-                        // Capture the observed peer before cleanup drops the address mapping.
-                        val disconnectedPeerID = connectionTracker.addressPeerMap[device.address]
-                        if (linkID != null) {
-                            connectionTracker.cleanupDeviceConnectionIfCurrent(device.address, linkID)
-                        }
-                        // Notify delegate about device disconnection so higher layers can update direct flags
-                        delegate?.onDeviceDisconnected(device, linkID, disconnectedPeerID)
+                        val removed = connectionTracker.removeServerConnection(device.address)
+                        // Notify delegate about device disconnection using ONLY this link's observed peer
+                        delegate?.onDeviceDisconnected(device, removed?.linkID, removed?.observedPeerID)
                     }
                 }
             }
@@ -241,7 +227,7 @@ class BluetoothGattServerManager(
                 }
 
                 if (characteristic.uuid == AppConstants.Mesh.Gatt.CHARACTERISTIC_UUID) {
-                    val linkID = serverLinkIDs[device.address]
+                    val linkID = connectionTracker.getServerLinkID(device.address)
                     if (linkID == null) {
                         Log.d(TAG, "Server: Dropping packet from stale connection ${device.address}")
                         if (responseNeeded) {
@@ -283,17 +269,36 @@ class BluetoothGattServerManager(
                     return
                 }
 
-                if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
-                    connectionTracker.addSubscribedDevice(device)
+                val linkID = connectionTracker.getServerLinkID(device.address)
+                if (linkID == null) {
+                    Log.d(TAG, "Server: Dropping descriptor write from stale connection ${device.address}")
+                    if (responseNeeded) {
+                        gattServer?.sendResponse(
+                            device,
+                            requestId,
+                            BluetoothGatt.GATT_FAILURE,
+                            0,
+                            null
+                        )
+                    }
+                    return
+                }
 
-                    connectionScope.launch {
-                        delay(100)
-                        if (isActive) { // Check if still active
-                            delegate?.onDeviceConnected(device)
+                if (BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE.contentEquals(value)) {
+                    if (connectionTracker.setServerSubscribedIfCurrent(device.address, linkID, subscribed = true)) {
+                        connectionScope.launch {
+                            delay(100)
+                            if (isActive && connectionTracker.isLinkCurrent(device.address, linkID)) {
+                                delegate?.onDeviceConnected(device, linkID, isClient = false)
+                            }
                         }
                     }
+                } else if (BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE.contentEquals(value)) {
+                    if (connectionTracker.setServerSubscribedIfCurrent(device.address, linkID, subscribed = false)) {
+                        delegate?.onServerLinkUnsubscribed(device.address, linkID)
+                    }
                 }
-                
+
                 if (responseNeeded) {
                     gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
                 }
@@ -302,7 +307,7 @@ class BluetoothGattServerManager(
             override fun onNotificationSent(device: BluetoothDevice, status: Int) {
                 delegate?.onGattServerNotificationComplete(
                     device.address,
-                    serverLinkIDs[device.address],
+                    connectionTracker.getServerLinkID(device.address),
                     status
                 )
             }
