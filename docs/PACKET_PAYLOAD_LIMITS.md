@@ -79,10 +79,11 @@ Fragment reassembly (`FragmentManager`) and non-prepared outbound planning
   buffered bytes across all streams. Each distinct retained fragment index charges
   **64 bytes** of map overhead in addition to its data bytes so tiny-fragment floods
   stay bounded; identical duplicates add no charge.
-- **Sliding inactivity timeout:** assemblies expire **30 seconds** after the last
-  newly stored fragment index (not the first fragment), so multi-second transfers
-  near 1 MiB complete while stalled streams are reaped and duplicate replays cannot
-  keep a stalled stream alive.
+- **Sliding inactivity timeout & max lifetime:** assemblies expire **30 seconds**
+  after the last newly stored fragment index (not the first fragment) or **5 minutes**
+  after the first fragment (measured on a monotonic clock), so multi-second transfers
+  near 1 MiB complete while stalled streams, duplicate replays, and slow-loris drips
+  cannot pin reassembly slots indefinitely.
 - **Type integrity:** nested fragments (`originalType == FRAGMENT`) are rejected on
   arrival, and a completed reassembly whose decoded packet type differs from the
   claimed `originalType` is dropped and immediately freed.

@@ -667,6 +667,31 @@ class FragmentManagerTest {
             nowMs += 15_000L // 35s since last new fragment, only 15s since duplicate
             timedManager.cleanupOldFragments()
             assertEquals("Stalled stream must expire even if duplicates were replayed", 0L, timedManager.globalBufferedBytesForTesting())
+
+            // Slow-loris stream dripping one new chunk every 20s must still be reaped after 5 minutes total.
+            val slowId = ByteArray(8) { 0x77 }
+            val startMs = nowMs
+            var idx = 0
+            while (nowMs - startMs <= com.bitchat.android.util.AppConstants.Fragmentation.MAX_ASSEMBLY_LIFETIME_MS) {
+                val pkt = BitchatPacket(
+                    version = 1u,
+                    type = MessageType.FRAGMENT.value,
+                    senderID = hexStringToByteArray(senderID),
+                    recipientID = null,
+                    timestamp = 1u,
+                    payload = FragmentPayload(slowId, idx++, 10_000, MessageType.FILE_TRANSFER.value, byteArrayOf(0x01)).encode(),
+                    ttl = 7u
+                )
+                assertNull(timedManager.handleFragment(pkt))
+                nowMs += 20_000L
+            }
+            assertTrue("Slow-loris set is buffered before cleanup", timedManager.globalBufferedBytesForTesting() > 0L)
+            timedManager.cleanupOldFragments()
+            assertEquals(
+                "Slow-loris stream exceeding max assembly lifetime must be reaped",
+                0L,
+                timedManager.globalBufferedBytesForTesting()
+            )
         } finally {
             timedManager.shutdown()
         }

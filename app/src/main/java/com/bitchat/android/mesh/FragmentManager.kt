@@ -22,7 +22,14 @@ import java.util.concurrent.ConcurrentHashMap
 class FragmentManager internal constructor(
     private val clockMs: () -> Long
 ) {
-    constructor() : this({ System.currentTimeMillis() })
+    constructor() : this({ System.nanoTime() / 1_000_000L })
+
+    private data class FragmentSetMetadata(
+        val originalType: UByte,
+        val totalFragments: Int,
+        val startedAtMs: Long,
+        val lastFragmentAtMs: Long
+    )
 
     companion object {
         private const val TAG = "FragmentManager"
@@ -30,13 +37,13 @@ class FragmentManager internal constructor(
         private const val FRAGMENT_SIZE_THRESHOLD = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_SIZE_THRESHOLD // Matches iOS: if data.count > 512
         private const val MAX_FRAGMENT_SIZE = com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENT_SIZE        // Matches iOS: maxFragmentSize = 469 
         private const val FRAGMENT_TIMEOUT = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_TIMEOUT_MS     // Matches iOS: 30 seconds inactivity cleanup
+        private const val MAX_ASSEMBLY_LIFETIME = com.bitchat.android.util.AppConstants.Fragmentation.MAX_ASSEMBLY_LIFETIME_MS // 5 minutes max total lifetime
         private const val CLEANUP_INTERVAL = com.bitchat.android.util.AppConstants.Fragmentation.CLEANUP_INTERVAL_MS     // 10 seconds cleanup check
     }
     
     // Fragment storage - iOS equivalent: incomingFragments: [String: [Int: Data]]
     private val incomingFragments = ConcurrentHashMap<String, MutableMap<Int, ByteArray>>()
-    // originalType, totalFragments, lastFragmentAtMs (sliding inactivity timestamp, matching iOS)
-    private val fragmentMetadata = ConcurrentHashMap<String, Triple<UByte, Int, Long>>()
+    private val fragmentMetadata = ConcurrentHashMap<String, FragmentSetMetadata>()
     private val fragmentCumulativeSize = ConcurrentHashMap<String, Int>()
     private val fragmentEntryCount = ConcurrentHashMap<String, Int>()
 
@@ -225,8 +232,8 @@ class FragmentManager internal constructor(
 
             synchronized(fragmentStateLock) {
                 val now = clockMs()
-                fragmentMetadata[fragmentIDString]?.let { (expectedType, expectedTotal, _) ->
-                    if (expectedTotal != fragmentPayload.total || expectedType != fragmentPayload.originalType) {
+                fragmentMetadata[fragmentIDString]?.let { existing ->
+                    if (existing.totalFragments != fragmentPayload.total || existing.originalType != fragmentPayload.originalType) {
                         // Reject the fragment, keep the stream. Fragment packets
                         // are unauthenticated and both halves of the key are
                         // attacker-choosable, so discarding the set here let one
@@ -249,10 +256,11 @@ class FragmentManager internal constructor(
                     }
 
                     incomingFragments[fragmentIDString] = mutableMapOf()
-                    fragmentMetadata[fragmentIDString] = Triple(
-                        fragmentPayload.originalType,
-                        fragmentPayload.total,
-                        now
+                    fragmentMetadata[fragmentIDString] = FragmentSetMetadata(
+                        originalType = fragmentPayload.originalType,
+                        totalFragments = fragmentPayload.total,
+                        startedAtMs = now,
+                        lastFragmentAtMs = now
                     )
                     fragmentCumulativeSize[fragmentIDString] = 0
                 }
@@ -317,8 +325,8 @@ class FragmentManager internal constructor(
                     // Refresh inactivity timeout only on new indices, matching iOS
                     // BLEFragmentAssemblyBuffer: a 1 MiB transfer takes >30s from fragment 0,
                     // while replaying duplicates cannot pin a stalled stream alive.
-                    fragmentMetadata[fragmentIDString]?.let { (origType, expectedTotal, _) ->
-                        fragmentMetadata[fragmentIDString] = Triple(origType, expectedTotal, now)
+                    fragmentMetadata[fragmentIDString]?.let { meta ->
+                        fragmentMetadata[fragmentIDString] = meta.copy(lastFragmentAtMs = now)
                     }
                 }
                 globalBufferedBytes += delta
@@ -327,8 +335,8 @@ class FragmentManager internal constructor(
                 }
 
                 val metadata = fragmentMetadata[fragmentIDString]
-                val expectedOriginalType = metadata?.first ?: fragmentPayload.originalType
-                val expectedTotal = metadata?.second ?: fragmentPayload.total
+                val expectedOriginalType = metadata?.originalType ?: fragmentPayload.originalType
+                val expectedTotal = metadata?.totalFragments ?: fragmentPayload.total
                 if (fragmentMap.size == expectedTotal) {
                     // Reassemble directly into a single ByteArray without per-byte boxing
                     var totalSize = 0
@@ -398,15 +406,17 @@ class FragmentManager internal constructor(
     }
     
     /**
-     * Clean stalled fragment sets that have not received a new chunk within
-     * [FRAGMENT_TIMEOUT] ms, matching iOS `BLEFragmentAssemblyBuffer.removeExpired`.
+     * Clean fragment sets that have either been idle past [FRAGMENT_TIMEOUT] ms
+     * or exceeded [MAX_ASSEMBLY_LIFETIME] ms since their first fragment.
      */
     internal fun cleanupOldFragments() {
         synchronized(fragmentStateLock) {
             val now = clockMs()
-            val cutoff = now - FRAGMENT_TIMEOUT
 
-            val oldFragments = fragmentMetadata.filter { it.value.third < cutoff }.map { it.key }
+            val oldFragments = fragmentMetadata.filter { (_, meta) ->
+                (now - meta.lastFragmentAtMs) > FRAGMENT_TIMEOUT ||
+                    (now - meta.startedAtMs) > MAX_ASSEMBLY_LIFETIME
+            }.map { it.key }
 
             for (fragmentID in oldFragments) {
                 removeFragmentSetLocked(fragmentID)
@@ -431,11 +441,10 @@ class FragmentManager internal constructor(
                 appendLine("Global Buffered Bytes: $globalBufferedBytes")
 
                 fragmentMetadata.forEach { (fragmentID, metadata) ->
-                    val (originalType, totalFragments, timestamp) = metadata
                     val received = incomingFragments[fragmentID]?.size ?: 0
-                    val ageSeconds = (clockMs() - timestamp) / 1000
+                    val ageSeconds = (clockMs() - metadata.startedAtMs) / 1000
                     val bytes = fragmentCumulativeSize[fragmentID] ?: 0
-                    appendLine("  - $fragmentID: $received/$totalFragments fragments, bytes=$bytes, type: $originalType, age: ${ageSeconds}s")
+                    appendLine("  - $fragmentID: $received/${metadata.totalFragments} fragments, bytes=$bytes, type: ${metadata.originalType}, age: ${ageSeconds}s")
                 }
             }
         }

@@ -38,6 +38,8 @@ object AppConstants {
         const val FRAGMENT_SIZE_THRESHOLD: Int = 512
         const val MAX_FRAGMENT_SIZE: Int = 469
         const val FRAGMENT_TIMEOUT_MS: Long = 30_000L
+        /** Hard upper bound from first fragment so slow-loris drips cannot pin slots indefinitely. */
+        const val MAX_ASSEMBLY_LIFETIME_MS: Long = 5 * 60_000L
         const val CLEANUP_INTERVAL_MS: Long = 10_000L
         /** Private-media v1 outbound fragment cap, matching iOS BLEOutboundFragmentPlanner. */
         const val MAX_FRAGMENTS_PER_ID: Int = 256

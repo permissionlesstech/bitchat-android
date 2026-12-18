@@ -187,8 +187,9 @@ File transfers reuse the mesh broadcaster’s fragmentation logic:
   non-media types; see `PACKET_PAYLOAD_LIMITS.md`), at most **64** sets may be
   active, and each retained fragment also charges **64 bytes** of map overhead
   against the **4 MiB** global buffer. Identical duplicates add no extra charge,
-  and assemblies expire **30 seconds** after the last new fragment so transfers
-  near 1 MiB do not time out mid-stream.
+  and assemblies expire **30 seconds** after the last new fragment (or **5 minutes**
+  after the first fragment, on a monotonic clock) so transfers near 1 MiB do not
+  time out mid-stream while slow-loris streams remain bounded.
 - Public outbound sends (`FragmentingPacketSender`) use the same 10,000-fragment
   and per-type frame-byte limits so files up to ~1 MiB transfer in both
   directions with iOS. Private-media v1 senders retain the **256**-fragment
