@@ -112,8 +112,24 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private val messageHandler = MessageHandler(myPeerID, context.applicationContext)
     internal val connectionManager = BluetoothConnectionManager(context, myPeerID, fragmentManager) // Made internal for access
     private val packetProcessor = PacketProcessor(myPeerID)
-    // Direct BLE links on which each peer's current Noise session completed its handshake.
-    private val noiseLinkAuth = NoiseLinkAuthState()
+    // Direct BLE link authentication proofs and reconnect revalidation for cached Noise sessions.
+    private val noiseDirectLink = NoiseDirectLinkCoordinator(
+        getCurrentLinkID = connectionManager::getCurrentLinkID,
+        getObservedPeer = { relayAddress -> connectionManager.addressPeerMap[relayAddress] },
+        hasEstablishedSession = encryptionService::hasEstablishedSession,
+        canInitiateHandshake = { peerID ->
+            isActive && !terminated && isBleTransportEnabled() && peerManager.isPeerActive(peerID)
+        },
+        initiateReconnectHandshake = encryptionService::initiateReconnectHandshake,
+        initiateFreshHandshake = { peerID -> messageHandler.delegate?.initiateNoiseHandshake(peerID) },
+        sendHandshake = ::broadcastNoiseHandshake,
+        onRevalidateLog = { peerID ->
+            Log.i(TAG, "Revalidating cached Noise session on fresh direct link to ${peerID.take(8)}")
+        },
+        onRevalidateError = { peerID, e ->
+            Log.w(TAG, "Failed to revalidate Noise session with ${peerID.take(8)}: ${e.message}")
+        }
+    )
     private val handshakeRecovery = NoiseHandshakeRecoveryDispatcher(
         isPeerReachable = { peerID ->
             isActive && !terminated && isBleTransportEnabled() && peerManager.isPeerActive(peerID)
@@ -303,7 +319,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 delegate?.didUpdatePeerList(peerIDs)
             }
             override fun onPeerRemoved(peerID: String) {
-                noiseLinkAuth.retireLinks(peerID)
+                noiseDirectLink.onPeerRemoved(peerID)
                 authenticatedPeerState.clear(peerID)
                 try { gossipSyncManager.removeAnnouncementForPeer(peerID) } catch (_: Exception) { }
                 // Remove from mesh graph topology to prevent routing through stale peers
@@ -332,7 +348,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     authenticatedRemoteStaticKey,
                     authenticatedSessionToken
                 )
-                markNoiseAuthenticatedLink(peerID, directRelayAddress, ingressLinkID)
+                noiseDirectLink.onKeyExchangeCompleted(peerID, directRelayAddress, ingressLinkID)
                 // Send announcement after key exchange
                 serviceScope.launch {
                     delay(100)
@@ -453,7 +469,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 TransportBridgeService.hasOtherTransportSession("BLE", peerID)
 
             override fun removeNoiseSession(peerID: String) {
-                noiseLinkAuth.retirePeerProofs(peerID)
+                noiseDirectLink.onSessionRemoved(peerID)
                 try {
                     encryptionService.removePeer(peerID)
                 } catch (e: Exception) {
@@ -614,7 +630,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                         try {
                             gossipSyncManager.scheduleInitialSyncToPeer(observation.peerID, 1_000)
                         } catch (_: Exception) { }
-                        refreshNoiseSessionForDirectLink(observation)
+                        noiseDirectLink.onDirectAnnounce(observation)
                     } else {
                         Log.d(TAG, "Ignoring ANNOUNCE from stale BLE link ${observation.relayAddress}")
                     }
@@ -721,7 +737,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 peerID: String?
             ) {
                 Log.i(TAG, "Device disconnected: ${device.address} (peerID: $peerID)")
-                linkID?.let(noiseLinkAuth::retireLink)
+                linkID?.let(noiseDirectLink::onLinkDisconnected)
 
                 // refresh peer list on disconnect.
                 try { peerManager.refreshPeerList() } catch (_: Exception) { }
@@ -776,68 +792,6 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         )
         // Sign the handshake packet before broadcasting
         return broadcastRoutedPacket(RoutedPacket(signPacketBeforeBroadcast(packet)))
-    }
-
-    private fun isCurrentPeerLink(linkID: String, relayAddress: String, peerID: String): Boolean =
-        connectionManager.getCurrentLinkID(relayAddress) == linkID &&
-            connectionManager.addressPeerMap[relayAddress] == peerID
-
-    private fun canMarkAuthenticatedLink(linkID: String, relayAddress: String, peerID: String): Boolean {
-        if (connectionManager.getCurrentLinkID(relayAddress) != linkID) return false
-        val observedPeer = connectionManager.addressPeerMap[relayAddress]
-        return observedPeer == null || observedPeer == peerID
-    }
-
-    /**
-     * Record the exact direct link a handshake completed on while that link is still current and
-     * not observed for a different peer (allowing completion before the remote peer's delayed
-     * ANNOUNCE arrives on a fresh GATT connection). Always retires link proofs belonging to the
-     * replaced session generation.
-     */
-    private fun markNoiseAuthenticatedLink(peerID: String, relayAddress: String?, linkID: String?) {
-        noiseLinkAuth.retirePeerProofs(peerID)
-        if (relayAddress == null || linkID == null) return
-        if (!canMarkAuthenticatedLink(linkID, relayAddress, peerID)) return
-        noiseLinkAuth.markAuthenticated(linkID, relayAddress, peerID)
-    }
-
-    /**
-     * A peer-level session can outlive the physical link that established it, for example when
-     * the peer restarted and lost its keys. When a verified direct ANNOUNCE arrives on a link that
-     * no current handshake covers, revalidate the cached session with a fresh handshake, as iOS
-     * does. Bounded to one attempt per link per minute.
-     */
-    private fun refreshNoiseSessionForDirectLink(observation: DirectLinkAnnouncementPolicy.Observation) {
-        val peerID = observation.peerID
-        val reservation = noiseLinkAuth.reserveRevalidation(
-            linkID = observation.ingressLinkID,
-            peerID = peerID,
-            hasEstablishedSession = encryptionService.hasEstablishedSession(peerID),
-            nowMs = System.currentTimeMillis(),
-            isCurrentPeerLink = ::isCurrentPeerLink
-        ) ?: return
-        Log.i(TAG, "Revalidating cached Noise session on fresh direct link to ${peerID.take(8)}")
-        val handshakeData = try {
-            encryptionService.initiateReconnectHandshake(peerID, retryOnTimeout = true)
-        } catch (_: com.bitchat.android.noise.NoiseSessionError.SessionNotEstablished) {
-            noiseLinkAuth.releaseRevalidation(reservation)
-            if (isActive && !terminated && isBleTransportEnabled() && peerManager.isPeerActive(peerID)) {
-                messageHandler.delegate?.initiateNoiseHandshake(peerID)
-            }
-            return
-        } catch (e: Exception) {
-            noiseLinkAuth.releaseRevalidation(reservation)
-            Log.w(TAG, "Failed to revalidate Noise session with ${peerID.take(8)}: ${e.message}")
-            return
-        }
-        if (handshakeData == null) {
-            noiseLinkAuth.releaseRevalidation(reservation)
-            return
-        }
-        noiseLinkAuth.retirePeerProofs(peerID)
-        if (!broadcastNoiseHandshake(peerID, handshakeData)) {
-            noiseLinkAuth.releaseRevalidation(reservation)
-        }
     }
 
     /**
@@ -895,7 +849,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         TransportBridgeService.unregister("BLE")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
-        noiseLinkAuth.removeAll()
+        noiseDirectLink.clearAll()
         connectionManager.disableTransport()
         try { peerManager.refreshPeerList() } catch (_: Exception) { }
     }
@@ -1704,7 +1658,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             // Clear all managers
             fragmentManager.clearAllFragments()
             securityManager.clearAllData()
-            noiseLinkAuth.removeAll()
+            noiseDirectLink.clearAll()
             peerManager.clearAllPeers()
             peerManager.clearAllFingerprints()
             try { gossipSyncManager.clear() } catch (_: Exception) { }

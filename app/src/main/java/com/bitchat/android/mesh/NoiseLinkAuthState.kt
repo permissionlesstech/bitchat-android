@@ -78,9 +78,11 @@ internal class NoiseLinkAuthState(
      * Reserve a revalidation attempt when a verified direct ANNOUNCE from [peerID] on [linkID]
      * warrants revalidating the cached session. Returns null when no revalidation should run.
      *
+     * Evaluates [isCurrentPeerLink] outside this object's monitor so callers never invoke
+     * transport state lookups while holding the [NoiseLinkAuthState] lock.
+     *
      * @param isCurrentPeerLink whether a recorded link is still connected and bound to the peer.
      */
-    @Synchronized
     fun reserveRevalidation(
         linkID: String,
         peerID: String,
@@ -89,22 +91,34 @@ internal class NoiseLinkAuthState(
         isCurrentPeerLink: (linkID: String, relayAddress: String, peerID: String) -> Boolean
     ): RevalidationReservation? {
         if (!hasEstablishedSession) return null
-        if (isAuthenticated(linkID, peerID)) return null
-        val hasAuthenticatedPeerLink = authenticatedOwners.any { (ownedLinkID, owner) ->
-            owner.peerID == peerID && isCurrentPeerLink(ownedLinkID, owner.relayAddress, peerID)
+        val candidates = synchronized(this) {
+            if (authenticatedOwners[linkID]?.peerID == peerID) return null
+            authenticatedOwners.entries
+                .filter { it.value.peerID == peerID }
+                .map { it.key to it.value.relayAddress }
         }
-        if (hasAuthenticatedPeerLink) return null
-        val previous = lastAttempts[linkID]
-        if (previous != null && nowMs - previous.timestampMs < minimumRetryIntervalMs) return null
-        val current = Attempt(peerID, nowMs)
-        lastAttempts[linkID] = current
-        return RevalidationReservation(
-            linkID = linkID,
-            peerID = peerID,
-            timestampMs = nowMs,
-            previousPeerID = previous?.peerID,
-            previousTimestampMs = previous?.timestampMs
-        )
+        val coveringLinkID = candidates.firstOrNull { (ownedLinkID, relayAddress) ->
+            isCurrentPeerLink(ownedLinkID, relayAddress, peerID)
+        }?.first
+        return synchronized(this) {
+            if (authenticatedOwners[linkID]?.peerID == peerID) return null
+            if (coveringLinkID != null && authenticatedOwners[coveringLinkID]?.peerID == peerID) {
+                return null
+            }
+            val previous = lastAttempts[linkID]
+            if (previous != null && nowMs - previous.timestampMs < minimumRetryIntervalMs) {
+                return null
+            }
+            val current = Attempt(peerID, nowMs)
+            lastAttempts[linkID] = current
+            RevalidationReservation(
+                linkID = linkID,
+                peerID = peerID,
+                timestampMs = nowMs,
+                previousPeerID = previous?.peerID,
+                previousTimestampMs = previous?.timestampMs
+            )
+        }
     }
 
     /**

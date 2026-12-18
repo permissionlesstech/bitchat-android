@@ -120,6 +120,29 @@ class NoiseLinkAuthStateTest {
         assertFalse(shouldRevalidate(NEW_LINK, nowMs = 2))
     }
 
+    @Test
+    fun `isCurrentPeerLink callback is invoked without holding the NoiseLinkAuthState monitor`() {
+        state.markAuthenticated(OLD_LINK, OLD_ADDRESS, PEER)
+        var heldLockInCallback: Boolean? = null
+
+        val reserved = state.reserveRevalidation(
+            linkID = NEW_LINK,
+            peerID = PEER,
+            hasEstablishedSession = true,
+            nowMs = 0,
+            isCurrentPeerLink = { _, _, _ ->
+                heldLockInCallback = Thread.holdsLock(state)
+                false
+            }
+        )
+
+        assertTrue(reserved != null)
+        assertFalse(
+            "isCurrentPeerLink must not execute while holding NoiseLinkAuthState's monitor",
+            heldLockInCallback == true
+        )
+    }
+
     private fun reserveRevalidation(
         linkID: String,
         nowMs: Long,
