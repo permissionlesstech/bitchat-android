@@ -116,9 +116,8 @@ fun LocationNotesSheet(
         }
     }
 
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
+    BitchatScreenContainer(
+        modifier = modifier
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             LazyColumn(

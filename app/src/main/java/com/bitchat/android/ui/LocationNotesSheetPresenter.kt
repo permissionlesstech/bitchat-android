@@ -70,9 +70,7 @@ fun LocationNotesSheetPresenter(
 private fun LocationNotesAcquiringSheet(
     onDismiss: () -> Unit
 ) {
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-    ) {
+    BitchatScreenContainer {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,9 +106,7 @@ private fun LocationNotesErrorSheet(
     onDismiss: () -> Unit,
     locationManager: LocationChannelManager
 ) {
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-    ) {
+    BitchatScreenContainer {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier

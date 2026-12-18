@@ -7,6 +7,7 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 // [Goose] Installing FileShareDispatcher handler in ChatScreen to forward file sends to ViewModel
 
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.animation.*
@@ -62,7 +63,15 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
  * - ChatUIUtils: Utility functions for formatting and colors
  */
 @Composable
-fun ChatScreen(viewModel: ChatViewModel) {
+fun ChatScreen(
+    viewModel: ChatViewModel,
+    onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
+    onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
+    onOpenLocationChannels: () -> Unit = {},
+    onOpenLocationNotes: () -> Unit = {},
+    onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
+    onRequestPanicConfirmation: () -> Unit = {}
+) {
     val colorScheme = MaterialTheme.colorScheme
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
@@ -80,22 +89,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val commandSuggestions by viewModel.commandSuggestions.collectAsStateWithLifecycle()
     val showMentionSuggestions by viewModel.showMentionSuggestions.collectAsStateWithLifecycle()
     val mentionSuggestions by viewModel.mentionSuggestions.collectAsStateWithLifecycle()
-    val showAppInfo by viewModel.showAppInfo.collectAsStateWithLifecycle()
-    val showMeshPeerListSheet by viewModel.showMeshPeerList.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
-    val showVerificationSheet by viewModel.showVerificationSheet.collectAsStateWithLifecycle()
-    val showSecurityVerificationSheet by viewModel.showSecurityVerificationSheet.collectAsStateWithLifecycle()
-    val legacyPrivateMediaConsent by viewModel.legacyPrivateMediaConsent.collectAsStateWithLifecycle()
 
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
-    var showLocationChannelsSheet by remember { mutableStateOf(false) }
-    var showLocationNotesSheet by remember { mutableStateOf(false) }
-    // Triple-tapping the logo asks first: the same logo opens App Info on a
-    // single tap, so a fumbled tap must never be able to wipe the device.
-    var showPanicConfirmation by remember { mutableStateOf(false) }
-    var showUserSheet by remember { mutableStateOf(false) }
-    var selectedUserForSheet by remember { mutableStateOf("") }
-    var selectedMessageForSheet by remember { mutableStateOf<BitchatMessage?>(null) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
     var viewerImagePaths by remember { mutableStateOf(emptyList<String>()) }
     var initialViewerIndex by remember { mutableStateOf(0) }
@@ -120,9 +116,6 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val context = LocalContext.current
     val locationManager = remember { LocationChannelManager.getInstance(context) }
     val nearbyNotesController = remember { NearbyNotesController.shared }
-    val liveVoiceManager = remember(context) {
-        com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context)
-    }
     val nearbyNotesRevealed by nearbyNotesController.revealed.collectAsStateWithLifecycle()
     val locationPermissionState by locationManager.permissionState.collectAsStateWithLifecycle()
     val locationEnabled by locationManager.effectiveLocationEnabled.collectAsStateWithLifecycle(false)
@@ -138,42 +131,6 @@ fun ChatScreen(viewModel: ChatViewModel) {
             selectedLocationChannel is ChannelID.Mesh &&
             selectedPrivatePeer == null &&
             privateChatSheetPeer == null
-
-    val processLifecycleOwner = remember { ProcessLifecycleOwner.get() }
-    DisposableEffect(processLifecycleOwner, nearbyNotesController) {
-        val lifecycle = processLifecycleOwner.lifecycle
-        val observer = object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                nearbyNotesController.updateAppForeground(true)
-                liveVoiceManager.setAppForeground(true)
-            }
-
-            override fun onStop(owner: LifecycleOwner) {
-                nearbyNotesController.updateAppForeground(false)
-                liveVoiceManager.setAppForeground(false)
-            }
-        }
-
-        lifecycle.addObserver(observer)
-        nearbyNotesController.updateAppForeground(
-            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
-        )
-
-        onDispose {
-            lifecycle.removeObserver(observer)
-            nearbyNotesController.updateAppForeground(false)
-            liveVoiceManager.setAppForeground(false)
-        }
-    }
-
-    LaunchedEffect(isMeshTimeline, privateChatSheetPeer, selectedPrivatePeer) {
-        when {
-            privateChatSheetPeer != null -> liveVoiceManager.showDirectMessage(privateChatSheetPeer!!)
-            selectedPrivatePeer != null -> liveVoiceManager.showDirectMessage(selectedPrivatePeer!!)
-            isMeshTimeline -> liveVoiceManager.showPublicMesh()
-            else -> liveVoiceManager.clearVisibleConversation()
-        }
-    }
 
     DisposableEffect(
         isMeshTimeline,
@@ -225,6 +182,22 @@ fun ChatScreen(viewModel: ChatViewModel) {
 
     val composerKey = com.bitchat.android.ui.replies.timelineComposerKey(conversationKey)
     val replyTarget = replyTargets[composerKey]
+
+    // Unwind chat-local overlays (image viewer, reaction picker, reply bar, classic #channel)
+    // before Navigation 3 exits the root ChatRoute.
+    BackHandler(
+        enabled = showFullScreenImageViewer ||
+            reactionPicker.target != null ||
+            replyTarget != null ||
+            currentChannel != null
+    ) {
+        when {
+            showFullScreenImageViewer -> showFullScreenImageViewer = false
+            reactionPicker.target != null -> reactionPicker.dismiss()
+            replyTarget != null -> viewModel.cancelReply(composerKey)
+            currentChannel != null -> viewModel.switchToChannel(null)
+        }
+    }
     val replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
         quotedSender = replyTarget?.sender.orEmpty(),
         quoted = replyTarget?.let { target -> displayMessages.lastOrNull { it.id == target.messageID } },
@@ -357,11 +330,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
                 onMessageLongPress = { message ->
                     // Only system lines get here; people's messages open the reaction picker.
-                    // Extract base nickname from message sender (contains all necessary info)
                     val (baseName, _) = splitSuffix(message.sender)
-                    selectedUserForSheet = baseName
-                    selectedMessageForSheet = message
-                    showUserSheet = true
+                    onOpenChatUser(baseName, message.id)
                 },
                 onCancelTransfer = { msg ->
                     viewModel.cancelMediaSend(msg.id)
@@ -376,7 +346,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
             if (showNotesStrip) {
                 NearbyNotesStrip(
                     noteCount = nearbyNotes.size,
-                    onClick = { showLocationNotesSheet = true },
+                    onClick = onOpenLocationNotes,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = statusBarHeight + headerHeight)
@@ -474,13 +444,13 @@ fun ChatScreen(viewModel: ChatViewModel) {
             nickname = nickname,
             viewModel = viewModel,
             colorScheme = colorScheme,
-            onSidebarToggle = { viewModel.showMeshPeerList() },
-            onShowAppInfo = { viewModel.showAppInfo() },
-            onPanicClear = { showPanicConfirmation = true },
-            onLocationChannelsClick = { showLocationChannelsSheet = true },
+            onSidebarToggle = onOpenPeerList,
+            onShowAppInfo = onOpenAbout,
+            onPanicClear = onRequestPanicConfirmation,
+            onLocationChannelsClick = onOpenLocationChannels,
             onLocationNotesClick = {
                 nearbyNotesController.reveal()
-                showLocationNotesSheet = true
+                onOpenLocationNotes()
             }
         )
 
@@ -545,89 +515,6 @@ fun ChatScreen(viewModel: ChatViewModel) {
             imagePaths = viewerImagePaths,
             initialIndex = initialViewerIndex,
             onClose = { showFullScreenImageViewer = false }
-        )
-    }
-
-    // Dialogs and Sheets
-    ChatDialogs(
-        showAppInfo = showAppInfo,
-        onAppInfoDismiss = { viewModel.hideAppInfo() },
-        showLocationChannelsSheet = showLocationChannelsSheet,
-        onLocationChannelsSheetDismiss = { showLocationChannelsSheet = false },
-        onLocationNotesFromChannelsClick = {
-            showLocationChannelsSheet = false
-            showLocationNotesSheet = true
-        },
-        showLocationNotesSheet = showLocationNotesSheet,
-        onLocationNotesSheetDismiss = { showLocationNotesSheet = false },
-        showUserSheet = showUserSheet,
-        onUserSheetDismiss = { 
-            showUserSheet = false
-            selectedMessageForSheet = null // Reset message when dismissing
-        },
-        selectedUserForSheet = selectedUserForSheet,
-        selectedMessageForSheet = selectedMessageForSheet,
-        viewModel = viewModel,
-        showVerificationSheet = showVerificationSheet,
-        onVerificationSheetDismiss = viewModel::hideVerificationSheet,
-        showSecurityVerificationSheet = showSecurityVerificationSheet,
-        onSecurityVerificationSheetDismiss = viewModel::hideSecurityVerificationSheet,
-        showMeshPeerListSheet = showMeshPeerListSheet,
-        onMeshPeerListDismiss = viewModel::hideMeshPeerList,
-    )
-
-    if (showPanicConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showPanicConfirmation = false },
-            title = { Text(stringResource(com.bitchat.android.R.string.panic_confirm_title)) },
-            text = { Text(stringResource(com.bitchat.android.R.string.panic_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPanicConfirmation = false
-                        messageText = TextFieldValue("")
-                        viewModel.clearSuggestions()
-                        viewModel.panicClearAllData()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(stringResource(com.bitchat.android.R.string.panic_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPanicConfirmation = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
-    }
-
-    legacyPrivateMediaConsent?.let { request ->
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelLegacyPrivateMedia(request.requestId) },
-            title = { Text(stringResource(com.bitchat.android.R.string.private_media_legacy_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        com.bitchat.android.R.string.private_media_legacy_body,
-                        request.fileName,
-                        request.recipientNickname,
-                        request.warning
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.approveLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(com.bitchat.android.R.string.private_media_legacy_send_once))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
         )
     }
 }
@@ -927,119 +814,4 @@ internal fun ChannelPasswordPrompt(
         },
         onDismiss
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChatDialogs(
-    showAppInfo: Boolean,
-    onAppInfoDismiss: () -> Unit,
-    showLocationChannelsSheet: Boolean,
-    onLocationChannelsSheetDismiss: () -> Unit,
-    onLocationNotesFromChannelsClick: () -> Unit,
-    showLocationNotesSheet: Boolean,
-    onLocationNotesSheetDismiss: () -> Unit,
-    showUserSheet: Boolean,
-    onUserSheetDismiss: () -> Unit,
-    selectedUserForSheet: String,
-    selectedMessageForSheet: BitchatMessage?,
-    viewModel: ChatViewModel,
-    showVerificationSheet: Boolean,
-    onVerificationSheetDismiss: () -> Unit,
-    showSecurityVerificationSheet: Boolean,
-    onSecurityVerificationSheetDismiss: () -> Unit,
-    showMeshPeerListSheet: Boolean,
-    onMeshPeerListDismiss: () -> Unit,
-) {
-    val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
-
-    // Password dialog
-    ChannelPasswordPrompt(
-        showPrompt = viewModel.showPasswordPrompt,
-        promptChannel = viewModel.passwordPromptChannel,
-        onSubmit = { channel, password -> viewModel.joinChannel(channel, password) },
-        onDismiss = viewModel::hidePasswordPrompt
-    )
-
-    // About sheet
-    var showDebugSheet by remember { mutableStateOf(false) }
-    AboutSheet(
-        isPresented = showAppInfo,
-        onDismiss = onAppInfoDismiss,
-        onShowDebug = { showDebugSheet = true }
-    )
-    if (showDebugSheet) {
-        com.bitchat.android.ui.debug.DebugSettingsSheet(
-            isPresented = showDebugSheet,
-            onDismiss = { showDebugSheet = false },
-            meshService = viewModel.meshService
-        )
-    }
-    
-    // Location channels sheet
-    if (showLocationChannelsSheet) {
-        LocationChannelsSheet(
-            isPresented = showLocationChannelsSheet,
-            onDismiss = onLocationChannelsSheetDismiss,
-            onLocationNotesClick = onLocationNotesFromChannelsClick,
-            viewModel = viewModel
-        )
-    }
-    
-    // Location notes sheet (extracted to separate presenter)
-    if (showLocationNotesSheet) {
-        LocationNotesSheetPresenter(
-            viewModel = viewModel,
-            onDismiss = onLocationNotesSheetDismiss
-        )
-    }
-    
-    // User action sheet
-    if (showUserSheet) {
-        ChatUserSheet(
-            isPresented = showUserSheet,
-            onDismiss = onUserSheetDismiss,
-            targetNickname = selectedUserForSheet,
-            selectedMessage = selectedMessageForSheet,
-            viewModel = viewModel
-        )
-    }
-    // MeshPeerList sheet (network view)
-    if (showMeshPeerListSheet){
-        MeshPeerListSheet(
-            isPresented = showMeshPeerListSheet,
-            viewModel = viewModel,
-            onDismiss = onMeshPeerListDismiss,
-            // Stacks on top of the network sheet, so dismissing it lands back here.
-            onShowVerification = viewModel::showVerificationSheet
-        )
-    }
-
-    if (showVerificationSheet) {
-        VerificationSheet(
-            isPresented = showVerificationSheet,
-            onDismiss = onVerificationSheetDismiss,
-            viewModel = viewModel
-        )
-    }
-
-    if (showSecurityVerificationSheet) {
-        SecurityVerificationSheet(
-            isPresented = showSecurityVerificationSheet,
-            onDismiss = onSecurityVerificationSheetDismiss,
-            viewModel = viewModel
-        )
-    }
-
-    if (privateChatSheetPeer != null) {
-        PrivateChatSheet(
-            isPresented = true,
-            peerID = privateChatSheetPeer!!,
-            viewModel = viewModel,
-            onDismiss = {
-                viewModel.hidePrivateChatSheet()
-                viewModel.endPrivateChat()
-            }
-        )
-    }
 }

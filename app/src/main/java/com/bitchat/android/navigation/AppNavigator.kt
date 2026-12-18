@@ -1,0 +1,106 @@
+package com.bitchat.android.navigation
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.navigation3.runtime.NavKey
+import dagger.hilt.android.scopes.ActivityRetainedScoped
+import javax.inject.Inject
+
+/**
+ * Single source of truth for the phone app's Navigation 3 back stack.
+ *
+ * Scoped to [ActivityRetainedScoped] so the stack survives configuration changes and is shared
+ * cleanly across all destinations without prop-drilling.
+ */
+@ActivityRetainedScoped
+class AppNavigator @Inject constructor() : Navigator {
+
+    val backStack: SnapshotStateList<NavKey> = mutableStateListOf()
+
+    val root: NavKey?
+        get() = backStack.firstOrNull()
+
+    val top: NavKey?
+        get() = backStack.lastOrNull()
+
+    /**
+     * Ensures the stack has [initialRoot] when empty. Safe to call repeatedly across recomposition
+     * or Activity recreation.
+     */
+    fun initializeIfEmpty(initialRoot: NavKey) {
+        if (backStack.isEmpty()) {
+            backStack.add(initialRoot)
+        }
+    }
+
+    /**
+     * Pushes [route] onto the stack.
+     *
+     * Invariants:
+     * - A [SheetRoute] on top is always removed before pushing so a sheet can never stack on a
+     *   sheet or sit beneath a full-screen destination.
+     * - Pushing a route equal to the current top is a no-op (prevents double-tap duplicate screens).
+     */
+    override fun goTo(route: NavKey) {
+        if (backStack.lastOrNull() == route) return
+        if (backStack.lastOrNull() is SheetRoute && backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+            if (backStack.lastOrNull() == route) return
+        }
+        backStack.add(route)
+    }
+
+    override fun goBack(): Boolean {
+        if (backStack.size <= 1) return false
+        backStack.removeAt(backStack.lastIndex)
+        return true
+    }
+
+    /**
+     * Pops everything above the last occurrence of [route]. Returns `true` if [route] was present
+     * on the stack, or `false` (leaving the stack untouched) if [route] is absent.
+     */
+    override fun popTo(route: NavKey): Boolean {
+        val index = backStack.indexOfLast { it == route }
+        if (index < 0) return false
+        while (backStack.lastIndex > index) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+        return true
+    }
+
+    override fun reset(root: NavKey) {
+        if (backStack.size == 1 && backStack[0] == root) return
+        backStack.clear()
+        backStack.add(root)
+    }
+
+    override fun replaceTop(route: NavKey) {
+        if (backStack.isEmpty()) {
+            backStack.add(route)
+        } else if (backStack.last() != route) {
+            backStack[backStack.lastIndex] = route
+        }
+    }
+
+    /**
+     * Pops every entry matching [predicate] from the top down, never emptying the root.
+     */
+    fun popTopWhile(predicate: (NavKey) -> Boolean) {
+        while (backStack.size > 1 && predicate(backStack.last())) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    fun snapshot(): ArrayList<String> =
+        ArrayList(backStack.mapNotNull(AppRouteCodec::encode))
+
+    fun restore(saved: List<String>?): Boolean {
+        if (saved.isNullOrEmpty()) return false
+        val decoded = saved.mapNotNull(AppRouteCodec::decode)
+        if (decoded.size != saved.size || decoded.isEmpty()) return false
+        backStack.clear()
+        backStack.addAll(decoded)
+        return true
+    }
+}
