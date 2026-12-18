@@ -451,6 +451,21 @@
 
   <string name="image_page_of">Image %1$d of %2$d</string>
   <string name="image_unavailable">Image unavailable</string>
+  <string name="remote_media_photo">Photo</string>
+  <string name="remote_media_voice_note">Voice note</string>
+  <string name="remote_media_file">File</string>
+  <string name="remote_media_tap_to_load">Tap to load from the internet</string>
+  <string name="remote_media_loading">Loading…</string>
+  <string name="remote_media_tap_to_retry">%1$s Tap to retry.</string>
+  <string name="remote_media_not_sent">Private media was not sent: %1$s</string>
+  <string name="remote_media_error_tor">Tor is not connected yet.</string>
+  <string name="remote_media_error_server">The media server could not be reached.</string>
+  <string name="remote_media_error_gone">The file is no longer available.</string>
+  <string name="remote_media_error_unsafe">The file failed a safety check.</string>
+  <string name="remote_media_error_too_large">The file is larger than 2 MB.</string>
+  <string name="remote_media_error_type">Only photos and voice notes can be sent over the internet.</string>
+  <string name="remote_media_error_recipient">This contact can no longer be reached over the internet.</string>
+  <string name="remote_media_error_storage">The file could not be read or saved.</string>
   <string name="image_saved_to_downloads">Image saved to Downloads</string>
   <string name="image_save_failed">Failed to save image</string>
   <string name="pick_file">Pick file</string>

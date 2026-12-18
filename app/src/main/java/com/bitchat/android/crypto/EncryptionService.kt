@@ -10,6 +10,7 @@ import com.bitchat.android.noise.NoiseEncryptionService
 import com.bitchat.android.noise.NoiseHandshakeProcessingResult
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
+import com.bitchat.android.noise.NoiseHandshakeRecoveryRequest
 import org.bouncycastle.crypto.AsymmetricCipherKeyPair
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
 import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
@@ -50,6 +51,8 @@ open class EncryptionService(private val context: Context) {
     var onSessionEstablished: ((String) -> Unit)? = null // peerID
     var onSessionLost: ((String) -> Unit)? = null // peerID
     var onHandshakeRequired: ((String) -> Unit)? = null // peerID
+    /** A retry-owning handshake timed out. Invoked off the caller's thread; must not block. */
+    var onHandshakeRecoveryRequired: ((NoiseHandshakeRecoveryRequest) -> Unit)? = null
     private lateinit var prefs: SharedPreferences
     
     init {
@@ -93,6 +96,10 @@ open class EncryptionService(private val context: Context) {
         noiseService.onHandshakeRequired = { peerID ->
             Log.d(TAG, "🤝 Handshake required for $peerID")
             onHandshakeRequired?.invoke(peerID)
+        }
+
+        noiseService.onHandshakeRecoveryRequired = { request ->
+            onHandshakeRecoveryRequired?.invoke(request)
         }
     }
     
@@ -306,9 +313,32 @@ open class EncryptionService(private val context: Context) {
     /**
      * Initiate a Noise handshake with a peer
      */
-    fun initiateHandshake(peerID: String, replaceEstablished: Boolean = false): ByteArray? {
+    fun initiateHandshake(
+        peerID: String,
+        replaceEstablished: Boolean = false,
+        retryOnTimeout: Boolean = false
+    ): ByteArray? {
         Log.d(TAG, "🤝 Initiating Noise handshake with $peerID")
-        return noiseService.initiateHandshake(peerID, replaceEstablished)
+        return noiseService.initiateHandshake(peerID, replaceEstablished, retryOnTimeout)
+    }
+
+    /**
+     * Revalidate an established session with a fresh handshake, retiring the cached transport
+     * only once message 1 exists. Returns null while a replacement handshake is in progress.
+     *
+     * @throws com.bitchat.android.noise.NoiseSessionError.SessionNotEstablished without one.
+     */
+    @Throws(Exception::class)
+    fun initiateReconnectHandshake(peerID: String, retryOnTimeout: Boolean): ByteArray? {
+        Log.d(TAG, "🤝 Revalidating Noise session with $peerID")
+        return noiseService.initiateReconnectHandshake(peerID, retryOnTimeout)
+    }
+
+    fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =
+        noiseService.prepareHandshakeRecovery(request)
+
+    fun cancelHandshakeRecovery(request: NoiseHandshakeRecoveryRequest) {
+        noiseService.cancelHandshakeRecovery(request)
     }
     
     /**

@@ -5,6 +5,7 @@ import android.util.Log
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.services.ContactIdentityResolver
@@ -30,14 +31,7 @@ object NostrEmbeddedBitChat {
         senderPeerID: String
     ): String? {
         try {
-            // TLV-encode the private message
-            val pm = PrivateMessagePacket(messageID = messageID, content = content)
-            val tlv = pm.encode() ?: return null
-            
-            // Prefix with NoisePayloadType
-            val payload = ByteArray(1 + tlv.size)
-            payload[0] = NoisePayloadType.PRIVATE_MESSAGE.value.toByte()
-            System.arraycopy(tlv, 0, payload, 1, tlv.size)
+            val payload = privateMessagePayload(content, messageID) ?: return null
             
             // Determine 8-byte recipient ID to embed
             val recipientIDHex = normalizeRecipientPeerID(recipientPeerID)
@@ -147,12 +141,7 @@ object NostrEmbeddedBitChat {
         messageID: String
     ): String? {
         try {
-            val pm = PrivateMessagePacket(messageID = messageID, content = content)
-            val tlv = pm.encode() ?: return null
-            
-            val payload = ByteArray(1 + tlv.size)
-            payload[0] = NoisePayloadType.PRIVATE_MESSAGE.value.toByte()
-            System.arraycopy(tlv, 0, payload, 1, tlv.size)
+            val payload = privateMessagePayload(content, messageID) ?: return null
             
             val packet = BitchatPacket(
                 version = 1u,
@@ -218,6 +207,17 @@ object NostrEmbeddedBitChat {
     } catch (e: Exception) {
         Log.e(TAG, "Failed to encode group payload for Nostr: ${e.message}")
         null
+    }
+
+    /**
+     * Only media references may exceed 255 bytes. Plain text keeps the old limit, because clients
+     * without extended content would silently drop it.
+     */
+    private fun privateMessagePayload(content: String, messageID: String): ByteArray? {
+        val tlv = PrivateMessagePacket(messageID = messageID, content = content)
+            .encode(allowExtendedContent = RemoteMediaReference.parse(content) != null)
+            ?: return null
+        return byteArrayOf(NoisePayloadType.PRIVATE_MESSAGE.value.toByte()) + tlv
     }
 
     /**

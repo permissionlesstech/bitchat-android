@@ -1954,7 +1954,8 @@ fun PrivateChatSheet(
                         currentChannel = null,
                         nickname = nickname,
                         colorScheme = colorScheme,
-                        showMediaButtons = !isGroupConversation
+                        // No media in groups, and none to a throwaway geohash identity
+                        showMediaButtons = !isGroupConversation && !isNostrPeer
                     )
                 }
 

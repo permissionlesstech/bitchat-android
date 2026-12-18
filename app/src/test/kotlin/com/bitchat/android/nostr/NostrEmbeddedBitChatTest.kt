@@ -1,6 +1,7 @@
 package com.bitchat.android.nostr
 
 import android.os.Build
+import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
@@ -105,6 +106,24 @@ class NostrEmbeddedBitChatTest {
         )
 
         assertEquals(senderPeerID, packet.senderID.joinToString("") { "%02x".format(it) })
+    }
+
+    @Test
+    fun `only media references may be longer than a short message`() {
+        val marker = RemoteMediaFixture.MARKER
+        val packet = decode(
+            NostrEmbeddedBitChat.encodePMForNostr(
+                content = marker,
+                messageID = "m1",
+                recipientPeerID = "8899aabbccddeeff",
+                senderPeerID = "0011223344556677"
+            )
+        )
+        val payload = NoisePayload.decode(packet.payload)!!
+        assertEquals(marker, PrivateMessagePacket.decode(payload.data)!!.content)
+
+        assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("x".repeat(256), "m1"))
+        assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("$marker hi", "m1"))
     }
 
     private fun decode(embedded: String?): BitchatPacket {
