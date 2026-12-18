@@ -369,7 +369,7 @@ class NotificationManager(
             .setLongLived(true)
             .setPerson(person)
             .setLocusId(LocusIdCompat(shortcutID))
-            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_notification))
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
             .build()
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
