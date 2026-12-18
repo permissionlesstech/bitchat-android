@@ -30,6 +30,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.thenAnswer
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +69,21 @@ class MessageHandlerTest {
                 any(), any(), any(), any(), any(), anyOrNull()
             )
         ).thenReturn(true)
+        whenever(
+            delegate.applyVerifiedAnnouncement(any(), any(), any(), any(), any(), anyOrNull())
+        ).thenAnswer { invocation ->
+            val id = invocation.getArgument<String>(0)
+            val timestamp = invocation.getArgument<ULong>(1)
+            if (!delegate.acceptVerifiedAnnounceTimestamp(id, timestamp)) return@thenAnswer null
+            delegate.updatePeerInfoFromVerifiedAnnouncement(
+                id,
+                invocation.getArgument(2),
+                invocation.getArgument(3),
+                invocation.getArgument(4),
+                true,
+                invocation.getArgument(5)
+            )
+        }
     }
 
     @After
@@ -79,6 +95,7 @@ class MessageHandlerTest {
     fun `handleAnnounce accepts announce within clock skew tolerance for identity binding`() {
         runBlocking {
             val packet = announcePacket(ageMs = AppConstants.Mesh.STALE_PEER_TIMEOUT_MS + 1_000)
+            whenever(delegate.acceptVerifiedAnnounceTimestamp(peerID, packet.timestamp)).thenReturn(true)
 
             val result = handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link"))
 
@@ -93,6 +110,7 @@ class MessageHandlerTest {
     fun `handleAnnounce accepts future announce within clock skew tolerance`() {
         runBlocking {
             val packet = announcePacket(ageMs = -(AppConstants.Mesh.STALE_PEER_TIMEOUT_MS + 1_000))
+            whenever(delegate.acceptVerifiedAnnounceTimestamp(peerID, packet.timestamp)).thenReturn(true)
 
             val result = handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link"))
 
@@ -110,6 +128,7 @@ class MessageHandlerTest {
                 PeerCapabilities.PRIVATE_MEDIA.rawValue or (1L shl 15)
             )
             val packet = announcePacket(ageMs = 0, capabilities = capabilities)
+            whenever(delegate.acceptVerifiedAnnounceTimestamp(peerID, packet.timestamp)).thenReturn(true)
 
             val result = handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link"))
 
