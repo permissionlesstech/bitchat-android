@@ -151,6 +151,11 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:domain"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:tor"))
+    implementation(project(":core:mesh"))
+
     // Core Android dependencies
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -216,6 +221,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     
     // Testing
+    testImplementation(testFixtures(project(":core:mesh")))
     testImplementation(libs.bundles.testing)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
