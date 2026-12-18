@@ -4,6 +4,11 @@ import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.replies.QuotedReplies
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -197,7 +202,8 @@ internal fun messageMenuActions(
     val reply = if (onReply != null && QuotedReplies.canReply(message)) MessageMenuAction(
         title = stringResource(R.string.action_reply_title),
         color = colorScheme.onSurface,
-        onClick = { onReply(message) }
+        onClick = { onReply(message) },
+        icon = Icons.AutoMirrored.Outlined.Reply
     ) else null
     // Only text: a media message holds a file path, or the key to a file still on a server.
     // A reply copies what its author wrote, without the quote.
@@ -206,7 +212,8 @@ internal fun messageMenuActions(
         color = colorScheme.onSurface,
         onClick = {
             clipboardManager.setText(AnnotatedString(MessageReplyCodec.bodyOf(message.content)))
-        }
+        },
+        icon = Icons.Outlined.ContentCopy
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
     if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(reply, copy)
@@ -219,12 +226,14 @@ internal fun messageMenuActions(
         MessageMenuAction(
             title = stringResource(R.string.action_private_message_title, nickname),
             color = LocalBitchatPalette.current.accentPurple,
-            onClick = actions::sendPrivateMessage
+            onClick = actions::sendPrivateMessage,
+            icon = Icons.Outlined.Email
         ),
         MessageMenuAction(
             title = stringResource(R.string.action_block_title, nickname),
             color = colorScheme.error,
-            onClick = actions::block
+            onClick = actions::block,
+            icon = Icons.Outlined.Block
         )
     )
 }

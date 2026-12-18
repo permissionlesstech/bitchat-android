@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +54,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -88,12 +90,18 @@ data class MessageMenuAction(
     val title: String,
     val color: Color,
     val onClick: () -> Unit,
+    /** Drawn before [title] so the action reads at a glance. */
+    val icon: ImageVector? = null,
 )
 
 private val BarHeight = 52.dp
 private val BarPadding = 6.dp
 private val MaxSlotWidth = 46.dp
 private val MenuWidth = 240.dp
+private val MenuIconSize = 18.dp
+private val MenuIconGap = 12.dp
+/** Icons sit a step behind their label, so the words still lead. */
+private const val MenuIconAlpha = 0.75f
 private val EdgeMargin = 12.dp
 private val Gap = 8.dp
 /** Far enough that the chosen emoji clears the fingertip covering its slot. */
@@ -467,8 +475,8 @@ private fun MessageMenu(
                 .padding(vertical = 4.dp)
         ) {
             actions.forEach { action ->
-                Box(
-                    contentAlignment = Alignment.CenterStart,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -478,6 +486,15 @@ private fun MessageMenu(
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
+                    action.icon?.let { icon ->
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = action.color.copy(alpha = MenuIconAlpha),
+                            modifier = Modifier.size(MenuIconSize),
+                        )
+                        Spacer(Modifier.width(MenuIconGap))
+                    }
                     Text(
                         text = action.title,
                         style = MaterialTheme.typography.bodyMedium,
