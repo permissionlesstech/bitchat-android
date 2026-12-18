@@ -457,23 +457,70 @@ class GroupCoordinatorTest {
     }
 
     @Test
-    fun `a removed member cannot make the admin repeat the notice more than every ten seconds`() {
+    fun `a member whose state and answer got lost keeps asking until it arrives`() {
+        val group = trip(bob)
+        network.staleSessions += bob
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        send(alice, "new key")
+        // Bob saw a message he cannot open and asked, but the answer was lost too.
+        assertEquals(2, bob.group.epoch)
+        assertTrue(bob.texts(group).isEmpty())
+
+        network.staleSessions -= bob
+        network.advance(10_000)
+        assertEquals(3, bob.group.epoch)
+        assertEquals(listOf("new key"), bob.texts(group))
+    }
+
+    @Test
+    fun `a removal notice lost twice in a row still arrives`() {
+        // The admin's notice is lost while the session is replaced, and so is the answer to the
+        // first request after the next session comes up.
+        val group = trip(bob, carol)
+        network.staleSessions += bob
+        alice.coordinator.remove(group, bob.fingerprint)
+        network.run()
+        send(alice, "after bob")
+        network.unlink(alice, bob)
+        network.link(alice, bob)
+        assertNotNull(bob.store.group(group))
+
+        network.staleSessions -= bob
+        network.advance(10_000)
+        assertNull(bob.store.group(group))
+        assertTrue(bob.texts(group).isEmpty())
+    }
+
+    @Test
+    fun `each new key request is answered once, but a flood is not`() {
         val group = trip(bob, carol)
         network.staleSessions += bob
         alice.coordinator.remove(group, bob.fingerprint)
         network.run()
         fun notices() = alice.environment.sentStates.count { it.to == bob.environment.myPeerID }
+        fun ask(timestampMs: Long) {
+            val request = GroupKeySyncRequest.makeSigned(
+                alice.group.groupID, 1, alice.group.epoch, bob.fingerprint, timestampMs,
+                bob.person::sign
+            )!!.encode()
+            alice.coordinator.onState(
+                GroupStateSender(bob.fingerprint), PendingState.KEY_UPDATE, request
+            )
+            network.run()
+        }
 
         val first = notices()
-        repeat(3) {
-            network.unlink(alice, bob)
-            network.link(alice, bob)
-        }
-        assertEquals(first + 1, notices())
+        ask(network.nowMs)
+        ask(network.nowMs)
+        assertEquals("The same request over a second route", first + 1, notices())
+        repeat(10) { ask(network.nowMs + 1 + it) }
+        assertEquals("At most six answers a minute", first + 6, notices())
 
-        network.advance(10_000)
-        network.link(alice, bob)
-        assertEquals(first + 2, notices())
+        network.advance(60_000)
+        ask(network.nowMs)
+        assertEquals(first + 7, notices())
+        assertNotNull(group)
     }
 
     @Test
@@ -489,17 +536,6 @@ class GroupCoordinatorTest {
         send(alice, "after bob")
         assertNull(bob.store.group(group))
         assertTrue(bob.texts(group).isEmpty())
-    }
-
-    @Test
-    fun `a removal notice is sent again on the next session`() {
-        val group = trip(bob, carol)
-        network.staleSessions += bob
-        alice.coordinator.remove(group, bob.fingerprint)
-        network.run()
-        network.staleSessions -= bob
-        network.link(alice, bob)
-        assertNull(bob.store.group(group))
     }
 
     @Test

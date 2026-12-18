@@ -7,6 +7,10 @@ import java.util.Date
 /**
  * Opens incoming group messages. Ones that cannot be opened yet wait briefly for an invite or a
  * new key, and the group's admins are asked for that key.
+ *
+ * Nothing confirms delivery over the mesh, so a member who holds a message they cannot open is
+ * the one who knows a state went missing. They keep asking, with growing pauses, until the key
+ * arrives or the message expires.
  */
 internal class GroupInbox(
     private val store: GroupStore,
@@ -24,6 +28,12 @@ internal class GroupInbox(
     private val awaitingInvite = ArrayDeque<Waiting>()
     private val awaitingKey = mutableMapOf<String, ArrayDeque<Waiting>>()
     private val lastKeySyncMs = mutableMapOf<Pair<String, String>, Long>()
+    /** When to ask the admins of each group again, and how many times we have asked. */
+    private val keyRetries = mutableMapOf<String, KeyRetry>()
+    private var retryTimer: GroupEnvironment.Cancellable? = null
+    private var retryTimerAtMs = Long.MAX_VALUE
+
+    private class KeyRetry(val attempt: Int, val atMs: Long)
 
     fun onMessage(payload: ByteArray, viaNostr: Boolean) {
         val envelope = GroupMessageEnvelope.decode(payload) ?: return
@@ -55,6 +65,7 @@ internal class GroupInbox(
     /** Retries what can be opened now that a state was accepted. */
     fun onStateAccepted(conversationID: String) {
         lastKeySyncMs.keys.removeAll { it.first == conversationID }
+        keyRetries.remove(conversationID)
         val epoch = store.group(conversationID)?.epoch ?: return
         val ready = mutableListOf<Waiting>()
         awaitingInvite.removeAll { it.conversationID == conversationID && ready.add(it) }
@@ -65,6 +76,8 @@ internal class GroupInbox(
         }
         ready.filter { it.epoch == epoch && it.expiresAtMs > environment.nowMs }
             .forEach { onMessage(it.payload, viaNostr = false) }
+        // Messages for an even newer epoch still need asking about.
+        awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
     }
 
     /** Asks an admin who just came into range for keys we are missing. */
@@ -83,12 +96,17 @@ internal class GroupInbox(
         awaitingKey.remove(conversationID)
         awaitingInvite.removeAll { it.conversationID == conversationID }
         lastKeySyncMs.keys.removeAll { it.first == conversationID }
+        keyRetries.remove(conversationID)
     }
 
     fun clear() {
         awaitingInvite.clear()
         awaitingKey.clear()
         lastKeySyncMs.clear()
+        keyRetries.clear()
+        retryTimer?.cancel()
+        retryTimer = null
+        retryTimerAtMs = Long.MAX_VALUE
     }
 
     private fun deliver(plaintext: GroupMessagePlaintext, record: GroupRecord) {
@@ -145,9 +163,51 @@ internal class GroupInbox(
 
     private fun waitForKey(waiting: Waiting, record: GroupRecord) {
         awaitingKey.getOrPut(waiting.conversationID, ::ArrayDeque).enqueue(waiting)
+        askAdmins(record, waiting.epoch)
+        scheduleKeyRetry(waiting.conversationID)
+    }
+
+    private fun askAdmins(record: GroupRecord, observedEpoch: Long) {
         val ownFingerprint = environment.myFingerprint()
         record.group.allAdmins.filter { it != ownFingerprint }.forEach { admin ->
-            requestKey(record, waiting.epoch, admin, ignoreCooldown = false)
+            requestKey(record, observedEpoch, admin, ignoreCooldown = false)
+        }
+    }
+
+    /** The answer to a request can be lost like the state itself, so ask again later. */
+    private fun scheduleKeyRetry(conversationID: String) {
+        if (conversationID in keyRetries) return
+        keyRetries[conversationID] = KeyRetry(0, environment.nowMs + FIRST_KEY_RETRY_MS)
+        startRetryTimer()
+    }
+
+    private fun retryKeyRequests() {
+        val nowMs = environment.nowMs
+        keyRetries.toMap().forEach { (conversationID, retry) ->
+            if (retry.atMs > nowMs) return@forEach
+            val queue = awaitingKey[conversationID]?.apply { removeExpired() }
+            val record = store.record(conversationID)
+            val newest = queue?.maxOfOrNull { it.epoch }
+            if (record == null || newest == null) {
+                keyRetries.remove(conversationID)
+                return@forEach
+            }
+            askAdmins(record, newest)
+            val attempt = retry.attempt + 1
+            keyRetries[conversationID] = KeyRetry(attempt, nowMs + (FIRST_KEY_RETRY_MS shl attempt))
+        }
+        startRetryTimer()
+    }
+
+    private fun startRetryTimer() {
+        val atMs = keyRetries.values.minOfOrNull { it.atMs } ?: return
+        if (retryTimer != null && retryTimerAtMs <= atMs) return
+        retryTimer?.cancel()
+        retryTimerAtMs = atMs
+        retryTimer = environment.schedule((atMs - environment.nowMs).coerceAtLeast(0)) {
+            retryTimer = null
+            retryTimerAtMs = Long.MAX_VALUE
+            retryKeyRequests()
         }
     }
 
@@ -205,6 +265,8 @@ internal class GroupInbox(
         private const val MAX_TOTAL_WAITING_BYTES = 4 * 1024 * 1024
         private const val WAIT_MS = 60_000L
         private const val KEY_SYNC_COOLDOWN_MS = 10_000L
+        /** Doubles after each try, so a message waiting [WAIT_MS] asks again after 10 and 30 s. */
+        private const val FIRST_KEY_RETRY_MS = 10_000L
         private const val MAX_CLOCK_SKEW_MS = 120_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
     }

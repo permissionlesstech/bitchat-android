@@ -10,8 +10,10 @@ import java.security.SecureRandom
  * and start afresh after a reconnect.
  *
  * Nothing confirms delivery over the mesh. A link can drop while a state is on its way, and a
- * session can be stale after the other phone restarted. Whoever comes back into range therefore
- * gets the current state again, and people who were removed get their notice again.
+ * session can be replaced while it is being read. A member who then sees a message they cannot
+ * open asks for the state until they have it, and each new request is answered. People who were
+ * removed learn it the same way. As a shortcut, members who come back into range also get the
+ * current state again over the mesh.
  */
 internal class GroupKeyDelivery(
     private val store: GroupStore,
@@ -29,11 +31,15 @@ internal class GroupKeyDelivery(
 
     private class Retry(val attempt: Attempt, val failures: Int, val notBeforeMs: Long)
 
+    private class Answers(val newestRequestMs: Long, val sentAtMs: List<Long>)
+
     private val inFlight = mutableMapOf<Recipient, Attempt>()
     /** People removed from groups we administer since the app started. Kept in memory only. */
     private val removed = LinkedHashMap<Recipient, GroupMember>()
-    /** When each recipient last got a state or removal notice they should already have. */
-    private val lastResendMs = mutableMapOf<Recipient, Long>()
+    /** When each member last got a state again on their return. */
+    private val lastReplayMs = mutableMapOf<Recipient, Long>()
+    /** The newest request answered for each person, and when recent answers were sent. */
+    private val answered = mutableMapOf<Recipient, Answers>()
     private val retries = mutableMapOf<Recipient, Retry>()
     private var connection = 0
     private var timer: GroupEnvironment.Cancellable? = null
@@ -55,9 +61,6 @@ internal class GroupKeyDelivery(
             if (kind != null) send(record, mapOf(fingerprint to kind))
             else replay(record, fingerprint)
         }
-        removed.filterKeys { it.fingerprint == fingerprint }.forEach { (recipient, member) ->
-            store.record(recipient.conversationID)?.let { resendRemovalNotice(member, it) }
-        }
     }
 
     fun onRelaysDisconnected() {
@@ -73,23 +76,31 @@ internal class GroupKeyDelivery(
         inFlight.keys.removeAll { it.conversationID == conversationID }
         retries.keys.removeAll { it.conversationID == conversationID }
         removed.keys.removeAll { it.conversationID == conversationID }
-        lastResendMs.keys.removeAll { it.conversationID == conversationID }
+        lastReplayMs.keys.removeAll { it.conversationID == conversationID }
+        answered.keys.removeAll { it.conversationID == conversationID }
     }
 
-    /** Answers a member who saw a message they could not open. */
+    /**
+     * Answers a member who saw a message they could not open. Each new request gets an answer,
+     * because the previous answer may have been lost. Their senders control how many requests
+     * they make, so answers are limited well above what members send on their own.
+     */
     fun onKeySyncRequest(request: GroupKeySyncRequest, senderFingerprint: String) {
         if (senderFingerprint != request.requesterFingerprint) return
         val record = store.record(GroupIds.peerID(request.groupID)) ?: return
-        if (environment.isBlocked(senderFingerprint)) return
+        if (environment.isBlocked(senderFingerprint) || !isAdmin(record)) return
+        val recipient = Recipient(record.group.peerID, senderFingerprint)
         val member = record.group.member(senderFingerprint)
         if (member == null) {
             // Someone we removed who missed the notice.
-            val former = removed[Recipient(record.group.peerID, senderFingerprint)] ?: return
-            if (request.verify(former.signingKey)) resendRemovalNotice(former, record)
+            val former = removed[recipient] ?: return
+            if (request.verify(former.signingKey) && mayAnswer(recipient, request)) {
+                sendRemovalNotice(former, record)
+            }
             return
         }
-        if (!isAdmin(record) || request.currentEpoch > record.group.epoch) return
-        if (!request.verify(member.signingKey)) return
+        if (request.currentEpoch > record.group.epoch) return
+        if (!request.verify(member.signingKey) || !mayAnswer(recipient, request)) return
         val owed = store.update(record.group.peerID) {
             if (senderFingerprint in it.pending) it
             else it.copy(pending = it.pending + (senderFingerprint to PendingState.KEY_UPDATE))
@@ -107,20 +118,6 @@ internal class GroupKeyDelivery(
         removed[recipient] = member
         while (removed.size > MAX_REMEMBERED_REMOVALS) removed.remove(removed.keys.first())
         sendRemovalNotice(member, record)
-    }
-
-    /**
-     * Repeats a removal notice that may have been lost. Each one is a signature and a relay
-     * event, and a removed member controls how often they reconnect or ask, so it is limited.
-     */
-    private fun resendRemovalNotice(member: GroupMember, record: GroupRecord) {
-        if (!isAdmin(record) || record.group.isMember(member.fingerprint)) {
-            removed.remove(Recipient(record.group.peerID, member.fingerprint))
-            return
-        }
-        if (mayResend(Recipient(record.group.peerID, member.fingerprint))) {
-            sendRemovalNotice(member, record)
-        }
     }
 
     private fun sendRemovalNotice(member: GroupMember, record: GroupRecord) {
@@ -167,16 +164,26 @@ internal class GroupKeyDelivery(
     private fun replay(record: GroupRecord, fingerprint: String) {
         if (!isAdmin(record) || fingerprint == environment.myFingerprint()) return
         val peerID = environment.connectedPeerID(fingerprint) ?: return
-        if (!mayResend(Recipient(record.group.peerID, fingerprint))) return
+        val recipient = Recipient(record.group.peerID, fingerprint)
+        val nowMs = environment.nowMs
+        val lastMs = lastReplayMs[recipient]
+        if (lastMs != null && nowMs - lastMs < REPLAY_INTERVAL_MS) return
+        lastReplayMs[recipient] = nowMs
         val payload = signedState(record.group, record.key) ?: return
         environment.sendState(payload, PendingState.KEY_UPDATE, peerID)
     }
 
-    private fun mayResend(recipient: Recipient): Boolean {
+    /**
+     * A request is new if it is newer than the last one answered. The same request can arrive
+     * over the mesh and over Nostr.
+     */
+    private fun mayAnswer(recipient: Recipient, request: GroupKeySyncRequest): Boolean {
         val nowMs = environment.nowMs
-        val lastMs = lastResendMs[recipient]
-        if (lastMs != null && nowMs - lastMs < RESEND_INTERVAL_MS) return false
-        lastResendMs[recipient] = nowMs
+        val previous = answered[recipient]
+        if (previous != null && request.timestampMs <= previous.newestRequestMs) return false
+        val recent = previous?.sentAtMs.orEmpty().filter { nowMs - it < ANSWER_WINDOW_MS }
+        if (recent.size >= MAX_ANSWERS_PER_WINDOW) return false
+        answered[recipient] = Answers(request.timestampMs, recent + nowMs)
         return true
     }
 
@@ -254,8 +261,14 @@ internal class GroupKeyDelivery(
     companion object {
         const val MAX_ATTEMPTS = 8
         private const val MAX_REMEMBERED_REMOVALS = 256
-        /** Links that flap must not repeat a state or removal notice on every return. */
-        private const val RESEND_INTERVAL_MS = 10_000L
+        /** Links that flap must not repeat the state on every return. */
+        private const val REPLAY_INTERVAL_MS = 10_000L
+        /**
+         * A member asks at most every 10 seconds for each admin, plus once when the admin comes
+         * back into range. Six answers a minute leaves room for that and stops a flood.
+         */
+        private const val MAX_ANSWERS_PER_WINDOW = 6
+        private const val ANSWER_WINDOW_MS = 60_000L
         private const val FIRST_RETRY_MS = 15_000L
         private const val MAX_RETRY_MS = 300_000L
     }

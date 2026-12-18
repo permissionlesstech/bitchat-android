@@ -119,11 +119,17 @@ does not affect the message.
 ### Key request
 
 A member who receives a message for an epoch or key they do not have asks the admins
-for the current state, at most every 10 seconds for each admin. The payload is
+for the current state, at most every 10 seconds for each admin. While the message
+waits, they ask again after 10 and 30 seconds, since the answer can be lost too. The
+payload is
 `"BCKS1\0"` followed by `0x01` group ID, `0x02` own epoch, `0x03` observed epoch,
 `0x04` own fingerprint, `0x05` time and `0x06` an Ed25519 signature over
 `"bitchat-group-keysync-v1"` and those five values. The message waits up to 60
 seconds for the answer.
+
+An admin answers each request that is newer than the last one they answered from that
+person, with at most six answers a minute for each person. Someone removed since the
+admin's app started gets their removal notice as the answer.
 
 ### Older iOS signatures
 
@@ -143,13 +149,15 @@ soon as iOS stops requiring them.
   attempts back off from 15 seconds to 5 minutes and stop after eight, until the next
   connection.
 - Nothing confirms delivery over the mesh. A link can drop while a payload is on its
-  way, and a session can be stale after the other phone restarted. When a member comes
-  back into range or a new session comes up, admins send them the current state again,
-  and every sender repeats queued messages from the last 10 minutes that the member may
-  have missed. Older ones are left to gossip sync. People removed since the app started
-  get their notice again when they reconnect or ask for a key. A state or notice is
-  repeated at most every 10 seconds for each member. A message reaches the whole mesh,
-  so it is repeated at most every 10 seconds however many members return.
+  way, and a session can be replaced while a payload is being read. The member who
+  then sees a message they cannot open knows that something is missing, so recovery
+  rests on their key requests (see above). Removed people learn it the same way, the
+  next time someone writes in the group.
+- As a shortcut, when a member comes back into range or a new session comes up, admins
+  send them the current state again over the mesh, at most every 10 seconds, and every
+  sender repeats queued messages from the last 10 minutes that the member may have
+  missed. A message reaches the whole mesh, so it is repeated at most every 10 seconds
+  however many members return. Older ones are left to gossip sync.
 - A message goes out on the mesh at once and to each member with a known Nostr key.
   If no member is nearby and no relay accepted it, it waits in an encrypted outbox for
   up to 24 hours and is then marked as not delivered.
