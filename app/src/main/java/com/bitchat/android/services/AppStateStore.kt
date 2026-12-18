@@ -21,6 +21,7 @@ object AppStateStore {
     private val reservedPrivateMessageIds = mutableSetOf<String>()
     private val seenPublicMessageKeys = mutableSetOf<String>()
     private val retainedPublicMessageIds = mutableSetOf<String>()
+    private val publicMessageSortTimeMs = HashMap<String, Long>()
     private val recentPublicMessageIds = linkedSetOf<String>()
     private val recentPublicMessageKeys = ArrayDeque<String>()
     private val peerIdsByTransport = mutableMapOf<String, Set<String>>()
@@ -865,12 +866,22 @@ object AppStateStore {
         }
     }
 
-    private fun appendPublicMessage(messages: List<BitchatMessage>, message: BitchatMessage) =
-        buildList(minOf(MAX_PUBLIC_TIMELINE_MESSAGES, messages.size + 1)) {
-            val start = (messages.size - MAX_PUBLIC_TIMELINE_MESSAGES + 1).coerceAtLeast(0)
-            for (index in start until messages.size) add(messages[index])
-            add(message)
-        }
+    private fun appendPublicMessage(messages: List<BitchatMessage>, message: BitchatMessage): List<BitchatMessage> {
+        val start = (messages.size - MAX_PUBLIC_TIMELINE_MESSAGES + 1).coerceAtLeast(0)
+        val window = ArrayList<BitchatMessage>(messages.size - start + 1)
+        for (index in start until messages.size) window.add(messages[index])
+        val receivedAtMs = System.currentTimeMillis()
+        publicMessageSortTimeMs[message.id] = com.bitchat.android.util.MessageTimestampOrdering.effectiveTimestampMs(
+            message.timestamp.time,
+            receivedAtMs
+        )
+        window.add(message)
+        window.sortWith(
+            compareBy<BitchatMessage> { publicMessageSortTimeMs[it.id] ?: it.timestamp.time }
+                .thenBy { it.id }
+        )
+        return window
+    }
 
     private fun appendToPublicTimeline(message: BitchatMessage) {
         val messages = _publicMessages.value
@@ -934,6 +945,7 @@ object AppStateStore {
             privateConversationGeneration += 1
             seenPublicMessageKeys.clear()
             retainedPublicMessageIds.clear()
+            publicMessageSortTimeMs.clear()
             recentPublicMessageIds.clear()
             recentPublicMessageKeys.clear()
             PrivateMessageArrivalOrder.clear()
