@@ -177,10 +177,6 @@
     <string name="choose_action_user">이 사용자에 대한 동작 선택</string>
     <string name="action_copy_message_title">메시지 복사</string>
     <string name="action_copy_message_subtitle">이 메시지를 클립보드에 복사</string>
-    <string name="action_slap_title">%1$s를 때리기</string>
-    <string name="action_slap_subtitle">장난스러운 따귀 보내기</string>
-    <string name="action_hug_title">%1$s를 안기</string>
-    <string name="action_hug_subtitle">친근한 포옹 보내기</string>
     <string name="action_block_title">%1$s 차단</string>
     <string name="action_block_subtitle">이 사용자의 모든 메시지 차단</string>
 

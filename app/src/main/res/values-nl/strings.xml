@@ -177,10 +177,6 @@
     <string name="choose_action_user">kies een actie voor deze gebruiker</string>
     <string name="action_copy_message_title">bericht kopiëren</string>
     <string name="action_copy_message_subtitle">kopieer dit bericht naar klembord</string>
-    <string name="action_slap_title">%1$s een tik geven</string>
-    <string name="action_slap_subtitle">stuur een speelse tik</string>
-    <string name="action_hug_title">%1$s knuffelen</string>
-    <string name="action_hug_subtitle">stuur een vriendelijke knuffel</string>
     <string name="action_block_title">%1$s blokkeren</string>
     <string name="action_block_subtitle">blokkeer alle berichten van deze gebruiker</string>
 

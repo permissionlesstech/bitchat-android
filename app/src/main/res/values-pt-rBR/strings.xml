@@ -177,10 +177,6 @@
     <string name="choose_action_user">Escolha uma ação para este usuário</string>
     <string name="action_copy_message_title">Copiar mensagem</string>
     <string name="action_copy_message_subtitle">Copiar esta mensagem para a área de transferência</string>
-    <string name="action_slap_title">Dar um tapa em %1$s</string>
-    <string name="action_slap_subtitle">Enviar um tapa brincalhão</string>
-    <string name="action_hug_title">Abraçar %1$s</string>
-    <string name="action_hug_subtitle">Enviar um abraço amigável</string>
     <string name="action_block_title">Bloquear %1$s</string>
     <string name="action_block_subtitle">Bloquear todas as mensagens deste usuário</string>
 

@@ -170,10 +170,6 @@
     <string name="choose_action_user">choisis une action pour cet utilisateur</string>
     <string name="action_copy_message_title">copier le message</string>
     <string name="action_copy_message_subtitle">copier ce message dans le presse‑papiers</string>
-    <string name="action_slap_title">gifler %1$s</string>
-    <string name="action_slap_subtitle">envoyer une gifle amicale</string>
-    <string name="action_hug_title">prendre %1$s dans les bras</string>
-    <string name="action_hug_subtitle">envoyer une accolade amicale</string>
     <string name="action_block_title">bloquer %1$s</string>
     <string name="action_block_subtitle">bloquer tous les messages de cet utilisateur</string>
 

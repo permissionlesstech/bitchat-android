@@ -157,10 +157,6 @@
     <string name="choose_action_user">выберите действие для пользователя</string>
     <string name="action_copy_message_title">копировать сообщение</string>
     <string name="action_copy_message_subtitle">скопировать сообщение в буфер</string>
-    <string name="action_slap_title">дать пощёчину %1$s</string>
-    <string name="action_slap_subtitle">отправить шутливую пощёчину</string>
-    <string name="action_hug_title">обнять %1$s</string>
-    <string name="action_hug_subtitle">отправить дружеские объятия</string>
     <string name="action_block_title">заблокировать %1$s</string>
     <string name="action_block_subtitle">заблокировать все сообщения от этого пользователя</string>
 

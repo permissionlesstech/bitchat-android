@@ -177,10 +177,6 @@
     <string name="choose_action_user">აირჩიეთ ქმედება ამ მომხმარებლისთვის</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
     <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
-    <string name="action_slap_title">%1$s-ის ლ®აპით დარტყმა</string>
-    <string name="action_slap_subtitle">გაგზავნეთ ხუმრობით ლ®აპი</string>
-    <string name="action_hug_title">%1$s-ის ჩახუტება</string>
-    <string name="action_hug_subtitle">გაგზავნეთ მეგობრული ჩახუტება</string>
     <string name="action_block_title">%1$s-ის დაბლოკვა</string>
     <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
 

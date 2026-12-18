@@ -220,10 +220,6 @@
   <string name="choose_action_user">בחר פעולה עבור משתמש זה</string>
   <string name="action_copy_message_title">העתק הודעה</string>
   <string name="action_copy_message_subtitle">העתק הודעה זו ללוח</string>
-  <string name="action_slap_title">סטור ל-%1$s</string>
-  <string name="action_slap_subtitle">שלח הודעת סטירה שובבה</string>
-  <string name="action_hug_title">חבק את %1$s</string>
-  <string name="action_hug_subtitle">שלח הודעת חיבוק ידידותית</string>
   <string name="action_block_title">חסום את %1$s</string>
   <string name="action_block_subtitle">חסום את כל ההודעות ממשתמש זה</string>
   <string name="action_private_message_title">הודעה ל-%1$s</string>

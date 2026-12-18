@@ -210,10 +210,6 @@
   <string name="choose_action_user">இந்த பயனருக்கான செயலைத் தேர்ந்தெடு</string>
   <string name="action_copy_message_title">செய்தியை நகலெடு</string>
   <string name="action_copy_message_subtitle">இந்த செய்தியை கிளிப்போர்டுக்கு நகலெடு</string>
-  <string name="action_slap_title">%1$s ஐ அறை</string>
-  <string name="action_slap_subtitle">ஒரு விளையாட்டான அறை செய்தியை அனுப்பு</string>
-  <string name="action_hug_title">%1$s ஐ கட்டியணை</string>
-  <string name="action_hug_subtitle">ஒரு நட்பான கட்டியணைப்பு செய்தியை அனுப்பு</string>
   <string name="action_block_title">%1$s ஐ தடு</string>
   <string name="action_block_subtitle">இந்த பயனரிடமிருந்து அனைத்து செய்திகளையும் தடு</string>
   <string name="action_private_message_title">%1$s க்கு செய்தி அனுப்பு</string>

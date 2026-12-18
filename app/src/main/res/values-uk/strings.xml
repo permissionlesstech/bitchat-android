@@ -203,10 +203,6 @@
     <string name="choose_action_user">виберіть дію для цього користувача</string>
     <string name="action_copy_message_title">скопіювати повідомлення</string>
     <string name="action_copy_message_subtitle">скопіювати це повідомлення в буфер обміну</string>
-    <string name="action_slap_title">ляснути %1$s</string>
-    <string name="action_slap_subtitle">надіслати жартівливе повідомлення про ляпас</string>
-    <string name="action_hug_title">обійняти %1$s</string>
-    <string name="action_hug_subtitle">надіслати дружнє повідомлення з обіймами</string>
     <string name="action_block_title">заблокувати %1$s</string>
     <string name="action_block_subtitle">заблокувати всі повідомлення від цього користувача</string>
     <string name="action_private_message_title">написати %1$s</string>

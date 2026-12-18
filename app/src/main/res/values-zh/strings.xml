@@ -170,10 +170,6 @@
     <string name="choose_action_user">为此用户选择操作</string>
     <string name="action_copy_message_title">复制消息</string>
     <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
-    <string name="action_slap_title">扇 %1$s 一下</string>
-    <string name="action_slap_subtitle">发送一个打趣的“扇巴掌”</string>
-    <string name="action_hug_title">拥抱 %1$s</string>
-    <string name="action_hug_subtitle">发送一个友好的拥抱</string>
     <string name="action_block_title">屏蔽 %1$s</string>
     <string name="action_block_subtitle">屏蔽该用户的所有消息</string>
 

@@ -388,10 +388,6 @@
   <string name="choose_action_user">Choose an action for this user</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
-  <string name="action_slap_title">Slap %1$s</string>
-  <string name="action_slap_subtitle">Send a playful slap message</string>
-  <string name="action_hug_title">Hug %1$s</string>
-  <string name="action_hug_subtitle">Send a friendly hug message</string>
   <string name="action_block_title">Block %1$s</string>
     <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>

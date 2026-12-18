@@ -183,10 +183,6 @@
   <string name="choose_action_user">pilih tindakan untuk pengguna ini</string>
   <string name="action_copy_message_title">salin mesej</string>
   <string name="action_copy_message_subtitle">salin mesej ini ke papan keratan</string>
-  <string name="action_slap_title">tampar %1$s</string>
-  <string name="action_slap_subtitle">hantar mesej tamparan bergurau</string>
-  <string name="action_hug_title">peluk %1$s</string>
-  <string name="action_hug_subtitle">hantar mesej pelukan mesra</string>
   <string name="action_block_title">sekat %1$s</string>
     <string name="action_block_subtitle">sekat semua mesej daripada pengguna ini</string>
     <string name="action_private_message_title">mesej %1$s</string>

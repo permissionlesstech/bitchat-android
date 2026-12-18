@@ -218,10 +218,6 @@
     <string name="choose_action_user">wybierz działanie dla tego użytkownika</string>
     <string name="action_copy_message_title">kopiuj wiadomość</string>
     <string name="action_copy_message_subtitle">skopiuj tę wiadomość do schowka</string>
-    <string name="action_slap_title">spoliczkuj %1$s</string>
-    <string name="action_slap_subtitle">wyślij żartobliwą wiadomość o spoliczkowaniu</string>
-    <string name="action_hug_title">przytul %1$s</string>
-    <string name="action_hug_subtitle">wyślij przyjazną wiadomość z przytuleniem</string>
     <string name="action_block_title">zablokuj %1$s</string>
     <string name="action_block_subtitle">zablokuj wszystkie wiadomości od tego użytkownika</string>
     <string name="action_private_message_title">napisz do %1$s</string>

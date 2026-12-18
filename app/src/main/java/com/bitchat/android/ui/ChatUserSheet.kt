@@ -22,7 +22,7 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.reactions.MessageMenuAction
 
 /**
- * User Action Sheet for selecting actions on a specific user (slap, hug, block)
+ * User Action Sheet for selecting actions on a specific user (message, block)
  * Design language matches LocationChannelsSheet.kt for consistency
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,8 +40,6 @@ fun ChatUserSheet(
     
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    val standardGreen = colorScheme.primary
-    val standardBlue = colorScheme.secondary
     val standardPurple = palette.accentPurple
     val standardRed = colorScheme.error
     val standardGrey = colorScheme.onSurfaceVariant
@@ -109,32 +107,6 @@ fun ChatUserSheet(
                             )
                         }
 
-                        // Slap action
-                        item {
-                            UserActionRow(
-                                title = stringResource(R.string.action_slap_title, targetNickname),
-                                subtitle = stringResource(R.string.action_slap_subtitle),
-                                titleColor = standardBlue,
-                                onClick = {
-                                    userActions.slap()
-                                    onDismiss()
-                                }
-                            )
-                        }
-                        
-                        // Hug action  
-                        item {
-                            UserActionRow(
-                                title = stringResource(R.string.action_hug_title, targetNickname),
-                                subtitle = stringResource(R.string.action_hug_subtitle),
-                                titleColor = standardGreen,
-                                onClick = {
-                                    userActions.hug()
-                                    onDismiss()
-                                }
-                            )
-                        }
-                        
                         // Block action
                         item {
                             UserActionRow(
@@ -193,10 +165,6 @@ internal class MessageUserActions(
         }
     }
 
-    fun slap() = viewModel.sendMessage("/slap $nickname")
-
-    fun hug() = viewModel.sendMessage("/hug $nickname")
-
     fun block() {
         if (viewModel.selectedLocationChannel.value is ChannelID.Location) {
             // Block the exact sender key; nicknames are not unique
@@ -236,16 +204,6 @@ internal fun messageMenuActions(
             title = stringResource(R.string.action_private_message_title, nickname),
             color = LocalBitchatPalette.current.accentPurple,
             onClick = actions::sendPrivateMessage
-        ),
-        MessageMenuAction(
-            title = stringResource(R.string.action_slap_title, nickname),
-            color = colorScheme.secondary,
-            onClick = actions::slap
-        ),
-        MessageMenuAction(
-            title = stringResource(R.string.action_hug_title, nickname),
-            color = colorScheme.primary,
-            onClick = actions::hug
         ),
         MessageMenuAction(
             title = stringResource(R.string.action_block_title, nickname),

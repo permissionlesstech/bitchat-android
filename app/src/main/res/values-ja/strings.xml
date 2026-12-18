@@ -177,10 +177,6 @@
     <string name="choose_action_user">このユーザーの操作を選択</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
     <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
-    <string name="action_slap_title">%1$s を平手打ち</string>
-    <string name="action_slap_subtitle">冗談の平手打ちを送る</string>
-    <string name="action_hug_title">%1$s をハグ</string>
-    <string name="action_hug_subtitle">フレンドリーなハグを送る</string>
     <string name="action_block_title">%1$s をブロック</string>
     <string name="action_block_subtitle">このユーザーからのすべてのメッセージをブロック</string>
 

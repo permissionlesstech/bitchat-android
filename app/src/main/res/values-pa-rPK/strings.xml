@@ -177,10 +177,6 @@
     <string name="choose_action_user">اس یوزر لئی عمل چُنو</string>
     <string name="action_copy_message_title">پیغام کاپی کرو</string>
     <string name="action_copy_message_subtitle">ایہ پیغام کلپ بورڈ وچ کاپی کرو</string>
-    <string name="action_slap_title">%1$s نوں چپیڑ مارو</string>
-    <string name="action_slap_subtitle">مزاحیہ چپیڑ پھجو</string>
-    <string name="action_hug_title">%1$s نوں گلے لاؤ</string>
-    <string name="action_hug_subtitle">دوستانہ گلے ملنا پھجو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
     <string name="action_block_subtitle">اس یوزر دے سارے پیغام بلاک کرو</string>
 

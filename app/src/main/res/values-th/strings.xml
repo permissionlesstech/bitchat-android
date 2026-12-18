@@ -177,10 +177,6 @@
     <string name="choose_action_user">เลือกการทำงานสำหรับผู้ใช้นี้</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
     <string name="action_copy_message_subtitle">คัดลอกข้อความนี้ไปยังคลิปบอร์ด</string>
-    <string name="action_slap_title">ตบ %1$s</string>
-    <string name="action_slap_subtitle">ส่งตบแบบขำ ๆ</string>
-    <string name="action_hug_title">กอด %1$s</string>
-    <string name="action_hug_subtitle">ส่งกอดแบบเป็นมิตร</string>
     <string name="action_block_title">บล็อก %1$s</string>
     <string name="action_block_subtitle">บล็อกข้อความทั้งหมดจากผู้ใช้นี้</string>
 

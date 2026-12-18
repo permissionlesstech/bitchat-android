@@ -177,10 +177,6 @@
     <string name="choose_action_user">Chọn hành động cho người dùng này</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
     <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào clipboard</string>
-    <string name="action_slap_title">Tát %1$s</string>
-    <string name="action_slap_subtitle">Gửi một cái tát vui nhộn</string>
-    <string name="action_hug_title">Ôm %1$s</string>
-    <string name="action_hug_subtitle">Gửi một cái ôm thân thiện</string>
     <string name="action_block_title">Chặn %1$s</string>
     <string name="action_block_subtitle">Chặn tất cả tin nhắn từ người dùng này</string>
 

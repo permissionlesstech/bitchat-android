@@ -368,10 +368,6 @@
     <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
     <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
-    <string name="action_slap_title">Zaplaztekoa %1$s erabiltzaileari</string>
-    <string name="action_slap_subtitle">Bidali txantxetako zaplazteko-mezu bat</string>
-    <string name="action_hug_title">Besarkatu %1$s</string>
-    <string name="action_hug_subtitle">Bidali besarkada-mezu atsegin bat</string>
     <string name="action_block_title">Blokeatu %1$s</string>
     <string name="action_block_subtitle">Blokeatu erabiltzaile honen mezu guztiak</string>
     <string name="action_private_message_title">Mezua %1$s erabiltzaileari</string>

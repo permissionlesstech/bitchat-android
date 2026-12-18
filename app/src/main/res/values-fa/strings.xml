@@ -177,10 +177,6 @@
     <string name="choose_action_user">اقدامی برای این کاربر انتخاب کنید</string>
     <string name="action_copy_message_title">کپی پیام</string>
     <string name="action_copy_message_subtitle">این پیام را در کلیپ‌بورد کپی کن</string>
-    <string name="action_slap_title">%1$s را سیلی بزن</string>
-    <string name="action_slap_subtitle">یک سیلی شوخی ارسال کن</string>
-    <string name="action_hug_title">%1$s را بغل کن</string>
-    <string name="action_hug_subtitle">یک بغل دوستانه ارسال کن</string>
     <string name="action_block_title">%1$s را مسدود کن</string>
     <string name="action_block_subtitle">همهٔ پیام‌های این کاربر را مسدود کن</string>
 

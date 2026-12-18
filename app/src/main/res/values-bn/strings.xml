@@ -177,10 +177,6 @@
     <string name="choose_action_user">এই ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
     <string name="action_copy_message_title">বার্তা কপি করুন</string>
     <string name="action_copy_message_subtitle">এই বার্তাটি ক্লিপবোর্ডে কপি করুন</string>
-    <string name="action_slap_title">%1$s কে চড় দিন</string>
-    <string name="action_slap_subtitle">একটি কৌতুকপূর্ণ চড় পাঠান</string>
-    <string name="action_hug_title">%1$s কে আলিঙ্গন করুন</string>
-    <string name="action_hug_subtitle">একটি বন্ধুত্বপূর্ণ আলিঙ্গন পাঠান</string>
     <string name="action_block_title">%1$s কে ব্লক করুন</string>
     <string name="action_block_subtitle">এই ব্যবহারকারীর সমস্ত বার্তা ব্লক করুন</string>
 

@@ -177,10 +177,6 @@
     <string name="choose_action_user">safidio hetsika ho an\'ity mpampiasa ity</string>
     <string name="action_copy_message_title">adikao ny hafatra</string>
     <string name="action_copy_message_subtitle">adikao ity hafatra ity any amin\'ny clipboard</string>
-    <string name="action_slap_title">kapohina %1$s</string>
-    <string name="action_slap_subtitle">handefasa hafatra kapohana an-dalao</string>
-    <string name="action_hug_title">honofinofy %1$s</string>
-    <string name="action_hug_subtitle">handefasa hafatra honofinofy sariaka</string>
     <string name="action_block_title">hanorina %1$s</string>
     <string name="action_block_subtitle">hanorina ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
 

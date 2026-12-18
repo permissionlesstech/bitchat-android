@@ -177,10 +177,6 @@
     <string name="choose_action_user">Aktion für diesen Benutzer wählen</string>
     <string name="action_copy_message_title">Nachricht kopieren</string>
     <string name="action_copy_message_subtitle">Diese Nachricht in die Zwischenablage kopieren</string>
-    <string name="action_slap_title">%1$s ohrfeigen</string>
-    <string name="action_slap_subtitle">Eine spielerische Ohrfeige senden</string>
-    <string name="action_hug_title">%1$s umarmen</string>
-    <string name="action_hug_subtitle">Eine freundliche Umarmung senden</string>
     <string name="action_block_title">%1$s blockieren</string>
     <string name="action_block_subtitle">Alle Nachrichten dieses Benutzers blockieren</string>
 
