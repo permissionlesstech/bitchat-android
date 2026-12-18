@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 
 /**
  * User Action Sheet for selecting actions on a specific user (slap, hug, block)
@@ -75,8 +76,9 @@ fun ChatUserSheet(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Copy message action (only show if we have a message)
-                    selectedMessage?.let { message ->
+                    // Copy message action. Media messages hold a file path or, until they are
+                    // downloaded, the key to the file, neither of which belongs on the clipboard.
+                    selectedMessage?.takeIf { it.type == BitchatMessageType.Message }?.let { message ->
                         item {
                             UserActionRow(
                                 title = stringResource(R.string.action_copy_message_title),
@@ -158,8 +160,8 @@ fun ChatUserSheet(
                                     // Check if we're in a geohash channel
                                     val selectedLocationChannel = viewModel.selectedLocationChannel.value
                                     if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
-                                        // Get user's nostr public key and add to geohash block list
-                                        viewModel.blockUserInGeohash(targetNickname)
+                                        // Block the exact sender key; nicknames are not unique
+                                        viewModel.blockUserInGeohash(targetNickname, selectedMessage?.senderNostrPubkey)
                                     } else {
                                         // Regular mesh blocking
                                         viewModel.sendMessage("/block $targetNickname")
