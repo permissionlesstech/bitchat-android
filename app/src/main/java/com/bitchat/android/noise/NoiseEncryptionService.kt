@@ -3,6 +3,7 @@ package com.bitchat.android.noise
 import android.content.Context
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.util.toHexString
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.noise.southernstorm.protocol.Noise
 import com.bitchat.android.util.sha256Hex
@@ -51,6 +52,8 @@ class NoiseEncryptionService(private val context: Context) {
     // Callbacks
     var onPeerAuthenticated: ((String, String) -> Unit)? = null // (peerID, fingerprint)
     var onHandshakeRequired: ((String) -> Unit)? = null // peerID needs handshake
+    /** A retry-owning handshake timed out; see [NoiseSessionManager.onHandshakeRecoveryRequired]. */
+    var onHandshakeRecoveryRequired: ((NoiseHandshakeRecoveryRequest) -> Unit)? = null
     
     init {
         // Initialize identity state manager for persistent storage
@@ -76,6 +79,9 @@ class NoiseEncryptionService(private val context: Context) {
         // Set up session callbacks
         sessionManager.onSessionEstablished = { peerID, remoteStaticKey ->
             handleSessionEstablished(peerID, remoteStaticKey)
+        }
+        sessionManager.onHandshakeRecoveryRequired = { request ->
+            onHandshakeRecoveryRequired?.invoke(request)
         }
         
         // Ensure any other callbacks are wired if needed
@@ -181,13 +187,32 @@ class NoiseEncryptionService(private val context: Context) {
      * Initiate a Noise handshake with a peer
      * Returns the first handshake message to send
      */
-    fun initiateHandshake(peerID: String, replaceEstablished: Boolean = false): ByteArray? {
+    fun initiateHandshake(
+        peerID: String,
+        replaceEstablished: Boolean = false,
+        retryOnTimeout: Boolean = false
+    ): ByteArray? {
         return try {
-            sessionManager.initiateHandshake(peerID, replaceEstablished)
+            sessionManager.initiateHandshake(peerID, replaceEstablished, retryOnTimeout)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initiate handshake with $peerID: ${e.message}")
             null
         }
+    }
+
+    /**
+     * Revalidate an established session with a fresh handshake; see
+     * [NoiseSessionManager.initiateReconnectHandshake].
+     */
+    @Throws(Exception::class)
+    fun initiateReconnectHandshake(peerID: String, retryOnTimeout: Boolean): ByteArray? =
+        sessionManager.initiateReconnectHandshake(peerID, retryOnTimeout)
+
+    fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =
+        sessionManager.prepareHandshakeRecovery(request)
+
+    fun cancelHandshakeRecovery(request: NoiseHandshakeRecoveryRequest) {
+        sessionManager.cancelHandshakeRecovery(request)
     }
     
     /**
