@@ -35,6 +35,7 @@ enum class MessageType(val value: UByte) {
             0x21u.toUByte() -> REQUEST_SYNC
             0x22u.toUByte() -> FILE_TRANSFER
             0x29u.toUByte() -> VOICE_FRAME
+            0x2Au.toUByte() -> CHANNEL_MESSAGE
             else -> null
         }
     }
