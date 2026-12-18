@@ -102,7 +102,11 @@ fun ChatUserSheet(
                     }
                     
                     // Only show user actions for other users' messages or when no message is selected
-                    if (selectedMessage?.sender != viewModel.nickname.value) {
+                    val isOwnMessage = selectedMessage?.isFromSelf(
+                        viewModel.nickname.value,
+                        viewModel.myPeerID
+                    ) == true
+                    if (!isOwnMessage) {
                         // Send private message action
                         item {
                             UserActionRow(
