@@ -865,13 +865,15 @@ object AppStateStore {
         val window = ArrayList<BitchatMessage>(messages.size - start + 1)
         for (index in start until messages.size) window.add(messages[index])
         val receivedAtMs = System.currentTimeMillis()
-        publicMessageSortTimeMs[message.id] = com.bitchat.android.util.MessageTimestampOrdering.effectiveTimestampMs(
-            message.timestamp.time,
-            receivedAtMs
+        val skew = com.bitchat.android.util.MessageTimestampOrdering.MAX_CLOCK_SKEW_MS
+        publicMessageSortTimeMs[message.id] = message.timestamp.time.coerceIn(
+            receivedAtMs - skew,
+            receivedAtMs + skew
         )
         window.add(message)
         window.sortWith(
             compareBy<BitchatMessage> { publicMessageSortTimeMs[it.id] ?: it.timestamp.time }
+                .thenBy { it.timestamp.time }
                 .thenBy { it.id }
         )
         return window
