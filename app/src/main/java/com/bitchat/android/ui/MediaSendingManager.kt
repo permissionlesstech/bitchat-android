@@ -10,7 +10,11 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.OutgoingMediaFileName
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
+import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.services.ContactIdentityResolver
 import java.util.Date
 import java.security.MessageDigest
 import java.util.UUID
@@ -197,6 +201,13 @@ class MediaSendingManager(
         messageType: BitchatMessageType
     ) {
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
+        if (!isOnMesh(recipient?.meshPeerID) && isStandardNip17PlaintextPeer(toPeerID)) {
+            addPrivateMediaSystemMessage(
+                toPeerID,
+                "Private media is not supported for standard NIP-17 Nostr chats."
+            )
+            return
+        }
         if (!isOnMesh(recipient?.meshPeerID) &&
             sendOverInternet(toPeerID, filePacket, filePath, messageType)
         ) return
@@ -240,6 +251,20 @@ class MediaSendingManager(
 
     private fun isOnMesh(meshPeerID: String?): Boolean = meshPeerID != null &&
         runCatching { meshService.getPeerInfo(meshPeerID)?.isConnected }.getOrNull() == true
+
+    private fun isStandardNip17PlaintextPeer(peerID: String): Boolean {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        if (GeohashConversationRegistry.get(peerID) != null ||
+            GeohashConversationRegistry.get(conversationID) != null
+        ) {
+            return false
+        }
+        val pubkeyHex = NostrPeerInteropStore.shared.accountDmPubkey(conversationID)
+            ?: NostrPeerInteropStore.shared.accountDmPubkey(peerID)
+            ?: ContactDirectory.resolve(conversationID).nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?: return false
+        return NostrPeerInteropStore.shared.mode(pubkeyHex) == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
+    }
 
     /** Returns false if the internet is no route to this contact, so the caller has to report it. */
     private suspend fun sendOverInternet(
