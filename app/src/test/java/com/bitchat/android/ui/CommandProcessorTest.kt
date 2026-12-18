@@ -211,7 +211,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(result, true)
@@ -227,7 +227,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(result, true)
@@ -240,7 +240,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { _, _, _, _ -> }, viewModel = null
+      onSendMessage = { _, _, _, _ -> }, host = null
     )
 
     assertEquals(result, true)
@@ -279,7 +279,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "self",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertTrue(locallyRead.contains(message.id))
@@ -356,7 +356,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "self",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
   }
 
@@ -365,17 +365,17 @@ class CommandProcessorTest {
     chatState.setSelectedLocationChannel(
       ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "0000"))
     )
-    val viewModel: ChatViewModel = mock()
+    val host: CommandHost = mock()
     for (command in listOf("/block", "/ban")) {
       assertTrue(commandProcessor.processCommand(
         command = "$command @anon#a1b2",
         meshService = meshService,
         myPeerID = "self",
         onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
-        viewModel = viewModel
+        host = host
       ))
     }
-    verify(viewModel, Mockito.times(2)).blockUserInGeohash("anon#a1b2", null)
+    verify(host, Mockito.times(2)).blockUserInGeohash("anon#a1b2", null)
     verify(meshService, Mockito.never()).getPeerNicknames()
   }
 
@@ -386,7 +386,7 @@ class CommandProcessorTest {
       ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "0000"))
     )
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf("mesh-peer" to "anon#a1b2"))
-    val viewModel: ChatViewModel = mock()
+    val host: CommandHost = mock()
 
     for (command in listOf("/block", "/ban")) {
       assertTrue(commandProcessor.processCommand(
@@ -394,11 +394,11 @@ class CommandProcessorTest {
         meshService = meshService,
         myPeerID = "self",
         onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
-        viewModel = viewModel
+        host = host
       ))
     }
 
-    verify(viewModel, Mockito.never()).blockUserInGeohash("anon#a1b2", null)
+    verify(host, Mockito.never()).blockUserInGeohash("anon#a1b2", null)
     verify(meshService, Mockito.times(2)).getPeerNicknames()
   }
 
@@ -414,7 +414,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals(
@@ -435,7 +435,7 @@ class CommandProcessorTest {
       meshService = meshService,
       myPeerID = "peer-id",
       onSendMessage = { _, _, _, _ -> },
-      viewModel = null
+      host = null
     )
 
     assertEquals("#backchannel", chatState.getCurrentChannelValue())
@@ -460,7 +460,7 @@ class CommandProcessorTest {
     whenever(meshService.getPeerNicknames()).thenReturn(mapOf("peer-1" to "alice"))
 
     // Typing "@a" opens the mention popup.
-    commandProcessor.updateMentionSuggestions("@a", meshService, viewModel = null)
+    commandProcessor.updateMentionSuggestions("@a", meshService)
     assertTrue(chatState.getShowMentionSuggestionsValue())
 
     commandProcessor.clearSuggestions()

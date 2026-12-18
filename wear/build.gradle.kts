@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 android {
@@ -101,6 +103,10 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+
+    // Dependency injection (Hilt)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 
     // Cryptography & secure preferences (aligned with :core:mesh)
     implementation(libs.bundles.cryptography)

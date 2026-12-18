@@ -577,6 +577,9 @@ class DebugSettingsManager private constructor() {
     // Peer nickname resolver
     private var nicknameResolver: ((String) -> String?)? = null
     fun setNicknameResolver(resolver: (String) -> String?) { nicknameResolver = resolver }
+    fun clearNicknameResolver(resolver: (String) -> String?) {
+        if (nicknameResolver === resolver) nicknameResolver = null
+    }
     
     // Explicit incoming/outgoing logging to avoid double counting
     fun logIncoming(packet: BitchatPacket, fromPeerID: String, fromNickname: String?, fromDeviceAddress: String?, myPeerID: String) {

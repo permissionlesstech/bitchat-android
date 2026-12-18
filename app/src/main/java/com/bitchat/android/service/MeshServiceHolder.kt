@@ -105,10 +105,11 @@ object MeshServiceHolder {
                     existing
                 } else {
                     android.util.Log.w(TAG, "Existing BluetoothMeshService not reusable; replacing with a fresh instance")
-                    // Best-effort stop before replacing
+                    // Best-effort stop and unconditional dispose before replacing
                     try { existing.stopServices() } catch (e: Exception) {
                         android.util.Log.w(TAG, "Error while stopping non-reusable instance: ${e.message}")
                     }
+                    dispose(existing)
                     val created = BluetoothMeshService(context.applicationContext)
                     android.util.Log.i(TAG, "Created new BluetoothMeshService (replacement)")
                     meshService = created
@@ -117,6 +118,7 @@ object MeshServiceHolder {
                 }
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Error checking service reusability; creating new instance: ${e.message}")
+                dispose(existing)
                 val created = BluetoothMeshService(context.applicationContext)
                 meshService = created
                 unifiedMeshService = null
@@ -165,7 +167,16 @@ object MeshServiceHolder {
         }
         sharedGossipSyncManager = null
         activeGossipOwners.clear()
+        meshService?.let(::dispose)
         meshService = null
         unifiedMeshService = null
+    }
+
+    private fun dispose(mesh: BluetoothMeshService) {
+        try {
+            mesh.dispose()
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Error while disposing BluetoothMeshService: ${e.javaClass.simpleName}")
+        }
     }
 }

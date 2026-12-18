@@ -163,9 +163,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     var delegate: BluetoothMeshDelegate? = null
     
     // Coroutines
-    // Tracks whether this instance has been terminated via stopServices()
+    // Tracks whether this instance has been terminated via stopServices() or dispose()
     @Volatile
     private var terminated = false
+    private val lifecycleLock = Any()
+    private var stopping = false
+    private var disposed = false
+    private var nicknameResolver: ((String) -> String?)? = null
     
     init {
         serviceScope.launch {
@@ -314,6 +318,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         // Provide nickname resolver to BLE broadcaster and debug manager
         try {
             val resolver: (String) -> String? = { pid -> peerManager.getPeerNickname(pid) }
+            nicknameResolver = resolver
             connectionManager.setNicknameResolver(resolver)
             debugManager?.setNicknameResolver(resolver)
         } catch (_: Exception) { }
@@ -925,40 +930,76 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
     
     /**
-     * Stop all mesh services
+     * Stop all mesh services. Does nothing on an inactive mesh (which may still be started later);
+     * call [dispose] to unconditionally release a mesh regardless of whether it ever started.
      */
     fun stopServices() {
         if (!isActive) {
             Log.w(TAG, "Mesh service not active, ignoring stop request")
             return
         }
-        
+
         Log.i(TAG, "Stopping Bluetooth mesh service")
         isActive = false
         TransportBridgeService.unregister("BLE")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
-        
+
         // Send leave announcement
         sendLeaveAnnouncement()
-        
-        serviceScope.launch {
-            delay(200) // Give leave message time to send
 
-            // Stop all components
-            com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
-            connectionManager.stopServices()
-            peerManager.shutdown()
-            fragmentManager.shutdown()
-            securityManager.shutdown()
-            messageHandler.shutdown()
-            packetProcessor.shutdown()
-            
-            // Mark this instance as terminated and cancel its scope so it won't be reused
-            terminated = true
-            serviceScope.cancel()
-            Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            stopping = true
         }
+        serviceScope.launch {
+            try {
+                delay(200) // Give leave message time to send
+                com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
+            } finally {
+                disposeNow()
+            }
+        }
+    }
+
+    /**
+     * Unconditionally disposes this mesh, even if it was never started (e.g. Bluetooth off,
+     * missing permissions, or BLE disabled in debug settings), releasing its scopes, debug
+     * resolver, broadcaster, and encryption state.
+     */
+    fun dispose() {
+        synchronized(lifecycleLock) {
+            if (stopping) return
+        }
+        disposeNow()
+    }
+
+    private fun disposeNow() {
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            disposed = true
+            stopping = false
+        }
+        isActive = false
+        terminated = true
+
+        fun release(part: String, block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not release $part: ${e.javaClass.simpleName}")
+            }
+        }
+        release("debug nickname resolver") { nicknameResolver?.let { debugManager?.clearNicknameResolver(it) } }
+        release("connections") { connectionManager.stopServices() }
+        release("peers") { peerManager.shutdown() }
+        release("fragments") { fragmentManager.shutdown() }
+        release("security") { securityManager.shutdown() }
+        release("message handler") { messageHandler.shutdown() }
+        release("packet processor") { packetProcessor.shutdown() }
+        release("encryption") { encryptionService.shutdown() }
+        serviceScope.cancel()
+        Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
     }
 
     /**

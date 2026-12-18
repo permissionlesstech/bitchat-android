@@ -316,11 +316,17 @@ class PrivateChatManager(
         return false
     }
 
-    fun blockPeerByNickname(targetName: String, meshService: MeshService): Boolean {
+    fun blockPeerByNickname(
+        targetName: String,
+        meshService: MeshService,
+        onBlocked: (String) -> Unit = {}
+    ): Boolean {
         val peerID = getPeerIDForNickname(targetName, meshService)
 
         if (peerID != null) {
-            return blockPeer(peerID, meshService)
+            val blocked = blockPeer(peerID, meshService)
+            if (blocked) onBlocked(peerID)
+            return blocked
         } else {
             val systemMessage = BitchatMessage(
                 sender = "system",

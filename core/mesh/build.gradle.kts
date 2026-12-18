@@ -20,6 +20,7 @@ android {
 dependencies {
     api(project(":core:domain"))
     api(libs.kotlinx.coroutines.android)
+    api(libs.javax.inject)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.bundles.cryptography)
