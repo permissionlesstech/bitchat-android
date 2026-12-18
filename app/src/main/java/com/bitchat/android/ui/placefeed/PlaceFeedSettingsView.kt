@@ -70,8 +70,19 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
-/** Difficulty steps offered in the picker; each step is ~16x the work of the previous one. */
-private val PowDifficultySteps = listOf(8, 12, 16, 20, 24)
+/**
+ * Difficulty steps offered in the picker; each step is ~16x the work of the previous one. Mining
+ * gives up after a fixed number of attempts, so nothing above 20 bits is offered here.
+ */
+private val PowDifficultySteps = listOf(8, 12, 16, 20)
+
+/**
+ * The step to highlight for a stored difficulty. The preference is shared with the About sheet's
+ * 0-32 slider, so it can hold a value that is not one of [PowDifficultySteps] (or the 24 this
+ * picker used to offer); show the nearest step instead of leaving the bar with no selection.
+ */
+internal fun nearestPowDifficultyStep(difficulty: Int): Int =
+    PowDifficultySteps.minBy { kotlin.math.abs(it - difficulty) }
 
 /**
  * Every Place Feed preference, in one place, reachable only from inside the Place Feed sheet.
@@ -169,7 +180,7 @@ internal fun PlaceFeedSettingsView(
                         ) {
                             PlaceFeedChoiceBar(
                                 options = PowDifficultySteps,
-                                selected = powDifficulty,
+                                selected = nearestPowDifficultyStep(powDifficulty),
                                 label = { it.toString() },
                                 onSelect = { PoWPreferenceManager.setPowDifficulty(it) }
                             )

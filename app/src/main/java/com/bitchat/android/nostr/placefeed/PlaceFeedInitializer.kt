@@ -32,6 +32,9 @@ object PlaceFeedInitializer {
                             nRelays = 5,
                             owner = OWNER_PLACE_FEED,
                             liveLocationToken = liveLocationToken,
+                            // PlaceFeedManager dedupes per session; the shared deduplicator would
+                            // drop every replayed event after a reopen, refresh or place switch.
+                            observeOnly = true,
                             onEose = onEose
                         )
                     },

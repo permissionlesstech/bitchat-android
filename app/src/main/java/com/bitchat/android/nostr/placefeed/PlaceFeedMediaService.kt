@@ -3,12 +3,15 @@ package com.bitchat.android.nostr.placefeed
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
 import com.bitchat.android.features.media.remote.BlossomClient
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.toHexString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.MessageDigest
@@ -71,11 +74,16 @@ object PlaceFeedMediaService {
             out.toByteArray()
         } ?: throw IOException("Unable to read selected image")
 
-        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+        val decoded = decodeSampled(rawBytes, MAX_IMAGE_DIMENSION)
             ?: throw IOException("Unsupported or corrupted image")
 
-        val scaled = scaleDownIfNeeded(decoded, MAX_IMAGE_DIMENSION)
-        if (scaled !== decoded) decoded.recycle()
+        // Re-encoding drops the EXIF orientation tag, so bake the orientation into the pixels
+        // first; otherwise portrait camera photos upload sideways.
+        val oriented = applyExifOrientation(decoded, exifOrientation(rawBytes))
+        if (oriented !== decoded) decoded.recycle()
+
+        val scaled = scaleDownIfNeeded(oriented, MAX_IMAGE_DIMENSION)
+        if (scaled !== oriented) oriented.recycle()
 
         val width = scaled.width
         val height = scaled.height
@@ -136,6 +144,50 @@ object PlaceFeedMediaService {
             mediaCache.clear()
             cachedBytesTotal = 0
         }
+    }
+
+    /**
+     * Decodes [bytes] with a power-of-two `inSampleSize` so a large camera photo is never held
+     * in memory at full resolution; [scaleDownIfNeeded] then trims it to the exact bound.
+     */
+    private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    private fun exifOrientation(bytes: ByteArray): Int = try {
+        ExifInterface(ByteArrayInputStream(bytes))
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+
+    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
     private fun scaleDownIfNeeded(bitmap: Bitmap, maxDimension: Int): Bitmap {

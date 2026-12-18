@@ -76,13 +76,16 @@ class PlaceFeedManagerTest {
                 captureLiveLocationToken = { if (liveTokenValid) 42L else null },
                 acceptsLiveLocationToken = { liveTokenValid && it == 42L },
                 ioDispatcher = dispatcher,
+                verifyDispatcher = dispatcher,
                 mainDispatcher = dispatcher,
                 logWarn = {},
                 logError = {}
             )
             return PlaceFeedManager(
                 initialDependencies = null,
-                scopeOverride = managerScope,
+                // Run the manager on the eager test dispatcher so queued inbound events are
+                // processed as soon as a handler delivers them.
+                scopeOverride = CoroutineScope(managerScope.coroutineContext + dispatcher),
                 registerLiveLocationListener = false
             ).also { it.initialize(deps) }
         }
@@ -331,6 +334,78 @@ class PlaceFeedManagerTest {
         assertTrue(awaitReal(secondDone))
         assertEquals(1, harness.defaultRelayEvents.size)
         assertEquals(publicIdentity.publicKeyHex.lowercase(), harness.defaultRelayEvents.first().pubkey.lowercase())
+    }
+
+    @Test
+    fun publicIdentityUnavailableFailsClosedWithoutPublishing() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicId = null)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Public handle post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PUBLIC_IDENTITY,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+        assertFalse(awaitReal(done))
+        assertTrue(harness.sentEvents.isEmpty())
+        assertTrue(harness.defaultRelayEvents.isEmpty())
+        assertNull(manager.ownPublicPubkey.value)
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun reopeningAPlaceAcceptsEventsTheRelaysReplay() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        val note = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic tide board update",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        harness.lastEventHandler?.invoke(note)
+        harness.lastEoseHandler?.invoke()
+        assertEquals(1, manager.posts.value.size)
+
+        // Close and reopen: the relays send the same stored event again.
+        manager.close()
+        manager.openPlace("u4pruydr", isLiveDerived = false)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        harness.lastEventHandler?.invoke(note)
+        harness.lastEoseHandler?.invoke()
+        assertEquals(1, manager.posts.value.size)
+        assertEquals(PlaceFeedState.READY, manager.state.value)
+    }
+
+    @Test
+    fun eventsFromAClosedSubscriptionAreIgnored() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        val staleHandler = harness.lastEventHandler
+        manager.openPlace("u4pruydr", isLiveDerived = false)
+
+        val note = NostrProtocol.createGeohashTextNote(
+            content = "Late event for the previous place",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+        staleHandler?.invoke(note)
+        assertTrue(manager.posts.value.isEmpty())
     }
 
     @Test
