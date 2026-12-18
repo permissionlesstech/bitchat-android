@@ -22,6 +22,7 @@ class NoiseSessionManagerRecoveryTest {
     )
 
     private val managers = mutableListOf<NoiseSessionManager>()
+    private var nowMs = 1_000_000L
     private val alice = identity()
     private val bob = identity()
 
@@ -214,12 +215,57 @@ class NoiseSessionManagerRecoveryTest {
         val (first, second) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
         assertArrayEquals("old 1".toByteArray(), aliceManager.decrypt(first, bob.peerID))
 
-        aliceManager.cleanupStaleHandshakes(
-            System.currentTimeMillis() + NoiseSessionManager.PREVIOUS_SESSION_LIFETIME_MS
-        )
+        nowMs += NoiseSessionManager.PREVIOUS_SESSION_LIFETIME_MS
+        aliceManager.cleanupStaleHandshakes()
 
         assertFailsToDecrypt(aliceManager, second, bob.peerID)
         assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `the replaced session decrypts until its lifetime ends, without waiting for a sweep`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val (first, second) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+
+        nowMs += NoiseSessionManager.PREVIOUS_SESSION_LIFETIME_MS - 1
+        assertArrayEquals("old 1".toByteArray(), aliceManager.decrypt(first, bob.peerID))
+
+        nowMs += 1
+        assertFailsToDecrypt(aliceManager, second, bob.peerID)
+        assertEncrypts(bobManager, bob.peerID, aliceManager, alice.peerID)
+    }
+
+    @Test
+    fun `the replaced session refuses replays and failed attempts leave both replay windows intact`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val (first, second) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+        // Carries the same nonce as `first`, under the new keys.
+        val current = bobManager.encrypt("new".toByteArray(), alice.peerID)
+        val forgedSecond = second.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+
+        // `first` fails on the live session before the replaced one decrypts it.
+        assertArrayEquals("old 1".toByteArray(), aliceManager.decrypt(first, bob.peerID))
+        assertFailsToDecrypt(aliceManager, first, bob.peerID)
+        assertFailsToDecrypt(aliceManager, forgedSecond, bob.peerID)
+
+        assertArrayEquals("old 2".toByteArray(), aliceManager.decrypt(second, bob.peerID))
+        assertArrayEquals("new".toByteArray(), aliceManager.decrypt(current, bob.peerID))
+    }
+
+    @Test
+    fun `a second replacement drops the first replaced session`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val (fromFirstGeneration, _) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+        val (fromSecondGeneration, _) = replaceKeepingTwoOldPackets(aliceManager, bobManager)
+
+        assertFailsToDecrypt(aliceManager, fromFirstGeneration, bob.peerID)
+        assertArrayEquals("old 1".toByteArray(), aliceManager.decrypt(fromSecondGeneration, bob.peerID))
     }
 
     @Test
@@ -281,15 +327,71 @@ class NoiseSessionManagerRecoveryTest {
         val abandonedMessage1 = manager(bob).initiateHandshake(alice.peerID)!!
         assertNotNull(aliceManager.processHandshakeMessage(bob.peerID, abandonedMessage1))
 
-        val message1 = aliceManager.initiateReconnectHandshake(
-            peerID = bob.peerID,
-            nowMs = System.currentTimeMillis() + 11_000
-        )
+        nowMs += 11_000
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)
         assertNotNull(message1)
         assertSame(established, aliceManager.getSession(bob.peerID))
 
         // The new candidate, not the abandoned one, completes with bob.
         val message2 = bobManager.processHandshakeMessage(alice.peerID, message1!!)!!
+        val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
+        assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
+        assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
+    }
+
+    @Test
+    fun `a timed-out replacement attempt yields to the peer's message 1 before the sweep removes it`() {
+        val (lower, higher) = byPeerID()
+        val lowerManager = manager(lower)
+        val higherManager = manager(higher)
+        completeHandshake(lowerManager, lower.peerID, higherManager, higher.peerID)
+
+        // The lower peer ID would win a collision, but its message 1 was lost and it timed out.
+        assertNotNull(lowerManager.initiateReconnectHandshake(higher.peerID))
+        nowMs += 11_000
+
+        val message1 = higherManager.initiateReconnectHandshake(lower.peerID)!!
+        val message2 = lowerManager.processHandshakeMessage(higher.peerID, message1)
+        assertNotNull("A timed-out attempt must not refuse the peer's message 1", message2)
+        val message3 = higherManager.processHandshakeMessage(lower.peerID, message2!!)!!
+        assertNull(lowerManager.processHandshakeMessage(higher.peerID, message3))
+        assertEncrypts(lowerManager, lower.peerID, higherManager, higher.peerID)
+        assertEncrypts(higherManager, higher.peerID, lowerManager, lower.peerID)
+    }
+
+    @Test
+    fun `a timed-out handshake yields to the peer's message 1 before the sweep removes it`() {
+        val (lower, higher) = byPeerID()
+        val lowerManager = manager(lower)
+        val higherManager = manager(higher)
+
+        assertNotNull(lowerManager.initiateHandshake(higher.peerID))
+        nowMs += 11_000
+
+        val message1 = higherManager.initiateHandshake(lower.peerID)!!
+        val message2 = lowerManager.processHandshakeMessage(higher.peerID, message1)
+        assertNotNull("A timed-out handshake must not refuse the peer's message 1", message2)
+        val message3 = higherManager.processHandshakeMessage(lower.peerID, message2!!)!!
+        assertNull(lowerManager.processHandshakeMessage(higher.peerID, message3))
+        assertEncrypts(lowerManager, lower.peerID, higherManager, higher.peerID)
+    }
+
+    @Test
+    fun `an unsent reconnect attempt is withdrawn so the next one starts at once`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+        val established = aliceManager.getSession(bob.peerID)
+
+        val unsent = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+        assertNull(aliceManager.initiateReconnectHandshake(bob.peerID))
+        assertTrue(aliceManager.abandonReconnectHandshake(bob.peerID, unsent))
+        assertSame(established, aliceManager.getSession(bob.peerID))
+
+        val message1 = aliceManager.initiateReconnectHandshake(bob.peerID)!!
+        // The withdrawn attempt's message 1 never withdraws a newer attempt.
+        assertFalse(aliceManager.abandonReconnectHandshake(bob.peerID, unsent))
+        val message2 = bobManager.processHandshakeMessage(alice.peerID, message1)!!
         val message3 = aliceManager.processHandshakeMessage(bob.peerID, message2)!!
         assertNull(bobManager.processHandshakeMessage(alice.peerID, message3))
         assertEncrypts(aliceManager, alice.peerID, bobManager, bob.peerID)
@@ -335,6 +437,9 @@ class NoiseSessionManagerRecoveryTest {
         }
     }
 
+    private fun byPeerID(): Pair<TestIdentity, TestIdentity> =
+        if (alice.peerID < bob.peerID) alice to bob else bob to alice
+
     private fun recordRecoveries(manager: NoiseSessionManager): MutableList<NoiseHandshakeRecoveryRequest> {
         val requests = mutableListOf<NoiseHandshakeRecoveryRequest>()
         manager.onHandshakeRecoveryRequired = { synchronized(requests) { requests += it } }
@@ -342,7 +447,8 @@ class NoiseSessionManagerRecoveryTest {
     }
 
     private fun expire(manager: NoiseSessionManager) {
-        manager.cleanupStaleHandshakes(System.currentTimeMillis() + 11_000)
+        nowMs += 11_000
+        manager.cleanupStaleHandshakes()
     }
 
     private fun assertEncrypts(
@@ -371,7 +477,8 @@ class NoiseSessionManagerRecoveryTest {
     private fun manager(identity: TestIdentity): NoiseSessionManager = NoiseSessionManager(
         localStaticPrivateKey = identity.privateKey,
         localStaticPublicKey = identity.publicKey,
-        localPeerID = identity.peerID
+        localPeerID = identity.peerID,
+        clock = { nowMs }
     ).also { managers += it }
 
     private fun identity(): TestIdentity {

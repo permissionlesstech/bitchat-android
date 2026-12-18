@@ -1,6 +1,7 @@
 package com.bitchat.android.noise
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.util.toHexString
@@ -74,7 +75,12 @@ class NoiseEncryptionService(private val context: Context) {
     private fun initializeSessionManager() {
         // Create new session manager with current keys
         val localPeerID = calculateFingerprint(staticIdentityPublicKey).take(16)
-        sessionManager = NoiseSessionManager(staticIdentityPrivateKey, staticIdentityPublicKey, localPeerID)
+        sessionManager = NoiseSessionManager(
+            staticIdentityPrivateKey,
+            staticIdentityPublicKey,
+            localPeerID,
+            clock = SystemClock::elapsedRealtime
+        )
         
         // Set up session callbacks
         sessionManager.onSessionEstablished = { peerID, remoteStaticKey ->
@@ -211,6 +217,10 @@ class NoiseEncryptionService(private val context: Context) {
     @Throws(Exception::class)
     fun initiateReconnectHandshake(peerID: String): ByteArray? =
         sessionManager.initiateReconnectHandshake(peerID)
+
+    /** See [NoiseSessionManager.abandonReconnectHandshake]. */
+    fun abandonReconnectHandshake(peerID: String, message1: ByteArray): Boolean =
+        sessionManager.abandonReconnectHandshake(peerID, message1)
 
     fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =
         sessionManager.prepareHandshakeRecovery(request)

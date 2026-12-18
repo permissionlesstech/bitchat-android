@@ -14,6 +14,7 @@ internal class NoiseDirectLinkCoordinator(
     private val hasEstablishedSession: (peerID: String) -> Boolean,
     private val canInitiateHandshake: (peerID: String) -> Boolean,
     private val initiateReconnectHandshake: (peerID: String) -> ByteArray?,
+    private val abandonReconnectHandshake: (peerID: String, message1: ByteArray) -> Unit,
     private val initiateFreshHandshake: (peerID: String) -> Unit,
     private val sendHandshake: (peerID: String, message: ByteArray) -> Boolean,
     private val nowMs: () -> Long = System::currentTimeMillis,
@@ -74,8 +75,10 @@ internal class NoiseDirectLinkCoordinator(
             linkAuth.releaseRevalidation(reservation)
             return
         }
-        linkAuth.retirePeerProofs(peerID)
+        // The established session keeps working while the replacement runs, so its link proofs stay
+        // valid until the replacement completes and [onKeyExchangeCompleted] retires them.
         if (!sendHandshake(peerID, handshakeData)) {
+            abandonReconnectHandshake(peerID, handshakeData)
             linkAuth.releaseRevalidation(reservation)
         }
     }

@@ -334,6 +334,13 @@ open class EncryptionService(private val context: Context) {
         return noiseService.initiateReconnectHandshake(peerID)
     }
 
+    /**
+     * Withdraw the reconnect attempt that produced [message1] when it could not be sent, so the
+     * next revalidation can start at once. Leaves every other handshake and the session in place.
+     */
+    fun abandonReconnectHandshake(peerID: String, message1: ByteArray): Boolean =
+        noiseService.abandonReconnectHandshake(peerID, message1)
+
     fun prepareHandshakeRecovery(request: NoiseHandshakeRecoveryRequest): ByteArray? =
         noiseService.prepareHandshakeRecovery(request)
 
