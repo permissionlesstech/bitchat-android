@@ -275,7 +275,11 @@ class NostrRelayManager internal constructor(
     private val liveGeohashTokens = ConcurrentHashMap<String, Long>()
     private val liveLocationRelayTokens = ConcurrentHashMap<String, Long>()
     private val nonLiveRelayUrls = ConcurrentHashMap.newKeySet<String>()
-    private val directMessageExtraRelayUrls = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * Recipient kind-10050 inbox relays in least-recently-used order (access-ordered), capped at
+     * [MAX_DIRECT_MESSAGE_EXTRA_RELAYS]. Guarded by itself.
+     */
+    private val directMessageExtraRelayUrls = LinkedHashMap<String, Unit>(16, 0.75f, true)
     private val liveLocationConnectionJobs = ConcurrentHashMap.newKeySet<Job>()
 
     // --- Public API for geohash-specific operation ---
@@ -704,6 +708,10 @@ class NostrRelayManager internal constructor(
      * Validates and ensures connections to extra NIP-17 kind-10050 DM relays via the existing
      * Tor-aware WebSocket factory. Enforces public `wss://` validation and a bounded relay cap.
      *
+     * A requested inbox relay always gets a slot: once [MAX_DIRECT_MESSAGE_EXTRA_RELAYS] inbox
+     * relays are held, the least recently requested ones are evicted and released, unless a
+     * geohash route or subscription still needs them.
+     *
      * Returns the normalized public relay URLs that are eligible for DM fan-out.
      */
     fun ensureDirectMessageRelays(relayUrls: List<String>): List<String> {
@@ -712,17 +720,20 @@ class NostrRelayManager internal constructor(
             .distinct()
         if (validated.isEmpty()) return emptyList()
 
-        val eligibleExtras = mutableListOf<String>()
-        for (url in validated) {
-            if (url in DEFAULT_RELAYS) continue
-            if (url in directMessageExtraRelayUrls) {
-                eligibleExtras.add(url)
-                continue
+        val eligibleExtras = validated
+            .filterNot { it in DEFAULT_RELAYS }
+            .take(MAX_DIRECT_MESSAGE_EXTRA_RELAYS)
+        val evicted = mutableListOf<String>()
+        synchronized(directMessageExtraRelayUrls) {
+            // put() also marks an already-held relay as most recently used.
+            eligibleExtras.forEach { directMessageExtraRelayUrls[it] = Unit }
+            val iterator = directMessageExtraRelayUrls.keys.iterator()
+            while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS) {
+                evicted += iterator.next()
+                iterator.remove()
             }
-            if (directMessageExtraRelayUrls.size >= MAX_DIRECT_MESSAGE_EXTRA_RELAYS) break
-            directMessageExtraRelayUrls.add(url)
-            eligibleExtras.add(url)
         }
+        if (evicted.isNotEmpty()) releaseRelays(evicted)
 
         if (eligibleExtras.isNotEmpty()) {
             val connectable = eligibleExtras.filterTo(mutableSetOf()) {
@@ -734,7 +745,7 @@ class NostrRelayManager internal constructor(
             }
         }
 
-        return validated.filter { it in DEFAULT_RELAYS || it in directMessageExtraRelayUrls }
+        return validated.filter { it in DEFAULT_RELAYS || it in eligibleExtras }
     }
 
     /**
@@ -1046,7 +1057,7 @@ class NostrRelayManager internal constructor(
     private fun forgetSessionRelays() {
         liveGeohashTokens.clear()
         liveLocationRelayTokens.clear()
-        directMessageExtraRelayUrls.clear()
+        synchronized(directMessageExtraRelayUrls) { directMessageExtraRelayUrls.clear() }
         nonLiveRelayUrls.retainAll(DEFAULT_RELAYS.toSet())
         synchronized(relaysList) {
             relaysList.clear()
