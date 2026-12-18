@@ -1,0 +1,1517 @@
+package com.bitchat.android.nostr.placefeed
+
+import android.util.Log
+import com.bitchat.android.geohash.Geohash
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrFilter
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrKind
+import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.PoWMiningFailedException
+import com.bitchat.android.nostr.PoWPreferenceManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.LinkedHashMap
+import java.util.UUID
+
+/**
+ * Injectable dependencies for [PlaceFeedManager], mirroring iOS `LocationNotesDependencies`
+ * so unit tests can run deterministically on the JVM without real relays or GPS.
+ */
+data class PlaceFeedDependencies(
+    val relayLookup: (geohash: String, count: Int) -> List<String>,
+    val subscribe: (
+        centerGeohash: String,
+        filter: NostrFilter,
+        id: String,
+        relayUrls: List<String>,
+        liveLocationToken: Long?,
+        handler: (NostrEvent) -> Unit,
+        onEose: () -> Unit
+    ) -> String,
+    val unsubscribe: (id: String) -> Unit,
+    val sendEvent: (event: NostrEvent, relayUrls: List<String>, liveLocationToken: Long?) -> Unit,
+    val sendToDefaultRelays: (event: NostrEvent, liveLocationToken: Long?) -> Unit = { _, _ -> },
+    val deriveIdentity: (geohash: String) -> NostrIdentity,
+    val publicIdentity: () -> NostrIdentity? = { null },
+    val anyRelayConnected: (relayUrls: List<String>) -> Boolean = { true },
+    val relayConnectedFlow: () -> Flow<Boolean> = { emptyFlow() },
+    val includeNeighborCells: () -> Boolean = { PlaceFeedPreferences.includeNeighborCells.value },
+    val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    val verifySignature: (NostrEvent) -> Boolean = { it.isValidSignature() },
+    val captureLiveLocationToken: () -> Long? = { LiveLocationPrivacyGate.captureToken() },
+    val acceptsLiveLocationToken: (Long) -> Boolean = { LiveLocationPrivacyGate.accepts(it) },
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Where inbound Schnorr signatures are checked; kept off the main thread. */
+    val verifyDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    val logWarn: (String) -> Unit = { msg -> runCatching { Log.w("PlaceFeedManager", msg) } },
+    val logError: (String) -> Unit = { msg -> runCatching { Log.e("PlaceFeedManager", msg) } }
+)
+
+/**
+ * First-class Place Feed manager for Bitchat Android, achieving wire and behavioral parity
+ * with iOS `LocationNotesManager` + `LocationNotesManager+Publishing`.
+ *
+ * Manages a single geohash-scoped subscription (`kinds = [1, 7, 5]` across center + optional
+ * 8 neighbors), NIP-10 threaded replies, NIP-25 emoji reactions, NIP-09 deletions (including
+ * out-of-order backfill suppression), NIP-40 expiration pruning, NIP-13 PoW validation/mining,
+ * and dual posting identity posture.
+ */
+class PlaceFeedManager internal constructor(
+    initialDependencies: PlaceFeedDependencies? = null,
+    scopeOverride: CoroutineScope? = null,
+    private val registerLiveLocationListener: Boolean = true
+) {
+
+    companion object {
+        private const val GEO_RELAY_COUNT = 5
+        /** Highest NIP-13 difficulty Place Feed mines (matches the settings steps). */
+        const val MAX_POW_DIFFICULTY = 20
+        private const val MAX_POSTS_IN_MEMORY = 500
+        private const val MAX_REPLIES_PER_THREAD = 200
+        private const val MAX_TRACKED_REPLY_THREADS = 500
+        private const val MAX_TRACKED_REACTION_TARGETS = 1_000
+        private const val MAX_TRACKED_REACTION_EVENTS = 2_000
+        private const val MAX_TRACKED_DELETIONS = 2_000
+        private const val MAX_DELETION_TAGS_PER_EVENT = 64
+        private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
+        private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
+        private const val CONNECTIVITY_RETRY_MS = 4_000L
+        private const val EXPIRY_PRUNE_INTERVAL_MS = 60_000L
+
+        @Volatile
+        private var INSTANCE: PlaceFeedManager? = null
+
+        fun getInstance(): PlaceFeedManager {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: PlaceFeedManager().also { INSTANCE = it }
+            }
+        }
+
+        internal fun reactionTargetKey(targetId: String, emoji: String): String =
+            "$targetId\u0000$emoji"
+    }
+
+    private data class ReactionMeta(
+        val targetId: String,
+        val emoji: String,
+        val actorPubkey: String
+    )
+
+    private var dependencies: PlaceFeedDependencies? = initialDependencies
+    private val scope: CoroutineScope = scopeOverride ?: CoroutineScope(
+        (initialDependencies?.mainDispatcher ?: Dispatchers.Main.immediate) + SupervisorJob()
+    )
+
+    // Published StateFlows for Compose UI
+    private val _target = MutableStateFlow<PlaceFeedTarget?>(null)
+    val target: StateFlow<PlaceFeedTarget?> = _target.asStateFlow()
+
+    private val _posts = MutableStateFlow<List<PlaceFeedPost>>(emptyList())
+    val posts: StateFlow<List<PlaceFeedPost>> = _posts.asStateFlow()
+
+    private val _repliesByRootId = MutableStateFlow<Map<String, List<PlaceFeedPost>>>(emptyMap())
+    val repliesByRootId: StateFlow<Map<String, List<PlaceFeedPost>>> = _repliesByRootId.asStateFlow()
+
+    private val _reactionsByPostId = MutableStateFlow<Map<String, List<PlaceFeedReaction>>>(emptyMap())
+    val reactionsByPostId: StateFlow<Map<String, List<PlaceFeedReaction>>> = _reactionsByPostId.asStateFlow()
+
+    private val _state = MutableStateFlow(PlaceFeedState.IDLE)
+    val state: StateFlow<PlaceFeedState> = _state.asStateFlow()
+
+    private val _initialLoadComplete = MutableStateFlow(false)
+    val initialLoadComplete: StateFlow<Boolean> = _initialLoadComplete.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _isSending = MutableStateFlow(false)
+    val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
+
+    private val _ownPlacePubkey = MutableStateFlow<String?>(null)
+    val ownPlacePubkey: StateFlow<String?> = _ownPlacePubkey.asStateFlow()
+
+    private val _ownPublicPubkey = MutableStateFlow<String?>(null)
+    val ownPublicPubkey: StateFlow<String?> = _ownPublicPubkey.asStateFlow()
+
+    val ownPlaceIdentitySuffix: String?
+        get() = _ownPlacePubkey.value?.takeLast(4)?.lowercase()
+
+    // Internal tracking state
+    private var activeSubscriptionId: String? = null
+    private var activeLiveLocationToken: Long? = null
+    private var activeRelays: List<String> = emptyList()
+    private var validGeohashes: Set<String> = emptySet()
+    private var subscribedGeohashList: List<String> = emptyList()
+
+    private val noteIds = mutableSetOf<String>()
+    private val liveRootIds = mutableSetOf<String>()
+    private val liveNoteIds = mutableSetOf<String>()
+
+    private val reactionEventIds = mutableSetOf<String>()
+    private val reactionActorsByTarget = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
+    private val reactionEmojiOrderByTarget = mutableMapOf<String, MutableList<String>>()
+    private val ownReactionEventIds = mutableMapOf<String, String>()
+    private val reactionMetaByEventId = mutableMapOf<String, ReactionMeta>()
+
+    private val deletedEventIds = createBoundedMap<String, Unit>(MAX_TRACKED_DELETIONS)
+    private val pendingDeletionsByTargetId = createBoundedMap<String, MutableSet<String>>(MAX_TRACKED_DELETIONS)
+
+    private var nextReplyOrphanSweepAt = MAX_TRACKED_REPLY_THREADS
+    private var nextReactionOrphanSweepAt = MAX_TRACKED_REACTION_TARGETS
+
+    /** Inbound relay traffic for the active subscription, consumed in arrival order. */
+    private sealed interface Inbound {
+        val subId: String
+        data class Event(override val subId: String, val event: NostrEvent) : Inbound
+        data class Eose(override val subId: String, val relays: List<String>) : Inbound
+    }
+    private var inboundChannel: Channel<Inbound>? = null
+    private var inboundJob: Job? = null
+
+    /**
+     * Bumped whenever the place changes, the target is cleared, or panic wipe runs. Publishing
+     * coroutines capture it up front and abandon their work (without publishing or touching
+     * state) once it no longer matches.
+     */
+    private var sessionGeneration = 0L
+    private val inFlightJobs = mutableSetOf<Job>()
+    private val inFlightReactionKeys = mutableSetOf<String>()
+
+    private var initialLoadFallbackJob: Job? = null
+    private var connectivityRetryJob: Job? = null
+    private var relayObserverJob: Job? = null
+    private var expiryPruneJob: Job? = null
+
+    init {
+        if (registerLiveLocationListener) {
+            LiveLocationPrivacyGate.addRevocationListener(::onLiveLocationRevoked)
+        }
+    }
+
+    fun initialize(dependencies: PlaceFeedDependencies) {
+        this.dependencies = dependencies
+        startRelayObserver(dependencies)
+    }
+
+    private fun startRelayObserver(deps: PlaceFeedDependencies) {
+        relayObserverJob?.cancel()
+        relayObserverJob = scope.launch {
+            var previouslyConnected = false
+            deps.relayConnectedFlow().collect { connected ->
+                if (connected && !previouslyConnected) {
+                    val currentState = _state.value
+                    if (currentState == PlaceFeedState.CONNECTING || currentState == PlaceFeedState.LOADING) {
+                        if (_target.value != null) {
+                            refresh()
+                        }
+                    }
+                }
+                previouslyConnected = connected
+            }
+        }
+    }
+
+    private fun onLiveLocationRevoked() {
+        val currentTarget = _target.value ?: return
+        if (currentTarget.isLiveDerived) {
+            scope.launch {
+                stopAndClearTarget()
+            }
+        }
+    }
+
+    /**
+     * Opens the Place Feed for [geohash]. Must only be called after an explicit user action
+     * (opening the Place Feed sheet from the top bar or selecting a place inside it).
+     */
+    fun openPlace(
+        geohash: String,
+        locationName: String? = null,
+        isLiveDerived: Boolean = false,
+        isTeleported: Boolean = false
+    ) {
+        val deps = dependencies ?: run {
+            _errorMessage.value = "Place Feed not initialized"
+            return
+        }
+        val normalized = geohash.trim().lowercase()
+        if (!PlaceFeedValidation.isValidGeohash(normalized)) {
+            deps.logWarn("Rejected invalid Place Feed geohash")
+            return
+        }
+
+        val token: Long? = if (isLiveDerived) {
+            deps.captureLiveLocationToken() ?: run {
+                stopAndClearTarget()
+                return
+            }
+        } else {
+            null
+        }
+
+        val newTarget = PlaceFeedTarget(
+            geohash = normalized,
+            locationName = locationName,
+            isLiveDerived = isLiveDerived,
+            isTeleported = isTeleported
+        )
+
+        val currentTarget = _target.value
+        val includeNeighbors = deps.includeNeighborCells()
+        val desiredCells = computeGeohashCells(normalized, includeNeighbors)
+
+        val tokenStillValid = !isLiveDerived || (activeLiveLocationToken != null && deps.acceptsLiveLocationToken(activeLiveLocationToken!!))
+        if (currentTarget?.geohash == normalized &&
+            subscribedGeohashList == desiredCells &&
+            activeSubscriptionId != null &&
+            tokenStillValid
+        ) {
+            _target.value = newTarget
+            return
+        }
+
+        cancelSubscriptionOnly()
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+
+        if (currentTarget?.geohash != normalized) {
+            // A different place: in-flight publishes for the old place must not land here, and
+            // the old place's persona key must not be mistaken for ours while the new one loads.
+            sessionGeneration++
+            _ownPlacePubkey.value = null
+            _isSending.value = false
+        }
+        activeLiveLocationToken = token
+        _target.value = newTarget
+        clearTimelineData()
+        resolveOwnIdentities(deps, normalized)
+        subscribeCurrentTarget(deps, normalized, desiredCells, token)
+    }
+
+    /**
+     * Closes active relay subscriptions when the Place Feed sheet is dismissed while keeping
+     * the last target metadata clean.
+     */
+    fun close() {
+        cancelSubscriptionOnly()
+        _state.value = PlaceFeedState.IDLE
+        _errorMessage.value = null
+    }
+
+    /**
+     * Refreshes the active place feed (pull-to-refresh, retry, or settings change like neighbor cells).
+     *
+     * With [preserveTimeline] (pull-to-refresh) the posts already shown stay in place while the
+     * subscription is re-requested; relays re-send the backlog and the existing id sets drop the
+     * duplicates. The timeline is still cleared whenever the subscribed cells would change.
+     * Either way [initialLoadComplete] goes false and returns true at end-of-stored-events, on the
+     * bounded fallback, or immediately when no relay can be reached.
+     */
+    fun refresh(preserveTimeline: Boolean = false) {
+        val deps = dependencies ?: return
+        val current = _target.value ?: return
+        val token: Long? = if (current.isLiveDerived) {
+            deps.captureLiveLocationToken() ?: run {
+                stopAndClearTarget()
+                return
+            }
+        } else {
+            null
+        }
+
+        cancelSubscriptionOnly()
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+
+        activeLiveLocationToken = token
+        val cells = computeGeohashCells(current.geohash, deps.includeNeighborCells())
+        if (!preserveTimeline || cells != subscribedGeohashList) {
+            clearTimelineData()
+        }
+        resolveOwnIdentities(deps, current.geohash)
+        subscribeCurrentTarget(deps, current.geohash, cells, token)
+    }
+
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    // MARK: - Queries
+
+    fun repliesForRoot(rootId: String): List<PlaceFeedPost> =
+        _repliesByRootId.value[rootId.lowercase()] ?: emptyList()
+
+    fun replyCount(rootId: String): Int =
+        _repliesByRootId.value[rootId.lowercase()]?.size ?: 0
+
+    fun reactionsForPost(postId: String): List<PlaceFeedReaction> =
+        _reactionsByPostId.value[postId.lowercase()] ?: emptyList()
+
+    fun totalReactionCount(postId: String): Int =
+        reactionsForPost(postId).sumOf { it.count }
+
+    fun isOwnPubkey(pubkeyHex: String): Boolean {
+        val lower = pubkeyHex.lowercase()
+        val placeOwn = _ownPlacePubkey.value
+        if (placeOwn != null && lower == placeOwn) return true
+        val publicOwn = _ownPublicPubkey.value
+        if (publicOwn != null && lower == publicOwn) return true
+        return false
+    }
+
+    fun isOwnPost(post: PlaceFeedPost): Boolean = isOwnPubkey(post.pubkey)
+
+    // MARK: - Publishing (Posts, NIP-10 Replies, NIP-25 Reactions, NIP-09 Deletions)
+
+    /**
+     * Publishes a kind-1 Place Feed post or NIP-10 reply.
+     * Returns true if publishing was accepted and dispatched.
+     */
+    fun sendPost(
+        content: String,
+        nickname: String?,
+        expiresAtSeconds: Long? = null,
+        urgent: Boolean = false,
+        teleported: Boolean = _target.value?.isTeleported ?: false,
+        replyTo: NostrProtocol.ThreadReference? = null,
+        identityMode: PostingIdentityMode = PlaceFeedPreferences.postingIdentityMode.value,
+        attachments: List<NostrProtocol.MediaAttachment> = emptyList(),
+        powDifficulty: Int? = null,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        val deps = dependencies ?: run {
+            _errorMessage.value = "Place Feed not initialized"
+            onComplete?.invoke(false)
+            return
+        }
+        val current = _target.value ?: run {
+            _errorMessage.value = "No place selected"
+            onComplete?.invoke(false)
+            return
+        }
+        val trimmed = content.trim()
+        if (trimmed.isEmpty() || trimmed.length > PlaceFeedValidation.MAX_CONTENT_CHARS) {
+            onComplete?.invoke(false)
+            return
+        }
+
+        val token: Long? = if (current.isLiveDerived) {
+            deps.captureLiveLocationToken() ?: run {
+                stopAndClearTarget()
+                onComplete?.invoke(false)
+                return
+            }
+        } else {
+            null
+        }
+
+        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        if (relays.isEmpty()) {
+            _state.value = PlaceFeedState.NO_RELAYS
+            _errorMessage.value = "No geo relays available nearby"
+            onComplete?.invoke(false)
+            return
+        }
+
+        _isSending.value = true
+        _errorMessage.value = null
+        val generation = sessionGeneration
+
+        launchTracked {
+            try {
+                val identity = withContext(deps.ioDispatcher) {
+                    when (identityMode) {
+                        PostingIdentityMode.PLACE_PERSONA -> deps.deriveIdentity(current.geohash)
+                        // Fail closed: never fall back to the place persona, which would then be
+                        // mirrored to the default relays and recorded as our public key.
+                        PostingIdentityMode.PUBLIC_IDENTITY -> deps.publicIdentity()
+                    }
+                }
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (identity == null) {
+                    deps.logWarn("Public identity unavailable; refusing to post")
+                    _errorMessage.value = "Public key unavailable"
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+
+                when (identityMode) {
+                    PostingIdentityMode.PLACE_PERSONA -> _ownPlacePubkey.value = identity.publicKeyHex.lowercase()
+                    PostingIdentityMode.PUBLIC_IDENTITY -> _ownPublicPubkey.value = identity.publicKeyHex.lowercase()
+                }
+
+                // The PoW preference is shared with chat (0-32); Place Feed caps it at the highest
+                // difficulty it offers so a post does not mine for minutes.
+                val effectivePow = (powDifficulty ?: run {
+                    val settings = PoWPreferenceManager.getCurrentSettings()
+                    if (settings.enabled && settings.difficulty > 0) settings.difficulty else 0
+                }).coerceIn(0, MAX_POW_DIFFICULTY)
+
+                val event = NostrProtocol.createGeohashTextNote(
+                    content = trimmed,
+                    geohash = current.geohash,
+                    senderIdentity = identity,
+                    nickname = PlaceFeedValidation.sanitizeNickname(nickname),
+                    expiresAtSeconds = expiresAtSeconds,
+                    urgent = urgent,
+                    replyTo = replyTo,
+                    teleported = teleported,
+                    attachments = attachments,
+                    createdAtSeconds = deps.nowSeconds().toInt(),
+                    powDifficulty = effectivePow
+                )
+
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+
+                val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY
+                withContext(deps.ioDispatcher) {
+                    deps.sendEvent(event, relays, token)
+                    if (mirrorToDefaults) {
+                        deps.sendToDefaultRelays(event, token)
+                    }
+                }
+
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+
+                // Optimistic local echo
+                val normalizedId = event.id.lowercase()
+                val pow = NostrProtocol.validatedPoWDifficulty(event.id, event.tags)
+                val normalizedRoot = replyTo?.rootEventID?.lowercase()
+                val normalizedReply = replyTo?.replyEventID?.lowercase()?.takeIf { it != normalizedRoot }
+                val echo = PlaceFeedPost(
+                    id = normalizedId,
+                    pubkey = event.pubkey.lowercase(),
+                    content = trimmed,
+                    createdAtSeconds = event.createdAt.toLong(),
+                    nickname = PlaceFeedValidation.sanitizeNickname(nickname),
+                    geohash = current.geohash,
+                    expiresAtSeconds = expiresAtSeconds,
+                    isUrgent = urgent,
+                    rootEventId = normalizedRoot,
+                    replyToEventId = normalizedReply,
+                    powDifficulty = pow,
+                    isTeleported = teleported,
+                    attachments = attachments.take(NostrProtocol.MAX_ATTACHMENTS_PER_NOTE)
+                )
+
+                recordNoteId(normalizedId)
+                if (echo.rootEventId != null) {
+                    insertReplySorted(echo, echo.rootEventId)
+                } else {
+                    insertPostSorted(echo)
+                    enforceMemoryCap()
+                }
+                if (echo.expiresAtSeconds != null) {
+                    armExpiryPruneTimerIfNeeded()
+                }
+                _state.value = PlaceFeedState.READY
+                _errorMessage.value = null
+                onComplete?.invoke(true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                onComplete?.invoke(false)
+                throw e
+            } catch (e: PoWMiningFailedException) {
+                deps.logWarn("Place Feed proof of work did not finish")
+                _errorMessage.value = "Proof of work took too long. Try a lower difficulty."
+                onComplete?.invoke(false)
+            } catch (e: Exception) {
+                deps.logError("Failed to publish Place Feed post: ${e.message}")
+                _errorMessage.value = "Failed to send post"
+                onComplete?.invoke(false)
+            } finally {
+                if (generation == sessionGeneration) {
+                    _isSending.value = false
+                }
+            }
+        }
+    }
+
+    /**
+     * Toggles a NIP-25 emoji reaction on [post].
+     * Adding publishes kind-7; removing removes locally and emits geohash-tagged NIP-09 kind-5.
+     */
+    fun toggleReaction(emoji: String, post: PlaceFeedPost) {
+        val deps = dependencies ?: return
+        val current = _target.value ?: return
+        val normalizedEmoji = NostrProtocol.normalizeReactionContent(emoji) ?: return
+
+        val token: Long? = if (current.isLiveDerived) {
+            deps.captureLiveLocationToken() ?: run {
+                stopAndClearTarget()
+                return
+            }
+        } else {
+            null
+        }
+
+        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        if (relays.isEmpty()) {
+            _state.value = PlaceFeedState.NO_RELAYS
+            _errorMessage.value = "No geo relays available nearby"
+            return
+        }
+
+        val targetId = post.id.lowercase()
+        val key = reactionTargetKey(targetId, normalizedEmoji)
+        // A second tap while the first is still resolving keys would publish a duplicate
+        // reaction whose event id we then lose track of (and could never delete).
+        if (!inFlightReactionKeys.add(key)) return
+        val generation = sessionGeneration
+
+        launchTracked {
+            try {
+                val placeIdentity = withContext(deps.ioDispatcher) {
+                    deps.deriveIdentity(current.geohash)
+                }
+                val publicIdentity = withContext(deps.ioDispatcher) {
+                    runCatching { deps.publicIdentity() }.getOrNull()
+                }
+                if (generation != sessionGeneration) return@launchTracked
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    return@launchTracked
+                }
+
+                val ownPlaceHex = placeIdentity.publicKeyHex.lowercase()
+                _ownPlacePubkey.value = ownPlaceHex
+                publicIdentity?.publicKeyHex?.lowercase()?.let { _ownPublicPubkey.value = it }
+
+                val actors = reactionActorsByTarget[targetId]?.get(normalizedEmoji).orEmpty()
+
+                val existingSigner: Pair<String, NostrIdentity>? = when {
+                    ownPlaceHex in actors -> ownPlaceHex to placeIdentity
+                    publicIdentity != null && publicIdentity.publicKeyHex.lowercase() in actors ->
+                        publicIdentity.publicKeyHex.lowercase() to publicIdentity
+                    else -> null
+                }
+
+                if (existingSigner != null) {
+                    val (actorHex, signer) = existingSigner
+                    removeReaction(targetId, normalizedEmoji, actorHex)
+                    // Fall back to the reaction metadata in case our own stored reaction arrived
+                    // before our keys for this place resolved.
+                    val reactionEventId = ownReactionEventIds.remove(key)
+                        ?: reactionMetaByEventId.entries.firstOrNull { (_, meta) ->
+                            meta.targetId == targetId && meta.emoji == normalizedEmoji &&
+                                meta.actorPubkey == actorHex
+                        }?.key
+                    if (reactionEventId != null) {
+                        reactionMetaByEventId.remove(reactionEventId)
+                        recordDeletedEventId(reactionEventId)
+                        val deletion = NostrProtocol.createDeleteEvent(
+                            eventID = reactionEventId,
+                            senderIdentity = signer,
+                            geohash = current.geohash,
+                            createdAtSeconds = deps.nowSeconds().toInt()
+                        )
+                        val signedWithPublicKey = publicIdentity != null &&
+                            actorHex == publicIdentity.publicKeyHex.lowercase()
+                        withContext(deps.ioDispatcher) {
+                            deps.sendEvent(deletion, relays, token)
+                            if (signedWithPublicKey) {
+                                deps.sendToDefaultRelays(deletion, token)
+                            }
+                        }
+                    }
+                } else {
+                    val reactionEvent = NostrProtocol.createGeohashReactionEvent(
+                        emoji = normalizedEmoji,
+                        targetEventID = targetId,
+                        targetAuthorPubkey = post.pubkey,
+                        geohash = current.geohash,
+                        senderIdentity = placeIdentity,
+                        createdAtSeconds = deps.nowSeconds().toInt()
+                    )
+                    withContext(deps.ioDispatcher) {
+                        deps.sendEvent(reactionEvent, relays, token)
+                    }
+                    val reactionId = reactionEvent.id.lowercase()
+                    recordReactionEventId(reactionId)
+                    applyReaction(
+                        targetId = targetId,
+                        emoji = normalizedEmoji,
+                        actorPubkey = ownPlaceHex,
+                        eventId = reactionId
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                deps.logError("Failed to toggle reaction: ${e.message}")
+                _errorMessage.value = "Failed to update reaction"
+            } finally {
+                inFlightReactionKeys.remove(key)
+            }
+        }
+    }
+
+    /**
+     * Emits a NIP-09 kind-5 deletion for one of our own posts or replies and removes it locally.
+     */
+    fun deletePost(post: PlaceFeedPost) {
+        val deps = dependencies ?: return
+        val current = _target.value ?: return
+        if (!isOwnPost(post)) return
+
+        val token: Long? = if (current.isLiveDerived) {
+            deps.captureLiveLocationToken() ?: run {
+                stopAndClearTarget()
+                return
+            }
+        } else {
+            null
+        }
+
+        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        if (relays.isEmpty()) {
+            _state.value = PlaceFeedState.NO_RELAYS
+            _errorMessage.value = "No geo relays available nearby"
+            return
+        }
+
+        val generation = sessionGeneration
+        launchTracked {
+            try {
+                val usedPublicHandle = _ownPublicPubkey.value?.let { post.pubkey.equals(it, ignoreCase = true) } == true
+                val identity = withContext(deps.ioDispatcher) {
+                    if (usedPublicHandle) {
+                        deps.publicIdentity()
+                    } else {
+                        deps.deriveIdentity(current.geohash)
+                    }
+                }
+                if (generation != sessionGeneration) return@launchTracked
+                // Fail closed: a deletion signed by any other key would be ignored by relays.
+                if (identity == null || !identity.publicKeyHex.equals(post.pubkey, ignoreCase = true)) {
+                    deps.logWarn("Signing key for Place Feed deletion unavailable")
+                    _errorMessage.value = "Failed to delete post"
+                    return@launchTracked
+                }
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    return@launchTracked
+                }
+
+                val targetGeohash = post.geohash.ifEmpty { current.geohash }
+                val deletion = NostrProtocol.createDeleteEvent(
+                    eventID = post.id,
+                    senderIdentity = identity,
+                    geohash = targetGeohash,
+                    createdAtSeconds = deps.nowSeconds().toInt()
+                )
+                withContext(deps.ioDispatcher) {
+                    deps.sendEvent(deletion, relays, token)
+                    if (usedPublicHandle) {
+                        deps.sendToDefaultRelays(deletion, token)
+                    }
+                }
+
+                val normalizedId = post.id.lowercase()
+                recordDeletedEventId(normalizedId)
+                removePostOrReplyLocally(normalizedId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                deps.logError("Failed to delete post: ${e.message}")
+                _errorMessage.value = "Failed to delete post"
+            }
+        }
+    }
+
+    // MARK: - Inbound Event Processing
+
+    /** Applies an event whose signature has already been verified. Main thread only. */
+    private fun ingestVerifiedEvent(event: NostrEvent) {
+        val deps = dependencies ?: return
+        val token = activeLiveLocationToken
+        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+            stopAndClearTarget()
+            return
+        }
+
+        when (event.kind) {
+            NostrKind.TEXT_NOTE -> ingestTextNote(event, deps)
+            NostrKind.REACTION -> ingestReaction(event)
+            NostrKind.DELETION -> ingestDeletion(event)
+            else -> return
+        }
+    }
+
+    private fun ingestTextNote(event: NostrEvent, deps: PlaceFeedDependencies) {
+        val normalizedId = event.id.lowercase()
+        val authorPubkey = event.pubkey.lowercase()
+        if (normalizedId in noteIds || normalizedId in deletedEventIds) return
+
+        val pendingDeleters = pendingDeletionsByTargetId[normalizedId]
+        if (pendingDeleters != null && authorPubkey in pendingDeleters) {
+            pendingDeletionsByTargetId.remove(normalizedId)
+            recordDeletedEventId(normalizedId)
+            return
+        }
+
+        if (event.content.length > PlaceFeedValidation.MAX_CONTENT_CHARS) return
+
+        // Single pass over tags; ignore untrusted ["t", "urgent"] on public Nostr events
+        // so arbitrary remote authors cannot pin spam to the top of Place Feed.
+        var matchedGeohash: String? = null
+        var nick: String? = null
+        var expiresAtSeconds: Long? = null
+        var teleported = false
+
+        for (tag in event.tags) {
+            if (tag.size < 2) continue
+            when (tag[0].lowercase()) {
+                "g" -> if (matchedGeohash == null) {
+                    val candidate = tag[1].lowercase()
+                    if (candidate in validGeohashes) {
+                        matchedGeohash = candidate
+                    }
+                }
+                "n" -> if (nick == null) {
+                    nick = PlaceFeedValidation.sanitizeNickname(tag[1])
+                }
+                "expiration" -> if (expiresAtSeconds == null) {
+                    expiresAtSeconds = NostrProtocol.parseExpirationEpochSeconds(tag[1])
+                }
+                "t" -> if (tag[1].equals("teleport", ignoreCase = true)) {
+                    teleported = true
+                }
+            }
+        }
+
+        val cell = matchedGeohash ?: return
+        val now = deps.nowSeconds()
+        if (expiresAtSeconds != null && expiresAtSeconds <= now) return
+
+        recordNoteId(normalizedId)
+
+        val clampedCreatedAt = minOf(event.createdAt.toLong(), now + CLOCK_SKEW_ALLOWANCE_SECONDS)
+        val threadRef = NostrProtocol.parseThreadReference(event.tags)
+        val powDifficulty = NostrProtocol.validatedPoWDifficulty(event.id, event.tags)
+        val attachments = NostrProtocol.parseMediaAttachments(event.tags)
+
+        val post = PlaceFeedPost(
+            id = normalizedId,
+            pubkey = authorPubkey,
+            content = event.content,
+            createdAtSeconds = clampedCreatedAt,
+            nickname = nick,
+            geohash = cell,
+            expiresAtSeconds = expiresAtSeconds,
+            isUrgent = false,
+            rootEventId = threadRef?.rootEventID,
+            replyToEventId = threadRef?.replyEventID,
+            powDifficulty = powDifficulty,
+            isTeleported = teleported,
+            attachments = attachments
+        )
+
+        if (post.rootEventId != null) {
+            insertReplySorted(post, post.rootEventId)
+        } else {
+            insertPostSorted(post)
+            enforceMemoryCap()
+        }
+
+        if (post.expiresAtSeconds != null) {
+            armExpiryPruneTimerIfNeeded()
+        }
+        if (_state.value != PlaceFeedState.READY) {
+            _state.value = PlaceFeedState.READY
+        }
+    }
+
+    private fun ingestReaction(event: NostrEvent) {
+        val normalizedEventId = event.id.lowercase()
+        val authorPubkey = event.pubkey.lowercase()
+        if (normalizedEventId in reactionEventIds || normalizedEventId in deletedEventIds) return
+
+        val pendingDeleters = pendingDeletionsByTargetId[normalizedEventId]
+        if (pendingDeleters != null && authorPubkey in pendingDeleters) {
+            pendingDeletionsByTargetId.remove(normalizedEventId)
+            recordDeletedEventId(normalizedEventId)
+            return
+        }
+
+        val matchesCell = event.tags.any { tag ->
+            tag.size >= 2 && tag[0].equals("g", ignoreCase = true) && tag[1].lowercase() in validGeohashes
+        }
+        if (!matchesCell) return
+
+        val parsed = NostrProtocol.parseReactionTarget(event) ?: return
+        recordReactionEventId(normalizedEventId)
+        applyReaction(
+            targetId = parsed.targetEventID,
+            emoji = parsed.emoji,
+            actorPubkey = authorPubkey,
+            eventId = normalizedEventId
+        )
+    }
+
+    private fun ingestDeletion(event: NostrEvent) {
+        val deleterPubkey = event.pubkey.lowercase()
+        var processedTargets = 0
+
+        for (tag in event.tags) {
+            if (tag.size < 2 || !tag[0].equals("e", ignoreCase = true)) continue
+            if (processedTargets >= MAX_DELETION_TAGS_PER_EVENT) break
+            val targetId = tag[1].trim().lowercase()
+            if (targetId.length != 64 || !NostrProtocol.isValidHexIdentifier(targetId)) continue
+            processedTargets++
+
+            // 1. Retract a tracked kind-7 reaction if signed by the same author
+            val reactionMeta = reactionMetaByEventId[targetId]
+            if (reactionMeta != null) {
+                if (reactionMeta.actorPubkey != deleterPubkey) continue
+                recordDeletedEventId(targetId)
+                reactionMetaByEventId.remove(targetId)
+                removeReaction(reactionMeta.targetId, reactionMeta.emoji, reactionMeta.actorPubkey)
+                val ownKey = reactionTargetKey(reactionMeta.targetId, reactionMeta.emoji)
+                if (ownReactionEventIds[ownKey] == targetId) {
+                    ownReactionEventIds.remove(ownKey)
+                }
+                continue
+            }
+
+            // 2. Remove a top-level post if signed by the same author
+            val existingPost = _posts.value.firstOrNull { it.id == targetId }
+            if (existingPost != null) {
+                if (!existingPost.pubkey.equals(deleterPubkey, ignoreCase = true)) continue
+                recordDeletedEventId(targetId)
+                removePostOrReplyLocally(targetId)
+                continue
+            }
+
+            // 3. Remove a reply if signed by the same author
+            var matchedReply = false
+            for ((_, thread) in _repliesByRootId.value) {
+                val existingReply = thread.firstOrNull { it.id == targetId }
+                if (existingReply != null) {
+                    matchedReply = true
+                    if (existingReply.pubkey.equals(deleterPubkey, ignoreCase = true)) {
+                        recordDeletedEventId(targetId)
+                        removePostOrReplyLocally(targetId)
+                    }
+                    break
+                }
+            }
+            if (matchedReply) continue
+
+            // 4. Target has not arrived yet (descending relay backfill): record author-scoped pending deletion
+            recordPendingDeletion(targetId, deleterPubkey)
+        }
+    }
+
+    // MARK: - Expiry Pruning
+
+    /**
+     * Drops posts and replies whose NIP-40 expiration timestamp has passed.
+     * Evicted IDs stay in [noteIds] so relay replays cannot resurrect them.
+     */
+    fun pruneExpiredPosts() {
+        val deps = dependencies ?: return
+        val now = deps.nowSeconds()
+        val evictedTargetIds = mutableSetOf<String>()
+
+        val currentPosts = _posts.value
+        if (currentPosts.any { it.expiresAtSeconds != null && it.expiresAtSeconds <= now }) {
+            val kept = ArrayList<PlaceFeedPost>(currentPosts.size)
+            for (post in currentPosts) {
+                if (post.expiresAtSeconds != null && post.expiresAtSeconds <= now) {
+                    evictedTargetIds.add(post.id.lowercase())
+                    liveRootIds.remove(post.id)
+                    liveNoteIds.remove(post.id)
+                } else {
+                    kept.add(post)
+                }
+            }
+            _posts.value = kept
+        }
+
+        val currentReplies = _repliesByRootId.value
+        var repliesChanged = false
+        val updatedReplies = LinkedHashMap<String, List<PlaceFeedPost>>(currentReplies.size)
+
+        for ((rootId, thread) in currentReplies) {
+            if (rootId.lowercase() in evictedTargetIds) {
+                for (reply in thread) {
+                    evictedTargetIds.add(reply.id.lowercase())
+                    liveNoteIds.remove(reply.id)
+                }
+                repliesChanged = true
+                continue
+            }
+            if (thread.any { it.expiresAtSeconds != null && it.expiresAtSeconds <= now }) {
+                val remaining = ArrayList<PlaceFeedPost>(thread.size)
+                for (reply in thread) {
+                    if (reply.expiresAtSeconds != null && reply.expiresAtSeconds <= now) {
+                        evictedTargetIds.add(reply.id.lowercase())
+                        liveNoteIds.remove(reply.id)
+                    } else {
+                        remaining.add(reply)
+                    }
+                }
+                if (remaining.isNotEmpty()) {
+                    updatedReplies[rootId] = remaining
+                }
+                repliesChanged = true
+            } else {
+                updatedReplies[rootId] = thread
+            }
+        }
+
+        if (repliesChanged) {
+            _repliesByRootId.value = updatedReplies
+        }
+
+        disarmExpiryPruneTimerIfNotNeeded()
+        pruneReactionState(evictedTargetIds)
+    }
+
+    // MARK: - Panic Wipe
+
+    /**
+     * Panic-wipe hook: cancels subscriptions, stops timers, wipes all in-memory posts/replies/
+     * reactions/deletions/identity caches, clears Place Feed preferences and media cache.
+     */
+    fun resetForPanic() {
+        // Abandon in-flight posts, reactions and deletions (including PoW mining) so nothing
+        // signed with a pre-panic key is published or written back after the wipe.
+        sessionGeneration++
+        inFlightJobs.toList().forEach { it.cancel() }
+        inFlightJobs.clear()
+        inFlightReactionKeys.clear()
+        _isSending.value = false
+        stopAndClearTarget()
+        deletedEventIds.clear()
+        pendingDeletionsByTargetId.clear()
+        _ownPlacePubkey.value = null
+        _ownPublicPubkey.value = null
+        PlaceFeedPreferences.clearAll()
+        PlaceFeedMediaService.clearCache()
+    }
+
+    // MARK: - Internal Subscription & State Helpers
+
+    private fun subscribeCurrentTarget(
+        deps: PlaceFeedDependencies,
+        centerGeohash: String,
+        cells: List<String>,
+        token: Long?
+    ) {
+        _state.value = PlaceFeedState.LOADING
+        _initialLoadComplete.value = false
+        _errorMessage.value = null
+
+        val relays = runCatching { deps.relayLookup(centerGeohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        if (relays.isEmpty()) {
+            activeRelays = emptyList()
+            _initialLoadComplete.value = true
+            _state.value = PlaceFeedState.NO_RELAYS
+            _errorMessage.value = "No geo relays available nearby"
+            return
+        }
+
+        activeRelays = relays
+        subscribedGeohashList = cells
+        validGeohashes = cells.toSet()
+
+        // Opaque subscription ID avoids echoing the geohash in NIP-01 REQ IDs.
+        val subId = "pfeed-${UUID.randomUUID().toString().take(12)}"
+        activeSubscriptionId = subId
+
+        val filter = NostrFilter.geohashFeed(geohashes = cells, since = null, limit = 200)
+        val inbound = startInboundConsumer(deps)
+
+        try {
+            deps.subscribe(
+                centerGeohash,
+                filter,
+                subId,
+                relays,
+                token,
+                // May be called on a relay socket thread: only enqueue here. Events and EOSE share
+                // one ordered queue so EOSE never overtakes events still being verified.
+                { event -> inbound.trySend(Inbound.Event(subId, event)) },
+                { inbound.trySend(Inbound.Eose(subId, relays)) }
+            )
+        } catch (e: Exception) {
+            deps.logError("Failed to subscribe to Place Feed: ${e.message}")
+            _errorMessage.value = "Failed to connect to relays"
+            _initialLoadComplete.value = true
+            _state.value = PlaceFeedState.CONNECTING
+            scheduleConnectivityRetry(deps, relays)
+            return
+        }
+
+        initialLoadFallbackJob?.cancel()
+        initialLoadFallbackJob = scope.launch {
+            delay(INITIAL_LOAD_FALLBACK_MS)
+            if (activeSubscriptionId == subId && !_initialLoadComplete.value) {
+                handleEose(deps, relays)
+            }
+        }
+    }
+
+    private fun startInboundConsumer(deps: PlaceFeedDependencies): Channel<Inbound> {
+        stopInboundConsumer()
+        val channel = Channel<Inbound>(Channel.UNLIMITED)
+        inboundChannel = channel
+        inboundJob = scope.launch {
+            for (item in channel) {
+                if (activeSubscriptionId != item.subId) continue
+                when (item) {
+                    is Inbound.Event -> {
+                        val valid = withContext(deps.verifyDispatcher) {
+                            runCatching { deps.verifySignature(item.event) }.getOrDefault(false)
+                        }
+                        if (!valid) {
+                            deps.logWarn("Rejected Place Feed event with invalid signature")
+                            continue
+                        }
+                        if (activeSubscriptionId == item.subId) ingestVerifiedEvent(item.event)
+                    }
+                    is Inbound.Eose -> handleEose(deps, item.relays)
+                }
+            }
+        }
+        return channel
+    }
+
+    private fun stopInboundConsumer() {
+        inboundChannel?.close()
+        inboundChannel = null
+        inboundJob?.cancel()
+        inboundJob = null
+    }
+
+    /** Launches publishing work that panic wipe can cancel. */
+    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job {
+        val job = scope.launch(block = block)
+        inFlightJobs.add(job)
+        job.invokeOnCompletion { scope.launch { inFlightJobs.remove(job) } }
+        return job
+    }
+
+    private fun handleEose(deps: PlaceFeedDependencies, relays: List<String>) {
+        initialLoadFallbackJob?.cancel()
+        initialLoadFallbackJob = null
+        _initialLoadComplete.value = true
+        if (_state.value == PlaceFeedState.NO_RELAYS) return
+
+        if (_posts.value.isEmpty() && !deps.anyRelayConnected(relays)) {
+            _state.value = PlaceFeedState.CONNECTING
+            scheduleConnectivityRetry(deps, relays)
+        } else if (_state.value != PlaceFeedState.READY) {
+            _state.value = PlaceFeedState.READY
+        }
+    }
+
+    private fun scheduleConnectivityRetry(deps: PlaceFeedDependencies, relays: List<String>) {
+        connectivityRetryJob?.cancel()
+        connectivityRetryJob = scope.launch {
+            while (_state.value == PlaceFeedState.CONNECTING) {
+                delay(CONNECTIVITY_RETRY_MS)
+                if (_state.value != PlaceFeedState.CONNECTING) break
+                if (deps.anyRelayConnected(relays)) {
+                    refresh()
+                    break
+                }
+            }
+        }
+    }
+
+    private fun resolveOwnIdentities(deps: PlaceFeedDependencies, geohash: String) {
+        scope.launch {
+            val (placePub, publicPub) = withContext(deps.ioDispatcher) {
+                val p = runCatching { deps.deriveIdentity(geohash).publicKeyHex.lowercase() }.getOrNull()
+                val pub = runCatching { deps.publicIdentity()?.publicKeyHex?.lowercase() }.getOrNull()
+                p to pub
+            }
+            if (_target.value?.geohash == geohash) {
+                _ownPlacePubkey.value = placePub
+                _ownPublicPubkey.value = publicPub
+                // Our own stored reactions may have arrived before the keys resolved.
+                for ((eventId, meta) in reactionMetaByEventId) {
+                    if (isOwnPubkey(meta.actorPubkey)) {
+                        ownReactionEventIds.getOrPut(reactionTargetKey(meta.targetId, meta.emoji)) { eventId }
+                    }
+                }
+                rebuildAllAggregatedReactions()
+            }
+        }
+    }
+
+    private fun computeGeohashCells(center: String, includeNeighbors: Boolean): List<String> {
+        if (!includeNeighbors) return listOf(center)
+        val neighbors = runCatching { Geohash.neighborsSamePrecision(center) }.getOrDefault(emptySet())
+        return (listOf(center) + neighbors.map { it.lowercase() }).distinct()
+    }
+
+    private fun insertPostSorted(post: PlaceFeedPost) {
+        val current = _posts.value.toMutableList()
+        var low = 0
+        var high = current.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (current[mid].createdAtSeconds >= post.createdAtSeconds) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        current.add(low, post)
+        _posts.value = current
+        liveRootIds.add(post.id)
+        liveNoteIds.add(post.id)
+    }
+
+    private fun insertReplySorted(reply: PlaceFeedPost, rootId: String) {
+        val currentMap = _repliesByRootId.value.toMutableMap()
+        if (rootId !in currentMap && currentMap.size >= nextReplyOrphanSweepAt) {
+            val orphans = currentMap.keys.filter { it !in liveRootIds }
+            if (orphans.isEmpty()) {
+                nextReplyOrphanSweepAt = currentMap.size + 125
+            } else {
+                for (orphan in orphans.take(maxOf(1, currentMap.size / 4))) {
+                    currentMap.remove(orphan)?.forEach { liveNoteIds.remove(it.id) }
+                }
+                nextReplyOrphanSweepAt = maxOf(MAX_TRACKED_REPLY_THREADS, currentMap.size)
+            }
+        }
+
+        val thread = currentMap[rootId]?.toMutableList() ?: mutableListOf()
+        var low = 0
+        var high = thread.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (thread[mid].createdAtSeconds <= reply.createdAtSeconds) {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        thread.add(low, reply)
+        liveNoteIds.add(reply.id)
+        if (thread.size > MAX_REPLIES_PER_THREAD) {
+            val overflow = thread.size - MAX_REPLIES_PER_THREAD
+            for (i in 0 until overflow) {
+                liveNoteIds.remove(thread[i].id)
+            }
+            thread.subList(0, overflow).clear()
+        }
+        currentMap[rootId] = thread
+        _repliesByRootId.value = currentMap
+    }
+
+    private fun removePostOrReplyLocally(targetId: String) {
+        val currentPosts = _posts.value
+        if (currentPosts.any { it.id == targetId }) {
+            _posts.value = currentPosts.filterNot { it.id == targetId }
+            liveRootIds.remove(targetId)
+            liveNoteIds.remove(targetId)
+            return
+        }
+
+        val currentReplies = _repliesByRootId.value
+        for ((rootId, thread) in currentReplies) {
+            if (thread.any { it.id == targetId }) {
+                val updatedMap = currentReplies.toMutableMap()
+                val remaining = thread.filterNot { it.id == targetId }
+                liveNoteIds.remove(targetId)
+                if (remaining.isEmpty()) {
+                    updatedMap.remove(rootId)
+                } else {
+                    updatedMap[rootId] = remaining
+                }
+                _repliesByRootId.value = updatedMap
+                return
+            }
+        }
+    }
+
+    private fun applyReaction(
+        targetId: String,
+        emoji: String,
+        actorPubkey: String,
+        eventId: String
+    ) {
+        val normTarget = targetId.lowercase()
+        val normActor = actorPubkey.lowercase()
+
+        if (normTarget !in reactionActorsByTarget && reactionActorsByTarget.size >= nextReactionOrphanSweepAt) {
+            val orphans = reactionActorsByTarget.keys.filter { it !in liveNoteIds }
+            if (orphans.isEmpty()) {
+                nextReactionOrphanSweepAt = reactionActorsByTarget.size + 250
+            } else {
+                val updatedPublished = _reactionsByPostId.value.toMutableMap()
+                for (key in orphans.take(maxOf(1, reactionActorsByTarget.size / 4))) {
+                    reactionActorsByTarget.remove(key)
+                    reactionEmojiOrderByTarget.remove(key)
+                    updatedPublished.remove(key)
+                }
+                _reactionsByPostId.value = updatedPublished
+                nextReactionOrphanSweepAt = maxOf(MAX_TRACKED_REACTION_TARGETS, reactionActorsByTarget.size)
+            }
+        }
+
+        reactionMetaByEventId[eventId] = ReactionMeta(normTarget, emoji, normActor)
+        val byEmoji = reactionActorsByTarget.getOrPut(normTarget) { mutableMapOf() }
+        val actors = byEmoji.getOrPut(emoji) { mutableSetOf() }
+        val inserted = actors.add(normActor)
+
+        if (isOwnPubkey(normActor)) {
+            ownReactionEventIds[reactionTargetKey(normTarget, emoji)] = eventId
+        }
+        if (!inserted) return
+
+        val order = reactionEmojiOrderByTarget.getOrPut(normTarget) { mutableListOf() }
+        if (emoji !in order) order.add(emoji)
+        rebuildAggregatedReactions(normTarget)
+    }
+
+    private fun removeReaction(targetId: String, emoji: String, actorPubkey: String) {
+        val normTarget = targetId.lowercase()
+        val normActor = actorPubkey.lowercase()
+        val byEmoji = reactionActorsByTarget[normTarget] ?: return
+        val actors = byEmoji[emoji] ?: return
+        if (!actors.remove(normActor)) return
+        if (actors.isEmpty()) byEmoji.remove(emoji)
+        if (byEmoji.isEmpty()) reactionActorsByTarget.remove(normTarget)
+        rebuildAggregatedReactions(normTarget)
+    }
+
+    private fun rebuildAggregatedReactions(targetId: String) {
+        val byEmoji = reactionActorsByTarget[targetId]
+        val updated = _reactionsByPostId.value.toMutableMap()
+        if (byEmoji.isNullOrEmpty()) {
+            updated.remove(targetId)
+            _reactionsByPostId.value = updated
+            return
+        }
+
+        val ownPlace = _ownPlacePubkey.value
+        val ownPublic = _ownPublicPubkey.value
+        val order = reactionEmojiOrderByTarget[targetId] ?: byEmoji.keys.toList()
+        val aggregated = ArrayList<PlaceFeedReaction>(order.size)
+        for (emoji in order) {
+            val actors = byEmoji[emoji] ?: continue
+            if (actors.isEmpty()) continue
+            val includesMe = (ownPlace != null && ownPlace in actors) ||
+                (ownPublic != null && ownPublic in actors)
+            aggregated.add(
+                PlaceFeedReaction(
+                    emoji = emoji,
+                    count = actors.size,
+                    includesCurrentUser = includesMe
+                )
+            )
+        }
+        if (aggregated.isEmpty()) {
+            updated.remove(targetId)
+        } else {
+            updated[targetId] = aggregated
+        }
+        _reactionsByPostId.value = updated
+    }
+
+    private fun rebuildAllAggregatedReactions() {
+        if (reactionActorsByTarget.isEmpty()) return
+        for (targetId in reactionActorsByTarget.keys.toList()) {
+            rebuildAggregatedReactions(targetId)
+        }
+    }
+
+    private fun enforceMemoryCap() {
+        val current = _posts.value
+        if (current.size <= MAX_POSTS_IN_MEMORY) return
+
+        val evicted = current.subList(MAX_POSTS_IN_MEMORY, current.size)
+        val evictedTargetIds = mutableSetOf<String>()
+        val updatedReplies = _repliesByRootId.value.toMutableMap()
+
+        for (post in evicted) {
+            val id = post.id.lowercase()
+            evictedTargetIds.add(id)
+            liveRootIds.remove(post.id)
+            liveNoteIds.remove(post.id)
+            updatedReplies.remove(id)?.forEach { reply ->
+                evictedTargetIds.add(reply.id.lowercase())
+                liveNoteIds.remove(reply.id)
+            }
+        }
+        if (updatedReplies.size < MAX_TRACKED_REPLY_THREADS) {
+            nextReplyOrphanSweepAt = MAX_TRACKED_REPLY_THREADS
+        }
+        _repliesByRootId.value = updatedReplies
+        _posts.value = current.take(MAX_POSTS_IN_MEMORY)
+        pruneReactionState(evictedTargetIds)
+    }
+
+    private fun pruneReactionState(evictedTargetIds: Set<String>) {
+        if (evictedTargetIds.isEmpty()) return
+        val updatedPublished = _reactionsByPostId.value.toMutableMap()
+        for (id in evictedTargetIds) {
+            reactionActorsByTarget.remove(id)
+            reactionEmojiOrderByTarget.remove(id)
+            updatedPublished.remove(id)
+        }
+        _reactionsByPostId.value = updatedPublished
+        if (reactionActorsByTarget.size < MAX_TRACKED_REACTION_TARGETS) {
+            nextReactionOrphanSweepAt = MAX_TRACKED_REACTION_TARGETS
+        }
+        reactionMetaByEventId.entries.removeAll { it.value.targetId in evictedTargetIds }
+        ownReactionEventIds.entries.removeAll { (key, _) ->
+            val sep = key.indexOf('\u0000')
+            sep > 0 && key.substring(0, sep) in evictedTargetIds
+        }
+    }
+
+    private fun recordNoteId(id: String) {
+        noteIds.add(id)
+        val threshold = maxOf(MAX_POSTS_IN_MEMORY * 4, liveNoteIds.size + MAX_POSTS_IN_MEMORY * 2)
+        if (noteIds.size > threshold) {
+            noteIds.clear()
+            noteIds.addAll(liveNoteIds)
+            noteIds.add(id)
+        }
+    }
+
+    private fun recordReactionEventId(id: String) {
+        reactionEventIds.add(id)
+        if (reactionEventIds.size > MAX_TRACKED_REACTION_EVENTS) {
+            val ownIds = ownReactionEventIds.values.toSet()
+            reactionEventIds.clear()
+            reactionEventIds.addAll(ownIds)
+            reactionEventIds.add(id)
+            reactionMetaByEventId.keys.retainAll(reactionEventIds)
+        }
+    }
+
+    private fun recordDeletedEventId(id: String) {
+        deletedEventIds[id] = Unit
+    }
+
+    private fun recordPendingDeletion(targetId: String, deleterPubkey: String) {
+        val existing = pendingDeletionsByTargetId[targetId]
+        if (existing != null) {
+            if (existing.size < 8 || deleterPubkey in existing) {
+                existing.add(deleterPubkey)
+            }
+        } else {
+            pendingDeletionsByTargetId[targetId] = mutableSetOf(deleterPubkey)
+        }
+    }
+
+    private fun hasAnyExpiringPost(): Boolean {
+        if (_posts.value.any { it.expiresAtSeconds != null }) return true
+        return _repliesByRootId.value.values.any { thread -> thread.any { it.expiresAtSeconds != null } }
+    }
+
+    private fun armExpiryPruneTimerIfNeeded() {
+        if (expiryPruneJob?.isActive == true) return
+        expiryPruneJob = scope.launch {
+            while (true) {
+                delay(EXPIRY_PRUNE_INTERVAL_MS)
+                pruneExpiredPosts()
+                if (!hasAnyExpiringPost()) break
+            }
+        }
+    }
+
+    private fun disarmExpiryPruneTimerIfNotNeeded() {
+        if (!hasAnyExpiringPost()) {
+            expiryPruneJob?.cancel()
+            expiryPruneJob = null
+        }
+    }
+
+    private fun cancelSubscriptionOnly() {
+        initialLoadFallbackJob?.cancel()
+        initialLoadFallbackJob = null
+        connectivityRetryJob?.cancel()
+        connectivityRetryJob = null
+        stopInboundConsumer()
+        activeSubscriptionId?.let { subId ->
+            runCatching { dependencies?.unsubscribe?.invoke(subId) }
+            activeSubscriptionId = null
+        }
+    }
+
+    private fun clearTimelineData() {
+        expiryPruneJob?.cancel()
+        expiryPruneJob = null
+        _posts.value = emptyList()
+        _repliesByRootId.value = emptyMap()
+        _reactionsByPostId.value = emptyMap()
+        noteIds.clear()
+        liveRootIds.clear()
+        liveNoteIds.clear()
+        reactionEventIds.clear()
+        reactionActorsByTarget.clear()
+        reactionEmojiOrderByTarget.clear()
+        ownReactionEventIds.clear()
+        reactionMetaByEventId.clear()
+        nextReplyOrphanSweepAt = MAX_TRACKED_REPLY_THREADS
+        nextReactionOrphanSweepAt = MAX_TRACKED_REACTION_TARGETS
+        _initialLoadComplete.value = false
+        _errorMessage.value = null
+    }
+
+    private fun stopAndClearTarget() {
+        sessionGeneration++
+        _isSending.value = false
+        cancelSubscriptionOnly()
+        activeLiveLocationToken = null
+        activeRelays = emptyList()
+        validGeohashes = emptySet()
+        subscribedGeohashList = emptyList()
+        _target.value = null
+        clearTimelineData()
+        _state.value = PlaceFeedState.IDLE
+    }
+
+    private fun <K, V> createBoundedMap(maxSize: Int): LinkedHashMap<K, V> =
+        object : LinkedHashMap<K, V>(16, 0.75f, false) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean =
+                size > maxSize
+        }
+}

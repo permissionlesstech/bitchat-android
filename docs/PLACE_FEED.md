@@ -1,0 +1,48 @@
+# Place Feed Specification (Android)
+
+Place Feed replaces the legacy geohash Location Notes feature on Android with a full-featured, iOS-compatible per-place timeline backed by Nostr geo relays and routed through the shared Tor-aware transport.
+
+## Protocol & Wire Format (iOS Parity)
+
+All events use the shared Nostr wire format and are compatible with `permissionlesstech/bitchat` (iOS Place Feed):
+
+- **Subscription (`NostrFilter.geohashFeed`)**:
+  - Single `REQ` per active place (preserving Tor socket budget).
+  - `kinds`: `[1, 7, 5]` (text posts/replies, NIP-25 reactions, NIP-09 deletions).
+  - `#g`: `[centerGeohash]` plus its 8 same-precision neighbors when neighbor cells are enabled, or `[centerGeohash]` when disabled.
+  - `limit`: `200`.
+  - Opaque subscription ID (`pfeed-<random>`) to avoid echoing geohashes in `REQ` IDs.
+- **Posts & NIP-10 Threaded Replies (`kind 1`)**:
+  - Required tag: `["g", "<lowercase-geohash>"]` (1–12 valid base32 characters).
+  - Optional tags:
+    - `["n", "<sanitized-nickname>"]` (control chars stripped, capped at 32 UTF-8 bytes)
+    - `["expiration", "<unix-seconds>"]` (NIP-40; options `1h`, `6h`, `24h`, `7d`, or omitted for permanent `∞`)
+    - `["t", "teleport"]` when published remotely
+    - `["e", "<root-id>", "", "root"]`, `["e", "<reply-id>", "", "reply"]`, `["p", "<author-pubkey>"]` (NIP-10)
+    - `["nonce", "<nonce>", "<target-bits>"]` (NIP-13 Proof of Work; `>= 8` committed & achieved leading zero bits qualifies for the verified PoW badge/filter)
+    - `["imeta", "url https://...", "m image/...", "x <sha256-hex>", ...]` (NIP-92 Blossom image attachments, max 4 per post; public HTTPS + 64-hex SHA-256 + `image/*` MIME required)
+  - Inbound safety: Schnorr signature required, `content.length <= 16_000`, untrusted `["t", "urgent"]` ignored on public Nostr events, future `created_at` clamped to `now + 300s`, expired NIP-40 events dropped on ingest and pruned lazily every 60s.
+- **Reactions (`kind 7`, NIP-25)**:
+  - Tags: `["g", "<geohash>"]`, `["e", "<target-id>"]`, optional `["p", "<target-author-pubkey>"]`.
+  - Content: normalized single emoji grapheme (`<= 16` UTF-8 bytes); `""` and `"+"` map to `"❤️"`, `"-"` and arbitrary non-emoji text are ignored.
+  - Toggling off emits a geohash-tagged NIP-09 deletion signed by whichever identity (per-place persona or public key) created the reaction.
+- **Deletions (`kind 5`, NIP-09)**:
+  - Tags: `["e", "<target-id>"]`, optional `["g", "<geohash>"]`.
+  - Author-pubkey verified before removing a post, reply, or reaction.
+  - Out-of-order deletions (common during descending relay backfill) are buffered per target ID (bounded LRU, capped at 64 `e` tags per deletion event) so delayed replays are suppressed on arrival.
+
+## Privacy & Identity Invariants
+
+1. **Default unlinkable per-place persona**: Posts and reactions sign with the deterministic per-geohash key (`NostrIdentityBridge.deriveIdentity`) by default. Persistent primary Nostr key posting is strictly opt-in and explicitly mirrored to default relays.
+2. **Explicit activation only**: Place Feed never opens a live-location subscription passively from the chat timeline or channel sheet. Subscriptions start only when the user opens Place Feed from the top-bar button and stop when the sheet closes.
+3. **Live location revocation**: Live-derived places require a valid `LiveLocationPrivacyGate` token and immediately close if live location access is disabled or revoked. Passive channel sampling (`GeohashNostrPrivacyPolicy.geohashesForSampling`) excludes `BUILDING` precision.
+4. **Tor-routed, EXIF-stripped media**: Outbound images are decoded and re-encoded to JPEG to strip all EXIF/GPS metadata before uploading through the Tor-aware `BlossomClient`. Inbound images require an explicit tap to load by default (`PlaceFeedPreferences.autoLoadMedia = false`) and verify their SHA-256 digest before display.
+5. **Panic wipe**: `PlaceFeedManager.resetForPanic()` cancels active subscriptions, stops timers, wipes all in-memory posts, replies, reactions, deletion caches, identity keys, `PlaceFeedPreferences`, and the `PlaceFeedMediaService` cache.
+
+## UI Containment
+
+All Place Feed UI is contained behind the top-bar Place Feed button (`PlaceFeedButton` in `ChatHeader.kt`). Opening it presents `PlaceFeedSheetPresenter`, where users can switch places, read, sort/filter/search, view and reply to threads, react, inspect/block authors, upload/view photos, and configure all Place Feed settings.
+
+## Testing
+
+Unit tests live under `app/src/test/kotlin/com/bitchat/android/nostr/placefeed/` and use only synthetic geohashes (`u4pruydq`) and synthetic identities.
