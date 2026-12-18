@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.NavKey
 interface Navigator {
     fun goTo(route: NavKey)
     fun goBack(): Boolean
+    fun remove(route: NavKey): Boolean
     fun popTo(route: NavKey): Boolean
     fun reset(root: NavKey)
     fun replaceTop(route: NavKey)

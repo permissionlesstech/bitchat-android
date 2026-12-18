@@ -64,6 +64,74 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `remove dismisses MeshPeerListRoute without popping a newly opened PrivateChatRoute`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(MeshPeerListRoute)
+
+        // Simulates clicking a peer/conversation/group in MeshPeerListSheet:
+        // showPrivateChatSheet pushes PrivateChatRoute, then onDismiss removes MeshPeerListRoute.
+        nav.goTo(PrivateChatRoute("peer-1"))
+        assertTrue(nav.remove(MeshPeerListRoute))
+
+        assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-1")), nav.backStack.toList())
+    }
+
+    @Test
+    fun `remove is idempotent when SheetRoute was already stripped by goTo`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        val userRoute = ChatUserRoute(nickname = "alice", messageID = "m1")
+        nav.goTo(userRoute)
+
+        // Simulates tapping Send Private Message in ChatUserSheet:
+        // goTo(PrivateChatRoute) strips SheetRoute, then onDismiss removes userRoute (no-op).
+        nav.goTo(PrivateChatRoute("peer-1"))
+        assertFalse(nav.remove(userRoute))
+
+        assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-1")), nav.backStack.toList())
+    }
+
+    @Test
+    fun `remove never removes the root route and does not double-pop after removeMatching`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(MeshPeerListRoute)
+        val chat = PrivateChatRoute("peer-1")
+        nav.goTo(chat)
+
+        // Closing the private chat via onClosePrivateChat followed by route-specific onDismiss
+        // must leave MeshPeerListRoute intact rather than double-popping.
+        assertTrue(nav.removeMatching { it == chat })
+        assertFalse(nav.remove(chat))
+        assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+
+        // Root route is always protected.
+        assertFalse(nav.remove(ChatRoute))
+        assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+    }
+
+    @Test
+    fun `removeMatching clears PrivateChatRoute and overlaid SecurityVerificationRoute together`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(MeshPeerListRoute)
+        nav.goTo(PrivateChatRoute("group-1"))
+        nav.goTo(SecurityVerificationRoute("group-1"))
+
+        assertTrue(
+            nav.removeMatching { route ->
+                when (route) {
+                    is PrivateChatRoute -> route.conversationID == "group-1"
+                    is SecurityVerificationRoute -> route.conversationID == "group-1"
+                    else -> false
+                }
+            }
+        )
+        assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+    }
+
+    @Test
     fun `snapshot and restore round-trips all polymorphic NavKey routes`() {
         val original = AppNavigator()
         original.initializeIfEmpty(ChatRoute)

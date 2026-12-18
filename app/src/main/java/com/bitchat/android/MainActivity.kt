@@ -51,9 +51,7 @@ import com.bitchat.android.navigation.VerificationRoute
 import com.bitchat.android.navigation.rootRouteFor
 import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
-import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.OnboardingRouteContent
-import com.bitchat.android.onboarding.ReadinessSource
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.panic.WipeIncompleteScreen
@@ -74,13 +72,11 @@ import com.bitchat.android.ui.SecurityVerificationSheet
 import com.bitchat.android.ui.VerificationSheet
 import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.placefeed.PlaceFeedSheetPresenter
-import com.bitchat.android.ui.session.ChatMeshDelegate
-import com.bitchat.android.ui.session.ChatSessionStartup
-import com.bitchat.android.ui.session.MeshAccess
-import com.bitchat.android.ui.session.PrivateChatSession
+import com.bitchat.android.ui.session.MainActivitySession
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -88,17 +84,14 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : OrientationAwareActivity() {
 
-    @Inject lateinit var shutdownCoordinator: AppShutdownCoordinator
-    @Inject lateinit var chatMeshDelegate: ChatMeshDelegate
-    @Inject lateinit var meshAccess: MeshAccess
-    @Inject lateinit var startupGate: AppStartupGate
-    @Inject lateinit var readiness: ReadinessSource
-    @Inject lateinit var navigator: AppNavigator
-    @Inject lateinit var privateChatSession: PrivateChatSession
-    @Inject lateinit var chatSessionStartup: ChatSessionStartup
-    @Inject lateinit var liveVoiceManager: LiveVoiceManager
-    @Inject lateinit var processRestarter: ProcessRestarter
+    // All @Inject fields MUST remain dagger.Lazy so Hilt's super.onCreate() injection never
+    // opens identity storage, encrypted preferences, or transports before StartupWipe confirms
+    // that no incomplete panic wipe requires fail-closed recovery.
+    @Inject lateinit var shutdownCoordinator: Lazy<AppShutdownCoordinator>
+    @Inject lateinit var processRestarter: Lazy<ProcessRestarter>
+    @Inject lateinit var sessionProvider: Lazy<MainActivitySession>
 
+    private var session: MainActivitySession? = null
     private val chatViewModel: ChatViewModel by viewModels()
     private var launchIntentHandled = false
 
@@ -119,7 +112,6 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycle.addObserver(foregroundServiceStartRetry)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
         }
@@ -149,21 +141,15 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        if (shutdownCoordinator.reopenAfterShutdown()) {
-            finish()
-            return
-        }
-
-        enableEdgeToEdge()
-
         if (StartupWipe.isIncompleteOnLaunch) {
+            enableEdgeToEdge()
             setContent {
                 BitchatTheme {
                     WipeIncompleteScreen(
                         onRetryWipe = {
                             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                 StartupWipe.finishPendingWipe(applicationContext)
-                                processRestarter.restart(reopenOnlyIfInFront = false)
+                                processRestarter.get().restart(reopenOnlyIfInFront = false)
                             }
                         }
                     )
@@ -171,6 +157,25 @@ class MainActivity : OrientationAwareActivity() {
             }
             return
         }
+
+        if (shutdownCoordinator.get().reopenAfterShutdown()) {
+            finish()
+            return
+        }
+
+        enableEdgeToEdge()
+        lifecycle.addObserver(foregroundServiceStartRetry)
+
+        val activeSession = sessionProvider.get()
+        session = activeSession
+        val startupGate = activeSession.startupGate
+        val readiness = activeSession.readiness
+        val navigator = activeSession.navigator
+        val privateChatSession = activeSession.privateChatSession
+        val chatSessionStartup = activeSession.chatSessionStartup
+        val liveVoiceManager = activeSession.liveVoiceManager
+        val meshAccess = activeSession.meshAccess
+        val chatMeshDelegate = activeSession.chatMeshDelegate
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
         launchIntentHandled = staleSavedScreens || LaunchIntentPolicy.launchIntentAlreadyHandled(
@@ -203,9 +208,14 @@ class MainActivity : OrientationAwareActivity() {
         }
         privateChatSession.onClosePrivateChat = { conversationID ->
             runOnUiThread {
-                navigator.popTopWhile { route ->
-                    route is PrivateChatRoute &&
-                        privateChatSession.isSameConversation(route.conversationID, conversationID)
+                navigator.removeMatching { route ->
+                    val routeConversationID = when (route) {
+                        is PrivateChatRoute -> route.conversationID
+                        is SecurityVerificationRoute -> route.conversationID
+                        else -> null
+                    }
+                    routeConversationID != null &&
+                        privateChatSession.isSameConversation(routeConversationID, conversationID)
                 }
             }
         }
@@ -232,8 +242,8 @@ class MainActivity : OrientationAwareActivity() {
                     }
                     if (phase == AppPhase.READY && startupGate.takeInitCompleted() && !launchIntentHandled) {
                         launchIntentHandled = true
-                        handleNotificationIntent(intent)
-                        handleVerificationIntent(intent)
+                        handleNotificationIntent(intent, navigator)
+                        handleVerificationIntent(intent, navigator)
                     }
                 }
 
@@ -288,7 +298,7 @@ class MainActivity : OrientationAwareActivity() {
                             MeshPeerListSheet(
                                 isPresented = true,
                                 viewModel = chatViewModel,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(MeshPeerListRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) }
                             )
                         }
@@ -300,7 +310,7 @@ class MainActivity : OrientationAwareActivity() {
                                 viewModel = chatViewModel,
                                 onDismiss = {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
-                                    navigator.goBack()
+                                    navigator.remove(route)
                                 },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
@@ -311,7 +321,7 @@ class MainActivity : OrientationAwareActivity() {
                         entry<AboutRoute> {
                             AboutSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(AboutRoute) },
                                 onShowDebug = { navigator.goTo(DebugSettingsRoute) }
                             )
                         }
@@ -319,7 +329,7 @@ class MainActivity : OrientationAwareActivity() {
                         entry<DebugSettingsRoute> {
                             DebugSettingsSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(DebugSettingsRoute) },
                                 meshService = chatViewModel.meshService
                             )
                         }
@@ -327,7 +337,7 @@ class MainActivity : OrientationAwareActivity() {
                         entry<LocationChannelsRoute> {
                             LocationChannelsSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(LocationChannelsRoute) },
                                 viewModel = chatViewModel
                             )
                         }
@@ -335,14 +345,14 @@ class MainActivity : OrientationAwareActivity() {
                         entry<PlaceFeedRoute> {
                             PlaceFeedSheetPresenter(
                                 viewModel = chatViewModel,
-                                onDismiss = { navigator.goBack() }
+                                onDismiss = { navigator.remove(PlaceFeedRoute) }
                             )
                         }
 
                         entry<VerificationRoute> { route ->
                             VerificationSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 targetPeerID = route.peerID
                             )
@@ -351,7 +361,7 @@ class MainActivity : OrientationAwareActivity() {
                         sheetEntry<ChatUserRoute> { route ->
                             ChatUserSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(route) },
                                 targetNickname = route.nickname,
                                 selectedMessage = chatViewModel.findMessageById(route.messageID),
                                 viewModel = chatViewModel
@@ -361,7 +371,7 @@ class MainActivity : OrientationAwareActivity() {
                         sheetEntry<SecurityVerificationRoute> { route ->
                             SecurityVerificationSheet(
                                 isPresented = true,
-                                onDismiss = { navigator.goBack() },
+                                onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 peerIDOverride = route.conversationID
                             )
@@ -409,7 +419,8 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (::navigator.isInitialized && navigator.backStack.isNotEmpty()) {
+        val navigator = session?.navigator ?: return
+        if (navigator.backStack.isNotEmpty()) {
             outState.putStringArrayList(KEY_NAV_BACK_STACK, navigator.snapshot())
         }
     }
@@ -424,24 +435,28 @@ class MainActivity : OrientationAwareActivity() {
             return
         }
 
-        if (shutdownCoordinator.reopenAfterShutdown()) {
+        if (StartupWipe.isIncompleteOnLaunch) return
+
+        if (shutdownCoordinator.get().reopenAfterShutdown()) {
             finish()
             return
         }
 
-        if (startupGate.phase.value == AppPhase.READY) {
-            handleNotificationIntent(intent)
-            handleVerificationIntent(intent)
+        val activeSession = session ?: return
+        if (activeSession.startupGate.phase.value == AppPhase.READY) {
+            handleNotificationIntent(intent, activeSession.navigator)
+            handleVerificationIntent(intent, activeSession.navigator)
         }
     }
 
     override fun onResume() {
         super.onResume()
         if (StartupWipe.isIncompleteOnLaunch) return
-        startupGate.onResumed()
-        if (startupGate.phase.value == AppPhase.READY) {
+        val activeSession = session ?: return
+        activeSession.startupGate.onResumed()
+        if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
-                meshAccess.unified.delegate = chatMeshDelegate
+                activeSession.meshAccess.unified.delegate = activeSession.chatMeshDelegate
             } catch (_: Exception) { }
         }
     }
@@ -449,28 +464,28 @@ class MainActivity : OrientationAwareActivity() {
     override fun onPause() {
         super.onPause()
         if (StartupWipe.isIncompleteOnLaunch) return
-        if (startupGate.phase.value == AppPhase.READY) {
+        val activeSession = session ?: return
+        if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
-                meshAccess.unified.delegate = null
+                activeSession.meshAccess.unified.delegate = null
             } catch (_: Exception) { }
         }
     }
 
     override fun onDestroy() {
-        if (::privateChatSession.isInitialized) {
-            privateChatSession.onNavigateToPrivateChat = null
-            privateChatSession.onClosePrivateChat = null
+        session?.let { activeSession ->
+            activeSession.privateChatSession.onNavigateToPrivateChat = null
+            activeSession.privateChatSession.onClosePrivateChat = null
+            activeSession.startupGate.setForegroundServiceRequester(null)
         }
-        if (::startupGate.isInitialized) {
-            startupGate.setForegroundServiceRequester(null)
-        }
+        session = null
         try {
             unregisterReceiver(forceFinishReceiver)
         } catch (_: Exception) { }
         super.onDestroy()
     }
 
-    private fun handleNotificationIntent(intent: Intent) {
+    private fun handleNotificationIntent(intent: Intent, navigator: AppNavigator) {
         val shouldOpenPrivateChat = intent.getBooleanExtra(
             NotificationManager.EXTRA_OPEN_PRIVATE_CHAT,
             false
@@ -509,7 +524,7 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
-    private fun handleVerificationIntent(intent: Intent) {
+    private fun handleVerificationIntent(intent: Intent, navigator: AppNavigator) {
         val uri = intent.data ?: return
         if (uri.scheme != "bitchat" || uri.host != "verify") return
 
