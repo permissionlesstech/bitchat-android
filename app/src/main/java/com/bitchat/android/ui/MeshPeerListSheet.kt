@@ -69,6 +69,7 @@ import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.ContactDirectory
@@ -1776,6 +1777,11 @@ fun PrivateChatSheet(
     }
 
     val isNostrPeer = peerID.startsWith("nostr_") || peerID.startsWith("nostr:")
+    // Account-mailbox Nostr DMs share the `nostr_` prefix with geohash DMs but must never be
+    // titled or handled as a location persona.
+    val accountNostrPubkey = remember(peerID) {
+        if (isNostrPeer) AccountNostrConversations.pubkeyHex(peerID) else null
+    }
     val favoriteRelationship = remember(peerID, favoritePeers, peerFavoritedUs) {
         try {
             FavoritesPersistenceService.shared.getFavoriteStatus(peerID)
@@ -1800,6 +1806,13 @@ fun PrivateChatSheet(
     val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
         if (isGroupConversation) {
             group?.let { "#${it.name} (${it.members.size})" } ?: privateGroupLabel
+        } else if (accountNostrPubkey != null) {
+            contactResolution.displayName
+                ?: favoriteRelationship?.peerNickname?.takeIf {
+                    it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
+                }
+                ?: AccountNostrConversations.shortNpub(accountNostrPubkey)
+                ?: displayName
         } else if (isNostrPeer) {
             val gh = GeohashConversationRegistry.get(peerID) ?: "geohash"
             val fullPubkey = GeohashAliasRegistry.get(peerID) ?: ""
@@ -1816,6 +1829,10 @@ fun PrivateChatSheet(
 
     val conversationID = if (isGroupConversation) peerID else contactResolution.conversationID
     val messages = privateChats[conversationID] ?: privateChats[peerID] ?: emptyList()
+    // Plain NIP-17 clients have no Noise key, so BitChat favorites cannot reach them.
+    val isStandardNostrContact = remember(peerID, messages.size) {
+        isNostrPeer && AccountNostrConversations.isStandardNip17Plaintext(peerID)
+    }
     val sessionState = resolveConversationSessionState(
         conversationID = peerID,
         activeMeshPeerID = activeMeshPeerID,
@@ -2035,32 +2052,34 @@ fun PrivateChatSheet(
                         }
                         // Favorites, verification and the Noise session belong to one peer.
                         if (!isGroupConversation) {
-                            ConversationHeaderAction(
-                                onClick = { viewModel.toggleFavorite(peerID) },
-                                contentDescription = if (isFavorite) {
-                                    stringResource(R.string.cd_remove_favorite)
-                                } else {
-                                    stringResource(R.string.cd_add_favorite)
+                            if (!isStandardNostrContact) {
+                                ConversationHeaderAction(
+                                    onClick = { viewModel.toggleFavorite(peerID) },
+                                    contentDescription = if (isFavorite) {
+                                        stringResource(R.string.cd_remove_favorite)
+                                    } else {
+                                        stringResource(R.string.cd_add_favorite)
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (isFavorite) {
+                                                R.drawable.ic_spec_star_filled
+                                            } else {
+                                                R.drawable.ic_spec_star
+                                            }
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(HeaderIconSize)
+                                            .graphicsLayer {
+                                                rotationZ = starWobbleRotation.value
+                                                scaleX = starWobbleScale.value
+                                                scaleY = starWobbleScale.value
+                                            },
+                                        tint = favoriteStarTint
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    painter = painterResource(
-                                        if (isFavorite) {
-                                            R.drawable.ic_spec_star_filled
-                                        } else {
-                                            R.drawable.ic_spec_star
-                                        }
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(HeaderIconSize)
-                                        .graphicsLayer {
-                                            rotationZ = starWobbleRotation.value
-                                            scaleX = starWobbleScale.value
-                                            scaleY = starWobbleScale.value
-                                        },
-                                    tint = favoriteStarTint
-                                )
                             }
 
                             if (isVerified) {

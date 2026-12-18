@@ -142,6 +142,7 @@ class PasswordProtectedChannelRobolectricTest {
                 scope,
                 internetMedia = mock(),
                 mediaWorkDispatcher = Dispatchers.Unconfined,
+                getString = org.robolectric.RuntimeEnvironment.getApplication()::getString,
                 getMeshService = { mesh }
             )
 
