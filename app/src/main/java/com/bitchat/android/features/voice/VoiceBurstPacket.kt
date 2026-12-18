@@ -144,8 +144,7 @@ class VoiceBurstPacket private constructor(
 
         fun makeBurstID(): ByteArray = ByteArray(BURST_ID_SIZE).also(random::nextBytes)
 
-        fun burstIDHex(burstID: ByteArray): String =
-            burstID.toHexString()
+        fun burstIDHex(burstID: ByteArray): String = burstID.toHexString()
     }
 }
 
