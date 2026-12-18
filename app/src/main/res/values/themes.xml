@@ -13,14 +13,4 @@
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowContentTransitions">true</item>
     </style>
-
-    <!-- The emoji picker is a platform view; these give it the app's accent colour. -->
-    <style name="Theme.EmojiPicker.Dark" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#32D74B</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-    </style>
-    <style name="Theme.EmojiPicker.Light" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#248A3D</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-    </style>
 </resources>

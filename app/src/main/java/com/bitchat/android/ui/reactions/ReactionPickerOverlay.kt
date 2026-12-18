@@ -79,6 +79,7 @@ import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
+import com.bitchat.android.ui.reactions.emoji.EmojiPickerSheet
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlin.math.roundToInt
 
@@ -127,6 +128,11 @@ fun ReactionPickerHost(
 
     choosingAnyFor?.let { message ->
         EmojiPickerSheet(
+            reactedWith = remember(message, state.summary) {
+                state.summary.byMessageID[message.id].orEmpty()
+                    .filter { it.isMine }
+                    .mapTo(HashSet()) { it.emoji }
+            },
             onEmoji = { onReact(message, it) },
             onDismiss = { choosingAnyFor = null },
         )

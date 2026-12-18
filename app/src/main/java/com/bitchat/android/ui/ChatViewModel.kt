@@ -1606,7 +1606,7 @@ class ChatViewModel(
         com.bitchat.android.spam.SpamFilter.shared.reset()
 
         // The emoji picker remembers recently used emoji and skin tones
-        if (!com.bitchat.android.ui.reactions.clearEmojiPickerHistory(getApplication())) {
+        if (!com.bitchat.android.ui.reactions.emoji.clearEmojiPickerHistory(getApplication())) {
             wipeComplete = false
         }
         
