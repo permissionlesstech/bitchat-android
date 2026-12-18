@@ -102,19 +102,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         }
                         
                         // Create BitchatMessage - preserve source packet timestamp
+                        val type = com.bitchat.android.model.RemoteMediaReference
+                            .messageTypeOf(privateMessage.content)
                         val message = BitchatMessage(
                             id = privateMessage.messageID,
                             sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
                             content = privateMessage.content,
-                            type = com.bitchat.android.model.RemoteMediaReference
-                                .messageTypeOf(privateMessage.content),
+                            type = type,
                             timestamp = java.util.Date(packet.timestamp.toLong()),
                             isRelay = false,
                             originalSender = null,
                             isPrivate = true,
                             recipientNickname = delegate?.getMyNickname(),
                             senderPeerID = peerID,
-                            mentions = null
+                            mentions = null,
+                            // A reference keeps its shared ID once the content becomes a local path.
+                            wireMessageID = privateMessage.messageID
+                                .takeIf { type != com.bitchat.android.model.BitchatMessageType.Message }
                         )
                         
                         // Notify delegate
@@ -126,11 +130,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 }
                 
                 com.bitchat.android.model.NoisePayloadType.FILE_TRANSFER -> {
-                    // Handle encrypted file transfer; generate unique message ID
+                    // Handle encrypted file transfer. Photos and voice notes get the ID the sender
+                    // derives too (as on iOS); anything else a unique one.
                     val file = com.bitchat.android.model.BitchatFilePacket.decode(noisePayload.data)
                     if (file != null) {
                         Log.d(TAG, "Encrypted file from $peerID: ${file.fileSize} bytes")
-                        val uniqueMsgId = java.util.UUID.randomUUID().toString().uppercase()
+                        val sharedId = privateMediaMessageID(
+                            wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                            senderPeerID = peerID,
+                            recipientPeerID = myPeerID,
+                            fileName = file.fileName
+                        )
+                        if (sharedId != null && delegate?.hasMessage(sharedId) == true) {
+                            // A resend of something already here: confirm it again, keep one copy.
+                            sendDeliveryAck(sharedId, peerID)
+                            return true
+                        }
+                        val uniqueMsgId = sharedId ?: java.util.UUID.randomUUID().toString().uppercase()
                         val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
                         val message = BitchatMessage(
                             id = uniqueMsgId,
@@ -791,6 +807,9 @@ interface MessageHandlerDelegate {
     
     // Message operations
     fun decryptChannelMessage(encryptedContent: ByteArray, channel: String): String?
+
+    /** Whether a message with this ID has already been received or sent here. */
+    fun hasMessage(messageID: String): Boolean
 
     // Callbacks
     fun onMessageReceived(message: BitchatMessage)

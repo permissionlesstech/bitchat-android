@@ -100,6 +100,30 @@ class ConversationDatabaseTest {
     }
 
     @Test
+    fun `a message that learns its shared ID keeps its arrival position`() {
+        listOf("first", "live", "last").forEachIndexed { index, id ->
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", message(id, "alice", index.toLong()), false)
+        }
+
+        val result = database.replaceMessage(
+            oldMessageID = "live",
+            conversationID = "contact_alice",
+            aliases = setOf("contact_alice"),
+            displayName = "alice",
+            message = message("media-shared", "alice", 1L),
+            isRead = true
+        )
+
+        val restored = database.loadSnapshot()
+        assertTrue(result.inserted)
+        assertEquals(
+            listOf("first", "media-shared", "last"),
+            restored.chats.getValue("contact_alice").map { it.id }
+        )
+        assertTrue("media-shared" in restored.readMessageIDs)
+    }
+
+    @Test
     fun `aliases merge into one conversation and duplicate transport delivery stays unique`() {
         val first = message("first", "alice", 100L)
         val second = message("second", "alice", 200L)

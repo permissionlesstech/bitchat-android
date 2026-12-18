@@ -4,6 +4,7 @@ import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.services.ContactDirectory
@@ -399,6 +400,7 @@ class PrivateChatManager(
                 // Track as unread for read receipt purposes if not focused
                 if (trackUnreadMessages &&
                     !suppressUnread &&
+                    !MessageReactionCodec.isReaction(message) &&
                     state.getSelectedPrivateChatPeerValue() != conversationID
                 ) {
                     val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }
@@ -454,6 +456,7 @@ class PrivateChatManager(
             senderPeerID != null &&
             trackUnreadMessages &&
             !suppressUnread &&
+            !MessageReactionCodec.isReaction(message) &&
             state.getSelectedPrivateChatPeerValue() != conversationID
         ) {
             val unreadList = unreadReceivedMessages.getOrPut(conversationID) { mutableListOf() }

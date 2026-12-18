@@ -477,10 +477,6 @@
   <string name="choose_action_user">Choose an action for this user</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
-  <string name="action_slap_title">Slap %1$s</string>
-  <string name="action_slap_subtitle">Send a playful slap message</string>
-  <string name="action_hug_title">Hug %1$s</string>
-  <string name="action_hug_subtitle">Send a friendly hug message</string>
   <string name="action_block_title">Block %1$s</string>
     <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>
@@ -688,6 +684,24 @@
   <string name="media_type_file">File</string>
 
   <!-- Notification text helpers -->
+  <string name="reaction_preview">Reacted %1$s</string>
+  <string name="cd_react_with">React with %1$s</string>
+  <string name="cd_more_emoji">More emoji</string>
+  <string name="emoji_search_hint">Search emoji</string>
+  <string name="emoji_search_results">Results</string>
+  <string name="emoji_search_empty">No emoji for “%1$s”</string>
+  <string name="cd_clear_search">Clear search</string>
+  <string name="cd_emoji_variants">Skin tones</string>
+  <string name="emoji_category_recent">Recently used</string>
+  <string name="emoji_category_smileys">Smileys &amp; emotion</string>
+  <string name="emoji_category_people">People</string>
+  <string name="emoji_category_animals">Animals &amp; nature</string>
+  <string name="emoji_category_food">Food &amp; drink</string>
+  <string name="emoji_category_travel">Travel &amp; places</string>
+  <string name="emoji_category_activity">Activities</string>
+  <string name="emoji_category_objects">Objects</string>
+  <string name="emoji_category_symbols">Symbols</string>
+  <string name="emoji_category_flags">Flags</string>
   <string name="notification_sent_image">📷 sent an image</string>
   <string name="notification_sent_voice">🎤 sent a voice message</string>
   <string name="notification_sent_file">📎 sent a file</string>

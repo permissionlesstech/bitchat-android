@@ -9,6 +9,7 @@ import com.bitchat.android.noise.AuthenticatedNoiseSession
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -310,6 +311,42 @@ class PrivateMediaTransferPreparerTest {
         assertEquals(256, accepted.built.fragments.size)
         assertTrue(rejected is PrivateMediaBuildOutcome.Rejected)
         assertTrue((rejected as PrivateMediaBuildOutcome.Rejected).reason.contains("256"))
+    }
+
+    @Test
+    fun `an encrypted photo carries the ID its recipient derives on arrival`() {
+        val photo = file(64).copy(
+            fileName = "img_20260725_105708_1CC2760D-76AA-40C3-8013-C7FAA6C2EF99.jpg",
+            mimeType = "image/jpeg"
+        )
+
+        val ready = preparer(policy = PrivateMediaPolicyDecision.Encrypted(authenticatedSession))
+            .prepare("peer", recipientID, photo, false) as PrivateMediaBuildOutcome.Ready
+
+        // The receiver sees the sender as the packet's sender and itself as the recipient.
+        val atRecipient = privateMediaMessageID(
+            wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+            senderPeerID = "0011223344556677",
+            recipientPeerID = "8877665544332211",
+            fileName = photo.fileName
+        )
+        assertNotNull(atRecipient)
+        assertEquals(atRecipient, ready.built.messageID)
+    }
+
+    @Test
+    fun `raw directed files and unqualified names get no shared ID`() {
+        val photo = file(64).copy(
+            fileName = "img_20260725_105708_1CC2760D-76AA-40C3-8013-C7FAA6C2EF99.jpg",
+            mimeType = "image/jpeg"
+        )
+        val raw = preparer(policy = PrivateMediaPolicyDecision.RequiresLegacyConsent)
+            .prepare("peer", recipientID, photo, true) as PrivateMediaBuildOutcome.Ready
+        assertNull(raw.built.messageID)
+
+        val unnamed = preparer(policy = PrivateMediaPolicyDecision.Encrypted(authenticatedSession))
+            .prepare("peer", recipientID, file(64), false) as PrivateMediaBuildOutcome.Ready
+        assertNull(unnamed.built.messageID)
     }
 
     private fun preparer(

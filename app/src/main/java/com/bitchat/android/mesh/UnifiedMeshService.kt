@@ -94,10 +94,10 @@ class UnifiedMeshService(
             }
     }
 
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
         when {
-            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel)
-            else -> wifiService()?.sendMessage(content, mentions, channel)
+            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel, timestampMs)
+            else -> wifiService()?.sendMessage(content, mentions, channel, timestampMs)
         }
     }
 

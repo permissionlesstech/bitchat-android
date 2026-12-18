@@ -48,6 +48,8 @@ import com.bitchat.android.nostr.LocationNotesManager
 import com.bitchat.android.nostr.NearbyNotesController
 import com.bitchat.android.ui.media.FullScreenImageViewer
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.reactions.ReactionPickerHost
+import com.bitchat.android.ui.reactions.rememberReactionPickerState
 
 /**
  * Main ChatScreen - REFACTORED to use component-based architecture
@@ -99,6 +101,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var initialViewerIndex by remember { mutableStateOf(0) }
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
+    val reactionPicker = rememberReactionPickerState()
 
     LaunchedEffect(selectedPrivatePeer) {
         messageText = TextFieldValue(
@@ -295,7 +298,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 isMeshTimeline && nearbyNotesRevealed && nearbyNotes.isNotEmpty()
 
             MessagesList(
-                messages = displayMessages,
+                timeline = displayMessages,
                 currentUserNickname = nickname,
                 meshService = viewModel.meshServiceFacade,
                 mentionPeerIdentities = mentionPeerIdentities,
@@ -339,8 +342,10 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         selection = TextRange(newText.length)
                     )
                 },
+                reactionPicker = reactionPicker,
+                onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
                 onMessageLongPress = { message ->
-                    // Message long press - open user action sheet with message context
+                    // Only system lines get here; people's messages open the reaction picker.
                     // Extract base nickname from message sender (contains all necessary info)
                     val (baseName, _) = splitSuffix(message.sender)
                     selectedUserForSheet = baseName
@@ -502,6 +507,12 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
             }
         }
+
+        ReactionPickerHost(
+            state = reactionPicker,
+            menuActions = { message -> messageMenuActions(message, viewModel, aboutAuthor = true) },
+            onReact = { message, emoji -> viewModel.toggleReaction(message, emoji) }
+        )
     }
 
     // Full-screen image viewer - separate from other sheets to allow image browsing without navigation
