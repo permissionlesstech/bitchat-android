@@ -85,9 +85,10 @@ Current senders use sequence `0`. The only v1 codec is:
 | --- | --- | --- |
 | AAC-LC, 16 kHz, mono | `0x01` | Raw AAC access units without ADTS headers |
 
-Receivers must reject unsupported codec values. Because START can be lost on a
-best-effort mesh, a receiver may establish a v1 assembly from a valid data
-packet and use the sole v1 codec.
+Receivers must reject unsupported codec values and any trailing bytes past the
+one-byte codec field. Because START can be lost on a best-effort mesh, a
+receiver may establish a v1 assembly from a valid data packet and use the sole
+v1 codec.
 
 ### Data (`flags = 0x00`)
 
@@ -97,9 +98,10 @@ The payload contains one to eight length-prefixed AAC access units:
 [length: UInt16 BE][AAC access unit] ...
 ```
 
-Each length must be non-zero and must not extend past the packet. A sender uses
-sequence `1` for the first data packet and increments the value for each later
-data packet. The sequence counts data packets, not individual AAC frames.
+Each length must be in `1..8184` bytes (the 13-bit ADTS frame payload ceiling,
+`8191 - 7`) and must not extend past the packet. A sender uses sequence `1` for
+the first data packet and increments the value for each later data packet. The
+sequence counts data packets, not individual AAC frames.
 
 The v1 sender budget is 210 bytes for the entire `VoiceBurstPacket`. This keeps
 one live packet below the transport's fragmentation threshold after the Noise
@@ -114,14 +116,16 @@ that cannot fit this budget is dropped rather than fragmented.
 
 `totalDataPackets` is the number of data packets emitted for the burst; it does
 not include START or END. `durationMs` describes the encoded audio duration.
-The END packet uses the next sequence value after the final data packet.
-Receivers use the total to account for tail loss before finalizing playback.
+The payload must be exactly six bytes; trailing bytes are invalid. The END
+packet uses the next sequence value after the final data packet. Receivers use
+the total to account for tail loss before finalizing playback.
 
 ### CANCELED (`flags = 0x04`)
 
-CANCELED has no payload and uses the next sequence value. A receiver stops live
-playback, discards buffered audio, removes the transient message, and does not
-wait for a finalized voice note.
+CANCELED must have an empty payload (zero bytes; trailing bytes are invalid)
+and uses the next sequence value. A receiver stops live playback, discards
+buffered audio, removes the transient message, and does not wait for a
+finalized voice note.
 
 ## Sender lifecycle
 
