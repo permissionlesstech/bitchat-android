@@ -284,8 +284,10 @@ class NostrDirectMessageHandler(
                 return false
             }
 
-            FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
+            val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             senderNpub?.let { FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, it) }
+            // Re-sent or relay-replayed controls are acknowledged but don't repeat the notice.
+            if (!changed) return true
             val targetConversationID = ContactDirectory.canonicalConversationId(conversationID)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
@@ -293,19 +295,9 @@ class NostrDirectMessageHandler(
                 ?.peerNickname
                 ?.takeUnless { it.equals("Unknown", ignoreCase = true) }
                 ?: senderNickname
-            val guidance = if (control.isFavorite) {
-                if (relationship?.isFavorite == true) {
-                    " - mutual! You can continue DMs via Nostr when out of mesh."
-                } else {
-                    " - favorite back to continue DMs later."
-                }
-            } else {
-                ". DMs over Nostr will pause unless you both favorite again."
-            }
-            val action = if (control.isFavorite) "favorited" else "unfavorited"
             val systemMessage = BitchatMessage(
                 sender = "system",
-                content = "$displayName $action you$guidance",
+                content = control.notice(displayName, weFavoriteThem = relationship?.isFavorite == true),
                 timestamp = timestamp,
                 isRelay = false,
                 isPrivate = true,
