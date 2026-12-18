@@ -799,8 +799,13 @@ class ChatViewModel(
             ensureGeohashDMSubscriptionIfNeeded(peerID)
         }
 
+        val canonicalID = ContactDirectory.canonicalConversationId(peerID)
+        val previousPeer = state.getSelectedPrivateChatPeerValue()
+        // FLAG_SECURE follows the selected-peer flow. Set it before history load so a slow
+        // read cannot show cached private messages on an unsecured window.
+        state.setSelectedPrivateChatPeer(canonicalID)
+
         val (conversationID, success) = withContext(Dispatchers.IO) {
-            val canonicalID = ContactDirectory.canonicalConversationId(peerID)
             com.bitchat.android.services.AppStateStore
                 .loadPrivateConversationHistory(canonicalID)
             state.setPrivateChats(
@@ -825,7 +830,18 @@ class ChatViewModel(
             // Clear notifications for this sender since user is now viewing the chat
             clearNotificationsForSender(conversationID)
         } else {
+            if (isSameConversation(state.getSelectedPrivateChatPeerValue().orEmpty(), canonicalID)) {
+                val restore = previousPeer?.takeUnless { isSameConversation(it, canonicalID) }
+                state.setSelectedPrivateChatPeer(restore)
+            }
             closePrivateChatSheetIfShowing(conversationID)
+            com.bitchat.android.services.AppStateStore
+                .releasePrivateConversationHistory(canonicalID)
+            state.setPrivateChats(
+                ContactDirectory.canonicalizePrivateChats(
+                    com.bitchat.android.services.AppStateStore.privateMessages.value
+                )
+            )
         }
     }
 
@@ -836,7 +852,7 @@ class ChatViewModel(
     private fun closePrivateChatSheetIfShowing(peerID: String) {
         val sheetPeer = state.getPrivateChatSheetPeerValue() ?: return
         if (isSameConversation(sheetPeer, peerID)) {
-            endPrivateChat()
+            hidePrivateChatSheet()
         }
     }
 

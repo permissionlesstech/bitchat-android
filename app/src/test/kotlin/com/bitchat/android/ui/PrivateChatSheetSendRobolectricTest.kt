@@ -9,6 +9,7 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.services.SeenMessageStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +35,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.Date
 import java.util.UUID
 
 /**
@@ -160,15 +162,28 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
-    fun `a sheet that cannot start its chat closes and leaves nothing selected`() = runTest(dispatcher) {
+    fun `a refused chat over an open conversation keeps the previous peer and one message`() = runTest(dispatcher) {
         viewModel.startPrivateChat(previousPeerID)
+        runCurrent()
+        AppStateStore.upsertPrivateMessage(
+            blockedPeerID,
+            BitchatMessage(id = "older", sender = "blocked", content = "older", timestamp = Date(1))
+        )
+        AppStateStore.upsertPrivateMessage(
+            blockedPeerID,
+            BitchatMessage(id = "newer", sender = "blocked", content = "newer", timestamp = Date(2))
+        )
         viewModel.showPrivateChatSheet(blockedPeerID)
 
         viewModel.startPrivateChat(blockedPeerID)
         runCurrent()
 
         assertNull(viewModel.privateChatSheetPeer.value)
-        assertNull(viewModel.selectedPrivateChatPeer.value)
+        assertEquals(previousPeerID, viewModel.selectedPrivateChatPeer.value)
+        assertEquals(
+            listOf("newer"),
+            AppStateStore.privateMessages.value[blockedPeerID].orEmpty().map { it.content }
+        )
     }
 
     @Test
