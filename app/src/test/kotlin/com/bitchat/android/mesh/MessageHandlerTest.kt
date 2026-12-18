@@ -28,6 +28,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.thenAnswer
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -66,6 +67,21 @@ class MessageHandlerTest {
                 any(), any(), any(), any(), any(), anyOrNull()
             )
         ).thenReturn(true)
+        whenever(
+            delegate.applyVerifiedAnnouncement(any(), any(), any(), any(), any(), anyOrNull())
+        ).thenAnswer { invocation ->
+            val id = invocation.getArgument<String>(0)
+            val timestamp = invocation.getArgument<ULong>(1)
+            if (!delegate.acceptVerifiedAnnounceTimestamp(id, timestamp)) return@thenAnswer null
+            delegate.updatePeerInfoFromVerifiedAnnouncement(
+                id,
+                invocation.getArgument(2),
+                invocation.getArgument(3),
+                invocation.getArgument(4),
+                true,
+                invocation.getArgument(5)
+            )
+        }
     }
 
     @After

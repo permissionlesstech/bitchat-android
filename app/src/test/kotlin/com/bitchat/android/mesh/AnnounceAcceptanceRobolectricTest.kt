@@ -68,6 +68,20 @@ class AnnounceAcceptanceRobolectricTest {
                 return verifier.verifyEd25519Signature(signature, data, publicKey)
             }
 
+            override fun applyVerifiedAnnouncement(
+                peerID: String,
+                timestamp: ULong,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                capabilities: PeerCapabilities?
+            ): Boolean? {
+                if (!acceptVerifiedAnnounceTimestamp(peerID, timestamp)) return null
+                return updatePeerInfoFromVerifiedAnnouncement(
+                    peerID, nickname, noisePublicKey, signingPublicKey, true, capabilities
+                )
+            }
+
             override fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean {
                 freshnessCalls++
                 return peers.acceptVerifiedAnnounceTimestamp(peerID, timestamp)
