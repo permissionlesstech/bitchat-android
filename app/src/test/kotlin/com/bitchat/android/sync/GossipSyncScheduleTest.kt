@@ -119,7 +119,8 @@ class GossipSyncScheduleTest {
             scope = scope,
             configProvider = defaultConfig(),
             ioDispatcher = dispatcher,
-            wallClockMs = { nowMs.get() }
+            wallClockMs = { nowMs.get() },
+            monotonicClockMs = { nowMs.get() }
         )
         gossip.delegate = object : GossipSyncManager.Delegate {
             override fun sendPacket(packet: BitchatPacket) = Unit
@@ -138,7 +139,7 @@ class GossipSyncScheduleTest {
         gossip.onPublicPacketSeen(announce)
 
         // Fresh announcement is included in response to empty filter (warms snapshot cache)
-        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
+        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)), "test-link")
         scope.advanceUntilIdle()
         assertEquals(1, sent.size)
 
@@ -146,22 +147,57 @@ class GossipSyncScheduleTest {
         // expired announcement must be excluded even though cached snapshot existed
         sent.clear()
         nowMs.addAndGet(AppConstants.Mesh.STALE_PEER_TIMEOUT_MS + 1L)
-        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
+        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)), "test-link")
         scope.advanceUntilIdle()
         assertTrue("expired announcement must not enter sync snapshot", sent.isEmpty())
 
         // Panic clear drops cached snapshot references cleanly
         val freshAnnounce = announce.copy(timestamp = nowMs.get().toULong())
         gossip.onPublicPacketSeen(freshAnnounce)
-        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
+        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)), "test-link")
         scope.advanceUntilIdle()
         assertEquals(1, sent.size)
 
         sent.clear()
         gossip.clear()
-        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)))
+        gossip.handleRequestSync("5555666677778888", RequestSyncPacket(8, 1, ByteArray(0)), "test-link")
         scope.advanceUntilIdle()
         assertTrue("cleared gossip manager must not serve cached pre-wipe packets", sent.isEmpty())
+    }
+
+    @Test
+    fun `a fixed clock lets two requests through and drops the third`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val sent = mutableListOf<BitchatPacket>()
+        val gossip = GossipSyncManager(
+            myPeerID = "0102030405060708",
+            scope = scope,
+            configProvider = defaultConfig(),
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { 1_000L },
+            wallClockMs = { 1_700_000_000_000L }
+        )
+        gossip.delegate = object : GossipSyncManager.Delegate {
+            override fun sendPacket(packet: BitchatPacket) = Unit
+            override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) { sent.add(packet) }
+            override fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket = packet
+        }
+        gossip.onPublicPacketSeen(
+            BitchatPacket(
+                type = MessageType.ANNOUNCE.value,
+                senderID = ByteArray(8) { 0x42 },
+                timestamp = 1_700_000_000_000u,
+                payload = byteArrayOf(1),
+                ttl = 1u
+            )
+        )
+        val request = RequestSyncPacket(8, 1, ByteArray(0))
+        repeat(3) {
+            gossip.handleRequestSync("5555666677778888", request, "test-link")
+            scope.advanceUntilIdle()
+        }
+        assertEquals(2, sent.size)
     }
 
     private fun defaultConfig() = object : GossipSyncManager.ConfigProvider {
