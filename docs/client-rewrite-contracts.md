@@ -21,6 +21,18 @@ The remaining implementation work and milestone progress are tracked in
 | Remote media | Reference format, AES-256-GCM file layout, private-message TLV `0x02`, download address rules ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) | `RemoteMediaReferenceTest`, `RemoteMediaCipherTest`, `BlossomClientTest`, `PublicInternetTest` |
 | Application state | Peer unions, canonical private conversations, chronological history, delivery/read behavior, media migration policy | `AppStateStoreTest`, `PrivateChatManagerTest`, `MediaSendingManagerMigrationTest` |
 
+## Nickname resolution
+
+Nickname commands resolve only a unique identity. Case and NFC-normalized
+base names use the same collision policy in command resolution, autocomplete,
+and the people list. An abbreviated identity that still matches multiple
+peers remains ambiguous and cannot select the first match.
+
+A displayed or typed `#xxxx` suffix is derived from the actual mesh peer ID
+(first four hex characters) or Nostr public key (last four). A suffix inside
+an announced nickname is untrusted decoration. It cannot override the identity
+suffix or grant self styling to a remote peer named `You`.
+
 ## Golden-vector policy
 
 Golden vectors compare literal externally visible bytes or hashes. Do not update
