@@ -47,8 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,7 +67,6 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
-import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.delay
@@ -176,47 +173,6 @@ private fun GroupRow(
             fontSize = 12.sp,
             color = palette.textTertiary,
             maxLines = 1
-        )
-    }
-}
-
-/** Says above the composer how a message to this group would travel right now. */
-@Composable
-internal fun GroupEncryptionCaption(group: BitchatGroup?, viewModel: ChatViewModel) {
-    val palette = LocalBitchatPalette.current
-    val routes = memberRoutes(group, viewModel).values
-    val isRelayConnected = isRelayConnected()
-    val onMesh = routes.count { it == MemberRoute.MESH }
-    val viaNostr = routes.count { it == MemberRoute.NOSTR }
-    val text = when {
-        routes.isEmpty() -> stringResource(R.string.group_caption_encrypted)
-        viaNostr > 0 && !isRelayConnected && onMesh == 0 ->
-            stringResource(R.string.group_caption_waiting_for_relay)
-        onMesh > 0 && viaNostr > 0 && isRelayConnected ->
-            stringResource(R.string.group_caption_mesh_and_nostr, onMesh, viaNostr)
-        onMesh > 0 -> stringResource(R.string.group_caption_mesh, onMesh)
-        viaNostr > 0 -> stringResource(R.string.group_caption_nostr, viaNostr)
-        else -> stringResource(R.string.group_caption_offline)
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_spec_lock),
-            contentDescription = null,
-            modifier = Modifier.size(12.dp),
-            tint = palette.accentOrange
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.accentOrange
         )
     }
 }
@@ -714,14 +670,6 @@ private fun memberRoutes(group: BitchatGroup?, viewModel: ChatViewModel): Map<St
         value = group?.let { viewModel.groupMemberRoutes(it.peerID) }.orEmpty()
     }
     return routes
-}
-
-@Composable
-private fun isRelayConnected(): Boolean {
-    val context = LocalContext.current
-    val manager = remember { NostrRelayManager.getInstance(context) }
-    val relays by manager.relays.collectAsStateWithLifecycle()
-    return manager.isDirectMessageRelayConnected(relays)
 }
 
 private fun Set<String>.toggled(item: String): Set<String> =

@@ -1904,9 +1904,6 @@ fun PrivateChatSheet(
 
                     // Input section. No divider here: ChatInputSection draws its own fade and
                     // hairline.
-                    if (isGroupConversation) {
-                        GroupEncryptionCaption(group, viewModel)
-                    }
 
                     var messageText by remember(peerID) {
                         mutableStateOf(

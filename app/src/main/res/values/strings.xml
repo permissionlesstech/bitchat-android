@@ -53,12 +53,6 @@
     <string name="group_leave" tools:ignore="MissingTranslation">Leave group</string>
     <string name="group_leave_title" tools:ignore="MissingTranslation">Leave this group?</string>
     <string name="group_leave_explanation" tools:ignore="MissingTranslation">This deletes the group and its messages from this device. An admin has to add you again if you want to return.</string>
-    <string name="group_caption_encrypted" tools:ignore="MissingTranslation">Encrypted</string>
-    <string name="group_caption_mesh_and_nostr" tools:ignore="MissingTranslation">Encrypted · %1$d on mesh, %2$d via Nostr</string>
-    <string name="group_caption_mesh" tools:ignore="MissingTranslation">Encrypted · %1$d on mesh</string>
-    <string name="group_caption_nostr" tools:ignore="MissingTranslation">Encrypted · %1$d via Nostr</string>
-    <string name="group_caption_waiting_for_relay" tools:ignore="MissingTranslation">Encrypted · Waiting for a Nostr relay</string>
-    <string name="group_caption_offline" tools:ignore="MissingTranslation">Encrypted · Members offline, sends when they return</string>
     <string name="group_notification_title" tools:ignore="MissingTranslation">%1$s @ %2$s</string>
     <string name="group_usage" tools:ignore="MissingTranslation">usage: /group create &lt;name> · invite @name · remove @name · leave · list</string>
     <string name="group_usage_create" tools:ignore="MissingTranslation">usage: /group create &lt;name></string>
