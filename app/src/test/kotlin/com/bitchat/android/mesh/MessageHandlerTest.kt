@@ -622,4 +622,29 @@ class MessageHandlerTest {
         isVerifiedNickname = true,
         lastSeen = System.currentTimeMillis()
     )
+
+    @Test
+    fun `group messages are delivered only when acceptable`() {
+        val nowMs = 1_700_000_000_000L
+        val envelope = listOf(1 to 16, 2 to 4, 3 to 12, 4 to 17).flatMap { (type, length) ->
+            listOf(type.toByte(), 0, length.toByte()) + List(length) { 0x2A.toByte() }
+        }.toByteArray()
+        fun routed(timestampMs: Long) = RoutedPacket(
+            BitchatPacket(
+                type = MessageType.GROUP_MESSAGE.value,
+                senderID = ByteArray(8) { 0x22 },
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = timestampMs.toULong(),
+                payload = envelope,
+                ttl = 7u
+            ),
+            peerID
+        )
+
+        assertFalse(handler.handleGroupMessage(routed(nowMs + 120_001), nowMs))
+        verify(delegate, never()).onGroupMessageReceived(any(), any())
+
+        assertTrue(handler.handleGroupMessage(routed(nowMs), nowMs))
+        verify(delegate).onGroupMessageReceived(eq(envelope), eq(nowMs))
+    }
 }

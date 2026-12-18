@@ -121,7 +121,8 @@ object ReactionTargets {
  *
  * Never the nickname alone while an ID exists: anyone can pick somebody else's name. In a
  * one-to-one chat the other person's ID changes with the transport (mesh or Nostr), so everyone
- * who is not this user is the same person there.
+ * who is not this user is the same person there. A group holds many people, so there each member
+ * is their own peer ID.
  */
 internal sealed interface Reactor {
     data object Me : Reactor
@@ -129,9 +130,13 @@ internal sealed interface Reactor {
     data class Key(val value: String) : Reactor
 
     companion object {
-        fun of(message: BitchatMessage, isOwn: (BitchatMessage) -> Boolean): Reactor = when {
+        fun of(
+            message: BitchatMessage,
+            isOwn: (BitchatMessage) -> Boolean,
+            isGroup: Boolean = false
+        ): Reactor = when {
             isOwn(message) -> Me
-            message.isPrivate -> OtherPerson
+            message.isPrivate && !isGroup -> OtherPerson
             else -> Key(
                 (message.senderNostrPubkey ?: message.senderPeerID)?.lowercase()
                     ?: "name:${message.sender}"
@@ -144,17 +149,18 @@ internal sealed interface Reactor {
 object ReactionHistory {
     /**
      * Whether [message] took back a reaction, given the [conversation] it belongs to (which may
-     * already contain it).
+     * already contain it). [isGroup] is true for a group conversation.
      */
     fun isRemoval(
         message: BitchatMessage,
         conversation: List<BitchatMessage>,
-        isOwn: (BitchatMessage) -> Boolean
+        isOwn: (BitchatMessage) -> Boolean,
+        isGroup: Boolean = false
     ): Boolean {
         val reaction = MessageReactionCodec.parse(message) ?: return false
-        val reactor = Reactor.of(message, isOwn)
+        val reactor = Reactor.of(message, isOwn, isGroup)
         val earlier = conversation.filter { it.id != message.id }
-        return standsAfter(earlier, reaction, reactor, isOwn)
+        return standsAfter(earlier, reaction, reactor, isOwn, isGroup)
     }
 
     /**
@@ -178,10 +184,11 @@ object ReactionHistory {
         messages: List<BitchatMessage>,
         reaction: ParsedReaction,
         reactor: Reactor,
-        isOwn: (BitchatMessage) -> Boolean
+        isOwn: (BitchatMessage) -> Boolean,
+        isGroup: Boolean = false
     ): Boolean = messages.count { candidate ->
         MessageReactionCodec.parse(candidate)?.matches(reaction) == true &&
-            Reactor.of(candidate, isOwn) == reactor
+            Reactor.of(candidate, isOwn, isGroup) == reactor
     } % 2 == 1
 
     internal fun ParsedReaction.matches(other: ParsedReaction): Boolean =
@@ -197,12 +204,16 @@ object ReactionHistory {
 class ReactionAggregator {
     private val sharedIDs = HashMap<String, String>()
 
-    /** [messages] without their reaction messages, and the reactions those carried. */
+    /**
+     * [messages] without their reaction messages, and the reactions those carried. [isGroup] is
+     * true for a group conversation.
+     */
     fun timeline(
         messages: List<BitchatMessage>,
-        isOwn: (BitchatMessage) -> Boolean
+        isOwn: (BitchatMessage) -> Boolean,
+        isGroup: Boolean = false
     ): ReactionTimeline {
-        val summary = summarize(messages, isOwn)
+        val summary = summarize(messages, isOwn, isGroup)
         val visible = if (summary.controlMessageIDs.isEmpty()) messages
         else messages.filterNot { it.id in summary.controlMessageIDs }
         return ReactionTimeline(visible, summary)
@@ -210,7 +221,8 @@ class ReactionAggregator {
 
     fun summarize(
         messages: List<BitchatMessage>,
-        isOwn: (BitchatMessage) -> Boolean
+        isOwn: (BitchatMessage) -> Boolean,
+        isGroup: Boolean = false
     ): ReactionSummary {
         val reactions = messages.mapNotNull { message ->
             MessageReactionCodec.parse(message)?.let { message to it }
@@ -242,7 +254,7 @@ class ReactionAggregator {
             val chosenBy = reactors
                 .getOrPut(target.id) { LinkedHashMap() }
                 .getOrPut(reaction.emoji) { HashSet() }
-            val reactor = Reactor.of(message, isOwn)
+            val reactor = Reactor.of(message, isOwn, isGroup)
             if (!chosenBy.add(reactor)) chosenBy.remove(reactor)
         }
 

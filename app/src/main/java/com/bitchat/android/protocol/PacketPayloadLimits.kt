@@ -49,7 +49,6 @@ internal object PacketPayloadLimits {
     private const val COURIER_ENVELOPE: UByte = 0x04u
     private const val BOARD_POST: UByte = 0x23u
     private const val PREKEY_BUNDLE: UByte = 0x24u
-    private const val GROUP_MESSAGE: UByte = 0x25u
     private const val PING: UByte = 0x26u
     private const val PONG: UByte = 0x27u
     private const val NOSTR_CARRIER: UByte = 0x28u
@@ -59,7 +58,7 @@ internal object PacketPayloadLimits {
         when (MessageType.fromValue(type)) {
             MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED ->
                 return com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH
-            MessageType.MESSAGE -> return TWICE_V1_FRAME_BYTES
+            MessageType.MESSAGE, MessageType.GROUP_MESSAGE -> return TWICE_V1_FRAME_BYTES
             MessageType.REQUEST_SYNC -> return REQUEST_SYNC_BYTES
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
             MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
@@ -67,7 +66,6 @@ internal object PacketPayloadLimits {
             null -> Unit
         }
         return when (type) {
-            GROUP_MESSAGE -> TWICE_V1_FRAME_BYTES
             COURIER_ENVELOPE, NOSTR_CARRIER -> ENVELOPE_BYTES
             BOARD_POST, PREKEY_BUNDLE, PING, PONG -> CONTROL_BYTES
             else -> TWICE_V1_FRAME_BYTES

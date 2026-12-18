@@ -182,6 +182,28 @@ class MessageReactionsTest {
     }
 
     @Test
+    fun `in a group each member's reaction counts on its own`() {
+        val target = message("hi", id = "grp-1", senderPeerID = me).copy(isPrivate = true)
+        val messages = listOf(
+            target,
+            reaction("👍", "grp-1", alice, "r1").copy(isPrivate = true),
+            reaction("👍", "grp-1", bob, "r2").copy(isPrivate = true),
+            // Someone else using this user's nickname is not this user.
+            reaction("👍", "grp-1", "00000000000000dd", "r3")
+                .copy(isPrivate = true, sender = "me"),
+        )
+        val groupOwn = OwnMessages.matcher(me, nickname = null)
+
+        val summary = ReactionAggregator().summarize(messages, groupOwn, isGroup = true)
+
+        assertEquals(listOf(MessageReaction("👍", 3, false)), summary.byMessageID["grp-1"])
+        val upToBob = messages.take(3)
+        assertFalse(ReactionHistory.isRemoval(messages[2], upToBob, groupOwn, isGroup = true))
+        // Outside a group, Bob's reaction would take back Alice's.
+        assertTrue(ReactionHistory.isRemoval(messages[2], upToBob, groupOwn))
+    }
+
+    @Test
     fun `the conversation list previews the newest reaction that still stands`() {
         val hello = message("hello", senderPeerID = alice, id = "m1")
         val added = reaction("👍", "aaaaaaaa", alice, "r1")

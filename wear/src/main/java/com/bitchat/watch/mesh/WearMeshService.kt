@@ -14,6 +14,7 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +74,8 @@ class WearMeshService private constructor(private val context: Context) {
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
             sharedGossipManager = null,
+            // The watch has no private-group store or UI, so it must not attract invites.
+            localCapabilities = PeerCapabilities.PRIVATE_MEDIA,
             gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = 500
                 override fun gcsMaxBytes(): Int = 400

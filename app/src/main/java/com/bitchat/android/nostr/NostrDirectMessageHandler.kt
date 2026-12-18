@@ -37,6 +37,12 @@ class NostrDirectMessageHandler(
     private val seenStoreProvider: () -> SeenMessageStore = {
         SeenMessageStore.getInstance(application)
     },
+    private val onGroupMessage: (payload: ByteArray) -> Unit = {},
+    private val onGroupState: (
+        type: NoisePayloadType,
+        payload: ByteArray,
+        senderPubkeyHex: String
+    ) -> Unit = { _, _, _ -> },
     private val contactNameProvider: (String) -> String? = { conversationID ->
         conversationID
             .takeIf(ContactDirectory::isContactConversationID)
@@ -89,9 +95,23 @@ class NostrDirectMessageHandler(
                 val packetData = base64URLDecode(base64Content) ?: return@launch
                 val packet = BitchatPacket.fromBinaryData(packetData) ?: return@launch
 
+                if (packet.type == com.bitchat.android.protocol.MessageType.GROUP_MESSAGE.value) {
+                    // Groups belong to the account identity. A geohash persona must not reveal
+                    // that it shares a device with a group member.
+                    if (geohash.isEmpty()) onGroupMessage(packet.payload)
+                    return@launch
+                }
                 if (packet.type != com.bitchat.android.protocol.MessageType.NOISE_ENCRYPTED.value) return@launch
 
                 val noisePayload = NoisePayload.decode(packet.payload) ?: return@launch
+                if (noisePayload.type == NoisePayloadType.GROUP_INVITE ||
+                    noisePayload.type == NoisePayloadType.GROUP_KEY_UPDATE
+                ) {
+                    if (geohash.isEmpty()) {
+                        onGroupState(noisePayload.type, noisePayload.data, senderPubkey)
+                    }
+                    return@launch
+                }
                 val messageTimestamp = Date(rumorTimestamp * 1000L)
                 val convKey = "nostr_${senderPubkey.take(16)}"
                 repo.putNostrKeyMapping(convKey, senderPubkey)
@@ -266,6 +286,8 @@ class NostrDirectMessageHandler(
             }
             NoisePayloadType.VERIFY_CHALLENGE,
             NoisePayloadType.VERIFY_RESPONSE,
+            NoisePayloadType.GROUP_INVITE, // Group states are handled in onGiftWrap.
+            NoisePayloadType.GROUP_KEY_UPDATE,
             NoisePayloadType.VOICE_FRAME,
             NoisePayloadType.PEER_STATE -> Unit // Peer state is bound to a live mesh Noise generation.
         }

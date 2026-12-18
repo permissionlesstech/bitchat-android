@@ -28,6 +28,8 @@ A sender is this user when the message carries this device's peer ID or is a loc
 or, in a private chat only, carries this user's nickname. Anyone else in a private chat is the one
 other person, whichever transport (mesh or Nostr) their message came over, so a reaction sent over
 mesh and taken back over Nostr is gone. In public chats a sender is their Nostr key or peer ID.
+In a private group (see [PRIVATE_GROUPS.md](PRIVATE_GROUPS.md)) each member is their peer ID, and
+this user is only their own peer ID, never a nickname: members can share one.
 
 ## Message IDs
 

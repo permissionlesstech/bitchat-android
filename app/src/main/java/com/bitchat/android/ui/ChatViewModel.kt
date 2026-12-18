@@ -46,6 +46,10 @@ import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.util.hexEncodedString
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupCommandResult
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.VoiceRecorder
@@ -158,6 +162,10 @@ class ChatViewModel(
                 .select(com.bitchat.android.geohash.ChannelID.Mesh)
         }
     )
+    private val groupRuntime = GroupRuntime.getInstance(application)
+    val groups: StateFlow<List<BitchatGroup>> = groupRuntime.groups
+    /** Groups we were added to and have not opened yet. */
+    val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
     // Create Noise session delegate for clean dependency injection
     private val noiseSessionDelegate = object : NoiseSessionDelegate {
@@ -189,6 +197,83 @@ class ChatViewModel(
       application.applicationContext,
       NotificationManagerCompat.from(application.applicationContext)
     )
+
+    /** [onAccepted] gets false when the message was refused, so that its draft can be kept. */
+    fun sendGroupMessage(
+        content: String,
+        groupPeerID: String,
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch { onAccepted(groupRuntime.send(content, groupPeerID)) }
+    }
+
+    /** Runs `/group ...` and reports its outcome to [onResult]. */
+    fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit) {
+        val value = arguments.drop(1).joinToString(" ")
+        val openGroup = state.getSelectedPrivateChatPeerValue()?.takeIf(GroupIds::isGroup)
+        viewModelScope.launch {
+            val result = when (arguments.firstOrNull()?.lowercase()) {
+                "create" -> groupRuntime.create(value)
+                "invite" -> groupRuntime.inviteByName(openGroup, value)
+                "remove" -> groupRuntime.removeByName(openGroup, value)
+                "leave" -> groupRuntime.leave(openGroup)
+                "list" -> groupRuntime.list()
+                else -> GroupCommandResult(
+                    false,
+                    getApplication<Application>().getString(com.bitchat.android.R.string.group_usage)
+                )
+            }
+            result.conversationID?.let(::openGroup)
+            onResult(result.message)
+        }
+    }
+
+    /** Creates a group with the people who were picked. [onResult] runs once it is open. */
+    fun createGroup(
+        name: String,
+        invitees: List<String>,
+        onResult: (GroupCommandResult) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = groupRuntime.create(name, invitees)
+            result.conversationID?.let(::openGroup)
+            onResult(result)
+        }
+    }
+
+    /** Runs a change from the group info sheet. [onResult] is called on the main thread. */
+    fun changeGroup(
+        change: suspend GroupRuntime.() -> GroupCommandResult,
+        onResult: (GroupCommandResult) -> Unit
+    ) {
+        viewModelScope.launch { onResult(groupRuntime.change()) }
+    }
+
+    suspend fun groupInviteCandidates() = groupRuntime.inviteCandidates()
+
+    suspend fun groupMemberRoutes(groupPeerID: String) = groupRuntime.memberRoutes(groupPeerID)
+
+    private fun openGroup(groupPeerID: String) {
+        privateChatManager.startPrivateChat(groupPeerID, mesh)
+        showPrivateChatSheet(groupPeerID)
+    }
+
+    /** Closes a group chat when the group is gone, for example because an admin removed us. */
+    private fun closeChatsOfDepartedGroups() {
+        viewModelScope.launch {
+            var previous = emptySet<String>()
+            groups.collect { current ->
+                val currentIDs = current.mapTo(HashSet()) { it.peerID }
+                val departed = previous - currentIDs
+                previous = currentIDs
+                if (state.getSelectedPrivateChatPeerValue() in departed ||
+                    state.getPrivateChatSheetPeerValue() in departed
+                ) {
+                    endPrivateChat()
+                }
+            }
+        }
+    }
 
     private val verificationHandler = VerificationHandler(
         context = application.applicationContext,
@@ -304,8 +389,11 @@ class ChatViewModel(
             }
         }
         buildConversationSummaries(
-            unreadConversationIDs = unreadConversationIDs,
-            privateChats = chats,
+            unreadConversationIDs = unreadConversationIDs.filterNotTo(mutableSetOf()) {
+                GroupIds.isGroup(it)
+            },
+            // Groups have their own section; they are not direct conversations.
+            privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
             currentUserIdentifiers = setOf(currentNickname, mesh.myPeerID),
             canonicalize = ContactDirectory::canonicalConversationId,
             isMessageRead = { message ->
@@ -433,6 +521,7 @@ class ChatViewModel(
 
     init {
         observeConversationPresenceWithDisconnectGrace()
+        closeChatsOfDepartedGroups()
         // Note: Mesh service delegate is now set by MainActivity
         loadAndInitialize()
         ContactDirectory.initialize(getApplication()) { mesh }
@@ -1104,6 +1193,10 @@ class ChatViewModel(
         content: String,
         onAccepted: (Boolean) -> Unit
     ) {
+        if (GroupIds.isGroup(targetPeerID)) {
+            sendGroupMessage(content, targetPeerID, onAccepted)
+            return
+        }
         // If the peer is a temporary Nostr alias or a noise-hex identity, resolve to a canonical target
         val destination = ContactDirectory.canonicalConversationId(
             com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
@@ -1530,7 +1623,7 @@ class ChatViewModel(
     override fun didResolvePrivateMediaPolicy(peerID: String) {
         mediaSendingManager.retryPendingPrivateMedia(peerID)
     }
-    
+
     override fun decryptChannelMessage(encryptedContent: ByteArray, channel: String): String? {
         return meshDelegateHandler.decryptChannelMessage(encryptedContent, channel)
     }
@@ -1567,6 +1660,9 @@ class ChatViewModel(
                 .disableLocationServices()
         } catch (_: Exception) { }
 
+        // Reject group traffic already in flight before its keys are wiped.
+        groupRuntime.suspendForPanic()
+
         // A pending one-shot downgrade confirmation must not survive panic or
         // become actionable against the fresh post-wipe identity.
         mediaSendingManager.clearPendingPrivateMediaConsent()
@@ -1594,6 +1690,12 @@ class ChatViewModel(
         // Every stage that wipes data at rest reports here. The success message is a
         // security assurance, so it requires all of them, not just the conversation database.
         var wipeComplete = true
+
+        // Clear private-group keys, rosters and queued messages
+        if (!groupRuntime.wipe()) {
+            Log.e(TAG, "Private-group panic wipe could not be completed")
+            wipeComplete = false
+        }
 
         // Clear seen message store and MessageRouter outbox
         try {
@@ -1669,6 +1771,7 @@ class ChatViewModel(
         // Recreate mesh service with fresh identity
         com.bitchat.android.services.AppStateStore
             .resumePrivateConversationsAfterPanic()
+        groupRuntime.resumeAfterPanic()
         recreateMeshServiceAfterPanic()
 
         // In a duress scenario "did it work?" must not be a guess: the natural

@@ -217,6 +217,20 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 com.bitchat.android.model.NoisePayloadType.VERIFY_RESPONSE -> {
                     delegate?.onVerifyResponseReceived(peerID, noisePayload.data, packet.timestamp.toLong())
                 }
+                com.bitchat.android.model.NoisePayloadType.GROUP_INVITE -> {
+                    delegate?.onGroupInviteReceived(
+                        peerID,
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data
+                    )
+                }
+                com.bitchat.android.model.NoisePayloadType.GROUP_KEY_UPDATE -> {
+                    delegate?.onGroupKeyUpdateReceived(
+                        peerID,
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data
+                    )
+                }
             }
             
         } catch (e: Exception) {
@@ -277,6 +291,17 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         } else {
             consecutiveDecryptFailures[peerID] = failures
         }
+    }
+
+    /** Returns false for packets that must be neither stored, relayed nor counted as liveness. */
+    fun handleGroupMessage(
+        routed: RoutedPacket,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val packet = routed.packet
+        if (!GroupMessagePacketPolicy.isAcceptable(packet, nowMs)) return false
+        delegate?.onGroupMessageReceived(packet.payload, packet.timestamp.toLong())
+        return true
     }
     
     /**
@@ -793,4 +818,15 @@ interface MessageHandlerDelegate {
     fun onReadReceiptReceived(messageID: String, peerID: String)
     fun onVerifyChallengeReceived(peerID: String, payload: ByteArray, timestampMs: Long)
     fun onVerifyResponseReceived(peerID: String, payload: ByteArray, timestampMs: Long)
+    fun onGroupInviteReceived(
+        peerID: String,
+        authenticatedRemoteStaticKey: ByteArray,
+        payload: ByteArray
+    ) {}
+    fun onGroupKeyUpdateReceived(
+        peerID: String,
+        authenticatedRemoteStaticKey: ByteArray,
+        payload: ByteArray
+    ) {}
+    fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
 }
