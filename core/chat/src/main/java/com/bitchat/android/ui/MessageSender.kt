@@ -5,13 +5,22 @@ import com.bitchat.android.di.SessionRouter
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.di.ChatSessionScope
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.PrivateMessagePacket
+import com.bitchat.android.model.ReactionTargets
+import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.ui.reactions.ReactionSendPacer
+import com.bitchat.android.ui.replies.ComposerReplies
+import com.bitchat.android.ui.replies.privateComposerKey
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -38,10 +47,97 @@ class MessageSender @Inject constructor(
     private val contactDirectory: ContactDirectory,
     private val favorites: Provider<FavoritesPersistenceService>,
     private val geohashAliases: GeohashAliasRegistry,
+    private val groups: GroupChatSession,
     @ChatSessionScope private val scope: CoroutineScope,
 ) {
 
     private val mesh get() = sessionMesh.unified
+
+    private val reactionPacer = ReactionSendPacer(scope)
+
+    /**
+     * The message each composer is replying to, keyed by
+     * [com.bitchat.android.ui.replies.timelineComposerKey] and [privateComposerKey]. It ends with
+     * the session, so a panic leaves no quoted text behind.
+     */
+    private val composerReplies = ComposerReplies()
+    val replyTargets: StateFlow<Map<String, ReplyTarget>> = composerReplies.targets
+
+    fun startReply(composer: String, target: ReplyTarget) {
+        composerReplies.set(composer, target)
+    }
+
+    fun cancelReply(composer: String) {
+        composerReplies.cancel(composer)
+    }
+
+    /**
+     * Sends [text] typed into the timeline [composer] like [send], quoting the message it
+     * replies to. The reply ends once the message is accepted.
+     */
+    fun sendFromComposer(
+        composer: String,
+        text: String,
+        onSelectedOther: (conversationID: String) -> Unit = {},
+        onAccepted: (Boolean) -> Unit = {}
+    ) {
+        val target = replyTargets.value[composer]
+        send(composerReplies.payload(composer, text), onSelectedOther) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
+    /** Like [sendFromComposer], for the private chat composer of [conversationID]. */
+    fun sendToConversationFromComposer(
+        conversationID: String,
+        text: String,
+        onRefusedBlocked: () -> Unit = {},
+        onSelectedOther: (conversationID: String) -> Unit = {},
+        onLeft: () -> Unit = {},
+        onAccepted: (Boolean) -> Unit = {},
+    ) {
+        val composer = privateComposerKey(conversationID)
+        val target = replyTargets.value[composer]
+        // A one-to-one message must fit the field every client reads; a group's has room.
+        val limit = if (GroupIds.isGroup(conversationID)) null
+        else PrivateMessagePacket.MAX_PLAIN_CONTENT_BYTES
+        sendToConversation(
+            conversationID,
+            composerReplies.payload(composer, text, limit),
+            onRefusedBlocked,
+            onSelectedOther,
+            onLeft,
+        ) { accepted ->
+            if (accepted && target != null) composerReplies.sent(composer, target)
+            onAccepted(accepted)
+        }
+    }
+
+    /**
+     * Adds this user's [emoji] to [message], or takes it back if it is already there.
+     *
+     * [conversationPeerID] is the peer whose private chat shows the message, or null for the
+     * public timeline on screen. A private message is never reacted to in public.
+     */
+    fun toggleReaction(
+        message: BitchatMessage,
+        emoji: String,
+        conversationPeerID: String? = null
+    ) {
+        val targetID = ReactionTargets.targetID(message) ?: return
+        if (message.isPrivate != (conversationPeerID != null)) return
+        val payload = MessageReactionCodec.encode(emoji, targetID)
+        if (MessageReactionCodec.parse(payload) == null) return
+
+        reactionPacer.submit(payload) {
+            if (conversationPeerID != null) {
+                sendToConversation(conversationPeerID, payload)
+            } else {
+                sendPublicTimelineMessage(payload)
+            }
+        }
+    }
 
     /**
      * Sends [content] typed into the main chat, to what the main chat shows: the geohash
@@ -67,7 +163,7 @@ class MessageSender @Inject constructor(
         if (content.startsWith("/")) {
             val selectedLocationForCommand = state.selectedLocationChannel.value
             val selectedBefore = state.getSelectedPrivateChatPeerValue()
-            commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel ->
+            commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel, timestampMs ->
                 if (selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
                     // Route command-generated public messages via Nostr in geohash channels
                     geohashSession.sendGeohashMessage(
@@ -79,9 +175,9 @@ class MessageSender @Inject constructor(
                 } else if (channel != null && channelManager.refuseSendIfPasswordProtected(channel)) {
                     // Refused with a visible notice; never falls back to plaintext.
                 } else {
-                    mesh.sendMessage(messageContent, mentions, channel)
+                    mesh.sendMessage(messageContent, mentions, channel, timestampMs)
                 }
-            })
+            }, onOpenConversation = onSelectedOther)
             onAccepted(true)
             val selectedNow = state.getSelectedPrivateChatPeerValue()
             if (
@@ -93,42 +189,45 @@ class MessageSender @Inject constructor(
             return
         }
         
-        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
-        val currentChannelValue = state.getCurrentChannelValue()
+        onAccepted(sendPublicTimelineMessage(content))
+    }
 
+    /** Sends [content] to the public timeline on screen; returns false when it was refused. */
+    private fun sendPublicTimelineMessage(content: String): Boolean {
         // Check if we're in a location channel
         val selectedLocationChannel = state.selectedLocationChannel.value
         if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
             // Send to geohash channel via Nostr ephemeral event
             geohashSession.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
-        } else {
-            // Send public/channel message via mesh
-            if (currentChannelValue != null &&
-                channelManager.refuseSendIfPasswordProtected(currentChannelValue)
-            ) {
-                onAccepted(false)
-                return
-            }
-
-            val message = BitchatMessage(
-                sender = state.getNicknameValue() ?: mesh.myPeerID,
-                content = content,
-                timestamp = Date(),
-                isRelay = false,
-                senderPeerID = mesh.myPeerID,
-                mentions = if (mentions.isNotEmpty()) mentions else null,
-                channel = currentChannelValue
-            )
-
-            if (currentChannelValue != null) {
-                channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
-                mesh.sendMessage(content, mentions, currentChannelValue)
-            } else {
-                messageManager.addMessage(message)
-                mesh.sendMessage(content, mentions, null)
-            }
+            return true
         }
-        onAccepted(true)
+
+        // Send public/channel message via mesh
+        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
+        val currentChannelValue = state.getCurrentChannelValue()
+        if (currentChannelValue != null &&
+            channelManager.refuseSendIfPasswordProtected(currentChannelValue)
+        ) {
+            return false
+        }
+
+        val message = BitchatMessage(
+            sender = state.getNicknameValue() ?: mesh.myPeerID,
+            content = content,
+            timestamp = Date(),
+            isRelay = false,
+            senderPeerID = mesh.myPeerID,
+            mentions = if (mentions.isNotEmpty()) mentions else null,
+            channel = currentChannelValue
+        )
+
+        if (currentChannelValue != null) {
+            channelManager.addChannelMessage(currentChannelValue, message, mesh.myPeerID)
+        } else {
+            messageManager.addMessage(message)
+        }
+        mesh.sendMessage(content, mentions, currentChannelValue, message.timestamp.time)
+        return true
     }
 
     /**
@@ -184,6 +283,11 @@ class MessageSender @Inject constructor(
         content: String,
         onAccepted: (Boolean) -> Unit
     ) {
+        if (GroupIds.isGroup(targetPeerID)) {
+            groups.sendGroupMessage(content, targetPeerID, onAccepted)
+            return
+        }
+
         // If the peer is a temporary Nostr alias or a noise-hex identity, resolve to a canonical target
         val destination = contactDirectory.canonicalConversationId(
             com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(

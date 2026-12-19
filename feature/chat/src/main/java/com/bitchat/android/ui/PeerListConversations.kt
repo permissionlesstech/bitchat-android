@@ -471,6 +471,8 @@ private fun ConversationRow(
             R.string.conversation_draft_preview,
             kind.text
         )
+        is ConversationPreviewKind.Reaction ->
+            stringResource(R.string.reaction_preview, kind.emoji)
         ConversationPreviewKind.Image -> stringResource(R.string.notification_sent_image)
         ConversationPreviewKind.Voice -> stringResource(R.string.notification_sent_voice)
         ConversationPreviewKind.File -> stringResource(R.string.notification_sent_file)

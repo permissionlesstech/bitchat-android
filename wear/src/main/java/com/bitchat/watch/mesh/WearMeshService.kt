@@ -32,6 +32,7 @@ import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.ui.debug.DebugPreferenceManager
 import com.bitchat.android.ui.debug.DebugSettingsManager
@@ -110,6 +111,8 @@ class WearMeshService @Inject constructor(
             myPeerID = myPeerID,
             maxTtl = MAX_TTL,
             sharedGossipManager = null,
+            // The watch has no private-group store or UI, so it must not attract invites.
+            localCapabilities = PeerCapabilities.PRIVATE_MEDIA,
             gossipConfigProvider = object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = 500
                 override fun gcsMaxBytes(): Int = 400
@@ -181,10 +184,10 @@ class WearMeshService @Inject constructor(
             connectionManager.cancelTransfer(transferId)
 
         override fun getDeviceAddressForPeer(peerID: String): String? =
-            connectionManager.addressPeerMap.entries.firstOrNull { it.value == peerID }?.key
+            connectionManager.getAddressForObservedPeer(peerID)
 
         override fun getDeviceAddressToPeerMapping(): Map<String, String> =
-            connectionManager.addressPeerMap.toMap()
+            connectionManager.getAddressPeerSnapshot()
 
         override fun getTransportDebugInfo(): String = connectionManager.getDebugInfo()
     }
@@ -220,7 +223,11 @@ class WearMeshService @Inject constructor(
                 meshCore.processIncoming(packet, peerID, device?.address, ingressLinkID)
             }
 
-            override fun onDeviceConnected(device: BluetoothDevice) {
+            override fun onDeviceConnected(
+                device: BluetoothDevice,
+                linkID: String?,
+                isClient: Boolean
+            ) {
                 Log.i(TAG, "Device connected: ${device.address}")
                 serviceScope.launch {
                     delay(200)
@@ -236,15 +243,13 @@ class WearMeshService @Inject constructor(
                 Log.i(TAG, "Device disconnected: ${device.address} (peerID: $peerID)")
                 try { meshCore.refreshPeerList() } catch (_: Exception) { }
                 if (peerID != null) {
-                    meshCore.setDirectConnection(peerID, false)
-                    val deviceAddress = device.address
+                    if (!connectionManager.hasObservedPeer(peerID)) {
+                        meshCore.setDirectConnection(peerID, false)
+                    }
                     serviceScope.launch {
                         delay(PEER_DISCONNECT_GRACE_MS)
                         try {
-                            val linkBack =
-                                connectionManager.addressPeerMap.containsKey(deviceAddress) ||
-                                    connectionManager.addressPeerMap.containsValue(peerID)
-                            if (!linkBack) {
+                            if (!connectionManager.hasObservedPeer(peerID)) {
                                 Log.i(TAG, "Peer $peerID did not return after disconnect; removing")
                                 meshCore.removePeer(peerID)
                             }
@@ -256,7 +261,7 @@ class WearMeshService @Inject constructor(
             }
 
             override fun onRSSIUpdated(deviceAddress: String, rssi: Int) {
-                connectionManager.addressPeerMap[deviceAddress]?.let { peerID ->
+                connectionManager.getObservedPeerForAddress(deviceAddress)?.let { peerID ->
                     meshCore.updatePeerRSSI(peerID, rssi)
                 }
             }
@@ -404,8 +409,13 @@ class WearMeshService @Inject constructor(
 
     override fun sendBroadcastAnnounce() = meshCore.sendBroadcastAnnounce()
 
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
-        meshCore.sendMessage(content, mentions, channel)
+    override fun sendMessage(
+        content: String,
+        mentions: List<String>,
+        channel: String?,
+        timestampMs: Long
+    ) {
+        meshCore.sendMessage(content, mentions, channel, timestampMs)
     }
 
     override fun sendPrivateMessage(
@@ -439,21 +449,39 @@ class WearMeshService @Inject constructor(
      * dispatchFileSend): ensures an established session, then retries transient
      * preparation states (AwaitingPeerState/NeedsHandshake) before giving up.
      */
-    fun sendFilePrivateEncrypted(recipientPeerID: String, file: com.bitchat.android.model.BitchatFilePacket) {
+    /**
+     * Sends [file] end-to-end encrypted once a secure session is up, then calls [onSent] with the
+     * ID both ends know it by (null when it has none). Nothing is reported if it never goes out.
+     */
+    /**
+     * Sends a file over Noise once a session exists, waiting up to 15 s for one.
+     *
+     * [onSent] gets the ID both ends know the message by, when it has one. [onFailed] runs when
+     * the file cannot be sent: no session, a refused preparation, or the time ran out.
+     */
+    fun sendFilePrivateEncrypted(
+        recipientPeerID: String,
+        file: com.bitchat.android.model.BitchatFilePacket,
+        onSent: (messageID: String?) -> Unit = {},
+        onFailed: () -> Unit = {}
+    ) {
         serviceScope.launch {
             val sessionDeadline = System.currentTimeMillis() + 15_000
             while (!hasEstablishedSession(recipientPeerID) && System.currentTimeMillis() < sessionDeadline) {
                 try { initiateNoiseHandshake(recipientPeerID) } catch (_: Exception) { }
                 delay(500)
             }
-            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(
-                file.encode() ?: return@launch
-            )
+            val encoded = file.encode()
+            if (encoded == null) {
+                onFailed()
+                return@launch
+            }
+            val transferId = com.bitchat.android.mesh.MeshPacketUtils.sha256Hex(encoded)
             val prepDeadline = System.currentTimeMillis() + 30_000
             while (System.currentTimeMillis() < prepDeadline) {
                 when (val prep = meshCore.prepareFilePrivate(recipientPeerID, file, transferId, allowLegacyFallback = false)) {
                     is com.bitchat.android.mesh.PrivateMediaPreparation.Ready -> {
-                        prep.transfer.commit()
+                        if (prep.transfer.commit()) onSent(prep.transfer.messageID) else onFailed()
                         return@launch
                     }
                     com.bitchat.android.mesh.PrivateMediaPreparation.AwaitingPeerState,
@@ -465,11 +493,13 @@ class WearMeshService @Inject constructor(
                     }
                     else -> {
                         Log.w(TAG, "private voice note preparation failed: $prep")
+                        onFailed()
                         return@launch
                     }
                 }
             }
             Log.w(TAG, "private voice note preparation timed out")
+            onFailed()
         }
     }
 
@@ -487,7 +517,7 @@ class WearMeshService @Inject constructor(
 
     override fun getDebugStatus(): String = meshCore.getDebugStatus(
         transportInfo = connectionManager.getDebugInfo(),
-        deviceMap = connectionManager.addressPeerMap.toMap(),
+        deviceMap = connectionManager.getAddressPeerSnapshot(),
         title = "Wear BLE Mesh Debug Status"
     )
 

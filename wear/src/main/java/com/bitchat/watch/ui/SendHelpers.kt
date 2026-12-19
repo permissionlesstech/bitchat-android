@@ -6,6 +6,7 @@ import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.services.AppStateStore
 import java.io.File
 import java.util.Date
@@ -19,12 +20,14 @@ internal fun <M> sendPublicMessage(
     nickname: String,
     content: String
 ) where M : MeshMessaging, M : MeshPeers {
-    mesh.sendMessage(content, emptyList(), null)
+    // Every device derives the message's ID from its timestamp, so both must carry the same one.
+    val timestamp = Date()
+    mesh.sendMessage(content, emptyList(), null, timestamp.time)
     appStateStore.addPublicMessage(
         BitchatMessage(
             sender = nickname,
             content = content,
-            timestamp = Date(),
+            timestamp = timestamp,
             senderPeerID = mesh.myPeerID,
             deliveryStatus = DeliveryStatus.Sent
         )
@@ -91,7 +94,11 @@ internal fun <M> sendPrivateMessage(
 
 /**
  * Send a recorded voice note. Global chat: broadcast file packet. DM thread: Noise-encrypted
- * private file transfer ([sendFilePrivateEncrypted], which only the watch has). Local echo renders immediately (content = local path, type = Audio).
+ * private file transfer ([sendFilePrivateEncrypted], which only the watch has). The local echo
+ * (content = local path, type = Audio) shows at once.
+ *
+ * A DM echo stays "Sending" until the transfer goes out. It then takes the ID the recipient
+ * knows the note by, so receipts and reactions find it, or turns "Failed" if it never does.
  */
 internal fun <M> sendVoiceNote(
     appStateStore: AppStateStore,
@@ -99,33 +106,56 @@ internal fun <M> sendVoiceNote(
     nickname: String,
     peerID: String?,
     path: String,
-    sendFilePrivateEncrypted: (recipientPeerID: String, file: BitchatFilePacket) -> Unit
+    sendFilePrivateEncrypted: (
+        recipientPeerID: String,
+        file: BitchatFilePacket,
+        onSent: (messageID: String?) -> Unit,
+        onFailed: () -> Unit
+    ) -> Unit
 ) where M : MeshMessaging, M : MeshPeers {
     val file = File(path)
     if (!file.isFile) return
     val packet = BitchatFilePacket(
-        fileName = file.name,
+        fileName = LiveVoiceManager.outgoingVoiceNoteName(file.name),
         fileSize = file.length(),
         mimeType = "audio/mp4",
         content = file.readBytes()
     )
-    if (peerID == null) {
-        mesh.sendFileBroadcast(packet)
-    } else {
-        sendFilePrivateEncrypted(peerID, packet)
-    }
     val echo = BitchatMessage(
+        id = java.util.UUID.randomUUID().toString().uppercase(),
         sender = nickname,
         content = path,
         type = BitchatMessageType.Audio,
         timestamp = Date(),
         isPrivate = peerID != null,
         senderPeerID = mesh.myPeerID,
-        deliveryStatus = DeliveryStatus.Sent
+        deliveryStatus = if (peerID == null) DeliveryStatus.Sent else DeliveryStatus.Sending
     )
     if (peerID == null) {
+        mesh.sendFileBroadcast(packet)
         appStateStore.addPublicMessage(echo)
-    } else {
-        appStateStore.addPrivateMessage(peerID, echo)
+        return
     }
+    // Stored before the send starts: the outcome can arrive on another thread at once.
+    appStateStore.addPrivateMessage(peerID, echo)
+    sendFilePrivateEncrypted(
+        peerID,
+        packet,
+        { messageID ->
+            appStateStore.replacePrivateMessage(
+                peerID = peerID,
+                oldID = echo.id,
+                replacement = echo.copy(
+                    id = messageID ?: echo.id,
+                    deliveryStatus = DeliveryStatus.Sent
+                )
+            )
+        },
+        {
+            appStateStore.updatePrivateMessageStatus(
+                echo.id,
+                DeliveryStatus.Failed("transfer could not be sent")
+            )
+        }
+    )
 }

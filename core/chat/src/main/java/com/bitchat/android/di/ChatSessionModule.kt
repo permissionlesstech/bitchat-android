@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.identity.SecureIdentityStateManager
@@ -33,6 +34,7 @@ import com.bitchat.android.ui.ChatViewModelUtils
 import com.bitchat.android.ui.CommandProcessor
 import com.bitchat.android.ui.DataManager
 import com.bitchat.android.ui.GeohashSession
+import com.bitchat.android.ui.GroupChatSession
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MeshDelegateHandler
 import com.bitchat.android.ui.MessageManager
@@ -191,6 +193,7 @@ object ChatSessionModule {
         @ChatSessionScope scope: CoroutineScope,
         geohashSession: Lazy<GeohashSession>,
         messageRouterHolder: Provider<MessageRouterHolder>,
+        groupChatSession: Lazy<GroupChatSession>,
     ): CommandProcessor = CommandProcessor(
         state,
         messageManager,
@@ -202,6 +205,7 @@ object ChatSessionModule {
                 .sendPrivate(content, peerID, recipientNickname, messageId)
         },
         geohashPeople = { geohashSession.get().geohashPeople.value },
+        groupCommands = { groupChatSession.get() },
     )
 
     @Provides
@@ -239,12 +243,14 @@ object ChatSessionModule {
         @ChatSessionScope scope: CoroutineScope,
         mesh: ChatSessionMesh,
         contactDirectory: ContactDirectory,
+        remoteMedia: RemoteMediaService,
     ): MediaSendingManager = MediaSendingManager(
         state,
         messageManager,
         channelManager,
         contactDirectory,
-        scope
+        scope,
+        internetMedia = remoteMedia,
     ) { mesh.unified }
 
     @Provides

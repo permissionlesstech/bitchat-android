@@ -96,10 +96,6 @@
   <string name="choose_action_user">Choose an action for this user</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
-  <string name="action_slap_title">Slap %1$s</string>
-  <string name="action_slap_subtitle">Send a playful slap message</string>
-  <string name="action_hug_title">Hug %1$s</string>
-  <string name="action_hug_subtitle">Send a friendly hug message</string>
   <string name="action_block_title">Block %1$s</string>
     <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>
@@ -165,4 +161,71 @@
     <string name="panic_confirm_title" tools:ignore="MissingTranslation">Wipe all data?</string>
     <string name="panic_confirm_body" tools:ignore="MissingTranslation">This permanently deletes your identity, keys, messages, and media on this device and creates a new identity. It can\'t be undone.</string>
     <string name="panic_confirm_action" tools:ignore="MissingTranslation">Wipe</string>
+    <string name="groups" tools:ignore="MissingTranslation">Groups</string>
+    <string name="private_group" tools:ignore="MissingTranslation">Private group</string>
+    <string name="cd_group_chat" tools:ignore="MissingTranslation">Private group chat</string>
+    <plurals name="group_member_count" tools:ignore="MissingTranslation">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="cd_group_member_actions" tools:ignore="MissingTranslation">Actions for %1$s</string>
+    <string name="group_new" tools:ignore="MissingTranslation">New group</string>
+    <string name="group_create" tools:ignore="MissingTranslation">Create</string>
+    <string name="group_name_label" tools:ignore="MissingTranslation">Group name</string>
+    <string name="group_name_hint" tools:ignore="MissingTranslation">Group name (e.g. Weekend Trip)</string>
+    <string name="group_create_explanation" tools:ignore="MissingTranslation">Messages are end-to-end encrypted. They travel over the Bluetooth mesh nearby and over Nostr when members are online.</string>
+    <string name="group_add_members_optional" tools:ignore="MissingTranslation">Add members (optional)</string>
+    <string name="group_add_members" tools:ignore="MissingTranslation">Add members</string>
+    <string name="group_add_selected" tools:ignore="MissingTranslation">Add</string>
+    <string name="group_no_candidates_create" tools:ignore="MissingTranslation">No nearby peers or favorites can be added yet. You can create the group now and add people later.</string>
+    <string name="group_no_candidates" tools:ignore="MissingTranslation">No other nearby peers or favorites can be added yet.</string>
+    <string name="group_info" tools:ignore="MissingTranslation">Group info</string>
+    <string name="group_members" tools:ignore="MissingTranslation">Members</string>
+    <string name="group_members_summary" tools:ignore="MissingTranslation">%1$d of %2$d members · Encrypted</string>
+    <string name="group_creator" tools:ignore="MissingTranslation">Creator</string>
+    <string name="group_co_admin" tools:ignore="MissingTranslation">Co-admin</string>
+    <string name="group_you" tools:ignore="MissingTranslation">%1$s (you)</string>
+    <string name="group_route_mesh" tools:ignore="MissingTranslation">Bluetooth</string>
+    <string name="group_route_nostr" tools:ignore="MissingTranslation">Nostr</string>
+    <string name="group_make_admin" tools:ignore="MissingTranslation">Make admin</string>
+    <string name="group_demote" tools:ignore="MissingTranslation">Demote</string>
+    <string name="group_remove" tools:ignore="MissingTranslation">Remove</string>
+    <string name="group_remove_title" tools:ignore="MissingTranslation">Remove %1$s?</string>
+    <string name="group_remove_explanation" tools:ignore="MissingTranslation">They can no longer read new messages. Messages they already received stay on their device.</string>
+    <string name="group_leave" tools:ignore="MissingTranslation">Leave group</string>
+    <string name="group_leave_title" tools:ignore="MissingTranslation">Leave this group?</string>
+    <string name="group_leave_explanation" tools:ignore="MissingTranslation">This deletes the group and its messages from this device. An admin has to add you again if you want to return.</string>
+  <string name="remote_media_photo">Photo</string>
+  <string name="remote_media_voice_note">Voice note</string>
+  <string name="remote_media_file">File</string>
+  <string name="remote_media_tap_to_load">Tap to load from the internet</string>
+  <string name="remote_media_loading">Loading…</string>
+  <string name="remote_media_tap_to_retry">%1$s Tap to retry.</string>
+  <string name="action_reply_title">Reply</string>
+  <string name="reply_banner_title">Replying to @%1$s</string>
+  <string name="cd_cancel_reply">Cancel reply</string>
+  <string name="cd_quoted_message">Reply to %1$s: %2$s</string>
+  <string name="reply_show_original">Show original message</string>
+  <string name="reply_original_not_loaded">The original message is not in this chat</string>
+  <string name="reply_preview_photo">Photo</string>
+  <string name="reply_preview_voice">Voice message</string>
+  <string name="reply_preview_file">File</string>
+  <string name="reaction_preview">Reacted %1$s</string>
+  <string name="cd_react_with">React with %1$s</string>
+  <string name="cd_more_emoji">More emoji</string>
+  <string name="emoji_search_hint">Search emoji</string>
+  <string name="emoji_search_results">Results</string>
+  <string name="emoji_search_empty">No emoji for “%1$s”</string>
+  <string name="cd_clear_search">Clear search</string>
+  <string name="cd_emoji_variants">Skin tones</string>
+  <string name="emoji_category_recent">Recently used</string>
+  <string name="emoji_category_smileys">Smileys &amp; emotion</string>
+  <string name="emoji_category_people">People</string>
+  <string name="emoji_category_animals">Animals &amp; nature</string>
+  <string name="emoji_category_food">Food &amp; drink</string>
+  <string name="emoji_category_travel">Travel &amp; places</string>
+  <string name="emoji_category_activity">Activities</string>
+  <string name="emoji_category_objects">Objects</string>
+  <string name="emoji_category_symbols">Symbols</string>
+  <string name="emoji_category_flags">Flags</string>
 </resources>

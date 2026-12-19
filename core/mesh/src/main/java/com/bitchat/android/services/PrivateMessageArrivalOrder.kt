@@ -56,6 +56,17 @@ class PrivateMessageArrivalOrder @Inject constructor() {
         }
     }
 
+    /** Hands [oldID]'s place in arrival order to [newID], when a message learns its shared ID. */
+    fun transfer(oldID: String, newID: String) {
+        synchronized(this) {
+            val sequence = sequenceByMessageID.remove(oldID) ?: return
+            val receivedAt = receivedAtByMessageID.remove(oldID)
+            if (newID in sequenceByMessageID) return
+            sequenceByMessageID[newID] = sequence
+            receivedAt?.let { receivedAtByMessageID[newID] = it }
+        }
+    }
+
     fun sequenceOf(messageID: String): Long? = synchronized(this) {
         sequenceByMessageID[messageID]
     }

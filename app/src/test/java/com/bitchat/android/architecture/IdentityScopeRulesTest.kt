@@ -91,6 +91,7 @@ class IdentityScopeRulesTest {
         "SecureIdentityStateManager.Companion" to "process: the epoch a panic advances before its wipe, so no manager built earlier writes into the wiped storage; the storage every manager shares, which the sandbox wipe drops",
         "DataManager.Companion" to "process: a counter of block-list changes, no list or key in it",
         "NostrCrypto" to "process: BIP-340 tag hashes of constant tag names",
+        "EmojiCatalog.Companion" to "process: the bundled emoji list parsed for the current locale; no user data",
         "NotificationManager.Companion" to "identity: registry of live managers; chat-session lifetime",
         "ChatUiModeManager" to "process: display preference flow",
         "ThemePreferenceManager" to "process: display preference flow",

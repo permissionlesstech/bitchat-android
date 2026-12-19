@@ -102,6 +102,7 @@ class PrivateConversationSendRobolectricTest {
             contactDirectory = stores.contactDirectory,
             favorites = Provider { stores.favorites },
             geohashAliases = stores.geohashAliases,
+            groups = mock<GroupChatSession>(),
             scope = scope,
         )
         privateChatSession = PrivateChatSession(
@@ -128,7 +129,7 @@ class PrivateConversationSendRobolectricTest {
 
         sender.sendToConversation(blockedPeerID, "for this chat only") { accepted = it }
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(false, accepted)
     }
 
@@ -138,7 +139,7 @@ class PrivateConversationSendRobolectricTest {
 
         sender.sendToConversation(blockedPeerID, "/hug someone") { accepted = it }
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(false, accepted)
     }
 
@@ -254,7 +255,7 @@ class PrivateConversationSendRobolectricTest {
         sender.send("synthetic public text") { accepted = it }
 
         assertEquals(true, accepted)
-        verify(mesh).sendMessage(eq("synthetic public text"), any(), isNull())
+        verify(mesh).sendMessage(eq("synthetic public text"), any(), isNull(), any())
         assertTrue(state.messages.value.any { it.content == "synthetic public text" })
         assertEquals(emptyList<String>(), sentTextIn(otherPeerID))
     }
@@ -277,7 +278,7 @@ class PrivateConversationSendRobolectricTest {
         sender.send("/msg bob synthetic hello", onSelectedOther = { selectedOther += it })
 
         verify(mesh).sendPrivateMessage(eq("synthetic hello"), eq(otherPeerID), eq("bob"), any())
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf(otherPeerID), selectedOther)
     }
 
@@ -294,7 +295,7 @@ class PrivateConversationSendRobolectricTest {
     fun `chat text goes to its own peer before the chat has started`() {
         sender.sendToConversation(otherPeerID, "draft sent early")
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf("draft sent early"), sentTextIn(otherPeerID))
     }
 
@@ -304,7 +305,7 @@ class PrivateConversationSendRobolectricTest {
 
         sender.sendToConversation(otherPeerID, "meant for the new chat")
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf("meant for the new chat"), sentTextIn(otherPeerID))
         assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
     }

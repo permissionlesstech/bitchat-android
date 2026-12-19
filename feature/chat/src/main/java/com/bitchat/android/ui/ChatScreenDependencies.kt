@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import android.content.Context
+import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.VoiceWaveformCache
 import com.bitchat.android.geohash.LocationChannelManager
@@ -31,6 +32,7 @@ internal interface ChatScreenDependencies {
     @CurrentIdentity fun contactDirectory(): ContactDirectory
     @CurrentIdentity fun voiceWaveformCache(): VoiceWaveformCache
     @CurrentIdentity fun spamFilter(): SpamFilter
+    @CurrentIdentity fun remoteMediaService(): RemoteMediaService
 }
 
 internal fun Context.chatScreenDependencies(): ChatScreenDependencies =

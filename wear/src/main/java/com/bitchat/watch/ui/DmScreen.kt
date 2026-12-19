@@ -122,8 +122,9 @@ fun DmScreen(
     }
 
     ChatScaffold(
-        messages = messages,
+        timeline = messages,
         myPeerID = myPeerID,
+        nickname = appStateStore.nickname.collectAsState().value,
         emptyText = if (sessionEstablished) "Encrypted\nSay hi" else "Securing…",
         voice = voice,
         liveVoiceManager = liveVoiceManager,

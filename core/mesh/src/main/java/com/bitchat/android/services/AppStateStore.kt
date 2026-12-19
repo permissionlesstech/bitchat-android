@@ -4,6 +4,8 @@ import android.content.Context
 import com.bitchat.android.identity.scope.IdentityScoped
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -302,6 +304,49 @@ class AppStateStore(
     }
 
     /**
+     * Puts [replacement] where the message [oldID] was, so a message that learns its shared ID
+     * keeps its place: a live voice note once the recording is final, or a sent photo once its
+     * transfer has an ID. The read state carries over. Appends when [oldID] is not there.
+     */
+    fun replacePrivateMessage(
+        peerID: String,
+        oldID: String,
+        replacement: BitchatMessage,
+        forceRead: Boolean = false
+    ) {
+        if (oldID == replacement.id) return upsertPrivateMessage(peerID, replacement, forceRead)
+        synchronized(this) {
+            if (privateConversationWritesSuspended) return
+            val canonicalID = contactDirectory.canonicalConversationId(peerID)
+            val map = _privateMessages.value.toMutableMap()
+            val matchingKey = map.keys.firstOrNull {
+                contactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
+            } ?: canonicalID
+            val messages = map[matchingKey].orEmpty()
+                .filterNot { it.id == replacement.id }
+                .toMutableList()
+            val index = messages.indexOfFirst { it.id == oldID }
+            if (index >= 0) messages[index] = replacement else messages += replacement
+            seenMessageIds.add(replacement.id)
+            arrivalOrder.transfer(oldID, replacement.id)
+            map[matchingKey] = messages
+            _privateMessages.value = contactDirectory.canonicalizePrivateChats(map)
+            val isRead = forceRead || oldID in _readPrivateMessageIDs.value
+            _readPrivateMessageIDs.value = (_readPrivateMessageIDs.value - oldID).let {
+                if (isRead) it + replacement.id else it
+            }
+            conversationRepository?.replaceMessage(
+                oldMessageID = oldID,
+                conversationID = canonicalID,
+                aliases = privateConversationAliases(peerID, canonicalID),
+                displayName = contactDirectory.resolve(canonicalID).displayName,
+                message = replacement,
+                isRead = isRead
+            )
+        }
+    }
+
+    /**
      * Persists an incoming private message before it is admitted to UI, unread, haptic, or
      * notification state. Transport callbacks invoke this from their background worker.
      */
@@ -367,6 +412,7 @@ class AppStateStore(
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(contactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -410,6 +456,7 @@ class AppStateStore(
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(contactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -450,16 +497,6 @@ class AppStateStore(
         messageID in seenMessageIds
     }
 
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Sending -> 1
-        is DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
-        is DeliveryStatus.Failed -> 0
-    }
-
     fun updatePrivateMessageStatus(messageID: String, status: DeliveryStatus) {
         synchronized(this) {
             if (privateConversationWritesSuspended) return
@@ -469,16 +506,7 @@ class AppStateStore(
                 val list = map[peer]?.toMutableList() ?: mutableListOf()
                 val idx = list.indexOfFirst { it.id == messageID }
                 if (idx >= 0) {
-                    val current = list[idx].deliveryStatus
-                    // Do not downgrade (e.g., Read -> Delivered)
-                    val mayReplace = when {
-                        status is DeliveryStatus.Failed ->
-                            current !is DeliveryStatus.Delivered &&
-                                current !is DeliveryStatus.Read
-                        current is DeliveryStatus.Failed -> true
-                        else -> statusPriority(status) >= statusPriority(current)
-                    }
-                    if (mayReplace) {
+                    if (list[idx].deliveryStatus.canBecome(status)) {
                         list[idx] = list[idx].copy(deliveryStatus = status)
                         map[peer] = list
                         changed = true
@@ -493,6 +521,30 @@ class AppStateStore(
             // and enforces the same monotonic status rules as the in-memory path.
             conversationRepository?.updateDeliveryStatus(messageID, status)
         }
+    }
+
+    /**
+     * Points a received media message at its downloaded file. Returns false if the change could not
+     * be stored or the message no longer exists; the caller then still owns the file. Once stored,
+     * the file belongs to the message even if this process's view of it was cleared meanwhile.
+     */
+    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+        val (repository, generation) = synchronized(this) {
+            if (privateConversationWritesSuspended) return false
+            conversationRepository to privateConversationGeneration
+        }
+        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        synchronized(this) {
+            if (generation != privateConversationGeneration) return true
+            _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
+                if (messages.none { it.id == messageID }) {
+                    messages
+                } else {
+                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                }
+            }
+        }
+        return true
     }
 
     fun unifyPrivateChatsIntoPeer(
@@ -883,6 +935,19 @@ class AppStateStore(
             map[channel] = list
             while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())
             _channelMessages.value = map
+        }
+    }
+
+    /** Records the ID a published location-channel message is known by on other devices. */
+    fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
+        synchronized(this) {
+            val messages = _channelMessages.value[channel] ?: return
+            if (messages.none { it.id == messageID }) return
+            _channelMessages.value = _channelMessages.value + (
+                channel to messages.map {
+                    if (it.id == messageID) it.copy(wireMessageID = wireMessageID) else it
+                }
+            )
         }
     }
 

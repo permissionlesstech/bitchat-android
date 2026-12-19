@@ -69,7 +69,7 @@ class MessagesListRestoreTest {
             if (!covered) {
                 holder.SaveableStateProvider("chat") {
                     MessagesList(
-                        messages = messages,
+                        timeline = messages,
                         currentUserNickname = "me",
                         meshService = meshService,
                         spamFlagged = MutableStateFlow(emptyMap()),

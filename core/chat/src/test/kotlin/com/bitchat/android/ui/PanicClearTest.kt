@@ -5,6 +5,7 @@ import com.bitchat.android.di.ChatSessionBuilderEntryPoint
 import com.bitchat.android.di.ChatSessionComponent
 import com.bitchat.android.di.ChatSessionComponentBuilder
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.scope.IdentityComponent
 import com.bitchat.android.identity.scope.IdentityComponentBuilder
 import com.bitchat.android.identity.scope.IdentityEnder
@@ -103,6 +104,7 @@ class PanicClearTest {
             }.whenever(location).disableLocationServices()
         }
         val mesh = recordedMesh("$name.mesh")
+        val groups = recorded<GroupRuntime>("$name.groups")
         var store: AppStateStore = recorded<AppStateStore>("$name.store").also { store ->
             runBlocking {
                 doSuspendableAnswer {
@@ -240,6 +242,7 @@ class PanicClearTest {
         geohashSessionProvider = { session.geohash },
         locationChannelManagerProvider = { identity.location },
         appStateStoreProvider = { identity.store },
+        groupRuntimeProvider = { identity.groups },
         stageListener = Optional.empty(),
     )
 
@@ -298,6 +301,7 @@ class PanicClearTest {
             listOf(
                 "identity0.location.disableLocationServices(marker set)",
                 "session0.media.clearPendingPrivateMediaConsent",
+                "identity0.groups.suspendForPanic",
                 "session0.geohash.cancelSendsInFlight",
                 "identity0.mesh.clearAllInternalData",
                 "identity0.store.panicClearPrivateConversations",
@@ -333,6 +337,7 @@ class PanicClearTest {
         panic.run()
 
         val before = listOf(
+            "identity0.groups.suspendForPanic",
             "session0.geohash.cancelSendsInFlight",
             "identity0.mesh.clearAllInternalData",
             "identity0.store.panicClearPrivateConversations",

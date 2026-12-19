@@ -119,7 +119,8 @@ object TestHookDriver {
                 ok(cmd).put("timeout_ms", timeoutMs)
             }
             DebugSandboxWipeHooks.CMD_RESUME -> ok(cmd).put("resumed", DebugSandboxWipeHooks.resume())
-            else -> err(cmd, "unknown command: $cmd")
+            else -> GroupTestHook.execute(context, cmd, intent)
+                ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
     }

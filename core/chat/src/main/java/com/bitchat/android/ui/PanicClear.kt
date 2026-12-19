@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.bitchat.android.di.CurrentSession
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.identity.scope.IdentityHolder
@@ -67,6 +68,7 @@ class PanicClear @Inject constructor(
     @CurrentSession private val geohashSessionProvider: Provider<GeohashSession>,
     @CurrentIdentity private val locationChannelManagerProvider: Provider<LocationChannelManager>,
     @CurrentIdentity private val appStateStoreProvider: Provider<AppStateStore>,
+    @CurrentIdentity private val groupRuntimeProvider: Provider<GroupRuntime>,
     private val stageListener: Optional<PanicStageListener>,
 ) {
 
@@ -113,6 +115,7 @@ class PanicClear @Inject constructor(
         val geohashSession by read(geohashSessionProvider)
         val locationChannelManager by read(locationChannelManagerProvider)
         val appStateStore by read(appStateStoreProvider)
+        val groupRuntime by read(groupRuntimeProvider)
     }
 
     /**
@@ -160,6 +163,8 @@ class PanicClear @Inject constructor(
         // 2. Stop admission before storage is wiped. Sends first: nothing still mining goes out during
         // the wipe. The store's gate also rejects any transport callback already in flight, and that
         // store's gate is never opened again.
+        // Group traffic already in flight is refused before its keys are wiped.
+        stage("groups") { old.groupRuntime.suspendForPanic() }
         stage("geohash sends") { old.geohashSession.cancelSendsInFlight() }
         reached("geohash sends cancelled")
         stage("mesh data") { old.mesh.clearAllInternalData() }

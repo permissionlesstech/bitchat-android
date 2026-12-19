@@ -110,19 +110,20 @@ class MessageSendingTest {
     private fun composerHolding(text: String): SemanticsNodeInteraction =
         rule.onNode(hasSetTextAction() and hasText(text))
 
-    /** The chat user sheet sends through its own ViewModel and closes. */
+    /** The chat user sheet acts through its own ViewModel and closes. */
     @Test
-    fun hugFromTheChatUserSheetSendsTheActionAndCloses() {
+    fun blockFromTheChatUserSheetRunsTheCommandAndCloses() {
         rule.awaitChat()
         rule.navigateTo(ChatUserRoute(nickname = "synthetic", messageId = null))
         rule.awaitSheet()
 
-        rule.onNodeWithText(rule.activity.getString(R.string.action_hug_title, "synthetic"))
+        rule.onNodeWithText(rule.activity.getString(R.string.action_block_title, "synthetic"))
             .performClick()
 
         rule.waitUntil(timeoutMillis = 5_000) { rule.topOfStack() == ChatRoute }
+        // Nobody nearby has that name, and the command says so in the timeline.
         rule.waitUntil(timeoutMillis = 5_000) {
-            timeline().any { it.contains("hug") && it.contains("synthetic") }
+            timeline().any { it.contains("synthetic") && it.contains("not found") }
         }
     }
 

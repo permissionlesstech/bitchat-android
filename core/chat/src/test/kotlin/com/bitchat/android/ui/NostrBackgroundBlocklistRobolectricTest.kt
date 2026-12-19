@@ -109,6 +109,7 @@ class NostrBackgroundBlocklistRobolectricTest {
         nostrIdentity = NostrIdentityBridge(stores.favorites),
         spamFilter = SpamFilter(),
         seenMessageStore = SeenMessageStore(app, stores.appStateStore),
+        groups = mock<com.bitchat.android.groups.GroupRuntime>(),
         processingDispatcher = dispatcher,
         signatureVerificationDispatcher = dispatcher,
     )

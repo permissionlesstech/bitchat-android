@@ -65,7 +65,7 @@ class MessagesListFollowTest {
     private fun setContent() {
         compose.setContent {
             MessagesList(
-                messages = messages,
+                timeline = messages,
                 currentUserNickname = "me",
                 meshService = meshService,
                 spamFlagged = MutableStateFlow(emptyMap()),

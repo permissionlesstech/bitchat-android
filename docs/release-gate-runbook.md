@@ -302,7 +302,7 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `ptt_dm` | Noise-encrypted 440 Hz PTT in both directions; asserts real-time capture, zero sequence gaps, decoded PCM duration/energy/continuity, and finalized-note absorption |
 | `ptt_broadcast` | signed public 440 Hz PTT with the same bidirectional packet and decoded-audio quality assertions |
 | `file` | 1 KB broadcast file, receiver SHA-256 matches fixture |
-| `file_oversize` | >256-fragment broadcast file is rejected sender-side, receiver sees nothing |
+| `file_oversize` | broadcast file past the framed-file ceiling (`large_2m.bin`) is rejected sender-side, receiver sees nothing |
 | `file_private` | Noise-encrypted private file, digest match |
 | `media_private` | private-chat contact ID resolves to the live mesh peer; voice, image, and generic-file digests match |
 | `raw` | raw packet injection is accepted by the mesh |

@@ -2,6 +2,7 @@ package com.bitchat.android.di
 
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.nostr.GeohashAliasRegistry
@@ -52,6 +53,7 @@ class AppIdentityStartup @Inject constructor(
     @CurrentIdentity private val peerFingerprints: Provider<PeerFingerprintManager>,
     @CurrentIdentity private val spamFilter: Provider<SpamFilter>,
     @CurrentIdentity private val seenMessageStore: Provider<SeenMessageStore>,
+    @CurrentIdentity private val groupRuntime: Provider<GroupRuntime>,
 ) {
 
     /** The first half: what the identity has stored. */
@@ -94,6 +96,9 @@ class AppIdentityStartup @Inject constructor(
             geohashConversations.get().initialize(application)
         } catch (_: Exception) { }
 
+        // Private groups must be listening before any transport delivers keys or messages
+        try { groupRuntime.get().start() } catch (_: Exception) { }
+
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // identity level so closing the Activity does not disconnect Nostr.
         try {
@@ -113,6 +118,7 @@ class AppIdentityStartup @Inject constructor(
                     nostrIdentity = nostrIdentityBridge.get(),
                     spamFilter = spamFilter.get(),
                     seenMessageStore = seenMessageStore.get(),
+                    groups = groupRuntime.get(),
                 )
             }
         } catch (_: Exception) { }

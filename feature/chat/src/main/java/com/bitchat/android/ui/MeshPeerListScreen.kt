@@ -61,8 +61,11 @@ fun MeshPeerListRoot(
     onOpenPrivateChat: (conversationID: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MeshPeerListViewModel = hiltViewModel(),
+    groupsViewModel: GroupsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val groupSection by groupsViewModel.section.collectAsStateWithLifecycle()
+    var showNewGroupSheet by remember { mutableStateOf(false) }
     val sheetScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val deleteFailedMessage = stringResource(R.string.conversation_delete_failed)
@@ -113,7 +116,14 @@ fun MeshPeerListRoot(
         onDeleteRequested = { pendingConversationDelete = it },
         snackbarHostState = snackbarHostState,
         modifier = modifier,
+        groups = groupSection,
+        onNewGroup = { showNewGroupSheet = true },
     )
+
+    if (showNewGroupSheet) {
+        // A created group opens its own chat over this list.
+        NewGroupSheet(viewModel = groupsViewModel, onDismiss = { showNewGroupSheet = false })
+    }
 
     pendingConversationDelete?.let { conversation ->
         DeleteConversationDialog(
@@ -140,6 +150,9 @@ internal fun MeshPeerListScreen(
     onDeleteRequested: (ConversationRowUi) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    /** The private groups card; null where there is none, as in a location channel. */
+    groups: GroupSectionUi? = null,
+    onNewGroup: () -> Unit = {},
 ) {
     // Scroll state for animated top bar
     val listState = rememberLazyListState()
@@ -204,6 +217,21 @@ internal fun MeshPeerListScreen(
                         people = people,
                         onAction = onAction,
                         modifier = peopleModifier,
+                    )
+                }
+            }
+
+            if (groups != null) {
+                item(key = "groups_section") {
+                    GroupSection(
+                        modifier = Modifier.padding(top = 20.dp),
+                        groups = groups.groups,
+                        myFingerprint = groups.myFingerprint,
+                        unreadConversationIDs = groups.unreadConversationIDs,
+                        onGroupClick = { groupPeerID ->
+                            onAction(MeshPeerListAction.ConversationClicked(groupPeerID))
+                        },
+                        onNewGroup = onNewGroup,
                     )
                 }
             }

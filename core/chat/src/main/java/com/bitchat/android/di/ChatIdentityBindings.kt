@@ -1,5 +1,7 @@
 package com.bitchat.android.di
 
+import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.identity.scope.IdentityComponent
 import com.bitchat.android.identity.scope.IdentityHolder
@@ -21,6 +23,8 @@ import javax.inject.Provider
 interface ChatIdentityEntryPoint {
     fun routerHolder(): MessageRouterHolder
     fun conversationListPreferences(): ConversationListPreferences
+    fun groupRuntime(): GroupRuntime
+    fun remoteMediaService(): RemoteMediaService
 }
 
 /**
@@ -50,4 +54,14 @@ object ChatIdentityBindings {
     @CurrentIdentity
     fun conversationListPreferences(holder: IdentityHolder): ConversationListPreferences =
         holder.entryPoint<ChatIdentityEntryPoint>().conversationListPreferences()
+
+    @Provides
+    @CurrentIdentity
+    fun groupRuntime(holder: IdentityHolder): GroupRuntime =
+        holder.entryPoint<ChatIdentityEntryPoint>().groupRuntime()
+
+    @Provides
+    @CurrentIdentity
+    fun remoteMediaService(holder: IdentityHolder): RemoteMediaService =
+        holder.entryPoint<ChatIdentityEntryPoint>().remoteMediaService()
 }

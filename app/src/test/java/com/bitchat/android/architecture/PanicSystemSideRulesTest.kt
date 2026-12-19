@@ -144,6 +144,10 @@ class PanicSystemSideRulesTest {
                 "NotificationsPanicCleanup",
             "core/chat/src/main/java/com/bitchat/android/ui/MeshDelegateHandler.kt" to
                 "NotificationsPanicCleanup",
+            "core/chat/src/main/java/com/bitchat/android/groups/AndroidGroupEnvironment.kt" to
+                "NotificationsPanicCleanup: posts group message notifications through the chat NotificationManager",
+            "core/chat/src/main/java/com/bitchat/android/groups/GroupRuntime.kt" to
+                "NotificationsPanicCleanup: clears a read group's notifications",
             "core/chat/src/main/java/com/bitchat/android/ui/NotificationManager.kt" to
                 "NotificationsPanicCleanup",
             "core/chat/src/main/java/com/bitchat/android/ui/PrivateChatSession.kt" to

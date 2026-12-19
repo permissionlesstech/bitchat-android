@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.nostr.GeohashAliasRegistry
@@ -51,6 +52,8 @@ class NostrBackgroundEventProcessor(
     private val nostrIdentity: NostrIdentityBridge,
     private val spamFilter: SpamFilter,
     seenMessageStore: SeenMessageStore,
+    // This identity's private groups, which take their Nostr traffic from here.
+    groups: GroupRuntime,
     processingDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
     signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : NostrBackgroundEvents {
@@ -110,6 +113,8 @@ class NostrBackgroundEventProcessor(
         geohashConversations = geohashConversations,
         contactDirectory = contactDirectory,
         favorites = identityFavorites,
+        onGroupMessage = groups::onNostrMessage,
+        onGroupState = groups::onNostrState,
     )
 
     // Reload the block lists only when they changed, not on every event. A save through any

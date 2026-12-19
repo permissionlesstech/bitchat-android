@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.ui.replies.timelineComposerKey
 import com.bitchat.android.navigation.Navigator
 import com.bitchat.android.navigation.openPrivateChat
 import com.bitchat.android.services.ContactDirectory
@@ -131,6 +133,14 @@ class ChatViewModel @Inject constructor(
         ChatUiState(timelineNow(), headerNow(), composerNow()),
     )
 
+    /** The message each composer is replying to, by composer key. */
+    val replyTargets: StateFlow<Map<String, ReplyTarget>> get() = messageSender.replyTargets
+
+    // The menu on a timeline message; a private chat it starts opens on its own screen.
+    private val userActions = MessageUserActions(state, sessionMesh, geohashSession, messageSender) {
+        emit(ChatEvent.OpenPrivateChat(contactDirectory.canonicalConversationId(it)))
+    }
+
     private val _events = Channel<ChatEvent>(Channel.BUFFERED)
     val events: Flow<ChatEvent> = _events.receiveAsFlow()
 
@@ -149,7 +159,8 @@ class ChatViewModel @Inject constructor(
             }
             // The main chat shows no private chat, so one that /msg selects opens on its own
             // screen, after the composer has cleared.
-            is ChatAction.Send -> messageSender.send(
+            is ChatAction.Send -> messageSender.sendFromComposer(
+                timelineComposerKey(timelineNow().conversationKey),
                 action.content,
                 onSelectedOther = { selected -> emit(ChatEvent.OpenPrivateChat(selected)) },
             ) { accepted ->
@@ -160,6 +171,13 @@ class ChatViewModel @Inject constructor(
                     emit(ChatEvent.MessageSent)
                 }
             }
+            is ChatAction.StartReply -> messageSender.startReply(action.composer, action.target)
+            is ChatAction.CancelReply -> messageSender.cancelReply(action.composer)
+            is ChatAction.ToggleReaction ->
+                messageSender.toggleReaction(action.message, action.emoji)
+            is ChatAction.MessageAuthor ->
+                userActions.sendPrivateMessage(action.nickname, action.message)
+            is ChatAction.BlockAuthor -> userActions.block(action.nickname, action.message)
             is ChatAction.SelectCommandSuggestion -> emit(
                 ChatEvent.ReplaceComposerText(
                     commandProcessor.selectCommandSuggestion(action.suggestion)

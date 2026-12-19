@@ -49,6 +49,7 @@ internal fun testWifiAwareMesh(
         debugSettingsManager = Lazy { DebugSettingsManager(DebugPreferenceManager()) },
         spamFilter = SpamFilter(),
         transferProgressManager = mock(),
+        groupTraffic = com.bitchat.android.mesh.MeshGroupTraffic(),
         peerFingerprintManager = PeerFingerprintManager(),
         liveVoiceManager = Lazy { mock() },
         meshGraphService = MeshGraphService(),

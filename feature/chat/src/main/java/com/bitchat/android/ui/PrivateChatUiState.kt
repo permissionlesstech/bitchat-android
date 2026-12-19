@@ -2,7 +2,10 @@ package com.bitchat.android.ui
 
 import androidx.compose.runtime.Immutable
 import com.bitchat.android.favorites.FavoriteRelationship
+import com.bitchat.android.groups.BitchatGroup
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.ReplyTarget
 import com.bitchat.android.services.ContactDirectory
 
 /** One private conversation as its sheet shows it. */
@@ -24,6 +27,10 @@ data class PrivateChatUiState(
     val isNostrPeer: Boolean,
     /** A mutual favourite that is off the mesh but reachable over Nostr. */
     val isNostrReachableFavorite: Boolean,
+    /** A private group's conversation rather than one person's. */
+    val isGroup: Boolean = false,
+    /** The group, once it is known; a group conversation can outlive or precede it. */
+    val group: BitchatGroup? = null,
 )
 
 sealed interface PrivateChatAction {
@@ -31,6 +38,11 @@ sealed interface PrivateChatAction {
     data class ComposerTextChanged(val text: String) : PrivateChatAction
     /** Sends [content]; [PrivateChatEvent.MessageSent] follows once it is accepted. */
     data class Send(val content: String) : PrivateChatAction
+    /** Quotes [target] in what this chat's composer sends next. */
+    data class StartReply(val target: ReplyTarget) : PrivateChatAction
+    data object CancelReply : PrivateChatAction
+    /** Adds this user's [emoji] to [message] in this conversation, or takes it back. */
+    data class ToggleReaction(val message: BitchatMessage, val emoji: String) : PrivateChatAction
     data class SendVoiceNote(val peerID: String?, val channel: String?, val path: String) : PrivateChatAction
     data class SendImageNote(val peerID: String?, val channel: String?, val path: String) : PrivateChatAction
     data class SendFileNote(val peerID: String?, val channel: String?, val path: String) : PrivateChatAction
@@ -61,6 +73,7 @@ internal data class PrivateChatInputs(
     val peerFingerprints: Map<String, String>,
     val verifiedFingerprints: Set<String>,
     val wifiAwarePeerIDs: Set<String>,
+    val groups: List<BitchatGroup> = emptyList(),
 )
 
 /**
@@ -102,7 +115,12 @@ internal fun privateChatUiStateFor(
         ?: favoriteRelationship?.peerNickname
             ?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
         ?: resolvers.fingerprintDisplayName(peerID)
-    val titleText = if (isNostrPeer) {
+    val isGroup = GroupIds.isGroup(peerID)
+    val group = if (isGroup) groups.firstOrNull { it.peerID == peerID } else null
+    val titleText = if (isGroup) {
+        // Without the group the screen shows its own label for a private group.
+        group?.let { "#${it.name} (${it.members.size})" }.orEmpty()
+    } else if (isNostrPeer) {
         val geohash = resolvers.geohashOf(peerID) ?: "geohash"
         val fullPubkey = resolvers.nostrPubkeyOf(peerID).orEmpty()
         val name = if (fullPubkey.isNotEmpty()) {
@@ -124,7 +142,9 @@ internal fun privateChatUiStateFor(
     PrivateChatUiState(
         conversationID = peerID,
         titleText = titleText,
-        messages = privateChats[contact.conversationID] ?: privateChats[peerID] ?: emptyList(),
+        messages = (if (isGroup) null else privateChats[contact.conversationID])
+            ?: privateChats[peerID]
+            ?: emptyList(),
         nickname = nickname,
         sessionState = resolveConversationSessionState(
             conversationID = peerID,
@@ -133,7 +153,10 @@ internal fun privateChatUiStateFor(
         ),
         isVerified = verificationFingerprint != null &&
             verificationFingerprint in verifiedFingerprints,
-        isFavorite = if (fingerprint != null) {
+        // Favorites, verification and the Noise session belong to one peer.
+        isFavorite = if (isGroup) {
+            false
+        } else if (fingerprint != null) {
             fingerprint in favoritePeers
         } else {
             resolvers.isFavorite(peerID)
@@ -146,5 +169,7 @@ internal fun privateChatUiStateFor(
         isNostrReachableFavorite = !isConnected &&
             favoriteRelationship?.isMutual == true &&
             favoriteRelationship.peerNostrPublicKey != null,
+        isGroup = isGroup,
+        group = group,
     )
 }

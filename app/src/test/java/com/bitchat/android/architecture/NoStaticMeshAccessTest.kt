@@ -35,7 +35,7 @@ class NoStaticMeshAccessTest {
     /** Pure companion functions, which hold no state and may be called through the class name. */
     private val companionFunctions = setOf(
         "SpamFilter.isLocalNotice", "SpamFilter.meshSenderKey", "SpamFilter.nostrSenderKey",
-        "LiveVoiceManager.burstIDFromVoiceFileName",
+        "LiveVoiceManager.burstIDFromVoiceFileName", "LiveVoiceManager.outgoingVoiceNoteName",
     )
 
     /** The stores the mesh and the screens must share: only Hilt (or a test) builds them. */

@@ -37,4 +37,53 @@
   </plurals>
   <string name="system_panic_completed" tools:ignore="MissingTranslation">all data wiped — new identity created</string>
   <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
+    <string name="group_notification_title" tools:ignore="MissingTranslation">%1$s @ %2$s</string>
+    <string name="group_usage_create" tools:ignore="MissingTranslation">usage: /group create &lt;name></string>
+    <string name="group_usage_invite" tools:ignore="MissingTranslation">usage: /group invite @name</string>
+    <string name="group_usage_remove" tools:ignore="MissingTranslation">usage: /group remove @name</string>
+    <string name="group_created" tools:ignore="MissingTranslation">created private group #%1$s</string>
+    <string name="group_invited" tools:ignore="MissingTranslation">invited %1$s to #%2$s</string>
+    <string name="group_removed_member" tools:ignore="MissingTranslation">removed %1$s and changed the group key</string>
+    <string name="group_promoted" tools:ignore="MissingTranslation">%1$s is now an admin</string>
+    <string name="group_demoted" tools:ignore="MissingTranslation">%1$s is no longer an admin</string>
+    <string name="group_left" tools:ignore="MissingTranslation">left #%1$s</string>
+    <string name="group_joined" tools:ignore="MissingTranslation">you joined #%1$s, invited by %2$s</string>
+    <string name="group_removed_from" tools:ignore="MissingTranslation">you were removed from #%1$s</string>
+    <string name="group_none" tools:ignore="MissingTranslation">you are not in any private groups</string>
+    <string name="group_list_header" tools:ignore="MissingTranslation">private groups:</string>
+    <string name="group_list_line" tools:ignore="MissingTranslation">#%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line" tools:ignore="MissingTranslation">#%1$s (creator) — %2$d/%3$d</string>
+    <string name="group_still_loading" tools:ignore="MissingTranslation">private groups are still loading, try again in a moment</string>
+    <string name="group_identity_not_ready" tools:ignore="MissingTranslation">your cryptographic identity is not ready yet</string>
+    <string name="group_name_too_long" tools:ignore="MissingTranslation">group names can have at most 40 characters</string>
+    <string name="group_create_failed" tools:ignore="MissingTranslation">could not create the group</string>
+    <string name="group_rotate_failed" tools:ignore="MissingTranslation">could not change the group key</string>
+    <string name="group_leave_failed" tools:ignore="MissingTranslation">could not leave the group</string>
+    <string name="group_open_first" tools:ignore="MissingTranslation">open a private group first</string>
+    <string name="group_admins_only" tools:ignore="MissingTranslation">only group admins can do that</string>
+    <string name="group_full" tools:ignore="MissingTranslation">a group can have at most %1$d members</string>
+    <string name="group_contact_unavailable" tools:ignore="MissingTranslation">that person is no longer reachable</string>
+    <string name="group_user_not_found" tools:ignore="MissingTranslation">user \'%1$s\' was not found</string>
+    <string name="group_not_a_member" tools:ignore="MissingTranslation">%1$s is not in this group</string>
+    <string name="group_name_ambiguous" tools:ignore="MissingTranslation">more than one person is called \'%1$s\'; use one of: %2$s</string>
+    <string name="group_already_member" tools:ignore="MissingTranslation">%1$s is already a member</string>
+    <string name="group_not_supported" tools:ignore="MissingTranslation">%1$s uses an app version without private groups</string>
+    <string name="group_support_unknown" tools:ignore="MissingTranslation">%1$s has not confirmed support for private groups yet, try again in a moment</string>
+    <string name="group_not_reachable" tools:ignore="MissingTranslation">%1$s is neither nearby nor reachable over Nostr</string>
+    <string name="group_cannot_remove_creator" tools:ignore="MissingTranslation">the creator of a group cannot be removed</string>
+    <string name="group_cannot_demote_creator" tools:ignore="MissingTranslation">the creator of a group is always an admin</string>
+    <string name="group_unavailable" tools:ignore="MissingTranslation">this private group is not available</string>
+    <string name="group_send_failed" tools:ignore="MissingTranslation">the message could not be encrypted</string>
+    <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
+  <string name="remote_media_not_sent">Private media was not sent: %1$s</string>
+  <string name="remote_media_error_tor">Tor is not connected yet.</string>
+  <string name="remote_media_error_server">The media server could not be reached.</string>
+  <string name="remote_media_error_gone">The file is no longer available.</string>
+  <string name="remote_media_error_unsafe">The file failed a safety check.</string>
+  <string name="remote_media_error_too_large">The file is larger than 2 MB.</string>
+  <string name="remote_media_error_type">Only photos and voice notes can be sent over the internet.</string>
+  <string name="remote_media_error_recipient">This contact can no longer be reached over the internet.</string>
+  <string name="remote_media_error_storage">The file could not be read or saved.</string>
+    <string name="group_usage" tools:ignore="MissingTranslation">usage: /group create &lt;name> · invite @name · remove @name · leave · list</string>
+    <string name="group_commands_mesh_only" tools:ignore="MissingTranslation">group commands work only in the mesh chat and in private group chats</string>
 </resources>

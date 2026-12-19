@@ -20,6 +20,8 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.content.LocusIdCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.bitchat.android.core.chat.R
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ConversationListPreferences
 import java.util.Collections
@@ -320,20 +322,6 @@ class NotificationManager(
             markReadIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val replyIntent = Intent(context, targets.actionReceiver).apply {
-            action = ACTION_REPLY_TO_CONVERSATION
-            putExtra(EXTRA_PEER_ID, senderPeerID)
-            putExtra(EXTRA_SENDER_NICKNAME, latestNotification.senderNickname)
-        }
-        val replyPendingIntent = PendingIntent.getBroadcast(
-            context,
-            NOTIFICATION_REQUEST_CODE + senderPeerID.hashCode() + 2,
-            replyIntent,
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
-            .setLabel(context.getString(R.string.notification_reply))
-            .build()
         builder
             .addAction(
                 NotificationCompat.Action.Builder(
@@ -342,7 +330,32 @@ class NotificationManager(
                     markReadPendingIntent
                 ).build()
             )
-            .addAction(
+            .setPublicVersion(
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(context.getString(R.string.notification_private_message))
+                    .setContentText(context.getString(R.string.notification_content_hidden))
+                    .build()
+            )
+
+        // The reply action sends a direct message. A private group has no single recipient, so it
+        // is opened in the app to reply.
+        if (!GroupIds.isGroup(senderPeerID)) {
+            val replyIntent = Intent(context, targets.actionReceiver).apply {
+                action = ACTION_REPLY_TO_CONVERSATION
+                putExtra(EXTRA_PEER_ID, senderPeerID)
+                putExtra(EXTRA_SENDER_NICKNAME, latestNotification.senderNickname)
+            }
+            val replyPendingIntent = PendingIntent.getBroadcast(
+                context,
+                NOTIFICATION_REQUEST_CODE + senderPeerID.hashCode() + 2,
+                replyIntent,
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val remoteInput = RemoteInput.Builder(KEY_TEXT_REPLY)
+                .setLabel(context.getString(R.string.notification_reply))
+                .build()
+            builder.addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_notification,
                     context.getString(R.string.notification_reply),
@@ -352,13 +365,7 @@ class NotificationManager(
                     .setAllowGeneratedReplies(true)
                     .build()
             )
-            .setPublicVersion(
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(context.getString(R.string.notification_private_message))
-                    .setContentText(context.getString(R.string.notification_content_hidden))
-                    .build()
-            )
+        }
 
         // Add to notification group if we have multiple senders
         if (pendingNotifications.size > 1) {
@@ -402,7 +409,7 @@ class NotificationManager(
             .setLongLived(true)
             .setPerson(person)
             .setLocusId(LocusIdCompat(shortcutID))
-            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_notification))
+            .setIcon(IconCompat.createWithResource(context, context.applicationInfo.icon))
             .setIntent(Intent(contentIntent).apply { action = Intent.ACTION_VIEW })
             .build()
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
@@ -559,7 +566,7 @@ class NotificationManager(
         val notification = GeohashNotification(
             geohash = geohash,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            messageContent = MessageReplyCodec.bodyOf(messageContent),
             timestamp = System.currentTimeMillis(),
             isMention = isMention,
             isFirstMessage = isFirstMessage,
@@ -786,7 +793,7 @@ class NotificationManager(
         val notification = PendingNotification(
             senderPeerID = senderPeerID ?: meshMentionKey,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            messageContent = MessageReplyCodec.bodyOf(messageContent),
             timestamp = System.currentTimeMillis()
         )
 

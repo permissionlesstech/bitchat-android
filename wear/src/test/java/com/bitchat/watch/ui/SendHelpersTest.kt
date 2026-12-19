@@ -87,10 +87,11 @@ class SendHelpersTest {
         val file = tmp.newFile("note.m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         var privateSent = false
 
-        sendVoiceNote(store, mesh, "watch-test", null, file.path) { _, _ -> privateSent = true }
+        sendVoiceNote(store, mesh, "watch-test", null, file.path) { _, _, _, _ -> privateSent = true }
 
         val packet = mesh.broadcastFiles.single()
-        assertEquals("note.m4a", packet.fileName)
+        // A recorded note goes out under a fresh unique name, not the local file's.
+        assertTrue(packet.fileName.startsWith("voice_") && packet.fileName.endsWith(".m4a"))
         assertEquals(3L, packet.fileSize)
         assertTrue(!privateSent)
         assertEquals(file.path, store.publicMessages.value.single().content)
@@ -101,7 +102,7 @@ class SendHelpersTest {
         val file = tmp.newFile("note.m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         var target: String? = null
 
-        sendVoiceNote(store, mesh, "watch-test", peerID, file.path) { id, _ -> target = id }
+        sendVoiceNote(store, mesh, "watch-test", peerID, file.path) { id, _, _, _ -> target = id }
 
         assertEquals(peerID, target)
         assertTrue(mesh.broadcastFiles.isEmpty())
@@ -110,7 +111,7 @@ class SendHelpersTest {
 
     @Test
     fun sendVoiceNote_missingFile_sendsNothing() {
-        sendVoiceNote(store, mesh, "watch-test", null, File(tmp.root, "absent.m4a").path) { _, _ -> }
+        sendVoiceNote(store, mesh, "watch-test", null, File(tmp.root, "absent.m4a").path) { _, _, _, _ -> }
 
         assertTrue(mesh.calls.isEmpty())
         assertNull(store.publicMessages.value.firstOrNull())

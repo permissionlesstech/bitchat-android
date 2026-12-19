@@ -81,7 +81,7 @@ class CommandProcessorTest {
       command = "/j $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals(result, true)
@@ -96,7 +96,7 @@ class CommandProcessorTest {
       command = "/JOIN $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals(result, true)
@@ -109,7 +109,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals(result, true)
@@ -151,7 +151,7 @@ class CommandProcessorTest {
       command = "/msg alice",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertTrue(locallyRead.contains(message.id))
@@ -175,7 +175,7 @@ class CommandProcessorTest {
       command = "/msg alice hello there",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals(listOf("hello there" to peerID), routed)
@@ -256,7 +256,7 @@ class CommandProcessorTest {
       command = command,
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> }
+      onSendMessage = { _, _, _, _ -> }
     )
   }
 
@@ -271,7 +271,7 @@ class CommandProcessorTest {
       command = "/pay invalid",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals(
@@ -291,7 +291,7 @@ class CommandProcessorTest {
       command = "/join backchannel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> }
+      onSendMessage = { _, _, _, _ -> }
     )
 
     assertEquals("#backchannel", chatState.getCurrentChannelValue())

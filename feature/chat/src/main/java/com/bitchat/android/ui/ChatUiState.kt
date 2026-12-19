@@ -3,6 +3,7 @@ package com.bitchat.android.ui
 import androidx.compose.runtime.Immutable
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.ReplyTarget
 
 /**
  * The chat screen's state, grouped by the part of the screen that reads it, so
@@ -61,6 +62,14 @@ sealed interface ChatAction {
      * accepted, and [ChatEvent.OpenPrivateChat] when a command (`/msg`) selected a private chat.
      */
     data class Send(val content: String) : ChatAction
+    /** Quotes [target] in what the timeline's [composer] sends next. */
+    data class StartReply(val composer: String, val target: ReplyTarget) : ChatAction
+    data class CancelReply(val composer: String) : ChatAction
+    /** Adds this user's [emoji] to [message] in the public timeline, or takes it back. */
+    data class ToggleReaction(val message: BitchatMessage, val emoji: String) : ChatAction
+    /** Opens a private chat with the author of [message], known here as [nickname]. */
+    data class MessageAuthor(val nickname: String, val message: BitchatMessage) : ChatAction
+    data class BlockAuthor(val nickname: String, val message: BitchatMessage) : ChatAction
     /** [ChatEvent.ReplaceComposerText] follows with the completed command. */
     data class SelectCommandSuggestion(val suggestion: CommandSuggestion) : ChatAction
     /** [ChatEvent.ReplaceComposerText] follows with [currentText] completed to the mention. */

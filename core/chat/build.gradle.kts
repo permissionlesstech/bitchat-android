@@ -15,6 +15,7 @@ dependencies {
     api(project(":core:nostr"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
+    implementation(libs.bundles.cryptography)
     implementation(libs.gson)
 
     testImplementation(testFixtures(project(":core:mesh")))

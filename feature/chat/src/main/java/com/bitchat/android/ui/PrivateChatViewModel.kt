@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.ReplyTarget
+import com.bitchat.android.ui.replies.privateComposerKey
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
@@ -50,6 +52,7 @@ class PrivateChatViewModel @AssistedInject constructor(
     @CurrentSession private val contactFavorites: ContactFavorites,
     @CurrentSession private val verificationHandler: VerificationHandler,
     @CurrentSession private val geohashSession: GeohashSession,
+    @CurrentSession private val groupSession: GroupChatSession,
     @CurrentIdentity private val conversationListPreferences: ConversationListPreferences,
     private val wifiAwarePeers: WifiAwarePeers,
     @CurrentIdentity private val contactDirectory: ContactDirectory,
@@ -118,6 +121,7 @@ class PrivateChatViewModel @AssistedInject constructor(
             peerFingerprints = state.peerFingerprints.value,
             verifiedFingerprints = verificationHandler.verifiedFingerprints.value,
             wifiAwarePeerIDs = wifiAwarePeers.connected.value.keys,
+            groups = groupSession.groups.value,
         ),
         resolvers,
     )
@@ -128,6 +132,7 @@ class PrivateChatViewModel @AssistedInject constructor(
             state.connectedPeers, state.peerDirect, state.peerSessionStates,
             state.favoritePeers, state.peerFavoritedUs, state.peerFingerprints,
             verificationHandler.verifiedFingerprints, wifiAwarePeers.connected,
+            groupSession.groups,
         )
     ) { uiStateNow() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiStateNow())
 
@@ -136,6 +141,17 @@ class PrivateChatViewModel @AssistedInject constructor(
 
     val mesh: MeshService
         get() = sessionMesh.unified
+
+    /** The message this chat's composer is replying to. */
+    val replyTarget: StateFlow<ReplyTarget?> = combine(
+        messageSender.replyTargets,
+        conversationID,
+    ) { targets, conversation -> targets[privateComposerKey(conversation)] }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            messageSender.replyTargets.value[privateComposerKey(conversationID.value)],
+        )
 
     init {
         // Once per conversation id, which changes only when it resolves to a
@@ -153,6 +169,19 @@ class PrivateChatViewModel @AssistedInject constructor(
         }
     }
 
+    init {
+        // Closes a group chat when the group is gone, for example because an admin removed us.
+        viewModelScope.launch {
+            var previous = emptySet<String>()
+            groupSession.groups.collect { current ->
+                val currentIDs = current.mapTo(HashSet()) { it.peerID }
+                val departed = previous - currentIDs
+                previous = currentIDs
+                if (conversationID.value in departed) _events.send(PrivateChatEvent.Close)
+            }
+        }
+    }
+
     override fun onCleared() {
         privateChatSession.end(owner = this)
     }
@@ -163,7 +192,16 @@ class PrivateChatViewModel @AssistedInject constructor(
             is PrivateChatAction.ComposerTextChanged ->
                 conversationListPreferences.saveComposerDraft(conversation, action.text)
             // Addressed to this conversation, never to whatever chat is selected now.
-            is PrivateChatAction.Send -> messageSender.sendToConversation(
+            is PrivateChatAction.StartReply ->
+                messageSender.startReply(privateComposerKey(conversation), action.target)
+            PrivateChatAction.CancelReply ->
+                messageSender.cancelReply(privateComposerKey(conversation))
+            is PrivateChatAction.ToggleReaction -> messageSender.toggleReaction(
+                action.message,
+                action.emoji,
+                conversationPeerID = conversation,
+            )
+            is PrivateChatAction.Send -> messageSender.sendToConversationFromComposer(
                 conversation,
                 action.content,
                 onRefusedBlocked = { viewModelScope.launch { _events.send(PrivateChatEvent.Close) } },

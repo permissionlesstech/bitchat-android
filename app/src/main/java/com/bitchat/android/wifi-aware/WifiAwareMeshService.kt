@@ -24,6 +24,7 @@ import com.bitchat.android.mesh.FragmentingPacketSender
 import com.bitchat.android.mesh.MeshCore
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.MeshTransport
+import com.bitchat.android.mesh.NoiseBridgePolicy
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PowerManager
@@ -93,6 +94,7 @@ class WifiAwareMeshService @Inject constructor(
     private val debugSettingsManager: Lazy<DebugSettingsManager>,
     private val spamFilter: SpamFilter,
     private val transferProgressManager: TransferProgressManager,
+    private val groupTraffic: com.bitchat.android.mesh.MeshGroupTraffic,
     private val peerFingerprintManager: PeerFingerprintManager,
     private val liveVoiceManager: Lazy<LiveVoiceManager>,
     private val meshGraphService: MeshGraphService,
@@ -267,7 +269,10 @@ class WifiAwareMeshService @Inject constructor(
                 .admitToAppState(message, appStateStore, spamFilter)
         ) return false
 
-        if (delegate == null && message.isPrivate) {
+        if (
+            delegate == null && message.isPrivate &&
+            com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID, appStateStore)
+        ) {
             try {
                 val senderPeerID = message.senderPeerID
                 if (senderPeerID != null) {
@@ -298,17 +303,26 @@ class WifiAwareMeshService @Inject constructor(
     }
 
     // TransportLayer implementation
+    private fun isDirectWifiPeer(peerID: String): Boolean =
+        connectionTracker.getSocketForPeer(peerID) != null
+
+    override fun hasEstablishedNoiseSession(peerID: String): Boolean =
+        hasEstablishedSession(peerID)
+
     override fun send(packet: RoutedPacket) {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectWifiPeer)) return
         // Received from bridge (e.g. BLE) -> Send via Wi-Fi
         // Direct injection prevents routing loops (bridge handles source check)
         meshCore.sendFromBridge(packet)
     }
 
     override suspend fun sendAndReport(packet: RoutedPacket): Boolean {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectWifiPeer)) return false
         return meshCore.sendFromBridgeAndReport(packet)
     }
 
     override fun sendToPeer(peerID: String, packet: BitchatPacket) {
+        if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet, myPeerID, ::isDirectWifiPeer)) return
         sendPacketToPeer(peerID, packet)
     }
 
@@ -1493,9 +1507,10 @@ class WifiAwareMeshService @Inject constructor(
      * @param content   Text content of the message
      * @param mentions  Optional list of mentioned peer IDs
      * @param channel   Optional channel name
+     * @param timestampMs  Time carried on the wire
      */
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
-        meshCore.sendMessage(content, mentions, channel)
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
+        meshCore.sendMessage(content, mentions, channel, timestampMs)
     }
 
     /**
@@ -1528,6 +1543,18 @@ class WifiAwareMeshService @Inject constructor(
 
     override fun sendVerifyResponse(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
         meshCore.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
+    }
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) {
+        meshCore.sendGroupInvite(payload, recipientPeerID)
+    }
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) {
+        meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
+    }
+
+    override fun broadcastGroupMessage(payload: ByteArray) {
+        meshCore.broadcastGroupMessage(payload)
     }
 
     /**
@@ -1620,6 +1647,10 @@ class WifiAwareMeshService @Inject constructor(
     override fun getIdentityFingerprint(): String = meshCore.getIdentityFingerprint()
 
     override fun getStaticNoisePublicKey(): ByteArray? = meshCore.getStaticNoisePublicKey()
+
+    override fun getSigningPublicKey(): ByteArray? = meshCore.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? = meshCore.signData(data)
 
     /**
      * @return the current IPv4/IPv6 address of a connected peer, if any.

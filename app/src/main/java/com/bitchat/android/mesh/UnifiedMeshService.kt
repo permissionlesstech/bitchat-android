@@ -117,10 +117,10 @@ class UnifiedMeshService @AssistedInject constructor(
             }
     }
 
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
         when {
-            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel)
-            else -> wifiService()?.sendMessage(content, mentions, channel)
+            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel, timestampMs)
+            else -> wifiService()?.sendMessage(content, mentions, channel, timestampMs)
         }
     }
 
@@ -170,6 +170,30 @@ class UnifiedMeshService @AssistedInject constructor(
         when {
             isBleReady(peerID) -> bluetooth.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
             isWifiReady(peerID) -> wifiService()?.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
+        }
+    }
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) {
+        when {
+            isBleReady(recipientPeerID) -> bluetooth.sendGroupInvite(payload, recipientPeerID)
+            isWifiReady(recipientPeerID) ->
+                wifiService()?.sendGroupInvite(payload, recipientPeerID)
+        }
+    }
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) {
+        when {
+            isBleReady(recipientPeerID) ->
+                bluetooth.sendGroupKeyUpdate(payload, recipientPeerID)
+            isWifiReady(recipientPeerID) ->
+                wifiService()?.sendGroupKeyUpdate(payload, recipientPeerID)
+        }
+    }
+
+    override fun broadcastGroupMessage(payload: ByteArray) {
+        when {
+            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload)
+            else -> wifiService()?.broadcastGroupMessage(payload)
         }
     }
 
@@ -319,6 +343,12 @@ class UnifiedMeshService @AssistedInject constructor(
     override fun getStaticNoisePublicKey(): ByteArray? {
         return bluetooth.getStaticNoisePublicKey() ?: wifiService()?.getStaticNoisePublicKey()
     }
+
+    override fun getSigningPublicKey(): ByteArray? =
+        bluetooth.getSigningPublicKey() ?: wifiService()?.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? =
+        bluetooth.signData(data) ?: wifiService()?.signData(data)
 
     override fun getDeviceAddressForPeer(peerID: String): String? {
         return try { bluetooth.getDeviceAddressForPeer(peerID) } catch (_: Exception) { null }

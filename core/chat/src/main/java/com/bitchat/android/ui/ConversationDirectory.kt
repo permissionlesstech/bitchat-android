@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.di.ChatSessionScoped
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.di.ChatSessionScope
@@ -116,8 +117,11 @@ class ConversationDirectory @Inject constructor(
             }
         }
         buildConversationSummaries(
-            unreadConversationIDs = unreadConversationIDs,
-            privateChats = chats,
+            unreadConversationIDs = unreadConversationIDs.filterNotTo(mutableSetOf()) {
+                GroupIds.isGroup(it)
+            },
+            // Groups have their own section; they are not direct conversations.
+            privateChats = chats.filterKeys { !GroupIds.isGroup(it) },
             currentUserIdentifiers = setOf(currentNickname, sessionMesh.unified.myPeerID),
             canonicalize = contactDirectory::canonicalConversationId,
             arrivalOrder = arrivalOrder,

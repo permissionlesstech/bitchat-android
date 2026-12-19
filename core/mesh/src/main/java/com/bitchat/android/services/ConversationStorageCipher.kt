@@ -21,7 +21,7 @@ interface ConversationStorageCipher {
     fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray
     fun destroyKey()
 }
-internal class AndroidConversationStorageCipher(
+class AndroidConversationStorageCipher(
     private val keyAlias: String = DEFAULT_KEY_ALIAS
 ) : ConversationStorageCipher {
     companion object {

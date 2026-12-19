@@ -5,94 +5,170 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Tracks all Bluetooth connections and handles cleanup
+ * Tracks active Bluetooth GATT connections and handles link-scoped lifecycle cleanup.
+ *
+ * Android BLE peers routinely hold both an outbound GATT client connection and an inbound GATT
+ * server connection to the same remote MAC address over one shared BLE ACL. Modeling each address
+ * as an independent `(client, server)` slot pair keeps roles, server notification subscriptions,
+ * and verified peer observations isolated while enforcing strict link-generation replacement
+ * within each role.
  */
 class BluetoothConnectionTracker(
     private val connectionScope: CoroutineScope,
     private val powerManager: PowerManager
 ) : MeshConnectionTracker(connectionScope, TAG) {
-    
+
     companion object {
         private const val TAG = "BluetoothConnectionTracker"
         private const val CLEANUP_DELAY = com.bitchat.android.util.AppConstants.Mesh.CONNECTION_CLEANUP_DELAY_MS
     }
-    
-    // Connection tracking - reduced memory footprint
-    private val connectedDevices = ConcurrentHashMap<String, DeviceConnection>()
-    private val subscribedDevices = CopyOnWriteArrayList<BluetoothDevice>()
-    val addressPeerMap = ConcurrentHashMap<String, String>()
-    // Track whether we have seen the first ANNOUNCE on a given device connection
-    private val firstAnnounceSeen = ConcurrentHashMap<String, Boolean>()
-    // RSSI tracking from scan results (for devices we discover but may connect as servers)
-    private val scanRSSI = ConcurrentHashMap<String, Int>()
-    private val connectionStateLock = Any()
-    
+
+    enum class ConnectionRole {
+        CLIENT,
+        SERVER
+    }
+
     /**
-     * Consolidated device connection information
+     * Consolidated GATT link state for one `(deviceAddress, role)` slot.
      */
     data class DeviceConnection(
         val device: BluetoothDevice,
         val gatt: BluetoothGatt? = null,
         val characteristic: BluetoothGattCharacteristic? = null,
         val rssi: Int = Int.MIN_VALUE,
-        val isClient: Boolean = false,
+        val role: ConnectionRole = ConnectionRole.SERVER,
         val connectedAt: Long = System.currentTimeMillis(),
+        /** Unverified peer ID hint from BLE scan service data (client links only). */
         val peerID: String? = null,
-        /** Unique to this GATT connection, even when Android reuses the device address. */
-        val linkID: String = UUID.randomUUID().toString()
-    )
-    
+        /** Unique to this GATT link generation, even when Android reuses the device address. */
+        val linkID: String = UUID.randomUUID().toString(),
+        /** Peer ID verified via a direct, non-relayed ANNOUNCE on this exact link. */
+        val observedPeerID: String? = null,
+        /** Server links only: whether the remote central enabled characteristic notifications. */
+        val isSubscribed: Boolean = false
+    ) {
+        val isClient: Boolean
+            get() = role == ConnectionRole.CLIENT
+
+        val isReady: Boolean
+            get() = when (role) {
+                ConnectionRole.CLIENT -> gatt != null && characteristic != null
+                ConnectionRole.SERVER -> isSubscribed
+            }
+    }
+
+    private data class AddressLinks(
+        val client: DeviceConnection? = null,
+        val server: DeviceConnection? = null
+    ) {
+        fun get(role: ConnectionRole): DeviceConnection? = when (role) {
+            ConnectionRole.CLIENT -> client
+            ConnectionRole.SERVER -> server
+        }
+
+        fun with(conn: DeviceConnection): AddressLinks = when (conn.role) {
+            ConnectionRole.CLIENT -> copy(client = conn)
+            ConnectionRole.SERVER -> copy(server = conn)
+        }
+
+        fun without(role: ConnectionRole): AddressLinks = when (role) {
+            ConnectionRole.CLIENT -> copy(client = null)
+            ConnectionRole.SERVER -> copy(server = null)
+        }
+
+        fun findByLinkID(linkID: String): DeviceConnection? =
+            client?.takeIf { it.linkID == linkID } ?: server?.takeIf { it.linkID == linkID }
+
+        val isEmpty: Boolean
+            get() = client == null && server == null
+
+        val count: Int
+            get() = (if (client != null) 1 else 0) + (if (server != null) 1 else 0)
+
+        fun preferredObservedPeerID(): String? = server?.observedPeerID ?: client?.observedPeerID
+
+        fun all(): List<DeviceConnection> = listOfNotNull(server, client)
+    }
+
+    private val connectionStateLock = Any()
+    // Guarded exclusively by connectionStateLock.
+    private val linksByAddress = HashMap<String, AddressLinks>()
+    // RSSI tracking from scan results (for devices we discover before connecting or as servers).
+    private val scanRSSI = ConcurrentHashMap<String, Int>()
+
     override fun start() {
         super.start()
     }
-    
+
     override fun stop() {
+        val connectionsToClose = clearAndSnapshotConnections()
         super.stop()
-        cleanupAllConnections()
-        clearAllConnections()
+        closeClientConnections(connectionsToClose)
     }
 
-    // Abstract implementations
-    override fun isConnected(id: String): Boolean = connectedDevices.containsKey(id)
-    
+    override fun isConnected(id: String): Boolean = synchronized(connectionStateLock) {
+        linksByAddress.containsKey(id)
+    }
+
     override fun disconnect(id: String) {
-        connectedDevices[id]?.gatt?.let {
-            try { it.disconnect() } catch (_: Exception) { }
-        }
-        cleanupDeviceConnection(id)
+        val removed = removeAllConnectionsForAddress(id)
+        closeClientConnections(removed)
         Log.d(TAG, "Requested disconnect for $id")
     }
 
-    override fun getConnectionCount(): Int = connectedDevices.size
-    
+    override fun getConnectionCount(): Int = synchronized(connectionStateLock) {
+        linksByAddress.values.sumOf { it.count }
+    }
+
+    fun getConnectedDeviceCount(): Int = getConnectionCount()
+
+    fun hasClientConnection(deviceAddress: String): Boolean = synchronized(connectionStateLock) {
+        linksByAddress[deviceAddress]?.client != null
+    }
+
+    fun hasServerConnection(deviceAddress: String): Boolean = synchronized(connectionStateLock) {
+        linksByAddress[deviceAddress]?.server != null
+    }
+
     /**
-     * Add a device connection
+     * Returns true when [deviceAddress] already has a usable link (an outbound client connection
+     * or a subscribed inbound server connection). An unsubscribed server connection does not block
+     * scanning from establishing a usable client link.
+     */
+    fun hasUsableConnection(deviceAddress: String): Boolean = synchronized(connectionStateLock) {
+        val links = linksByAddress[deviceAddress] ?: return@synchronized false
+        links.client != null || links.server?.isSubscribed == true
+    }
+
+    fun getServerLinkID(deviceAddress: String): String? = synchronized(connectionStateLock) {
+        linksByAddress[deviceAddress]?.server?.linkID
+    }
+
+    /**
+     * Register a connection in its role slot (`CLIENT` or `SERVER`).
+     *
+     * Adding one role preserves any live sibling link in the opposite role at the same address.
+     * Replacing an existing same-role client link disconnects and schedules close on the displaced
+     * [BluetoothGatt] handle so it cannot leak a native `client_if` slot.
      */
     fun addDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection) {
-        Log.d(TAG, "Tracker: Adding device connection for $deviceAddress (isClient: ${deviceConn.isClient}")
-        synchronized(connectionStateLock) {
-            connectedDevices[deviceAddress] = deviceConn
-            // A route observation belongs to this GATT generation, not its reusable address.
-            addressPeerMap.remove(deviceAddress)
+        Log.d(TAG, "Tracker: Adding ${deviceConn.role} connection for $deviceAddress")
+        val displaced = synchronized(connectionStateLock) {
+            val existing = linksByAddress[deviceAddress] ?: AddressLinks()
+            val previous = existing.get(deviceConn.role)
+            linksByAddress[deviceAddress] = existing.with(deviceConn)
+            previous
         }
-        removePendingConnection(deviceAddress)
-        // Mark as awaiting first ANNOUNCE on this connection
-        firstAnnounceSeen[deviceAddress] = false
-    }
-    
-    /**
-     * Update a device connection
-     */
-    fun updateDeviceConnection(deviceAddress: String, deviceConn: DeviceConnection) {
-        synchronized(connectionStateLock) {
-            connectedDevices[deviceAddress] = deviceConn
+        if (displaced != null && displaced.isClient && displaced.gatt != null && displaced.gatt !== deviceConn.gatt) {
+            closeClientConnections(listOf(displaced))
         }
     }
 
@@ -101,263 +177,303 @@ class BluetoothConnectionTracker(
         linkID: String,
         update: (DeviceConnection) -> DeviceConnection
     ): Boolean = synchronized(connectionStateLock) {
-        val current = connectedDevices[deviceAddress] ?: return@synchronized false
-        if (current.linkID != linkID) return@synchronized false
-        connectedDevices[deviceAddress] = update(current)
+        val links = linksByAddress[deviceAddress] ?: return@synchronized false
+        val current = links.findByLinkID(linkID) ?: return@synchronized false
+        val updated = update(current)
+        if (updated.role != current.role || updated.linkID != linkID) return@synchronized false
+        linksByAddress[deviceAddress] = links.with(updated)
         true
     }
-    
-    /**
-     * Get a device connection
-     */
-    fun getDeviceConnection(deviceAddress: String): DeviceConnection? {
-        return connectedDevices[deviceAddress]
+
+    fun getDeviceConnection(deviceAddress: String, linkID: String): DeviceConnection? =
+        synchronized(connectionStateLock) {
+            linksByAddress[deviceAddress]?.findByLinkID(linkID)
+        }
+
+    fun getDeviceConnection(deviceAddress: String, role: ConnectionRole): DeviceConnection? =
+        synchronized(connectionStateLock) {
+            linksByAddress[deviceAddress]?.get(role)
+        }
+
+    fun isLinkCurrent(deviceAddress: String, linkID: String): Boolean =
+        synchronized(connectionStateLock) {
+            linksByAddress[deviceAddress]?.findByLinkID(linkID) != null
+        }
+
+    fun getObservedPeerForLink(deviceAddress: String, linkID: String): String? =
+        getDeviceConnection(deviceAddress, linkID)?.observedPeerID
+
+    fun getObservedPeerForAddress(deviceAddress: String): String? =
+        synchronized(connectionStateLock) {
+            linksByAddress[deviceAddress]?.preferredObservedPeerID()
+        }
+
+    fun hasObservedAddress(deviceAddress: String): Boolean =
+        getObservedPeerForAddress(deviceAddress) != null
+
+    fun hasObservedPeer(peerID: String): Boolean = synchronized(connectionStateLock) {
+        linksByAddress.values.any { links ->
+            links.server?.observedPeerID == peerID || links.client?.observedPeerID == peerID
+        }
     }
 
-    fun getCurrentLinkID(deviceAddress: String): String? =
-        connectedDevices[deviceAddress]?.linkID
+    fun getAddressForObservedPeer(peerID: String): String? = synchronized(connectionStateLock) {
+        linksByAddress.entries.firstOrNull { (_, links) ->
+            links.server?.observedPeerID == peerID || links.client?.observedPeerID == peerID
+        }?.key
+    }
 
     /**
-     * Records that the current link delivered a validated, non-relayed ANNOUNCE for [peerID].
-     *
-     * A peer may be reachable over more than one link, so observing one link must not discard the
-     * other observations. The link generation check prevents a late packet from an old GATT
-     * connection from being applied to a replacement connection that reused the same address.
+     * Immutable address -> observed peerID snapshot (preferring server observation when both roles
+     * coexist at one address).
+     */
+    fun getAddressPeerSnapshot(): Map<String, String> = synchronized(connectionStateLock) {
+        val snapshot = LinkedHashMap<String, String>()
+        linksByAddress.forEach { (address, links) ->
+            links.preferredObservedPeerID()?.let { snapshot[address] = it }
+        }
+        snapshot
+    }
+
+    /**
+     * Records that the exact current link delivered a validated, non-relayed ANNOUNCE for [peerID].
      */
     fun observePeerIfCurrent(deviceAddress: String, linkID: String, peerID: String): Boolean =
-        synchronized(connectionStateLock) {
-            if (connectedDevices[deviceAddress]?.linkID != linkID) return@synchronized false
-            addressPeerMap[deviceAddress] = peerID
-            true
-        }
-    
+        updateDeviceConnectionIfCurrent(deviceAddress, linkID) { it.copy(observedPeerID = peerID) }
+
     /**
-     * Get all connected devices
+     * Bind notification subscription state to a specific server link generation.
      */
-    fun getConnectedDevices(): Map<String, DeviceConnection> {
-        return connectedDevices.toMap()
+    fun setServerSubscribedIfCurrent(
+        deviceAddress: String,
+        linkID: String,
+        subscribed: Boolean
+    ): Boolean = synchronized(connectionStateLock) {
+        val links = linksByAddress[deviceAddress] ?: return@synchronized false
+        val server = links.server ?: return@synchronized false
+        if (server.linkID != linkID) return@synchronized false
+        linksByAddress[deviceAddress] = links.copy(server = server.copy(isSubscribed = subscribed))
+        true
     }
-    
-    /**
-     * Get subscribed devices (for server connections)
-     */
-    fun getSubscribedDevices(): List<BluetoothDevice> {
-        return subscribedDevices.toList()
+
+    fun getAllConnections(): List<DeviceConnection> = synchronized(connectionStateLock) {
+        linksByAddress.values.flatMap { it.all() }
     }
-    
-    /**
-     * Get current RSSI for a device address
-     */
-    fun getDeviceRSSI(deviceAddress: String): Int? {
-        return connectedDevices[deviceAddress]?.rssi?.takeIf { it != Int.MIN_VALUE }
+
+    fun getClientConnections(): List<DeviceConnection> = synchronized(connectionStateLock) {
+        linksByAddress.values.mapNotNull { it.client }
     }
-    
-    /**
-     * Store RSSI from scan results
-     */
+
+    fun getServerConnections(): List<DeviceConnection> = synchronized(connectionStateLock) {
+        linksByAddress.values.mapNotNull { it.server }
+    }
+
+    fun getSubscribedServerConnections(): List<DeviceConnection> = synchronized(connectionStateLock) {
+        linksByAddress.values.mapNotNull { it.server?.takeIf { s -> s.isSubscribed } }
+    }
+
+    fun getDeviceRSSI(deviceAddress: String): Int? = synchronized(connectionStateLock) {
+        val links = linksByAddress[deviceAddress] ?: return@synchronized null
+        links.client?.rssi?.takeIf { it != Int.MIN_VALUE }
+            ?: links.server?.rssi?.takeIf { it != Int.MIN_VALUE }
+    }
+
     fun updateScanRSSI(deviceAddress: String, rssi: Int) {
         scanRSSI[deviceAddress] = rssi
     }
-    
-    /**
-     * Get best available RSSI for a device (connection RSSI preferred, then scan RSSI)
-     */
-    fun getBestRSSI(deviceAddress: String): Int? {
-        // Prefer connection RSSI if available and valid
-        connectedDevices[deviceAddress]?.rssi?.takeIf { it != Int.MIN_VALUE }?.let { return it }
-        
-        // Fall back to scan RSSI
-        return scanRSSI[deviceAddress]
-    }
-    
-    /**
-     * Add a subscribed device
-     */
-    fun addSubscribedDevice(device: BluetoothDevice) {
-        subscribedDevices.add(device)
-    }
-    
-    /**
-     * Remove a subscribed device
-     */
-    fun removeSubscribedDevice(device: BluetoothDevice) {
-        subscribedDevices.remove(device)
-    }
-    
-    /**
-     * Check if device is already connected
-     */
-    fun isDeviceConnected(deviceAddress: String): Boolean = isConnected(deviceAddress)
+
+    fun getBestRSSI(deviceAddress: String): Int? =
+        getDeviceRSSI(deviceAddress) ?: scanRSSI[deviceAddress]
 
     /**
-     * Check if a peer is already connected (by PeerID)
+     * Check if a peer is already connected via a client link or a subscribed server link.
      */
-    fun isPeerConnected(peerID: String): Boolean {
-        // Only consider actual connected devices that have identified themselves
-        return connectedDevices.values.any { it.peerID == peerID }
+    fun isPeerConnected(peerID: String): Boolean = synchronized(connectionStateLock) {
+        linksByAddress.values.any { links ->
+            val clientMatch = links.client?.let { it.observedPeerID == peerID || it.peerID == peerID } == true
+            val serverMatch = links.server?.let {
+                it.isSubscribed && (it.observedPeerID == peerID || it.peerID == peerID)
+            } == true
+            clientMatch || serverMatch
+        }
     }
-    
+
     /**
-     * Disconnect a specific device (by MAC address)
+     * Check if a new client connection is allowed based on limits.
+     *
+     * Counts unique connected addresses against [maxOverall] so dual-role peers sharing one ACL do
+     * not halve peer capacity; [getConnectionsToEvict] trims redundant client links first when
+     * total links exceed [maxOverall].
      */
-    fun disconnectDevice(deviceAddress: String) = disconnect(deviceAddress)
-    
-    /**
-     * Get connected device count
-     */
-    fun getConnectedDeviceCount(): Int = getConnectionCount()
-    
-    /**
-     * Check if connection limit is reached
-     */
-    /**
-     * Check if a new client connection is allowed based on limits
-     */
-    fun canConnectAsClient(maxOverall: Int, maxClient: Int): Boolean {
-        val total = connectedDevices.size
-        val clients = connectedDevices.values.count { it.isClient }
-        return total < maxOverall && clients < maxClient
-    }
-    
+    fun canConnectAsClient(maxOverall: Int, maxClient: Int): Boolean =
+        synchronized(connectionStateLock) {
+            val uniqueAddresses = linksByAddress.size
+            val clients = linksByAddress.values.count { it.client != null }
+            uniqueAddresses < maxOverall && clients < maxClient
+        }
+
     /**
      * Calculate which connections should be evicted to satisfy limits.
-     * Logic:
-     * 1. Enforce strict role limits (maxClient, maxServer) - evict oldest excess.
-     * 2. Enforce overall limit (maxOverall) - evict oldest remaining, preferring clients.
+     *
+     * 1. Enforce role limits ([maxClient], [maxServer]), prioritizing redundant links (dual-role
+     *    links whose sibling in the opposite role is ready) and unsubscribed servers before
+     *    evicting sole connections to unique peers.
+     * 2. Enforce overall limit ([maxOverall]), preferring clients over servers and redundant links
+     *    over sole links.
      */
     fun getConnectionsToEvict(maxOverall: Int, maxServer: Int, maxClient: Int): List<DeviceConnection> {
-        val toEvict = mutableSetOf<DeviceConnection>()
-        val currentDevices = connectedDevices.values.toList()
-        
-        // 1. Enforce Role Limits
-        val clients = currentDevices.filter { it.isClient }.sortedBy { it.connectedAt }
+        val snapshot = synchronized(connectionStateLock) { linksByAddress.toMap() }
+        val currentDevices = snapshot.values.flatMap { it.all() }
+        val toEvict = LinkedHashSet<DeviceConnection>()
+
+        fun hasSubscribedServerSibling(conn: DeviceConnection): Boolean {
+            val server = snapshot[conn.device.address]?.server ?: return false
+            return server.isSubscribed && server !in toEvict
+        }
+
+        fun hasReadyClientSibling(conn: DeviceConnection): Boolean {
+            val client = snapshot[conn.device.address]?.client ?: return false
+            return client.isReady && client !in toEvict
+        }
+
+        val clientOrder = compareByDescending<DeviceConnection> { hasSubscribedServerSibling(it) }
+            .thenBy { it.connectedAt }
+        val serverOrder = compareBy<DeviceConnection> { it.isSubscribed }
+            .thenByDescending { hasReadyClientSibling(it) }
+            .thenBy { it.connectedAt }
+
+        // 1. Enforce role limits
+        val clients = currentDevices.filter { it.isClient }.sortedWith(clientOrder)
         if (clients.size > maxClient) {
             toEvict.addAll(clients.take(clients.size - maxClient))
         }
-        
-        val servers = currentDevices.filter { !it.isClient }.sortedBy { it.connectedAt }
+
+        val servers = currentDevices.filter { !it.isClient }.sortedWith(serverOrder)
         if (servers.size > maxServer) {
             toEvict.addAll(servers.take(servers.size - maxServer))
         }
-        
-        // 2. Enforce Overall Limit
-        // Count how many would remain after the above evictions
-        val remaining = currentDevices.filter { !toEvict.contains(it) }
+
+        // 2. Enforce overall limit, preferring redundant clients -> sole clients -> servers
+        val remaining = currentDevices.filter { it !in toEvict }
         if (remaining.size > maxOverall) {
-            val excessCount = remaining.size - maxOverall
-            
-            // Explicitly prefer evicting clients first
-            val clientCandidates = remaining.filter { it.isClient }.sortedBy { it.connectedAt }
-            val serverCandidates = remaining.filter { !it.isClient }.sortedBy { it.connectedAt }
-            
-            var needed = excessCount
-            
-            // Take from clients first
-            val fromClients = clientCandidates.take(needed)
+            var needed = remaining.size - maxOverall
+            val fromClients = remaining.filter { it.isClient }.sortedWith(clientOrder).take(needed)
             toEvict.addAll(fromClients)
             needed -= fromClients.size
-            
-            // If still need more, take from servers
+
             if (needed > 0) {
-                val fromServers = serverCandidates.take(needed)
+                val fromServers = remaining.filter { !it.isClient }.sortedWith(serverOrder).take(needed)
                 toEvict.addAll(fromServers)
             }
         }
-        
+
         return toEvict.toList()
     }
-    
-    /**
-     * Clean up a specific device connection
-     */
-    fun cleanupDeviceConnection(deviceAddress: String) {
-        synchronized(connectionStateLock) {
-            connectedDevices.remove(deviceAddress)
-            subscribedDevices.removeAll { it.address == deviceAddress }
-            addressPeerMap.remove(deviceAddress)
-            firstAnnounceSeen.remove(deviceAddress)
-        }
-        Log.d(TAG, "Cleaned up device connection for $deviceAddress")
-    }
 
-    fun cleanupDeviceConnectionIfCurrent(
+    /**
+     * Remove the exact link generation [expectedLinkID] at [deviceAddress] if still current,
+     * returning the removed [DeviceConnection] (including its own [DeviceConnection.observedPeerID])
+     * without disturbing any sibling link in the opposite role.
+     */
+    fun removeDeviceConnectionIfCurrent(
         deviceAddress: String,
         expectedLinkID: String
-    ): Boolean = synchronized(connectionStateLock) {
-        val current = connectedDevices[deviceAddress] ?: return@synchronized false
-        if (current.linkID != expectedLinkID) {
-            return@synchronized false
-        }
-        if (connectedDevices.remove(deviceAddress, current)) {
-            subscribedDevices.removeAll { it.address == deviceAddress }
-            addressPeerMap.remove(deviceAddress)
-            firstAnnounceSeen.remove(deviceAddress)
-            Log.d(TAG, "Cleaned up device connection for $deviceAddress")
-            true
+    ): DeviceConnection? = synchronized(connectionStateLock) {
+        val links = linksByAddress[deviceAddress] ?: return@synchronized null
+        val target = links.findByLinkID(expectedLinkID) ?: return@synchronized null
+        val updated = links.without(target.role)
+        if (updated.isEmpty) {
+            linksByAddress.remove(deviceAddress)
         } else {
-            false
+            linksByAddress[deviceAddress] = updated
         }
+        Log.d(TAG, "Cleaned up ${target.role.name.lowercase()} connection for $deviceAddress")
+        target
     }
-    
+
     /**
-     * Clean up all connections
+     * Atomically remove the current server connection for [deviceAddress], returning it if present.
      */
-    private fun cleanupAllConnections() {
-        connectedDevices.values.forEach { deviceConn ->
-            deviceConn.gatt?.disconnect()
+    fun removeServerConnection(deviceAddress: String): DeviceConnection? =
+        synchronized(connectionStateLock) {
+            val links = linksByAddress[deviceAddress] ?: return@synchronized null
+            val server = links.server ?: return@synchronized null
+            val updated = links.without(ConnectionRole.SERVER)
+            if (updated.isEmpty) {
+                linksByAddress.remove(deviceAddress)
+            } else {
+                linksByAddress[deviceAddress] = updated
+            }
+            Log.d(TAG, "Cleaned up server connection for $deviceAddress")
+            server
         }
-        
-        connectionScope.launch {
-            delay(CLEANUP_DELAY)
-            
-            connectedDevices.values.forEach { deviceConn ->
-                try {
-                    deviceConn.gatt?.close()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Error closing GATT during cleanup: ${e.message}")
-                }
+
+    /**
+     * Atomically remove all tracked links (client and server) at [deviceAddress] and return them.
+     */
+    fun removeAllConnectionsForAddress(deviceAddress: String): List<DeviceConnection> =
+        synchronized(connectionStateLock) {
+            linksByAddress.remove(deviceAddress)?.all().orEmpty()
+        }
+
+    /**
+     * Disconnect and close client [BluetoothGatt] handles for [connections].
+     *
+     * Uses [CoroutineStart.ATOMIC] when scheduling delayed close so [BluetoothGatt.close] still
+     * executes in `finally` even if [connectionScope] is cancelled immediately afterward.
+     */
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    fun closeClientConnections(connections: List<DeviceConnection>, immediate: Boolean = false) {
+        val gatts = connections.mapNotNull { it.takeIf { c -> c.isClient }?.gatt }
+        if (gatts.isEmpty()) return
+        gatts.forEach { gatt ->
+            try { gatt.disconnect() } catch (_: Exception) { }
+        }
+        if (immediate || !connectionScope.isActive) {
+            closeGatts(gatts)
+            return
+        }
+        connectionScope.launch(start = CoroutineStart.ATOMIC) {
+            try {
+                delay(CLEANUP_DELAY)
+            } finally {
+                closeGatts(gatts)
             }
         }
     }
-    
-    /**
-     * Clear all connection tracking
-     */
-    private fun clearAllConnections() {
-        connectedDevices.clear()
-        subscribedDevices.clear()
-        addressPeerMap.clear()
-        pendingConnections.clear()
-        scanRSSI.clear()
-        firstAnnounceSeen.clear()
+
+    private fun closeGatts(gatts: List<BluetoothGatt>) {
+        gatts.forEach { gatt ->
+            try {
+                gatt.close()
+            } catch (e: Exception) {
+                Log.w(TAG, "Error closing GATT during cleanup: ${e.message}")
+            }
+        }
     }
 
-    /**
-     * Mark that we have received the first ANNOUNCE over this device connection.
-     */
-    fun noteAnnounceReceived(deviceAddress: String) {
-        firstAnnounceSeen[deviceAddress] = true
-    }
+    private fun clearAndSnapshotConnections(): List<DeviceConnection> =
+        synchronized(connectionStateLock) {
+            val snapshot = linksByAddress.values.flatMap { it.all() }
+            linksByAddress.clear()
+            pendingConnections.clear()
+            scanRSSI.clear()
+            snapshot
+        }
 
-    /**
-     * Check whether the first ANNOUNCE has been seen for a device connection.
-     */
-    fun hasSeenFirstAnnounce(deviceAddress: String): Boolean {
-        return firstAnnounceSeen[deviceAddress] == true
-    }
-    
-    /**
-     * Get debug information
-     */
     fun getDebugInfo(): String {
+        val allConnections = getAllConnections()
+        val subscribedCount = allConnections.count { !it.isClient && it.isSubscribed }
         return buildString {
-            appendLine("Connected Devices: ${connectedDevices.size} / ${powerManager.getMaxConnections()}")
-            connectedDevices.forEach { (address, deviceConn) ->
+            appendLine("Connected Devices: ${allConnections.size} / ${powerManager.getMaxConnections()}")
+            allConnections.forEach { deviceConn ->
                 val age = (System.currentTimeMillis() - deviceConn.connectedAt) / 1000
-                appendLine("  - $address (we're ${if (deviceConn.isClient) "client" else "server"}, ${age}s, RSSI: ${deviceConn.rssi})")
+                val role = if (deviceConn.isClient) "client" else "server"
+                val sub = if (!deviceConn.isClient) ", subscribed=${deviceConn.isSubscribed}" else ""
+                appendLine("  - ${deviceConn.device.address} (we're $role$sub, ${age}s, RSSI: ${deviceConn.rssi})")
             }
             appendLine()
-            appendLine("Subscribed Devices (server mode): ${subscribedDevices.size}")
+            appendLine("Subscribed Devices (server mode): $subscribedCount")
             appendLine()
             appendLine("Pending Connections: ${pendingConnections.size}")
             val now = System.currentTimeMillis()
@@ -372,4 +488,4 @@ class BluetoothConnectionTracker(
             }
         }
     }
-} 
+}

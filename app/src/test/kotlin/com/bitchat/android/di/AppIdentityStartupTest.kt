@@ -1,5 +1,6 @@
 package com.bitchat.android.di
 
+import com.bitchat.android.groups.GroupRuntime
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.mesh.PeerFingerprintManager
@@ -40,6 +41,7 @@ class AppIdentityStartupTest {
         val aliases = mock<GeohashAliasRegistry>()
         val conversations = mock<GeohashConversationRegistry>()
         val runtime = mock<NostrBackgroundRuntime>()
+        val groups = mock<GroupRuntime>()
     }
 
     private val application = mock<Application>()
@@ -66,6 +68,7 @@ class AppIdentityStartupTest {
         peerFingerprints = { mock<PeerFingerprintManager>() },
         spamFilter = { mock<SpamFilter>() },
         seenMessageStore = { error("only the event processor asks for it") },
+        groupRuntime = { current.groups },
     )
 
     @Test
@@ -84,6 +87,7 @@ class AppIdentityStartupTest {
             identity.wifiAware,
             identity.aliases,
             identity.conversations,
+            identity.groups,
             identity.runtime,
         ) {
             verify(identity.notes).initialize(application)
@@ -93,6 +97,7 @@ class AppIdentityStartupTest {
             verify(identity.wifiAware).initialize(application, true)
             verify(identity.aliases).initialize(application)
             verify(identity.conversations).initialize(application)
+            verify(identity.groups).start()
             verify(identity.runtime).initialize(any(), any())
         }
     }

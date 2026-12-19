@@ -19,7 +19,7 @@ class MeshRoleImplementationsTest {
 
     private val roleNames = listOf(
         "MeshLifecycle", "MeshPeers", "MeshMessaging", "MeshReceipts",
-        "MeshVerification", "MeshPrivateMedia", "MeshDiagnostics", "MeshWipe",
+        "MeshVerification", "MeshGroups", "MeshPrivateMedia", "MeshDiagnostics", "MeshWipe",
     )
 
     private val implementers = listOf(

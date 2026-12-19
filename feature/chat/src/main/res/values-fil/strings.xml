@@ -46,10 +46,6 @@
     <string name="choose_action_user">pumili ng aksyon para sa user na ito</string>
     <string name="action_copy_message_title">kopyahin ang mensahe</string>
     <string name="action_copy_message_subtitle">kopyahin ang mensaheng ito sa clipboard</string>
-    <string name="action_slap_title">sapakin si %1$s</string>
-    <string name="action_slap_subtitle">magpadala ng birong sampal</string>
-    <string name="action_hug_title">yakapin si %1$s</string>
-    <string name="action_hug_subtitle">magpadala ng magiliw na yakap</string>
     <string name="action_block_title">harangan si %1$s</string>
     <string name="action_block_subtitle">harangan ang lahat ng mensahe mula sa user na ito</string>
 
@@ -102,4 +98,31 @@
   <string name="fingerprint_start_handshake">start handshake</string>
   <string name="fingerprint_copy">copy</string>
     <string name="cd_open_about">Buksan ang Tungkol</string>
+    <string name="action_reply_title">Sumagot</string>
+    <string name="reply_banner_title">Sumasagot kay @%1$s</string>
+    <string name="cd_cancel_reply">Kanselahin ang pagsagot</string>
+    <string name="cd_quoted_message">Tugon kay %1$s: %2$s</string>
+    <string name="reply_show_original">Ipakita ang orihinal na mensahe</string>
+    <string name="reply_original_not_loaded">Wala sa chat na ito ang orihinal na mensahe</string>
+    <string name="reply_preview_photo">Larawan</string>
+    <string name="reply_preview_voice">Mensaheng boses</string>
+    <string name="reply_preview_file">File</string>
+    <string name="reaction_preview">Reaksyon: %1$s</string>
+    <string name="cd_react_with">Mag-react gamit ang %1$s</string>
+    <string name="cd_more_emoji">Higit pang emoji</string>
+    <string name="emoji_search_hint">Maghanap ng emoji</string>
+    <string name="emoji_search_results">Mga resulta</string>
+    <string name="emoji_search_empty">Walang emoji para sa “%1$s”</string>
+    <string name="cd_clear_search">I-clear ang paghahanap</string>
+    <string name="cd_emoji_variants">Mga kulay ng balat</string>
+    <string name="emoji_category_recent">Kamakailang ginamit</string>
+    <string name="emoji_category_smileys">Mga smiley at emosyon</string>
+    <string name="emoji_category_people">Mga tao</string>
+    <string name="emoji_category_animals">Mga hayop at kalikasan</string>
+    <string name="emoji_category_food">Pagkain at inumin</string>
+    <string name="emoji_category_travel">Paglalakbay at mga lugar</string>
+    <string name="emoji_category_activity">Mga aktibidad</string>
+    <string name="emoji_category_objects">Mga bagay</string>
+    <string name="emoji_category_symbols">Mga simbolo</string>
+    <string name="emoji_category_flags">Mga bandila</string>
 </resources>

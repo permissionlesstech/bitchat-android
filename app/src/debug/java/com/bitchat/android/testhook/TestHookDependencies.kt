@@ -9,6 +9,7 @@ import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.meshgraph.MeshGraphService
+import com.bitchat.android.groups.GroupRuntime
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -23,6 +24,7 @@ interface TestHookDependencies {
     @CurrentIdentity fun appStateStore(): AppStateStore
     @CurrentIdentity fun contactDirectory(): ContactDirectory
     @CurrentIdentity fun favorites(): FavoritesPersistenceService
+    @CurrentIdentity fun groupRuntime(): GroupRuntime
     @CurrentIdentity fun liveVoiceManager(): LiveVoiceManager
     @CurrentIdentity fun meshGraphService(): MeshGraphService
     @CurrentIdentity fun meshServiceHolder(): MeshServiceHolder

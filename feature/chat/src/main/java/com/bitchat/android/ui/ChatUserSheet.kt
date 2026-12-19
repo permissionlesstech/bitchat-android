@@ -19,9 +19,18 @@ import com.bitchat.android.feature.chat.R
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.ui.reactions.MessageMenuAction
+import com.bitchat.android.ui.replies.QuotedReplies
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Email
 
 /**
- * User Action Sheet for selecting actions on a specific user (slap, hug, block)
+ * User Action Sheet for selecting actions on a specific user (message, block)
  * Design language matches LocationChannelsSheet.kt for consistency
  *
  * The content of a sheet destination. [messageId] names the long-pressed
@@ -49,8 +58,6 @@ fun ChatUserSheet(
 
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    val standardGreen = colorScheme.primary
-    val standardBlue = colorScheme.secondary
     val standardPurple = palette.accentPurple
     val standardRed = colorScheme.error
     val standardGrey = colorScheme.onSurfaceVariant
@@ -81,8 +88,9 @@ fun ChatUserSheet(
         LazyColumn(
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Copy message action (only show if we have a message)
-            selectedMessage?.let { message ->
+            // Copy message action. Media messages hold a file path or, until they are
+            // downloaded, the key to the file, neither of which belongs on the clipboard.
+            selectedMessage?.takeIf { it.type == BitchatMessageType.Message }?.let { message ->
                 item {
                     UserActionRow(
                         title = stringResource(R.string.action_copy_message_title),
@@ -106,26 +114,6 @@ fun ChatUserSheet(
                         subtitle = stringResource(R.string.action_private_message_subtitle),
                         titleColor = standardPurple,
                         onClick = { act(ChatUserAction.PrivateMessage) }
-                    )
-                }
-
-                // Slap action
-                item {
-                    UserActionRow(
-                        title = stringResource(R.string.action_slap_title, targetNickname),
-                        subtitle = stringResource(R.string.action_slap_subtitle),
-                        titleColor = standardBlue,
-                        onClick = { act(ChatUserAction.Slap) }
-                    )
-                }
-
-                // Hug action
-                item {
-                    UserActionRow(
-                        title = stringResource(R.string.action_hug_title, targetNickname),
-                        subtitle = stringResource(R.string.action_hug_subtitle),
-                        titleColor = standardGreen,
-                        onClick = { act(ChatUserAction.Hug) }
                     )
                 }
 
@@ -174,6 +162,63 @@ internal fun timelineMessage(
         ?: channelMessages.values.firstNotNullOfOrNull { channel ->
             channel.firstOrNull { it.id == messageId }
         }
+}
+
+/**
+ * The menu under the emoji bar. [onPrivateMessage] and [onBlock] add the actions on the
+ * message's author, which a private chat already offers elsewhere and so leaves null; they are
+ * not offered on this user's own messages either.
+ */
+@Composable
+internal fun messageMenuActions(
+    message: BitchatMessage,
+    myNickname: String,
+    /** Starts a quoted reply to the message; null where replies are not offered. */
+    onReply: ((BitchatMessage) -> Unit)? = null,
+    onPrivateMessage: ((nickname: String, BitchatMessage) -> Unit)? = null,
+    onBlock: ((nickname: String, BitchatMessage) -> Unit)? = null,
+): List<MessageMenuAction> {
+    val colorScheme = MaterialTheme.colorScheme
+    val clipboardManager = LocalClipboardManager.current
+    val reply = if (onReply != null && QuotedReplies.canReply(message)) MessageMenuAction(
+        title = stringResource(R.string.action_reply_title),
+        color = colorScheme.onSurface,
+        onClick = { onReply(message) },
+        icon = Icons.AutoMirrored.Outlined.Reply
+    ) else null
+    // Only text: a media message holds a file path, or the key to a file still on a server.
+    // A reply copies what its author wrote, without the quote.
+    val copy = if (message.type == BitchatMessageType.Message) MessageMenuAction(
+        title = stringResource(R.string.action_copy_message_title),
+        color = colorScheme.onSurface,
+        onClick = {
+            clipboardManager.setText(AnnotatedString(MessageReplyCodec.bodyOf(message.content)))
+        },
+        icon = Icons.Outlined.ContentCopy
+    ) else null
+    if (message.sender == myNickname) return listOfNotNull(reply, copy)
+
+    val (nickname, _) = splitSuffix(message.sender)
+    return listOfNotNull(
+        reply,
+        copy,
+        onPrivateMessage?.let {
+            MessageMenuAction(
+                title = stringResource(R.string.action_private_message_title, nickname),
+                color = LocalBitchatPalette.current.accentPurple,
+                onClick = { it(nickname, message) },
+                icon = Icons.Outlined.Email
+            )
+        },
+        onBlock?.let {
+            MessageMenuAction(
+                title = stringResource(R.string.action_block_title, nickname),
+                color = colorScheme.error,
+                onClick = { it(nickname, message) },
+                icon = Icons.Outlined.Block
+            )
+        }
+    )
 }
 
 @Composable

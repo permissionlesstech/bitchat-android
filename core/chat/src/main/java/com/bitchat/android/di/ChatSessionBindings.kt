@@ -17,6 +17,7 @@ import com.bitchat.android.ui.ContactFavorites
 import com.bitchat.android.ui.ConversationDirectory
 import com.bitchat.android.ui.DataManager
 import com.bitchat.android.ui.GeohashSession
+import com.bitchat.android.ui.GroupChatSession
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.MessageSender
@@ -67,6 +68,7 @@ interface ChatSessionEntryPoint {
     fun privateChatSession(): PrivateChatSession
     fun composerMedia(): ComposerMedia
     fun chatSessionMesh(): ChatSessionMesh
+    fun groupChatSession(): GroupChatSession
 }
 
 /** What ending a session needs from inside its component. */
@@ -185,6 +187,11 @@ object ChatSessionBindings {
     @CurrentSession
     fun chatSessionMesh(holder: ChatSessionHolder): ChatSessionMesh =
         holder.entryPoint<ChatSessionEntryPoint>().chatSessionMesh()
+
+    @Provides
+    @CurrentSession
+    fun groupChatSession(holder: ChatSessionHolder): GroupChatSession =
+        holder.entryPoint<ChatSessionEntryPoint>().groupChatSession()
 }
 
 @Module

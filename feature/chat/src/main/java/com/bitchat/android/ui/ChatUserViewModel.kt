@@ -3,7 +3,6 @@ package com.bitchat.android.ui
 import com.bitchat.android.di.CurrentSession
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.identity.scope.CurrentIdentity
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.navigation.Navigator
@@ -27,23 +26,21 @@ data class ChatUserUiState(
 
 sealed interface ChatUserAction {
     data object PrivateMessage : ChatUserAction
-    data object Slap : ChatUserAction
-    data object Hug : ChatUserAction
     data object Block : ChatUserAction
 }
 
 /**
- * Actions on the user behind a long-pressed message: message them, slap,
- * hug or block. Takes the key's nickname and message id.
+ * Actions on the user behind a long-pressed message: message them or block
+ * them. Takes the key's nickname and message id.
  */
 @HiltViewModel(assistedFactory = ChatUserViewModel.Factory::class)
 class ChatUserViewModel @AssistedInject constructor(
     @Assisted("nickname") private val nickname: String,
     @Assisted("messageId") messageId: String?,
     @CurrentSession private val state: ChatState,
-    @CurrentSession private val mesh: ChatSessionMesh,
-    @CurrentSession private val geohashSession: GeohashSession,
-    @CurrentSession private val messageSender: MessageSender,
+    @CurrentSession mesh: ChatSessionMesh,
+    @CurrentSession geohashSession: GeohashSession,
+    @CurrentSession messageSender: MessageSender,
     private val navigator: Navigator,
     @CurrentIdentity private val contactDirectory: ContactDirectory,
 ) : ViewModel() {
@@ -71,34 +68,14 @@ class ChatUserViewModel @AssistedInject constructor(
         ),
     )
 
+    private val userActions =
+        MessageUserActions(state, mesh, geohashSession, messageSender, ::openPrivateChat)
+
     fun onAction(action: ChatUserAction) {
         when (action) {
-            ChatUserAction.PrivateMessage -> startPrivateMessage()
-            ChatUserAction.Slap -> messageSender.send("/slap $nickname")
-            ChatUserAction.Hug -> messageSender.send("/hug $nickname")
-            ChatUserAction.Block ->
-                if (state.selectedLocationChannel.value is ChannelID.Location) {
-                    // Block the exact sender key; nicknames are not unique
-                    geohashSession.blockUserInGeohash(nickname, uiState.value.message?.senderNostrPubkey)
-                } else {
-                    messageSender.send("/block $nickname")
-                }
-        }
-    }
-
-    private fun startPrivateMessage() {
-        val message = uiState.value.message
-        if (state.selectedLocationChannel.value is ChannelID.Location) {
-            val senderPeerID = message?.senderPeerID
-            if (senderPeerID?.startsWith("nostr:") == true) {
-                geohashSession.startGeohashDMByShortId(senderPeerID.substring(6), ::openPrivateChat)
-            } else {
-                geohashSession.startGeohashDMByNickname(nickname, ::openPrivateChat)
-            }
-        } else {
-            val peerID = message?.senderPeerID
-                ?: mesh.unified.getPeerNicknames().entries.find { it.value == nickname }?.key
-            peerID?.let(::openPrivateChat)
+            ChatUserAction.PrivateMessage ->
+                userActions.sendPrivateMessage(nickname, uiState.value.message)
+            ChatUserAction.Block -> userActions.block(nickname, uiState.value.message)
         }
     }
 

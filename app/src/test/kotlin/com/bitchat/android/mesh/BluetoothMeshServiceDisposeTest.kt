@@ -82,6 +82,7 @@ class BluetoothMeshServiceDisposeTest {
         liveVoiceManager = Lazy { mock() },
         powerManager = powerManager,
         transferProgressManager = mock(),
+        groupTraffic = MeshGroupTraffic(),
         ioDispatcher = serviceDispatcher,
         teardown = teardown,
     )

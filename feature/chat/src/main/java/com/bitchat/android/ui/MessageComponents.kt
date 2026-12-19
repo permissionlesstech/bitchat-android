@@ -49,7 +49,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,11 +63,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -88,9 +94,16 @@ import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.spam.SpamVerdict
 import com.bitchat.android.ui.media.FileMessageItem
+import com.bitchat.android.ui.reactions.ReactionChips
+import com.bitchat.android.ui.reactions.ReactionPickerState
+import com.bitchat.android.ui.reactions.trackReactionHold
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatUiModeManager
@@ -99,7 +112,20 @@ import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
+import com.bitchat.android.model.MessageReplyCodec
+import com.bitchat.android.ui.replies.QuotedMessagePreview
+import com.bitchat.android.ui.replies.QuotedReplies
+import com.bitchat.android.ui.replies.ReplyPreviewLabels
+import com.bitchat.android.ui.replies.ShownQuote
+import com.bitchat.android.ui.replies.quoteAccentColor
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.flow.StateFlow
@@ -232,7 +258,8 @@ internal fun isAtLatestMessage(firstVisibleItemIndex: Int): Boolean = firstVisib
 
 @Composable
 fun MessagesList(
-    messages: List<BitchatMessage>,
+    /** The conversation as stored, reaction messages included. */
+    timeline: List<BitchatMessage>,
     currentUserNickname: String,
     meshService: MeshService,
     /** Spam let through by the debug bypass; empty unless that debug setting is on. */
@@ -254,13 +281,49 @@ fun MessagesList(
      * so the new channel opened at a stale position and then animated itself into place.
      */
     conversationKey: Any? = null,
+    /** A private group, where each member's reactions count on their own. */
+    isGroupConversation: Boolean = false,
     forceScrollToBottom: Boolean = false,
     onScrolledUpChanged: ((Boolean) -> Unit)? = null,
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
-    onImageClick: ((String, List<String>, Int) -> Unit)? = null
+    onImageClick: ((String, List<String>, Int) -> Unit)? = null,
+    /**
+     * Opened by a long press on a person's message, in place of [onMessageLongPress]. The caller
+     * draws it with [com.bitchat.android.ui.reactions.ReactionPickerHost].
+     */
+    reactionPicker: ReactionPickerState? = null,
+    onToggleReaction: ((BitchatMessage, String) -> Unit)? = null,
+    /** How this user's language names photos, voice notes and files in a quote. */
+    replyLabels: ReplyPreviewLabels = ReplyPreviewLabels.ENGLISH
 ) {
+    // Reactions travel as messages; only the messages people wrote are shown as rows.
+    val myPeerID = meshService.myPeerID
+    val reactionAggregator = remember(conversationKey) { ReactionAggregator() }
+    val shown = remember(
+        reactionAggregator, timeline, myPeerID, currentUserNickname, isGroupConversation
+    ) {
+        // Group members can share a nickname, so only the peer ID marks this user's own messages.
+        val ownNickname = currentUserNickname.takeUnless { isGroupConversation }
+        reactionAggregator.timeline(
+            timeline,
+            OwnMessages.matcher(myPeerID, ownNickname),
+            isGroupConversation
+        )
+    }
+    val messages = shown.messages
+    val reactions = shown.summary
+    if (reactionPicker != null) {
+        SideEffect {
+            reactionPicker.summary = reactions
+            reactionPicker.refresh(messages)
+        }
+        DisposableEffect(reactionPicker, conversationKey) {
+            onDispose { reactionPicker.dismiss() }
+        }
+    }
+
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
@@ -292,8 +355,12 @@ fun MessagesList(
     // Keyed on the newest message as well as the count: a timeline at its retention cap evicts its
     // oldest message for every arrival, so its size stops changing while messages keep coming in.
     LaunchedEffect(conversationKey, messages.size, messages.lastOrNull()?.id) {
-        if (messages.isNotEmpty() && followIncomingMessages) {
-            listState.scrollToItem(0)
+        if (messages.isNotEmpty()) {
+            // Moving the conversation would pull the message out from under the picker.
+            if (reactionPicker != null) {
+                snapshotFlow { reactionPicker.target }.first { it == null }
+            }
+            if (followIncomingMessages) listState.scrollToItem(0)
         }
     }
 
@@ -355,6 +422,38 @@ fun MessagesList(
         placementArmed = false
     }
 
+    // Tapping a quote scrolls to the message it quotes and lights it up briefly, as on iOS.
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val highlightColor = MaterialTheme.colorScheme.primary
+    var highlightedID by remember(conversationKey) { mutableStateOf<String?>(null) }
+    val highlight = remember(conversationKey) { Animatable(0f) }
+    var jump by remember(conversationKey) { mutableStateOf<Job?>(null) }
+    val showQuoted: (BitchatMessage, ShownQuote) -> Unit = { reply, shown ->
+        val target = QuotedReplies.findQuoted(messages, reply, shown.quote, replyLabels)
+        val index = target?.let { found -> messages.indexOfFirst { it.id == found.id } } ?: -1
+        if (target == null || index < 0) {
+            android.widget.Toast.makeText(
+                context,
+                R.string.reply_original_not_loaded,
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            jump?.cancel()
+            jump = coroutineScope.launch {
+                followIncomingMessages = false
+                // A third of the way up rather than at the bottom edge, where the composer sits.
+                val lift = listState.layoutInfo.viewportSize.height / 3
+                listState.animateScrollToItem(messages.lastIndex - index, scrollOffset = -lift)
+                highlightedID = target.id
+                highlight.snapTo(1f)
+                delay(QuoteHighlightHoldMs)
+                highlight.animateTo(0f, tween(QuoteHighlightFadeMs))
+                highlightedID = null
+            }
+        }
+    }
+
     // No list at all when there is nothing to show. Rows removed from a LazyColumn keep fading for
     // their exit animation, still drawn after they have left composition, and panic needs every row
     // gone within one frame. Not a fade spec chosen by emptiness: a removed row no longer recomposes.
@@ -378,7 +477,7 @@ fun MessagesList(
         // Spacing is owned by each item. The exported transcript uses a consistent 8.dp rhythm;
         // a new speaker gets additional separation from the visible sender row's top inset.
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = modifier,
+        modifier = if (reactionPicker != null) modifier.trackReactionHold(reactionPicker) else modifier,
         reverseLayout = true
     ) {
         val reversed = messages.asReversed()
@@ -411,21 +510,72 @@ fun MessagesList(
                 Modifier
             }
 
+            val topSpacing = MessageGrouping.topSpacingFor(
+                isGrouped = isGrouped,
+                isFirstInList = originalIndex == 0
+            )
+            // Derived, so opening the picker recomposes the one row it belongs to.
+            val isPicking by remember(reactionPicker, message.id) {
+                derivedStateOf { reactionPicker?.target?.id == message.id }
+            }
+            val pickedRowModifier = if (isPicking) {
+                val density = LocalDensity.current
+                Modifier.onGloballyPositioned { row ->
+                    val top = row.positionInRoot() + Offset(0f, with(density) { topSpacing.toPx() })
+                    val end = row.positionInRoot() + Offset(row.size.width.toFloat(), row.size.height.toFloat())
+                    reactionPicker?.rowBounds = Rect(top, end)
+                }
+            } else {
+                Modifier
+            }
+
+            // Only replies pay for the search, and only while their row is composed.
+            val shownQuote = remember(message.id, message.content, messages, replyLabels) {
+                if (message.type != BitchatMessageType.Message) null
+                else MessageReplyCodec.parse(message.content)?.let { quote ->
+                    ShownQuote(quote, QuotedReplies.findQuoted(messages, message, quote, replyLabels))
+                }
+            }
+            val highlightModifier = if (highlightedID == message.id) {
+                Modifier.drawBehind {
+                    val top = topSpacing.toPx() / 2
+                    drawRoundRect(
+                        color = highlightColor.copy(alpha = QuoteHighlightAlpha * highlight.value),
+                        topLeft = Offset(-8.dp.toPx(), top),
+                        size = Size(size.width + 16.dp.toPx(), size.height - top),
+                        cornerRadius = CornerRadius(10.dp.toPx())
+                    )
+                }
+            } else {
+                Modifier
+            }
+
             MessageItem(
                 message = message,
                 messages = messages,
+                shownQuote = shownQuote,
+                onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
                 currentUserNickname = currentUserNickname,
                 meshService = meshService,
                 mentionPeerIdentities = resolvedMentionPeerIdentities,
                 showSender = !isGrouped,
                 bubbles = bubbles.isBubbles,
                 spamVerdict = spamFlags[message.id],
-                topSpacing = MessageGrouping.topSpacingFor(
-                    isGrouped = isGrouped,
-                    isFirstInList = originalIndex == 0
-                ),
+                reactions = reactions.byMessageID[message.id].orEmpty(),
+                onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
+                topSpacing = topSpacing,
                 onNicknameClick = onNicknameClick,
-                onMessageLongPress = onMessageLongPress,
+                onMessageLongPress = { pressed ->
+                    if (reactionPicker != null && pressed.sender != "system") {
+                        reactionPicker.open(
+                            message = pressed,
+                            alignEnd = bubbles.isBubbles &&
+                                pressed.isFromSelf(currentUserNickname, myPeerID)
+                        )
+                    } else {
+                        onMessageLongPress?.invoke(pressed)
+                    }
+                },
                 onCancelTransfer = onCancelTransfer,
                 onImageClick = onImageClick,
                 modifier = Modifier
@@ -439,10 +589,17 @@ fun MessagesList(
                         fadeOutSpec = MessageFadeOutSpec
                     )
                     .then(entryModifier)
+                    .then(pickedRowModifier)
+                    .then(highlightModifier)
             )
         }
     }
 }
+
+/** How long a message shown from a quote stays fully lit before fading, together ~1.8 s as on iOS. */
+private const val QuoteHighlightHoldMs = 900L
+private const val QuoteHighlightFadeMs = 900
+private const val QuoteHighlightAlpha = 0.16f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -451,11 +608,16 @@ fun MessageItem(
     currentUserNickname: String,
     meshService: MeshService,
     messages: List<BitchatMessage> = emptyList(),
+    /** The quote at the top of a reply, or null for any other message. */
+    shownQuote: ShownQuote? = null,
+    onQuoteClick: () -> Unit = {},
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     showSender: Boolean = true,
     bubbles: Boolean = false,
     /** Set when the spam filter's debug bypass let this message through; tints the row red. */
     spamVerdict: SpamVerdict? = null,
+    reactions: List<MessageReaction> = emptyList(),
+    onToggleReaction: ((String) -> Unit)? = null,
     topSpacing: Dp = 0.dp,
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
@@ -493,6 +655,8 @@ fun MessageItem(
                 MessageTextWithClickableNicknames(
                     message = message,
                     messages = messages,
+                    shownQuote = shownQuote,
+                    onQuoteClick = onQuoteClick,
                     currentUserNickname = currentUserNickname,
                     meshService = meshService,
                     mentionPeerIdentities = mentionPeerIdentities,
@@ -542,6 +706,20 @@ fun MessageItem(
             }
         }
 
+        if (reactions.isNotEmpty()) {
+            val hasTokens = remember(message.content) {
+                CashuTokenDecoder.extractTokens(message.content).isNotEmpty()
+            }
+            ReactionChips(
+                reactions = reactions,
+                onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
+                // A payment button follows the bubble instead, and must not be covered.
+                overlapBubble = bubbles && !hasTokens && message.type != BitchatMessageType.File,
+                alignEnd = bubbles && message.isFromSelf(currentUserNickname, meshService.myPeerID),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
         // Link previews removed; links are now highlighted inline and clickable within the message text
 
         if (spamVerdict != null) {
@@ -571,6 +749,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
     private fun MessageTextWithClickableNicknames(
         message: BitchatMessage,
         messages: List<BitchatMessage>,
+        shownQuote: ShownQuote?,
+        onQuoteClick: () -> Unit,
         currentUserNickname: String,
         meshService: MeshService,
         mentionPeerIdentities: Map<String, PeerIdentity>,
@@ -585,6 +765,23 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         modifier: Modifier = Modifier
     ) {
     val palette = LocalBitchatPalette.current
+
+    // Received media that has not been downloaded yet
+    if (message.remoteMedia != null) {
+        com.bitchat.android.ui.media.RemoteMediaMessageItem(
+            message = message,
+            currentUserNickname = currentUserNickname,
+            myPeerID = meshService.myPeerID,
+            colorScheme = colorScheme,
+            timeFormatter = timeFormatter,
+            showSender = showSender,
+            bubbles = bubbles,
+            onNicknameClick = onNicknameClick,
+            onMessageLongPress = onMessageLongPress,
+            modifier = modifier
+        )
+        return
+    }
 
     // Image special rendering
     if (message.type == BitchatMessageType.Image) {
@@ -757,6 +954,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         CashuMessageContent(
             message = message,
             tokens = cashuTokens,
+            shownQuote = shownQuote,
+            onQuoteClick = onQuoteClick,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
             colorScheme = colorScheme,
@@ -800,6 +999,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
     } else {
         TextMessageLayout(
             message = message,
+            shownQuote = shownQuote,
+            onQuoteClick = onQuoteClick,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
             mentionPeerIdentities = mentionPeerIdentities,
@@ -827,7 +1028,9 @@ internal fun TextMessageLayout(
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
     bubbles: Boolean = false,
-    bodyContent: String = message.content,
+    shownQuote: ShownQuote? = null,
+    onQuoteClick: () -> Unit = {},
+    bodyContent: String = shownQuote?.quote?.body ?: message.content,
 ) {
     val palette = LocalBitchatPalette.current
     val myPeerId = meshService.myPeerID
@@ -848,6 +1051,22 @@ internal fun TextMessageLayout(
     val handleLongPress: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onMessageLongPress?.invoke(message)
+    }
+    val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
+        {
+            val quoted = shown.quoted
+            QuotedMessagePreview(
+                quote = shown.quote,
+                accent = quoteAccentColor(
+                    quotedSender = shown.quote.quotedSender,
+                    quoted = quoted,
+                    isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
+                        ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
+                ),
+                onClick = onQuoteClick,
+                onLongPress = { onMessageLongPress?.invoke(message) },
+            )
+        }
     }
 
     // The timestamp trails the body rather than occupying its own column, so a short message
@@ -880,6 +1099,7 @@ internal fun TextMessageLayout(
         BubbleTextMessageLayout(
             message = message,
             senderText = senderText,
+            quoteBlock = quoteBlock,
             bodyText = bodyText,
             isSelf = isSelf,
             showSender = showSender,
@@ -917,6 +1137,10 @@ internal fun TextMessageLayout(
                 overflow = TextOverflow.Ellipsis,
                 style = MessageSenderTextStyle,
             )
+        }
+
+        quoteBlock?.let { quote ->
+            Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { quote() }
         }
 
         AnnotatedClickableText(
@@ -962,6 +1186,7 @@ internal fun TextMessageLayout(
 private fun BubbleTextMessageLayout(
     message: BitchatMessage,
     senderText: AnnotatedString,
+    quoteBlock: (@Composable () -> Unit)?,
     bodyText: AnnotatedString,
     isSelf: Boolean,
     showSender: Boolean,
@@ -973,6 +1198,8 @@ private fun BubbleTextMessageLayout(
     val palette = LocalBitchatPalette.current
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
 
     val authorColor = remember(message, isSelf, palette) {
         if (isSelf) palette.accentOrange else colorForPeer(peerIdentityForMessage(message).stableKey, palette)
@@ -1037,6 +1264,10 @@ private fun BubbleTextMessageLayout(
                         color = authorColor.copy(alpha = ChatVisualTokens.BubbleBackgroundAlpha),
                         shape = bubbleShape
                     )
+                    // The text handles its own presses; this covers the padding around it.
+                    .pointerInput(Unit) {
+                        detectTapGestures(onLongPress = { currentOnLongPress() })
+                    }
                     .padding(
                         horizontal = ChatVisualTokens.BubblePaddingHorizontal,
                         vertical = ChatVisualTokens.BubblePaddingVertical,
@@ -1065,6 +1296,10 @@ private fun BubbleTextMessageLayout(
                             overflow = TextOverflow.Ellipsis,
                             style = MessageSenderTextStyle,
                         )
+                    }
+
+                    quoteBlock?.let { quote ->
+                        Box(Modifier.padding(top = 2.dp, bottom = 4.dp)) { quote() }
                     }
 
                     Box(
@@ -1146,6 +1381,8 @@ private data class BubbleMetaPlan(
 private fun CashuMessageContent(
     message: BitchatMessage,
     tokens: List<String>,
+    shownQuote: ShownQuote?,
+    onQuoteClick: () -> Unit,
     currentUserNickname: String,
     meshService: MeshService,
     colorScheme: ColorScheme,
@@ -1155,7 +1392,7 @@ private fun CashuMessageContent(
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val remainingText = tokens.fold(message.content) { text, token ->
+    val remainingText = tokens.fold(shownQuote?.quote?.body ?: message.content) { text, token ->
         text.replace("cashu://$token", "", ignoreCase = true)
             .replace("cashu:$token", "", ignoreCase = true)
             .replace(token, "")
@@ -1173,6 +1410,8 @@ private fun CashuMessageContent(
             bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
+            shownQuote = shownQuote,
+            onQuoteClick = onQuoteClick,
             bodyContent = remainingText,
         )
         tokens.forEach { token -> CashuPaymentChip(token) }

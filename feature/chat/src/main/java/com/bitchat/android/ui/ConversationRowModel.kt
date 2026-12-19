@@ -35,6 +35,9 @@ internal sealed interface ConversationPreviewKind {
     data object File : ConversationPreviewKind
     /** Shown as is: the message text ("…" when blank) or "📎 name" for a named file. */
     data class Literal(val text: String) : ConversationPreviewKind
+
+    /** The latest message is a reaction with this emoji. */
+    data class Reaction(val emoji: String) : ConversationPreviewKind
 }
 
 internal data class ConversationRowUi(
@@ -236,8 +239,10 @@ internal fun buildConversationRow(
         } == true
     // A local, because a property from another module cannot be smart-cast.
     val draft = conversation.draft
+    val latestReaction = conversation.latestReaction
     val previewKind = when {
         !draft.isNullOrBlank() -> ConversationPreviewKind.Draft(draft)
+        latestReaction != null -> ConversationPreviewKind.Reaction(latestReaction)
         conversation.latestMessageType == BitchatMessageType.Image ->
             ConversationPreviewKind.Image
         conversation.latestMessageType == BitchatMessageType.Audio ->

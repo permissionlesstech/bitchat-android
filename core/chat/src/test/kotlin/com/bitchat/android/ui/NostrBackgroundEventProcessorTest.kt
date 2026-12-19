@@ -67,6 +67,7 @@ class NostrBackgroundEventProcessorTest {
             nostrIdentity = NostrIdentityBridge(stores.favorites),
             spamFilter = spamFilter,
             seenMessageStore = SeenMessageStore(application, stores.appStateStore),
+            groups = mock<com.bitchat.android.groups.GroupRuntime>(),
         )
         val identity = NostrIdentity.generate()
         val expectedIds = mutableSetOf<String>()

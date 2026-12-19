@@ -167,7 +167,7 @@ class ComposerOutcomeInstrumentedTest {
             val delegate = session().sessionMesh().unified
             delegateToRestore = delegate
             val sink = object : MeshService by delegate {
-                override fun sendMessage(content: String, mentions: List<String>, channel: String?) { captured.add(content) }
+                override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) { captured.add(content) }
             }
             installedSink = sink
             compose.runOnIdle { session().sessionMesh().replace(sink) }

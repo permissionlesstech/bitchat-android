@@ -29,7 +29,7 @@ internal open class FakeWearMesh(
     var identity = "ff".repeat(32)
     var peerInfo: PeerInfo? = null
 
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
         calls += "sendMessage"
         publicSends += PublicSend(content, mentions, channel)
     }

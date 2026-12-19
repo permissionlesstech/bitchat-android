@@ -94,6 +94,15 @@ class LiveVoiceManager @Inject constructor(
                 value.length == 16 && value.all { it.digitToIntOrNull(16) != null }
             }?.lowercase()
         }
+
+        /**
+         * The name a recorded voice note is sent under. A live burst keeps its own, so the
+         * receiver swaps it for the stream it already played and both ends derive the same
+         * message ID; any other note gets a fresh unique name.
+         */
+        fun outgoingVoiceNoteName(localFileName: String): String =
+            localFileName.takeIf { burstIDFromVoiceFileName(it) != null }
+                ?: com.bitchat.android.model.OutgoingMediaFileName.voiceNote()
     }
 
     private data class AssemblyKey(
@@ -262,15 +271,26 @@ class LiveVoiceManager @Inject constructor(
             it.key.peerID == peerID && it.key.scope == messageScope && it.key.burstID == burstID
         } ?: return false
         val finished = entry.value
+        // A private note that both ends know by the same ID takes that ID, as on iOS, so
+        // reactions and receipts can find it. The live bubble it replaces goes.
+        val sharedID = message.id.takeIf {
+            messageScope == LiveVoiceScope.DIRECT_MESSAGE &&
+                com.bitchat.android.model.PrivateMediaMessageIdentity.isStableID(it)
+        }
         val replacement = message.copy(
-            id = finished.messageID,
+            id = sharedID ?: finished.messageID,
             timestamp = finished.timestamp,
             sender = finished.nickname,
             senderPeerID = peerID,
             isPrivate = messageScope == LiveVoiceScope.DIRECT_MESSAGE
         )
         if (messageScope == LiveVoiceScope.DIRECT_MESSAGE) {
-            appStateStore.upsertPrivateMessage(peerID, replacement, isVisible(messageScope, peerID))
+            appStateStore.replacePrivateMessage(
+                peerID = peerID,
+                oldID = finished.messageID,
+                replacement = replacement,
+                forceRead = isVisible(messageScope, peerID)
+            )
         } else {
             appStateStore.upsertPublicMessage(replacement)
         }

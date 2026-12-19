@@ -224,6 +224,7 @@ class GeohashSession(
                 val teleported = locationChannelManager?.teleported?.value
                     ?: state.isTeleported.value
                 val event = createGeohashEvent(content, channel.geohash, identity, nickname, teleported)
+                messageManager.setChannelMessageWireID("geo:${channel.geohash}", tempId, event.id)
                 val relayManager = relayManagerSource.get()
                 relayManager.sendEventToGeohash(
                     event,
