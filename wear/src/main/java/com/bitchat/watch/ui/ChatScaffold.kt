@@ -54,10 +54,9 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -78,15 +77,18 @@ fun ChatScaffold(
     /** The conversation as stored, reaction messages included. */
     timeline: List<BitchatMessage>,
     myPeerID: String,
+    /** This device's nickname, which with [myPeerID] tells its own messages and reactions apart. */
+    nickname: String,
     emptyText: String,
     voice: VoiceNoteController,
+    liveVoiceManager: com.bitchat.android.features.voice.LiveVoiceManager,
+    voiceWaveformCache: com.bitchat.android.features.voice.VoiceWaveformCache,
     onOpenImage: (String) -> Unit,
     header: @Composable (expanded: Boolean) -> Unit,
     actionBar: @Composable () -> Unit
 ) {
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val reactionAggregator = remember { ReactionAggregator() }
-    val nickname by AppStateStore.nickname.collectAsState()
     val shown = remember(timeline, myPeerID, nickname) {
         reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, nickname))
     }
@@ -178,6 +180,8 @@ fun ChatScaffold(
         myPeerID = myPeerID,
         emptyText = emptyText,
         voice = voice,
+        liveVoiceManager = liveVoiceManager,
+        voiceWaveformCache = voiceWaveformCache,
         onOpenImage = onOpenImage,
         columnState = columnState,
         controlsVisible = scrollIntent.controlsVisible,
@@ -249,6 +253,8 @@ private fun ChatBody(
     myPeerID: String,
     emptyText: String,
     voice: VoiceNoteController,
+    liveVoiceManager: com.bitchat.android.features.voice.LiveVoiceManager,
+    voiceWaveformCache: com.bitchat.android.features.voice.VoiceWaveformCache,
     onOpenImage: (String) -> Unit,
     columnState: TransformingLazyColumnState,
     controlsVisible: Boolean,
@@ -417,6 +423,8 @@ private fun ChatBody(
                         message = message,
                         reactions = reactions[message.id].orEmpty(),
                         myPeerID = myPeerID,
+                        liveVoiceManager = liveVoiceManager,
+                        voiceWaveformCache = voiceWaveformCache,
                         onOpenImage = onOpenImage,
                         animateAppear = animateAppear,
                         modifier = Modifier
