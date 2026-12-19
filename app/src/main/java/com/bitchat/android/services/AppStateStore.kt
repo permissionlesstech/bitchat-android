@@ -934,11 +934,14 @@ object AppStateStore {
 
     private fun appendToPublicTimeline(message: BitchatMessage) {
         val messages = _publicMessages.value
-        if (messages.size >= MAX_PUBLIC_TIMELINE_MESSAGES) {
-            retainedPublicMessageIds.remove(messages.first().id)
-        }
+        val updated = appendPublicMessage(messages, message)
         retainedPublicMessageIds.add(message.id)
-        _publicMessages.value = appendPublicMessage(messages, message)
+        if (messages.size >= MAX_PUBLIC_TIMELINE_MESSAGES) {
+            // The oldest by timestamp falls off, which is the incoming message when it predates them all.
+            val dropped = if (updated.first() === messages.first()) message else messages.first()
+            retainedPublicMessageIds.remove(dropped.id)
+        }
+        _publicMessages.value = updated
     }
 
     private fun rememberPublicMessageID(id: String) {

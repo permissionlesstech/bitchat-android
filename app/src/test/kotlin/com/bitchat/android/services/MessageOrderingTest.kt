@@ -138,4 +138,18 @@ class MessageOrderingTest {
 
         assertEquals(listOf(m1, gap, m2, m3), list)
     }
+
+    @Test
+    fun `a backlog older than a full timeline does not let a visible message be replayed`() {
+        val now = 1_700_000_000_000L
+        val visible = (0 until AppStateStore.MAX_PUBLIC_TIMELINE_MESSAGES).map { msg("live-$it", now + it) }
+        visible.forEach(AppStateStore::addPublicMessage)
+
+        // Every one of these falls off right away. Send enough to age "live-0" out of the replay window.
+        repeat(10_001) { AppStateStore.addPublicMessage(msg("old-$it", now - 20_000L + it)) }
+        AppStateStore.removePublicMessage(visible.last().id)
+        AppStateStore.addPublicMessage(visible.first())
+
+        assertEquals(visible.dropLast(1), AppStateStore.publicMessages.value)
+    }
 }
