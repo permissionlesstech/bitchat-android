@@ -175,12 +175,17 @@
     <!-- ব্যবহারকারী অ্যাকশন শিট -->
     <string name="choose_action_message_or_user">এই বার্তা বা ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
     <string name="choose_action_user">এই ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
+    <string name="action_reply_title">উত্তর দিন</string>
+    <string name="reply_banner_title">\@%1$s-এর উত্তর দেওয়া হচ্ছে</string>
+    <string name="cd_cancel_reply">উত্তর বাতিল করুন</string>
+    <string name="cd_quoted_message">%1$s-কে উত্তর: %2$s</string>
+    <string name="reply_show_original">মূল বার্তা দেখান</string>
+    <string name="reply_original_not_loaded">মূল বার্তাটি এই চ্যাটে নেই</string>
+    <string name="reply_preview_photo">ছবি</string>
+    <string name="reply_preview_voice">ভয়েস বার্তা</string>
+    <string name="reply_preview_file">ফাইল</string>
     <string name="action_copy_message_title">বার্তা কপি করুন</string>
     <string name="action_copy_message_subtitle">এই বার্তাটি ক্লিপবোর্ডে কপি করুন</string>
-    <string name="action_slap_title">%1$s কে চড় দিন</string>
-    <string name="action_slap_subtitle">একটি কৌতুকপূর্ণ চড় পাঠান</string>
-    <string name="action_hug_title">%1$s কে আলিঙ্গন করুন</string>
-    <string name="action_hug_subtitle">একটি বন্ধুত্বপূর্ণ আলিঙ্গন পাঠান</string>
     <string name="action_block_title">%1$s কে ব্লক করুন</string>
     <string name="action_block_subtitle">এই ব্যবহারকারীর সমস্ত বার্তা ব্লক করুন</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">ফাইল</string>
 
     <!-- বিজ্ঞপ্তি টেক্সট সহায়ক -->
+    <string name="reaction_preview">প্রতিক্রিয়া: %1$s</string>
+    <string name="cd_react_with">%1$s দিয়ে প্রতিক্রিয়া জানান</string>
+    <string name="cd_more_emoji">আরও ইমোজি</string>
+    <string name="emoji_search_hint">ইমোজি খুঁজুন</string>
+    <string name="emoji_search_results">ফলাফল</string>
+    <string name="emoji_search_empty">“%1$s”-এর জন্য কোনো ইমোজি নেই</string>
+    <string name="cd_clear_search">খোঁজা মুছুন</string>
+    <string name="cd_emoji_variants">ত্বকের রং</string>
+    <string name="emoji_category_recent">সম্প্রতি ব্যবহৃত</string>
+    <string name="emoji_category_smileys">স্মাইলি ও আবেগ</string>
+    <string name="emoji_category_people">মানুষ</string>
+    <string name="emoji_category_animals">প্রাণী ও প্রকৃতি</string>
+    <string name="emoji_category_food">খাদ্য ও পানীয়</string>
+    <string name="emoji_category_travel">ভ্রমণ ও স্থান</string>
+    <string name="emoji_category_activity">কার্যকলাপ</string>
+    <string name="emoji_category_objects">বস্তু</string>
+    <string name="emoji_category_symbols">প্রতীক</string>
+    <string name="emoji_category_flags">পতাকা</string>
     <string name="notification_sent_image">📷 একটি ছবি পাঠিয়েছে</string>
     <string name="notification_sent_voice">🎤 একটি ভয়েস বার্তা পাঠিয়েছে</string>
     <string name="notification_sent_file">📎 একটি ফাইল পাঠিয়েছে</string>

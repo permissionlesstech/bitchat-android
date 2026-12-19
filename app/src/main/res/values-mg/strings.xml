@@ -175,12 +175,17 @@
     <!-- Takelaka hetsika mpampiasa -->
     <string name="choose_action_message_or_user">safidio hetsika ho an\'ity hafatra na mpampiasa ity</string>
     <string name="choose_action_user">safidio hetsika ho an\'ity mpampiasa ity</string>
+    <string name="action_reply_title">Valio</string>
+    <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
+    <string name="cd_cancel_reply">Foano ny valiny</string>
+    <string name="cd_quoted_message">Valiny ho an\'i %1$s: %2$s</string>
+    <string name="reply_show_original">Asehoy ny hafatra tany am-boalohany</string>
+    <string name="reply_original_not_loaded">Tsy ao amin\'ity resaka ity ny hafatra tany am-boalohany</string>
+    <string name="reply_preview_photo">Sary</string>
+    <string name="reply_preview_voice">Hafatra feo</string>
+    <string name="reply_preview_file">Rakitra</string>
     <string name="action_copy_message_title">adikao ny hafatra</string>
     <string name="action_copy_message_subtitle">adikao ity hafatra ity any amin\'ny clipboard</string>
-    <string name="action_slap_title">kapohina %1$s</string>
-    <string name="action_slap_subtitle">handefasa hafatra kapohana an-dalao</string>
-    <string name="action_hug_title">honofinofy %1$s</string>
-    <string name="action_hug_subtitle">handefasa hafatra honofinofy sariaka</string>
     <string name="action_block_title">hanorina %1$s</string>
     <string name="action_block_subtitle">hanorina ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
 
@@ -301,6 +306,24 @@
     <!-- Famantarana toe-javatra hafatra -->
 
     <!-- Mpanampy lahatsoratra fampandrenesana -->
+    <string name="reaction_preview">Fihetseham-po: %1$s</string>
+    <string name="cd_react_with">Hamaly amin\'ny %1$s</string>
+    <string name="cd_more_emoji">Emoji hafa</string>
+    <string name="emoji_search_hint">Hitady emoji</string>
+    <string name="emoji_search_results">Valiny</string>
+    <string name="emoji_search_empty">Tsy misy emoji ho an\'ny “%1$s”</string>
+    <string name="cd_clear_search">Fafao ny fikarohana</string>
+    <string name="cd_emoji_variants">Lokon-koditra</string>
+    <string name="emoji_category_recent">Vao nampiasaina</string>
+    <string name="emoji_category_smileys">Tarehy sy fihetseham-po</string>
+    <string name="emoji_category_people">Olona</string>
+    <string name="emoji_category_animals">Biby sy natiora</string>
+    <string name="emoji_category_food">Sakafo sy zava-pisotro</string>
+    <string name="emoji_category_travel">Dia sy toerana</string>
+    <string name="emoji_category_activity">Hetsika</string>
+    <string name="emoji_category_objects">Zavatra</string>
+    <string name="emoji_category_symbols">Marika</string>
+    <string name="emoji_category_flags">Saina</string>
     <string name="notification_sent_image">📷 nandefasa sary</string>
     <string name="notification_sent_voice">🎤 nandefasa hafatra feo</string>
     <string name="notification_sent_file">📎 nandefasa rakitra</string>

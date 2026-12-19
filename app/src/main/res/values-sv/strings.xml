@@ -155,12 +155,17 @@
 
     <string name="choose_action_message_or_user">välj en åtgärd för meddelandet eller användaren</string>
     <string name="choose_action_user">välj en åtgärd för den här användaren</string>
+    <string name="action_reply_title">Svara</string>
+    <string name="reply_banner_title">Svarar @%1$s</string>
+    <string name="cd_cancel_reply">Avbryt svar</string>
+    <string name="cd_quoted_message">Svar till %1$s: %2$s</string>
+    <string name="reply_show_original">Visa originalmeddelandet</string>
+    <string name="reply_original_not_loaded">Originalmeddelandet finns inte i den här chatten</string>
+    <string name="reply_preview_photo">Bild</string>
+    <string name="reply_preview_voice">Röstmeddelande</string>
+    <string name="reply_preview_file">Fil</string>
     <string name="action_copy_message_title">kopiera meddelande</string>
     <string name="action_copy_message_subtitle">kopiera meddelandet till urklipp</string>
-    <string name="action_slap_title">ge %1$s en örfil</string>
-    <string name="action_slap_subtitle">skicka en skämtsam örfil</string>
-    <string name="action_hug_title">krama %1$s</string>
-    <string name="action_hug_subtitle">skicka en vänlig kram</string>
     <string name="action_block_title">blockera %1$s</string>
     <string name="action_block_subtitle">blockera alla meddelanden från den här användaren</string>
 
@@ -273,6 +278,24 @@
     <string name="media_type_image">Bild</string>
     <string name="media_type_file">Fil</string>
 
+    <string name="reaction_preview">Reaktion: %1$s</string>
+    <string name="cd_react_with">Reagera med %1$s</string>
+    <string name="cd_more_emoji">Fler emojier</string>
+    <string name="emoji_search_hint">Sök emoji</string>
+    <string name="emoji_search_results">Resultat</string>
+    <string name="emoji_search_empty">Inga emoji för ”%1$s”</string>
+    <string name="cd_clear_search">Rensa sökning</string>
+    <string name="cd_emoji_variants">Hudtoner</string>
+    <string name="emoji_category_recent">Senast använda</string>
+    <string name="emoji_category_smileys">Smileys och känslor</string>
+    <string name="emoji_category_people">Personer</string>
+    <string name="emoji_category_animals">Djur och natur</string>
+    <string name="emoji_category_food">Mat och dryck</string>
+    <string name="emoji_category_travel">Resor och platser</string>
+    <string name="emoji_category_activity">Aktiviteter</string>
+    <string name="emoji_category_objects">Föremål</string>
+    <string name="emoji_category_symbols">Symboler</string>
+    <string name="emoji_category_flags">Flaggor</string>
     <string name="notification_sent_image">📷 skickade en bild</string>
     <string name="notification_sent_voice">🎤 skickade ett röstmeddelande</string>
     <string name="notification_sent_file">📎 skickade en fil</string>

@@ -175,12 +175,17 @@
     <!-- แผ่นการทำงานของผู้ใช้ -->
     <string name="choose_action_message_or_user">เลือกการทำงานสำหรับข้อความนี้หรือผู้ใช้นี้</string>
     <string name="choose_action_user">เลือกการทำงานสำหรับผู้ใช้นี้</string>
+    <string name="action_reply_title">ตอบกลับ</string>
+    <string name="reply_banner_title">กำลังตอบกลับ @%1$s</string>
+    <string name="cd_cancel_reply">ยกเลิกการตอบกลับ</string>
+    <string name="cd_quoted_message">ตอบกลับ %1$s: %2$s</string>
+    <string name="reply_show_original">แสดงข้อความต้นฉบับ</string>
+    <string name="reply_original_not_loaded">ข้อความต้นฉบับไม่อยู่ในแชทนี้</string>
+    <string name="reply_preview_photo">รูปภาพ</string>
+    <string name="reply_preview_voice">ข้อความเสียง</string>
+    <string name="reply_preview_file">ไฟล์</string>
     <string name="action_copy_message_title">คัดลอกข้อความ</string>
     <string name="action_copy_message_subtitle">คัดลอกข้อความนี้ไปยังคลิปบอร์ด</string>
-    <string name="action_slap_title">ตบ %1$s</string>
-    <string name="action_slap_subtitle">ส่งตบแบบขำ ๆ</string>
-    <string name="action_hug_title">กอด %1$s</string>
-    <string name="action_hug_subtitle">ส่งกอดแบบเป็นมิตร</string>
     <string name="action_block_title">บล็อก %1$s</string>
     <string name="action_block_subtitle">บล็อกข้อความทั้งหมดจากผู้ใช้นี้</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">ไฟล์</string>
 
     <!-- ตัวช่วยข้อความการแจ้งเตือน -->
+    <string name="reaction_preview">ความรู้สึก: %1$s</string>
+    <string name="cd_react_with">แสดงความรู้สึกด้วย %1$s</string>
+    <string name="cd_more_emoji">อีโมจิเพิ่มเติม</string>
+    <string name="emoji_search_hint">ค้นหาอีโมจิ</string>
+    <string name="emoji_search_results">ผลลัพธ์</string>
+    <string name="emoji_search_empty">ไม่มีอีโมจิสำหรับ “%1$s”</string>
+    <string name="cd_clear_search">ล้างการค้นหา</string>
+    <string name="cd_emoji_variants">สีผิว</string>
+    <string name="emoji_category_recent">ใช้ล่าสุด</string>
+    <string name="emoji_category_smileys">หน้ายิ้มและอารมณ์</string>
+    <string name="emoji_category_people">ผู้คน</string>
+    <string name="emoji_category_animals">สัตว์และธรรมชาติ</string>
+    <string name="emoji_category_food">อาหารและเครื่องดื่ม</string>
+    <string name="emoji_category_travel">การเดินทางและสถานที่</string>
+    <string name="emoji_category_activity">กิจกรรม</string>
+    <string name="emoji_category_objects">สิ่งของ</string>
+    <string name="emoji_category_symbols">สัญลักษณ์</string>
+    <string name="emoji_category_flags">ธง</string>
     <string name="notification_sent_image">📷 ส่งรูปภาพแล้ว</string>
     <string name="notification_sent_voice">🎤 ส่งบันทึกเสียงแล้ว</string>
     <string name="notification_sent_file">📎 ส่งไฟล์แล้ว</string>

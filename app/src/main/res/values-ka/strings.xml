@@ -175,12 +175,17 @@
     <!-- მომხმარებლის ქმედებების შიტი -->
     <string name="choose_action_message_or_user">აირჩიეთ ქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
     <string name="choose_action_user">აირჩიეთ ქმედება ამ მომხმარებლისთვის</string>
+    <string name="action_reply_title">პასუხი</string>
+    <string name="reply_banner_title">პასუხი @%1$s</string>
+    <string name="cd_cancel_reply">პასუხის გაუქმება</string>
+    <string name="cd_quoted_message">პასუხი %1$s-ს: %2$s</string>
+    <string name="reply_show_original">ორიგინალი შეტყობინების ჩვენება</string>
+    <string name="reply_original_not_loaded">ორიგინალი შეტყობინება ამ ჩატში არ არის</string>
+    <string name="reply_preview_photo">ფოტო</string>
+    <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
+    <string name="reply_preview_file">ფაილი</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
     <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
-    <string name="action_slap_title">%1$s-ის ლ®აპით დარტყმა</string>
-    <string name="action_slap_subtitle">გაგზავნეთ ხუმრობით ლ®აპი</string>
-    <string name="action_hug_title">%1$s-ის ჩახუტება</string>
-    <string name="action_hug_subtitle">გაგზავნეთ მეგობრული ჩახუტება</string>
     <string name="action_block_title">%1$s-ის დაბლოკვა</string>
     <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">ფაილი</string>
 
     <!-- შეტყობინებების ტექსტის დამხმარეები -->
+    <string name="reaction_preview">რეაქცია: %1$s</string>
+    <string name="cd_react_with">რეაგირება: %1$s</string>
+    <string name="cd_more_emoji">მეტი ემოჯი</string>
+    <string name="emoji_search_hint">ემოჯის ძებნა</string>
+    <string name="emoji_search_results">შედეგები</string>
+    <string name="emoji_search_empty">„%1$s“-ისთვის ემოჯი არ არის</string>
+    <string name="cd_clear_search">ძებნის გასუფთავება</string>
+    <string name="cd_emoji_variants">კანის ფერები</string>
+    <string name="emoji_category_recent">ბოლოს გამოყენებული</string>
+    <string name="emoji_category_smileys">სმაილები და ემოციები</string>
+    <string name="emoji_category_people">ადამიანები</string>
+    <string name="emoji_category_animals">ცხოველები და ბუნება</string>
+    <string name="emoji_category_food">საჭმელი და სასმელი</string>
+    <string name="emoji_category_travel">მოგზაურობა და ადგილები</string>
+    <string name="emoji_category_activity">აქტივობები</string>
+    <string name="emoji_category_objects">საგნები</string>
+    <string name="emoji_category_symbols">სიმბოლოები</string>
+    <string name="emoji_category_flags">დროშები</string>
     <string name="notification_sent_image">📷 გაგზავნა სურათი</string>
     <string name="notification_sent_voice">🎤 გაგზავნა ხმოვანი შენიშვნა</string>
     <string name="notification_sent_file">📎 გაგზავნა ფაილი</string>

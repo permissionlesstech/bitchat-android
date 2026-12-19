@@ -67,6 +67,7 @@ class MediaSendingManagerPickedImagesTest {
             MessageManager(state),
             mock(),
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            internetMedia = mock(),
             mediaWorkDispatcher = Dispatchers.Unconfined,
             prepareImage = { uri ->
                 onPrepare(uri)
@@ -100,7 +101,8 @@ class MediaSendingManagerPickedImagesTest {
             PrivateMediaPreparation.Ready(
                 PreparedPrivateMediaTransfer(
                     transferId = invocation.getArgument(2),
-                    wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                    wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                    messageID = null
                 ) {
                     commits.incrementAndGet()
                     true
@@ -121,9 +123,12 @@ class MediaSendingManagerPickedImagesTest {
         val packets = argumentCaptor<BitchatFilePacket>()
         verify(mesh, times(2)).sendFileBroadcast(packets.capture())
         assertEquals(
-            listOf(preparedFiles.getValue(uris[0]).name, preparedFiles.getValue(uris[2]).name),
-            packets.allValues.map { it.fileName }
+            listOf(uris[0], uris[2]).map { preparedFiles.getValue(it).readBytes().toList() },
+            packets.allValues.map { it.content.toList() }
         )
+        // Picked photos go out under the same iOS-compatible names as a single photo.
+        val outgoingImageName = Regex("img_\\d{8}_\\d{6}_[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\\.jpg")
+        assertTrue(packets.allValues.all { outgoingImageName.matches(it.fileName) })
         val messages = state.getMessagesValue()
         assertEquals(
             listOf(preparedFiles.getValue(uris[0]).absolutePath, preparedFiles.getValue(uris[2]).absolutePath),

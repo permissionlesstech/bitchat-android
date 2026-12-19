@@ -155,12 +155,17 @@
 
     <string name="choose_action_message_or_user">bu mesaj veya kullanıcı için bir işlem seç</string>
     <string name="choose_action_user">bu kullanıcı için bir işlem seç</string>
+    <string name="action_reply_title">Yanıtla</string>
+    <string name="reply_banner_title">\@%1$s kullanıcısına yanıt</string>
+    <string name="cd_cancel_reply">Yanıtı iptal et</string>
+    <string name="cd_quoted_message">%1$s kişisine yanıt: %2$s</string>
+    <string name="reply_show_original">Orijinal mesajı göster</string>
+    <string name="reply_original_not_loaded">Orijinal mesaj bu sohbette değil</string>
+    <string name="reply_preview_photo">Fotoğraf</string>
+    <string name="reply_preview_voice">Sesli mesaj</string>
+    <string name="reply_preview_file">Dosya</string>
     <string name="action_copy_message_title">mesajı kopyala</string>
     <string name="action_copy_message_subtitle">mesajı panoya kopyala</string>
-    <string name="action_slap_title">%1$s kişisine şaplak</string>
-    <string name="action_slap_subtitle">şakacı bir şaplak gönder</string>
-    <string name="action_hug_title">%1$s kişisine sarıl</string>
-    <string name="action_hug_subtitle">samimi bir sarılma gönder</string>
     <string name="action_block_title">%1$s kişisini engelle</string>
     <string name="action_block_subtitle">bu kullanıcıdan gelen tüm mesajları engelle</string>
 
@@ -273,6 +278,24 @@
     <string name="media_type_image">Görsel</string>
     <string name="media_type_file">Dosya</string>
 
+    <string name="reaction_preview">Tepki: %1$s</string>
+    <string name="cd_react_with">%1$s ile tepki ver</string>
+    <string name="cd_more_emoji">Daha fazla emoji</string>
+    <string name="emoji_search_hint">Emoji ara</string>
+    <string name="emoji_search_results">Sonuçlar</string>
+    <string name="emoji_search_empty">“%1$s” için emoji yok</string>
+    <string name="cd_clear_search">Aramayı temizle</string>
+    <string name="cd_emoji_variants">Ten renkleri</string>
+    <string name="emoji_category_recent">Son kullanılanlar</string>
+    <string name="emoji_category_smileys">Yüzler ve duygular</string>
+    <string name="emoji_category_people">İnsanlar</string>
+    <string name="emoji_category_animals">Hayvanlar ve doğa</string>
+    <string name="emoji_category_food">Yiyecek ve içecek</string>
+    <string name="emoji_category_travel">Seyahat ve yerler</string>
+    <string name="emoji_category_activity">Etkinlikler</string>
+    <string name="emoji_category_objects">Nesneler</string>
+    <string name="emoji_category_symbols">Semboller</string>
+    <string name="emoji_category_flags">Bayraklar</string>
     <string name="notification_sent_image">📷 görsel gönderdi</string>
     <string name="notification_sent_voice">🎤 sesli mesaj gönderdi</string>
     <string name="notification_sent_file">📎 dosya gönderdi</string>

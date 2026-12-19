@@ -175,12 +175,17 @@
     <!-- Sheet aksi pengguna -->
     <string name="choose_action_message_or_user">Pilih aksi untuk pesan atau pengguna ini</string>
     <string name="choose_action_user">Pilih aksi untuk pengguna ini</string>
+    <string name="action_reply_title">Balas</string>
+    <string name="reply_banner_title">Membalas @%1$s</string>
+    <string name="cd_cancel_reply">Batalkan balasan</string>
+    <string name="cd_quoted_message">Balasan untuk %1$s: %2$s</string>
+    <string name="reply_show_original">Tampilkan pesan asli</string>
+    <string name="reply_original_not_loaded">Pesan asli tidak ada di obrolan ini</string>
+    <string name="reply_preview_photo">Foto</string>
+    <string name="reply_preview_voice">Pesan suara</string>
+    <string name="reply_preview_file">Berkas</string>
     <string name="action_copy_message_title">Salin pesan</string>
     <string name="action_copy_message_subtitle">Salin pesan ini ke clipboard</string>
-    <string name="action_slap_title">Tampar %1$s</string>
-    <string name="action_slap_subtitle">Kirim tamparan main-main</string>
-    <string name="action_hug_title">Peluk %1$s</string>
-    <string name="action_hug_subtitle">Kirim pelukan yang ramah</string>
     <string name="action_block_title">Blokir %1$s</string>
     <string name="action_block_subtitle">Blokir semua pesan dari pengguna ini</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">File</string>
 
     <!-- Pembantu teks notifikasi -->
+    <string name="reaction_preview">Reaksi: %1$s</string>
+    <string name="cd_react_with">Beri reaksi %1$s</string>
+    <string name="cd_more_emoji">Emoji lainnya</string>
+    <string name="emoji_search_hint">Cari emoji</string>
+    <string name="emoji_search_results">Hasil</string>
+    <string name="emoji_search_empty">Tidak ada emoji untuk “%1$s”</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+    <string name="cd_emoji_variants">Warna kulit</string>
+    <string name="emoji_category_recent">Baru saja digunakan</string>
+    <string name="emoji_category_smileys">Smiley dan emosi</string>
+    <string name="emoji_category_people">Orang</string>
+    <string name="emoji_category_animals">Hewan dan alam</string>
+    <string name="emoji_category_food">Makanan dan minuman</string>
+    <string name="emoji_category_travel">Perjalanan dan tempat</string>
+    <string name="emoji_category_activity">Aktivitas</string>
+    <string name="emoji_category_objects">Objek</string>
+    <string name="emoji_category_symbols">Simbol</string>
+    <string name="emoji_category_flags">Bendera</string>
     <string name="notification_sent_image">📷 mengirim gambar</string>
     <string name="notification_sent_voice">🎤 mengirim pesan suara</string>
     <string name="notification_sent_file">📎 mengirim file</string>

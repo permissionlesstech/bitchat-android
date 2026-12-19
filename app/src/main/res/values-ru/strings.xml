@@ -155,12 +155,17 @@
 
     <string name="choose_action_message_or_user">выберите действие для сообщения или пользователя</string>
     <string name="choose_action_user">выберите действие для пользователя</string>
+    <string name="action_reply_title">Ответить</string>
+    <string name="reply_banner_title">Ответ @%1$s</string>
+    <string name="cd_cancel_reply">Отменить ответ</string>
+    <string name="cd_quoted_message">Ответ %1$s: %2$s</string>
+    <string name="reply_show_original">Показать исходное сообщение</string>
+    <string name="reply_original_not_loaded">Исходного сообщения нет в этом чате</string>
+    <string name="reply_preview_photo">Фото</string>
+    <string name="reply_preview_voice">Голосовое сообщение</string>
+    <string name="reply_preview_file">Файл</string>
     <string name="action_copy_message_title">копировать сообщение</string>
     <string name="action_copy_message_subtitle">скопировать сообщение в буфер</string>
-    <string name="action_slap_title">дать пощёчину %1$s</string>
-    <string name="action_slap_subtitle">отправить шутливую пощёчину</string>
-    <string name="action_hug_title">обнять %1$s</string>
-    <string name="action_hug_subtitle">отправить дружеские объятия</string>
     <string name="action_block_title">заблокировать %1$s</string>
     <string name="action_block_subtitle">заблокировать все сообщения от этого пользователя</string>
 
@@ -273,6 +278,24 @@
     <string name="media_type_image">Изображение</string>
     <string name="media_type_file">Файл</string>
 
+    <string name="reaction_preview">Реакция: %1$s</string>
+    <string name="cd_react_with">Отреагировать: %1$s</string>
+    <string name="cd_more_emoji">Другие эмодзи</string>
+    <string name="emoji_search_hint">Поиск эмодзи</string>
+    <string name="emoji_search_results">Результаты</string>
+    <string name="emoji_search_empty">Нет эмодзи для «%1$s»</string>
+    <string name="cd_clear_search">Очистить поиск</string>
+    <string name="cd_emoji_variants">Оттенки кожи</string>
+    <string name="emoji_category_recent">Недавние</string>
+    <string name="emoji_category_smileys">Смайлики и эмоции</string>
+    <string name="emoji_category_people">Люди</string>
+    <string name="emoji_category_animals">Животные и природа</string>
+    <string name="emoji_category_food">Еда и напитки</string>
+    <string name="emoji_category_travel">Путешествия и места</string>
+    <string name="emoji_category_activity">Занятия</string>
+    <string name="emoji_category_objects">Предметы</string>
+    <string name="emoji_category_symbols">Символы</string>
+    <string name="emoji_category_flags">Флаги</string>
     <string name="notification_sent_image">📷 отправил изображение</string>
     <string name="notification_sent_voice">🎤 отправил голосовое</string>
     <string name="notification_sent_file">📎 отправил файл</string>

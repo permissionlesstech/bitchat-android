@@ -2,6 +2,7 @@ package com.bitchat.android.spam
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.MessageReactionCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -110,7 +111,9 @@ class SpamFilter(
         messageId = message.id,
         content = message.content,
         timestampMs = message.timestamp.time,
-        isText = message.type == BitchatMessageType.Message
+        // A reaction has no prose of its own and the same few repeat across many people, so only
+        // the message rate applies to it.
+        isText = message.type == BitchatMessageType.Message && !MessageReactionCodec.isReaction(message)
     )
 
     fun check(

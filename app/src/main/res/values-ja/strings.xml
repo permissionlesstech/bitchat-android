@@ -175,12 +175,17 @@
     <!-- ユーザーアクション シート -->
     <string name="choose_action_message_or_user">このメッセージまたはユーザーの操作を選択</string>
     <string name="choose_action_user">このユーザーの操作を選択</string>
+    <string name="action_reply_title">返信</string>
+    <string name="reply_banner_title">\@%1$sに返信</string>
+    <string name="cd_cancel_reply">返信をキャンセル</string>
+    <string name="cd_quoted_message">%1$sへの返信: %2$s</string>
+    <string name="reply_show_original">元のメッセージを表示</string>
+    <string name="reply_original_not_loaded">元のメッセージはこのチャットにありません</string>
+    <string name="reply_preview_photo">写真</string>
+    <string name="reply_preview_voice">音声メッセージ</string>
+    <string name="reply_preview_file">ファイル</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
     <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
-    <string name="action_slap_title">%1$s を平手打ち</string>
-    <string name="action_slap_subtitle">冗談の平手打ちを送る</string>
-    <string name="action_hug_title">%1$s をハグ</string>
-    <string name="action_hug_subtitle">フレンドリーなハグを送る</string>
     <string name="action_block_title">%1$s をブロック</string>
     <string name="action_block_subtitle">このユーザーからのすべてのメッセージをブロック</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">ファイル</string>
 
     <!-- 通知テキストヘルパー -->
+    <string name="reaction_preview">リアクション: %1$s</string>
+    <string name="cd_react_with">%1$sでリアクション</string>
+    <string name="cd_more_emoji">その他の絵文字</string>
+    <string name="emoji_search_hint">絵文字を検索</string>
+    <string name="emoji_search_results">検索結果</string>
+    <string name="emoji_search_empty">「%1$s」の絵文字はありません</string>
+    <string name="cd_clear_search">検索をクリア</string>
+    <string name="cd_emoji_variants">肌の色</string>
+    <string name="emoji_category_recent">最近使用</string>
+    <string name="emoji_category_smileys">スマイリーと感情</string>
+    <string name="emoji_category_people">人</string>
+    <string name="emoji_category_animals">動物と自然</string>
+    <string name="emoji_category_food">食べ物と飲み物</string>
+    <string name="emoji_category_travel">旅行と場所</string>
+    <string name="emoji_category_activity">アクティビティ</string>
+    <string name="emoji_category_objects">物</string>
+    <string name="emoji_category_symbols">記号</string>
+    <string name="emoji_category_flags">旗</string>
     <string name="notification_sent_image">📷 画像を送信しました</string>
     <string name="notification_sent_voice">🎤 ボイスメモを送信しました</string>
     <string name="notification_sent_file">📎 ファイルを送信しました</string>

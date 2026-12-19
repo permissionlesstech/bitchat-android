@@ -175,12 +175,17 @@
     <!-- Gebruikersactie-sheet -->
     <string name="choose_action_message_or_user">kies een actie voor dit bericht of deze gebruiker</string>
     <string name="choose_action_user">kies een actie voor deze gebruiker</string>
+    <string name="action_reply_title">Antwoord</string>
+    <string name="reply_banner_title">Antwoorden op @%1$s</string>
+    <string name="cd_cancel_reply">Antwoord annuleren</string>
+    <string name="cd_quoted_message">Antwoord aan %1$s: %2$s</string>
+    <string name="reply_show_original">Origineel bericht tonen</string>
+    <string name="reply_original_not_loaded">Het originele bericht staat niet in deze chat</string>
+    <string name="reply_preview_photo">Foto</string>
+    <string name="reply_preview_voice">Spraakbericht</string>
+    <string name="reply_preview_file">Bestand</string>
     <string name="action_copy_message_title">bericht kopiëren</string>
     <string name="action_copy_message_subtitle">kopieer dit bericht naar klembord</string>
-    <string name="action_slap_title">%1$s een tik geven</string>
-    <string name="action_slap_subtitle">stuur een speelse tik</string>
-    <string name="action_hug_title">%1$s knuffelen</string>
-    <string name="action_hug_subtitle">stuur een vriendelijke knuffel</string>
     <string name="action_block_title">%1$s blokkeren</string>
     <string name="action_block_subtitle">blokkeer alle berichten van deze gebruiker</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">Bestand</string>
 
     <!-- Berichtstatus-tekst helpers -->
+    <string name="reaction_preview">Reactie: %1$s</string>
+    <string name="cd_react_with">Reageren met %1$s</string>
+    <string name="cd_more_emoji">Meer emoji\'s</string>
+    <string name="emoji_search_hint">Emoji zoeken</string>
+    <string name="emoji_search_results">Resultaten</string>
+    <string name="emoji_search_empty">Geen emoji voor ‘%1$s’</string>
+    <string name="cd_clear_search">Zoekopdracht wissen</string>
+    <string name="cd_emoji_variants">Huidskleuren</string>
+    <string name="emoji_category_recent">Recent gebruikt</string>
+    <string name="emoji_category_smileys">Smileys en emoties</string>
+    <string name="emoji_category_people">Mensen</string>
+    <string name="emoji_category_animals">Dieren en natuur</string>
+    <string name="emoji_category_food">Eten en drinken</string>
+    <string name="emoji_category_travel">Reizen en plaatsen</string>
+    <string name="emoji_category_activity">Activiteiten</string>
+    <string name="emoji_category_objects">Voorwerpen</string>
+    <string name="emoji_category_symbols">Symbolen</string>
+    <string name="emoji_category_flags">Vlaggen</string>
     <string name="notification_sent_image">📷 heeft een afbeelding verstuurd</string>
     <string name="notification_sent_voice">🎤 heeft een spraakbericht verstuurd</string>
     <string name="notification_sent_file">📎 heeft een bestand verstuurd</string>

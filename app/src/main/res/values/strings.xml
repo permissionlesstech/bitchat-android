@@ -19,6 +19,80 @@
     <string name="back">Back</string>
     <string name="people">People</string>
     <string name="channels">Channels</string>
+    <string name="groups" tools:ignore="MissingTranslation">Groups</string>
+    <string name="private_group" tools:ignore="MissingTranslation">Private group</string>
+    <string name="cd_group_chat" tools:ignore="MissingTranslation">Private group chat</string>
+    <plurals name="group_member_count" tools:ignore="MissingTranslation">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="cd_group_member_actions" tools:ignore="MissingTranslation">Actions for %1$s</string>
+    <string name="group_new" tools:ignore="MissingTranslation">New group</string>
+    <string name="group_create" tools:ignore="MissingTranslation">Create</string>
+    <string name="group_name_label" tools:ignore="MissingTranslation">Group name</string>
+    <string name="group_name_hint" tools:ignore="MissingTranslation">Group name (e.g. Weekend Trip)</string>
+    <string name="group_create_explanation" tools:ignore="MissingTranslation">Messages are end-to-end encrypted. They travel over the Bluetooth mesh nearby and over Nostr when members are online.</string>
+    <string name="group_add_members_optional" tools:ignore="MissingTranslation">Add members (optional)</string>
+    <string name="group_add_members" tools:ignore="MissingTranslation">Add members</string>
+    <string name="group_add_selected" tools:ignore="MissingTranslation">Add</string>
+    <string name="group_no_candidates_create" tools:ignore="MissingTranslation">No nearby peers or favorites can be added yet. You can create the group now and add people later.</string>
+    <string name="group_no_candidates" tools:ignore="MissingTranslation">No other nearby peers or favorites can be added yet.</string>
+    <string name="group_info" tools:ignore="MissingTranslation">Group info</string>
+    <string name="group_members" tools:ignore="MissingTranslation">Members</string>
+    <string name="group_members_summary" tools:ignore="MissingTranslation">%1$d of %2$d members · Encrypted</string>
+    <string name="group_creator" tools:ignore="MissingTranslation">Creator</string>
+    <string name="group_co_admin" tools:ignore="MissingTranslation">Co-admin</string>
+    <string name="group_you" tools:ignore="MissingTranslation">%1$s (you)</string>
+    <string name="group_route_mesh" tools:ignore="MissingTranslation">Bluetooth</string>
+    <string name="group_route_nostr" tools:ignore="MissingTranslation">Nostr</string>
+    <string name="group_make_admin" tools:ignore="MissingTranslation">Make admin</string>
+    <string name="group_demote" tools:ignore="MissingTranslation">Demote</string>
+    <string name="group_remove" tools:ignore="MissingTranslation">Remove</string>
+    <string name="group_remove_title" tools:ignore="MissingTranslation">Remove %1$s?</string>
+    <string name="group_remove_explanation" tools:ignore="MissingTranslation">They can no longer read new messages. Messages they already received stay on their device.</string>
+    <string name="group_leave" tools:ignore="MissingTranslation">Leave group</string>
+    <string name="group_leave_title" tools:ignore="MissingTranslation">Leave this group?</string>
+    <string name="group_leave_explanation" tools:ignore="MissingTranslation">This deletes the group and its messages from this device. An admin has to add you again if you want to return.</string>
+    <string name="group_notification_title" tools:ignore="MissingTranslation">%1$s @ %2$s</string>
+    <string name="group_usage" tools:ignore="MissingTranslation">usage: /group create &lt;name> · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create" tools:ignore="MissingTranslation">usage: /group create &lt;name></string>
+    <string name="group_usage_invite" tools:ignore="MissingTranslation">usage: /group invite @name</string>
+    <string name="group_usage_remove" tools:ignore="MissingTranslation">usage: /group remove @name</string>
+    <string name="group_commands_mesh_only" tools:ignore="MissingTranslation">group commands work only in the mesh chat and in private group chats</string>
+    <string name="group_created" tools:ignore="MissingTranslation">created private group #%1$s</string>
+    <string name="group_invited" tools:ignore="MissingTranslation">invited %1$s to #%2$s</string>
+    <string name="group_removed_member" tools:ignore="MissingTranslation">removed %1$s and changed the group key</string>
+    <string name="group_promoted" tools:ignore="MissingTranslation">%1$s is now an admin</string>
+    <string name="group_demoted" tools:ignore="MissingTranslation">%1$s is no longer an admin</string>
+    <string name="group_left" tools:ignore="MissingTranslation">left #%1$s</string>
+    <string name="group_joined" tools:ignore="MissingTranslation">you joined #%1$s, invited by %2$s</string>
+    <string name="group_removed_from" tools:ignore="MissingTranslation">you were removed from #%1$s</string>
+    <string name="group_none" tools:ignore="MissingTranslation">you are not in any private groups</string>
+    <string name="group_list_header" tools:ignore="MissingTranslation">private groups:</string>
+    <string name="group_list_line" tools:ignore="MissingTranslation">#%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line" tools:ignore="MissingTranslation">#%1$s (creator) — %2$d/%3$d</string>
+    <string name="group_still_loading" tools:ignore="MissingTranslation">private groups are still loading, try again in a moment</string>
+    <string name="group_identity_not_ready" tools:ignore="MissingTranslation">your cryptographic identity is not ready yet</string>
+    <string name="group_name_too_long" tools:ignore="MissingTranslation">group names can have at most 40 characters</string>
+    <string name="group_create_failed" tools:ignore="MissingTranslation">could not create the group</string>
+    <string name="group_rotate_failed" tools:ignore="MissingTranslation">could not change the group key</string>
+    <string name="group_leave_failed" tools:ignore="MissingTranslation">could not leave the group</string>
+    <string name="group_open_first" tools:ignore="MissingTranslation">open a private group first</string>
+    <string name="group_admins_only" tools:ignore="MissingTranslation">only group admins can do that</string>
+    <string name="group_full" tools:ignore="MissingTranslation">a group can have at most %1$d members</string>
+    <string name="group_contact_unavailable" tools:ignore="MissingTranslation">that person is no longer reachable</string>
+    <string name="group_user_not_found" tools:ignore="MissingTranslation">user \'%1$s\' was not found</string>
+    <string name="group_not_a_member" tools:ignore="MissingTranslation">%1$s is not in this group</string>
+    <string name="group_name_ambiguous" tools:ignore="MissingTranslation">more than one person is called \'%1$s\'; use one of: %2$s</string>
+    <string name="group_already_member" tools:ignore="MissingTranslation">%1$s is already a member</string>
+    <string name="group_not_supported" tools:ignore="MissingTranslation">%1$s uses an app version without private groups</string>
+    <string name="group_support_unknown" tools:ignore="MissingTranslation">%1$s has not confirmed support for private groups yet, try again in a moment</string>
+    <string name="group_not_reachable" tools:ignore="MissingTranslation">%1$s is neither nearby nor reachable over Nostr</string>
+    <string name="group_cannot_remove_creator" tools:ignore="MissingTranslation">the creator of a group cannot be removed</string>
+    <string name="group_cannot_demote_creator" tools:ignore="MissingTranslation">the creator of a group is always an admin</string>
+    <string name="group_unavailable" tools:ignore="MissingTranslation">this private group is not available</string>
+    <string name="group_send_failed" tools:ignore="MissingTranslation">the message could not be encrypted</string>
+    <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
     <string name="online_users">Online Users</string>
     <string name="no_one_connected">No one connected</string>
     <string name="emergency_clear_hint">Triple tap to clear all data</string>
@@ -377,6 +451,21 @@
 
   <string name="image_page_of">Image %1$d of %2$d</string>
   <string name="image_unavailable">Image unavailable</string>
+  <string name="remote_media_photo">Photo</string>
+  <string name="remote_media_voice_note">Voice note</string>
+  <string name="remote_media_file">File</string>
+  <string name="remote_media_tap_to_load">Tap to load from the internet</string>
+  <string name="remote_media_loading">Loading…</string>
+  <string name="remote_media_tap_to_retry">%1$s Tap to retry.</string>
+  <string name="remote_media_not_sent">Private media was not sent: %1$s</string>
+  <string name="remote_media_error_tor">Tor is not connected yet.</string>
+  <string name="remote_media_error_server">The media server could not be reached.</string>
+  <string name="remote_media_error_gone">The file is no longer available.</string>
+  <string name="remote_media_error_unsafe">The file failed a safety check.</string>
+  <string name="remote_media_error_too_large">The file is larger than 2 MB.</string>
+  <string name="remote_media_error_type">Only photos and voice notes can be sent over the internet.</string>
+  <string name="remote_media_error_recipient">This contact can no longer be reached over the internet.</string>
+  <string name="remote_media_error_storage">The file could not be read or saved.</string>
   <string name="image_saved_to_downloads">Image saved to Downloads</string>
   <string name="image_save_failed">Failed to save image</string>
   <string name="pick_file">Pick file</string>
@@ -386,12 +475,18 @@
   <!-- Chat user sheet actions -->
   <string name="choose_action_message_or_user">Choose an action for this message or user</string>
   <string name="choose_action_user">Choose an action for this user</string>
+  <string name="action_reply_title">Reply</string>
+  <string name="reply_banner_title">Replying to @%1$s</string>
+  <string name="cd_cancel_reply">Cancel reply</string>
+  <string name="cd_quoted_message">Reply to %1$s: %2$s</string>
+  <string name="reply_show_original">Show original message</string>
+  <string name="reply_original_not_loaded">The original message is not in this chat</string>
+  <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
+  <string name="reply_preview_photo">Photo</string>
+  <string name="reply_preview_voice">Voice message</string>
+  <string name="reply_preview_file">File</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
-  <string name="action_slap_title">Slap %1$s</string>
-  <string name="action_slap_subtitle">Send a playful slap message</string>
-  <string name="action_hug_title">Hug %1$s</string>
-  <string name="action_hug_subtitle">Send a friendly hug message</string>
   <string name="action_block_title">Block %1$s</string>
     <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>
@@ -599,6 +694,24 @@
   <string name="media_type_file">File</string>
 
   <!-- Notification text helpers -->
+  <string name="reaction_preview">Reacted %1$s</string>
+  <string name="cd_react_with">React with %1$s</string>
+  <string name="cd_more_emoji">More emoji</string>
+  <string name="emoji_search_hint">Search emoji</string>
+  <string name="emoji_search_results">Results</string>
+  <string name="emoji_search_empty">No emoji for “%1$s”</string>
+  <string name="cd_clear_search">Clear search</string>
+  <string name="cd_emoji_variants">Skin tones</string>
+  <string name="emoji_category_recent">Recently used</string>
+  <string name="emoji_category_smileys">Smileys &amp; emotion</string>
+  <string name="emoji_category_people">People</string>
+  <string name="emoji_category_animals">Animals &amp; nature</string>
+  <string name="emoji_category_food">Food &amp; drink</string>
+  <string name="emoji_category_travel">Travel &amp; places</string>
+  <string name="emoji_category_activity">Activities</string>
+  <string name="emoji_category_objects">Objects</string>
+  <string name="emoji_category_symbols">Symbols</string>
+  <string name="emoji_category_flags">Flags</string>
   <string name="notification_sent_image">📷 sent an image</string>
   <string name="notification_sent_voice">🎤 sent a voice message</string>
   <string name="notification_sent_file">📎 sent a file</string>

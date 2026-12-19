@@ -366,12 +366,17 @@
     <!-- Chat user sheet actions -->
     <string name="choose_action_message_or_user">Aukeratu ekintza bat mezu edo erabiltzaile honetarako</string>
     <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
+    <string name="action_reply_title">Erantzun</string>
+    <string name="reply_banner_title">\@%1$s(r)i erantzuten</string>
+    <string name="cd_cancel_reply">Utzi erantzuna</string>
+    <string name="cd_quoted_message">%1$s(r)i erantzuna: %2$s</string>
+    <string name="reply_show_original">Erakutsi jatorrizko mezua</string>
+    <string name="reply_original_not_loaded">Jatorrizko mezua ez dago txat honetan</string>
+    <string name="reply_preview_photo">Argazkia</string>
+    <string name="reply_preview_voice">Ahots-mezua</string>
+    <string name="reply_preview_file">Fitxategia</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
     <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
-    <string name="action_slap_title">Zaplaztekoa %1$s erabiltzaileari</string>
-    <string name="action_slap_subtitle">Bidali txantxetako zaplazteko-mezu bat</string>
-    <string name="action_hug_title">Besarkatu %1$s</string>
-    <string name="action_hug_subtitle">Bidali besarkada-mezu atsegin bat</string>
     <string name="action_block_title">Blokeatu %1$s</string>
     <string name="action_block_subtitle">Blokeatu erabiltzaile honen mezu guztiak</string>
     <string name="action_private_message_title">Mezua %1$s erabiltzaileari</string>
@@ -561,6 +566,24 @@
     <string name="media_type_file">Fitxategia</string>
 
     <!-- Notification text helpers -->
+    <string name="reaction_preview">Erreakzioa: %1$s</string>
+    <string name="cd_react_with">Erreakzionatu honekin: %1$s</string>
+    <string name="cd_more_emoji">Emoji gehiago</string>
+    <string name="emoji_search_hint">Bilatu emojiak</string>
+    <string name="emoji_search_results">Emaitzak</string>
+    <string name="emoji_search_empty">Ez dago emojirik “%1$s” bilaketarako</string>
+    <string name="cd_clear_search">Garbitu bilaketa</string>
+    <string name="cd_emoji_variants">Azal-tonuak</string>
+    <string name="emoji_category_recent">Azkenaldian erabiliak</string>
+    <string name="emoji_category_smileys">Aurpegierak eta emozioak</string>
+    <string name="emoji_category_people">Pertsonak</string>
+    <string name="emoji_category_animals">Animaliak eta natura</string>
+    <string name="emoji_category_food">Janaria eta edaria</string>
+    <string name="emoji_category_travel">Bidaiak eta lekuak</string>
+    <string name="emoji_category_activity">Jarduerak</string>
+    <string name="emoji_category_objects">Objektuak</string>
+    <string name="emoji_category_symbols">Ikurrak</string>
+    <string name="emoji_category_flags">Banderak</string>
     <string name="notification_sent_image">📷 irudi bat bidali du</string>
     <string name="notification_sent_voice">🎤 ahots-mezu bat bidali du</string>
     <string name="notification_sent_file">📎 fitxategi bat bidali du</string>

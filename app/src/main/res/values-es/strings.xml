@@ -175,12 +175,17 @@
     <!-- Hoja de acciones de usuario -->
     <string name="choose_action_message_or_user">Elegir acción para este mensaje o usuario</string>
     <string name="choose_action_user">Elegir acción para este usuario</string>
+    <string name="action_reply_title">Responder</string>
+    <string name="reply_banner_title">Respondiendo a @%1$s</string>
+    <string name="cd_cancel_reply">Cancelar respuesta</string>
+    <string name="cd_quoted_message">Respuesta a %1$s: %2$s</string>
+    <string name="reply_show_original">Mostrar mensaje original</string>
+    <string name="reply_original_not_loaded">El mensaje original no está en este chat</string>
+    <string name="reply_preview_photo">Foto</string>
+    <string name="reply_preview_voice">Mensaje de voz</string>
+    <string name="reply_preview_file">Archivo</string>
     <string name="action_copy_message_title">Copiar mensaje</string>
     <string name="action_copy_message_subtitle">Copiar este mensaje al portapapeles</string>
-    <string name="action_slap_title">Abofetear a %1$s</string>
-    <string name="action_slap_subtitle">Enviar una bofetada juguetona</string>
-    <string name="action_hug_title">Abrazar a %1$s</string>
-    <string name="action_hug_subtitle">Enviar un abrazo amistoso</string>
     <string name="action_block_title">Bloquear a %1$s</string>
     <string name="action_block_subtitle">Bloquear todos los mensajes de este usuario</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">Archivo</string>
 
     <!-- Ayudantes de texto de notificación -->
+    <string name="reaction_preview">Reacción: %1$s</string>
+    <string name="cd_react_with">Reaccionar con %1$s</string>
+    <string name="cd_more_emoji">Más emojis</string>
+    <string name="emoji_search_hint">Buscar emoji</string>
+    <string name="emoji_search_results">Resultados</string>
+    <string name="emoji_search_empty">No hay emoji para «%1$s»</string>
+    <string name="cd_clear_search">Borrar búsqueda</string>
+    <string name="cd_emoji_variants">Tonos de piel</string>
+    <string name="emoji_category_recent">Usados recientemente</string>
+    <string name="emoji_category_smileys">Caras y emociones</string>
+    <string name="emoji_category_people">Personas</string>
+    <string name="emoji_category_animals">Animales y naturaleza</string>
+    <string name="emoji_category_food">Comida y bebida</string>
+    <string name="emoji_category_travel">Viajes y lugares</string>
+    <string name="emoji_category_activity">Actividades</string>
+    <string name="emoji_category_objects">Objetos</string>
+    <string name="emoji_category_symbols">Símbolos</string>
+    <string name="emoji_category_flags">Banderas</string>
     <string name="notification_sent_image">📷 envió una imagen</string>
     <string name="notification_sent_voice">🎤 envió una nota de voz</string>
     <string name="notification_sent_file">📎 envió un archivo</string>

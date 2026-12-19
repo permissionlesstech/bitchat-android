@@ -175,12 +175,17 @@
     <!-- صارف ایکشن شیٹ -->
     <string name="choose_action_message_or_user">اس پیغام یا صارف کے لیے ایکشن منتخب کریں</string>
     <string name="choose_action_user">اس صارف کے لیے ایکشن منتخب کریں</string>
+    <string name="action_reply_title">جواب دیں</string>
+    <string name="reply_banner_title">\@%1$s کو جواب دیا جا رہا ہے</string>
+    <string name="cd_cancel_reply">جواب منسوخ کریں</string>
+    <string name="cd_quoted_message">%1$s کو جواب: %2$s</string>
+    <string name="reply_show_original">اصل پیغام دکھائیں</string>
+    <string name="reply_original_not_loaded">اصل پیغام اس چیٹ میں نہیں ہے</string>
+    <string name="reply_preview_photo">تصویر</string>
+    <string name="reply_preview_voice">صوتی پیغام</string>
+    <string name="reply_preview_file">فائل</string>
     <string name="action_copy_message_title">پیغام کاپی کریں</string>
     <string name="action_copy_message_subtitle">اس پیغام کو کلپ بورڈ میں کاپی کریں</string>
-    <string name="action_slap_title">%1$s کو تھپڑ</string>
-    <string name="action_slap_subtitle">مزاحیہ تھپڑ بھیجیں</string>
-    <string name="action_hug_title">%1$s کو گلے لگائیں</string>
-    <string name="action_hug_subtitle">دوستانہ آلنگن بھیجیں</string>
     <string name="action_block_title">%1$s کو بلاک کریں</string>
     <string name="action_block_subtitle">اس صارف کے تمام پیغامات بلاک کریں</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">فائل</string>
 
     <!-- نوٹیفیکیشن ٹیکسٹ ہیلپرز -->
+    <string name="reaction_preview">ردعمل: %1$s</string>
+    <string name="cd_react_with">%1$s کے ساتھ ردعمل دیں</string>
+    <string name="cd_more_emoji">مزید ایموجی</string>
+    <string name="emoji_search_hint">ایموجی تلاش کریں</string>
+    <string name="emoji_search_results">نتائج</string>
+    <string name="emoji_search_empty">“%1$s” کے لیے کوئی ایموجی نہیں</string>
+    <string name="cd_clear_search">تلاش صاف کریں</string>
+    <string name="cd_emoji_variants">جلد کے رنگ</string>
+    <string name="emoji_category_recent">حال ہی میں استعمال شدہ</string>
+    <string name="emoji_category_smileys">مسکراہٹیں اور جذبات</string>
+    <string name="emoji_category_people">لوگ</string>
+    <string name="emoji_category_animals">جانور اور فطرت</string>
+    <string name="emoji_category_food">کھانا پینا</string>
+    <string name="emoji_category_travel">سفر اور مقامات</string>
+    <string name="emoji_category_activity">سرگرمیاں</string>
+    <string name="emoji_category_objects">اشیاء</string>
+    <string name="emoji_category_symbols">علامات</string>
+    <string name="emoji_category_flags">جھنڈے</string>
     <string name="notification_sent_image">📷 تصویر بھیجی</string>
     <string name="notification_sent_voice">🎤 وائس نوٹ بھیجا</string>
     <string name="notification_sent_file">📎 فائل بھیجی</string>

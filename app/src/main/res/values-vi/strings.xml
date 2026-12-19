@@ -175,12 +175,17 @@
     <!-- Sheet hành động người dùng -->
     <string name="choose_action_message_or_user">Chọn hành động cho tin nhắn hoặc người dùng này</string>
     <string name="choose_action_user">Chọn hành động cho người dùng này</string>
+    <string name="action_reply_title">Trả lời</string>
+    <string name="reply_banner_title">Đang trả lời @%1$s</string>
+    <string name="cd_cancel_reply">Hủy trả lời</string>
+    <string name="cd_quoted_message">Trả lời %1$s: %2$s</string>
+    <string name="reply_show_original">Hiện tin nhắn gốc</string>
+    <string name="reply_original_not_loaded">Tin nhắn gốc không có trong cuộc trò chuyện này</string>
+    <string name="reply_preview_photo">Ảnh</string>
+    <string name="reply_preview_voice">Tin nhắn thoại</string>
+    <string name="reply_preview_file">Tệp</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
     <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào clipboard</string>
-    <string name="action_slap_title">Tát %1$s</string>
-    <string name="action_slap_subtitle">Gửi một cái tát vui nhộn</string>
-    <string name="action_hug_title">Ôm %1$s</string>
-    <string name="action_hug_subtitle">Gửi một cái ôm thân thiện</string>
     <string name="action_block_title">Chặn %1$s</string>
     <string name="action_block_subtitle">Chặn tất cả tin nhắn từ người dùng này</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">File</string>
 
     <!-- Trợ giúp văn bản thông báo -->
+    <string name="reaction_preview">Cảm xúc: %1$s</string>
+    <string name="cd_react_with">Bày tỏ cảm xúc bằng %1$s</string>
+    <string name="cd_more_emoji">Thêm biểu tượng cảm xúc</string>
+    <string name="emoji_search_hint">Tìm biểu tượng cảm xúc</string>
+    <string name="emoji_search_results">Kết quả</string>
+    <string name="emoji_search_empty">Không có biểu tượng cảm xúc cho “%1$s”</string>
+    <string name="cd_clear_search">Xóa tìm kiếm</string>
+    <string name="cd_emoji_variants">Màu da</string>
+    <string name="emoji_category_recent">Đã dùng gần đây</string>
+    <string name="emoji_category_smileys">Mặt cười và cảm xúc</string>
+    <string name="emoji_category_people">Con người</string>
+    <string name="emoji_category_animals">Động vật và thiên nhiên</string>
+    <string name="emoji_category_food">Đồ ăn và thức uống</string>
+    <string name="emoji_category_travel">Du lịch và địa điểm</string>
+    <string name="emoji_category_activity">Hoạt động</string>
+    <string name="emoji_category_objects">Đồ vật</string>
+    <string name="emoji_category_symbols">Ký hiệu</string>
+    <string name="emoji_category_flags">Cờ</string>
     <string name="notification_sent_image">📷 đã gửi hình ảnh</string>
     <string name="notification_sent_voice">🎤 đã gửi tin nhắn thoại</string>
     <string name="notification_sent_file">📎 đã gửi file</string>

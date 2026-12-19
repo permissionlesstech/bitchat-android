@@ -175,12 +175,17 @@
     <!-- 사용자 작업 시트 -->
     <string name="choose_action_message_or_user">이 메시지 또는 사용자에 대한 동작 선택</string>
     <string name="choose_action_user">이 사용자에 대한 동작 선택</string>
+    <string name="action_reply_title">답장</string>
+    <string name="reply_banner_title">\@%1$s에게 답장</string>
+    <string name="cd_cancel_reply">답장 취소</string>
+    <string name="cd_quoted_message">%1$s님에게 답장: %2$s</string>
+    <string name="reply_show_original">원본 메시지 보기</string>
+    <string name="reply_original_not_loaded">원본 메시지가 이 채팅에 없습니다</string>
+    <string name="reply_preview_photo">사진</string>
+    <string name="reply_preview_voice">음성 메시지</string>
+    <string name="reply_preview_file">파일</string>
     <string name="action_copy_message_title">메시지 복사</string>
     <string name="action_copy_message_subtitle">이 메시지를 클립보드에 복사</string>
-    <string name="action_slap_title">%1$s를 때리기</string>
-    <string name="action_slap_subtitle">장난스러운 따귀 보내기</string>
-    <string name="action_hug_title">%1$s를 안기</string>
-    <string name="action_hug_subtitle">친근한 포옹 보내기</string>
     <string name="action_block_title">%1$s 차단</string>
     <string name="action_block_subtitle">이 사용자의 모든 메시지 차단</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">파일</string>
 
     <!-- 알림 텍스트 도우미 -->
+    <string name="reaction_preview">반응: %1$s</string>
+    <string name="cd_react_with">%1$s(으)로 반응하기</string>
+    <string name="cd_more_emoji">이모지 더보기</string>
+    <string name="emoji_search_hint">이모티콘 검색</string>
+    <string name="emoji_search_results">결과</string>
+    <string name="emoji_search_empty">‘%1$s’에 대한 이모티콘이 없습니다</string>
+    <string name="cd_clear_search">검색어 지우기</string>
+    <string name="cd_emoji_variants">피부색</string>
+    <string name="emoji_category_recent">최근 사용</string>
+    <string name="emoji_category_smileys">스마일리 및 감정</string>
+    <string name="emoji_category_people">사람</string>
+    <string name="emoji_category_animals">동물 및 자연</string>
+    <string name="emoji_category_food">음식 및 음료</string>
+    <string name="emoji_category_travel">여행 및 장소</string>
+    <string name="emoji_category_activity">활동</string>
+    <string name="emoji_category_objects">사물</string>
+    <string name="emoji_category_symbols">기호</string>
+    <string name="emoji_category_flags">깃발</string>
     <string name="notification_sent_image">📷 이미지 보냄</string>
     <string name="notification_sent_voice">🎤 음성 메시지 보냄</string>
     <string name="notification_sent_file">📎 파일 보냄</string>

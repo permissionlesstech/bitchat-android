@@ -175,12 +175,17 @@
     <!-- برگهٔ اقدامات کاربر -->
     <string name="choose_action_message_or_user">اقدامی برای این پیام یا کاربر انتخاب کنید</string>
     <string name="choose_action_user">اقدامی برای این کاربر انتخاب کنید</string>
+    <string name="action_reply_title">پاسخ</string>
+    <string name="reply_banner_title">پاسخ به @%1$s</string>
+    <string name="cd_cancel_reply">لغو پاسخ</string>
+    <string name="cd_quoted_message">پاسخ به %1$s: %2$s</string>
+    <string name="reply_show_original">نمایش پیام اصلی</string>
+    <string name="reply_original_not_loaded">پیام اصلی در این گفتگو نیست</string>
+    <string name="reply_preview_photo">عکس</string>
+    <string name="reply_preview_voice">پیام صوتی</string>
+    <string name="reply_preview_file">فایل</string>
     <string name="action_copy_message_title">کپی پیام</string>
     <string name="action_copy_message_subtitle">این پیام را در کلیپ‌بورد کپی کن</string>
-    <string name="action_slap_title">%1$s را سیلی بزن</string>
-    <string name="action_slap_subtitle">یک سیلی شوخی ارسال کن</string>
-    <string name="action_hug_title">%1$s را بغل کن</string>
-    <string name="action_hug_subtitle">یک بغل دوستانه ارسال کن</string>
     <string name="action_block_title">%1$s را مسدود کن</string>
     <string name="action_block_subtitle">همهٔ پیام‌های این کاربر را مسدود کن</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">فایل</string>
 
     <!-- راهنمای متن اعلان -->
+    <string name="reaction_preview">واکنش: %1$s</string>
+    <string name="cd_react_with">واکنش با %1$s</string>
+    <string name="cd_more_emoji">ایموجی‌های بیشتر</string>
+    <string name="emoji_search_hint">جستجوی ایموجی</string>
+    <string name="emoji_search_results">نتایج</string>
+    <string name="emoji_search_empty">ایموجی‌ای برای «%1$s» نیست</string>
+    <string name="cd_clear_search">پاک کردن جستجو</string>
+    <string name="cd_emoji_variants">رنگ پوست</string>
+    <string name="emoji_category_recent">اخیراً استفاده‌شده</string>
+    <string name="emoji_category_smileys">شکلک‌ها و احساسات</string>
+    <string name="emoji_category_people">افراد</string>
+    <string name="emoji_category_animals">حیوانات و طبیعت</string>
+    <string name="emoji_category_food">خوراکی و نوشیدنی</string>
+    <string name="emoji_category_travel">سفر و مکان‌ها</string>
+    <string name="emoji_category_activity">فعالیت‌ها</string>
+    <string name="emoji_category_objects">اشیا</string>
+    <string name="emoji_category_symbols">نمادها</string>
+    <string name="emoji_category_flags">پرچم‌ها</string>
     <string name="notification_sent_image">📷 یک تصویر ارسال کرد</string>
     <string name="notification_sent_voice">🎤 یک پیام صوتی ارسال کرد</string>
     <string name="notification_sent_file">📎 یک فایل ارسال کرد</string>

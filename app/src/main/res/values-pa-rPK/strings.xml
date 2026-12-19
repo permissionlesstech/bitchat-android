@@ -175,12 +175,17 @@
     <!-- یوزر ایکشن شیٹ -->
     <string name="choose_action_message_or_user">اس پیغام یا یوزر لئی عمل چُنو</string>
     <string name="choose_action_user">اس یوزر لئی عمل چُنو</string>
+    <string name="action_reply_title">جواب دیو</string>
+    <string name="reply_banner_title">\@%1$s نوں جواب دے رہے او</string>
+    <string name="cd_cancel_reply">جواب منسوخ کرو</string>
+    <string name="cd_quoted_message">%1$s نوں جواب: %2$s</string>
+    <string name="reply_show_original">اصل پیغام وکھاؤ</string>
+    <string name="reply_original_not_loaded">اصل پیغام ایس چیٹ وچ نئیں اے</string>
+    <string name="reply_preview_photo">فوٹو</string>
+    <string name="reply_preview_voice">آواز والا پیغام</string>
+    <string name="reply_preview_file">فائل</string>
     <string name="action_copy_message_title">پیغام کاپی کرو</string>
     <string name="action_copy_message_subtitle">ایہ پیغام کلپ بورڈ وچ کاپی کرو</string>
-    <string name="action_slap_title">%1$s نوں چپیڑ مارو</string>
-    <string name="action_slap_subtitle">مزاحیہ چپیڑ پھجو</string>
-    <string name="action_hug_title">%1$s نوں گلے لاؤ</string>
-    <string name="action_hug_subtitle">دوستانہ گلے ملنا پھجو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
     <string name="action_block_subtitle">اس یوزر دے سارے پیغام بلاک کرو</string>
 
@@ -287,6 +292,24 @@
     <string name="media_type_file">فائل</string>
 
     <!-- نوٹیفکیشن متن مددگار -->
+    <string name="reaction_preview">ردعمل: %1$s</string>
+    <string name="cd_react_with">%1$s نال ردعمل دیو</string>
+    <string name="cd_more_emoji">ہور ایموجی</string>
+    <string name="emoji_search_hint">ایموجی لبھو</string>
+    <string name="emoji_search_results">نتیجے</string>
+    <string name="emoji_search_empty">“%1$s” لئی کوئی ایموجی نہیں</string>
+    <string name="cd_clear_search">کھوج صاف کرو</string>
+    <string name="cd_emoji_variants">چمڑی دے رنگ</string>
+    <string name="emoji_category_recent">حالیہ ورتے گئے</string>
+    <string name="emoji_category_smileys">سمائلی تے جذبات</string>
+    <string name="emoji_category_people">لوک</string>
+    <string name="emoji_category_animals">جانور تے قدرت</string>
+    <string name="emoji_category_food">کھانا پینا</string>
+    <string name="emoji_category_travel">سفر تے تھاواں</string>
+    <string name="emoji_category_activity">سرگرمیاں</string>
+    <string name="emoji_category_objects">چیزاں</string>
+    <string name="emoji_category_symbols">نشان</string>
+    <string name="emoji_category_flags">جھنڈے</string>
     <string name="notification_sent_image">📷 تصویر بھیجی</string>
     <string name="notification_sent_voice">🎤 وائس پیغام بھیجیا</string>
     <string name="notification_sent_file">📎 فائل بھیجی</string>
