@@ -52,6 +52,7 @@ class MeshPeerListRootTest {
                     onShowVerification = {},
                     onOpenPrivateChat = {},
                     viewModel = viewModel,
+                    groupsViewModel = null,
                 )
             }
         }
@@ -81,6 +82,7 @@ class MeshPeerListRootTest {
                     onShowVerification = {},
                     onOpenPrivateChat = {},
                     viewModel = viewModel,
+                    groupsViewModel = null,
                 )
             }
         }

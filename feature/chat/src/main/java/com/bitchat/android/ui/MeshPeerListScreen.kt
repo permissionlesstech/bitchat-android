@@ -61,10 +61,11 @@ fun MeshPeerListRoot(
     onOpenPrivateChat: (conversationID: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MeshPeerListViewModel = hiltViewModel(),
-    groupsViewModel: GroupsViewModel = hiltViewModel(),
+    // Null leaves the groups card out, for a host with no session to read groups from.
+    groupsViewModel: GroupsViewModel? = hiltViewModel<GroupsViewModel>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val groupSection by groupsViewModel.section.collectAsStateWithLifecycle()
+    val groupSection = groupsViewModel?.section?.collectAsStateWithLifecycle()?.value
     var showNewGroupSheet by remember { mutableStateOf(false) }
     val sheetScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -120,7 +121,7 @@ fun MeshPeerListRoot(
         onNewGroup = { showNewGroupSheet = true },
     )
 
-    if (showNewGroupSheet) {
+    if (showNewGroupSheet && groupsViewModel != null) {
         // A created group opens its own chat over this list.
         NewGroupSheet(viewModel = groupsViewModel, onDismiss = { showNewGroupSheet = false })
     }
