@@ -41,7 +41,12 @@ class PasswordProtectedChannelSendTest {
         rule.runOnUiThread {
             val mesh = session().sessionMesh().unified
             session().sessionMesh().replace(object : MeshService by mesh {
-                override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
+                override fun sendMessage(
+                    content: String,
+                    mentions: List<String>,
+                    channel: String?,
+                    timestampMs: Long
+                ) {
                     sent += content
                 }
             })
