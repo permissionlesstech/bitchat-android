@@ -113,6 +113,65 @@ class PacketRelayManagerTest {
         verify(delegate).broadcastPacket(any())
     }
 
+    @Test
+    fun `broadcast relay preserves ingress link, previous hop, and bridged origin`() = runTest {
+        val packet = createPacket(null)
+        val bridgedOrigin = RoutedPacket.BridgedIngressOrigin("WIFI", "prev-socket", "wifi-link-1")
+        val routedPacket = RoutedPacket(
+            packet = packet,
+            peerID = otherPeerID,
+            relayAddress = "AA:BB:CC:DD:EE:01",
+            ingressLinkID = "ble-link-1",
+            previousHopPeerID = nextHopPeerID,
+            bridgedIngress = bridgedOrigin
+        )
+
+        var captured: RoutedPacket? = null
+        whenever(delegate.broadcastPacket(any())).thenAnswer { invocation ->
+            captured = invocation.getArgument(0)
+            Unit
+        }
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        org.junit.Assert.assertNotNull(captured)
+        org.junit.Assert.assertEquals("AA:BB:CC:DD:EE:01", captured!!.relayAddress)
+        org.junit.Assert.assertEquals("ble-link-1", captured!!.ingressLinkID)
+        org.junit.Assert.assertEquals(nextHopPeerID, captured!!.previousHopPeerID)
+        org.junit.Assert.assertEquals(bridgedOrigin, captured!!.bridgedIngress)
+        org.junit.Assert.assertFalse(captured!!.skipNeighborPruning)
+    }
+
+    @Test
+    fun `failed source-route next hop falls back to broadcast with skipNeighborPruning`() = runTest {
+        val route = listOf(
+            hexStringToPeerBytes(myPeerID),
+            hexStringToPeerBytes(nextHopPeerID)
+        )
+        val packet = createPacket(route, finalRecipientID)
+        val routedPacket = RoutedPacket(
+            packet = packet,
+            peerID = otherPeerID,
+            relayAddress = "AA:BB:CC:DD:EE:01",
+            ingressLinkID = "ble-link-1",
+            previousHopPeerID = otherPeerID
+        )
+        whenever(delegate.sendToPeer(any(), any())).thenReturn(false)
+
+        var captured: RoutedPacket? = null
+        whenever(delegate.broadcastPacket(any())).thenAnswer { invocation ->
+            captured = invocation.getArgument(0)
+            Unit
+        }
+
+        packetRelayManager.handlePacketRelay(routedPacket)
+
+        org.junit.Assert.assertNotNull(captured)
+        org.junit.Assert.assertTrue(captured!!.skipNeighborPruning)
+        org.junit.Assert.assertEquals("ble-link-1", captured!!.ingressLinkID)
+        org.junit.Assert.assertEquals(otherPeerID, captured!!.previousHopPeerID)
+    }
+
     private fun hexStringToPeerBytes(hex: String): ByteArray {
         val result = ByteArray(8)
         var idx = 0

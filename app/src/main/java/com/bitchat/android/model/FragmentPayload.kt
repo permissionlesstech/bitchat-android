@@ -29,6 +29,16 @@ data class FragmentPayload(
     companion object {
         const val HEADER_SIZE = 13
         const val FRAGMENT_ID_SIZE = 8
+        private const val ORIGINAL_TYPE_OFFSET = 12
+
+        /**
+         * Zero-allocation read of the underlying [originalType] byte from an encoded fragment
+         * payload, or `null` if the payload is truncated below [HEADER_SIZE].
+         */
+        fun decodeOriginalType(payloadData: ByteArray): UByte? {
+            if (payloadData.size < HEADER_SIZE) return null
+            return payloadData[ORIGINAL_TYPE_OFFSET].toUByte()
+        }
         
         /**
          * Decode fragment payload from binary data

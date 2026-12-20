@@ -229,28 +229,30 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         return true
     }
 
-    /**
-     * Broadcasts raw bytes to currently connected peer.
-     */
-    private fun broadcastRaw(bytes: ByteArray): Boolean {
-        var accepted = false
-        connectionTracker.peerSockets.forEach { (pid, sock) ->
-            try {
-                sock.write(bytes)
-                accepted = true
-            } catch (e: IOException) {
-                Log.e(TAG, "TX: write failed to ${pid.take(8)}: ${e.message}")
-            }
-        }
-        return accepted
-    }
-
     // TransportLayer implementation
     private fun isDirectWifiPeer(peerID: String): Boolean =
         connectionTracker.getSocketForPeer(peerID) != null
 
     override fun hasEstablishedNoiseSession(peerID: String): Boolean =
         hasEstablishedSession(peerID)
+
+    override fun isIngressLinkCurrent(
+        relayAddress: String?,
+        ingressLinkID: String?,
+        expectedPeerID: String?
+    ): Boolean {
+        val resolved = IngressLinkPolicy.resolve(
+            ingressLinkID = ingressLinkID,
+            relayAddress = relayAddress,
+            links = ingressLinks,
+            currentTransportForRelay = connectionTracker::getSocketForPeer
+        ) ?: return false
+        val verifiedPeer = connectionTracker.verifiedCanonicalPeerIdIfSocketCurrent(
+            resolved.relayAddress,
+            resolved.transport
+        ) ?: return false
+        return expectedPeerID == null || verifiedPeer == expectedPeerID
+    }
 
     override fun send(packet: RoutedPacket) {
         if (NoiseBridgePolicy.shouldDropBridgedLocalNoisePacket(packet.packet, myPeerID, ::isDirectWifiPeer)) return
@@ -314,10 +316,16 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         }
     }
 
-    private fun broadcastSinglePacket(routed: RoutedPacket): Boolean {
-        val data = routed.packet.toBinaryData() ?: return false
-        return broadcastRaw(data)
+    private val packetBroadcaster by lazy {
+        WifiAwarePacketBroadcaster(
+            myPeerID = myPeerID,
+            connectionTracker = connectionTracker,
+            ingressLinks = ingressLinks
+        )
     }
+
+    private fun broadcastSinglePacket(routed: RoutedPacket): Boolean =
+        packetBroadcaster.broadcastSinglePacket(routed)
 
     private fun sendSinglePacketToPeer(peerID: String, packet: BitchatPacket): Boolean {
         val data = packet.toBinaryData() ?: return false
@@ -595,7 +603,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         TransportBridgeService.unregister("WIFI")
         com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("WIFI")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        meshCore.clearDirectPeersForTransportDisable()
 
         if (wasActive) {
             meshCore.sendLeaveAnnouncement()
@@ -657,7 +665,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         TransportBridgeService.unregister("WIFI")
         com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("WIFI")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        meshCore.clearDirectPeersForTransportDisable()
         val oldPublishSession = publishSession
         val oldSubscribeSession = subscribeSession
         val oldWifiAwareSession = wifiAwareSession
@@ -1311,6 +1319,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         val provisionalPeerId = link.relayAddress
         val existingCanonical = connectionTracker.canonicalPeerId(provisionalPeerId)
         if (existingCanonical == observation.peerID) {
+            connectionTracker.markSocketVerified(observation.peerID, link.transport)
             try { meshCore.setDirectConnection(observation.peerID, true) } catch (_: Exception) { }
             return
         }
@@ -1334,6 +1343,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             )
             return
         }
+        connectionTracker.markSocketVerified(observation.peerID, link.transport)
         handleToPeerId.forEach { (handle, peerId) ->
             if (peerId == provisionalPeerId) handleToPeerId[handle] = observation.peerID
         }
@@ -1397,7 +1407,17 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             // Route the packet:
             // - peerID = Originator (who signed it)
             // - relayAddress = Neighbor (who sent it to us over this socket)
-            meshCore.processIncoming(pkt, senderPeerHex, logicalPeerId, ingressLinkID)
+            val previousHopPeerID = connectionTracker.verifiedCanonicalPeerIdIfSocketCurrent(
+                logicalPeerId,
+                socket
+            )
+            meshCore.processIncoming(
+                packet = pkt,
+                peerID = senderPeerHex,
+                relayAddress = logicalPeerId,
+                ingressLinkID = ingressLinkID,
+                previousHopPeerID = previousHopPeerID
+            )
         }
 
         ingressLinks.remove(ingressLinkID, ingressLink)
@@ -1428,15 +1448,19 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             val canonicalPeerId = connectionTracker.canonicalPeerId(initialId)
             if (currentSocket === socket) {
                 connectionTracker.disconnect(initialId)
+                meshCore.setDirectConnection(canonicalPeerId, false)
                 meshCore.removePeer(canonicalPeerId)
                 if (canonicalPeerId != initialId) {
+                    meshCore.setDirectConnection(initialId, false)
                     meshCore.removePeer(initialId)
                 }
             } else if (socket == null && currentSocket == null) {
                 // Fallback: If we don't have a specific socket context but we are already disconnected, ensure cleanup
                 connectionTracker.disconnect(initialId)
+                meshCore.setDirectConnection(canonicalPeerId, false)
                 meshCore.removePeer(canonicalPeerId)
                 if (canonicalPeerId != initialId) {
+                    meshCore.setDirectConnection(initialId, false)
                     meshCore.removePeer(initialId)
                 }
             }

@@ -6,6 +6,8 @@ import com.bitchat.android.mesh.MeshConnectionTracker
 import kotlinx.coroutines.CoroutineScope
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -20,9 +22,16 @@ class WifiAwareConnectionTracker(
         private const val TAG = "WifiAwareConnectionTracker"
     }
 
+    data class PeerSocketEntry(
+        val canonicalPeerId: String,
+        val socket: SyncedSocket,
+        val isVerified: Boolean
+    )
+
     // Active resources per peer
     val peerSockets = ConcurrentHashMap<String, SyncedSocket>()
     private val socketAliases = ConcurrentHashMap<String, String>()
+    private val verifiedSockets = Collections.newSetFromMap(IdentityHashMap<SyncedSocket, Boolean>())
     private val socketBindingLock = Any()
     val serverSockets = ConcurrentHashMap<String, ServerSocket>()
     val networkCallbacks = ConcurrentHashMap<String, ConnectivityManager.NetworkCallback>()
@@ -39,6 +48,7 @@ class WifiAwareConnectionTracker(
 
             // 1. Close client socket
             peerSockets.remove(canonicalId)?.let {
+                verifiedSockets.remove(it)
                 try { it.close() } catch (e: Exception) { Log.w(TAG, "Error closing socket for $id: ${e.message}") }
             }
             socketAliases.entries.removeIf { it.key == id || it.key == canonicalId || it.value == canonicalId }
@@ -78,7 +88,10 @@ class WifiAwareConnectionTracker(
             val canonicalPeerId = resolveCanonicalPeerId(peerId)
             // Close previous socket if one exists to prevent zombie readers
             peerSockets[canonicalPeerId]?.let {
-                try { it.close() } catch (_: Exception) {}
+                if (it !== socket) {
+                    verifiedSockets.remove(it)
+                    try { it.close() } catch (_: Exception) {}
+                }
             }
             peerSockets[canonicalPeerId] = socket
             removePendingConnection(peerId) // Clear retry state on success
@@ -92,6 +105,49 @@ class WifiAwareConnectionTracker(
     }
 
     fun canonicalPeerId(peerId: String): String = resolveCanonicalPeerId(peerId)
+
+    /**
+     * Marks [socket] as cryptographically verified for [peerId] if and only if [socket] is still
+     * the active socket bound to [peerId]'s canonical ID.
+     */
+    fun markSocketVerified(peerId: String, socket: SyncedSocket): Boolean =
+        synchronized(socketBindingLock) {
+            val canonical = resolveCanonicalPeerId(peerId)
+            if (peerSockets[canonical] !== socket) return@synchronized false
+            verifiedSockets.add(socket)
+            true
+        }
+
+    fun isSocketVerified(socket: SyncedSocket): Boolean =
+        synchronized(socketBindingLock) {
+            socket in verifiedSockets
+        }
+
+    /**
+     * Returns the canonical peer ID if [expectedSocket] is still the active, verified socket for
+     * [peerId]; otherwise returns `null` (provisional or replaced socket).
+     */
+    fun verifiedCanonicalPeerIdIfSocketCurrent(
+        peerId: String,
+        expectedSocket: SyncedSocket
+    ): String? = synchronized(socketBindingLock) {
+        val canonical = resolveCanonicalPeerId(peerId)
+        if (peerSockets[canonical] !== expectedSocket || expectedSocket !in verifiedSockets) {
+            return@synchronized null
+        }
+        canonical
+    }
+
+    /** Atomic snapshot of all active peer sockets along with their verification state. */
+    fun snapshotPeerSockets(): List<PeerSocketEntry> = synchronized(socketBindingLock) {
+        peerSockets.entries.map { (canonicalId, sock) ->
+            PeerSocketEntry(
+                canonicalPeerId = canonicalId,
+                socket = sock,
+                isVerified = sock in verifiedSockets
+            )
+        }
+    }
 
     fun rebindPeerId(previousPeerId: String, resolvedPeerId: String, socket: SyncedSocket): String {
         return synchronized(socketBindingLock) {
@@ -138,6 +194,7 @@ class WifiAwareConnectionTracker(
 
         peerSockets[resolvedPeerId]?.let { current ->
             if (current !== socket) {
+                verifiedSockets.remove(current)
                 try { current.close() } catch (_: Exception) { }
             }
         }

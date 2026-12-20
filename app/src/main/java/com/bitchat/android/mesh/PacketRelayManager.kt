@@ -74,6 +74,7 @@ class PacketRelayManager(private val myPeerID: String) {
         }
         
         // Source-based routing: if route is set and includes us, try targeted next-hop forwarding
+        var sourceRouteFallback = false
         val route = relayPacket.route
         if (!route.isNullOrEmpty()) {
             // Check for duplicate hops to prevent routing loops
@@ -94,12 +95,22 @@ class PacketRelayManager(private val myPeerID: String) {
                     }
                 }
                 if (nextHopIdHex != null) {
-                    val success = try { delegate?.sendToPeer(nextHopIdHex, RoutedPacket(relayPacket, peerID, routed.relayAddress)) } catch (_: Exception) { false } ?: false
+                    val nextHopRouted = RoutedPacket(
+                        packet = relayPacket,
+                        peerID = peerID,
+                        relayAddress = routed.relayAddress,
+                        ingressLinkID = routed.ingressLinkID,
+                        previousHopPeerID = routed.previousHopPeerID,
+                        skipNeighborPruning = routed.skipNeighborPruning,
+                        bridgedIngress = routed.bridgedIngress
+                    )
+                    val success = try { delegate?.sendToPeer(nextHopIdHex, nextHopRouted) } catch (_: Exception) { false } ?: false
                     if (success) {
                         Log.i(TAG, "📦 Source-route relay: ${peerID.take(8)} -> ${nextHopIdHex.take(8)} (type ${'$'}{packet.type}, TTL ${'$'}{relayPacket.ttl})")
                         return
                     } else {
                         Log.w(TAG, "Source-route next hop ${nextHopIdHex.take(8)} not directly connected; falling back to broadcast")
+                        sourceRouteFallback = true
                     }
                 }
             }
@@ -108,7 +119,17 @@ class PacketRelayManager(private val myPeerID: String) {
         // Apply relay logic based on packet type and debug switch
         val shouldRelay = isRelayEnabled() && shouldRelayPacket(relayPacket, networkSize)
         if (shouldRelay) {
-            relayPacket(RoutedPacket(relayPacket, peerID, routed.relayAddress))
+            relayPacket(
+                RoutedPacket(
+                    packet = relayPacket,
+                    peerID = peerID,
+                    relayAddress = routed.relayAddress,
+                    ingressLinkID = routed.ingressLinkID,
+                    previousHopPeerID = routed.previousHopPeerID,
+                    skipNeighborPruning = routed.skipNeighborPruning || sourceRouteFallback,
+                    bridgedIngress = routed.bridgedIngress
+                )
+            )
         } else {
             Log.d(TAG, "Relay decision: NOT relaying packet type ${packet.type}")
         }

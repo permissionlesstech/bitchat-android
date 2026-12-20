@@ -56,6 +56,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private val peerManager = PeerManager()
     private val fragmentManager = FragmentManager()
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val topologyAnnounceLock = Any()
+    private var topologyAnnounceJob: Job? = null
     private val readReceiptRetrySender = RetryingControlPacketSender(serviceScope)
     private val authenticatedPeerStateStore = SecureAuthenticatedPeerStateStore(context)
     private val authenticatedPeerState by lazy {
@@ -236,6 +238,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         peerManager.isPeerDirectlyConnected = { peerID ->
             connectionManager.hasObservedPeer(peerID)
         }
+        try {
+            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+                .setLocalPeerID(myPeerID)
+        } catch (_: Exception) { }
     }
 
     private fun isDirectBlePeer(peerID: String): Boolean =
@@ -243,6 +249,16 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     override fun hasEstablishedNoiseSession(peerID: String): Boolean =
         hasEstablishedSession(peerID)
+
+    override fun isIngressLinkCurrent(
+        relayAddress: String?,
+        ingressLinkID: String?,
+        expectedPeerID: String?
+    ): Boolean {
+        if (relayAddress.isNullOrBlank() || ingressLinkID.isNullOrBlank()) return false
+        val observed = connectionManager.getObservedPeerForLink(relayAddress, ingressLinkID) ?: return false
+        return expectedPeerID == null || observed == expectedPeerID
+    }
 
     override fun send(packet: RoutedPacket) {
         if (!isBleTransportEnabled()) return
@@ -668,6 +684,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                             TAG,
                             "Observed direct BLE route ${observation.relayAddress} to ${observation.peerID}"
                         )
+                        try {
+                            com.bitchat.android.services.AppStateStore.setTransportDirectPeers(
+                                "BLE",
+                                connectionManager.getAddressPeerSnapshot().values.toSet()
+                            )
+                        } catch (_: Exception) { }
                         try { peerManager.refreshPeerList() } catch (_: Exception) { }
                         try {
                             gossipSyncManager.scheduleInitialSyncToPeer(observation.peerID, 1_000)
@@ -762,8 +784,17 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     myPeerID = myPeerID
                 )
             } catch (_: Exception) { }
+            val previousHopPeerID = device?.address?.let {
+                connectionManager.getObservedPeerForLink(it, ingressLinkID)
+            }
             packetProcessor.processPacket(
-                RoutedPacket(packet, peerID, device?.address, ingressLinkID = ingressLinkID)
+                RoutedPacket(
+                    packet = packet,
+                    peerID = peerID,
+                    relayAddress = device?.address,
+                    ingressLinkID = ingressLinkID,
+                    previousHopPeerID = previousHopPeerID
+                )
             )
         }
             
@@ -808,6 +839,27 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 // period (no other link, no traffic), tear down their Noise session instead of
                 // waiting for the 3-minute stale-peer sweep.
                 if (peerID != null) {
+                    if (!connectionManager.hasObservedPeer(peerID)) {
+                        val remainingBlePeers = connectionManager.getAddressPeerSnapshot().values.toSet()
+                        try {
+                            com.bitchat.android.services.AppStateStore.setTransportDirectPeers("BLE", remainingBlePeers)
+                        } catch (_: Exception) { }
+                        val stillDirectElsewhere = try {
+                            peerID in com.bitchat.android.services.AppStateStore.getDirectPeers()
+                        } catch (_: Exception) { false }
+                        if (!stillDirectElsewhere) {
+                            try {
+                                com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+                                    .removeDirectEdge(myPeerID, peerID)
+                            } catch (_: Exception) { }
+                            val anyDirectRemaining = remainingBlePeers.isNotEmpty() || try {
+                                com.bitchat.android.services.AppStateStore.getDirectPeers().isNotEmpty()
+                            } catch (_: Exception) { false }
+                            if (anyDirectRemaining) {
+                                scheduleTopologyChangeAnnounce()
+                            }
+                        }
+                    }
                     val disconnectedAt = System.currentTimeMillis()
                     serviceScope.launch {
                         delay(PEER_DISCONNECT_GRACE_MS)
@@ -860,11 +912,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
         if (!isBleTransportEnabled()) {
             Log.i(TAG, "BLE transport disabled by debug settings; not starting mesh service")
+            clearBleDirectPeersAndPruneGraph()
             connectionManager.disableTransport()
             TransportBridgeService.unregister("BLE")
             com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
             try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
-            try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
             return
         }
         if (terminated) {
@@ -897,13 +949,31 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     }
 
+    private fun clearBleDirectPeersAndPruneGraph() {
+        val previousBlePeers = connectionManager.getAddressPeerSnapshot().values.toSet()
+        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
+        val remainingElsewhere = try {
+            com.bitchat.android.services.AppStateStore.getDirectPeers()
+        } catch (_: Exception) { emptySet() }
+        val graph = try {
+            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+        } catch (_: Exception) { null }
+        if (graph != null) {
+            previousBlePeers.forEach { peerID ->
+                if (peerID !in remainingElsewhere) {
+                    try { graph.removeDirectEdge(myPeerID, peerID) } catch (_: Exception) { }
+                }
+            }
+        }
+    }
+
     private fun pauseServicesForTransportDisable() {
         Log.i(TAG, "Disabling BLE mesh transport")
         isActive = false
         com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
         TransportBridgeService.unregister("BLE")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
+        clearBleDirectPeersAndPruneGraph()
         noiseDirectLink.clearAll()
         connectionManager.disableTransport()
         try { peerManager.refreshPeerList() } catch (_: Exception) { }
@@ -922,7 +992,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         isActive = false
         TransportBridgeService.unregister("BLE")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
+        clearBleDirectPeersAndPruneGraph()
         
         // Send leave announcement
         sendLeaveAnnouncement()
@@ -1420,6 +1490,18 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     }
     
+    private fun scheduleTopologyChangeAnnounce() {
+        synchronized(topologyAnnounceLock) {
+            topologyAnnounceJob?.cancel()
+            topologyAnnounceJob = serviceScope.launch {
+                delay(500L)
+                if (isActive && isBleTransportEnabled()) {
+                    sendBroadcastAnnounce()
+                }
+            }
+        }
+    }
+
     /**
      * Send broadcast announce with TLV-encoded identity announcement - exactly like iOS
      */
