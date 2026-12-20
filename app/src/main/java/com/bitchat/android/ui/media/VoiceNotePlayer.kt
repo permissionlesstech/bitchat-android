@@ -13,6 +13,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import android.media.MediaPlayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,14 +44,16 @@ fun VoiceNotePlayer(
     var isError by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
     var durationMs by remember { mutableStateOf(0) }
-    val player = remember { MediaPlayer() }
+    // Made and pointed at its file off the main thread: both are calls into the media server,
+    // and every voice note that scrolls into view would otherwise make them during the scroll.
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
 
     // Seek function - position is a fraction from 0.0 to 1.0
     val seekTo: (Float) -> Unit = { position ->
         if (isPrepared && durationMs > 0) {
             val seekMs = (position * durationMs).toInt().coerceIn(0, durationMs)
             try {
-                player.seekTo(seekMs)
+                player?.seekTo(seekMs)
                 progress = position  // Update progress immediately for UI responsiveness
             } catch (_: Exception) {}
         }
@@ -59,23 +65,48 @@ fun VoiceNotePlayer(
         progress = 0f
         durationMs = 0
         isPlaying = false
+        player?.let { previous ->
+            player = null
+            try { previous.release() } catch (_: Exception) {}
+        }
+        // Not cancellable, so a player made just as the row leaves is released below, not leaked.
+        val created = withContext(NonCancellable + Dispatchers.IO) {
+            runCatching {
+                MediaPlayer().apply {
+                    try {
+                        setDataSource(path)
+                    } catch (error: Exception) {
+                        release()
+                        throw error
+                    }
+                }
+            }.getOrNull()
+        }
+        if (created == null) {
+            isError = true
+            return@LaunchedEffect
+        }
+        if (!isActive) {
+            try { created.release() } catch (_: Exception) {}
+            return@LaunchedEffect
+        }
+        // Made off a looper thread, the player reports back on the main one.
         try {
-            player.reset()
-            player.setOnPreparedListener {
+            created.setOnPreparedListener {
                 isPrepared = true
-                durationMs = try { player.duration } catch (_: Exception) { 0 }
+                durationMs = try { created.duration } catch (_: Exception) { 0 }
             }
-            player.setOnCompletionListener {
+            created.setOnCompletionListener {
                 isPlaying = false
                 progress = 1f
             }
-            player.setOnErrorListener { _, _, _ ->
+            created.setOnErrorListener { _, _, _ ->
                 isError = true
                 isPlaying = false
                 true
             }
-            player.setDataSource(path)
-            player.prepareAsync()
+            player = created
+            created.prepareAsync()
         } catch (_: Exception) {
             isError = true
         }
@@ -83,16 +114,20 @@ fun VoiceNotePlayer(
 
     LaunchedEffect(isPlaying, isPrepared) {
         try {
-            if (isPlaying && isPrepared) player.start() else if (isPrepared && player.isPlaying) player.pause()
+            val current = player
+            if (current != null && isPrepared) {
+                if (isPlaying) current.start() else if (current.isPlaying) current.pause()
+            }
         } catch (_: Exception) {}
     }
     LaunchedEffect(isPlaying, isPrepared) {
         while (isPlaying && isPrepared) {
-            progress = try { player.currentPosition.toFloat() / (player.duration.toFloat().coerceAtLeast(1f)) } catch (_: Exception) { 0f }
+            val current = player ?: break
+            progress = try { current.currentPosition.toFloat() / (current.duration.toFloat().coerceAtLeast(1f)) } catch (_: Exception) { 0f }
             kotlinx.coroutines.delay(100)
         }
     }
-    DisposableEffect(Unit) { onDispose { try { player.release() } catch (_: Exception) {} } }
+    DisposableEffect(Unit) { onDispose { try { player?.release() } catch (_: Exception) {} } }
 
     val paper = LocalPaperBubbleStyle.current
     val palette = LocalBitchatPalette.current

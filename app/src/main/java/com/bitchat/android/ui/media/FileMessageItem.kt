@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +41,7 @@ import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatPalette
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -105,13 +109,18 @@ fun FileMessageItem(
     val openLabel = stringResource(com.bitchat.android.R.string.cd_file)
 
     Column(
-        modifier = if (framed) {
-            modifier
-                .widthIn(min = 220.dp, max = 300.dp)
-                .paperSurface(palette, PaperShapes.CardSmall, elevation = PaperElevation.Raised)
-        } else {
-            modifier.widthIn(min = 200.dp, max = 280.dp)
-        }
+        modifier = (
+            if (framed) {
+                modifier
+                    .widthIn(min = 220.dp, max = 300.dp)
+                    .paperSurface(palette, PaperShapes.CardSmall, elevation = PaperElevation.Raised)
+            } else {
+                modifier.widthIn(min = 200.dp, max = 280.dp)
+            }
+            )
+            // Inside the surface, so its shadow is not clipped. Eases the card shorter when
+            // sending ends: the progress bar leaves, and the name gets back the cancel button's room.
+            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
     ) {
         Row(
             modifier = Modifier

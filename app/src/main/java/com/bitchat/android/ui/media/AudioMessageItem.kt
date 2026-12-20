@@ -62,7 +62,12 @@ fun AudioMessageItem(
         onMessageLongPress = onMessageLongPress,
         modifier = modifier,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // One width for the whole row, so the live label and the cancel button take their room
+        // from the waveform rather than widening the card while the note is going out.
+        Row(
+            modifier = if (bubbles) Modifier.width(232.dp) else Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (isLive) {
                 com.bitchat.android.core.ui.component.paper.PaperDot(
                     color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
@@ -79,7 +84,7 @@ fun AudioMessageItem(
                 path = path,
                 progressOverride = overrideProgress,
                 progressColor = overrideColor,
-                modifier = if (bubbles) Modifier.width(232.dp) else Modifier
+                modifier = Modifier.weight(1f)
             )
             val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
             if (showCancel) {
