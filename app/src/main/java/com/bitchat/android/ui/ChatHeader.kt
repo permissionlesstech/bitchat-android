@@ -571,7 +571,8 @@ fun PeerCounter(
     geohashPeople: List<GeoPerson>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showJoinedChannelCount: Boolean = true
+    showJoinedChannelCount: Boolean = true,
+    bridgedPeerCount: Int = 0
 ) {
     val palette = LocalBitchatPalette.current
     val colorScheme = MaterialTheme.colorScheme
@@ -628,6 +629,25 @@ fun PeerCounter(
             fontWeight = FontWeight.Medium
         )
 
+        if (selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location &&
+            bridgedPeerCount > 0
+        ) {
+            val bridgeCyan = Color(0xFF00BCD4)
+            Icon(
+                imageVector = Icons.Filled.Hub,
+                contentDescription = stringResource(R.string.cd_bridged_peers, bridgedPeerCount),
+                modifier = Modifier.size(15.dp),
+                tint = bridgeCyan
+            )
+            AnimatedCount(
+                count = bridgedPeerCount,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = HeaderTextSize,
+                color = bridgeCyan,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
         if (showJoinedChannelCount && joinedChannels.isNotEmpty()) {
             AnimatedCount(
                 count = joinedChannels.size,
@@ -652,7 +672,7 @@ fun ChatHeaderContent(
     onTripleClick: () -> Unit,
     onShowAppInfo: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit
+    onPlaceFeedClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -675,7 +695,7 @@ fun ChatHeaderContent(
                 onTripleTitleClick = onTripleClick,
                 onSidebarClick = onSidebarClick,
                 onLocationChannelsClick = onLocationChannelsClick,
-                onLocationNotesClick = onLocationNotesClick,
+                onPlaceFeedClick = onPlaceFeedClick,
                 viewModel = viewModel
             )
         }
@@ -715,7 +735,7 @@ private fun MainHeader(
     onTripleTitleClick: () -> Unit,
     onSidebarClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit,
+    onPlaceFeedClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -727,6 +747,7 @@ private fun MainHeader(
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val crowdingMode = headerCrowdingMode(maxWidth)
@@ -771,7 +792,7 @@ private fun MainHeader(
                 )
             }
 
-            // Order, left to right: unread DMs, notes, channel, people. This cluster is measured
+            // Order, left to right: unread DMs, place feed, channel, people. This cluster is measured
             // before the weighted nickname, so actions cannot be pushed off-screen by identity.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -795,10 +816,7 @@ private fun MainHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    LocationNotesButton(
-                        viewModel = viewModel,
-                        onClick = onLocationNotesClick
-                    )
+                    PlaceFeedButton(onClick = onPlaceFeedClick)
 
                     LocationChannelsButton(
                         viewModel = viewModel,
@@ -814,11 +832,40 @@ private fun MainHeader(
                     isConnected = isConnected,
                     selectedLocationChannel = selectedLocationChannel,
                     geohashPeople = geohashPeople,
+                    bridgedPeerCount = bridgeUiState.participants.size,
                     onClick = onSidebarClick,
                     showJoinedChannelCount = crowdingMode == HeaderCrowdingMode.Full
                 )
             }
         }
+    }
+}
+
+/**
+ * Entry point to the Place Feed. Always visible in the main header (mesh and location channels
+ * alike) because the feed is reachable only from here: nothing about it is shown anywhere else
+ * in the app. The glyph is Tor-tinted like the globe, since everything the feed fetches goes
+ * over Tor.
+ */
+@Composable
+private fun PlaceFeedButton(onClick: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    val contentDescription = stringResource(R.string.cd_open_place_feed)
+    val torVisual = rememberTorConnectionVisual(normal = colorScheme.primary)
+
+    Box(
+        modifier = Modifier
+            .size(HeaderTapTarget)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
+        contentAlignment = Alignment.Center
+    ) {
+        TorAwareHeaderIcon(
+            painter = painterResource(R.drawable.ic_spec_place_feed),
+            tint = torVisual.tint,
+            isProgress = torVisual.isProgress,
+            contentDescription = contentDescription
+        )
     }
 }
 

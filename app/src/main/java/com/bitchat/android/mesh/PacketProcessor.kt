@@ -144,6 +144,19 @@ class PacketProcessor(
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
             MessageType.MESSAGE -> handleMessage(routed)
             MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
+            MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
+            MessageType.NOSTR_CARRIER -> {
+                val broadcastRecipient = delegate?.getBroadcastRecipient()
+                val isBroadcast = packet.recipientID == null ||
+                    (broadcastRecipient != null && packet.recipientID.contentEquals(broadcastRecipient))
+                validPacket = when {
+                    packetRelayManager.isPacketAddressedToMe(packet) ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = true) ?: false
+                    isBroadcast ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = false) ?: false
+                    else -> true // Directed to another peer: let PacketRelayManager forward it.
+                }
+            }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> handleFragment(routed)
@@ -202,6 +215,11 @@ class PacketProcessor(
      */
     private suspend fun handleMessage(routed: RoutedPacket) {
         delegate?.handleMessage(routed)
+    }
+
+    /** Rejected group packets are not relayed and do not prove the sender is nearby. */
+    private suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
+        return delegate?.handleGroupMessage(routed) ?: false
     }
     
     /**
@@ -292,6 +310,8 @@ interface PacketProcessorDelegate {
     suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
     suspend fun handleMessage(routed: RoutedPacket)
+    suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
+    suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
     fun handleFragment(packet: BitchatPacket): BitchatPacket?
