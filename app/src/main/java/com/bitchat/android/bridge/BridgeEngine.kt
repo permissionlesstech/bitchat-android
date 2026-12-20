@@ -27,7 +27,7 @@ internal class BridgeEngine(
     private val deps: Dependencies,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val verifySignature: (NostrEvent) -> Boolean = { it.isValidSignature() },
-    scheduleTimer: (delayMs: Long, action: () -> Unit) -> Unit = { _, _ -> },
+    private val scheduleTimer: (delayMs: Long, action: () -> Unit) -> Unit = { _, _ -> },
     jitterDelayMs: () -> Long = { kotlin.random.Random.nextLong(200L, 1_501L) }
 ) {
     interface Dependencies {
@@ -100,6 +100,8 @@ internal class BridgeEngine(
     // eventId -> untrusted radioMessageIdHint (liveness-pruned, mirroring iOS recordRadioAlias).
     private val injectedRadioAliases = LinkedHashMap<String, String>()
     private val participants = LinkedHashMap<String, BridgedParticipant>()
+    private var participantPruneScheduled = false
+    private var participantPruneGeneration = 0L
 
     var isEnabled: Boolean = false
         private set
@@ -149,6 +151,8 @@ internal class BridgeEngine(
             globalInboundRate.clear()
             perSignerInboundRate.clear()
             participants.clear()
+            participantPruneScheduled = false
+            participantPruneGeneration++
             val hadCell = activeCell != null
             activeCell = null
             activeCellLiveToken = null
@@ -418,6 +422,9 @@ internal class BridgeEngine(
         relay.drainQueuedUplinks { item ->
             if (deps.publishToCellRelays(item.event, item.scope, liveLocationToken = null)) {
                 relay.publishedEventIds.add(item.event.id)
+                true
+            } else {
+                false
             }
         }
     }
@@ -436,6 +443,8 @@ internal class BridgeEngine(
         observedRadioMessageIds.clear()
         injectedRadioAliases.clear()
         participants.clear()
+        participantPruneScheduled = false
+        participantPruneGeneration++
         globalInboundRate.clear()
         perSignerInboundRate.clear()
         if (hadCell) deps.onActiveCellChanged(null)
@@ -617,7 +626,22 @@ internal class BridgeEngine(
         val previous = participants[pubkey]
         val resolvedName = nickname?.trim()?.takeIf { it.isNotEmpty() } ?: previous?.nickname
         participants[pubkey] = BridgedParticipant(pubkey, resolvedName, now)
+        scheduleParticipantPruneIfNeeded()
         emitState()
+    }
+
+    private fun scheduleParticipantPruneIfNeeded() {
+        if (participantPruneScheduled || participants.isEmpty()) return
+        val earliestLastSeen = participants.values.minOfOrNull { it.lastSeenMs } ?: return
+        val delayMs = (earliestLastSeen + PARTICIPANT_FRESHNESS_MS - nowMs()).coerceAtLeast(1_000L)
+        participantPruneScheduled = true
+        val gen = ++participantPruneGeneration
+        scheduleTimer(delayMs) {
+            if (gen != participantPruneGeneration) return@scheduleTimer
+            participantPruneScheduled = false
+            pruneParticipants()
+            scheduleParticipantPruneIfNeeded()
+        }
     }
 
     private fun pruneParticipants() {

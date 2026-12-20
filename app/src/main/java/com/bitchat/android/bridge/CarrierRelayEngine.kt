@@ -1,7 +1,9 @@
 package com.bitchat.android.bridge
 
 import com.bitchat.android.nostr.NostrEvent
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Insertion-ordered bounded ID set that evicts the oldest entry past [capacity].
@@ -233,16 +235,19 @@ internal class CarrierRelayEngine(
         return true
     }
 
-    fun drainQueuedUplinks(publish: (QueuedUplink) -> Unit) {
+    fun drainQueuedUplinks(publish: (QueuedUplink) -> Boolean) {
         if (_queuedUplinks.isEmpty()) return
         val snapshot = _queuedUplinks.toList()
         _queuedUplinks.clear()
         for (item in snapshot) {
-            if (!publishedEventIds.contains(item.event.id) &&
-                !meshBroadcastEventIds.contains(item.event.id) &&
-                isFresh(item.event)
+            if (publishedEventIds.contains(item.event.id) ||
+                meshBroadcastEventIds.contains(item.event.id) ||
+                !isFresh(item.event)
             ) {
-                publish(item)
+                continue
+            }
+            if (!publish(item)) {
+                enqueueUplink(item)
             }
         }
     }
@@ -334,5 +339,61 @@ internal class CarrierRelayEngine(
         downlinkSendTimes.clear()
         downlinkDrainScheduled = false
         signatureRate.reset()
+    }
+}
+
+/**
+ * Bounded, byte-accounted FIFO admission queue for inbound `NOSTR_CARRIER` packets.
+ *
+ * Ensures sustained carrier floods cannot grow pending payloads beyond [maxPackets] or
+ * [maxBytes] even when carriers arrive faster than the serial bridge runtime drains them.
+ */
+internal class BoundedCarrierQueue<T>(
+    private val maxPackets: Int = 64,
+    private val maxBytes: Int = 256 * 1024
+) {
+    init {
+        require(maxPackets > 0) { "maxPackets must be positive" }
+        require(maxBytes > 0) { "maxBytes must be positive" }
+    }
+
+    private data class Entry<T>(val item: T, val bytes: Int)
+
+    private val channel = Channel<Entry<T>>(capacity = maxPackets)
+    private val pendingBytes = AtomicInteger(0)
+
+    val currentPendingBytes: Int
+        get() = pendingBytes.get()
+
+    fun tryEnqueue(item: T, payloadBytes: Int): Boolean {
+        val bytes = payloadBytes.coerceAtLeast(1)
+        if (!tryReserveBytes(bytes)) return false
+        val sent = channel.trySend(Entry(item, bytes)).isSuccess
+        if (!sent) {
+            pendingBytes.addAndGet(-bytes)
+            return false
+        }
+        return true
+    }
+
+    suspend fun receive(): T {
+        val entry = channel.receive()
+        pendingBytes.addAndGet(-entry.bytes)
+        return entry.item
+    }
+
+    fun clear() {
+        while (true) {
+            val dropped = channel.tryReceive().getOrNull() ?: break
+            pendingBytes.addAndGet(-dropped.bytes)
+        }
+    }
+
+    private fun tryReserveBytes(bytes: Int): Boolean {
+        while (true) {
+            val current = pendingBytes.get()
+            if (current + bytes > maxBytes) return false
+            if (pendingBytes.compareAndSet(current, current + bytes)) return true
+        }
     }
 }

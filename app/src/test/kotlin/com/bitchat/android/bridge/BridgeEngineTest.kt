@@ -23,6 +23,7 @@ class BridgeEngineTest {
         var meshAdvertisedCell: String? = null,
         var bridgePeers: List<String> = listOf("1122334455667788"),
         var subscriptionOpens: Boolean = true,
+        var publishSucceeds: Boolean = true,
         var signatureValid: (NostrEvent) -> Boolean = { true },
         var livePolicyOverride: BridgeOutboundPolicy? = null,
         var liveConsentActive: Boolean = true
@@ -50,6 +51,7 @@ class BridgeEngineTest {
                     cell: String,
                     liveLocationToken: Long?
                 ): Boolean {
+                    if (!publishSucceeds) return false
                     published += Triple(event, cell, liveLocationToken)
                     return true
                 }
@@ -246,8 +248,7 @@ class BridgeEngineTest {
         val remote = h.remoteMeshEvent("across town")
         h.engine.handleRendezvousEvent(remote)
         assertEquals(1, h.engine.pendingDownlinkCount)
-        assertEquals(1, h.scheduledTimers.size)
-        assertEquals(500L, h.scheduledTimers.first().first)
+        assertTrue(h.scheduledTimers.any { it.first == 500L })
 
         // Another gateway's FROM_BRIDGE broadcast arrives before our jitter timer fires.
         val peerCarrier = requireNotNull(
@@ -391,5 +392,51 @@ class BridgeEngineTest {
         )
         assertFalse(blockedByLocation)
         assertTrue(h.directedSends.isEmpty())
+    }
+
+    @Test
+    fun passiveParticipantsExpireEvenWhenBridgingIsDisabled() {
+        val h = Harness(relaysConnected = false)
+        assertFalse(h.engine.isEnabled)
+
+        val remote = h.remoteMeshEvent(content = "hello passively", nickname = "bob")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", remote)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-bridge", directedToUs = false))
+        assertEquals(1, h.latestState.participants.size)
+        assertEquals(1, h.scheduledTimers.size)
+        assertEquals(BridgeEngine.PARTICIPANT_FRESHNESS_MS, h.scheduledTimers.first().first)
+
+        // Advance past PARTICIPANT_FRESHNESS_MS with bridging still disabled and fire expiry timer.
+        h.nowMs += BridgeEngine.PARTICIPANT_FRESHNESS_MS + 1_000L
+        h.fireTimers()
+        assertTrue(h.latestState.participants.isEmpty())
+        assertTrue(h.scheduledTimers.isEmpty())
+    }
+
+    @Test
+    fun queuedBridgeUplinksAreRetainedWhenCellRelayPublicationFails() {
+        val h = Harness(relaysConnected = false, publishSucceeds = false)
+        h.engine.setEnabled(true)
+
+        val deposit = h.remoteMeshEvent(content = "queued bridge uplink")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", deposit)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-mesh", directedToUs = true))
+        assertEquals(1, h.engine.queuedUplinkCount)
+
+        // Relays connect while geo-relay directory is unavailable -> publish returns false.
+        h.relaysConnected = true
+        h.engine.flushQueuedUplinks()
+        assertTrue(h.published.isEmpty())
+        assertEquals(1, h.engine.queuedUplinkCount)
+
+        // Relay directory refreshes -> publish succeeds and drains the queue.
+        h.publishSucceeds = true
+        h.engine.onRelayDirectoryRefreshed()
+        assertTrue(h.published.any { it.first.id == deposit.id })
+        assertEquals(0, h.engine.queuedUplinkCount)
     }
 }

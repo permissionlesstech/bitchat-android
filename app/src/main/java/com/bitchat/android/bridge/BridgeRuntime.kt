@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
 
@@ -73,6 +74,15 @@ class BridgeRuntime private constructor(
     private val rendezvousSubscription = RelaySubscriptionSlot("mesh-bridge-rendezvous")
     private var localLocationCell: Pair<String, Long?>? = null
     private var maintenanceJob: Job? = null
+    private data class PendingCarrier(
+        val carrier: NostrCarrierPacket,
+        val fromPeerID: String,
+        val directedToUs: Boolean
+    )
+    private val carrierQueue = BoundedCarrierQueue<PendingCarrier>(
+        maxPackets = MAX_PENDING_CARRIERS,
+        maxBytes = MAX_PENDING_CARRIER_BYTES
+    )
 
     private val relayManager: NostrRelayManager by lazy {
         NostrRelayManager.getInstance(appContext)
@@ -324,6 +334,29 @@ class BridgeRuntime private constructor(
             }
         }
 
+        // Single bounded consumer for inbound NOSTR_CARRIER packets; yields between carriers
+        // so control operations (disable / Nearby-only / panic wipe) are never starved.
+        scope.launch {
+            while (true) {
+                val pending = carrierQueue.receive()
+                if (panicQuiesced) continue
+                if (pending.carrier.direction.isBridge) {
+                    bridgeEngine.handleMeshCarrier(
+                        pending.carrier,
+                        pending.fromPeerID,
+                        pending.directedToUs
+                    )
+                } else {
+                    gatewayEngine.handleMeshCarrier(
+                        pending.carrier,
+                        pending.fromPeerID,
+                        pending.directedToUs
+                    )
+                }
+                yield()
+            }
+        }
+
         // Observe live neighborhood geohash cell from LocationChannelManager.
         scope.launch {
             locationChannels.availableChannels.collect { channels ->
@@ -486,7 +519,9 @@ class BridgeRuntime private constructor(
         panicQuiesced = true
         enabledSnapshot = false
         activeCellSnapshot = null
+        carrierQueue.clear()
         return withContext(serialDispatcher) {
+            carrierQueue.clear()
             stopMaintenanceLoop()
             localLocationCell = null
             gatewayEngine.wipe()
@@ -564,13 +599,13 @@ class BridgeRuntime private constructor(
         val carrier = NostrCarrierPacket.decode(payload) ?: return false
         // Validate addressing mode synchronously so malformed packets are rejected immediately.
         if (carrier.direction.isDirected != directedToUs) return false
-        scope.launch {
-            if (panicQuiesced) return@launch
-            if (carrier.direction.isBridge) {
-                bridgeEngine.handleMeshCarrier(carrier, fromPeerID, directedToUs)
-            } else {
-                gatewayEngine.handleMeshCarrier(carrier, fromPeerID, directedToUs)
-            }
+        val admitted = carrierQueue.tryEnqueue(
+            PendingCarrier(carrier, fromPeerID, directedToUs),
+            payload.size
+        )
+        if (!admitted) {
+            Log.w(TAG, "Dropping inbound NOSTR_CARRIER: bounded admission queue saturated")
+            return false
         }
         return true
     }
@@ -625,6 +660,8 @@ class BridgeRuntime private constructor(
         private const val KEY_ENABLED = "bridge_enabled_v1"
         private const val OWNER_BRIDGE = "mesh-bridge"
         private const val GEOHASH_RELAY_COUNT = 5
+        private const val MAX_PENDING_CARRIERS = 64
+        private const val MAX_PENDING_CARRIER_BYTES = 256 * 1024
 
         @Volatile
         private var instance: BridgeRuntime? = null

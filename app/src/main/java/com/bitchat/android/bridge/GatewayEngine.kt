@@ -189,7 +189,8 @@ internal class GatewayEngine(
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
 
         val accepted = if (deps.isRelaysConnected()) {
-            publishUplink(event, canonical)
+            publishUplink(event, canonical) ||
+                relay.enqueueUplink(CarrierRelayEngine.QueuedUplink(depositor, canonical, event))
         } else {
             relay.enqueueUplink(CarrierRelayEngine.QueuedUplink(depositor, canonical, event))
         }

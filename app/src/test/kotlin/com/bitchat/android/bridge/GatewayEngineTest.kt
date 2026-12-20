@@ -3,6 +3,7 @@ package com.bitchat.android.bridge
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.nostr.NostrEvent
 import com.bitchat.android.nostr.NostrKind
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +17,7 @@ class GatewayEngineTest {
         var currentGeohash: String? = "u4pruy",
         var gatewayPeers: List<String> = listOf("aabbccdd11223344"),
         var signatureValid: (NostrEvent) -> Boolean = { true },
+        var publishSucceeds: Boolean = true,
         var activeLiveLocationTokens: MutableSet<Long> = mutableSetOf(42L),
         var revokeTokenAtTransmissionBoundary: Boolean = false
     ) {
@@ -28,6 +30,7 @@ class GatewayEngineTest {
         val engine = GatewayEngine(
             deps = object : GatewayEngine.Dependencies {
                 override fun publishToGeohashRelays(event: NostrEvent, geohash: String): Boolean {
+                    if (!publishSucceeds) return false
                     published += event to geohash
                     return true
                 }
@@ -290,5 +293,55 @@ class GatewayEngineTest {
         val manualEvent = h.makeEvent("evt-manual-1")
         assertTrue(h.engine.uplinkViaMesh(manualEvent, "u4pruy", liveLocationToken = null))
         assertEquals(2, h.directedSends.size)
+    }
+
+    @Test
+    fun queuedUplinksAreRetainedWhenPublicationFailsUntilRetrySucceeds() {
+        val h = Harness(relaysConnected = false, publishSucceeds = false)
+        h.engine.setEnabled(true)
+
+        val event = h.makeEvent("evt-retry-1")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", event)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
+        assertEquals(1, h.engine.queuedUplinkCount)
+
+        // Relays reconnect while geo-relay directory is still unavailable -> publish returns false.
+        h.relaysConnected = true
+        h.engine.flushQueuedUplinks()
+        assertTrue(h.published.isEmpty())
+        assertEquals(1, h.engine.queuedUplinkCount)
+
+        // Directory loads -> subsequent flush succeeds and clears the queue.
+        h.publishSucceeds = true
+        h.engine.flushQueuedUplinks()
+        assertEquals(1, h.published.size)
+        assertEquals("evt-retry-1", h.published.first().first.id)
+        assertEquals(0, h.engine.queuedUplinkCount)
+    }
+
+    @Test
+    fun boundedCarrierQueueEnforcesPacketAndByteLimitsAndReleasesOnDrain() = runBlocking {
+        val queue = BoundedCarrierQueue<String>(maxPackets = 3, maxBytes = 100)
+        assertTrue(queue.tryEnqueue("a", 40))
+        assertTrue(queue.tryEnqueue("b", 40))
+        // Exceeds byte budget (80 + 30 > 100).
+        assertFalse(queue.tryEnqueue("too-big", 30))
+        assertEquals(80, queue.currentPendingBytes)
+        // Fits within byte budget (80 + 20 == 100) and packet limit (3).
+        assertTrue(queue.tryEnqueue("c", 20))
+        assertEquals(100, queue.currentPendingBytes)
+        // Exceeds packet limit (3).
+        assertFalse(queue.tryEnqueue("d", 1))
+        assertEquals(100, queue.currentPendingBytes)
+
+        assertEquals("a", queue.receive())
+        assertEquals(60, queue.currentPendingBytes)
+        assertTrue(queue.tryEnqueue("d", 40))
+        assertEquals(100, queue.currentPendingBytes)
+
+        queue.clear()
+        assertEquals(0, queue.currentPendingBytes)
     }
 }
