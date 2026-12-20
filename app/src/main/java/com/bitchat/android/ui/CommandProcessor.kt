@@ -249,7 +249,14 @@ class CommandProcessor(
             channel != null -> messageManager.clearChannelMessages(channel)
             location is com.bitchat.android.geohash.ChannelID.Location ->
                 messageManager.clearChannelMessages("geo:${location.channel.geohash}")
-            else -> messageManager.clearMeshTimeline()
+            else -> {
+                // Clear main mesh timeline and wipe cached public mesh gossip history.
+                messageManager.clearMeshTimeline()
+                runCatching {
+                    com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
+                        ?.removeAllPublicMessages()
+                }
+            }
         }
     }
 

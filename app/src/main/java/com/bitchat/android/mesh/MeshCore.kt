@@ -52,6 +52,9 @@ class MeshCore(
          */
         val onMessageReceived: ((BitchatMessage) -> Boolean)? = null,
         val onAnnounceProcessed: ((RoutedPacket, Boolean) -> Unit)? = null,
+        val onPeerListUpdated: ((List<String>) -> Unit)? = null,
+        val onDeliveryAckReceived: ((String, String) -> Unit)? = null,
+        val onReadReceiptReceived: ((String, String) -> Unit)? = null,
         val readReceiptInterceptor: ((String, String) -> Boolean)? = null,
         val onReadReceiptSent: ((String) -> Unit)? = null,
         val announcementNicknameProvider: (() -> String?)? = null,
@@ -248,6 +251,7 @@ class MeshCore(
         peerManager.delegate = object : PeerManagerDelegate {
             override fun onPeerListUpdated(peerIDs: List<String>) {
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers(transport.id, peerIDs) } catch (_: Exception) { }
+                try { hooks.onPeerListUpdated?.invoke(peerIDs) } catch (_: Exception) { }
                 delegate?.didUpdatePeerList(peerIDs)
             }
 
@@ -435,6 +439,7 @@ class MeshCore(
             }
 
             override fun onDeliveryAckReceived(messageID: String, peerID: String) {
+                try { hooks.onDeliveryAckReceived?.invoke(messageID, peerID) } catch (_: Exception) { }
                 try {
                     com.bitchat.android.services.AppStateStore.updatePrivateMessageStatus(
                         messageID,
@@ -445,6 +450,7 @@ class MeshCore(
             }
 
             override fun onReadReceiptReceived(messageID: String, peerID: String) {
+                try { hooks.onReadReceiptReceived?.invoke(messageID, peerID) } catch (_: Exception) { }
                 try {
                     com.bitchat.android.services.AppStateStore.updatePrivateMessageStatus(
                         messageID,
@@ -521,11 +527,12 @@ class MeshCore(
             }
 
             override suspend fun handleMessage(routed: RoutedPacket) {
-                messageHandler.handleMessage(routed)
+                val accepted = messageHandler.handleMessage(routed)
+                if (!accepted) return
                 try {
                     val pkt = routed.packet
-                    val isBroadcast = (pkt.recipientID == null || pkt.recipientID.contentEquals(SpecialRecipients.BROADCAST))
-                    if (isBroadcast && pkt.type == MessageType.MESSAGE.value) {
+                    val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
+                    if (isBroadcast && (pkt.type == MessageType.MESSAGE.value || pkt.type == MessageType.FILE_TRANSFER.value)) {
                         gossipSyncManager.onPublicPacketSeen(pkt)
                     }
                 } catch (_: Exception) { }
@@ -551,8 +558,10 @@ class MeshCore(
 
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? {
                 try {
-                    val isBroadcast = (packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST))
-                    if (isBroadcast && packet.type == MessageType.FRAGMENT.value) {
+                    if (BroadcastPacketPolicy.isBroadcast(packet) &&
+                        packet.type == MessageType.FRAGMENT.value &&
+                        BroadcastPacketPolicy.isFreshBroadcast(packet)
+                    ) {
                         gossipSyncManager.onPublicPacketSeen(packet)
                     }
                 } catch (_: Exception) { }
@@ -1185,7 +1194,7 @@ class MeshCore(
         securityManager.clearAllData()
         peerManager.clearAllPeers()
         peerManager.clearAllFingerprints()
-        try { gossipSyncManager.clear() } catch (_: Exception) { }
+        try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
     }
 
     fun clearAllEncryptionData(): Boolean =
