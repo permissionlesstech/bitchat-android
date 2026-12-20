@@ -16,6 +16,12 @@ import com.bitchat.android.R
  * Keeping the fonts in the APK preserves offline behavior and guarantees that the design-spec
  * metrics do not depend on which monospace family a device happens to provide.
  */
+/**
+ * Reading face for Soft Paper: the platform sans. Declared beside [BitchatFontFamily] so the
+ * chat tokens never depend on Typography.kt's initialisation order.
+ */
+val PaperSansFamily: FontFamily = FontFamily.Default
+
 internal val BitchatFontFamily = FontFamily(
     Font(R.font.geist_mono_regular, FontWeight.Normal),
     Font(R.font.geist_mono_medium, FontWeight.Medium),

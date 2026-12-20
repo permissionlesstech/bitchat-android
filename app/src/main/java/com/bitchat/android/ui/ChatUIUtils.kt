@@ -219,7 +219,12 @@ fun formatTextMessageBody(
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
-    includeTimestamp: Boolean = true
+    includeTimestamp: Boolean = true,
+    /**
+     * True when the body sits on an ink card (the user's own Soft Paper bubble). Peer hues have
+     * too little contrast on ink, so mentions render in the content colour on a light chip.
+     */
+    onInk: Boolean = false,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
 
@@ -231,6 +236,7 @@ fun formatTextMessageBody(
         contentColor = contentColor,
         linkColor = linkColor,
         mentionPeerIdentities = mentionPeerIdentities,
+        onInk = onInk,
     )
 
     if (includeTimestamp) {
@@ -575,10 +581,12 @@ private fun appendIOSFormattedContent(
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity>,
+    onInk: Boolean = false,
 ) {
+    // Sizes are inherited from the text style, so the same spans serve the sans Soft Paper
+    // transcript and the mono Matrix one.
     val plainStyle = SpanStyle(
         color = contentColor,
-        fontSize = BASE_FONT_SIZE.sp,
         fontWeight = FontWeight.Normal
     )
     // Plain sentences are the common case. Compiling a hashtag pattern and
@@ -659,8 +667,7 @@ private fun appendIOSFormattedContent(
 
     val linkStyle = SpanStyle(
         color = linkColor,
-        fontSize = BASE_FONT_SIZE.sp,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         textDecoration = TextDecoration.Underline
     )
 
@@ -687,7 +694,9 @@ private fun appendIOSFormattedContent(
 
                 // Mentions targeting you are the one thing worth shouting about.
                 val isMentionToMe = mBase == currentUserNickname
-                val mentionColor = if (isMentionToMe) {
+                val mentionColor = if (onInk) {
+                    contentColor
+                } else if (isMentionToMe) {
                     palette.accentOrange
                 } else {
                     colorForMention(
@@ -706,7 +715,6 @@ private fun appendIOSFormattedContent(
 
                 builder.pushStyle(SpanStyle(
                     color = mentionColor,
-                    fontSize = BASE_FONT_SIZE.sp,
                     fontWeight = mentionWeight
                 ))
                 builder.append("@")
@@ -717,7 +725,6 @@ private fun appendIOSFormattedContent(
                 if (mSuffix.isNotEmpty()) {
                     builder.pushStyle(SpanStyle(
                         color = mentionColor.copy(alpha = SUFFIX_ALPHA),
-                        fontSize = BASE_FONT_SIZE.sp,
                         fontWeight = mentionWeight
                     ))
                     builder.append(mSuffix)

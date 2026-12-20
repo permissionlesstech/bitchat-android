@@ -128,6 +128,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.ui.theme.PaperType
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -409,7 +421,7 @@ fun MessagesList(
     // Tapping a quote scrolls to the message it quotes and lights it up briefly, as on iOS.
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val highlightColor = MaterialTheme.colorScheme.primary
+    val highlightColor = LocalBitchatPalette.current.accentGreen
     var highlightedID by remember(conversationKey) { mutableStateOf<String?>(null) }
     val highlight = remember(conversationKey) { Animatable(0f) }
     var jump by remember(conversationKey) { mutableStateOf<Job?>(null) }
@@ -444,8 +456,8 @@ fun MessagesList(
         // Wider side gutters than the old 12.dp: the redesign trades a little line length for
         // a much calmer edge, and long monospace lines were running into the screen bezel.
         contentPadding = PaddingValues(
-            start = 16.dp + contentPadding.calculateStartPadding(layoutDirection),
-            end = 16.dp + contentPadding.calculateEndPadding(layoutDirection),
+            start = ChatVisualTokens.TranscriptHorizontalPadding + contentPadding.calculateStartPadding(layoutDirection),
+            end = ChatVisualTokens.TranscriptHorizontalPadding + contentPadding.calculateEndPadding(layoutDirection),
             top = 8.dp + contentPadding.calculateTopPadding(),
             bottom = 12.dp + contentPadding.calculateBottomPadding()
         ),
@@ -465,7 +477,12 @@ fun MessagesList(
             // list rather than the reversed view to keep the grouping logic readable.
             val originalIndex = messages.lastIndex - reversedIndex
             val previous = messages.getOrNull(originalIndex - 1)
-            val isGrouped = MessageGrouping.shouldGroup(previous, message)
+            val next = messages.getOrNull(originalIndex + 1)
+            val newDay = startsNewDay(previous, message)
+            // A day break always starts a new run, so the name shows again under the divider.
+            val isGrouped = !newDay && MessageGrouping.shouldGroup(previous, message)
+            val endsRun = next == null || startsNewDay(message, next) ||
+                !MessageGrouping.shouldGroup(message, next)
 
             // Decided once per item instance, so an item recycling back into view during a scroll
             // never re-animates. Items that are not arriving skip the animation machinery
@@ -525,9 +542,26 @@ fun MessagesList(
                 Modifier
             }
 
+            Column(
+                modifier = Modifier
+                    // Animates the shift when a neighbour is inserted or removed: this is what
+                    // makes the conversation glide up instead of jumping.
+                    .animateItem(
+                        // Entry fade is handled by entryModifier, together with the slide, so the
+                        // two cannot drift out of step.
+                        fadeInSpec = null,
+                        placementSpec = if (placementArmed) MessagePlacementSpec else null,
+                        fadeOutSpec = MessageFadeOutSpec
+                    )
+                    .then(entryModifier)
+            ) {
+            if (newDay && bubbles.isBubbles) {
+                PaperDayDivider(date = message.timestamp)
+            }
             MessageItem(
                 message = message,
                 messages = messages,
+                endsRun = endsRun,
                 shownQuote = shownQuote,
                 onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
                 currentUserNickname = currentUserNickname,
@@ -554,19 +588,10 @@ fun MessagesList(
                 onCancelTransfer = onCancelTransfer,
                 onImageClick = onImageClick,
                 modifier = Modifier
-                    // Animates the shift when a neighbour is inserted or removed: this is what
-                    // makes the conversation glide up instead of jumping.
-                    .animateItem(
-                        // Entry fade is handled by entryModifier, together with the slide, so the
-                        // two cannot drift out of step.
-                        fadeInSpec = null,
-                        placementSpec = if (placementArmed) MessagePlacementSpec else null,
-                        fadeOutSpec = MessageFadeOutSpec
-                    )
-                    .then(entryModifier)
                     .then(pickedRowModifier)
                     .then(highlightModifier)
             )
+            }
         }
     }
 }
@@ -583,6 +608,8 @@ fun MessageItem(
     currentUserNickname: String,
     meshService: MeshService,
     messages: List<BitchatMessage> = emptyList(),
+    /** Whether this is the last message of its author's run (Soft Paper shows the time under it). */
+    endsRun: Boolean = true,
     /** The quote at the top of a reply, or null for any other message. */
     shownQuote: ShownQuote? = null,
     onQuoteClick: () -> Unit = {},
@@ -610,6 +637,23 @@ fun MessageItem(
         Modifier
     }
 
+    val isSelf = message.isFromSelf(currentUserNickname, meshService.myPeerID)
+    // Soft Paper: reactions belong to the card, so the frame draws them between the card and the
+    // meta label. The Matrix transcript keeps them as a row under the line.
+    val paperReactions: (@Composable () -> Unit)? = if (bubbles && reactions.isNotEmpty()) {
+        {
+            ReactionChips(
+                reactions = reactions,
+                onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
+                overlapBubble = true,
+                alignEnd = isSelf,
+            )
+        }
+    } else {
+        null
+    }
+    val rowContext = remember(endsRun, paperReactions) { PaperRowContext(endsRun, paperReactions) }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -618,15 +662,10 @@ fun MessageItem(
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.Top
-            ) {
+            CompositionLocalProvider(LocalPaperRowContext provides rowContext) {
                 // Provide a small end padding for own private messages so overlay doesn't cover text.
-                // Bubble mode draws the status beneath the bubble instead, so no inset is needed.
+                // Bubble mode draws the status beneath the card instead, so no inset is needed.
                 val endPad = if (!bubbles && message.isPrivate && message.sender == currentUserNickname) 16.dp else 0.dp
-                // Create a custom layout that combines selectable text with clickable nickname areas
                 MessageTextWithClickableNicknames(
                     message = message,
                     messages = messages,
@@ -644,13 +683,13 @@ fun MessageItem(
                     onCancelTransfer = onCancelTransfer,
                     onImageClick = onImageClick,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(end = endPad)
                 )
             }
 
-            // Delivery status for private messages (overlay, non-displacing). Bubble mode aligns
-            // own messages to the end edge where this overlay lives, so it renders below instead.
+            // Delivery status for private messages (overlay, non-displacing) in the Matrix
+            // transcript. Soft Paper shows it in the meta label under the card.
             if (!bubbles && message.isPrivate && message.sender == currentUserNickname) {
                 message.deliveryStatus?.let { status ->
                     Box(
@@ -664,33 +703,12 @@ fun MessageItem(
             }
         }
 
-        // Bubble mode: text and media bubbles carry the marker inline, trailing the timestamp.
-        // File rows have no bubble shell, so their marker stays beneath the end-aligned row.
-        if (bubbles && message.type == BitchatMessageType.File &&
-            message.isPrivate && message.sender == currentUserNickname
-        ) {
-            message.deliveryStatus?.let { status ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, end = 4.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    DeliveryStatusIcon(status = status)
-                }
-            }
-        }
-
-        if (reactions.isNotEmpty()) {
-            val hasTokens = remember(message.content) {
-                CashuTokenDecoder.extractTokens(message.content).isNotEmpty()
-            }
+        if (!bubbles && reactions.isNotEmpty()) {
             ReactionChips(
                 reactions = reactions,
                 onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
-                // A payment button follows the bubble instead, and must not be covered.
-                overlapBubble = bubbles && !hasTokens && message.type != BitchatMessageType.File,
-                alignEnd = bubbles && message.isFromSelf(currentUserNickname, meshService.myPeerID),
+                overlapBubble = false,
+                alignEnd = false,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -797,6 +815,20 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
     }
 
     // File special rendering
+    if (message.type == BitchatMessageType.File && bubbles) {
+        com.bitchat.android.ui.media.PaperFileMessage(
+            message = message,
+            currentUserNickname = currentUserNickname,
+            myPeerID = meshService.myPeerID,
+            showSender = showSender,
+            timeFormatter = timeFormatter,
+            onNicknameClick = onNicknameClick,
+            onMessageLongPress = onMessageLongPress,
+            onCancelTransfer = onCancelTransfer,
+            modifier = modifier,
+        )
+        return
+    }
     if (message.type == BitchatMessageType.File) {
         val path = message.content.trim()
         // Derive sending progress if applicable
@@ -869,53 +901,34 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                     Arrangement.Start
                 }
             ) {
-                Box {
-                    if (packet != null) {
-                        if (overrideProgress != null) {
-                            // Show sending animation while in-flight
-                            com.bitchat.android.ui.media.FileSendingAnimation(
-                                fileName = packet.fileName,
-                                progress = overrideProgress,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            // Static file display with open/save dialog
-                            FileMessageItem(
-                                packet = packet,
-                                contentPath = path,
-                                onFileClick = {
-                                    // handled inside FileMessageItem via dialog
-                                }
-                            )
-                        }
-
-                        // Cancel button overlay during sending
-                        val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is DeliveryStatus.PartiallyDelivered)
-                        if (showCancel) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(22.dp)
-                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.85f), CircleShape)
-                                    .clickable { onCancelTransfer?.invoke(message) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
+                if (packet != null) {
+                    val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is DeliveryStatus.PartiallyDelivered)
+                    FileMessageItem(
+                        packet = packet,
+                        contentPath = path,
+                        sendProgress = overrideProgress,
+                        onFileClick = {},
+                        trailing = if (showCancel) {
+                            {
+                                PaperIconButton(
+                                    icon = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.cd_cancel),
-                                    tint = colorScheme.onSurface,
-                                    modifier = Modifier.size(14.dp)
+                                    onClick = { onCancelTransfer?.invoke(message) },
+                                    size = 30.dp,
+                                    iconSize = 15.dp,
+                                    elevated = false,
                                 )
                             }
-                        }
-                    } else {
-                        Text(
-                            text = stringResource(R.string.file_unavailable),
-                            fontFamily = BitchatFontFamily,
-                            color = palette.textTertiary
-                        )
-                    }
+                        } else {
+                            null
+                        },
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.file_unavailable),
+                        fontFamily = BitchatFontFamily,
+                        color = palette.textTertiary
+                    )
                 }
             }
         }
@@ -943,7 +956,14 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         return
     }
 
-    if (message.sender == "system") {
+    if (message.sender == "system" && bubbles) {
+        PaperSystemLine(
+            message = message,
+            timeFormatter = timeFormatter,
+            onLongPress = { onMessageLongPress?.invoke(message) },
+            modifier = modifier,
+        )
+    } else if (message.sender == "system") {
         // Background narration: `// Tor started. Routing all chats…`
         val annotatedText = remember(message, colorScheme.onSurface) {
             formatSystemMessage(
@@ -1044,9 +1064,25 @@ internal fun TextMessageLayout(
         }
     }
 
-    // The timestamp trails the body rather than occupying its own column, so a short message
-    // no longer reserves a full-width row for eight grey characters. Self bubbles leave the
-    // timestamp to their meta cluster (see BubbleTextMessageLayout).
+    if (bubbles) {
+        PaperTextMessage(
+            message = message,
+            displayMessage = displayMessage,
+            currentUserNickname = currentUserNickname,
+            myPeerID = myPeerId,
+            mentionPeerIdentities = mentionPeerIdentities,
+            quoteBlock = quoteBlock,
+            isSelf = isSelf,
+            showSender = showSender,
+            timeFormatter = timeFormatter,
+            onNicknameClick = onNicknameClick,
+            onLongPress = handleLongPress,
+            modifier = modifier,
+        )
+        return
+    }
+
+    // Matrix transcript: the timestamp trails the body rather than occupying its own column.
     val bodyText = remember(
         displayMessage,
         currentUserNickname,
@@ -1066,24 +1102,8 @@ internal fun TextMessageLayout(
             linkColor = colorScheme.secondary,
             mentionPeerIdentities = mentionPeerIdentities,
             timeFormatter = timeFormatter,
-            includeTimestamp = !bubbles || !isSelf,
+            includeTimestamp = true,
         )
-    }
-
-    if (bubbles) {
-        BubbleTextMessageLayout(
-            message = message,
-            senderText = senderText,
-            quoteBlock = quoteBlock,
-            bodyText = bodyText,
-            isSelf = isSelf,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = handleLongPress,
-            modifier = modifier,
-        )
-        return
     }
 
     Column(
@@ -1123,7 +1143,10 @@ internal fun TextMessageLayout(
                     fontFamily = BitchatFontFamily,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    style = MessageSenderTextStyle,
+                    style = MessageSenderTextStyle.copy(
+                        fontFamily = BitchatFontFamily,
+                        fontSize = ChatVisualTokens.MatrixBodyFontSize,
+                    ),
                 )
             }
         }
@@ -1156,227 +1179,100 @@ internal fun TextMessageLayout(
             fontFamily = BitchatFontFamily,
             softWrap = true,
             overflow = TextOverflow.Visible,
-            style = MessageBodyTextStyle.copy(color = colorScheme.onSurface),
+            style = ChatVisualTokens.MatrixBodyStyle.copy(color = colorScheme.onSurface),
         )
     }
 }
 
 /**
- * Classic messenger rendering of a text message: a rounded bubble that hugs its content, own
- * messages on the right and everyone else on the left, with the corner on the speaker's side
- * tightened into a subtle tail.
- *
- * The bubble is washed with the author's stable peer colour — the same identity-derived colour
- * the `@name` label and mention chips already use — so the speaker stays identifiable at a
- * glance without touching any surface, background, or theme colour. Body text keeps the
- * standard `onSurface` tone; only the bubble shell carries the identity.
+ * Soft Paper rendering of a text message: sans body on a white card (ink for the user's own),
+ * no timestamp inside the card. Time and delivery state sit under the run in
+ * [PaperMessageMeta], so short messages stay short.
  */
 @Composable
-private fun BubbleTextMessageLayout(
+private fun PaperTextMessage(
     message: BitchatMessage,
-    senderText: AnnotatedString,
+    displayMessage: BitchatMessage,
+    currentUserNickname: String,
+    myPeerID: String,
+    mentionPeerIdentities: Map<String, PeerIdentity>,
     quoteBlock: (@Composable () -> Unit)?,
-    bodyText: AnnotatedString,
     isSelf: Boolean,
     showSender: Boolean,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val palette = LocalBitchatPalette.current
+    val style = remember(palette, isSelf) { paperBubbleStyle(palette, isSelf) }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
-
-    val currentOnLongPress by rememberUpdatedState(onLongPress)
-
-    val authorColor = remember(message, isSelf, palette) {
-        if (isSelf) palette.accentOrange else colorForPeer(peerIdentityForMessage(message), palette)
+    val bodyText = remember(displayMessage, currentUserNickname, palette, style, mentionPeerIdentities) {
+        formatTextMessageBody(
+            message = displayMessage,
+            currentUserNickname = currentUserNickname,
+            palette = palette,
+            contentColor = style.content,
+            linkColor = style.link,
+            mentionPeerIdentities = mentionPeerIdentities,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+            onInk = style.isInk,
+        )
     }
-
-    val corner = ChatVisualTokens.BubbleCornerRadius
-    val tail = ChatVisualTokens.BubbleTailRadius
-    val bubbleShape = if (isSelf) {
-        RoundedCornerShape(topStart = corner, topEnd = corner, bottomEnd = tail, bottomStart = corner)
-    } else {
-        RoundedCornerShape(topStart = corner, topEnd = corner, bottomEnd = corner, bottomStart = tail)
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start,
+    val hasBody = bodyText.isNotBlank()
+    PaperMessageFrame(
+        message = message,
+        currentUserNickname = currentUserNickname,
+        myPeerID = myPeerID,
+        showSender = showSender,
+        timeFormatter = timeFormatter,
+        onNicknameClick = onNicknameClick,
+        onLongPress = onLongPress,
+        modifier = modifier,
+        card = hasBody || quoteBlock != null,
+        below = below,
     ) {
-        // Cap the bubble at a fraction of the row so long messages wrap instead of touching the
-        // opposite edge, while short ones hug their content.
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val maxBubbleWidth = maxWidth * ChatVisualTokens.BubbleMaxWidthFraction
-            val density = LocalDensity.current
-            val textCapPx = with(density) {
-                (maxBubbleWidth - ChatVisualTokens.BubblePaddingHorizontal * 2 - 2.dp).toPx()
-            }
-            var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            var clusterSize by remember { mutableStateOf(IntSize.Zero) }
-
-            // The meta cluster (timestamp, then delivery checks for own private messages) rides
-            // flush-right on the body's last line when that line has room for it, and drops
-            // below the text only when it does not. Placement is computed from the laid-out
-            // text, so wrapping is never influenced by the cluster: no early wraps, no slack
-            // carved out of the first lines, no minimum bubble width.
-            val metaGapPx = with(density) { 8.dp.toPx() }
-            val metaPlan = remember(bodyLayout, clusterSize, textCapPx) {
-                val layout = bodyLayout ?: return@remember null
-                if (layout.lineCount == 0 || clusterSize.width <= 0) return@remember null
-                val lastLineRight = layout.getLineRight(layout.lineCount - 1)
-                if (lastLineRight + metaGapPx + clusterSize.width <= textCapPx) {
-                    BubbleMetaPlan(
-                        widthPx = maxOf(layout.size.width.toFloat(), lastLineRight + metaGapPx + clusterSize.width),
-                        reserveOwnLine = false,
-                    )
-                } else {
-                    BubbleMetaPlan(
-                        widthPx = maxOf(layout.size.width.toFloat(), clusterSize.width.toFloat()),
-                        reserveOwnLine = true,
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(if (isSelf) Alignment.CenterEnd else Alignment.CenterStart)
-                    .widthIn(max = maxBubbleWidth)
-                    .border(
-                        width = 1.dp,
-                        color = authorColor.copy(alpha = ChatVisualTokens.BubbleBorderAlpha),
-                        shape = bubbleShape
-                    )
-                    .background(
-                        color = authorColor.copy(alpha = ChatVisualTokens.BubbleBackgroundAlpha),
-                        shape = bubbleShape
-                    )
-                    // The text handles its own presses; this covers the padding around it.
-                    .pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { currentOnLongPress() })
-                    }
-                    .padding(
-                        horizontal = ChatVisualTokens.BubblePaddingHorizontal,
-                        vertical = ChatVisualTokens.BubblePaddingVertical,
-                    )
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // The sender's name heads the first bubble of their run, like classic group
-                    // messengers, instead of floating above it. Own bubbles never show a name —
-                    // the end side is attribution enough. Continuation bubbles skip it too.
-                    if (showSender && !isSelf) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (message.isBridged) {
-                                Icon(
-                                    imageVector = Icons.Filled.Hub,
-                                    contentDescription = stringResource(R.string.cd_bridged_message),
-                                    tint = Color(0xFF00BCD4),
-                                    modifier = Modifier.size(13.dp)
-                                )
+        Column(
+            modifier = Modifier.padding(
+                horizontal = ChatVisualTokens.BubblePaddingHorizontal,
+                vertical = ChatVisualTokens.BubblePaddingVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            quoteBlock?.invoke()
+            if (hasBody) {
+                AnnotatedClickableText(
+                    text = bodyText,
+                    annotationTags = listOf("geohash_click", "url_click"),
+                    onAnnotationClick = { tag, item ->
+                        when (tag) {
+                            "geohash_click" -> {
+                                navigateToGeohash(context, item)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                true
                             }
-                            AnnotatedClickableText(
-                                text = senderText,
-                                annotationTags = listOf("nickname_click"),
-                                onAnnotationClick = { tag, item ->
-                                    if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onNicknameClick.invoke(item)
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                },
-                                onLongPress = onLongPress,
-                                fontFamily = BitchatFontFamily,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MessageSenderTextStyle,
-                            )
-                        }
-                    }
 
-                    quoteBlock?.let { quote ->
-                        Box(Modifier.padding(top = 2.dp, bottom = 4.dp)) { quote() }
-                    }
-
-                    Box(
-                        modifier = if (isSelf && metaPlan != null) {
-                            Modifier.width(with(density) { metaPlan!!.widthPx.toDp() })
-                        } else {
-                            Modifier
-                        }
-                    ) {
-                        AnnotatedClickableText(
-                            text = bodyText,
-                            annotationTags = listOf("geohash_click", "url_click"),
-                            onAnnotationClick = { tag, item ->
-                                when (tag) {
-                                    "geohash_click" -> {
-                                        navigateToGeohash(context, item)
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        true
-                                    }
-
-                                    "url_click" -> {
-                                        openMessageUrl(context, item)
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        true
-                                    }
-
-                                    else -> false
-                                }
-                            },
-                            onLongPress = onLongPress,
-                            modifier = Modifier.padding(
-                                bottom = if (metaPlan?.reserveOwnLine == true) {
-                                    with(density) { clusterSize.height.toDp() }
-                                } else {
-                                    0.dp
-                                }
-                            ),
-                            fontFamily = BitchatFontFamily,
-                            softWrap = true,
-                            overflow = TextOverflow.Visible,
-                            style = MessageBodyTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
-                            onTextLayout = { bodyLayout = it },
-                        )
-
-                        if (isSelf) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .onSizeChanged { clusterSize = it }
-                                    .graphicsLayer { alpha = if (metaPlan != null) 1f else 0f },
-                            ) {
-                                Text(
-                                    text = formatTextMessageMetadata(message, timeFormatter),
-                                    fontFamily = BitchatFontFamily,
-                                )
-                                if (message.isPrivate) {
-                                    message.deliveryStatus?.let { status ->
-                                        Spacer(Modifier.width(4.dp))
-                                        DeliveryStatusIcon(status = status)
-                                    }
-                                }
+                            "url_click" -> {
+                                openMessageUrl(context, item)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                true
                             }
+
+                            else -> false
                         }
-                    }
-                }
+                    },
+                    onLongPress = onLongPress,
+                    softWrap = true,
+                    overflow = TextOverflow.Visible,
+                    style = MessageBodyTextStyle.copy(color = style.content),
+                )
             }
         }
     }
 }
-
-private data class BubbleMetaPlan(
-    val widthPx: Float,
-    val reserveOwnLine: Boolean,
-)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1399,6 +1295,35 @@ private fun CashuMessageContent(
             .replace("cashu:$token", "", ignoreCase = true)
             .replace(token, "")
     }.trim()
+    if (bubbles) {
+        val myPeerId = meshService.myPeerID
+        val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
+        val haptic = LocalHapticFeedback.current
+        val displayMessage = remember(message, remainingText) { message.copy(content = remainingText) }
+        PaperTextMessage(
+            message = message,
+            displayMessage = displayMessage,
+            currentUserNickname = currentUserNickname,
+            myPeerID = myPeerId,
+            mentionPeerIdentities = emptyMap(),
+            quoteBlock = null,
+            isSelf = isSelf,
+            showSender = true,
+            timeFormatter = timeFormatter,
+            onNicknameClick = onNicknameClick,
+            onLongPress = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onMessageLongPress?.invoke(message)
+            },
+            modifier = modifier,
+            below = {
+                tokens.forEach { token ->
+                    CashuPaymentChip(token, modifier = Modifier.padding(top = 6.dp))
+                }
+            },
+        )
+        return
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1435,14 +1360,13 @@ internal fun CashuPaymentChip(
         .ifEmpty { stringResource(R.string.cashu_pay_via) }
     var showMenu by remember { mutableStateOf(false) }
 
+    val palette = LocalBitchatPalette.current
     Box {
         Row(
             modifier = modifier
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                .background(
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                    RoundedCornerShape(12.dp)
-                )
+                .widthIn(min = 220.dp, max = 300.dp)
+                .height(IntrinsicSize.Min)
+                .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
                 .combinedClickable(
                     onClick = onClick ?: { redeemCashu(context, token, preferWallet = true) },
                     onLongClick = if (showActions) {
@@ -1458,28 +1382,55 @@ internal fun CashuPaymentChip(
                         append(primaryLabel)
                         info?.memo?.let { append(", $it") }
                     }
-                }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🥜")
-            Column {
+            // Stub: the amount, on a warm tint, torn off along a dotted perforation.
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .background(palette.accentOrange.copy(alpha = if (palette.isDark) 0.16f else 0.10f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                MonoLabel(text = "ecash", color = palette.accentOrange)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    primaryLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    text = info?.displayAmount ?: "🥜",
+                    style = PaperType.title,
+                    color = palette.ink,
+                    maxLines = 1,
+                )
+            }
+            CashuPerforation(color = palette.hairline)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = info?.mintHost ?: stringResource(R.string.cashu_pay_via),
+                    style = PaperType.monoValue,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 info?.memo?.let {
                     Text(
                         it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
-                        maxLines = 1,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.ink,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Text(
+                    text = stringResource(R.string.cashu_redeem_wallet),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accentGreen,
+                    maxLines = 1,
+                )
             }
         }
         DropdownMenu(
@@ -1512,6 +1463,26 @@ internal fun CashuPaymentChip(
     }
 }
 
+/** Vertical dotted rule between a ticket's stub and body. */
+@Composable
+private fun CashuPerforation(color: Color) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(1.dp)
+    ) {
+        val dash = 3.dp.toPx()
+        drawLine(
+            color = color,
+            start = androidx.compose.ui.geometry.Offset(size.width / 2, 0f),
+            end = androidx.compose.ui.geometry.Offset(size.width / 2, size.height),
+            strokeWidth = size.width,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
+        )
+    }
+}
+
 private fun redeemCashu(context: Context, token: String, preferWallet: Boolean) {
     val wallet = CashuTokenDecoder.walletUri(token)
     val web = CashuTokenDecoder.webRedeemUri(token) ?: return
@@ -1537,7 +1508,7 @@ private fun redeemCashu(context: Context, token: String, preferWallet: Boolean) 
  */
 private fun deliveryCheckColors(status: DeliveryStatus?, colorScheme: ColorScheme): Pair<Color, Color> {
     val grey = colorScheme.onSurface.copy(alpha = 0.35f)
-    val green = colorScheme.primary
+    val green = colorScheme.secondary
     return when (status) {
         is DeliveryStatus.Read -> green to green
         is DeliveryStatus.Delivered -> green to grey

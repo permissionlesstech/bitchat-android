@@ -45,7 +45,7 @@ fun AudioMessageItem(
     val (overrideProgress, overrideColor) = when (val st = message.deliveryStatus) {
         is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> {
             if (st.total > 0 && st.reached < st.total) {
-                (st.reached.toFloat() / st.total.toFloat()) to Color(0xFF1E88E5) // blue while sending
+                (st.reached.toFloat() / st.total.toFloat()) to null
             } else null to null
         }
         else -> null to null
@@ -64,31 +64,33 @@ fun AudioMessageItem(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isLive) {
-                androidx.compose.material3.Text(
-                    text = "LIVE",
-                    color = Color(0xFFFFB300),
-                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(end = 8.dp)
+                com.bitchat.android.core.ui.component.paper.PaperDot(
+                    color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
+                    size = 7.dp,
+                )
+                Spacer(Modifier.width(5.dp))
+                com.bitchat.android.core.ui.component.paper.MonoLabel(
+                    text = "live",
+                    color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
+                    modifier = Modifier.padding(end = 10.dp)
                 )
             }
             VoiceNotePlayer(
                 path = path,
                 progressOverride = overrideProgress,
                 progressColor = overrideColor,
-                modifier = if (bubbles) Modifier.widthIn(max = 260.dp) else Modifier
+                modifier = if (bubbles) Modifier.width(232.dp) else Modifier
             )
             val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
             if (showCancel) {
                 Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .background(Color.Gray.copy(alpha = 0.6f), CircleShape)
-                        .clickable { onCancelTransfer?.invoke(message) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(imageVector = Icons.Filled.Close, contentDescription = stringResource(R.string.cd_cancel), tint = Color.White, modifier = Modifier.size(16.dp))
-                }
+                com.bitchat.android.core.ui.component.paper.PaperIconButton(
+                    icon = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.cd_cancel),
+                    onClick = { onCancelTransfer?.invoke(message) },
+                    size = 28.dp,
+                    iconSize = 14.dp,
+                )
             }
         }
     }

@@ -1,6 +1,16 @@
 package com.bitchat.android.ui.reactions
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.Role
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -9,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,7 +46,7 @@ fun ReactionChips(
     overlapBubble: Boolean = false,
     alignEnd: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val haptic = LocalHapticFeedback.current
     // Material would pad each chip to 48dp and push the messages apart. Compose still extends the
     // touch area past the visible chip.
@@ -50,43 +58,52 @@ fun ReactionChips(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = modifier
-                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 10.dp) else Modifier.padding(top = 4.dp)),
+                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 12.dp) else Modifier.padding(top = 4.dp)),
         ) {
             reactions.forEach { reaction ->
-                Surface(
-                    selected = reaction.isMine,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onToggle(reaction.emoji)
-                    },
-                    shape = RoundedCornerShape(13.dp),
-                    color = if (reaction.isMine) colors.primaryContainer else colors.surfaceVariant,
-                    border = BorderStroke(1.dp, if (reaction.isMine) colors.primary else colors.outline),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                        modifier = Modifier
-                            .height(26.dp)
-                            .widthIn(min = 34.dp, max = 120.dp)
-                            .padding(horizontal = 8.dp),
-                    ) {
-                        Text(
-                            text = reaction.emoji,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                val bg by animateColorAsState(
+                    if (reaction.isMine) palette.ink else palette.card,
+                    tween(BitchatMotion.QUICK_MS),
+                    label = "reactionBg",
+                )
+                val fg = if (reaction.isMine) palette.onInk else palette.inkMuted
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier
+                        .paperSurface(
+                            palette = palette,
+                            shape = PaperShapes.Pill,
+                            color = bg,
+                            elevation = if (reaction.isMine) PaperElevation.Flat else PaperElevation.Raised,
                         )
-                        if (reaction.count > 1) {
-                            Text(
-                                text = reaction.count.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (reaction.isMine) colors.primary else colors.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                        }
+                        .toggleable(
+                            value = reaction.isMine,
+                            role = Role.Checkbox,
+                            onValueChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                onToggle(reaction.emoji)
+                            },
+                        )
+                        .height(26.dp)
+                        .widthIn(min = 36.dp, max = 120.dp)
+                        .padding(horizontal = 9.dp),
+                ) {
+                    Text(
+                        text = reaction.emoji,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (reaction.count > 1) {
+                        Text(
+                            text = reaction.count.toString(),
+                            style = PaperType.monoValue,
+                            fontWeight = FontWeight.Medium,
+                            color = fg,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

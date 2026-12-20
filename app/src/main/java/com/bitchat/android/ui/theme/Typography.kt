@@ -10,12 +10,6 @@ import androidx.compose.ui.unit.sp
 // Base font size for consistent scaling across the app
 internal const val BASE_FONT_SIZE = com.bitchat.android.util.AppConstants.UI.BASE_FONT_SIZE_SP
 
-/**
- * Reading face. Soft Paper sets everything people read (messages, titles, explanations) in the
- * platform sans so long text is comfortable, and keeps the bundled Geist Mono for the small
- * uppercase labels and machine values (times, fingerprints, geohashes) that give bitchat its voice.
- */
-val PaperSansFamily: FontFamily = FontFamily.Default
 
 /** Message body style. */
 val MessageBodyTextStyle = ChatVisualTokens.MessageBodyStyle

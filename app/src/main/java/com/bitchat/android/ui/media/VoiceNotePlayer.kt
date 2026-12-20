@@ -1,6 +1,14 @@
 package com.bitchat.android.ui.media
 
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.R
+import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -86,32 +94,47 @@ fun VoiceNotePlayer(
     }
     DisposableEffect(Unit) { onDispose { try { player.release() } catch (_: Exception) {} } }
 
+    val paper = LocalPaperBubbleStyle.current
+    val palette = LocalBitchatPalette.current
+    val content = paper?.content ?: palette.ink
+    val buttonFill = content
+    val buttonIcon = paper?.container ?: palette.paper
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Disable play/pause while showing send progress override (optional UX choice)
+        // Playback is disabled while the note is still going out.
         val controlsEnabled = isPrepared && !isError && progressOverride == null
-        FilledTonalIconButton(onClick = { if (controlsEnabled) isPlaying = !isPlaying }, enabled = controlsEnabled, modifier = Modifier.size(28.dp)) {
+        val playLabel = stringResource(if (isPlaying) R.string.cd_pause_voice else R.string.cd_play_voice)
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(buttonFill.copy(alpha = if (controlsEnabled) 1f else 0.35f))
+                .clickable(enabled = controlsEnabled, role = Role.Button, onClickLabel = playLabel) { isPlaying = !isPlaying }
+                .semantics { contentDescription = playLabel },
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play"
+                contentDescription = null,
+                tint = buttonIcon,
+                modifier = Modifier.size(20.dp),
             )
         }
-        val progressBarColor = progressColor ?: MaterialTheme.colorScheme.primary
         com.bitchat.android.ui.media.WaveformPreview(
             modifier = Modifier
-                .height(24.dp)
-                .weight(1f)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .height(28.dp)
+                .weight(1f),
             path = path,
             sendProgress = progressOverride,
             playbackProgress = if (progressOverride == null) progress else null,
+            sendingColor = progressColor ?: palette.accentGreen,
             onSeek = seekTo
         )
-        val durText = if (durationMs > 0) String.format("%02d:%02d", (durationMs / 1000) / 60, (durationMs / 1000) % 60) else "--:--"
-        Text(text = durText, fontFamily = BitchatFontFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        val shownMs = if (isPlaying || progress in 0.001f..0.999f) (durationMs * progress).toInt() else durationMs
+        val durText = if (durationMs > 0) String.format(java.util.Locale.ROOT, "%d:%02d", (shownMs / 1000) / 60, (shownMs / 1000) % 60) else "–:––"
+        Text(text = durText, style = PaperType.monoValue, color = paper?.muted ?: palette.inkMuted)
     }
 }
-

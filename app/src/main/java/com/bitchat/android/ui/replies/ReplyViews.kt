@@ -44,6 +44,9 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.peerIdentityForMessage
+import com.bitchat.android.ui.LocalPaperBubbleStyle
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import androidx.compose.ui.text.TextStyle
 
 private val QuoteShape = RoundedCornerShape(6.dp)
 private val QuoteBarWidth = 3.dp
@@ -61,7 +64,7 @@ fun quoteAccentColor(quotedSender: String, quoted: BitchatMessage?, isOwnName: B
     return when {
         isOwnName -> palette.accentOrange
         quoted != null -> colorForPeer(peerIdentityForMessage(quoted), palette)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        else -> palette.inkMuted
     }
 }
 
@@ -85,13 +88,26 @@ fun QuotedMessagePreview(
     )
     val showOriginal = stringResource(R.string.reply_show_original)
     val haptic = LocalHapticFeedback.current
+    val palette = LocalBitchatPalette.current
+    // Inside a Soft Paper card the quote is a sunken well in sans; in the text transcript it
+    // stays a mono inset. Peer hues lack contrast on ink, so the user's own card uses onInk.
+    val bubble = LocalPaperBubbleStyle.current
+    val railColor = if (bubble?.isInk == true) bubble.content else accent
+    val nameStyle = if (bubble != null) {
+        MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    } else {
+        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = QuoteFontSize, lineHeight = QuoteLineHeight)
+    }
+    val snippetStyle = if (bubble != null) {
+        MaterialTheme.typography.bodySmall
+    } else {
+        TextStyle(fontFamily = BitchatFontFamily, fontSize = QuoteFontSize, lineHeight = QuoteLineHeight)
+    }
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
-            .clip(QuoteShape)
-            // A neutral inset rather than the quoted author's colour: the bubble around it is
-            // already tinted by the replying author, and two tints mix into mud.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = QuoteInsetAlpha))
+            .clip(if (bubble != null) RoundedCornerShape(12.dp) else QuoteShape)
+            .background(bubble?.well ?: palette.sunken.copy(alpha = QuoteInsetAlpha))
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = showOriginal,
@@ -107,25 +123,20 @@ fun QuotedMessagePreview(
             Modifier
                 .width(QuoteBarWidth)
                 .fillMaxHeight()
-                .background(accent)
+                .background(railColor)
         )
-        Column(Modifier.padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 5.dp)) {
+        Column(Modifier.padding(start = 9.dp, end = 12.dp, top = 6.dp, bottom = 7.dp)) {
             Text(
-                text = "@${quote.quotedSender}",
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = accent,
+                text = if (bubble != null) quote.quotedSender else "@${quote.quotedSender}",
+                style = nameStyle,
+                color = railColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = quote.quotedSnippet,
-                fontFamily = BitchatFontFamily,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                style = snippetStyle,
+                color = bubble?.muted ?: palette.inkMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -146,13 +157,14 @@ fun ReplyComposerBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 2.dp)
+            .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .width(QuoteBarWidth)
-                .height(34.dp)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(2.dp))
                 .background(accent)
         )
@@ -160,32 +172,27 @@ fun ReplyComposerBanner(
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.reply_banner_title, sender),
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = accent,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = snippet,
-                fontFamily = BitchatFontFamily,
-                fontSize = QuoteFontSize,
-                lineHeight = QuoteLineHeight,
-                color = palette.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onCancel) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.cd_cancel_reply),
-                tint = palette.textTertiary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        PaperIconButton(
+            icon = Icons.Filled.Close,
+            contentDescription = stringResource(R.string.cd_cancel_reply),
+            onClick = onCancel,
+            size = 30.dp,
+            iconSize = 15.dp,
+            elevated = false,
+        )
     }
 }
 
