@@ -74,31 +74,23 @@ class AnnounceAcceptanceRobolectricTest {
                 nickname: String,
                 noisePublicKey: ByteArray,
                 signingPublicKey: ByteArray,
-                capabilities: PeerCapabilities?
+                capabilities: PeerCapabilities?,
+                bridgeGeohash: String?
             ): Boolean? {
-                if (!acceptVerifiedAnnounceTimestamp(peerID, timestamp)) return null
-                return updatePeerInfoFromVerifiedAnnouncement(
-                    peerID, nickname, noisePublicKey, signingPublicKey, true, capabilities
-                )
-            }
-
-            override fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean {
                 freshnessCalls++
-                return peers.acceptVerifiedAnnounceTimestamp(peerID, timestamp)
-            }
-
-            override fun updatePeerInfoFromVerifiedAnnouncement(
-                peerID: String,
-                nickname: String,
-                noisePublicKey: ByteArray,
-                signingPublicKey: ByteArray,
-                isVerified: Boolean,
-                capabilities: PeerCapabilities?
-            ): Boolean {
-                identityUpdates++
-                return peers.updatePeerInfoFromVerifiedAnnouncement(
-                    peerID, nickname, noisePublicKey, signingPublicKey, isVerified, capabilities
+                val applied = peers.applyVerifiedAnnouncement(
+                    peerID = peerID,
+                    timestamp = timestamp,
+                    nickname = nickname,
+                    noisePublicKey = noisePublicKey,
+                    signingPublicKey = signingPublicKey,
+                    capabilities = capabilities,
+                    bridgeGeohash = bridgeGeohash
                 )
+                if (applied != null) {
+                    identityUpdates++
+                }
+                return applied
             }
         }
     }

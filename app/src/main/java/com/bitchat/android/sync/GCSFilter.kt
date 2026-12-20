@@ -27,10 +27,28 @@ object GCSFilter {
     const val MAX_P = 32
 
     data class Params(
-        val p: Int,         // Golomb-Rice parameter (>= 1)
-        val m: Long,        // Range M = N * 2^P
-        val data: ByteArray // Encoded GR bitstream
-    )
+        val p: Int,                 // Golomb-Rice parameter (>= 1)
+        val m: Long,                // Range M = N * 2^P
+        val data: ByteArray,        // Encoded GR bitstream
+        val includedCount: Int = 0  // Exact count of input IDs encoded after maxBytes trimming
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Params) return false
+            return p == other.p &&
+                m == other.m &&
+                data.contentEquals(other.data) &&
+                includedCount == other.includedCount
+        }
+
+        override fun hashCode(): Int {
+            var result = p
+            result = 31 * result + m.hashCode()
+            result = 31 * result + data.contentHashCode()
+            result = 31 * result + includedCount
+            return result
+        }
+    }
 
     // Derive P from target FPR; FPR ~= 1 / 2^P
     fun deriveP(targetFpr: Double): Int {
@@ -87,7 +105,7 @@ object GCSFilter {
             encoded = next.second
         }
 
-        return Params(p = p, m = finalM, data = encoded)
+        return Params(p = p, m = finalM, data = encoded, includedCount = trimmedN)
     }
 
     fun decodeToSortedSet(p: Int, m: Long, data: ByteArray): LongArray {

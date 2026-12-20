@@ -24,7 +24,9 @@ data class PeerInfo(
     var capabilities: PeerCapabilities? = null, // null means a signed old-client announce omitted TLV 0x05
     var hasVerifiedAnnouncement: Boolean = false,
     /** Noise key that the preserved capability state was actually signed alongside. */
-    var verifiedAnnouncementNoisePublicKey: ByteArray? = null
+    var verifiedAnnouncementNoisePublicKey: ByteArray? = null,
+    /** Precision-6 mesh-bridge rendezvous geohash cell from signed announce TLV 0x06. */
+    var bridgeGeohash: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -54,6 +56,7 @@ data class PeerInfo(
             if (otherVerifiedAnnouncementKey == null) return false
             if (!thisVerifiedAnnouncementKey.contentEquals(otherVerifiedAnnouncementKey)) return false
         } else if (otherVerifiedAnnouncementKey != null) return false
+        if (bridgeGeohash != other.bridgeGeohash) return false
         
         return true
     }
@@ -70,6 +73,7 @@ data class PeerInfo(
         result = 31 * result + (capabilities?.hashCode() ?: 0)
         result = 31 * result + hasVerifiedAnnouncement.hashCode()
         result = 31 * result + (verifiedAnnouncementNoisePublicKey?.contentHashCode() ?: 0)
+        result = 31 * result + (bridgeGeohash?.hashCode() ?: 0)
         return result
     }
 }
@@ -100,6 +104,9 @@ class PeerManager(
     // Sender timestamp of the newest accepted announce. Arrival time is not enough:
     // a delayed sync reply can land after a newer announce and roll the nickname back.
     private val announceTimestamps = ConcurrentHashMap<String, ULong>()
+    // Serializes peer state mutations (peers, announcedPeers, announceTimestamps) without
+    // holding a lock across delegate callbacks or FingerprintManager calls.
+    private val peerStateLock = Any()
     
     // Legacy fields removed: use PeerInfo map exclusively
     
@@ -142,7 +149,8 @@ class PeerManager(
             isVerified = isVerified,
             capabilities = existing?.capabilities,
             hasVerifiedAnnouncement = existing?.hasVerifiedAnnouncement == true,
-            verifiedAnnouncementNoisePublicKey = existing?.verifiedAnnouncementNoisePublicKey
+            verifiedAnnouncementNoisePublicKey = existing?.verifiedAnnouncementNoisePublicKey,
+            bridgeGeohash = existing?.bridgeGeohash
         )
     }
 
@@ -150,8 +158,12 @@ class PeerManager(
      * Returns false when [timestamp] is older than the newest announce already
      * accepted for [peerID]. Equal timestamps still count as current.
      */
-    @Synchronized
-    fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean {
+    fun acceptVerifiedAnnounceTimestamp(peerID: String, timestamp: ULong): Boolean =
+        synchronized(peerStateLock) {
+            acceptVerifiedAnnounceTimestampLocked(peerID, timestamp)
+        }
+
+    private fun acceptVerifiedAnnounceTimestampLocked(peerID: String, timestamp: ULong): Boolean {
         if (peerID == "unknown") return false
         val previous = announceTimestamps[peerID]
         if (previous != null && timestamp < previous) return false
@@ -160,27 +172,37 @@ class PeerManager(
     }
 
     /**
-     * Timestamp check and nickname store share [removePeer]'s lock, so cleanup
+     * Timestamp check and peer store share [removePeer]'s state lock, so cleanup
      * cannot drop the timestamp after it is recorded and before the peer exists.
+     * Delegate notifications run outside [peerStateLock] to avoid lock-ordering deadlocks.
      */
-    @Synchronized
     fun applyVerifiedAnnouncement(
         peerID: String,
         timestamp: ULong,
         nickname: String,
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
-        capabilities: PeerCapabilities?
+        capabilities: PeerCapabilities?,
+        bridgeGeohash: String? = null
     ): Boolean? {
-        if (!acceptVerifiedAnnounceTimestamp(peerID, timestamp)) return null
-        return updatePeerInfoFromVerifiedAnnouncement(
-            peerID = peerID,
-            nickname = nickname,
-            noisePublicKey = noisePublicKey,
-            signingPublicKey = signingPublicKey,
-            isVerified = true,
-            capabilities = capabilities
-        )
+        val result = synchronized(peerStateLock) {
+            if (!acceptVerifiedAnnounceTimestampLocked(peerID, timestamp)) return null
+            updatePeerInfoInternalLocked(
+                peerID = peerID,
+                nickname = nickname,
+                noisePublicKey = noisePublicKey,
+                signingPublicKey = signingPublicKey,
+                isVerified = true,
+                capabilities = capabilities,
+                hasVerifiedAnnouncement = true,
+                verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf(),
+                bridgeGeohash = bridgeGeohash
+            )
+        }
+        if (result.shouldNotify) {
+            notifyPeerListUpdate()
+        }
+        return result.isFirstVerified
     }
 
     /**
@@ -195,7 +217,8 @@ class PeerManager(
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
         isVerified: Boolean,
-        capabilities: PeerCapabilities?
+        capabilities: PeerCapabilities?,
+        bridgeGeohash: String? = null
     ): Boolean = updatePeerInfoInternal(
         peerID = peerID,
         nickname = nickname,
@@ -204,43 +227,52 @@ class PeerManager(
         isVerified = isVerified,
         capabilities = capabilities,
         hasVerifiedAnnouncement = true,
-        verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf()
+        verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf(),
+        bridgeGeohash = bridgeGeohash
     )
 
     /** Replace capability/Ed identity from Noise 0x21 in one peer-map mutation. */
-    @Synchronized
     fun applyAuthenticatedPeerState(
         peerID: String,
         authenticatedNoisePublicKey: ByteArray,
         state: AuthenticatedPeerState
     ) {
-        val existing = peers[peerID]
-        if (existing?.signingPublicKey?.contentEquals(state.signingPublicKey) == false) {
-            announceTimestamps.remove(peerID)
+        val shouldNotify = synchronized(peerStateLock) {
+            val existing = peers[peerID]
+            if (existing?.signingPublicKey?.contentEquals(state.signingPublicKey) == false) {
+                announceTimestamps.remove(peerID)
+            }
+            val announcementMatchesAuthenticatedState = existing?.hasVerifiedAnnouncement == true &&
+                existing.verifiedAnnouncementNoisePublicKey?.contentEquals(authenticatedNoisePublicKey) == true &&
+                existing.signingPublicKey?.contentEquals(state.signingPublicKey) == true
+            val replacement = PeerInfo(
+                id = peerID,
+                // A copied-static preannouncement cannot retain its attacker-chosen display name once
+                // authenticated peer state proves a different Ed key.
+                nickname = existing?.nickname?.takeIf { announcementMatchesAuthenticatedState } ?: peerID,
+                isConnected = true,
+                isDirectConnection = existing?.isDirectConnection ?: false,
+                noisePublicKey = authenticatedNoisePublicKey.copyOf(),
+                signingPublicKey = state.signingPublicKey.copyOf(),
+                isVerifiedNickname = existing?.isVerifiedNickname == true && announcementMatchesAuthenticatedState,
+                lastSeen = System.currentTimeMillis(),
+                capabilities = state.capabilities,
+                hasVerifiedAnnouncement = announcementMatchesAuthenticatedState,
+                verifiedAnnouncementNoisePublicKey = authenticatedNoisePublicKey.copyOf()
+                    .takeIf { announcementMatchesAuthenticatedState },
+                bridgeGeohash = existing?.bridgeGeohash?.takeIf { announcementMatchesAuthenticatedState }
+            )
+            peers[peerID] = replacement
+            cleanupWakeup.trySend(Unit)
+            existing == null || existing != replacement
         }
-        val announcementMatchesAuthenticatedState = existing?.hasVerifiedAnnouncement == true &&
-            existing.verifiedAnnouncementNoisePublicKey?.contentEquals(authenticatedNoisePublicKey) == true &&
-            existing.signingPublicKey?.contentEquals(state.signingPublicKey) == true
-        val replacement = PeerInfo(
-            id = peerID,
-            // A copied-static preannouncement cannot retain its attacker-chosen display name once
-            // authenticated peer state proves a different Ed key.
-            nickname = existing?.nickname?.takeIf { announcementMatchesAuthenticatedState } ?: peerID,
-            isConnected = true,
-            isDirectConnection = existing?.isDirectConnection ?: false,
-            noisePublicKey = authenticatedNoisePublicKey.copyOf(),
-            signingPublicKey = state.signingPublicKey.copyOf(),
-            isVerifiedNickname = existing?.isVerifiedNickname == true && announcementMatchesAuthenticatedState,
-            lastSeen = System.currentTimeMillis(),
-            capabilities = state.capabilities,
-            hasVerifiedAnnouncement = announcementMatchesAuthenticatedState,
-            verifiedAnnouncementNoisePublicKey = authenticatedNoisePublicKey.copyOf()
-                .takeIf { announcementMatchesAuthenticatedState }
-        )
-        peers[peerID] = replacement
-        cleanupWakeup.trySend(Unit)
-        if (existing == null || existing != replacement) notifyPeerListUpdate()
+        if (shouldNotify) notifyPeerListUpdate()
     }
+
+    private data class PeerUpdateResult(
+        val isFirstVerified: Boolean,
+        val shouldNotify: Boolean
+    )
 
     private fun updatePeerInfoInternal(
         peerID: String,
@@ -250,9 +282,40 @@ class PeerManager(
         isVerified: Boolean,
         capabilities: PeerCapabilities?,
         hasVerifiedAnnouncement: Boolean,
-        verifiedAnnouncementNoisePublicKey: ByteArray?
+        verifiedAnnouncementNoisePublicKey: ByteArray?,
+        bridgeGeohash: String? = null
     ): Boolean {
-        if (peerID == "unknown") return false
+        val result = synchronized(peerStateLock) {
+            updatePeerInfoInternalLocked(
+                peerID = peerID,
+                nickname = nickname,
+                noisePublicKey = noisePublicKey,
+                signingPublicKey = signingPublicKey,
+                isVerified = isVerified,
+                capabilities = capabilities,
+                hasVerifiedAnnouncement = hasVerifiedAnnouncement,
+                verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey,
+                bridgeGeohash = bridgeGeohash
+            )
+        }
+        if (result.shouldNotify) {
+            notifyPeerListUpdate()
+        }
+        return result.isFirstVerified
+    }
+
+    private fun updatePeerInfoInternalLocked(
+        peerID: String,
+        nickname: String,
+        noisePublicKey: ByteArray,
+        signingPublicKey: ByteArray,
+        isVerified: Boolean,
+        capabilities: PeerCapabilities?,
+        hasVerifiedAnnouncement: Boolean,
+        verifiedAnnouncementNoisePublicKey: ByteArray?,
+        bridgeGeohash: String? = null
+    ): PeerUpdateResult {
+        if (peerID == "unknown") return PeerUpdateResult(isFirstVerified = false, shouldNotify = false)
 
         fun keysMatch(a: ByteArray?, b: ByteArray?): Boolean {
             if (a == null && b == null) return true
@@ -271,6 +334,7 @@ class PeerManager(
         val capabilitiesChanged = existingPeer != null && existingPeer.capabilities != capabilities
         val announcementStateChanged = existingPeer != null &&
             existingPeer.hasVerifiedAnnouncement != hasVerifiedAnnouncement
+        val bridgeCellChanged = existingPeer != null && existingPeer.bridgeGeohash != bridgeGeohash
         
         // Update or create peer info
         val peerInfo = PeerInfo(
@@ -284,7 +348,8 @@ class PeerManager(
             lastSeen = now,
             capabilities = capabilities,
             hasVerifiedAnnouncement = hasVerifiedAnnouncement,
-            verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf()
+            verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf(),
+            bridgeGeohash = bridgeGeohash
         )
         
         peers[peerID] = peerInfo
@@ -298,7 +363,7 @@ class PeerManager(
             isNewPeer && isVerified -> true
             wasVerified != isVerified -> true
             nicknameChanged || noiseKeyChanged || signingKeyChanged || connectedChanged ||
-                capabilitiesChanged || announcementStateChanged -> true
+                capabilitiesChanged || announcementStateChanged || bridgeCellChanged -> true
             else -> false
         }
 
@@ -310,12 +375,8 @@ class PeerManager(
         } else {
             Log.d(TAG, "⚠️ Unverified peer announcement from: $nickname ($peerID)")
         }
-
-        if (shouldNotify) {
-            notifyPeerListUpdate()
-        }
         
-        return isNewPeer && isVerified
+        return PeerUpdateResult(isFirstVerified = isNewPeer && isVerified, shouldNotify = shouldNotify)
     }
 
     /**
@@ -419,15 +480,18 @@ class PeerManager(
     /**
      * Remove peer
      */
-    @Synchronized
     fun removePeer(peerID: String, notifyPeerList: Boolean = true) {
-        val removed = peers.remove(peerID)
-        peerRSSI.remove(peerID)
-        announcedPeers.remove(peerID)
-        announceTimestamps.remove(peerID)
-        announcedToPeers.remove(peerID)
+        val removed = synchronized(peerStateLock) {
+            val existing = peers.remove(peerID)
+            peerRSSI.remove(peerID)
+            announcedPeers.remove(peerID)
+            announceTimestamps.remove(peerID)
+            announcedToPeers.remove(peerID)
+            existing
+        }
         
-        // Also remove fingerprint mappings
+        // Also remove fingerprint mappings and invoke delegate callbacks outside peerStateLock
+        // to prevent lock-ordering deadlocks with downstream components.
         fingerprintManager.removePeer(peerID)
         
         if (removed != null) {
@@ -514,15 +578,16 @@ class PeerManager(
     /**
      * Clear all peer data
      */
-    @Synchronized
     fun clearAllPeers() {
-        peers.clear()
-        peerRSSI.clear()
-        announcedPeers.clear()
-        announcedToPeers.clear()
-        announceTimestamps.clear()
+        synchronized(peerStateLock) {
+            peers.clear()
+            peerRSSI.clear()
+            announcedPeers.clear()
+            announcedToPeers.clear()
+            announceTimestamps.clear()
+        }
         
-        // Also clear fingerprint mappings
+        // Also clear fingerprint mappings outside peerStateLock
         fingerprintManager.clearAllFingerprints()
         
         notifyPeerListUpdate()

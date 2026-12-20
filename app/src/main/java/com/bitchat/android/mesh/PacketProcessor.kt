@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.Channel
 class PacketProcessor(
     private val myPeerID: String,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     private val debugManager by lazy { try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
     
@@ -142,11 +143,45 @@ class PacketProcessor(
         // Handle public packet types (no address check needed)
         when (messageType) {
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
-            MessageType.MESSAGE -> handleMessage(routed)
-            MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
+            MessageType.MESSAGE -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast MESSAGE from ${peerID.take(8)}")
+                } else {
+                    handleMessage(routed)
+                }
+            }
+            MessageType.FILE_TRANSFER -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast FILE_TRANSFER from ${peerID.take(8)}")
+                } else {
+                    handleMessage(routed) // treat same routing path; parsing happens in handler
+                }
+            }
+            MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
+            MessageType.NOSTR_CARRIER -> {
+                val broadcastRecipient = delegate?.getBroadcastRecipient()
+                val isBroadcast = packet.recipientID == null ||
+                    (broadcastRecipient != null && packet.recipientID.contentEquals(broadcastRecipient))
+                validPacket = when {
+                    packetRelayManager.isPacketAddressedToMe(packet) ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = true) ?: false
+                    isBroadcast ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = false) ?: false
+                    else -> true // Directed to another peer: let PacketRelayManager forward it.
+                }
+            }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
-            MessageType.FRAGMENT -> handleFragment(routed)
+            MessageType.FRAGMENT -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast FRAGMENT from ${peerID.take(8)}")
+                } else {
+                    handleFragment(routed)
+                }
+            }
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
                 // Handle private packet types (address check required)
@@ -202,6 +237,11 @@ class PacketProcessor(
      */
     private suspend fun handleMessage(routed: RoutedPacket) {
         delegate?.handleMessage(routed)
+    }
+
+    /** Rejected group packets are not relayed and do not prove the sender is nearby. */
+    private suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
+        return delegate?.handleGroupMessage(routed) ?: false
     }
     
     /**
@@ -292,6 +332,8 @@ interface PacketProcessorDelegate {
     suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
     suspend fun handleMessage(routed: RoutedPacket)
+    suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
+    suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
     fun handleFragment(packet: BitchatPacket): BitchatPacket?
