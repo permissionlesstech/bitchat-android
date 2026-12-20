@@ -1145,7 +1145,7 @@ class MeshCore(
         securityManager.clearAllData()
         peerManager.clearAllPeers()
         peerManager.clearAllFingerprints()
-        try { gossipSyncManager.clear() } catch (_: Exception) { }
+        try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
     }
 
     fun clearAllEncryptionData(): Boolean =

@@ -136,8 +136,10 @@ object MeshServiceHolder {
     @Synchronized
     fun clear() {
         android.util.Log.d(TAG, "Clearing BluetoothMeshService from holder")
-        try { sharedGossipSyncManager?.clear() } catch (_: Exception) { }
+        // Stop first so any dirty public archive is persisted before in-memory teardown,
+        // and preserve the persisted archive across ordinary service stop/restarts.
         try { sharedGossipSyncManager?.stop() } catch (_: Exception) { }
+        try { sharedGossipSyncManager?.clear(wipeArchive = false) } catch (_: Exception) { }
         sharedGossipSyncManager = null
         activeGossipOwners.clear()
         meshService = null

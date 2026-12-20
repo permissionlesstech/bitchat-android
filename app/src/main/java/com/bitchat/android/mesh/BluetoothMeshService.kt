@@ -1764,7 +1764,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             noiseDirectLink.clearAll()
             peerManager.clearAllPeers()
             peerManager.clearAllFingerprints()
-            try { gossipSyncManager.clear() } catch (_: Exception) { }
+            try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
         } catch (e: Exception) {
             Log.e(TAG, "Error clearing mesh service internal data: ${e.message}")
         }

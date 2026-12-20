@@ -236,10 +236,12 @@ class GossipSyncManager(
     }
 
     @Synchronized
-    fun clear() {
-        archiveGeneration.incrementAndGet()
-        archiveRestored.set(true)
-        archiveDirty = false
+    fun clear(wipeArchive: Boolean = false) {
+        if (wipeArchive) {
+            archiveGeneration.incrementAndGet()
+            archiveRestored.set(true)
+            archiveDirty = false
+        }
         responseJob?.cancel(); responseJob = null
         restoreJob?.cancel(); restoreJob = null
         synchronized(messages) { messages.clear() }
@@ -249,8 +251,10 @@ class GossipSyncManager(
         latestAnnouncementByPeer.clear()
         peerResponseTimestamps.clear()
         invalidateSnapshotCache(clearReferences = true)
-        runCatching { archive?.wipe() }
-        Log.d(TAG, "Cleared all gossip sync messages, media caches, and announcements")
+        if (wipeArchive) {
+            runCatching { archive?.wipe() }
+        }
+        Log.d(TAG, "Cleared gossip sync caches (wipeArchive=$wipeArchive)")
     }
 
     /** Persists dirty public message archive immediately (e.g. on stop/background). */

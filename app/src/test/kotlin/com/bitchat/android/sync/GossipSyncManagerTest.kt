@@ -276,13 +276,16 @@ class GossipSyncManagerTest {
         scope.runCurrent()
         assertTrue(sent2.isEmpty())
 
-        // Panic clear wipes newly archived data immediately too.
+        // Ordinary service shutdown (stop + clear without wipeArchive) preserves the archive on disk.
         manager2.onPublicPacketSeen(signedMessage(peerB, baseNowMs, "post-clear"))
-        manager2.persistNow()
-        assertTrue(archiveFile.exists())
-        manager2.clear()
-        assertFalse(archiveFile.exists())
         manager2.stop()
+        manager2.clear()
+        assertTrue(archiveFile.exists())
+        assertEquals(listOf("post-clear"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+
+        // Panic clear (wipeArchive = true) wipes newly archived data immediately.
+        manager2.clear(wipeArchive = true)
+        assertFalse(archiveFile.exists())
     }
 
     private fun createManager(

@@ -431,6 +431,69 @@ class MessageRouterTest {
         assertEquals(listOf("m2"), entries.map { it.messageID })
     }
 
+    @Test
+    fun `transient save failure retries with backoff on enqueue and final ack without extra mutations`() {
+        var failEncrypt = false
+        val flakyCipher = object : ConversationStorageCipher {
+            private val delegate = InMemoryConversationStorageCipher()
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (failEncrypt) throw RuntimeException("Keystore transiently unavailable")
+                return delegate.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                delegate.decrypt(envelope, associatedData)
+
+            override fun destroyKey() = delegate.destroyKey()
+        }
+
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, flakyCipher) }
+        val flakyRouter = MessageRouter.getInstance(context, mesh)
+        flakyRouter.clock = { fakeTime }
+        // Complete initial empty load while storage is healthy (so isLoadDeferred stays false).
+        flakyRouter.flushPersistenceForTesting()
+
+        // Enqueue while encrypt fails transiently: outbox is dirty in memory, file not written yet.
+        failEncrypt = true
+        peerOffline()
+        assertEquals(MessageRouter.RouteResult.QUEUED, flakyRouter.sendPrivate("survive-me", peerID, "peer", "m-flaky"))
+        flakyRouter.flushPersistenceForTesting()
+        assertFalse(outboxFile.exists())
+
+        // Storage recovers, but backoff has not elapsed yet: tick does not retry early.
+        failEncrypt = false
+        flakyRouter.tickOutbox(fakeTime + AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS[0] - 1L)
+        flakyRouter.flushPersistenceForTesting()
+        assertFalse(outboxFile.exists())
+
+        // Once backoff elapses, tick retries the failed save with no new message mutations.
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS[0]
+        flakyRouter.tickOutbox(fakeTime)
+        flakyRouter.flushPersistenceForTesting()
+        assertTrue(outboxFile.exists())
+        val afterEnqueue = MessageOutboxStore(outboxFile, flakyCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(listOf("m-flaky"), afterEnqueue.entries.map { it.messageID })
+
+        // Now ACK the only message while encrypt fails transiently: queue is empty in memory,
+        // but disk still holds m-flaky until the dirty empty-save retries after backoff.
+        failEncrypt = true
+        flakyRouter.onMessageAcknowledged("m-flaky", peerID)
+        flakyRouter.flushPersistenceForTesting()
+        assertEquals(0, flakyRouter.pendingMessageCount())
+        val staleOnDisk = MessageOutboxStore(outboxFile, flakyCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(listOf("m-flaky"), staleOnDisk.entries.map { it.messageID })
+
+        // Storage recovers and backoff elapses: tick flushes the empty snapshot so m-flaky cannot resurrect.
+        failEncrypt = false
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS[0]
+        flakyRouter.tickOutbox(fakeTime)
+        flakyRouter.flushPersistenceForTesting()
+        val afterAckRetry = MessageOutboxStore(outboxFile, flakyCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertTrue(afterAckRetry.entries.isEmpty())
+    }
+
     private fun peerOffline() {
         whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = false, key = noiseKey))
         whenever(mesh.hasEstablishedSession(peerID)).thenReturn(false)

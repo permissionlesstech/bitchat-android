@@ -151,6 +151,10 @@ class MessageRouter private constructor(
     private var persistenceGeneration: Long = 0L
     private var initialLoadCompleted: Boolean = false
     private var deferredRecoveryActive: Boolean = false
+    private var stateRevision: Long = 0L
+    private var persistedRevision: Long = 0L
+    private var persistenceFailureAttempts: Int = 0
+    private var nextPersistenceRetryAtMs: Long = 0L
     private val pendingPreLoadAcks = mutableListOf<Pair<String, Set<String>>>()
 
     // Injectable clock for tests
@@ -171,6 +175,10 @@ class MessageRouter private constructor(
             persistenceGeneration++
             initialLoadCompleted = true
             deferredRecoveryActive = false
+            stateRevision = 0L
+            persistedRevision = 0L
+            persistenceFailureAttempts = 0
+            nextPersistenceRetryAtMs = 0L
             pendingPreLoadAcks.clear()
             outbox.clear()
             retryState.clear()
@@ -185,6 +193,10 @@ class MessageRouter private constructor(
             persistenceGeneration++
             initialLoadCompleted = true
             deferredRecoveryActive = false
+            stateRevision = 0L
+            persistedRevision = 0L
+            persistenceFailureAttempts = 0
+            nextPersistenceRetryAtMs = 0L
             pendingPreLoadAcks.clear()
             outbox.clear()
             retryState.clear()
@@ -480,6 +492,8 @@ class MessageRouter private constructor(
                     pendingPreLoadAcks.clear()
                     val changed = mergeDurableEntriesLocked(loaded.entries, clock(), acks)
                     if (changed || hadPreLoadInMemory) {
+                        stateRevision++
+                        nextPersistenceRetryAtMs = 0L
                         shouldSave = true
                     }
                     if (outbox.isNotEmpty()) {
@@ -489,6 +503,8 @@ class MessageRouter private constructor(
                 MessageOutboxStore.LoadResult.Empty -> {
                     pendingPreLoadAcks.clear()
                     if (outbox.isNotEmpty()) {
+                        stateRevision++
+                        nextPersistenceRetryAtMs = 0L
                         shouldSave = true
                     }
                 }
@@ -508,58 +524,78 @@ class MessageRouter private constructor(
     }
 
     private fun handleSaveOp(generation: Long) {
-        val snapshot = synchronized(this) {
+        val (snapshot, rev) = synchronized(this) {
             if (generation != persistenceGeneration) return
-            snapshotEntriesLocked()
+            snapshotEntriesLocked() to stateRevision
         }
         val wasDeferred = outboxStore.isLoadDeferred
         val result = outboxStore.saveAndReconcile(snapshot)
-        val merged = result.mergedEntries
-        if (wasDeferred && result.saved && merged != null) {
-            var needsResave = false
-            synchronized(this) {
-                if (generation != persistenceGeneration) return
-                val acks = pendingPreLoadAcks.toList()
-                pendingPreLoadAcks.clear()
-                deferredRecoveryActive = false
-                if (mergeDurableEntriesLocked(merged, clock(), acks)) {
-                    needsResave = true
+        var needsResave = false
+        synchronized(this) {
+            if (generation != persistenceGeneration) return
+            if (result.saved) {
+                if (rev > persistedRevision) persistedRevision = rev
+                persistenceFailureAttempts = 0
+                nextPersistenceRetryAtMs = 0L
+                val merged = result.mergedEntries
+                if (wasDeferred && merged != null) {
+                    val acks = pendingPreLoadAcks.toList()
+                    pendingPreLoadAcks.clear()
+                    deferredRecoveryActive = false
+                    if (mergeDurableEntriesLocked(merged, clock(), acks)) {
+                        stateRevision++
+                        needsResave = true
+                    }
+                    if (outbox.isNotEmpty()) {
+                        outboxWakeup.trySend(Unit)
+                    }
                 }
-                if (outbox.isNotEmpty()) {
-                    outboxWakeup.trySend(Unit)
-                }
+            } else {
+                persistenceFailureAttempts++
+                nextPersistenceRetryAtMs = clock() + persistenceRetryBackoffMs(persistenceFailureAttempts)
+                outboxWakeup.trySend(Unit)
             }
-            if (needsResave) {
-                persistenceOps.trySend(PersistenceOp.Save(generation))
-            }
+        }
+        if (needsResave) {
+            persistenceOps.trySend(PersistenceOp.Save(generation))
         }
     }
 
     private fun handleReconcileDeferredOp(generation: Long, nowMs: Long) {
-        val snapshot = synchronized(this) {
+        val (snapshot, rev) = synchronized(this) {
             if (generation != persistenceGeneration) return
             if (!outboxStore.isLoadDeferred) return
-            snapshotEntriesLocked()
+            snapshotEntriesLocked() to stateRevision
         }
         val reconciled = outboxStore.saveAndReconcile(snapshot)
-        val merged = reconciled.mergedEntries
-        if (reconciled.saved && merged != null) {
-            var needsResave = false
-            synchronized(this) {
-                if (generation != persistenceGeneration) return
-                val acks = pendingPreLoadAcks.toList()
-                pendingPreLoadAcks.clear()
-                deferredRecoveryActive = false
-                if (mergeDurableEntriesLocked(merged, nowMs, acks)) {
-                    needsResave = true
+        var needsResave = false
+        synchronized(this) {
+            if (generation != persistenceGeneration) return
+            if (reconciled.saved) {
+                if (rev > persistedRevision) persistedRevision = rev
+                persistenceFailureAttempts = 0
+                nextPersistenceRetryAtMs = 0L
+                val merged = reconciled.mergedEntries
+                if (merged != null) {
+                    val acks = pendingPreLoadAcks.toList()
+                    pendingPreLoadAcks.clear()
+                    deferredRecoveryActive = false
+                    if (mergeDurableEntriesLocked(merged, nowMs, acks)) {
+                        stateRevision++
+                        needsResave = true
+                    }
+                    if (outbox.isNotEmpty()) {
+                        outboxWakeup.trySend(Unit)
+                    }
                 }
-                if (outbox.isNotEmpty()) {
-                    outboxWakeup.trySend(Unit)
-                }
+            } else {
+                persistenceFailureAttempts++
+                nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts)
+                outboxWakeup.trySend(Unit)
             }
-            if (needsResave) {
-                persistenceOps.trySend(PersistenceOp.Save(generation))
-            }
+        }
+        if (needsResave) {
+            persistenceOps.trySend(PersistenceOp.Save(generation))
         }
     }
 
@@ -664,7 +700,20 @@ class MessageRouter private constructor(
     }
 
     private fun persistOutboxLocked() {
+        stateRevision++
+        nextPersistenceRetryAtMs = 0L
         persistenceOps.trySend(PersistenceOp.Save(persistenceGeneration))
+    }
+
+    private fun hasUnsavedChangesLocked(): Boolean = stateRevision > persistedRevision
+
+    private fun hasSchedulerWork(): Boolean = synchronized(this) {
+        outbox.isNotEmpty() || outboxStore.isLoadDeferred || hasUnsavedChangesLocked()
+    }
+
+    private fun persistenceRetryBackoffMs(attempts: Int): Long {
+        val index = (attempts - 1).coerceIn(0, HANDSHAKE_RETRY_BACKOFF_MS.lastIndex)
+        return HANDSHAKE_RETRY_BACKOFF_MS[index]
     }
 
     private fun snapshotEntriesLocked(): List<PersistedOutboxEntry> {
@@ -780,13 +829,13 @@ class MessageRouter private constructor(
         if (schedulerJob?.isActive == true) return
         schedulerJob = schedulerScope.launch {
             while (isActive) {
-                if (outbox.isEmpty() && !outboxStore.isLoadDeferred) {
-                    // Suspend with zero CPU wakeups until a message is queued.
+                if (!hasSchedulerWork()) {
+                    // Suspend with zero CPU wakeups until a message or dirty save is queued.
                     outboxWakeup.receive()
                     continue
                 }
                 withTimeoutOrNull(OUTBOX_TICK_MS) { outboxWakeup.receive() }
-                if (outbox.isEmpty() && !outboxStore.isLoadDeferred) continue
+                if (!hasSchedulerWork()) continue
                 try { tickOutbox() } catch (e: Exception) {
                     Log.w(TAG, "Outbox scheduler tick failed: ${e.message}")
                 }
@@ -814,7 +863,13 @@ class MessageRouter private constructor(
     @Synchronized
     internal fun tickOutbox(nowMs: Long = clock()) {
         if (outboxStore.isLoadDeferred) {
-            persistenceOps.trySend(PersistenceOp.ReconcileDeferred(persistenceGeneration, nowMs))
+            if (nowMs >= nextPersistenceRetryAtMs) {
+                nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts + 1)
+                persistenceOps.trySend(PersistenceOp.ReconcileDeferred(persistenceGeneration, nowMs))
+            }
+        } else if (hasUnsavedChangesLocked() && nowMs >= nextPersistenceRetryAtMs) {
+            nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts + 1)
+            persistenceOps.trySend(PersistenceOp.Save(persistenceGeneration))
         }
 
         var anyExpired = false

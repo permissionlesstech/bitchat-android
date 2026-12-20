@@ -98,7 +98,8 @@ Encode/Decode implementation: `com.bitchat.android.model.RequestSyncPacket` and 
 - **User hygiene & panic wipe**:
   - Blocking a peer calls `removePublicMessagesFrom(peerID)`, removing their cached public messages, fragments, file transfers, and announcement and persisting the pruned archive immediately.
   - `/clear` on the main mesh timeline calls `removeAllPublicMessages()`, clearing cached public messages and wiping the archive file immediately.
-  - Panic wipe clears all in-memory sync caches (`GossipSyncManager.clear()`) and wipes the archive file (`GossipMessageArchive.wipeDefault(context)`), contributing to `wipeComplete`.
+  - Ordinary service shutdown (`MeshForegroundService` stop / `MeshServiceHolder.clear()`) persists dirty public messages and drops in-memory caches (`GossipSyncManager.clear(wipeArchive = false)`) without deleting the on-disk archive, so 6-hour history survives background-mode toggles and restarts.
+  - Panic wipe clears all in-memory sync caches and wipes the archive (`GossipSyncManager.clear(wipeArchive = true)` and `GossipMessageArchive.wipeDefault(context)`), contributing to `wipeComplete`.
 - **Archive persistence**:
   - Phone clients restore fresh archived signed public broadcast messages asynchronously on `ioDispatcher` at startup, coalesce writes on periodic maintenance ticks, and flush via `persistNow()` on stop or power-profile/background transitions.
 
