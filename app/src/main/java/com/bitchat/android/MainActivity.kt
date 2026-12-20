@@ -180,9 +180,11 @@ class MainActivity : OrientationAwareActivity() {
         val chatMeshDelegate = activeSession.chatMeshDelegate
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
+        val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         launchIntentHandled = staleSavedScreens || LaunchIntentPolicy.launchIntentAlreadyHandled(
             hasSavedInstanceState = savedInstanceState != null,
-            alreadyHandledInRetainedSession = launchIntentHandled
+            alreadyHandledInRetainedSession = launchIntentHandled,
+            launchedFromHistory = launchedFromHistory
         )
 
         foregroundServiceStartRetry.requestStart()
@@ -242,7 +244,7 @@ class MainActivity : OrientationAwareActivity() {
                         retrying = retrying
                     )
                     if (navigator.root != desiredRoot) {
-                        navigator.reset(desiredRoot)
+                        navigator.switchRoot(desiredRoot)
                     }
                     if (phase == AppPhase.READY && startupGate.takeInitCompleted() && !launchIntentHandled) {
                         launchIntentHandled = true
@@ -491,7 +493,8 @@ class MainActivity : OrientationAwareActivity() {
         }
 
         val activeSession = session ?: return
-        if (activeSession.startupGate.phase.value == AppPhase.READY) {
+        val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (!launchedFromHistory && activeSession.startupGate.phase.value == AppPhase.READY) {
             handleNotificationIntent(intent, activeSession.navigator)
             handleVerificationIntent(intent, activeSession.navigator)
         }
@@ -548,7 +551,7 @@ class MainActivity : OrientationAwareActivity() {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
                 if (peerID != null && navigator.popTo(ChatRoute)) {
                     navigator.goTo(MeshPeerListRoute)
-                    navigator.goTo(PrivateChatRoute(peerID))
+                    chatViewModel.showPrivateChatSheet(peerID)
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }

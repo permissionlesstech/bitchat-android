@@ -8,7 +8,10 @@ import com.bitchat.android.R
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.panic.PanicMarker
 import com.bitchat.android.panic.ProcessRestarter
+import com.bitchat.android.panic.StartupWipe
+import com.bitchat.android.panic.WipeResult
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +52,8 @@ class MeshForegroundServiceRestartTest {
 
     @After
     fun tearDown() {
+        StartupWipe.resetForTest()
+        PanicMarker.clearPending(context)
         MeshServiceHolder.clear()
     }
 
@@ -114,6 +119,32 @@ class MeshForegroundServiceRestartTest {
                 blocker.cancel()
                 service.onDestroy()
             }
+        }
+    }
+
+    @Test
+    fun `service refuses to start or initialize mesh when StartupWipe is incomplete on launch`() {
+        PanicMarker.markPending(context)
+        StartupWipe.finishPendingWipe(context) {
+            WipeResult(confirmed = false, leftoverPaths = listOf("databases/bitchat_conversations.db"))
+        }
+        assertTrue(StartupWipe.isIncompleteOnLaunch)
+
+        org.junit.Assert.assertFalse(
+            "MeshForegroundService.start must refuse when wipe is incomplete",
+            MeshForegroundService.start(context)
+        )
+
+        val service = createService()
+        service.onCreate()
+        try {
+            val result = service.onStartCommand(Intent(MeshForegroundService.ACTION_START), 0, 1)
+            assertEquals(Service.START_NOT_STICKY, result)
+            assertEquals(null, getUpdateJob(service))
+            assertEquals(null, MeshServiceHolder.meshService)
+            assertEquals(null, MeshServiceHolder.unifiedMeshService)
+        } finally {
+            service.onDestroy()
         }
     }
 

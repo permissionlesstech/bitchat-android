@@ -130,4 +130,41 @@ class SandboxWipeTest {
         assertFalse(KeepList.isKeptRelativePath("files/remote_media"))
         assertFalse(KeepList.isKeptRelativePath("cache/remote_media"))
     }
+
+    @Test
+    fun `post-delete verification re-scan catches files recreated concurrently during wipe`() {
+        val context = RuntimeEnvironment.getApplication()
+        val dataDir = File(context.applicationInfo.dataDir)
+        val recreatedFile = File(dataDir, "files/recreated_mid_wipe.bin")
+
+        val result = SandboxWipe.wipe(context, KeepList) {
+            // Simulate a racing background thread recreating a non-kept file after deletion walked files/.
+            recreatedFile.parentFile?.mkdirs()
+            recreatedFile.writeText("late-write")
+            true
+        }
+
+        assertFalse("Wipe must report unconfirmed when re-scan finds recreated leftovers", result.confirmed)
+        assertTrue(
+            "Expected recreated file in leftoverPaths=${result.leftoverPaths}",
+            "files/recreated_mid_wipe.bin" in result.leftoverPaths
+        )
+        recreatedFile.delete()
+    }
+
+    @Test
+    fun `PanicMarker durable write persists marker without leaving temporary files`() {
+        val context = RuntimeEnvironment.getApplication()
+        PanicMarker.clearPending(context)
+        PanicMarker.takeSavedScreensStale(context)
+
+        assertTrue(PanicMarker.markPending(context))
+        assertTrue(PanicMarker.isPending(context))
+        PanicMarker.markSavedScreensStale(context)
+
+        val tmpFiles = context.filesDir.listFiles().orEmpty().filter { it.name.endsWith(".tmp") }
+        assertTrue("No temporary marker files may remain: $tmpFiles", tmpFiles.isEmpty())
+        assertTrue(PanicMarker.takeSavedScreensStale(context))
+        assertTrue(PanicMarker.clearPending(context))
+    }
 }

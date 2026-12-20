@@ -26,7 +26,7 @@ object SandboxWipe {
         wipeKeystore: () -> Boolean = ::wipeAndroidKeyStore
     ): WipeResult {
         val appContext = context.applicationContext ?: context
-        val leftovers = mutableListOf<String>()
+        val leftovers = linkedSetOf<String>()
 
         // 1. Wipe non-kept SharedPreferences
         val sharedPrefsDir = File(appContext.applicationInfo.dataDir, "shared_prefs")
@@ -72,18 +72,16 @@ object SandboxWipe {
         }
 
         // 4. Wipe external files & external cache completely (nothing there is on KeepList)
-        runCatching { appContext.getExternalFilesDir(null) }.getOrNull()?.let { extFiles ->
-            extFiles.listFiles().orEmpty().forEach { child ->
-                if (!deleteRecursively(child)) {
-                    leftovers.add("ext_files/${child.name}")
-                }
+        val extFiles = runCatching { appContext.getExternalFilesDir(null) }.getOrNull()
+        extFiles?.listFiles().orEmpty().forEach { child ->
+            if (!deleteRecursively(child)) {
+                leftovers.add("ext_files/${child.name}")
             }
         }
-        runCatching { appContext.externalCacheDir }.getOrNull()?.let { extCache ->
-            extCache.listFiles().orEmpty().forEach { child ->
-                if (!deleteRecursively(child)) {
-                    leftovers.add("ext_cache/${child.name}")
-                }
+        val extCache = runCatching { appContext.externalCacheDir }.getOrNull()
+        extCache?.listFiles().orEmpty().forEach { child ->
+            if (!deleteRecursively(child)) {
+                leftovers.add("ext_cache/${child.name}")
             }
         }
 
@@ -96,9 +94,20 @@ object SandboxWipe {
             false
         }
 
+        // 7. Verification re-scan: catch any non-kept file recreated concurrently during teardown.
+        verifyNoLeftovers(
+            sharedPrefsDir = sharedPrefsDir,
+            databasesDir = databasesDir,
+            dataDir = dataDir,
+            extFiles = extFiles,
+            extCache = extCache,
+            keepList = keepList,
+            leftovers = leftovers
+        )
+
         return WipeResult(
             confirmed = leftovers.isEmpty() && keystoreCleared,
-            leftoverPaths = leftovers,
+            leftoverPaths = leftovers.toList(),
             keystoreCleared = keystoreCleared
         )
     }
@@ -107,7 +116,7 @@ object SandboxWipe {
         root: File,
         dir: File,
         keepList: KeepList,
-        leftovers: MutableList<String>
+        leftovers: MutableCollection<String>
     ) {
         val children = dir.listFiles().orEmpty()
         for (child in children) {
@@ -125,6 +134,63 @@ object SandboxWipe {
             if (!deleteRecursively(child)) {
                 leftovers.add(relative)
             }
+        }
+    }
+
+    private fun verifyNoLeftovers(
+        sharedPrefsDir: File,
+        databasesDir: File,
+        dataDir: File,
+        extFiles: File?,
+        extCache: File?,
+        keepList: KeepList,
+        leftovers: MutableCollection<String>
+    ) {
+        if (sharedPrefsDir.isDirectory) {
+            sharedPrefsDir.listFiles().orEmpty().forEach { file ->
+                if (!keepList.isKeptPreferenceFile(file.name)) {
+                    leftovers.add("shared_prefs/${file.name}")
+                }
+            }
+        }
+        if (databasesDir.isDirectory) {
+            databasesDir.listFiles().orEmpty().forEach { file ->
+                if (!keepList.isKeptDatabaseFile(file.name)) {
+                    leftovers.add("databases/${file.name}")
+                }
+            }
+        }
+        if (dataDir.isDirectory) {
+            scanDirectoryForLeftovers(root = dataDir, dir = dataDir, keepList = keepList, leftovers = leftovers)
+        }
+        extFiles?.listFiles().orEmpty().forEach { child ->
+            leftovers.add("ext_files/${child.name}")
+        }
+        extCache?.listFiles().orEmpty().forEach { child ->
+            leftovers.add("ext_cache/${child.name}")
+        }
+    }
+
+    private fun scanDirectoryForLeftovers(
+        root: File,
+        dir: File,
+        keepList: KeepList,
+        leftovers: MutableCollection<String>
+    ) {
+        val children = dir.listFiles().orEmpty()
+        for (child in children) {
+            val relative = child.relativeTo(root).path.replace(File.separatorChar, '/')
+            if (relative == "shared_prefs" || relative == "databases") {
+                continue
+            }
+            if (keepList.isKeptRelativePath(relative)) {
+                continue
+            }
+            if (child.isDirectory && keepList.isAncestorOfKeptPath(relative)) {
+                scanDirectoryForLeftovers(root, child, keepList, leftovers)
+                continue
+            }
+            leftovers.add(relative)
         }
     }
 

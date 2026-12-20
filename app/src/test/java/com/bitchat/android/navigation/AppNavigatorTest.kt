@@ -178,4 +178,50 @@ class AppNavigatorTest {
             assertEquals(route, encoded?.let(AppRouteCodec::decode))
         }
     }
+
+    @Test
+    fun `switchRoot preserves ChatRoute back stack across temporary OnboardingRoute detour`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(MeshPeerListRoute)
+        nav.goTo(PrivateChatRoute("peer-a"))
+
+        // Bluetooth turns off -> root switches to OnboardingRoute.
+        nav.switchRoot(OnboardingRoute)
+        assertEquals(listOf(OnboardingRoute), nav.backStack.toList())
+
+        // Bluetooth turns back on -> root returns to ChatRoute and restores the open chat stack.
+        nav.switchRoot(ChatRoute)
+        assertEquals(
+            listOf(ChatRoute, MeshPeerListRoute, PrivateChatRoute("peer-a")),
+            nav.backStack.toList()
+        )
+    }
+
+    @Test
+    fun `switchRoot strips transient SheetRoute overlays when suspending ChatRoute stack`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(PrivateChatRoute("peer-a"))
+        nav.goTo(SecurityVerificationRoute("peer-a"))
+
+        nav.switchRoot(OnboardingRoute)
+        assertEquals(listOf(OnboardingRoute), nav.backStack.toList())
+
+        nav.switchRoot(ChatRoute)
+        assertEquals(listOf(ChatRoute, PrivateChatRoute("peer-a")), nav.backStack.toList())
+    }
+
+    @Test
+    fun `explicit reset clears any suspended ChatRoute stack`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(PrivateChatRoute("peer-a"))
+
+        nav.switchRoot(OnboardingRoute)
+        nav.reset(OnboardingRoute)
+        nav.switchRoot(ChatRoute)
+
+        assertEquals(listOf(ChatRoute), nav.backStack.toList())
+    }
 }

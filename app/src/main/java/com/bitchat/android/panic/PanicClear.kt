@@ -25,7 +25,12 @@ import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,16 +40,17 @@ import javax.inject.Inject
  * Fail-closed panic orchestrator.
  *
  * Ordering guarantees:
- * 1. Persist `PanicMarker` + `savedScreensStale` before any teardown so a kill/power-loss resumes
- *    wiping cleanly on next startup.
+ * 1. Persist fsynced `PanicMarker` + `savedScreensStale` before any teardown so a kill, power-loss,
+ *    or late thread write before process exit is caught by the clean relaunch.
  * 2. Stop admission (location, groups, remote media, Nostr relays, mesh data, bounded 250 ms
  *    conversation DB clear) **before** awaiting [blankFrame] so no late arrival can repaint the
  *    screen during the blanking window.
  * 3. Clear visible screen state and await [blankFrame] so the UI blanks immediately.
- * 4. Stop/dispose transports and run [SandboxWipe] under
- *    [SecureIdentityStateManager.excludingOtherThreads].
- * 5. Run all system-side [PanicCleanup] bindings, record [PanicOutcome], and clear `PanicMarker`
- *    only when [SandboxWipe] confirmed zero leftovers.
+ * 4. Stop/dispose transports and run the first [SandboxWipe] pass under
+ *    [SecureIdentityStateManager.excludingOtherThreads], plus system-side [PanicCleanup] bindings.
+ * 5. Keep `PanicMarker.pending` on disk across the restart so [StartupWipe.finishPendingWipe]
+ *    performs a second, thread-free verification wipe in the fresh process before clearing the
+ *    marker and recording [PanicOutcome.COMPLETE].
  * 6. Always finish in `finally` by restarting into a fresh process via [ProcessRestarter].
  */
 @ActivityRetainedScoped
@@ -59,10 +65,12 @@ class PanicClear internal constructor(
     private val stopTransports: suspend () -> Unit,
     private val runSandboxWipe: () -> WipeResult,
     private val cleanups: Set<PanicCleanup>,
-    private val clearPendingMarker: () -> Boolean,
     private val recordOutcome: (PanicOutcome) -> Unit,
     private val restarter: ProcessRestarter,
-    private val ioDispatcher: CoroutineDispatcher
+    private val ioDispatcher: CoroutineDispatcher,
+    panicScopeFactory: () -> CoroutineScope = {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
 ) {
     companion object {
         private const val TAG = "PanicClear"
@@ -70,6 +78,7 @@ class PanicClear internal constructor(
     }
 
     private val inProgress = AtomicBoolean(false)
+    private val panicScope: CoroutineScope by lazy(panicScopeFactory)
 
     @Inject
     constructor(
@@ -141,51 +150,65 @@ class PanicClear internal constructor(
             }
         },
         cleanups = cleanups,
-        clearPendingMarker = { PanicMarker.clearPending(application) },
         recordOutcome = { outcome -> PanicOutcome.record(application, outcome) },
         restarter = restarter,
         ioDispatcher = Dispatchers.IO
     )
 
+    /**
+     * Launches the panic wipe on a dedicated scope decoupled from Activity/ViewModel teardown so
+     * cancelling a UI scope cannot abort an in-flight wipe.
+     */
+    fun launch(): Job = panicScope.launch {
+        execute()
+    }
+
     suspend fun execute() {
         if (!inProgress.compareAndSet(false, true)) return
         Log.w(TAG, "🚨 PANIC MODE ACTIVATED - Fail-closed sandbox wipe starting")
-        try {
-            // Step 0: Durable markers first so an interrupted wipe resumes on next launch.
-            markPending()
-            markSavedScreensStale()
+        withContext(NonCancellable) {
+            try {
+                // Step 0: Durable fsynced markers first so an interrupted wipe or any write before
+                // process exit is caught and wiped cleanly on relaunch.
+                markPending()
+                markSavedScreensStale()
 
-            // Step 1: Disable location & cancel in-flight sends/group traffic.
-            disableLocationAndConsent()
+                // Step 1: Disable location & cancel in-flight sends/group traffic.
+                disableLocationAndConsent()
 
-            // Step 2: Release relays and stop admission BEFORE the blank frame.
-            releaseRelays()
-            stopAdmissionAndClearMemory()
+                // Step 2: Release relays and stop admission BEFORE the blank frame.
+                releaseRelays()
+                stopAdmissionAndClearMemory()
 
-            // Step 3: Clear visible screen state and let the UI paint blank.
-            clearVisibleState()
-            blankFrame()
+                // Step 3: Clear visible screen state and let the UI paint blank.
+                clearVisibleState()
+                blankFrame()
 
-            // Step 4-6: Stop transports, wipe sandbox under exclusive lock, run OS cleanups.
-            val wipeConfirmed = withContext(ioDispatcher) {
-                stopTransports()
-                val wipeResult = runCatching { runSandboxWipe() }.getOrElse { e ->
-                    Log.e(TAG, "SandboxWipe threw: ${e.javaClass.simpleName}")
-                    WipeResult(confirmed = false, keystoreCleared = false)
+                // Step 4-5: Stop transports, run Pass 1 sandbox wipe under exclusive lock, and run
+                // OS cleanups. Leave PanicMarker.pending intact so StartupWipe performs Pass 2 in
+                // the clean restarted process with zero live app threads before confirming COMPLETE.
+                val firstPassConfirmed = withContext(ioDispatcher) {
+                    stopTransports()
+                    val wipeResult = runCatching { runSandboxWipe() }.getOrElse { e ->
+                        Log.e(TAG, "SandboxWipe threw: ${e.javaClass.simpleName}")
+                        WipeResult(confirmed = false, keystoreCleared = false)
+                    }
+                    val cleanupsConfirmed = StartupWipe.replayCleanups(cleanups)
+                    val ok = wipeResult.confirmed && cleanupsConfirmed
+                    if (!ok) {
+                        recordOutcome(PanicOutcome.INCOMPLETE)
+                    }
+                    ok
                 }
-                val cleanupsConfirmed = StartupWipe.replayCleanups(cleanups)
-                val markerCleared = if (wipeResult.confirmed) clearPendingMarker() else false
-                val allConfirmed = wipeResult.confirmed && cleanupsConfirmed && markerCleared
-                recordOutcome(if (allConfirmed) PanicOutcome.COMPLETE else PanicOutcome.INCOMPLETE)
-                allConfirmed
-            }
 
-            if (!wipeConfirmed) {
-                Log.e(TAG, "🚨 PANIC WIPE INCOMPLETE - recorded incomplete outcome")
+                if (!firstPassConfirmed) {
+                    Log.e(TAG, "🚨 PANIC WIPE PASS 1 INCOMPLETE - deferring confirmation to StartupWipe")
+                }
+            } finally {
+                // Always terminate/restart into a fresh process so zero in-memory state survives
+                // and StartupWipe runs Pass 2 with zero competing threads.
+                restarter.restart(reopenOnlyIfInFront = true)
             }
-        } finally {
-            // Always terminate/restart into a fresh process so zero in-memory state survives.
-            restarter.restart(reopenOnlyIfInFront = true)
         }
     }
 }

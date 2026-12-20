@@ -18,6 +18,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.panic.StartupWipe
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -62,6 +63,10 @@ class MeshForegroundService : Service() {
 
         /** Returns true when the service start request was accepted. */
         fun start(context: Context): Boolean {
+            if (StartupWipe.isIncompleteOnLaunch) {
+                Log.w("MeshForegroundService", "Refusing to start service during incomplete panic wipe")
+                return false
+            }
             val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_START }
 
             // Only launch as an FGS when onStartCommand can promote immediately.
@@ -143,6 +148,11 @@ class MeshForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (StartupWipe.isIncompleteOnLaunch) {
+            Log.w("MeshForegroundService", "Blocking service creation during incomplete panic wipe")
+            stopSelf()
+            return
+        }
         notificationManager = NotificationManagerCompat.from(this)
         peerAvailabilityNotifier = PeerAvailabilityNotifier(
             context = applicationContext,
@@ -184,6 +194,11 @@ class MeshForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (StartupWipe.isIncompleteOnLaunch) {
+            Log.w("MeshForegroundService", "Blocking service start command during incomplete panic wipe")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (isShuttingDown) {
             // If started via startForegroundService(ACTION_START) while a quit is finishing,
             // satisfy Android's foreground promotion deadline immediately and ask the shutdown

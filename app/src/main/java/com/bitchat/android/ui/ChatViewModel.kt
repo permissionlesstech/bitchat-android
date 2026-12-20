@@ -691,8 +691,6 @@ class ChatViewModel @Inject constructor(
 
     // MARK: - Emergency Clear (Fail-closed SandboxWipe + fresh process restart)
     fun panicClearAllData() {
-        viewModelScope.launch {
-            panicClear.execute()
-        }
+        panicClear.launch()
     }
 }

@@ -8,6 +8,7 @@ package com.bitchat.android.navigation
 object LaunchIntentPolicy {
     fun launchIntentAlreadyHandled(
         hasSavedInstanceState: Boolean,
-        alreadyHandledInRetainedSession: Boolean
-    ): Boolean = hasSavedInstanceState || alreadyHandledInRetainedSession
+        alreadyHandledInRetainedSession: Boolean,
+        launchedFromHistory: Boolean = false
+    ): Boolean = hasSavedInstanceState || alreadyHandledInRetainedSession || launchedFromHistory
 }

@@ -26,11 +26,18 @@ class NavigationPolicyTest {
     }
 
     @Test
-    fun `launchIntentAlreadyHandled blocks replay after rotation or prior handling`() {
+    fun `launchIntentAlreadyHandled blocks replay after rotation, prior handling, or Recents relaunch`() {
         assertFalse(LaunchIntentPolicy.launchIntentAlreadyHandled(false, false))
         assertTrue(LaunchIntentPolicy.launchIntentAlreadyHandled(true, false))
         assertTrue(LaunchIntentPolicy.launchIntentAlreadyHandled(false, true))
         assertTrue(LaunchIntentPolicy.launchIntentAlreadyHandled(true, true))
+        assertTrue(
+            LaunchIntentPolicy.launchIntentAlreadyHandled(
+                hasSavedInstanceState = false,
+                alreadyHandledInRetainedSession = false,
+                launchedFromHistory = true
+            )
+        )
     }
 
     @Test

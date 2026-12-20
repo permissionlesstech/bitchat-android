@@ -2,6 +2,7 @@ package com.bitchat.android.panic
 
 import android.content.Context
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Durable filesystem markers coordinating panic wipes across process restarts or power-loss
@@ -15,8 +16,7 @@ object PanicMarker {
     private fun staleScreensFile(context: Context): File = File(context.filesDir, STALE_SCREENS_FILE_NAME)
 
     fun markPending(context: Context): Boolean = runCatching {
-        context.filesDir.mkdirs()
-        pendingFile(context).writeText("1")
+        writeDurable(pendingFile(context), "1")
         true
     }.getOrDefault(false)
 
@@ -29,8 +29,7 @@ object PanicMarker {
 
     fun markSavedScreensStale(context: Context) {
         runCatching {
-            context.filesDir.mkdirs()
-            staleScreensFile(context).writeText("1")
+            writeDurable(staleScreensFile(context), "1")
         }
     }
 
@@ -39,5 +38,32 @@ object PanicMarker {
         if (!file.exists()) return false
         file.delete()
         return true
+    }
+
+    internal fun writeDurable(target: File, content: String) {
+        val parent = target.parentFile
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs()
+        }
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        val tmp = File(parent, "${target.name}.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(bytes)
+                out.flush()
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(target)) {
+                FileOutputStream(target).use { out ->
+                    out.write(bytes)
+                    out.flush()
+                    out.fd.sync()
+                }
+                tmp.delete()
+            }
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            throw t
+        }
     }
 }

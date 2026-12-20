@@ -17,6 +17,8 @@ class AppNavigator @Inject constructor() : Navigator {
 
     val backStack: SnapshotStateList<NavKey> = mutableStateListOf()
 
+    private var suspendedChatStack: List<NavKey>? = null
+
     val root: NavKey?
         get() = backStack.firstOrNull()
 
@@ -98,9 +100,38 @@ class AppNavigator @Inject constructor() : Navigator {
     }
 
     override fun reset(root: NavKey) {
+        suspendedChatStack = null
         if (backStack.size == 1 && backStack[0] == root) return
         backStack.clear()
         backStack.add(root)
+    }
+
+    /**
+     * Transitions the root destination to [desiredRoot], preserving an active [ChatRoute] stack
+     * across temporary non-chat detours (such as Bluetooth turning off and showing
+     * [OnboardingRoute]) so returning to [ChatRoute] restores the user's open screen.
+     *
+     * Transient [SheetRoute] overlays are stripped from the snapshot.
+     */
+    fun switchRoot(desiredRoot: NavKey) {
+        if (root == desiredRoot) return
+        if (root == ChatRoute && desiredRoot != ChatRoute) {
+            val preserved = backStack.filterNot { it is SheetRoute }
+            suspendedChatStack = preserved.takeIf { it.size > 1 && it.firstOrNull() == ChatRoute }
+            backStack.clear()
+            backStack.add(desiredRoot)
+            return
+        }
+        if (desiredRoot == ChatRoute) {
+            val restored = suspendedChatStack
+            suspendedChatStack = null
+            if (!restored.isNullOrEmpty() && restored.firstOrNull() == ChatRoute) {
+                backStack.clear()
+                backStack.addAll(restored)
+                return
+            }
+        }
+        reset(desiredRoot)
     }
 
     override fun replaceTop(route: NavKey) {

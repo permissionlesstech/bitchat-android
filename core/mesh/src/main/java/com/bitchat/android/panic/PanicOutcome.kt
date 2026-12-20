@@ -20,8 +20,7 @@ enum class PanicOutcome(internal val wireValue: String) {
 
         fun record(context: Context, outcome: PanicOutcome) {
             runCatching {
-                context.filesDir.mkdirs()
-                outcomeFile(context).writeText(outcome.wireValue)
+                PanicMarker.writeDurable(outcomeFile(context), outcome.wireValue)
             }
         }
 

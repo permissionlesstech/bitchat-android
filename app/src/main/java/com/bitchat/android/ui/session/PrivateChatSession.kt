@@ -105,6 +105,9 @@ class PrivateChatSession @Inject constructor(
         if (!stillOwner) return false
 
         if (success) {
+            if (state.getPrivateChatSheetPeerValue() == null) {
+                state.setPrivateChatSheetPeer(conversationID)
+            }
             notificationManager.setCurrentPrivateChatPeer(conversationID)
             notificationManager.clearNotificationsForSender(conversationID)
         } else {

@@ -192,6 +192,45 @@ class PrivateChatSheetSendRobolectricTest {
         assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
     }
 
+    @Test
+    fun `opening chat B via showPrivateChatSheet while chat A is open clears current peer when B closes`() =
+        runTest(dispatcher) {
+            viewModel.showPrivateChatSheet(previousPeerID)
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+
+            // Simulates notification intent switching directly to chat B while chat A is open.
+            viewModel.showPrivateChatSheet(otherPeerID)
+            viewModel.startPrivateChat(otherPeerID)
+            runCurrent()
+
+            // Disposing stale chat A must not clear newly opened chat B.
+            viewModel.endPrivateChatIfShowing(previousPeerID)
+            assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
+            assertEquals(otherPeerID, viewModel.selectedPrivateChatPeer.value)
+
+            // Closing chat B must clear both sheetPeer and notificationManager current peer.
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            assertEquals(null, viewModel.privateChatSheetPeer.value)
+            assertEquals(null, viewModel.selectedPrivateChatPeer.value)
+            val notificationManager = notificationConstruction.constructed().single()
+            verify(notificationManager).setCurrentPrivateChatPeer(null)
+        }
+
+    @Test
+    fun `startPrivateChat without prior showPrivateChatSheet syncs sheetPeer so closing clears current peer`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(otherPeerID)
+            runCurrent()
+            assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
+
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            assertNull(viewModel.privateChatSheetPeer.value)
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+            val notificationManager = notificationConstruction.constructed().single()
+            verify(notificationManager).setCurrentPrivateChatPeer(null)
+        }
+
     private fun sentTextIn(conversationID: String): List<String> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
             .filter { it.sender != "system" }
