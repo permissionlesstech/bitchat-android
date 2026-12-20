@@ -113,7 +113,7 @@ fun DmScreen(
     }
 
     ChatScaffold(
-        messages = messages,
+        timeline = messages,
         myPeerID = myPeerID,
         emptyText = if (sessionEstablished) "Encrypted\nSay hi" else "Securing…",
         voice = voice,

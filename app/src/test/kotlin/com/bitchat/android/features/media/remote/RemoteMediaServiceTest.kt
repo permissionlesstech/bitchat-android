@@ -1,0 +1,359 @@
+package com.bitchat.android.features.media.remote
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
+import android.graphics.Bitmap
+import com.bitchat.android.R
+import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.RemoteMediaReference
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ConversationRepository
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageRouter
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowBitmapFactory
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Date
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+class RemoteMediaServiceTest {
+    /** Unit tests run without the app's resources, so each text is represented by its ID. */
+    private val resources = mock<Resources> {
+        on { getString(any()) } doAnswer { "text ${it.getArgument<Int>(0)}" }
+        on { getString(any(), any()) } doAnswer { it.arguments.joinToString(" ") }
+    }
+    private val context: Context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+        override fun getResources(): Resources = this@RemoteMediaServiceTest.resources
+    }
+    private val contact = "8877665544332211"
+    private val databaseName = "remote-media-${UUID.randomUUID()}.db"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val router = mock<MessageRouter>()
+    private var isTrusted = true
+    private var routeReady = CompletableDeferred(true)
+    private lateinit var server: MockWebServer
+    private lateinit var repository: ConversationRepository
+    private lateinit var service: RemoteMediaService
+
+    @Before
+    fun setUp() {
+        ShadowBitmapFactory.setAllowInvalidImageData(false)
+        server = MockWebServer().also { it.start() }
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = Dispatchers.Unconfined,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        AppStateStore.clear()
+        AppStateStore.setConversationRepositoryForTest(repository)
+        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(true)
+        service = RemoteMediaService(
+            context = context,
+            blossom = BlossomClient(
+                servers = listOf(server.url("/").toString().removeSuffix("/")),
+                sharedHttpClient = { OkHttpClient() },
+                awaitRoute = { routeReady.await() },
+                validateUrl = { it.toHttpUrlOrNull() },
+                dns = Dns.SYSTEM
+            ),
+            router = { router },
+            isTrustedSender = { isTrusted },
+            scope = scope
+        )
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        server.close()
+        AppStateStore.clear()
+        AppStateStore.setConversationRepositoryForTest(null)
+        repository.closeForTest()
+        context.deleteDatabase(databaseName)
+        incomingFiles().forEach(File::delete)
+    }
+
+    @Test
+    fun `photo travels encrypted from sender to receiver`(): Unit = runBlocking {
+        val photo = jpeg(32, 24)
+        storeMessage(outgoing("photo"))
+        server.enqueue(uploaded("/stored"))
+
+        service.send(contact, "bob", "photo", file(photo))
+
+        awaitMessage("photo") { it.deliveryStatus == DeliveryStatus.Sent }
+        val marker = argumentCaptor<String>()
+        verify(router).sendOverInternet(marker.capture(), eq(contact), eq("bob"), eq("photo"))
+        val blob = server.takeRequest().body!!.toByteArray()
+        assertFalse(Buffer().write(blob).indexOf(Buffer().write(photo, 0, 64).readByteString()) >= 0)
+
+        // The receiving side starts from nothing but the message text.
+        storeMessage(received("received", marker.firstValue))
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+        service.loadIfTrusted(message("received"))
+
+        val loaded = awaitMessage("received") { it.content != marker.firstValue }
+        assertArrayEquals(photo, File(loaded.content).readBytes())
+        assertNull(loadState("received"))
+
+        // It must still be the local file after a restart.
+        val stored = repository.loadConversationAndWait(contact)!!.chats.values.flatten()
+        assertEquals(loaded.content, stored.single { it.id == "received" }.content)
+    }
+
+    @Test
+    fun `upload failure marks the message failed and says why`(): Unit = runBlocking {
+        storeMessage(outgoing("photo"))
+        server.enqueue(MockResponse.Builder().code(500).build())
+
+        service.send(contact, "bob", "photo", file(jpeg(8, 8)))
+
+        awaitMessage("photo") { it.deliveryStatus is DeliveryStatus.Failed }
+        withTimeout(TIMEOUT_MS) {
+            AppStateStore.privateMessages.first { chats ->
+                chats.values.flatten().any {
+                    it.sender == "system" &&
+                        "text ${R.string.remote_media_error_server}" in it.content
+                }
+            }
+        }
+        verify(router, never()).sendOverInternet(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `contact lost during the upload fails the message`(): Unit = runBlocking {
+        whenever(router.sendOverInternet(any(), any(), any(), any())).thenReturn(false)
+        storeMessage(outgoing("photo"))
+        server.enqueue(uploaded("/stored"))
+
+        service.send(contact, "bob", "photo", file(jpeg(8, 8)))
+
+        awaitMessage("photo") { it.deliveryStatus is DeliveryStatus.Failed }
+    }
+
+    @Test
+    fun `cancelled upload never reaches the recipient`(): Unit = runBlocking {
+        routeReady = CompletableDeferred()
+        storeMessage(outgoing("photo"))
+        service.send(contact, "bob", "photo", file(jpeg(8, 8)))
+
+        assertTrue(service.cancel("photo"))
+        assertFalse(service.cancel("photo"))
+        service.cancelAll()
+
+        routeReady.complete(true)
+        assertEquals(0, server.requestCount)
+        verify(router, never()).sendOverInternet(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `strangers cannot trigger a download`(): Unit = runBlocking {
+        isTrusted = false
+        storeMessage(received("received", markerFor(jpeg(8, 8)).first))
+
+        service.loadIfTrusted(message("received"))
+        service.cancelAll()
+
+        assertNull(loadState("received"))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `tap loads media from a stranger and can be repeated after a failure`(): Unit = runBlocking {
+        isTrusted = false
+        val photo = jpeg(8, 8)
+        val (marker, blob) = markerFor(photo)
+        storeMessage(received("received", marker))
+
+        server.enqueue(MockResponse.Builder().code(503).build())
+        service.load(message("received"))
+        awaitFailure("received")
+
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+        awaitIdleThenLoad("received")
+        val loaded = awaitMessage("received") { it.content != marker }
+        assertArrayEquals(photo, File(loaded.content).readBytes())
+    }
+
+    @Test
+    fun `automatic loading does not repeat a failed download`(): Unit = runBlocking {
+        storeMessage(received("received", markerFor(jpeg(8, 8)).first))
+        server.enqueue(MockResponse.Builder().code(404).build())
+        service.load(message("received"))
+        awaitFailure("received")
+
+        service.loadIfTrusted(message("received"))
+
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `file that is not a safe image is not stored`(): Unit = runBlocking {
+        val unsafe = mapOf("garbage" to "not an image".toByteArray(), "huge" to jpeg(4097, 1))
+        unsafe.forEach { (id, content) ->
+            val (marker, blob) = markerFor(content)
+            storeMessage(received(id, marker))
+            server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+            service.load(message(id))
+
+            awaitFailure(id)
+            assertEquals(marker, message(id).content)
+        }
+        assertTrue(incomingFiles().isEmpty())
+    }
+
+    @Test
+    fun `references to other kinds of files are not fetched`(): Unit = runBlocking {
+        val sealed = RemoteMediaCipher.seal("synthetic document".toByteArray())
+        val marker = sealed
+            .referenceAt(server.url("/stored").toString(), "application/pdf", "notes.pdf")
+            .encode()
+        storeMessage(received("document", marker).copy(type = BitchatMessageType.File))
+
+        service.load(message("document"))
+
+        awaitFailure("document")
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `file of a message deleted meanwhile is removed`(): Unit = runBlocking {
+        val (marker, blob) = markerFor(jpeg(8, 8))
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+        service.load(received("deleted", marker))
+
+        awaitFailure("deleted")
+        assertTrue(incomingFiles().isEmpty())
+    }
+
+    @Test
+    fun `only photos and voice notes within the size limit are accepted`() {
+        fun reason(mimeType: String, size: Int) =
+            service.rejectionReason(file(ByteArray(size), mimeType))
+
+        assertNull(reason("image/jpeg", 10))
+        assertNull(reason("audio/mp4", RemoteMediaReference.MAX_PLAINTEXT_BYTES))
+        assertNotNull(reason("audio/mp4", RemoteMediaReference.MAX_PLAINTEXT_BYTES + 1))
+        assertNotNull(reason("application/pdf", 10))
+    }
+
+    // Fixtures
+
+    private fun outgoing(id: String) = BitchatMessage(
+        id = id,
+        sender = "me",
+        content = "/outgoing/$id.jpg",
+        type = BitchatMessageType.Image,
+        timestamp = Date(0),
+        isPrivate = true,
+        deliveryStatus = DeliveryStatus.PartiallyDelivered(0, 100)
+    )
+
+    private fun received(id: String, marker: String) = BitchatMessage(
+        id = id,
+        sender = "alice",
+        content = marker,
+        type = BitchatMessageType.Image,
+        timestamp = Date(0),
+        isPrivate = true,
+        senderPeerID = contact
+    )
+
+    private suspend fun storeMessage(message: BitchatMessage) =
+        assertTrue(AppStateStore.addPrivateMessageDurably(contact, message))
+
+    private fun message(id: String): BitchatMessage =
+        AppStateStore.privateMessages.value.values.flatten().single { it.id == id }
+
+    private suspend fun awaitMessage(
+        id: String,
+        condition: (BitchatMessage) -> Boolean
+    ): BitchatMessage = withTimeout(TIMEOUT_MS) {
+        AppStateStore.privateMessages.first { chats ->
+            chats.values.flatten().any { it.id == id && condition(it) }
+        }
+        service.loads.first { it[id] != RemoteMediaLoad.Loading }
+        message(id)
+    }
+
+    private fun loadState(id: String) = service.loads.value[id]
+
+    private suspend fun awaitFailure(id: String) = withTimeout(TIMEOUT_MS) {
+        service.loads.first { it[id] is RemoteMediaLoad.Failed }
+        Unit
+    }
+
+    /** The failed attempt is reported just before it makes room for the next one. */
+    private suspend fun awaitIdleThenLoad(id: String) = withTimeout(TIMEOUT_MS) {
+        scope.coroutineContext.job.children.forEach { it.join() }
+        service.load(message(id))
+    }
+
+    private fun file(content: ByteArray, mimeType: String = "image/jpeg") =
+        BitchatFilePacket("photo.jpg", content.size.toLong(), mimeType, content)
+
+    private fun uploaded(path: String) =
+        MockResponse.Builder().body("""{"url":"${server.url(path)}"}""").build()
+
+    private fun markerFor(content: ByteArray): Pair<String, ByteArray> {
+        val sealed = RemoteMediaCipher.seal(content)
+        val reference =
+            sealed.referenceAt(server.url("/stored").toString(), "image/jpeg", "photo.jpg")
+        return reference.encode() to sealed.blob
+    }
+
+    private fun jpeg(width: Int, height: Int): ByteArray = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            .compress(Bitmap.CompressFormat.JPEG, 80, it)
+    }.toByteArray()
+
+    private fun incomingFiles(): List<File> =
+        File(context.cacheDir, "images/incoming").listFiles().orEmpty().toList()
+
+    private companion object {
+        const val TIMEOUT_MS = 10_000L
+    }
+}
