@@ -29,41 +29,41 @@ class CrewRadarStoreTest {
     fun `a newer update replaces an older one and never the other way round`() = runTest {
         val store = store()
         advanceTimeBy(10_000)
-        store.record(group, "a", "member-a", pin, null, now())
-        store.record(group, "a", "member-a", movedPin, null, now() + 1)
-        store.record(group, "a", "member-a", pin, null, now() - 5_000)
-        assertEquals(movedPin, store.activePins(group).single().location)
+        store.record(group, "a", "member-a", CrewTelemetry(pin, null), now())
+        store.record(group, "a", "member-a", CrewTelemetry(movedPin, null), now() + 1)
+        store.record(group, "a", "member-a", CrewTelemetry(pin, null), now() - 5_000)
+        assertEquals(movedPin, store.activePins(group).single().location?.value)
     }
 
     @Test
     fun `a pin and a check-in merge, each with its own age`() = runTest {
         val store = store()
         advanceTimeBy(10_000)
-        store.record(group, "a", "member-a", pin, null, now())
+        store.record(group, "a", "member-a", CrewTelemetry(pin, null), now())
         advanceTimeBy(1_000)
-        store.record(group, "a", "member-a", null, safe, now())
+        store.record(group, "a", "member-a", CrewTelemetry(null, safe), now())
         val merged = store.activePins(group).single()
-        assertEquals(pin, merged.location)
-        assertEquals(safe, merged.checkIn)
-        assertEquals(10_000L, merged.locationAtMs)
-        assertEquals(11_000L, merged.checkInAtMs)
+        assertEquals(pin, merged.location?.value)
+        assertEquals(safe, merged.checkIn?.value)
+        assertEquals(10_000L, merged.location?.sentAtMs)
+        assertEquals(11_000L, merged.checkIn?.sentAtMs)
         assertEquals(60, merged.batteryPercent)
     }
 
     @Test
     fun `a pin expires after its lifetime and a check-in after 30 minutes, without being read`() = runTest {
         val store = store()
-        store.record(group, "a", "member-a", pin, sos, now())
+        store.record(group, "a", "member-a", CrewTelemetry(pin, sos), now())
         runCurrent()
         advanceTimeBy(600_000 - 1)
         runCurrent()
-        assertEquals(pin, store.pins.value[group]?.get("a")?.location)
+        assertEquals(pin, store.pins.value[group]?.get("a")?.location?.value)
 
         advanceTimeBy(2)
         runCurrent()
         val left = store.pins.value[group]?.get("a")
         assertNull(left?.location)
-        assertEquals(sos, left?.checkIn)
+        assertEquals(sos, left?.checkIn?.value)
 
         advanceTimeBy(CrewRadarStore.CHECK_IN_TTL_MS)
         runCurrent()
@@ -74,7 +74,7 @@ class CrewRadarStoreTest {
     fun `what had expired before it arrived is not kept`() = runTest {
         val store = store()
         advanceTimeBy(CrewRadarStore.CHECK_IN_TTL_MS + 1)
-        store.record(group, "a", "member-a", pin, safe, 0)
+        store.record(group, "a", "member-a", CrewTelemetry(pin, safe), 0)
         assertTrue(store.pins.value.isEmpty())
         assertTrue(store.activePins(group).isEmpty())
     }
@@ -83,8 +83,8 @@ class CrewRadarStoreTest {
     fun `a later expiry does not delay an earlier one`() = runTest {
         val store = store()
         val longPin = CrewLocationBeacon.of(0.0, 0.0, ttlSeconds = 1800)!!
-        store.record(group, "a", "member-a", longPin, null, now())
-        store.record(group, "b", "member-b", pin, null, now())
+        store.record(group, "a", "member-a", CrewTelemetry(longPin, null), now())
+        store.record(group, "b", "member-b", CrewTelemetry(pin, null), now())
         advanceTimeBy(600_001)
         runCurrent()
         assertEquals(setOf("a"), store.pins.value[group]?.keys)
@@ -93,9 +93,9 @@ class CrewRadarStoreTest {
     @Test
     fun `members who left, groups we left and a wipe take their pins with them`() = runTest {
         val store = store()
-        store.record(group, "a", "member-a", pin, null, now())
-        store.record(group, "b", "member-b", pin, null, now())
-        store.record(otherGroup, "a", "member-a", pin, null, now())
+        store.record(group, "a", "member-a", CrewTelemetry(pin, null), now())
+        store.record(group, "b", "member-b", CrewTelemetry(pin, null), now())
+        store.record(otherGroup, "a", "member-a", CrewTelemetry(pin, null), now())
         store.setSharing(group, true)
         store.setSharing(otherGroup, true)
 

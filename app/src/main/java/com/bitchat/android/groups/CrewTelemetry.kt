@@ -127,6 +127,7 @@ enum class CrewCheckInStatus(val wireValue: Int, val emoji: String, private val 
     /**
      * The message text, so that clients without Crew Mode still show the check-in. It is the
      * same English text that iOS sends, because it is read by others in whatever language.
+     * Buttons and the radar show translatable labels instead.
      */
     fun fallbackText(batteryPercent: Int?): String =
         "$emoji $englishText" + (batteryPercent?.let { " · $it%" } ?: "")
@@ -157,5 +158,21 @@ data class CrewCheckInPayload(
             val battery = (data[1].toInt() and 0xFF).takeIf { it != NO_BATTERY }?.coerceAtMost(100)
             return CrewCheckInPayload(status, battery)
         }
+    }
+}
+
+/** What a group message carries for Crew Mode: a pin, a check-in, or both. Never neither. */
+data class CrewTelemetry(
+    val location: CrewLocationBeacon?,
+    val checkIn: CrewCheckInPayload?
+) {
+    init {
+        require(location != null || checkIn != null) { "Crew telemetry needs a pin or a check-in" }
+    }
+
+    companion object {
+        /** The telemetry for [location] and [checkIn], or null when both are absent. */
+        fun of(location: CrewLocationBeacon?, checkIn: CrewCheckInPayload?): CrewTelemetry? =
+            if (location == null && checkIn == null) null else CrewTelemetry(location, checkIn)
     }
 }

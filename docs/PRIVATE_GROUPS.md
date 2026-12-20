@@ -174,14 +174,21 @@ prefix and each length is one byte, `0` for an absent field:
 
 It binds the pin and check-in to the author and to this one message, so another member
 who holds the group key can neither move a pin nor copy it into another message. A
-field of the wrong size is ignored. If the signature is missing or invalid, both
-fields are dropped and the message text is still shown.
+field of the wrong size is ignored; as on iOS, the last field of the right size counts.
+If the signature is missing or invalid, both fields are dropped and the message text is
+still shown.
 
 - **Pin.** A pin alone has empty text and is not shown in the chat or notified; the
   envelope says so with `0x05` so that a receiver need not decrypt to decide. Android
   reads the location only when the user taps *Update pin* with sharing turned on for
   that group: one fix at most 2 minutes old, waiting up to 30 seconds. There is no
   background location and no background location permission.
+- **Consent.** Crew Mode has its own consent and does not use or change the app's
+  location channels setting. It needs the location permission and device location,
+  and then the per-group *Share my pin* switch. The location is readable only while
+  at least one group shares. When the last one stops, or on a panic wipe, a pending
+  request is cancelled, a fix that arrives later is refused and the last fix is
+  forgotten.
 - **Check-in.** Its text is `<emoji> <status>`, plus ` · <battery>%` when a pin is
   attached, in English as on iOS, so clients without Crew Mode show it as a message.
   It carries the pin of a recent *Update pin* (at most 2 minutes old) if sharing is on.
@@ -271,3 +278,5 @@ supports groups. Invites are offered only to people with that bit.
   and stripped, forged, moved and malformed telemetry.
 - `CrewRadarStoreTest` and `CrewModeDeliveryTest`: expiry, merging, clearing, and
   that nothing with coordinates is queued.
+- `CrewPinLocatorTest`: one fresh fix on request, its age limit and timeout, and
+  revocation when sharing stops.

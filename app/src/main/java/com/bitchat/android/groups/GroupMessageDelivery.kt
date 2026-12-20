@@ -21,7 +21,8 @@ internal class GroupMessageDelivery(
 ) {
     private data class Delivery(val messageID: String, val fingerprint: String)
 
-    private class Sealed(
+    /** A message sealed for a group, before it goes anywhere. */
+    private class SealedMessage(
         val record: GroupRecord,
         val messageID: String,
         val timestampMs: Long,
@@ -37,6 +38,11 @@ internal class GroupMessageDelivery(
     private var nostrBinding: Pair<String, SignedNostrBinding>? = null
     private var retry: GroupEnvironment.Cancellable? = null
     private var connection = 0
+    /**
+     * Shown messages with our coordinates that wait for a relay to accept them. They are never
+     * retried, so losing the relays decides them: not delivered.
+     */
+    private val awaitingRelays = mutableSetOf<String>()
 
     /** Returns whether the message was accepted, so that a refused draft can be kept. */
     fun send(content: String, conversationID: String): Boolean {
@@ -45,7 +51,7 @@ internal class GroupMessageDelivery(
         ) {
             return false
         }
-        val sealed = seal(conversationID, content, location = null, checkIn = null) ?: return false
+        val sealed = seal(conversationID, content, crew = null) ?: return false
         appendOwn(sealed, content, initialStatus(sealed))
         environment.broadcastMessage(sealed.payload)
         enqueue(sealed)
@@ -54,11 +60,11 @@ internal class GroupMessageDelivery(
 
     /** Sends our pin without text. It updates the radar of each member and shows no message. */
     fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean {
-        val sealed = seal(conversationID, "", location, checkIn = null, reportsFailure = false)
-            ?: return false
-        recordOwn(sealed, location, checkIn = null)
+        val crew = CrewTelemetry(location, checkIn = null)
+        val sealed = seal(conversationID, "", crew, reportsFailure = false) ?: return false
+        recordOwn(sealed, crew)
         environment.broadcastMessage(sealed.payload)
-        sendOnceOverNostr(sealed, messageHasText = false)
+        sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
         return true
     }
 
@@ -74,28 +80,19 @@ internal class GroupMessageDelivery(
         // As on iOS, the battery level travels only alongside a pin.
         val checkIn = CrewCheckInPayload(status, location?.batteryPercent)
         val text = status.fallbackText(checkIn.batteryPercent)
-        val sealed = seal(conversationID, text, location, checkIn) ?: return false
-        recordOwn(sealed, location, checkIn)
+        val crew = CrewTelemetry(location, checkIn)
+        val sealed = seal(conversationID, text, crew) ?: return false
+        recordOwn(sealed, crew)
         if (location == null) {
             appendOwn(sealed, text, initialStatus(sealed))
             environment.broadcastMessage(sealed.payload)
             enqueue(sealed)
             return true
         }
-        val canUseRelays = environment.isNostrConnected && sealed.others.any { fingerprint ->
-            sealed.record.group.member(fingerprint)?.let(environment::nostrPubkeyHex) != null
-        }
-        appendOwn(
-            sealed,
-            text,
-            when {
-                sealed.isOnMesh || sealed.others.isEmpty() -> DeliveryStatus.Sent
-                canUseRelays -> DeliveryStatus.Sending
-                else -> notDelivered()
-            }
-        )
+        val relayRecipients = relayRecipients(sealed)
+        appendOwn(sealed, text, initialStatus(sealed, canUseRelays = relayRecipients.isNotEmpty()))
         environment.broadcastMessage(sealed.payload)
-        sendOnceOverNostr(sealed, messageHasText = true)
+        sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
         return true
     }
 
@@ -132,6 +129,8 @@ internal class GroupMessageDelivery(
 
     fun onRelaysDisconnected() {
         connection += 1
+        awaitingRelays.forEach { environment.setDeliveryStatus(it, notDelivered()) }
+        awaitingRelays.clear()
         inFlight.clear()
         retry?.cancel()
         retry = null
@@ -148,6 +147,8 @@ internal class GroupMessageDelivery(
     }
 
     fun forgetIdentity() {
+        // The messages are being wiped, so there is nobody to report them to.
+        awaitingRelays.clear()
         onRelaysDisconnected()
         lastMeshResendMs.clear()
         nostrBinding = null
@@ -219,10 +220,9 @@ internal class GroupMessageDelivery(
     private fun seal(
         conversationID: String,
         content: String,
-        location: CrewLocationBeacon?,
-        checkIn: CrewCheckInPayload?,
+        crew: CrewTelemetry?,
         reportsFailure: Boolean = true
-    ): Sealed? {
+    ): SealedMessage? {
         val record = store.record(conversationID)
         val ownFingerprint = environment.myFingerprint()
         val signingKey = environment.mySigningKey()
@@ -248,8 +248,7 @@ internal class GroupMessageDelivery(
                 groupID = group.groupID,
                 epoch = group.epoch,
                 key = record.key.bytes,
-                crewLocation = location,
-                crewCheckIn = checkIn,
+                crew = crew,
                 sign = environment::sign
             )
         } catch (_: GroupCryptoException) {
@@ -262,7 +261,7 @@ internal class GroupMessageDelivery(
         }
         val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
         store.update(conversationID) { it.copy(isUnsolicited = false) }
-        return Sealed(
+        return SealedMessage(
             record,
             messageID,
             nowMs,
@@ -272,11 +271,17 @@ internal class GroupMessageDelivery(
         )
     }
 
-    private fun initialStatus(sealed: Sealed): DeliveryStatus =
-        if (sealed.isOnMesh || sealed.others.isEmpty()) DeliveryStatus.Sent
-        else DeliveryStatus.Sending
+    /** Sent once it reached the mesh. Otherwise relays decide, if there is any to use. */
+    private fun initialStatus(
+        sealed: SealedMessage,
+        canUseRelays: Boolean = true
+    ): DeliveryStatus = when {
+        sealed.isOnMesh || sealed.others.isEmpty() -> DeliveryStatus.Sent
+        canUseRelays -> DeliveryStatus.Sending
+        else -> notDelivered()
+    }
 
-    private fun appendOwn(sealed: Sealed, content: String, status: DeliveryStatus) {
+    private fun appendOwn(sealed: SealedMessage, content: String, status: DeliveryStatus) {
         environment.appendMessage(
             sealed.record.group.peerID,
             BitchatMessage(
@@ -293,23 +298,18 @@ internal class GroupMessageDelivery(
     }
 
     /** Our own radar shows what we sent, as the other members see it. */
-    private fun recordOwn(
-        sealed: Sealed,
-        location: CrewLocationBeacon?,
-        checkIn: CrewCheckInPayload?
-    ) {
+    private fun recordOwn(sealed: SealedMessage, crew: CrewTelemetry) {
         val ownFingerprint = environment.myFingerprint() ?: return
         crewRadar.record(
             sealed.record.group.peerID,
             ownFingerprint,
             environment.nickname,
-            location,
-            checkIn,
+            crew,
             sealed.timestampMs
         )
     }
 
-    private fun enqueue(sealed: Sealed) {
+    private fun enqueue(sealed: SealedMessage) {
         if (sealed.others.isEmpty()) return
         reportDropped(
             outbox.add(
@@ -333,27 +333,41 @@ internal class GroupMessageDelivery(
      * message counts as sent once one relay accepted it, and as failed if none did and nobody
      * was on the mesh.
      */
-    private fun sendOnceOverNostr(sealed: Sealed, messageHasText: Boolean) {
-        if (!environment.isNostrConnected) return
-        val pubkeys = sealed.others.mapNotNull { fingerprint ->
-            sealed.record.group.member(fingerprint)?.let(environment::nostrPubkeyHex)
-        }.distinct()
+    private fun sendOnceOverNostr(
+        sealed: SealedMessage,
+        pubkeys: List<String>,
+        messageHasText: Boolean
+    ) {
+        if (pubkeys.isEmpty()) return
         val sentOn = connection
+        // Only a shown message whose status still depends on the relays is reported.
+        val reportsStatus = messageHasText && !sealed.isOnMesh
+        if (reportsStatus) awaitingRelays += sealed.messageID
         var remaining = pubkeys.size
-        var accepted = false
         pubkeys.forEach { pubkeyHex ->
             environment.sendMessageViaNostr(sealed.payload, pubkeyHex) { isAccepted ->
                 if (sentOn != connection) return@sendMessageViaNostr
                 remaining -= 1
-                if (!messageHasText || sealed.isOnMesh) return@sendMessageViaNostr
-                if (isAccepted && !accepted) {
-                    accepted = true
+                if (!reportsStatus || sealed.messageID !in awaitingRelays) {
+                    return@sendMessageViaNostr
+                }
+                if (isAccepted) {
+                    awaitingRelays -= sealed.messageID
                     environment.setDeliveryStatus(sealed.messageID, DeliveryStatus.Sent)
-                } else if (remaining == 0 && !accepted) {
+                } else if (remaining == 0) {
+                    awaitingRelays -= sealed.messageID
                     environment.setDeliveryStatus(sealed.messageID, notDelivered())
                 }
             }
         }
+    }
+
+    /** Relay keys of the other members, when the relays are connected. */
+    private fun relayRecipients(sealed: SealedMessage): List<String> {
+        if (!environment.isNostrConnected) return emptyList()
+        return sealed.others.mapNotNull { fingerprint ->
+            sealed.record.group.member(fingerprint)?.let(environment::nostrPubkeyHex)
+        }.distinct()
     }
 
     private fun notDelivered() =

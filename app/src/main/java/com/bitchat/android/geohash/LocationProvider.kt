@@ -42,12 +42,18 @@ internal interface LocationProvider {
     fun cancel()
 }
 
-/** Fused location where Google Play services are available, the platform's otherwise. */
-internal fun createLocationProvider(context: Context): LocationProvider =
+/**
+ * Fused location where Google Play services are available, the platform's otherwise. It answers
+ * only while [isAllowed], the app's location consent unless the caller has its own.
+ */
+internal fun createLocationProvider(
+    context: Context,
+    isAllowed: () -> Boolean = { LiveLocationPrivacyGate.isEnabled }
+): LocationProvider =
     if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
         ConnectionResult.SUCCESS
     ) {
-        FusedLocationProvider(context)
+        FusedLocationProvider(context, isAllowed)
     } else {
-        SystemLocationProvider(context)
+        SystemLocationProvider(context, isAllowed)
     }

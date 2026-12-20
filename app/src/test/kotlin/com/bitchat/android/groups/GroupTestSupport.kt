@@ -331,3 +331,9 @@ internal class TestEnvironment(
 
     override fun schedule(delayMs: Long, action: () -> Unit) = network.schedule(delayMs, action)
 }
+
+/** The pins of [conversationID] that have not expired, the most recently updated first. */
+internal fun CrewRadarStore.activePins(conversationID: String): List<CrewMemberPin> {
+    pruneExpired()
+    return CrewRadarStore.byRecency(pins.value[conversationID])
+}

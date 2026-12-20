@@ -13,7 +13,14 @@ import android.os.CancellationSignal
 import android.util.Log
 import androidx.core.app.ActivityCompat
 
-internal class SystemLocationProvider(private val context: Context) : LocationProvider {
+/**
+ * Answers only while [isAllowed]: the app's location consent by default. Crew Mode passes its
+ * own, which does not depend on location channels.
+ */
+internal class SystemLocationProvider(
+    private val context: Context,
+    private val isAllowed: () -> Boolean = { LiveLocationPrivacyGate.isEnabled }
+) : LocationProvider {
 
     companion object {
         private const val TAG = "SystemLocationProvider"
@@ -29,7 +36,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
     private val activeOneShotCancellationSignals = mutableMapOf<(Location?) -> Unit, CancellationSignal>()
 
     private fun hasLocationPermission(): Boolean {
-        return LiveLocationPrivacyGate.isEnabled &&
+        return isAllowed() &&
             (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             )
@@ -53,7 +60,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
                     }
                 }
             }
-            callback(bestLocation.takeIf { LiveLocationPrivacyGate.isEnabled })
+            callback(bestLocation.takeIf { isAllowed() })
         } catch (e: Exception) {
             Log.e(TAG, "Error getting last-known location")
             callback(null)
@@ -93,7 +100,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
                                 synchronized(activeOneShotCancellationSignals) {
                                     activeOneShotCancellationSignals.remove(callback)
                                 }
-                                callback(location.takeIf { LiveLocationPrivacyGate.isEnabled })
+                                callback(location.takeIf { isAllowed() })
                             }
                         } catch (e: Exception) {
                             synchronized(activeOneShotCancellationSignals) {
@@ -134,7 +141,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
                                 } catch (e: Exception) {
                                     Log.e(TAG, "Error removing updates in callback")
                                 }
-                                callback(location.takeIf { LiveLocationPrivacyGate.isEnabled })
+                                callback(location.takeIf { isAllowed() })
                             }
                             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
                             override fun onProviderEnabled(provider: String) {}
@@ -175,7 +182,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
         try {
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    if (LiveLocationPrivacyGate.isEnabled) callback(location)
+                    if (isAllowed()) callback(location)
                 }
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
                 override fun onProviderEnabled(provider: String) {}

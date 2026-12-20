@@ -13,41 +13,39 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Something a member sent at [sentAtMs], shown until [expiresAtMs]. */
+data class CrewTimed<out T>(val value: T, val sentAtMs: Long, val expiresAtMs: Long) {
+    fun isLiveAt(nowMs: Long): Boolean = expiresAtMs > nowMs
+}
+
 /** The latest Crew Mode pin and check-in of one member, each kept until it expires. */
 data class CrewMemberPin(
     val fingerprint: String,
     val nickname: String,
-    val location: CrewLocationBeacon?,
-    /** When the author sent [location]. */
-    val locationAtMs: Long?,
-    val locationExpiresAtMs: Long?,
-    val checkIn: CrewCheckInPayload?,
-    /** When the author sent [checkIn]. */
-    val checkInAtMs: Long?,
-    val checkInExpiresAtMs: Long?,
+    val location: CrewTimed<CrewLocationBeacon>?,
+    val checkIn: CrewTimed<CrewCheckInPayload>?,
     val updatedAtMs: Long
 ) {
-    val batteryPercent: Int? get() = location?.batteryPercent ?: checkIn?.batteryPercent
+    val batteryPercent: Int?
+        get() = location?.value?.batteryPercent ?: checkIn?.value?.batteryPercent
 
     /** A copy without what expired by [nowMs], or null once nothing is left. */
     fun pruned(nowMs: Long): CrewMemberPin? {
-        val keepsLocation = location != null && (locationExpiresAtMs ?: 0) > nowMs
-        val keepsCheckIn = checkIn != null && (checkInExpiresAtMs ?: 0) > nowMs
-        if (!keepsLocation && !keepsCheckIn) return null
-        if (keepsLocation && keepsCheckIn) return this
-        return copy(
-            location = location.takeIf { keepsLocation },
-            locationAtMs = locationAtMs.takeIf { keepsLocation },
-            locationExpiresAtMs = locationExpiresAtMs.takeIf { keepsLocation },
-            checkIn = checkIn.takeIf { keepsCheckIn },
-            checkInAtMs = checkInAtMs.takeIf { keepsCheckIn },
-            checkInExpiresAtMs = checkInExpiresAtMs.takeIf { keepsCheckIn }
-        )
+        val liveLocation = location?.takeIf { it.isLiveAt(nowMs) }
+        val liveCheckIn = checkIn?.takeIf { it.isLiveAt(nowMs) }
+        return when {
+            liveLocation == null && liveCheckIn == null -> null
+            liveLocation === location && liveCheckIn === checkIn -> this
+            else -> copy(location = liveLocation, checkIn = liveCheckIn)
+        }
     }
 
     internal val nextExpiryMs: Long?
-        get() = listOfNotNull(locationExpiresAtMs, checkInExpiresAtMs).minOrNull()
+        get() = listOfNotNull(location?.expiresAtMs, checkIn?.expiresAtMs).minOrNull()
 }
+
+/** Pins of one group by member fingerprint. */
+typealias CrewGroupPins = Map<String, CrewMemberPin>
 
 /**
  * Crew Mode pins and check-ins of the members of each group, by conversation ID and fingerprint.
@@ -65,9 +63,9 @@ class CrewRadarStore(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val _pins = MutableStateFlow<Map<String, Map<String, CrewMemberPin>>>(emptyMap())
-    /** Active pins by conversation ID and member fingerprint. */
-    val pins: StateFlow<Map<String, Map<String, CrewMemberPin>>> = _pins.asStateFlow()
+    private val _pins = MutableStateFlow<Map<String, CrewGroupPins>>(emptyMap())
+    /** Active pins by conversation ID. */
+    val pins: StateFlow<Map<String, CrewGroupPins>> = _pins.asStateFlow()
 
     private val _sharing = MutableStateFlow<Set<String>>(emptySet())
     /** Conversations in which this device shares its pin when asked to. */
@@ -85,48 +83,34 @@ class CrewRadarStore(
         conversationID: String,
         fingerprint: String,
         nickname: String,
-        location: CrewLocationBeacon?,
-        checkIn: CrewCheckInPayload?,
+        telemetry: CrewTelemetry,
         timestampMs: Long
     ) {
         val nowMs = clock()
-        val locationExpiresAtMs = location?.let { timestampMs + it.ttlSeconds * 1000L }
-            ?.takeIf { it > nowMs }
-        val checkInExpiresAtMs = checkIn?.let { timestampMs + CHECK_IN_TTL_MS }
-            ?.takeIf { it > nowMs }
-        if (locationExpiresAtMs == null && checkInExpiresAtMs == null) return
+        val newLocation = telemetry.location
+            ?.let { CrewTimed(it, timestampMs, timestampMs + it.ttlSeconds * 1000L) }
+            ?.takeIf { it.isLiveAt(nowMs) }
+        val newCheckIn = telemetry.checkIn
+            ?.let { CrewTimed(it, timestampMs, timestampMs + CHECK_IN_TTL_MS) }
+            ?.takeIf { it.isLiveAt(nowMs) }
+        if (newLocation == null && newCheckIn == null) return
         synchronized(lock) {
             _pins.update { all ->
                 val group = all[conversationID].orEmpty()
                 val existing = group[fingerprint]?.pruned(nowMs)
                 if (existing != null && existing.updatedAtMs > timestampMs) return@update all
-                val keepsLocation = locationExpiresAtMs == null
-                val keepsCheckIn = checkInExpiresAtMs == null
+                // What this update does not carry stays as it was.
                 val pin = CrewMemberPin(
                     fingerprint = fingerprint,
                     nickname = nickname,
-                    location = if (keepsLocation) existing?.location else location,
-                    locationAtMs = if (keepsLocation) existing?.locationAtMs else timestampMs,
-                    locationExpiresAtMs = if (keepsLocation) existing?.locationExpiresAtMs
-                    else locationExpiresAtMs,
-                    checkIn = if (keepsCheckIn) existing?.checkIn else checkIn,
-                    checkInAtMs = if (keepsCheckIn) existing?.checkInAtMs else timestampMs,
-                    checkInExpiresAtMs = if (keepsCheckIn) existing?.checkInExpiresAtMs
-                    else checkInExpiresAtMs,
+                    location = newLocation ?: existing?.location,
+                    checkIn = newCheckIn ?: existing?.checkIn,
                     updatedAtMs = timestampMs
                 )
                 all + (conversationID to group + (fingerprint to pin))
             }
             scheduleExpiry()
         }
-    }
-
-    /** Pins of a group that have not expired, the most recently updated first. */
-    fun activePins(conversationID: String): List<CrewMemberPin> {
-        val nowMs = clock()
-        return _pins.value[conversationID].orEmpty().values
-            .mapNotNull { it.pruned(nowMs) }
-            .sortedByDescending { it.updatedAtMs }
     }
 
     fun isSharing(conversationID: String): Boolean = conversationID in _sharing.value
@@ -215,6 +199,10 @@ class CrewRadarStore(
     companion object {
         /** How long a check-in is shown, as on iOS. */
         const val CHECK_IN_TTL_MS = 30 * 60 * 1000L
+
+        /** The pins of a group, the most recently updated first. */
+        fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
+            group.orEmpty().values.sortedByDescending { it.updatedAtMs }
     }
 }
 

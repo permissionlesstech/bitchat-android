@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +54,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -72,9 +73,9 @@ import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewGeo
 import com.bitchat.android.groups.CrewLocationBeacon
 import com.bitchat.android.groups.CrewMemberPin
+import com.bitchat.android.groups.CrewPinLocator
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.CrewRelativeVector
-import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
-import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import java.text.NumberFormat
 import kotlin.math.cos
@@ -82,8 +83,31 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
-/** What keeps Update pin from reading the location, in the order the user resolves it. */
-internal enum class CrewLocationBlocker { NONE, NEEDS_PERMISSION, PERMISSION_BLOCKED, SYSTEM_OFF, APP_OFF }
+/** What the crew radar shows: pins of current members only, already pruned for [nowMs]. */
+@Immutable
+internal data class CrewRadarState(
+    val groupName: String,
+    val myFingerprint: String,
+    val pins: List<CrewMemberPin>,
+    val nowMs: Long,
+    val isSharing: Boolean,
+    val pinUpdate: CrewPinUpdate,
+    val lastCheckIn: CrewCheckInOutcome?,
+    /** What keeps sharing from working, shown only while sharing is on or being turned on. */
+    val blocker: CrewLocationBlocker
+) {
+    val ownPin: CrewMemberPin? get() = pins.firstOrNull { it.fingerprint == myFingerprint }
+}
+
+/** What the user can do on the crew radar. */
+@Immutable
+internal class CrewRadarActions(
+    val onSharingChange: (Boolean) -> Unit,
+    val onResolveBlocker: () -> Unit,
+    val onUpdatePin: () -> Unit,
+    /** Urgent statuses are confirmed by the caller before they are sent. */
+    val onCheckIn: (CrewCheckInStatus) -> Unit
+)
 
 /**
  * Crew Mode for a private group: a north-up radar of the members' pins, sharing and updating our
@@ -110,148 +134,165 @@ internal fun CrewRadarSheet(
     val pins = remember(storedPins, nowMs, members) {
         storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members }
     }
-    val ownPin = pins.firstOrNull { it.fingerprint == myFingerprint }
-    val others = pins.filter { it.fingerprint != myFingerprint }
 
     val locationManager = remember { LocationChannelManager.getInstance(application) }
-    val access = rememberPlaceFeedLocationAccess(locationManager)
-    val permission by locationManager.permissionState.collectAsStateWithLifecycle()
-    val appLocationOn by locationManager.locationServicesEnabled.collectAsStateWithLifecycle()
-    val systemLocationOn by locationManager.systemLocationEnabled.collectAsStateWithLifecycle()
-    val blocker = when {
-        permission != LocationChannelManager.PermissionState.AUTHORIZED ->
-            if (access.blocker == PlaceFeedLocationBlocker.PERMISSION_BLOCKED) {
-                CrewLocationBlocker.PERMISSION_BLOCKED
-            } else {
-                CrewLocationBlocker.NEEDS_PERMISSION
-            }
-        !systemLocationOn -> CrewLocationBlocker.SYSTEM_OFF
-        !appLocationOn -> CrewLocationBlocker.APP_OFF
-        else -> CrewLocationBlocker.NONE
-    }
+    val access = rememberCrewLocationAccess(locationManager)
 
     // Sharing was switched on while location still needed the user's go-ahead.
     var wantsSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
-    LaunchedEffect(wantsSharing, blocker) {
-        if (wantsSharing && blocker == CrewLocationBlocker.NONE) {
+    LaunchedEffect(wantsSharing, access.blocker) {
+        if (wantsSharing && access.blocker == CrewLocationBlocker.NONE) {
             wantsSharing = false
             crew.setSharing(true)
         }
     }
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
 
+    val state = CrewRadarState(
+        groupName = group.name,
+        myFingerprint = myFingerprint,
+        pins = pins,
+        nowMs = nowMs,
+        isSharing = isSharing,
+        pinUpdate = pinUpdate,
+        lastCheckIn = lastCheckIn,
+        blocker = access.blocker.takeIf { isSharing || wantsSharing } ?: CrewLocationBlocker.NONE
+    )
+    val actions = CrewRadarActions(
+        onSharingChange = { enabled ->
+            if (!enabled) {
+                wantsSharing = false
+                crew.setSharing(false)
+            } else if (access.blocker == CrewLocationBlocker.NONE) {
+                crew.setSharing(true)
+            } else {
+                wantsSharing = true
+                access.request()
+            }
+        },
+        onResolveBlocker = access.request,
+        onUpdatePin = crew::updatePin,
+        onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) }
+    )
+
     GroupSheet(title = R.string.crew_radar_title, onDismiss = onDismiss) {
-        item {
-            Column(
-                modifier = Modifier.padding(horizontal = AboutHorizontalPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "#${group.name}",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                SecondaryText(stringResource(R.string.crew_radar_intro))
-            }
-        }
-        item {
-            GroupCard {
-                RadarSection(reference = ownPin?.location, others = others)
-            }
-        }
-        item {
-            CrewHeading(R.string.crew_your_pin)
-            GroupCard {
-                PinSection(
-                    isSharing = isSharing,
-                    ownPin = ownPin,
-                    nowMs = nowMs,
-                    pinUpdate = pinUpdate,
-                    blocker = blocker.takeIf { isSharing || wantsSharing }
-                        ?: CrewLocationBlocker.NONE,
-                    onSharingChange = { enabled ->
-                        if (!enabled) {
-                            wantsSharing = false
-                            crew.setSharing(false)
-                        } else if (blocker == CrewLocationBlocker.NONE) {
-                            crew.setSharing(true)
-                        } else {
-                            wantsSharing = true
-                            access.request()
-                        }
-                    },
-                    onResolveBlocker = access.request,
-                    onUpdatePin = crew::updatePin
-                )
-            }
-        }
-        item {
-            CrewHeading(R.string.crew_check_in)
-            GroupCard {
-                CheckInSection(
-                    isSharing = isSharing,
-                    lastCheckIn = lastCheckIn,
-                    onCheckIn = { status ->
-                        if (status.isUrgent) confirming = status else crew.checkIn(status)
-                    }
-                )
-            }
-        }
-        item {
-            CrewHeading(R.string.crew_members)
-            GroupCard {
-                if (pins.isEmpty()) {
-                    SecondaryText(
-                        stringResource(R.string.crew_radar_no_pins),
-                        modifier = Modifier.padding(SheetRowHorizontal)
-                    )
-                }
-                pins.forEachIndexed { index, pin ->
-                    if (index > 0) SheetCardDivider()
-                    MemberPinRow(
-                        pin = pin,
-                        isSelf = pin.fingerprint == myFingerprint,
-                        reference = ownPin?.location,
-                        nowMs = nowMs
-                    )
-                }
-            }
-        }
+        crewRadarItems(state, actions)
     }
 
     confirming?.let { status ->
-        ConfirmationDialog(
-            title = stringResource(
-                if (status == CrewCheckInStatus.SOS) R.string.crew_confirm_sos_title
-                else R.string.crew_confirm_need_help_title
-            ),
-            text = stringResource(
-                if (isSharing) R.string.crew_confirm_urgent_text_with_pin
-                else R.string.crew_confirm_urgent_text,
-                group.name
-            ),
-            confirm = if (status == CrewCheckInStatus.SOS) R.string.crew_confirm_send_sos
-            else R.string.crew_confirm_send_need_help,
+        UrgentCheckInDialog(
+            status = status,
+            groupName = group.name,
+            includesPin = isSharing,
             onConfirm = { crew.checkIn(status) },
             onDismiss = { confirming = null }
         )
     }
 }
 
+/** The sheet's content, without any state of its own. */
+internal fun LazyListScope.crewRadarItems(state: CrewRadarState, actions: CrewRadarActions) {
+    val ownPin = state.ownPin
+    val ownLocation = ownPin?.location?.value
+    item {
+        Column(
+            modifier = Modifier.padding(horizontal = AboutHorizontalPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                // Isolated, so that the name keeps its "#" in front in right-to-left layouts.
+                text = "\u2068#${state.groupName}\u2069",
+                fontFamily = BitchatFontFamily,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            SecondaryText(stringResource(R.string.crew_radar_intro))
+        }
+    }
+    item {
+        GroupCard {
+            RadarSection(
+                reference = ownLocation,
+                others = state.pins.filter { it.fingerprint != state.myFingerprint }
+            )
+        }
+    }
+    item {
+        GroupHeading(R.string.crew_your_pin)
+        GroupCard {
+            PinSection(
+                isSharing = state.isSharing,
+                ownPin = ownPin,
+                nowMs = state.nowMs,
+                pinUpdate = state.pinUpdate,
+                blocker = state.blocker,
+                onSharingChange = actions.onSharingChange,
+                onResolveBlocker = actions.onResolveBlocker,
+                onUpdatePin = actions.onUpdatePin
+            )
+        }
+    }
+    item {
+        GroupHeading(R.string.crew_check_in)
+        GroupCard {
+            CheckInSection(
+                isSharing = state.isSharing,
+                lastCheckIn = state.lastCheckIn,
+                onCheckIn = actions.onCheckIn
+            )
+        }
+    }
+    item {
+        GroupHeading(R.string.crew_members)
+        GroupCard {
+            if (state.pins.isEmpty()) {
+                SecondaryText(
+                    stringResource(R.string.crew_radar_no_pins),
+                    modifier = Modifier.padding(SheetRowHorizontal)
+                )
+            }
+            state.pins.forEachIndexed { index, pin ->
+                if (index > 0) SheetCardDivider()
+                MemberPinRow(
+                    pin = pin,
+                    isSelf = pin.fingerprint == state.myFingerprint,
+                    reference = ownLocation,
+                    nowMs = state.nowMs
+                )
+            }
+        }
+    }
+}
+
+/** Confirms Need help or SOS, which alert the whole group at once. */
 @Composable
-private fun CrewHeading(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        fontFamily = BitchatFontFamily,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(horizontal = AboutHorizontalPadding)
-            .padding(bottom = 10.dp)
-            .semantics { heading() }
+internal fun UrgentCheckInDialog(
+    status: CrewCheckInStatus,
+    groupName: String,
+    includesPin: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val (title, confirm) = if (status == CrewCheckInStatus.SOS) {
+        R.string.crew_confirm_sos_title to R.string.crew_confirm_send_sos
+    } else {
+        R.string.crew_confirm_need_help_title to R.string.crew_confirm_send_need_help
+    }
+    ConfirmationDialog(
+        title = stringResource(title),
+        text = if (includesPin) {
+            stringResource(
+                R.string.crew_confirm_urgent_text_with_pin,
+                groupName,
+                minutes(CrewPinLocator.MAX_FIX_AGE_MS)
+            )
+        } else {
+            stringResource(R.string.crew_confirm_urgent_text, groupName)
+        },
+        confirm = confirm,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 
@@ -259,12 +300,16 @@ private fun CrewHeading(@StringRes title: Int) {
 
 @Composable
 private fun RadarSection(reference: CrewLocationBeacon?, others: List<CrewMemberPin>) {
-    val located = others.mapNotNull { pin -> pin.location?.let { pin to it } }
+    val located = others.mapNotNull { pin -> pin.location?.let { pin to it.value } }
     if (located.isEmpty() || reference == null) {
         SecondaryText(
             stringResource(
-                if (located.isEmpty()) R.string.crew_radar_no_pins
-                else R.string.crew_radar_no_reference
+                when {
+                    located.isNotEmpty() -> R.string.crew_radar_no_reference
+                    // Our own pin is in, but nobody else's yet.
+                    reference != null -> R.string.crew_radar_no_other_pins
+                    else -> R.string.crew_radar_no_pins
+                }
             ),
             modifier = Modifier.padding(SheetRowHorizontal)
         )
@@ -279,7 +324,7 @@ private fun RadarSection(reference: CrewLocationBeacon?, others: List<CrewMember
             R.string.cd_crew_radar_member,
             pin.nickname,
             formatDistance(vector.distanceMeters),
-            stringResource(cardinalName(vector.cardinal))
+            stringResource(vector.cardinal.labels().spoken)
         )
     }.joinToString("; ")
     val summary = stringResource(R.string.cd_crew_radar_summary, description)
@@ -362,7 +407,7 @@ private fun RadarCanvas(
                 center.x + (sin(angle) * distance).toFloat(),
                 center.y - (cos(angle) * distance).toFloat()
             )
-            val isUrgent = pin.checkIn?.status?.isUrgent == true
+            val isUrgent = pin.checkIn?.value?.status?.isUrgent == true
             drawCircle(if (isUrgent) colors.error else colors.tertiary, 7.dp.toPx(), point)
             drawCircle(colors.surface, 7.dp.toPx(), point, style = Stroke(2.dp.toPx()))
             val label = textMeasurer.measure(pin.nickname.take(12), labelStyle, maxLines = 1)
@@ -415,7 +460,12 @@ private fun PinSection(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            SecondaryText(stringResource(R.string.crew_share_explanation))
+            SecondaryText(
+                stringResource(
+                    R.string.crew_share_explanation,
+                    minutes(CrewLocationBeacon.DEFAULT_TTL_SECONDS * 1000L)
+                )
+            )
         }
         Spacer(modifier = Modifier.width(16.dp))
         Switch(checked = isSharing, onCheckedChange = null)
@@ -464,21 +514,24 @@ private fun PinStatus(
 ) {
     val colors = MaterialTheme.colorScheme
     val (text, color) = when (pinUpdate) {
-        CrewPinUpdate.Locating -> stringResource(R.string.crew_pin_locating) to colors.onSurfaceVariant
+        CrewPinUpdate.Locating -> stringResource(
+            R.string.crew_pin_locating,
+            seconds(CrewPinLocator.FIX_TIMEOUT_MS)
+        ) to colors.onSurfaceVariant
         CrewPinUpdate.NoFix -> stringResource(R.string.crew_pin_no_fix) to colors.error
         CrewPinUpdate.NotSent -> stringResource(R.string.crew_pin_not_sent) to colors.error
         CrewPinUpdate.Unavailable -> stringResource(R.string.crew_pin_unavailable) to colors.error
         CrewPinUpdate.Sent, CrewPinUpdate.Idle -> {
-            val sentAtMs = ownPin?.locationAtMs
-            val expiresAtMs = ownPin?.locationExpiresAtMs
+            val ownLocation = ownPin?.location
             when {
-                sentAtMs != null && expiresAtMs != null -> {
+                ownLocation != null -> {
                     // The clock ticks every 15 s, so it can lag behind a pin just sent.
-                    val minutesLeft = ((expiresAtMs - maxOf(nowMs, sentAtMs)) / 60_000)
-                        .toInt().coerceAtLeast(1)
+                    val minutesLeft =
+                        ((ownLocation.expiresAtMs - maxOf(nowMs, ownLocation.sentAtMs)) / 60_000)
+                            .toInt().coerceAtLeast(1)
                     stringResource(
                         R.string.crew_pin_last,
-                        relativeTime(sentAtMs, nowMs),
+                        relativeTime(ownLocation.sentAtMs, nowMs),
                         pluralStringResource(R.plurals.crew_minutes_left, minutesLeft, minutesLeft)
                     ) to colors.onSurfaceVariant
                 }
@@ -508,7 +561,6 @@ private fun BlockerRow(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
         CrewLocationBlocker.PERMISSION_BLOCKED ->
             R.string.crew_location_permission_blocked to R.string.crew_open_settings
         CrewLocationBlocker.SYSTEM_OFF -> R.string.crew_location_system_off to R.string.crew_open_settings
-        CrewLocationBlocker.APP_OFF -> R.string.crew_location_app_off to R.string.crew_turn_on
         CrewLocationBlocker.NONE -> return
     }
     Row(
@@ -581,9 +633,14 @@ private fun CheckInSection(
             }
         }
         SecondaryText(
-            stringResource(
-                if (isSharing) R.string.crew_check_in_hint_with_pin else R.string.crew_check_in_hint
-            )
+            if (isSharing) {
+                stringResource(
+                    R.string.crew_check_in_hint_with_pin,
+                    minutes(CrewPinLocator.MAX_FIX_AGE_MS)
+                )
+            } else {
+                stringResource(R.string.crew_check_in_hint)
+            }
         )
         lastCheckIn?.let { outcome ->
             Text(
@@ -635,8 +692,9 @@ private fun MemberPinRow(
     nowMs: Long
 ) {
     val colors = MaterialTheme.colorScheme
-    val isUrgent = pin.checkIn?.status?.isUrgent == true
-    val location = pin.location
+    val checkIn = pin.checkIn?.value
+    val isUrgent = checkIn?.status?.isUrgent == true
+    val location = pin.location?.value
     val vector = if (!isSelf && location != null && reference != null) {
         CrewGeo.relativeVector(reference, location)
     } else {
@@ -645,7 +703,7 @@ private fun MemberPinRow(
     val name = if (isSelf) stringResource(R.string.group_you, pin.nickname) else pin.nickname
     val accuracy = location?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }
         ?.let { stringResource(R.string.crew_accuracy, formatDistance(it.toDouble())) }
-    val pinAge = pin.locationAtMs?.let {
+    val pinAge = pin.location?.sentAtMs?.let {
         stringResource(R.string.crew_member_pin_age, relativeTime(it, nowMs))
     }
     val noReference = stringResource(R.string.crew_member_no_reference)
@@ -655,17 +713,17 @@ private fun MemberPinRow(
             stringResource(
                 R.string.crew_member_distance,
                 formatDistance(it.distanceMeters),
-                stringResource(cardinalShort(it.cardinal))
+                stringResource(it.cardinal.labels().short)
             )
         } ?: noReference,
         accuracy,
         pinAge
     ).joinToString(" · ")
-    val checkInLine = pin.checkIn?.let { checkIn ->
+    val checkInLine = pin.checkIn?.let { (checkIn, sentAtMs) ->
         stringResource(
             R.string.crew_member_check_in,
             "${checkIn.status.emoji} ${stringResource(statusLabel(checkIn.status))}",
-            pin.checkInAtMs?.let { relativeTime(it, nowMs) }.orEmpty()
+            relativeTime(sentAtMs, nowMs)
         )
     }
     val battery = pin.batteryPercent
@@ -675,7 +733,7 @@ private fun MemberPinRow(
                 R.string.cd_crew_radar_member,
                 name,
                 formatDistance(it.distanceMeters),
-                stringResource(cardinalName(it.cardinal))
+                stringResource(it.cardinal.labels().spoken)
             )
         } ?: name,
         noReference,
@@ -699,7 +757,7 @@ private fun MemberPinRow(
             modifier = Modifier.size(36.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(pin.checkIn?.status?.emoji ?: "📍", fontSize = 16.sp)
+                Text(checkIn?.status?.emoji ?: "📍", fontSize = 16.sp)
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -760,28 +818,30 @@ private fun relativeTime(timeMs: Long, nowMs: Long): String =
         ).toString()
     }
 
-@StringRes
-private fun cardinalShort(cardinal: CrewCardinal): Int = when (cardinal) {
-    CrewCardinal.N -> R.string.crew_direction_n
-    CrewCardinal.NE -> R.string.crew_direction_ne
-    CrewCardinal.E -> R.string.crew_direction_e
-    CrewCardinal.SE -> R.string.crew_direction_se
-    CrewCardinal.S -> R.string.crew_direction_s
-    CrewCardinal.SW -> R.string.crew_direction_sw
-    CrewCardinal.W -> R.string.crew_direction_w
-    CrewCardinal.NW -> R.string.crew_direction_nw
+/** How a direction is written next to a distance, and how TalkBack says it. */
+private class CardinalLabels(@StringRes val short: Int, @StringRes val spoken: Int)
+
+private fun CrewCardinal.labels(): CardinalLabels = when (this) {
+    CrewCardinal.N -> CardinalLabels(R.string.crew_direction_n, R.string.cd_crew_direction_n)
+    CrewCardinal.NE -> CardinalLabels(R.string.crew_direction_ne, R.string.cd_crew_direction_ne)
+    CrewCardinal.E -> CardinalLabels(R.string.crew_direction_e, R.string.cd_crew_direction_e)
+    CrewCardinal.SE -> CardinalLabels(R.string.crew_direction_se, R.string.cd_crew_direction_se)
+    CrewCardinal.S -> CardinalLabels(R.string.crew_direction_s, R.string.cd_crew_direction_s)
+    CrewCardinal.SW -> CardinalLabels(R.string.crew_direction_sw, R.string.cd_crew_direction_sw)
+    CrewCardinal.W -> CardinalLabels(R.string.crew_direction_w, R.string.cd_crew_direction_w)
+    CrewCardinal.NW -> CardinalLabels(R.string.crew_direction_nw, R.string.cd_crew_direction_nw)
 }
 
-@StringRes
-private fun cardinalName(cardinal: CrewCardinal): Int = when (cardinal) {
-    CrewCardinal.N -> R.string.cd_crew_direction_n
-    CrewCardinal.NE -> R.string.cd_crew_direction_ne
-    CrewCardinal.E -> R.string.cd_crew_direction_e
-    CrewCardinal.SE -> R.string.cd_crew_direction_se
-    CrewCardinal.S -> R.string.cd_crew_direction_s
-    CrewCardinal.SW -> R.string.cd_crew_direction_sw
-    CrewCardinal.W -> R.string.cd_crew_direction_w
-    CrewCardinal.NW -> R.string.cd_crew_direction_nw
+@Composable
+private fun minutes(durationMs: Long): String {
+    val count = (durationMs / DateUtils.MINUTE_IN_MILLIS).toInt()
+    return pluralStringResource(R.plurals.crew_duration_minutes, count, count)
+}
+
+@Composable
+private fun seconds(durationMs: Long): String {
+    val count = (durationMs / DateUtils.SECOND_IN_MILLIS).toInt()
+    return pluralStringResource(R.plurals.crew_duration_seconds, count, count)
 }
 
 /** The current time, advancing while the sheet is shown so that ages and expiries stay true. */

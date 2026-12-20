@@ -115,15 +115,15 @@ class CrewModeProtocolTest {
         assertTrue(pinEnvelope.isSilentTelemetry)
         val pin = GroupCrypto.openMessage(pinEnvelope, key)
         assertEquals("", pin.content)
-        assertEquals(CrewLocationBeacon(0, 0, 15, null, null, 1800), pin.crewLocation)
-        assertNull(pin.crewCheckIn)
+        assertEquals(CrewLocationBeacon(0, 0, 15, null, null, 1800), pin.crew?.location)
+        assertNull(pin.crew?.checkIn)
 
         val checkInEnvelope = GroupMessageEnvelope.decode(iosVector("message-checkin"))!!
         assertFalse(checkInEnvelope.isSilentTelemetry)
         val checkIn = GroupCrypto.openMessage(checkInEnvelope, key)
         assertEquals("✅ Safe", checkIn.content)
-        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE, 80), checkIn.crewCheckIn)
-        assertNull(checkIn.crewLocation)
+        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE, 80), checkIn.crew?.checkIn)
+        assertNull(checkIn.crew?.location)
     }
 
     @Test
@@ -144,8 +144,8 @@ class CrewModeProtocolTest {
                 name,
                 GroupCrypto.verify(signature, content + 0, author.signingKey)
             )
-            opened.crewLocation?.let { assertArrayEquals(fields[0x0a], it.encode()) }
-            opened.crewCheckIn?.let { assertArrayEquals(fields[0x0b], it.encode()) }
+            opened.crew?.location?.let { assertArrayEquals(fields[0x0a], it.encode()) }
+            opened.crew?.checkIn?.let { assertArrayEquals(fields[0x0b], it.encode()) }
         }
     }
 
@@ -165,8 +165,7 @@ class CrewModeProtocolTest {
                     groupID = groupID,
                     epoch = envelope.epoch,
                     key = key,
-                    crewLocation = opened.crewLocation,
-                    crewCheckIn = opened.crewCheckIn,
+                    crew = opened.crew,
                     nonce = envelope.nonce,
                     sign = author::sign
                 )
@@ -200,15 +199,15 @@ class CrewModeProtocolTest {
         val pin = CrewLocationBeacon.of(0.0001, 0.0002, batteryPercent = 70)!!
         val silent = seal("", location = pin)
         assertTrue(GroupMessageEnvelope.decode(silent)!!.isSilentTelemetry)
-        assertEquals(pin, open(silent).crewLocation)
+        assertEquals(pin, open(silent).crew?.location)
 
         val withCheckIn = seal(
             "✅ Safe · 70%", location = pin, checkIn = CrewCheckInPayload(CrewCheckInStatus.SAFE, 70)
         )
         assertFalse(GroupMessageEnvelope.decode(withCheckIn)!!.isSilentTelemetry)
         val opened = open(withCheckIn)
-        assertEquals(pin, opened.crewLocation)
-        assertEquals(CrewCheckInStatus.SAFE, opened.crewCheckIn?.status)
+        assertEquals(pin, opened.crew?.location)
+        assertEquals(CrewCheckInStatus.SAFE, opened.crew?.checkIn?.status)
 
         assertFalse(GroupMessageEnvelope.decode(seal("hello"))!!.isSilentTelemetry)
     }
@@ -232,8 +231,8 @@ class CrewModeProtocolTest {
         val unsigned = reseal(original) { fields -> fields.filterNot { it.first == 0x0c } }
         open(unsigned).let {
             assertEquals("🆘 SOS — Need immediate assistance", it.content)
-            assertNull(it.crewLocation)
-            assertNull(it.crewCheckIn)
+            assertNull(it.crew?.location)
+            assertNull(it.crew?.checkIn)
         }
 
         // Another member who holds the group key moves the author's pin.
@@ -242,8 +241,8 @@ class CrewModeProtocolTest {
             fields.map { (type, value) -> type to if (type == 0x0a) moved else value }
         }
         open(tampered).let {
-            assertNull(it.crewLocation)
-            assertNull(it.crewCheckIn)
+            assertNull(it.crew?.location)
+            assertNull(it.crew?.checkIn)
         }
 
         // A signature by anyone but the author does not count.
@@ -255,7 +254,7 @@ class CrewModeProtocolTest {
                 type to if (type == 0x0c) stranger.sign(telemetry) else value
             }
         }
-        assertNull(open(strangerSigned).crewCheckIn)
+        assertNull(open(strangerSigned).crew?.checkIn)
 
         // Telemetry cannot be moved to another message of the same author.
         val otherMessage = seal("hello", messageID = "other-message")
@@ -264,8 +263,8 @@ class CrewModeProtocolTest {
         }
         open(transplanted).let {
             assertEquals("hello", it.content)
-            assertNull(it.crewLocation)
-            assertNull(it.crewCheckIn)
+            assertNull(it.crew?.location)
+            assertNull(it.crew?.checkIn)
         }
     }
 
@@ -277,14 +276,21 @@ class CrewModeProtocolTest {
         }
         open(oversized).let {
             assertEquals("✅ Safe", it.content)
-            assertNull(it.crewCheckIn)
+            assertNull(it.crew?.checkIn)
         }
         // A pin of the wrong size counts as absent, so the signed check-in beside it still holds.
         val shortPin = reseal(original) { fields -> fields + (0x0a to ByteArray(14)) }
         open(shortPin).let {
-            assertNull(it.crewLocation)
-            assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), it.crewCheckIn)
+            assertNull(it.crew?.location)
+            assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), it.crew?.checkIn)
         }
+        // As on iOS, the last field of the right size counts, so a malformed copy after it
+        // does not hide the signed check-in.
+        val malformedCopy = reseal(original) { fields -> fields + (0x0b to ByteArray(3)) }
+        assertEquals(
+            CrewCheckInPayload(CrewCheckInStatus.SAFE),
+            open(malformedCopy).crew?.checkIn
+        )
     }
 
     // Helpers
@@ -304,8 +310,7 @@ class CrewModeProtocolTest {
         groupID = groupID,
         epoch = 7,
         key = key,
-        crewLocation = location,
-        crewCheckIn = checkIn,
+        crew = CrewTelemetry.of(location, checkIn),
         nonce = ByteArray(12) { it.toByte() },
         sign = author::sign
     )

@@ -126,15 +126,8 @@ internal class GroupInbox(
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
         val sender = member.nickname.ifBlank { plaintext.senderNickname }
-        if (plaintext.crewLocation != null || plaintext.crewCheckIn != null) {
-            crewRadar.record(
-                group.peerID,
-                member.fingerprint,
-                sender,
-                plaintext.crewLocation,
-                plaintext.crewCheckIn,
-                timestampMs
-            )
+        plaintext.crew?.let { crew ->
+            crewRadar.record(group.peerID, member.fingerprint, sender, crew, timestampMs)
         }
         // A Crew Mode pin alone has no text and only updates the radar.
         if (plaintext.content.isBlank()) return

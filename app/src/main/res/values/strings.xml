@@ -100,14 +100,15 @@
     <string name="crew_radar_scale" tools:ignore="MissingTranslation">North is up. Outer ring: %1$s</string>
     <string name="crew_radar_no_reference" tools:ignore="MissingTranslation">Update your pin to see how far away everyone is.</string>
     <string name="crew_radar_no_pins" tools:ignore="MissingTranslation">No one in this group has shared a pin yet.</string>
+    <string name="crew_radar_no_other_pins" tools:ignore="MissingTranslation">No one else in this group has shared a pin yet.</string>
     <string name="cd_crew_radar_summary" tools:ignore="MissingTranslation">Crew radar, north up. %1$s</string>
     <string name="cd_crew_radar_member" tools:ignore="MissingTranslation">%1$s, %2$s to the %3$s</string>
     <string name="crew_your_pin" tools:ignore="MissingTranslation">Your pin</string>
     <string name="crew_share_title" tools:ignore="MissingTranslation">Share my pin with this group</string>
-    <string name="crew_share_explanation" tools:ignore="MissingTranslation">Your location is read only when you tap Update pin, never in the background. Each pin expires after 30 minutes.</string>
+    <string name="crew_share_explanation" tools:ignore="MissingTranslation">Your location is read only when you tap Update pin, never in the background. Each pin expires after %1$s.</string>
     <string name="crew_share_off_note" tools:ignore="MissingTranslation">Pins you already sent stay visible to the group until they expire.</string>
     <string name="crew_update_pin" tools:ignore="MissingTranslation">Update pin</string>
-    <string name="crew_pin_locating" tools:ignore="MissingTranslation">Getting a fresh location, up to 30 seconds…</string>
+    <string name="crew_pin_locating" tools:ignore="MissingTranslation">Getting a fresh location, up to %1$s…</string>
     <string name="crew_pin_sent" tools:ignore="MissingTranslation">Encrypted pin sent to the group</string>
     <string name="crew_pin_no_fix" tools:ignore="MissingTranslation">Couldn\'t get a fresh location. Try again with a clear view of the sky.</string>
     <string name="crew_pin_not_sent" tools:ignore="MissingTranslation">The pin could not be sent.</string>
@@ -118,17 +119,23 @@
         <item quantity="one">%d min left</item>
         <item quantity="other">%d min left</item>
     </plurals>
+    <plurals name="crew_duration_minutes" tools:ignore="MissingTranslation">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="crew_duration_seconds" tools:ignore="MissingTranslation">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
     <string name="crew_pin_none" tools:ignore="MissingTranslation">You haven\'t sent a pin yet.</string>
     <string name="crew_location_needed" tools:ignore="MissingTranslation">Sharing a pin needs location permission.</string>
     <string name="crew_location_permission_blocked" tools:ignore="MissingTranslation">Location permission is denied for bitchat.</string>
     <string name="crew_location_system_off" tools:ignore="MissingTranslation">Device location is turned off.</string>
-    <string name="crew_location_app_off" tools:ignore="MissingTranslation">Location is turned off in bitchat.</string>
     <string name="crew_allow" tools:ignore="MissingTranslation">Allow</string>
     <string name="crew_open_settings" tools:ignore="MissingTranslation">Open settings</string>
-    <string name="crew_turn_on" tools:ignore="MissingTranslation">Turn on</string>
     <string name="crew_check_in" tools:ignore="MissingTranslation">Check in</string>
     <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Everyone in the group sees a check-in as a message.</string>
-    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Everyone in the group sees a check-in as a message. It includes your pin if you updated it in the last 2 minutes.</string>
+    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Everyone in the group sees a check-in as a message. It includes your pin if you updated it in the last %1$s.</string>
     <string name="crew_status_safe" tools:ignore="MissingTranslation">Safe</string>
     <string name="crew_status_moving" tools:ignore="MissingTranslation">Moving</string>
     <string name="crew_status_at_meetup" tools:ignore="MissingTranslation">At meetup</string>
@@ -139,7 +146,7 @@
     <string name="crew_confirm_sos_title" tools:ignore="MissingTranslation">Send SOS?</string>
     <string name="crew_confirm_need_help_title" tools:ignore="MissingTranslation">Ask for help?</string>
     <string name="crew_confirm_urgent_text" tools:ignore="MissingTranslation">Everyone in #%1$s is alerted right away.</string>
-    <string name="crew_confirm_urgent_text_with_pin" tools:ignore="MissingTranslation">Everyone in #%1$s is alerted right away, with your pin if you updated it in the last 2 minutes.</string>
+    <string name="crew_confirm_urgent_text_with_pin" tools:ignore="MissingTranslation">Everyone in #%1$s is alerted right away, with your pin if you updated it in the last %2$s.</string>
     <string name="crew_confirm_send_sos" tools:ignore="MissingTranslation">Send SOS</string>
     <string name="crew_confirm_send_need_help" tools:ignore="MissingTranslation">Ask for help</string>
     <string name="crew_members" tools:ignore="MissingTranslation">Crew</string>

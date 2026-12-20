@@ -7,6 +7,7 @@ import com.bitchat.android.groups.CrewCheckInStatus
 import com.bitchat.android.groups.CrewFixResult
 import com.bitchat.android.groups.CrewMemberPin
 import com.bitchat.android.groups.CrewPinLocator
+import com.bitchat.android.groups.CrewRadarStore
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.toBeacon
 import kotlinx.coroutines.Job
@@ -45,12 +46,15 @@ class CrewRadarViewModel(
     private val conversationID: String
 ) : AndroidViewModel(application) {
     private val runtime = GroupRuntime.getInstance(application)
-    private val locator = CrewPinLocator.getInstance(application)
+    private val locator = runtime.crewLocator
     private var pinJob: Job? = null
 
-    /** Pins and check-ins of this group, including expired ones until the store drops them. */
+    /**
+     * Pins and check-ins of this group, the most recently updated first. May still hold one that
+     * expired a moment ago, until the store drops it: callers prune against their own clock.
+     */
     val pins: StateFlow<List<CrewMemberPin>> = runtime.crewPins
-        .map { it[conversationID].orEmpty().values.sortedByDescending(CrewMemberPin::updatedAtMs) }
+        .map { CrewRadarStore.byRecency(it[conversationID]) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     val isSharing: StateFlow<Boolean> = runtime.crewSharing

@@ -37,13 +37,13 @@ class CrewModeDeliveryTest {
             val received = member.crewRadar.activePins(group).single()
             assertEquals(alice.fingerprint, received.fingerprint)
             assertEquals(alice.person.nickname, received.nickname)
-            assertEquals(pin, received.location)
-            assertNull(received.checkIn)
+            assertEquals(pin, received.location?.value)
+            assertNull(received.checkIn?.value)
             assertTrue(member.texts(group).isEmpty())
         }
         assertEquals(notifications, bob.environment.notifications.size)
         // Our own radar shows what we sent.
-        assertEquals(pin, alice.crewRadar.activePins(group).single().location)
+        assertEquals(pin, alice.crewRadar.activePins(group).single().location?.value)
         assertTrue(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
         assertTrue(alice.texts(group).isEmpty())
         assertNothingStored(writes)
@@ -87,8 +87,32 @@ class CrewModeDeliveryTest {
         network.relaysAccept = true
         assertTrue(alice.coordinator.sendCrewLocation(group, pin))
         network.run()
-        assertEquals(pin, bob.crewRadar.activePins(group).single().location)
+        assertEquals(pin, bob.crewRadar.activePins(group).single().location?.value)
         assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a check-in with a pin waiting on relays that drop is marked as not delivered`() {
+        listOf(alice, bob).forEach(network::connectRelays)
+        alice.environment.favorites += bob.fingerprint
+        bob.environment.favorites += alice.fingerprint
+        val group = requireNotNull(alice.coordinator.createGroup("Trip").conversationID)
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint)).success)
+        network.run()
+        val text = "✅ Safe · 70%"
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, pin))
+        assertEquals(DeliveryStatus.Sending, alice.status(text))
+
+        // The relays go away before they answer, and the check-in is never retried.
+        network.disconnectRelays(alice)
+        assertEquals(
+            DeliveryStatus.Failed(alice.environment.text(R.string.group_message_not_delivered)),
+            alice.status(text)
+        )
+        network.connectRelays(alice)
+        network.run()
+        assertTrue(alice.status(text) is DeliveryStatus.Failed)
     }
 
     @Test
@@ -104,8 +128,8 @@ class CrewModeDeliveryTest {
         network.link(alice, bob)
         assertEquals(listOf("✅ Safe"), bob.texts(group))
         val received = bob.crewRadar.activePins(group).single()
-        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), received.checkIn)
-        assertNull(received.location)
+        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), received.checkIn?.value)
+        assertNull(received.location?.value)
         assertEquals(DeliveryStatus.Sent, alice.status("✅ Safe"))
     }
 
@@ -123,8 +147,8 @@ class CrewModeDeliveryTest {
         assertEquals(listOf(text), bob.texts(group))
         assertEquals(text, bob.environment.notifications.last())
         val received = bob.crewRadar.activePins(group).single()
-        assertEquals(pin, received.location)
-        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn)
+        assertEquals(pin, received.location?.value)
+        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn?.value)
         assertFalse(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
         assertNothingStored(writes)
     }
@@ -154,7 +178,7 @@ class CrewModeDeliveryTest {
                 GroupCrypto.sealMessage(
                     "", "pin-${author.number}-$timestampMs", author.nickname, author.signingKey,
                     null, timestampMs, record.group.groupID, record.group.epoch, record.key.bytes,
-                    crewLocation = pin, sign = author::sign
+                    crew = CrewTelemetry(pin, null), sign = author::sign
                 ),
                 viaNostr = false
             )

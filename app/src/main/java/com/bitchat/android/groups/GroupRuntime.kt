@@ -37,6 +37,15 @@ class GroupRuntime private constructor(private val context: Context) {
     private val environment: AndroidGroupEnvironment
     private val coordinator: GroupCoordinator
     private val crewRadar = CrewRadarStore(scope)
+    private val crewLocatorDelegate = lazy {
+        CrewPinLocator(context).also { it.setAllowed(crewLocationAllowed()) }
+    }
+
+    /**
+     * Reads the location for Crew Mode pins. Allowed only while some group shares, so that a fix
+     * is never read or kept for nothing.
+     */
+    internal val crewLocator: CrewPinLocator by crewLocatorDelegate
 
     /** Work queued before a panic wipe must not run after it. */
     @Volatile
@@ -50,13 +59,15 @@ class GroupRuntime private constructor(private val context: Context) {
         store = GroupStore(groupVault)
         environment = AndroidGroupEnvironment(context, ::post)
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
+        // Leaving a group, being removed or a wipe can end the last share as well.
+        scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
 
-    /** Crew Mode pins and check-ins by conversation ID and member fingerprint. Memory only. */
-    val crewPins: StateFlow<Map<String, Map<String, CrewMemberPin>>> get() = crewRadar.pins
+    /** Crew Mode pins and check-ins by conversation ID. Memory only. */
+    val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
 
     /** Groups in which this device shares its pin when the user updates it. Memory only. */
     val crewSharing: StateFlow<Set<String>> get() = crewRadar.sharing
@@ -107,6 +118,13 @@ class GroupRuntime private constructor(private val context: Context) {
     fun setCrewSharing(conversationID: String, enabled: Boolean) {
         if (enabled && (isSuspended || !GroupIds.isGroup(conversationID))) return
         crewRadar.setSharing(conversationID, enabled)
+        syncCrewLocationAccess()
+    }
+
+    private fun crewLocationAllowed() = !isSuspended && crewRadar.sharing.value.isNotEmpty()
+
+    private fun syncCrewLocationAccess() {
+        if (crewLocatorDelegate.isInitialized()) crewLocator.setAllowed(crewLocationAllowed())
     }
 
     /**
@@ -162,6 +180,7 @@ class GroupRuntime private constructor(private val context: Context) {
         session += 1
         // Coordinates leave memory at once, before anything else of the wipe runs.
         crewRadar.wipe()
+        syncCrewLocationAccess()
     }
 
     suspend fun wipe(): Boolean = withContext(dispatcher) {
@@ -171,6 +190,7 @@ class GroupRuntime private constructor(private val context: Context) {
 
     fun resumeAfterPanic() {
         isSuspended = false
+        syncCrewLocationAccess()
     }
 
     // Events
