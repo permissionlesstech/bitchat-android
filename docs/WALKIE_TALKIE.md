@@ -142,17 +142,17 @@ gesture.
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
-| Hold lifecycle (start, meter, tail, cap, cancel) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
-| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
+| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
+| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
 | Active talkers, playback loudness, tuning | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
-Unit tests live in `app/src/test/java/com/bitchat/android/ui/walkie/`.
+Unit tests live in `app/src/test/kotlin/com/bitchat/android/ui/walkie/`.
 
 ## Wear OS
 
-The watch has the same walkie-talkie, built on the same shared code. It
-compiles `WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from `app/` through
-`sharedSourceIncludes` in `wear/build.gradle.kts`, so hold, tail, minimum length,
+The watch has the same walkie-talkie, built on the same shared code. It uses
+`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:mesh` module,
+so hold, tail, minimum length,
 60 s cap and cancel distance match the phone exactly. Only the screen is
 watch-specific.
 
