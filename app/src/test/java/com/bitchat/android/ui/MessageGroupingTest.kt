@@ -138,15 +138,15 @@ class MessageGroupingTest {
     }
 
     @Test
-    fun `all transcript rows use the exported eight dp rhythm`() {
+    fun `runs sit tight and a new author gets a wider gap`() {
         val grouped = MessageGrouping.topSpacingFor(isGrouped = true, isFirstInList = false)
         val newGroup = MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = false)
 
-        assertEquals(8.dp, grouped)
-        assertEquals(8.dp, newGroup)
-        assertEquals(grouped, newGroup)
-        assertEquals(8.dp, MessageGrouping.SENDER_TOP_PADDING)
-        assertEquals(4.dp, MessageGrouping.SENDER_TO_BODY_SPACING)
+        assertEquals(2.dp, grouped)
+        assertEquals(10.dp, newGroup)
+        assertTrue(newGroup > grouped)
+        assertEquals(0.dp, MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = true))
+        assertEquals(1.dp, MessageGrouping.SENDER_TO_BODY_SPACING)
     }
 
     private fun BitchatMessage.copyWithOffset(offsetMs: Long) =

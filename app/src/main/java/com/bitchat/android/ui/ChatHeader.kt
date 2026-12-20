@@ -106,8 +106,18 @@ internal fun locationChannelContentDescription(
     "$channelLabel. $actionDescription"
 }
 
-/** Corner radius for the header's tappable label+icon clusters. */
-private val HeaderClusterShape = RoundedCornerShape(8.dp)
+/** Header clusters (channel, people) are filled pills, like every other Polished control. */
+private val HeaderClusterShape = CircleShape
+
+/** Visible diameter of a header action: a filled disc centred in its 44 dp tap target. */
+private val HeaderDiscSize = 36.dp
+
+/** Text size inside the header's pills. */
+private val HeaderPillTextSize = 15.sp
+
+/** Fill behind header discs and pills. */
+@Composable
+private fun headerControlFill(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
 /**
  * Edge insets for the bar.
@@ -138,7 +148,15 @@ private fun HeaderIconButton(
             .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
         contentAlignment = Alignment.Center
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .size(HeaderDiscSize)
+                .clip(CircleShape)
+                .background(headerControlFill()),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
     }
 }
 
@@ -445,22 +463,29 @@ fun ConversationHeader(
                 modifier = Modifier.size(HeaderTapTarget),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    painter = painterResource(leadingIconRes),
-                    contentDescription = leadingContentDescription,
-                    modifier = Modifier.size(HeaderIconSize),
-                    tint = leadingIconTint
-                )
+                // The conversation's glyph on a tile of its own colour, like a contact avatar.
+                Box(
+                    modifier = Modifier
+                        .size(HeaderDiscSize)
+                        .clip(CircleShape)
+                        .background(leadingIconTint.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(leadingIconRes),
+                        contentDescription = leadingContentDescription,
+                        modifier = Modifier.size(HeaderIconSize),
+                        tint = leadingIconTint
+                    )
+                }
             }
 
-            // Same optical correction as the main header: the 44.dp tap target leaves more gap
-            // than the design wants between glyph and label.
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -541,18 +566,18 @@ fun NicknameEditor(
     ) {
         Text(
             text = stringResource(R.string.at_symbol),
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
-            color = colorScheme.primary.copy(alpha = 0.7f)
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            color = colorScheme.onSurfaceVariant
         )
 
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = colorScheme.primary,
+            textStyle = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 16.sp,
+                color = colorScheme.onSurface,
                 fontFamily = BitchatFontFamily,
-                fontSize = HeaderTextSize
+                fontWeight = FontWeight.SemiBold,
             ),
             cursorBrush = SolidColor(colorScheme.primary),
             singleLine = true,
@@ -611,12 +636,14 @@ fun PeerCounter(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
-            .clip(HeaderClusterShape)
-            .pressScaleClickable(onClick = onClick)
             .height(HeaderTapTarget)
-            .padding(horizontal = 6.dp)
+            .padding(vertical = (HeaderTapTarget - HeaderDiscSize) / 2)
+            .clip(HeaderClusterShape)
+            .background(headerControlFill())
+            .pressScaleClickable(onClick = onClick)
+            .padding(horizontal = 8.dp)
     ) {
         Icon(
             // The extracted people glyph stays legible at the compact header scale; the number
@@ -632,10 +659,10 @@ fun PeerCounter(
 
         AnimatedCount(
             count = peopleCount,
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = HeaderPillTextSize,
             color = animatedCountColor,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold
         )
 
         if (selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location &&
@@ -650,10 +677,10 @@ fun PeerCounter(
             )
             AnimatedCount(
                 count = bridgedPeerCount,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
+                style = MaterialTheme.typography.labelLarge,
+                fontSize = HeaderPillTextSize,
                 color = bridgeCyan,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -661,10 +688,10 @@ fun PeerCounter(
             AnimatedCount(
                 count = joinedChannels.size,
                 prefix = stringResource(R.string.channel_count_prefix),
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
+                style = MaterialTheme.typography.labelLarge,
+                fontSize = HeaderPillTextSize,
                 color = if (isConnected) colorScheme.primary else colorScheme.error,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
@@ -793,16 +820,7 @@ private fun MainHeader(
                     .weight(1f)
                     .offset(x = (-6).dp)
             ) {
-                Text(
-                    text = "/",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = HeaderTextSize,
-                    // Dimmed: the slash is a separator, not content. At full brightness it competed
-                    // with the nickname beside it.
-                    color = colorScheme.primary.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(end = 2.dp)
-                )
-
+                Spacer(Modifier.width(2.dp))
                 NicknameEditor(
                     value = nickname,
                     onValueChange = onNicknameChange,
@@ -875,13 +893,7 @@ private fun PlaceFeedButton(onClick: () -> Unit) {
     val contentDescription = stringResource(R.string.cd_open_place_feed)
     val torVisual = rememberTorConnectionVisual(normal = colorScheme.primary)
 
-    Box(
-        modifier = Modifier
-            .size(HeaderTapTarget)
-            .clip(CircleShape)
-            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
-        contentAlignment = Alignment.Center
-    ) {
+    HeaderIconButton(onClick = onClick, contentDescription = contentDescription) {
         TorAwareHeaderIcon(
             painter = painterResource(R.drawable.ic_spec_place_feed),
             tint = torVisual.tint,
@@ -940,14 +952,16 @@ private fun LocationChannelsButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (showLabel) Arrangement.spacedBy(6.dp) else Arrangement.Center,
         modifier = Modifier
+            .height(HeaderTapTarget)
+            .padding(vertical = (HeaderTapTarget - HeaderDiscSize) / 2)
             .clip(HeaderClusterShape)
+            .background(headerControlFill())
             .pressScaleClickable(
                 onClick = onClick,
                 onClickLabel = actionDescription
             )
-            .height(HeaderTapTarget)
-            .widthIn(min = HeaderTapTarget)
-            .padding(end = if (showLabel) 6.dp else 0.dp)
+            .widthIn(min = HeaderDiscSize)
+            .padding(horizontal = if (showLabel) 8.dp else 0.dp)
     ) {
         TorAwareHeaderIcon(
             painter = painterResource(badgeIconRes),
@@ -959,9 +973,9 @@ private fun LocationChannelsButton(
         if (showLabel) {
             Text(
                 text = badgeText,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelLarge,
+                fontSize = HeaderPillTextSize,
+                fontWeight = FontWeight.SemiBold,
                 color = channelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

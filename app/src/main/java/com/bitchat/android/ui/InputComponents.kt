@@ -389,15 +389,16 @@ fun MessageInput(
     // the outline also firms up slightly in the same fast sweep — present, but muted.
     val borderColor by animateColorAsState(
         targetValue = when {
+            // Polished separates by fill, so the pill has no outline at rest; recording alone
+            // draws a red ring.
             isRecording -> colorScheme.error.copy(alpha = 0.65f)
-            isFocused.value -> palette.inputOutlineFocused
-            else -> palette.inputOutline
+            else -> Color.Transparent
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerBorder"
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (isRecording) 1.5.dp else 1.dp,
+        targetValue = if (isRecording) 1.5.dp else 0.dp,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerBorderWidth"
     )
@@ -473,7 +474,7 @@ fun MessageInput(
                     // Near-white, not terminal green: this is the one place in the app where the
                     // user is composing rather than reading, and green-on-black is tiring to
                     // type into.
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = if (cashuToken == null) colorScheme.onSurface else Color.Transparent,
                         fontFamily = BitchatFontFamily
                     ),
@@ -533,10 +534,10 @@ fun MessageInput(
                         text = if (
                             selectedPrivatePeer == null && currentChannel == null && activePublicTalker != null
                         ) "$activePublicTalker is live" else stringResource(R.string.type_a_message_placeholder),
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        style = MaterialTheme.typography.bodyLarge.copy(
                             fontFamily = BitchatFontFamily
                         ),
-                        color = palette.textTertiary,
+                        color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -568,9 +569,8 @@ fun MessageInput(
                         Text(
                             text = (if (isLiveRecording) "LIVE · " else "") +
                                 String.format("%02d:%02d", secs / 60, secs % 60),
-                            fontFamily = BitchatFontFamily,
+                            style = com.bitchat.android.ui.theme.ChatVisualTokens.MetaStyle,
                             color = colorScheme.error,
-                            fontSize = (BASE_FONT_SIZE - 4).sp
                         )
                         Spacer(Modifier.width(12.dp))
                         RealtimeScrollingWaveform(
@@ -828,23 +828,44 @@ private fun SendButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    ComposerActionSurface(
-        isActive = enabled,
-        isPressed = isPressed,
-        // Private chats and channels keep their orange identity, disc and glyph together.
-        activeColor = if (isAccented) palette.accentOrange else colorScheme.primary,
-        modifier = modifier.clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            enabled = enabled
-        ) { onSend() }
-    ) { tint ->
-        Icon(
-            imageVector = Icons.Filled.ArrowUpward,
-            contentDescription = stringResource(id = R.string.send_message),
-            modifier = Modifier.size(ComposerIconSize),
-            tint = tint
-        )
+    // The one solid green control on screen: there is something to send. The accent stays green
+    // in every conversation; orange is reserved for mentions of you.
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "sendScale"
+    )
+    Box(
+        modifier = modifier
+            .size(ComposerButtonSize)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Button,
+            ) { onSend() },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ComposerButtonDisc)
+                .scale(scale)
+                .background(
+                    if (enabled) colorScheme.primary else palette.inputButton,
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ArrowUpward,
+                contentDescription = stringResource(id = R.string.send_message),
+                modifier = Modifier.size(ComposerIconSize),
+                tint = if (enabled) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -858,9 +879,11 @@ fun CommandSuggestionsBox(
 
     Column(
         modifier = modifier
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .heightIn(max = 280.dp)
+            .clip(SuggestionCardShape)
+            .background(colorScheme.surfaceContainerHigh)
             .verticalScroll(rememberScrollState())
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(8.dp))
             .padding(vertical = 6.dp)
     ) {
         suggestions.forEach { suggestion: CommandSuggestion ->
@@ -883,8 +906,8 @@ fun CommandSuggestionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 44.dp)
             .clickable { onClick() }
-            // Roomier rows: at 3.dp vertical these were below a comfortable tap height.
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -898,12 +921,11 @@ fun CommandSuggestionItem(
 
         Text(
             text = allCommands.joinToString(", "),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Medium
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = com.bitchat.android.ui.theme.BitchatMonoFontFamily,
+                fontWeight = FontWeight.SemiBold
             ),
             color = colorScheme.primary,
-            fontSize = (BASE_FONT_SIZE - 2).sp
         )
 
         // Show syntax if any
@@ -911,10 +933,9 @@ fun CommandSuggestionItem(
             Text(
                 text = syntax,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = BitchatFontFamily
+                    fontFamily = com.bitchat.android.ui.theme.BitchatMonoFontFamily
                 ),
                 color = colorScheme.onSurfaceVariant,
-                fontSize = (BASE_FONT_SIZE - 4).sp
             )
         }
 
@@ -924,8 +945,7 @@ fun CommandSuggestionItem(
             style = MaterialTheme.typography.bodySmall.copy(
                 fontFamily = BitchatFontFamily
             ),
-            color = palette.textTertiary,
-            fontSize = (BASE_FONT_SIZE - 4).sp,
+            color = colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -952,9 +972,9 @@ fun MentionSuggestionsBox(
                     easing = FastOutSlowInEasing
                 )
             )
-            .clip(MentionSuggestionsShape)
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outlineVariant, MentionSuggestionsShape),
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(SuggestionCardShape)
+            .background(colorScheme.surfaceContainerHigh),
         contentPadding = PaddingValues(vertical = MentionSuggestionsVerticalPadding)
     ) {
         items(
@@ -1024,17 +1044,22 @@ fun MentionSuggestionItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        com.bitchat.android.core.ui.component.polished.BitchatAvatar(
+            name = splitSuffix(suggestion).first,
+            color = userColor,
+            size = 28.dp,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = stringResource(R.string.mention_suggestion_at, suggestion),
-            style = MaterialTheme.typography.bodySmall.copy(
+            text = suggestion,
+            style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = BitchatFontFamily,
                 fontWeight = FontWeight.SemiBold
             ),
-            color = userColor,
-            fontSize = (BASE_FONT_SIZE - 2).sp,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -1044,11 +1069,8 @@ fun MentionSuggestionItem(
 
         Text(
             text = stringResource(R.string.mention),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = palette.textTertiary,
-            fontSize = (BASE_FONT_SIZE - 4).sp,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
@@ -1059,5 +1081,6 @@ internal const val MaxVisibleMentionSuggestions = 5
 private val MentionSuggestionRowHeight = 48.dp
 private val MentionSuggestionsVerticalPadding = 6.dp
 private val MentionSuggestionsMaxHeight =
-    (48 * MaxVisibleMentionSuggestions + 12).dp
-private val MentionSuggestionsShape = RoundedCornerShape(8.dp)
+    (48 * MaxVisibleMentionSuggestions + 24).dp
+private val MentionSuggestionsShape = RoundedCornerShape(16.dp)
+private val SuggestionCardShape = RoundedCornerShape(16.dp)

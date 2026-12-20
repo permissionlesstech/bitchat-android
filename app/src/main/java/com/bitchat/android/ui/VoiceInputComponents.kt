@@ -147,7 +147,7 @@ fun VoiceRecordButton(
         isActive = isRecording || isCapturing || courtesyActive,
         isPressed = isCapturing,
         activeColor = if (courtesyActive && !isRecording && !isCapturing) {
-            androidx.compose.ui.graphics.Color(0xFFFFB300)
+            com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentOrange
         } else androidx.compose.ui.graphics.Color.Unspecified,
         modifier = modifier
             .onGloballyPositioned { buttonCoords = it }

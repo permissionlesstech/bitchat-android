@@ -47,8 +47,8 @@ import com.bitchat.android.ui.peerIdentityForMessage
 
 private val QuoteShape = RoundedCornerShape(6.dp)
 private val QuoteBarWidth = 3.dp
-private val QuoteFontSize = 12.sp
-private val QuoteLineHeight = 16.sp
+private val QuoteFontSize = 13.sp
+private val QuoteLineHeight = 17.sp
 private const val QuoteInsetAlpha = 0.55f
 
 /**
@@ -85,13 +85,23 @@ fun QuotedMessagePreview(
     )
     val showOriginal = stringResource(R.string.reply_show_original)
     val haptic = LocalHapticFeedback.current
+    // Inside a bubble the quote is a darker inset of the bubble itself; on a green own bubble
+    // its bar and name take the bubble's text colour, as peer colours would not read there.
+    val bubble = com.bitchat.android.ui.LocalBubbleContent.current
+    val palette = LocalBitchatPalette.current
+    val ownBubble = bubble != null && bubble.container == palette.bubbleOwn
+    val barColor = if (ownBubble) bubble!!.content else accent
+    val inset = when {
+        ownBubble -> Color.Black.copy(alpha = 0.12f)
+        bubble != null -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = QuoteInsetAlpha)
+    }
+    val snippetColor = bubble?.content?.copy(alpha = 0.78f) ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     Row(
         modifier = modifier
             .height(IntrinsicSize.Min)
             .clip(QuoteShape)
-            // A neutral inset rather than the quoted author's colour: the bubble around it is
-            // already tinted by the replying author, and two tints mix into mud.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = QuoteInsetAlpha))
+            .background(inset)
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = showOriginal,
@@ -107,16 +117,16 @@ fun QuotedMessagePreview(
             Modifier
                 .width(QuoteBarWidth)
                 .fillMaxHeight()
-                .background(accent)
+                .background(barColor)
         )
-        Column(Modifier.padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 5.dp)) {
+        Column(Modifier.padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 6.dp)) {
             Text(
-                text = "@${quote.quotedSender}",
+                text = if (bubble != null) quote.quotedSender else "@${quote.quotedSender}",
                 fontFamily = BitchatFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = QuoteFontSize,
                 lineHeight = QuoteLineHeight,
-                color = accent,
+                color = barColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -125,7 +135,7 @@ fun QuotedMessagePreview(
                 fontFamily = BitchatFontFamily,
                 fontSize = QuoteFontSize,
                 lineHeight = QuoteLineHeight,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                color = snippetColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -146,7 +156,10 @@ fun ReplyComposerBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -173,7 +186,7 @@ fun ReplyComposerBanner(
                 fontFamily = BitchatFontFamily,
                 fontSize = QuoteFontSize,
                 lineHeight = QuoteLineHeight,
-                color = palette.textTertiary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

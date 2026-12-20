@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 fun RealtimeScrollingWaveform(
     modifier: Modifier = Modifier,
     amplitudeNorm: Float,
-    bars: Int = 240,
-    barColor: Color = Color(0xFF00FF7F),
-    baseColor: Color = Color(0xFF444444)
+    bars: Int = 90,
+    barColor: Color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+    baseColor: Color = androidx.compose.material3.MaterialTheme.colorScheme.outline
 ) {
     val latestAmp by rememberUpdatedState(amplitudeNorm)
     val samples: SnapshotStateList<Float> = remember {
@@ -53,7 +53,7 @@ fun RealtimeScrollingWaveform(
         if (n <= 0) return@Canvas
         val stepX = w / n
         val midY = h / 2f
-        val stroke = .5f.dp.toPx()
+        val stroke = 1.5f.dp.toPx()
 
         // Optional faint base to match chat density
         // Draw bars with heavy dynamic range compression: quiet sounds almost at zero, loud sounds still prominent

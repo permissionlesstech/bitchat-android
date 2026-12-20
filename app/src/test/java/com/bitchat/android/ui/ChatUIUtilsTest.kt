@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -86,7 +87,7 @@ class ChatUIUtilsTest {
         val timestamp = body.spanStyles.first {
             body.text.substring(it.start, it.end) == "  00:00"
         }.item
-        assertEquals(10.sp, timestamp.fontSize)
+        assertEquals(11.sp, timestamp.fontSize)
         assertEquals(FontWeight.Normal, timestamp.fontWeight)
         assertEquals(palette.textTertiary, timestamp.color)
     }
@@ -106,7 +107,7 @@ class ChatUIUtilsTest {
         val timestampAndPow = body.spanStyles.first {
             body.text.substring(it.start, it.end) == "  00:00 ⛨8b"
         }.item
-        assertEquals(10.sp, timestampAndPow.fontSize)
+        assertEquals(11.sp, timestampAndPow.fontSize)
         assertEquals(palette.textTertiary, timestampAndPow.color)
     }
 
@@ -143,12 +144,12 @@ class ChatUIUtilsTest {
 
     @Test
     fun `chat text styles match the exported type scale`() {
-        assertEquals(14.sp, MessageBodyTextStyle.fontSize)
+        assertEquals(15.sp, MessageBodyTextStyle.fontSize)
         assertEquals(20.sp, MessageBodyTextStyle.lineHeight)
         assertEquals(FontWeight.Normal, MessageBodyTextStyle.fontWeight)
         assertEquals(BitchatFontFamily, MessageBodyTextStyle.fontFamily)
-        assertEquals(14.sp, MessageSenderTextStyle.fontSize)
-        assertEquals(16.sp, MessageSenderTextStyle.lineHeight)
+        assertEquals(13.sp, MessageSenderTextStyle.fontSize)
+        assertEquals(17.sp, MessageSenderTextStyle.lineHeight)
         assertEquals(FontWeight.SemiBold, MessageSenderTextStyle.fontWeight)
     }
 
@@ -214,7 +215,7 @@ class ChatUIUtilsTest {
 
         val chip = mentionChipSpans(body).single()
         assertEquals(palette.accentOrange.copy(alpha = MENTION_CHIP_ALPHA_SELF), chip.item.background)
-        assertEquals(0.2f, chip.item.background.alpha)
+        assertEquals(ChatVisualTokens.HighlightAlpha, chip.item.background.alpha, 0.01f)
 
         val nameStyle: SpanStyle = body.spanStyles
             .first { it.start == chip.start && it.item.color == palette.accentOrange }
@@ -519,7 +520,7 @@ class ChatUIUtilsTest {
         assertEquals(12.sp, action.fontSize)
         assertEquals(FontWeight.Medium, action.fontWeight)
         assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), action.color)
-        assertEquals(10.sp, time.fontSize)
+        assertEquals(11.sp, time.fontSize)
         assertEquals(FontWeight.Normal, time.fontWeight)
         assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), time.color)
     }
@@ -540,11 +541,11 @@ class ChatUIUtilsTest {
         val suffixSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "#04af" }
         val nameSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "@carol" }
         assertNotNull(suffixSpan.item.color)
-        assertEquals(14.sp, nameSpan.item.fontSize)
+        assertEquals(13.sp, nameSpan.item.fontSize)
         assertEquals(FontWeight.SemiBold, nameSpan.item.fontWeight)
-        assertEquals(14.sp, suffixSpan.item.fontSize)
+        assertEquals(13.sp, suffixSpan.item.fontSize)
         assertEquals(FontWeight.Normal, suffixSpan.item.fontWeight)
-        assertEquals(ChatVisualTokens.SenderSuffixAlpha, suffixSpan.item.color.alpha)
+        assertEquals(ChatVisualTokens.SenderSuffixAlpha, suffixSpan.item.color.alpha, 0.01f)
         assertTrue(
             "suffix must be dimmer than the name",
             suffixSpan.item.color.alpha < nameSpan.item.color.alpha
@@ -639,7 +640,7 @@ class ChatUIUtilsTest {
 
     @Test
     fun `material owns standard text while Bitchat palette owns peer chroma`() {
-        assertEquals(Color(0xFFF5F5F5), DarkBitchatColorScheme.onSurface)
+        assertEquals(Color(0xFFF2F4F3), DarkBitchatColorScheme.onSurface)
         assertTrue(LightBitchatColorScheme.onSurface != DarkBitchatColorScheme.onSurface)
         assertTrue(
             LightBitchatPalette.peerColors != DarkBitchatPalette.peerColors
@@ -711,5 +712,61 @@ class ChatUIUtilsTest {
         }
         out[1] = if (max == 0f) 0f else delta / max
         out[2] = max
+    }
+
+    // MARK: - Bubble mode
+
+    @Test
+    fun `bubble sender label drops the at sign and sets the suffix in mono`() {
+        val sender = formatTextMessageSender(
+            message = message("hi", sender = "carol#04af"),
+            currentUserNickname = "bob",
+            myPeerID = "peer-me",
+            palette = palette,
+            atPrefix = false,
+        )
+
+        assertEquals("carol${SUFFIX_THIN_SPACE}#04af", sender.text)
+        val suffixSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "#04af" }
+        assertEquals(com.bitchat.android.ui.theme.BitchatMonoFontFamily, suffixSpan.item.fontFamily)
+    }
+
+    @Test
+    fun `mention colour override recolours every mention for solid own bubbles`() {
+        val onBubble = androidx.compose.ui.graphics.Color(0xFF04140A)
+        val body = formatTextMessageBody(
+            message = message("hey @carol and @bob"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = onBubble,
+            linkColor = onBubble,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+            mentionColorOverride = onBubble,
+        )
+
+        val carol = body.spanStyles.first {
+            body.text.substring(it.start, it.end) == "@carol" && it.item.color.isSpecified
+        }
+        val me = body.spanStyles.first {
+            body.text.substring(it.start, it.end) == "@bob" && it.item.color.isSpecified
+        }
+        assertEquals(onBubble, carol.item.color)
+        assertEquals(onBubble, me.item.color)
+    }
+
+    @Test
+    fun `body spans inherit their size from the text style`() {
+        val body = formatTextMessageBody(
+            message = message("see @carol at https://example.com"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+
+        assertTrue(body.spanStyles.all { it.item.fontSize == androidx.compose.ui.unit.TextUnit.Unspecified })
     }
 }

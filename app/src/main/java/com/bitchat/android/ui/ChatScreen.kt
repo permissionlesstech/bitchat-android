@@ -630,9 +630,6 @@ fun ChatInputSection(
             .fillMaxWidth()
             .background(colorScheme.background.copy(alpha = BarBackgroundAlpha))
     ) {
-        // Hairline marking where chrome begins. Faint on purpose — it is a hint, not a border.
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-
         // Command suggestions box
         if (showCommandSuggestions && commandSuggestions.isNotEmpty()) {
             CommandSuggestionsBox(
@@ -640,7 +637,6 @@ fun ChatInputSection(
                 onSuggestionClick = onCommandSuggestionClick,
                 modifier = Modifier.fillMaxWidth()
             )
-            HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
         }
         // Retain the final populated list while the picker exits. The state layer clears
         // suggestions together with visibility; without this snapshot the panel would empty and
@@ -684,7 +680,6 @@ fun ChatInputSection(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
             }
         }
         // Kept through the exit animation, which would otherwise have nothing left to show.
@@ -741,7 +736,7 @@ fun ChatInputSection(
  * Slight, so the conversation scrolling underneath stays faintly perceptible and the chrome reads
  * as sitting over the content rather than boxing it in — without ever costing legibility.
  */
-private const val BarBackgroundAlpha = 0.88f
+private const val BarBackgroundAlpha = 0.94f
 
 /**
  * Fraction of the header that stays fully opaque, measured from the top.

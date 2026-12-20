@@ -45,7 +45,7 @@ fun AudioMessageItem(
     val (overrideProgress, overrideColor) = when (val st = message.deliveryStatus) {
         is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> {
             if (st.total > 0 && st.reached < st.total) {
-                (st.reached.toFloat() / st.total.toFloat()) to Color(0xFF1E88E5) // blue while sending
+                (st.reached.toFloat() / st.total.toFloat()) to null
             } else null to null
         }
         else -> null to null
@@ -64,26 +64,29 @@ fun AudioMessageItem(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isLive) {
+                // Still arriving from a live walkie-talkie transmission.
                 androidx.compose.material3.Text(
                     text = "LIVE",
-                    color = Color(0xFFFFB300),
+                    color = Color.White,
                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(end = 8.dp)
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.error, CircleShape)
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
                 )
             }
             VoiceNotePlayer(
                 path = path,
                 progressOverride = overrideProgress,
                 progressColor = overrideColor,
-                modifier = if (bubbles) Modifier.widthIn(max = 260.dp) else Modifier
             )
             val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
             if (showCancel) {
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .background(Color.Gray.copy(alpha = 0.6f), CircleShape)
+                        .size(28.dp)
+                        .background(com.bitchat.android.ui.theme.LocalBitchatPalette.current.mediaScrim, CircleShape)
                         .clickable { onCancelTransfer?.invoke(message) },
                     contentAlignment = Alignment.Center
                 ) {

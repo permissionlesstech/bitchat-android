@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,30 +51,36 @@ fun ReactionChips(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = modifier
-                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 10.dp) else Modifier.padding(top = 4.dp)),
+                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 8.dp) else Modifier.padding(top = 4.dp)),
         ) {
             reactions.forEach { reaction ->
+                // Pills sit on the bubble's edge with a ring in the page colour, so they read as
+                // cut out of the bubble rather than stacked on it. Your own reaction is green.
                 Surface(
                     selected = reaction.isMine,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                         onToggle(reaction.emoji)
                     },
-                    shape = RoundedCornerShape(13.dp),
-                    color = if (reaction.isMine) colors.primaryContainer else colors.surfaceVariant,
-                    border = BorderStroke(1.dp, if (reaction.isMine) colors.primary else colors.outline),
+                    shape = RoundedCornerShape(50),
+                    color = if (reaction.isMine) {
+                        colors.primary.copy(alpha = 0.22f).compositeOver(colors.surfaceContainerHigh)
+                    } else {
+                        colors.surfaceContainerHighest
+                    },
+                    border = BorderStroke(2.dp, colors.background),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                         modifier = Modifier
-                            .height(26.dp)
-                            .widthIn(min = 34.dp, max = 120.dp)
-                            .padding(horizontal = 8.dp),
+                            .height(28.dp)
+                            .widthIn(min = 36.dp, max = 120.dp)
+                            .padding(horizontal = 9.dp),
                     ) {
                         Text(
                             text = reaction.emoji,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -83,7 +90,7 @@ fun ReactionChips(
                                 text = reaction.count.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (reaction.isMine) colors.primary else colors.onSurfaceVariant,
+                                color = if (reaction.isMine) colors.primary else colors.onSurface,
                                 maxLines = 1,
                             )
                         }
@@ -96,7 +103,7 @@ fun ReactionChips(
 
 private fun Modifier.tuckUnder(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
-    val overlap = 7.dp.roundToPx()
+    val overlap = 8.dp.roundToPx()
     layout(placeable.width, (placeable.height - overlap).coerceAtLeast(0)) {
         placeable.place(0, -overlap)
     }

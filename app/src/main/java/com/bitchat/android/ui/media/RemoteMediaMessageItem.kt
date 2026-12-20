@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -78,14 +79,20 @@ internal fun RemoteMediaMessageItem(
         onMessageLongPress = onMessageLongPress,
         modifier = modifier,
     ) {
+        val bubble = com.bitchat.android.ui.LocalBubbleContent.current
+        val palette = com.bitchat.android.ui.theme.LocalBitchatPalette.current
+        val ownBubble = bubble != null && bubble.container == palette.bubbleOwn
+        val textColor = bubble?.content ?: colorScheme.onSurface
+        val mutedColor = bubble?.muted ?: colorScheme.onSurfaceVariant
+        val accent = if (ownBubble) textColor else colorScheme.primary
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
-                .widthIn(max = 300.dp)
+                .widthIn(min = 200.dp, max = 280.dp)
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .clip(RoundedCornerShape(12.dp))
+                .then(if (bubble == null) Modifier.background(colorScheme.surfaceContainerHigh) else Modifier)
                 .combinedClickable(
                     role = Role.Button,
                     onClick = { service.load(message) },
@@ -94,20 +101,28 @@ internal fun RemoteMediaMessageItem(
                         onMessageLongPress?.invoke(message)
                     },
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(if (bubble == null) 10.dp else 4.dp)
         ) {
-            when (load) {
-                RemoteMediaLoad.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = colorScheme.primary
-                )
-                is RemoteMediaLoad.Failed, null -> Icon(
-                    imageVector = if (load == null) Icons.Filled.Download else Icons.Filled.Refresh,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (load) {
+                    RemoteMediaLoad.Loading -> CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = accent
+                    )
+                    is RemoteMediaLoad.Failed, null -> Icon(
+                        imageVector = if (load == null) Icons.Filled.Download else Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             Column {
                 Text(
@@ -118,9 +133,8 @@ internal fun RemoteMediaMessageItem(
                             else -> R.string.remote_media_file
                         }
                     ),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    color = colorScheme.onSurface
+                    style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                    color = textColor
                 )
                 Text(
                     text = when (load) {
@@ -131,12 +145,11 @@ internal fun RemoteMediaMessageItem(
                             stringResource(load.messageRes)
                         )
                     },
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = if (load is RemoteMediaLoad.Failed) {
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = if (load is RemoteMediaLoad.Failed && !ownBubble) {
                         colorScheme.error
                     } else {
-                        colorScheme.onSurface.copy(alpha = 0.7f)
+                        mutedColor
                     }
                 )
             }

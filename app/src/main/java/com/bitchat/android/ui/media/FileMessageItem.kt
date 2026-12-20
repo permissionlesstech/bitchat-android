@@ -3,6 +3,9 @@ package com.bitchat.android.ui.media
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,67 +89,73 @@ fun FileMessageItem(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth(0.8f)) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { showDialog = true },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-        )
-    ) {
+    // In a bubble the card is the bubble's content; elsewhere it carries its own surface.
+    val bubble = com.bitchat.android.ui.LocalBubbleContent.current
+    val palette = com.bitchat.android.ui.theme.LocalBitchatPalette.current
+    val ownBubble = bubble != null && bubble.container == palette.bubbleOwn
+    val textColor = bubble?.content ?: MaterialTheme.colorScheme.onSurface
+    val mutedColor = bubble?.muted ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val (typeLabel, typeColor) = fileTypeBadge(packet.mimeType, packet.fileName)
+    Column(modifier = modifier.widthIn(min = 200.dp, max = 280.dp)) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (bubble == null) {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        Modifier
+                    }
+                )
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { showDialog = true }
+                .padding(if (bubble == null) 10.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // File icon
-            Icon(
-                imageVector = Icons.Filled.Description,
-                contentDescription = stringResource(com.bitchat.android.R.string.cd_file),
-                tint = getFileIconColor(packet.fileName),
-                modifier = Modifier.size(32.dp)
-            )
+            // Type tile: the format's colour, or a dark tile on a green own bubble.
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (ownBubble) textColor.copy(alpha = 0.14f) else typeColor.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Description,
+                    contentDescription = stringResource(com.bitchat.android.R.string.cd_file),
+                    tint = if (ownBubble) textColor else typeColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
 
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                // File name
-                    Text(
-                        text = packet.fileName,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                // File details
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = FileUtils.formatFileSize(packet.fileSize),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // File type indicator
-                    FileTypeBadge(mimeType = packet.mimeType)
-                }
+                Text(
+                    text = packet.fileName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${FileUtils.formatFileSize(packet.fileSize)} · $typeLabel",
+                    style = com.bitchat.android.ui.theme.ChatVisualTokens.MetaStyle,
+                    color = mutedColor,
+                )
             }
         }
-    }
 
-    if (loadFailed) {
-        Text(
-            text = stringResource(com.bitchat.android.R.string.file_unavailable),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
+        if (loadFailed) {
+            Text(
+                text = stringResource(com.bitchat.android.R.string.file_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+            )
+        }
     }
 
     val loadedPacket = dialogPacket
@@ -178,45 +187,18 @@ fun FileMessageItem(
     }
 }
 
-/**
- * Small badge showing file type
- */
-@Composable
-private fun FileTypeBadge(mimeType: String) {
-    val (text, color) = when {
-        mimeType.startsWith("application/pdf") -> "PDF" to Color(0xFFDC2626)
-        mimeType.startsWith("text/") -> "TXT" to Color(0xFF059669)
-        mimeType.startsWith("image/") -> "IMG" to Color(0xFF7C3AED)
-        mimeType.startsWith("audio/") -> "AUD" to Color(0xFFEA580C)
-        mimeType.startsWith("video/") -> "VID" to Color(0xFF2563EB)
-        mimeType.contains("document") -> "DOC" to Color(0xFF1D4ED8)
-        mimeType.contains("zip") || mimeType.contains("rar") -> "ZIP" to Color(0xFF7C2D12)
-        else -> "FILE" to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-    )
-}
-
-/**
- * Get appropriate icon color based on file extension
- */
-private fun getFileIconColor(fileName: String): Color {
-    val extension = fileName.substringAfterLast(".", "").lowercase()
-    return when (extension) {
-        "pdf" -> Color(0xFFDC2626) // Red
-        "doc", "docx" -> Color(0xFF1D4ED8) // Blue
-        "xls", "xlsx" -> Color(0xFF059669) // Green
-        "ppt", "pptx" -> Color(0xFFEA580C) // Orange
-        "txt", "json", "xml" -> Color(0xFF7C3AED) // Purple
-        "jpg", "png", "gif", "webp" -> Color(0xFF2563EB) // Blue
-        "mp3", "wav", "m4a" -> Color(0xFFEA580C) // Orange
-        "mp4", "avi", "mov" -> Color(0xFFDC2626) // Red
-        "zip", "rar", "7z" -> Color(0xFF7C2D12) // Brown
-        else -> Color(0xFF6B7280) // Gray
+/** Short type label and its colour, from the MIME type with the extension as fallback. */
+private fun fileTypeBadge(mimeType: String, fileName: String): Pair<String, Color> {
+    val ext = fileName.substringAfterLast(".", "").lowercase()
+    return when {
+        mimeType.startsWith("application/pdf") || ext == "pdf" -> "PDF" to Color(0xFFFF6B5E)
+        mimeType.startsWith("image/") -> "IMG" to Color(0xFFBF8CFF)
+        mimeType.startsWith("audio/") -> "AUDIO" to Color(0xFFFF9F0A)
+        mimeType.startsWith("video/") -> "VIDEO" to Color(0xFF5AC8FA)
+        ext in setOf("doc", "docx", "odt", "rtf") || mimeType.contains("document") -> "DOC" to Color(0xFF5AC8FA)
+        ext in setOf("xls", "xlsx", "csv", "ods") -> "SHEET" to Color(0xFF32D74B)
+        ext in setOf("zip", "rar", "7z", "gz", "tar") || mimeType.contains("zip") -> "ZIP" to Color(0xFFD4A373)
+        mimeType.startsWith("text/") || ext in setOf("txt", "json", "xml", "md") -> "TEXT" to Color(0xFF64D2FF)
+        else -> (ext.uppercase().take(5).ifBlank { "FILE" }) to Color(0xFF8F9A93)
     }
 }

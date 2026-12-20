@@ -13,7 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
@@ -77,7 +76,9 @@ fun formatTextMessageSender(
     message: BitchatMessage,
     currentUserNickname: String,
     myPeerID: String,
-    palette: BitchatPalette
+    palette: BitchatPalette,
+    /** The Matrix transcript writes `@name`; a bubble heads itself with the bare name. */
+    atPrefix: Boolean = true,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
     val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
@@ -96,7 +97,7 @@ fun formatTextMessageSender(
             fontWeight = senderWeight
         )
     )
-    builder.append("@")
+    if (atPrefix) builder.append("@")
     val nicknameStart = builder.length
     builder.append(truncateNickname(baseName))
     val nicknameEnd = builder.length
@@ -116,7 +117,8 @@ fun formatTextMessageSender(
             SpanStyle(
                 color = senderColor.copy(alpha = SUFFIX_ALPHA),
                 fontSize = ChatVisualTokens.SenderFontSize,
-                fontWeight = FontWeight.Normal
+                fontWeight = FontWeight.Normal,
+                fontFamily = if (atPrefix) null else com.bitchat.android.ui.theme.BitchatMonoFontFamily,
             )
         )
         builder.append(suffix)
@@ -140,7 +142,8 @@ fun formatTextMessageMetadata(
     builder.pushStyle(
         SpanStyle(
             color = Color.Gray.copy(alpha = 0.7f),
-            fontSize = (BASE_FONT_SIZE - 4).sp
+            fontSize = ChatVisualTokens.MetaFontSize,
+            fontFamily = com.bitchat.android.ui.theme.BitchatMonoFontFamily,
         )
     )
     builder.append(timeFormatter.format(message.timestamp))
@@ -219,7 +222,9 @@ fun formatTextMessageBody(
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
-    includeTimestamp: Boolean = true
+    includeTimestamp: Boolean = true,
+    /** Set on a solid-coloured bubble, where peer colours would not read: every mention uses it. */
+    mentionColorOverride: Color? = null,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
 
@@ -231,6 +236,7 @@ fun formatTextMessageBody(
         contentColor = contentColor,
         linkColor = linkColor,
         mentionPeerIdentities = mentionPeerIdentities,
+        mentionColorOverride = mentionColorOverride,
     )
 
     if (includeTimestamp) {
@@ -575,10 +581,10 @@ private fun appendIOSFormattedContent(
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity>,
+    mentionColorOverride: Color? = null,
 ) {
     val plainStyle = SpanStyle(
         color = contentColor,
-        fontSize = BASE_FONT_SIZE.sp,
         fontWeight = FontWeight.Normal
     )
     // Plain sentences are the common case. Compiling a hashtag pattern and
@@ -659,7 +665,6 @@ private fun appendIOSFormattedContent(
 
     val linkStyle = SpanStyle(
         color = linkColor,
-        fontSize = BASE_FONT_SIZE.sp,
         fontWeight = FontWeight.Normal,
         textDecoration = TextDecoration.Underline
     )
@@ -687,7 +692,7 @@ private fun appendIOSFormattedContent(
 
                 // Mentions targeting you are the one thing worth shouting about.
                 val isMentionToMe = mBase == currentUserNickname
-                val mentionColor = if (isMentionToMe) {
+                val mentionColor = mentionColorOverride ?: if (isMentionToMe) {
                     palette.accentOrange
                 } else {
                     colorForMention(
@@ -706,7 +711,6 @@ private fun appendIOSFormattedContent(
 
                 builder.pushStyle(SpanStyle(
                     color = mentionColor,
-                    fontSize = BASE_FONT_SIZE.sp,
                     fontWeight = mentionWeight
                 ))
                 builder.append("@")
@@ -717,7 +721,6 @@ private fun appendIOSFormattedContent(
                 if (mSuffix.isNotEmpty()) {
                     builder.pushStyle(SpanStyle(
                         color = mentionColor.copy(alpha = SUFFIX_ALPHA),
-                        fontSize = BASE_FONT_SIZE.sp,
                         fontWeight = mentionWeight
                     ))
                     builder.append(mSuffix)

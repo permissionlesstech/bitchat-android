@@ -42,7 +42,14 @@ fun ScrollingWaveformRecorder(
             kotlinx.coroutines.delay(80)
         }
     }
-    WaveformCanvas(modifier = modifier, samples = samples, fillProgress = 1f, baseColor = Color(0xFF444444), fillColor = Color(0xFF00FF7F))
+    WaveformCanvas(
+        modifier = modifier,
+        samples = samples,
+        fillProgress = 1f,
+        baseColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+        fillColor = MaterialTheme.colorScheme.primary,
+        normalize = false,
+    )
 }
 
 @Composable
@@ -80,14 +87,16 @@ fun WaveformPreview(
         samples = stateSamples,
         fillProgress = if (stateSamples.isEmpty()) 0f else progress,
         baseColor = baseColor,
-        fillColor = when {
-            sendProgress != null -> Color(0xFF1E88E5) // blue while sending
-            else -> playedColor
-        },
+        fillColor = playedColor,
         onSeek = onSeek
     )
 }
 
+/**
+ * Rounded bars, 3 dp wide with 2 dp gaps, as many as fit the width. Samples are max-pooled into
+ * the bars so peaks survive, and by default scaled so the loudest bar fills the height: a quiet
+ * recording still shows its shape instead of a flat line.
+ */
 @Composable
 private fun WaveformCanvas(
     modifier: Modifier,
@@ -95,15 +104,13 @@ private fun WaveformCanvas(
     fillProgress: Float,
     baseColor: Color,
     fillColor: Color,
+    normalize: Boolean = true,
     onSeek: ((Float) -> Unit)? = null
 ) {
     val seekModifier = if (onSeek != null) {
         modifier.pointerInput(onSeek) {
             detectTapGestures { offset ->
-                // Calculate the seek position as a fraction (0.0 to 1.0)
-                val position = offset.x / size.width.toFloat()
-                val clampedPosition = position.coerceIn(0f, 1f)
-                onSeek(clampedPosition)
+                onSeek((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
             }
         }
     } else {
@@ -116,23 +123,28 @@ private fun WaveformCanvas(
         if (w <= 0f || h <= 0f) return@Canvas
         val n = samples.size
         if (n <= 0) return@Canvas
-        val stepX = w / n
+        val barW = 3.dp.toPx()
+        val gap = 2.dp.toPx()
+        val bars = ((w + gap) / (barW + gap)).toInt().coerceAtLeast(1)
+        val pooled = FloatArray(bars) { b ->
+            val from = (b.toLong() * n / bars).toInt()
+            val to = (((b + 1).toLong() * n / bars).toInt()).coerceAtLeast(from + 1).coerceAtMost(n)
+            var peak = 0f
+            for (i in from until to) peak = maxOf(peak, samples[i].coerceIn(0f, 1f))
+            peak
+        }
+        val scale = if (normalize) 1f / (pooled.maxOrNull()?.takeIf { it > 0.05f } ?: 1f) else 1f
+        val minH = barW
         val midY = h / 2f
-        val radius = 2.dp.toPx()
-        val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-        val filledUntil = (n * fillProgress).toInt()
-        for (i in 0 until n) {
-            val amp = samples[i].coerceIn(0f, 1f)
-            val lineH = (amp * (h * 0.8f)).coerceAtLeast(2f)
-            val x = i * stepX + stepX / 2f
-            val yTop = midY - lineH / 2f
-            val yBot = midY + lineH / 2f
-            drawLine(
-                color = if (i <= filledUntil) fillColor else baseColor,
-                start = Offset(x, yTop),
-                end = Offset(x, yBot),
-                strokeWidth = stroke.width,
-                cap = StrokeCap.Round
+        val filledUntil = bars * fillProgress
+        val radius = androidx.compose.ui.geometry.CornerRadius(barW / 2f, barW / 2f)
+        for (b in 0 until bars) {
+            val barH = (pooled[b] * scale * h).coerceIn(minH, h)
+            drawRoundRect(
+                color = if (b < filledUntil) fillColor else baseColor,
+                topLeft = Offset(b * (barW + gap), midY - barH / 2f),
+                size = androidx.compose.ui.geometry.Size(barW, barH),
+                cornerRadius = radius,
             )
         }
     }
