@@ -16,6 +16,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
@@ -46,16 +47,32 @@ internal fun ApkDownloadProgressBar(
             progressPercent > 0 ->
             LinearProgressIndicator(
                 progress = { progressPercent.asProgressFraction() },
-                modifier = barModifier
+                modifier = barModifier,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
 
         status is ApkPreparationStatus.Downloading ->
-            LinearProgressIndicator(modifier = barModifier)
+            LinearProgressIndicator(
+                modifier = barModifier,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp
+            )
 
         status is ApkPreparationStatus.Resumable ->
             LinearProgressIndicator(
                 progress = { status.progressPercent.asProgressFraction() },
-                modifier = barModifier
+                modifier = barModifier,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
     }
 }

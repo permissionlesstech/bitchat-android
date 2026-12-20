@@ -17,7 +17,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
@@ -37,11 +36,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Pinch
 import androidx.compose.material.icons.outlined._360
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -62,9 +58,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatPrimaryButton
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
 import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
@@ -81,7 +78,7 @@ import com.bitchat.android.ui.globe.GlobeView
 import com.bitchat.android.ui.globe.LandData
 import com.bitchat.android.ui.globe.compactCount
 import com.bitchat.android.ui.globe.markerColor
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -415,8 +412,9 @@ class GeohashPickerActivity : OrientationAwareActivity() {
 }
 
 private const val CLUSTER_ZOOM_STEP = 2.6f
-private val ChromeShape = RoundedCornerShape(22.dp)
-private val ControlSize = 44.dp
+
+/** Visible size of every round map control; also the minimum touch target. */
+private val ControlSize = 48.dp
 
 @Composable
 private fun BoxScope.EdgeScrim(alignment: Alignment, color: Color, height: Dp) {
@@ -436,24 +434,49 @@ private fun BoxScope.EdgeScrim(alignment: Alignment, color: Color, height: Dp) {
 }
 
 /**
- * Floating surface shared by every piece of picker chrome. Opaque on purpose: a translucent
- * surface lets its own shadow show through as a muddy inner box.
+ * Floating surface shared by every piece of picker chrome: a solid raised fill with a soft
+ * shadow, no outline. Opaque on purpose: a translucent surface lets its own shadow show through
+ * as a muddy inner box.
  */
 @Composable
 private fun ChromeSurface(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = ChromeShape,
+    shape: Shape = CircleShape,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = shape,
-        color = colorScheme.surface,
-        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.55f)),
-        shadowElevation = 10.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 8.dp,
         content = content
     )
+}
+
+/** A 48 dp round glyph button that scales on press, for use inside [ChromeSurface]. */
+@Composable
+private fun ChromeIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    iconSize: Dp = 22.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(ControlSize)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick, enabled = enabled, onClickLabel = contentDescription),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = railIconTint(enabled),
+            modifier = Modifier.size(iconSize)
+        )
+    }
 }
 
 @Composable
@@ -467,21 +490,19 @@ private fun PickerTopBar(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ChromeSurface(shape = CircleShape) {
-            IconButton(onClick = onClose, modifier = Modifier.size(ControlSize)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+        ChromeSurface {
+            ChromeIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onClose
+            )
         }
         Spacer(Modifier.weight(1f))
         LiveActivityChip(status = status, snapshot = snapshot)
     }
 }
 
-/** "● LIVE  💬 20  👤 202", the at-a-glance pulse of the whole map. */
+/** "● live │ 💬 20  👤 202", the at-a-glance pulse of the whole map. */
 @Composable
 private fun LiveActivityChip(
     status: GeohashActivityMonitor.Status,
@@ -503,15 +524,14 @@ private fun LiveActivityChip(
     )
     val description = stringResource(R.string.cd_globe_activity, snapshot.activeChats, snapshot.totalOnline)
     ChromeSurface(
-        shape = CircleShape,
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }
     ) {
         Row(
             modifier = Modifier
-                .height(ControlSize)
-                .padding(horizontal = 14.dp),
+                .heightIn(min = ControlSize)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 Modifier
@@ -526,14 +546,18 @@ private fun LiveActivityChip(
                         GeohashActivityMonitor.Status.CONNECTING -> R.string.globe_connecting
                         GeohashActivityMonitor.Status.OFFLINE -> R.string.globe_offline
                     }
-                ).uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                letterSpacing = 1.sp,
+                ),
+                style = MaterialTheme.typography.labelMedium,
                 color = if (live) colorScheme.primary else colorScheme.onSurfaceVariant
             )
             if (live || snapshot.channels.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .padding(horizontal = 2.dp)
+                        .width(1.dp)
+                        .height(14.dp)
+                        .background(palette.cardDivider)
+                )
                 StatValue(Icons.Outlined.ChatBubbleOutline, compactCount(snapshot.activeChats))
                 StatValue(Icons.Filled.Person, compactCount(snapshot.totalOnline))
             }
@@ -552,10 +576,9 @@ private fun StatValue(
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
         Text(
             text = value,
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = textColor
+            style = MaterialTheme.typography.labelMedium,
+            color = textColor,
+            maxLines = 1
         )
     }
 }
@@ -570,69 +593,51 @@ private fun ZoomRail(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        ChromeSurface(shape = CircleShape) {
-            IconButton(onClick = onWholeGlobe, modifier = Modifier.size(ControlSize)) {
-                Icon(
-                    Icons.Filled.Public,
-                    contentDescription = stringResource(R.string.cd_show_whole_globe),
-                    tint = colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        ChromeSurface {
+            ChromeIconButton(
+                icon = Icons.Filled.Public,
+                contentDescription = stringResource(R.string.cd_show_whole_globe),
+                onClick = onWholeGlobe,
+                iconSize = 20.dp
+            )
         }
         ChromeSurface(shape = RoundedCornerShape(ControlSize / 2)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val canZoomIn = precision < GlobeMath.MAX_PRECISION
-                IconButton(
+                ChromeIconButton(
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.cd_increase_precision),
                     onClick = onZoomIn,
-                    enabled = canZoomIn,
-                    modifier = Modifier.size(ControlSize)
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.cd_increase_precision),
-                        tint = railIconTint(canZoomIn)
-                    )
-                }
-                HorizontalDivider(
-                    modifier = Modifier.width(20.dp),
-                    color = colorScheme.outline.copy(alpha = 0.6f)
+                    enabled = canZoomIn
                 )
+                Box(Modifier.width(20.dp).height(0.5.dp).background(palette.cardDivider))
                 // Current geohash length: the "zoom level" the + and − buttons step through.
                 Text(
                     text = precision.toString(),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = BitchatMonoFontFamily,
                     color = colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
-                HorizontalDivider(
-                    modifier = Modifier.width(20.dp),
-                    color = colorScheme.outline.copy(alpha = 0.6f)
-                )
-                IconButton(
+                Box(Modifier.width(20.dp).height(0.5.dp).background(palette.cardDivider))
+                ChromeIconButton(
+                    icon = Icons.Filled.Remove,
+                    contentDescription = stringResource(R.string.cd_decrease_precision),
                     onClick = onZoomOut,
-                    enabled = canZoomOut,
-                    modifier = Modifier.size(ControlSize)
-                ) {
-                    Icon(
-                        Icons.Filled.Remove,
-                        contentDescription = stringResource(R.string.cd_decrease_precision),
-                        tint = railIconTint(canZoomOut)
-                    )
-                }
+                    enabled = canZoomOut
+                )
             }
         }
     }
 }
 
-/** An explicit tint overrides IconButton's disabled colour, so dim it here. */
+/** Glyph tint for map controls, dimmed to Material's disabled alpha when unavailable. */
 @Composable
 private fun railIconTint(enabled: Boolean): Color =
     MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ICON_ALPHA)
@@ -652,11 +657,11 @@ private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
         exit = fadeOut(tween(BitchatMotion.EMPHASIZED_MS)) +
             slideOutVertically(tween(BitchatMotion.EMPHASIZED_MS)) { it / 2 }
     ) {
-        ChromeSurface(shape = CircleShape) {
+        ChromeSurface {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 GestureHint(Icons.Outlined._360, stringResource(R.string.globe_hint_drag))
                 GestureHint(Icons.Outlined.Pinch, stringResource(R.string.globe_hint_pinch))
@@ -674,22 +679,22 @@ private const val DISABLED_ICON_ALPHA = 0.38f
 
 @Composable
 private fun GestureHint(icon: ImageVector, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
         Text(
             text = label,
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
 }
 
+/** The bottom panel: what the crosshair is on, or the channels inside a tapped cluster. */
 @Composable
 private fun PickerCard(content: @Composable () -> Unit) {
-    ChromeSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-        Box(Modifier.padding(16.dp)) { content() }
+    ChromeSurface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 16.dp)) { content() }
     }
 }
 
@@ -706,77 +711,60 @@ private fun SelectionSummary(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (geohash.isNotEmpty()) "#$geohash" else "…",
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = BitchatMonoFontFamily,
                     color = colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${level.displayName.lowercase()} · $coverage",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
+            }
+            Spacer(Modifier.width(12.dp))
+            // Live activity of the cell under the crosshair, right-aligned like a status.
+            Box(Modifier.padding(top = 6.dp)) {
                 if (channel != null) {
-                    ChannelActivityLine(channel, colors, Modifier.padding(top = 4.dp))
+                    ChannelActivityLine(channel, colors)
                 } else {
                     Row(
-                        modifier = Modifier.padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Box(Modifier.size(6.dp).background(palette.textTertiary.copy(alpha = 0.6f), CircleShape))
                         Text(
                             text = stringResource(R.string.globe_no_activity),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 12.sp,
-                            color = palette.textTertiary
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textTertiary,
+                            maxLines = 1
                         )
                     }
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            Button(
-                onClick = onJoin,
-                enabled = geohash.isNotEmpty(),
-                shape = CircleShape,
-                contentPadding = PaddingValues(start = 20.dp, end = 16.dp),
-                modifier = Modifier.height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.primary,
-                    contentColor = colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.join),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
         }
         if (busiestInside != null) {
-            HorizontalDivider(
-                modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-                color = colorScheme.outline.copy(alpha = 0.5f)
-            )
             ChannelRow(
                 channel = busiestInside,
                 colors = colors,
                 leadingIcon = Icons.Outlined.LocalFireDepartment,
+                containerColor = colorScheme.surfaceContainerHighest,
                 onClick = { onFocus(busiestInside.geohash) }
             )
         }
+        BitchatPrimaryButton(
+            text = stringResource(R.string.join),
+            onClick = onJoin,
+            enabled = geohash.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -835,18 +823,21 @@ private fun ClusterList(
             Spacer(Modifier.width(14.dp))
             StatValue(Icons.Filled.Person, compactCount(estimateDistinctPeople(channels)))
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.cd_close),
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            CircleIconButton(
+                icon = Icons.Filled.Close,
+                contentDescription = stringResource(R.string.cd_close),
+                onClick = onDismiss,
+                size = 32.dp,
+                iconSize = 16.dp,
+                containerColor = colorScheme.surfaceContainerHighest,
+                contentColor = colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        channels.take(MAX_CLUSTER_ROWS).forEach { channel ->
-            ChannelRow(channel, colors, onClick = { onPick(channel.geohash) })
+        Spacer(Modifier.height(4.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            channels.take(MAX_CLUSTER_ROWS).forEach { channel ->
+                ChannelRow(channel, colors, onClick = { onPick(channel.geohash) })
+            }
         }
     }
 }
@@ -858,28 +849,31 @@ private fun ChannelRow(
     channel: GeohashChannelActivity,
     colors: GlobeActivityColors,
     leadingIcon: ImageVector? = null,
+    containerColor: Color = Color.Transparent,
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
+            .background(containerColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .heightIn(min = ControlSize)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, tint = markerColor(channel.messages, colors), modifier = Modifier.size(16.dp))
+            Icon(leadingIcon, contentDescription = null, tint = markerColor(channel.messages, colors), modifier = Modifier.size(18.dp))
         } else {
             Box(Modifier.size(10.dp).background(markerColor(channel.messages, colors), CircleShape))
         }
         Text(
             text = "#${channel.geohash}",
-            fontFamily = BitchatFontFamily,
+            style = MaterialTheme.typography.bodyLarge,
+            fontFamily = BitchatMonoFontFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = 15.sp,
             color = colorScheme.onSurface,
             modifier = Modifier.weight(1f),
             maxLines = 1,
@@ -890,10 +884,10 @@ private fun ChannelRow(
             StatValue(Icons.Outlined.ChatBubbleOutline, "${compactCount(channel.messages)}/h")
         }
         Icon(
-            Icons.AutoMirrored.Filled.ArrowForward,
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            tint = LocalBitchatPalette.current.textTertiary,
+            modifier = Modifier.size(20.dp)
         )
     }
 }

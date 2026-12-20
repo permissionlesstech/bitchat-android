@@ -3,7 +3,8 @@ package com.bitchat.android.ui
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.replies.QuotedReplies
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.Block
@@ -11,27 +12,40 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.core.ui.component.polished.BitchatAvatar
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.GroupedDivider
+import com.bitchat.android.core.ui.component.polished.GroupedRow
+import com.bitchat.android.core.ui.component.polished.GroupedRowDividerInsetWithIcon
+import com.bitchat.android.core.ui.component.polished.GroupedSection
+import com.bitchat.android.core.ui.component.polished.IconTile
+import com.bitchat.android.core.ui.component.polished.SectionGap
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.reactions.MessageMenuAction
 import com.bitchat.android.model.BitchatMessageType
 
 /**
- * User Action Sheet for selecting actions on a specific user (message, block)
- * Design language matches LocationChannelsSheet.kt for consistency
+ * Action sheet for one person (and optionally one of their messages): who they are at the top,
+ * then grouped actions, with the destructive one set apart in red.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,118 +57,196 @@ fun ChatUserSheet(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
-    
+
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    val standardPurple = palette.accentPurple
-    val standardRed = colorScheme.error
-    val standardGrey = colorScheme.onSurfaceVariant
     val userActions = MessageUserActions(viewModel, targetNickname, selectedMessage)
-    
+
     if (isPresented) {
         BitchatBottomSheet(
             onDismissRequest = onDismiss,
             modifier = modifier
         ) {
+            val peerFingerprints by viewModel.peerFingerprints.collectAsStateWithLifecycle()
+            val (baseName, claimedSuffix) = remember(targetNickname) { splitSuffix(targetNickname) }
+            // Same colour this person has in the transcript: the message's identity when there is
+            // one, otherwise their mesh peer, otherwise their name.
+            val meshPeerID = remember(targetNickname, selectedMessage) {
+                selectedMessage?.senderPeerID
+                    ?.takeUnless { it.startsWith("nostr", ignoreCase = true) || it.startsWith("bridge:") }
+                    ?: if (
+                        selectedMessage == null &&
+                        viewModel.selectedLocationChannel.value !is ChannelID.Location
+                    ) {
+                        viewModel.getPeerIDForNickname(targetNickname)
+                    } else {
+                        null
+                    }
+            }
+            val identity = remember(targetNickname, selectedMessage, meshPeerID) {
+                when {
+                    selectedMessage != null -> peerIdentityForMessage(selectedMessage)
+                    meshPeerID != null -> viewModel.peerIdentityForMeshPeer(meshPeerID)
+                    else -> PeerIdentity.nickname(targetNickname)
+                }
+            }
+            val avatarColor = colorForPeer(identity, palette)
+            val identityLine = userSheetIdentityLine(
+                fingerprint = meshPeerID?.let(peerFingerprints::get),
+                meshPeerID = meshPeerID,
+                nostrPubkey = selectedMessage?.senderNostrPubkey,
+                claimedSuffix = claimedSuffix
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp)
             ) {
-                // Header
-                Text(
-                    text = stringResource(R.string.at_nickname, targetNickname),
-                    fontSize = 18.sp,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                
-                Text(
-                    text = if (selectedMessage != null) stringResource(R.string.choose_action_message_or_user) else stringResource(R.string.choose_action_user),
-                    fontSize = 12.sp,
-                    fontFamily = BitchatFontFamily,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-                
-                // Action list (iOS-style plain list)
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth()
+                // Header: who this sheet is about.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 12.dp, bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Copy message action. Media messages hold a file path or, until they are
-                    // downloaded, the key to the file, neither of which belongs on the clipboard.
-                    selectedMessage?.takeIf { it.type == BitchatMessageType.Message }?.let { message ->
-                        item {
-                            UserActionRow(
-                                title = stringResource(R.string.action_copy_message_title),
-                                subtitle = stringResource(R.string.action_copy_message_subtitle),
-                                titleColor = standardGrey,
-                                onClick = {
-                                    // Copy the message content to clipboard
-                                    clipboardManager.setText(AnnotatedString(message.content))
-                                    onDismiss()
-                                }
-                            )
-                        }
-                    }
-                    
-                    // Only show user actions for other users' messages or when no message is selected
-                    val isOwnMessage = selectedMessage?.isFromSelf(
-                        viewModel.nickname.value,
-                        viewModel.myPeerID
-                    ) == true
-                    if (!isOwnMessage) {
-                        // Send private message action (unavailable for ephemeral bridged authors)
-                        if (userActions.canSendPrivateMessage) {
-                            item {
-                                UserActionRow(
-                                    title = stringResource(R.string.action_private_message_title, targetNickname),
-                                    subtitle = stringResource(R.string.action_private_message_subtitle),
-                                    titleColor = standardPurple,
-                                    onClick = {
-                                        userActions.sendPrivateMessage()
-                                        onDismiss()
-                                    }
-                                )
-                            }
-                        }
-
-                        // Block action
-                        item {
-                            UserActionRow(
-                                title = stringResource(R.string.action_block_title, targetNickname),
-                                subtitle = stringResource(R.string.action_block_subtitle),
-                                titleColor = standardRed,
-                                onClick = {
-                                    userActions.block()
-                                    onDismiss()
-                                }
-                            )
-                        }
-                    }
-                }
-                
-                // Cancel button (iOS-style)
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                    BitchatAvatar(name = baseName, color = avatarColor, size = 72.dp)
+                    Spacer(Modifier.height(12.dp))
                     Text(
-                        text = stringResource(R.string.cancel_lower),
-                        fontSize = BASE_FONT_SIZE.sp,
-                        fontFamily = BitchatFontFamily
+                        text = stringResource(R.string.at_nickname, baseName),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    if (identityLine != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = identityLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = BitchatMonoFontFamily,
+                            color = palette.textTertiary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (selectedMessage != null) {
+                            stringResource(R.string.choose_action_message_or_user)
+                        } else {
+                            stringResource(R.string.choose_action_user)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
+
+                // Copy message action. Media messages hold a file path or, until they are
+                // downloaded, the key to the file, neither of which belongs on the clipboard.
+                val copyableMessage = selectedMessage?.takeIf { it.type == BitchatMessageType.Message }
+                // Only show user actions for other users' messages or when no message is selected
+                val isOwnMessage = selectedMessage?.isFromSelf(
+                    viewModel.nickname.value,
+                    viewModel.myPeerID
+                ) == true
+                // Send private message action (unavailable for ephemeral bridged authors)
+                val showPrivateMessage = !isOwnMessage && userActions.canSendPrivateMessage
+
+                if (copyableMessage != null || showPrivateMessage) {
+                    GroupedSection {
+                        if (copyableMessage != null) {
+                            GroupedRow(
+                                title = stringResource(R.string.action_copy_message_title),
+                                subtitle = stringResource(R.string.action_copy_message_subtitle),
+                                leading = {
+                                    IconTile(
+                                        icon = Icons.Outlined.ContentCopy,
+                                        color = palette.textTertiary
+                                    )
+                                },
+                                onClick = {
+                                    // Copy the message content to clipboard
+                                    clipboardManager.setText(AnnotatedString(copyableMessage.content))
+                                    onDismiss()
+                                }
+                            )
+                        }
+                        if (copyableMessage != null && showPrivateMessage) {
+                            GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
+                        }
+                        if (showPrivateMessage) {
+                            GroupedRow(
+                                title = stringResource(R.string.action_private_message_title, targetNickname),
+                                subtitle = stringResource(R.string.action_private_message_subtitle),
+                                leading = {
+                                    IconTile(icon = Icons.Outlined.Email, color = palette.accentPurple)
+                                },
+                                onClick = {
+                                    userActions.sendPrivateMessage()
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                    SectionGap(height = 16.dp)
+                }
+
+                // Block action, set apart because it is destructive.
+                if (!isOwnMessage) {
+                    GroupedSection {
+                        GroupedRow(
+                            title = stringResource(R.string.action_block_title, targetNickname),
+                            subtitle = stringResource(R.string.action_block_subtitle),
+                            titleColor = colorScheme.error,
+                            leading = {
+                                IconTile(icon = Icons.Outlined.Block, color = colorScheme.error)
+                            },
+                            onClick = {
+                                userActions.block()
+                                onDismiss()
+                            }
+                        )
+                    }
+                    SectionGap(height = 16.dp)
+                }
+
+                val dismiss = LocalSheetDismiss.current
+                BitchatTonalButton(
+                    text = stringResource(R.string.cancel_lower),
+                    onClick = { dismiss?.invoke() ?: onDismiss() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
             }
         }
     }
+}
+
+/**
+ * The mono identity line under the name: a verified-style fingerprint when we have one, else the
+ * short `#abcd` disambiguator the transcript uses for this kind of peer.
+ */
+private fun userSheetIdentityLine(
+    fingerprint: String?,
+    meshPeerID: String?,
+    nostrPubkey: String?,
+    claimedSuffix: String
+): String? {
+    fingerprint?.takeIf { it.length >= 16 }?.let { fp ->
+        return fp.take(16).lowercase().chunked(4).joinToString(" ") + " …"
+    }
+    nostrPubkey?.trim()?.takeIf { it.length >= 4 }?.let { return "#${it.takeLast(4).lowercase()}" }
+    meshPeerID?.takeIf { it.length >= 4 }?.let { return meshPeerSuffix(it) }
+    return claimedSuffix.takeIf { it.isNotEmpty() }
 }
 
 /** What can be done about the author of [message], or about [nickname] when there is none. */
@@ -313,42 +405,4 @@ internal fun messageMenuActions(
             icon = Icons.Outlined.Block
         )
     )
-}
-
-@Composable
-private fun UserActionRow(
-    title: String,
-    subtitle: String,
-    titleColor: Color,
-    onClick: () -> Unit
-) {
-    // iOS-style list row (plain button, no card background)
-    Surface(
-        onClick = onClick,
-        color = Color.Transparent,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                fontSize = BASE_FONT_SIZE.sp,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Medium,
-                color = titleColor
-            )
-            
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                fontFamily = BitchatFontFamily,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-            )
-        }
-    }
 }

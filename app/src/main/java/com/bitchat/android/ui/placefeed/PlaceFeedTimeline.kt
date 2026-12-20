@@ -9,24 +9,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,18 +35,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,16 +68,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatTextButton
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
+import com.bitchat.android.core.ui.component.polished.IconTile
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
@@ -85,7 +88,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PlaceFeedState
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.delay
@@ -175,14 +178,12 @@ internal fun PlaceFeedTimeline(
             },
             actions = {
                 if (showFeed) {
+                    val searchActive = searchOpen || query.text.isNotEmpty()
                     PlaceFeedTopBarAction(
                         imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
                         description = stringResource(R.string.place_feed_search),
-                        tint = if (searchOpen || query.text.isNotEmpty()) {
-                            colorScheme.primary
-                        } else {
-                            colorScheme.onSurfaceVariant
-                        },
+                        tint = if (searchActive) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        containerColor = if (searchActive) colorScheme.primary.copy(alpha = 0.16f) else Color.Unspecified,
                         onClick = {
                             searchOpen = !searchOpen
                             focusSearch = searchOpen
@@ -310,29 +311,39 @@ internal fun PlaceFeedTimeline(
                             title = stringResource(R.string.place_feed_connecting_title),
                             body = null,
                             loading = true,
-                            action = { TextAction(stringResource(R.string.place_feed_retry), onRetry) }
+                            action = { BitchatTextButton(stringResource(R.string.place_feed_retry), onRetry) }
                         )
                         FeedBody.NO_RELAYS -> PlaceFeedNotice(
                             title = stringResource(R.string.place_feed_no_relays_title),
                             body = stringResource(R.string.place_feed_no_relays_body),
                             iconRes = R.drawable.ic_spec_wifi_off,
-                            action = { TextAction(stringResource(R.string.place_feed_retry), onRetry) }
+                            action = {
+                                BitchatTonalButton(
+                                    text = stringResource(R.string.place_feed_retry),
+                                    onClick = onRetry,
+                                    icon = Icons.Filled.Refresh
+                                )
+                            }
                         )
                         FeedBody.FILTERED_EMPTY -> PlaceFeedNotice(
                             title = stringResource(R.string.place_feed_filtered_empty_title),
                             body = null,
                             iconRes = R.drawable.ic_spec_eye_off,
                             action = {
-                                TextAction(stringResource(R.string.place_feed_clear_filters)) {
-                                    query.onFilterChange(PlaceFeedFilter.ALL)
-                                    query.onTextChange("")
-                                    searchOpen = false
-                                }
+                                BitchatTonalButton(
+                                    text = stringResource(R.string.place_feed_clear_filters),
+                                    onClick = {
+                                        query.onFilterChange(PlaceFeedFilter.ALL)
+                                        query.onTextChange("")
+                                        searchOpen = false
+                                    }
+                                )
                             }
                         )
                         FeedBody.EMPTY -> PlaceFeedNotice(
                             title = stringResource(R.string.place_feed_empty_title),
-                            body = stringResource(R.string.place_feed_empty_body)
+                            body = stringResource(R.string.place_feed_empty_body),
+                            iconRes = R.drawable.ic_spec_chat_bubbles
                         )
                         FeedBody.POSTS -> LazyColumn(
                             state = listState,
@@ -340,10 +351,10 @@ internal fun PlaceFeedTimeline(
                             contentPadding = PaddingValues(
                                 start = PlaceFeedHorizontalPadding,
                                 end = PlaceFeedHorizontalPadding,
-                                top = 6.dp,
-                                bottom = 16.dp
+                                top = 4.dp,
+                                bottom = 20.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(visiblePosts, key = { it.id }) { post ->
                                 PlaceFeedPostCard(
@@ -359,11 +370,11 @@ internal fun PlaceFeedTimeline(
                     }
                 }
             }
-            // Raised one tone above the post cards (surface) so the disc reads over a card too.
+            // Raised one tone above the post cards so the disc reads over a card too.
             PullToRefreshDefaults.Indicator(
                 state = pullState,
                 isRefreshing = refreshing,
-                containerColor = colorScheme.surfaceVariant,
+                containerColor = colorScheme.surfaceContainerHighest,
                 color = colorScheme.primary,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
@@ -411,14 +422,11 @@ private fun PullableBody(scrollable: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * Title slot: the feed icon, then `#geohash ▾` over a one-line status. Tapping it opens the
- * place picker.
+ * Title slot: the feed tile, then `#geohash ▾` (mono: it is data) over a one-line status with a
+ * green live dot for nearby places. Tapping it opens the place picker.
  *
- * Laid out like the debug sheet's icon + title (8.dp apart, starting on the app bar's title
- * inset) in the shared sheet title style, with explicit line heights so the two lines stack
- * tightly instead of inheriting the app bar's large title line height. The pressed pill bleeds
- * [TitlePillBleed] past the content on each side and is offset back, so the icon still starts
- * where every other sheet's title does.
+ * The pressed pill bleeds [TitlePillBleed] past the content on each side and is offset back, so
+ * the tile still starts where every other sheet's title does.
  */
 @Composable
 private fun PlaceTitle(
@@ -431,7 +439,7 @@ private fun PlaceTitle(
     Row(
         modifier = Modifier
             .offset(x = -TitlePillBleed)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -442,22 +450,26 @@ private fun PlaceTitle(
                     Modifier
                 }
             )
-            .padding(horizontal = TitlePillBleed, vertical = 2.dp),
+            .padding(horizontal = TitlePillBleed, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_spec_place_feed),
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+        IconTile(
+            icon = ImageVector.vectorResource(R.drawable.ic_spec_place_feed),
+            color = colorScheme.primary,
+            iconTint = colorScheme.onPrimary,
+            size = 34.dp
         )
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = place?.let { "#${it.geohash}" } ?: stringResource(R.string.place_feed_title),
-                    style = PlaceFeedTitleStyle,
-                    color = if (place != null) colorScheme.primary else colorScheme.onSurface,
+                    style = if (place != null) {
+                        MaterialTheme.typography.titleMedium.copy(fontFamily = BitchatMonoFontFamily)
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                    color = colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -466,11 +478,12 @@ private fun PlaceTitle(
                     Icon(
                         imageVector = Icons.Filled.ExpandMore,
                         contentDescription = null,
-                        tint = palette.textTertiary,
-                        modifier = Modifier.size(18.dp)
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
+            val live = place?.isLiveDerived == true || (place == null && locating)
             val subtitle = when {
                 place == null && locating -> stringResource(R.string.place_feed_scope_live)
                 place == null -> stringResource(R.string.place_feed_choose_place)
@@ -481,36 +494,32 @@ private fun PlaceTitle(
                     stringResource(R.string.place_feed_scope_remote)
                 ).joinToString(" · ")
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (live) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colorScheme.primary)
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (place == null || live) colorScheme.onSurfaceVariant else palette.accentPurple,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 /** How far the title's pressed pill extends past its content on each side. */
 private val TitlePillBleed = 6.dp
-
-@Composable
-private fun TopBarIcon(
-    onClick: () -> Unit,
-    description: String,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .pressScaleClickable(onClick = onClick, onClickLabel = description),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
-    }
-}
 
 /**
  * Filters scroll on the left, the sort toggle is pinned on the right. Edge fades appear only
@@ -523,17 +532,12 @@ private fun FeedRail(query: PlaceFeedQuery) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 6.dp),
+            .padding(bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(PlaceFeedChipHeight)
-        ) {
+        Box(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier
-                    .fillMaxHeight()
                     .horizontalScroll(scrollState)
                     .padding(start = PlaceFeedHorizontalPadding, end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -556,9 +560,10 @@ private fun FeedRail(query: PlaceFeedQuery) {
             selected = false,
             icon = Icons.Filled.SwapVert,
             role = Role.Button,
+            restingColor = Color.Transparent,
             onClickLabel = stringResource(R.string.place_feed_sort_toggle, next.label()),
             onClick = { query.onSortChange(next) },
-            modifier = Modifier.padding(end = PlaceFeedHorizontalPadding)
+            modifier = Modifier.padding(end = PlaceFeedHorizontalPadding - 8.dp)
         )
     }
 }
@@ -571,7 +576,8 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
         exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
         modifier = Modifier.align(if (alignStart) Alignment.CenterStart else Alignment.CenterEnd)
     ) {
-        val background = MaterialTheme.colorScheme.background
+        // The sheet sits on the grouped background, so the fade melts into that, not into the canvas.
+        val background = LocalBitchatPalette.current.groupedBackground
         val colors = if (alignStart) {
             listOf(background, background.copy(alpha = 0f))
         } else {
@@ -580,56 +586,53 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
         Box(
             modifier = Modifier
                 .width(28.dp)
-                .fillMaxHeight()
+                .height(48.dp)
                 .background(Brush.horizontalGradient(colors))
         )
     }
 }
 
+/** Filled, borderless search pill: the Polished field shape, sized for a toolbar. */
 @Composable
 private fun SearchField(value: String, onValueChange: (String) -> Unit, requestFocus: Boolean) {
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    val shape = RoundedCornerShape(12.dp)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(requestFocus) { if (requestFocus) focusRequester.requestFocus() }
     BasicTextField(
         value = value,
         onValueChange = { onValueChange(it.take(64)) },
         singleLine = true,
-        textStyle = TextStyle(
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurface
-        ),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colorScheme.onSurface),
         cursorBrush = SolidColor(colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, bottom = 6.dp)
-            .heightIn(min = 40.dp)
+            .padding(start = PlaceFeedHorizontalPadding, end = PlaceFeedHorizontalPadding, top = 2.dp, bottom = 6.dp)
+            .heightIn(min = 44.dp)
             .focusRequester(focusRequester)
-            .background(palette.inputSurface, shape)
-            .border(1.dp, palette.inputOutline, shape),
+            .clip(CircleShape)
+            .background(palette.inputSurface),
         decorationBox = { inner ->
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = null,
                     tint = palette.textTertiary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = stringResource(R.string.place_feed_search_placeholder),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 13.sp,
-                            color = palette.textTertiary
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     inner()
@@ -639,6 +642,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
     )
 }
 
+/** Inline error over the list: tinted rounded card with a leading glyph and a dismiss control. */
 @Composable
 private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
@@ -646,43 +650,58 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PlaceFeedHorizontalPadding, vertical = 4.dp)
-            .background(colorScheme.error.copy(alpha = 0.10f), PlaceFeedControlShape)
-            .padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(MaterialTheme.shapes.small)
+            .background(colorScheme.error.copy(alpha = 0.12f))
+            .padding(start = 14.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_spec_wifi_off),
+            contentDescription = null,
+            tint = colorScheme.error,
+            modifier = Modifier.size(18.dp)
+        )
         Text(
             text = message,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = colorScheme.error,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 10.dp)
         )
-        TopBarIcon(onClick = onDismiss, description = stringResource(R.string.dismiss)) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.dismiss),
-                tint = colorScheme.error,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        CircleIconButton(
+            icon = Icons.Filled.Close,
+            contentDescription = stringResource(R.string.dismiss),
+            onClick = onDismiss,
+            size = 28.dp,
+            iconSize = 16.dp,
+            containerColor = Color.Transparent,
+            contentColor = colorScheme.error
+        )
     }
 }
 
-/** Compact tonal text button, as used for Teleport in the location sheet. */
+/**
+ * Compact tonal pill for inline row actions (Copy, Unblock): the Polished tonal button at row
+ * scale, padded out to a 48.dp touch target.
+ */
 @Composable
-internal fun TextAction(text: String, onClick: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
+internal fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    contentColor: Color = MaterialTheme.colorScheme.primary
+) {
     Text(
-        text = text.uppercase(),
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = colorScheme.primary,
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = contentColor,
         maxLines = 1,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .pressScaleClickable(onClick = onClick, onClickLabel = text, pressedScale = 0.92f)
-            .background(colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     )
 }

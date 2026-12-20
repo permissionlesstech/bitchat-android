@@ -10,21 +10,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -39,18 +36,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.GroupedDivider
+import com.bitchat.android.core.ui.component.polished.GroupedRowDividerInsetWithIcon
+import com.bitchat.android.core.ui.component.polished.StatusPill
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
@@ -61,12 +59,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
-import com.bitchat.android.ui.SheetCardDivider
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.SheetRowLeadingGutter
-import com.bitchat.android.ui.SheetRowLeadingSlot
-import com.bitchat.android.ui.SheetRowVertical
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
@@ -87,8 +79,9 @@ internal fun nearestPowDifficultyStep(difficulty: Int): Int =
 /**
  * Every Place Feed preference, in one place, reachable only from inside the Place Feed sheet.
  *
- * Built from the About sheet's vocabulary: uppercase section labels over 16.dp cards, icon +
- * title + one-line subtitle rows, and equal-width choice bars for one-of-N settings.
+ * Polished grouped settings: muted section titles over rounded cards, rows led by coloured
+ * icon tiles, switches and checks on the trailing edge, and segmented controls for one-of-N
+ * settings.
  */
 @Composable
 internal fun PlaceFeedSettingsView(
@@ -126,19 +119,21 @@ internal fun PlaceFeedSettingsView(
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
             item(key = "identity") {
-                PlaceFeedSection(stringResource(R.string.place_feed_settings_identity)) {
+                PlaceFeedSection(stringResource(R.string.place_feed_settings_identity), topGap = 8.dp) {
                     CheckRow(
                         title = stringResource(R.string.place_feed_identity_persona),
                         subtitle = stringResource(R.string.place_feed_identity_persona_desc),
                         iconRes = R.drawable.ic_spec_shuffle,
+                        tileColor = palette.accentPurple,
                         selected = identityMode == PostingIdentityMode.PLACE_PERSONA,
                         onClick = { PlaceFeedPreferences.setPostingIdentityMode(PostingIdentityMode.PLACE_PERSONA) }
                     )
-                    SheetCardDivider()
+                    GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
                     CheckRow(
                         title = stringResource(R.string.place_feed_identity_public),
                         subtitle = stringResource(R.string.place_feed_identity_public_desc),
                         iconRes = R.drawable.ic_spec_person,
+                        tileColor = palette.link,
                         selected = identityMode == PostingIdentityMode.PUBLIC_IDENTITY,
                         onClick = { PlaceFeedPreferences.setPostingIdentityMode(PostingIdentityMode.PUBLIC_IDENTITY) }
                     )
@@ -155,11 +150,12 @@ internal fun PlaceFeedSettingsView(
                             onSelect = { PlaceFeedPreferences.setDefaultExpiry(it) }
                         )
                     }
-                    SheetCardDivider()
+                    GroupedDivider()
                     ToggleRow(
                         title = stringResource(R.string.place_feed_settings_pow_toggle),
                         subtitle = stringResource(R.string.place_feed_settings_pow_desc),
                         iconRes = R.drawable.ic_spec_command,
+                        tileColor = palette.accentOrange,
                         checked = powEnabled,
                         onCheckedChange = { PoWPreferenceManager.setPowEnabled(it) }
                     )
@@ -195,13 +191,14 @@ internal fun PlaceFeedSettingsView(
                         title = stringResource(R.string.place_feed_settings_neighbors),
                         subtitle = stringResource(R.string.place_feed_settings_neighbors_desc),
                         iconRes = R.drawable.ic_spec_range,
+                        tileColor = colorScheme.primary,
                         checked = includeNeighbors,
                         onCheckedChange = {
                             PlaceFeedPreferences.setIncludeNeighborCells(it)
                             onIncludeNeighborsChanged()
                         }
                     )
-                    SheetCardDivider()
+                    GroupedDivider()
                     ChoiceBlock(title = stringResource(R.string.place_feed_settings_default_sort)) {
                         PlaceFeedChoiceBar(
                             options = PlaceFeedSort.entries,
@@ -213,6 +210,7 @@ internal fun PlaceFeedSettingsView(
                             }
                         )
                     }
+                    GroupedDivider()
                     ChoiceBlock(title = stringResource(R.string.place_feed_settings_default_filter)) {
                         PlaceFeedChoiceBar(
                             options = PlaceFeedFilter.entries,
@@ -233,10 +231,11 @@ internal fun PlaceFeedSettingsView(
                         title = stringResource(R.string.place_feed_settings_autoload),
                         subtitle = stringResource(R.string.place_feed_settings_autoload_desc),
                         iconRes = R.drawable.ic_spec_eye_off,
+                        tileColor = palette.link,
                         checked = autoLoadMedia,
                         onCheckedChange = { PlaceFeedPreferences.setAutoLoadMedia(it) }
                     )
-                    SheetCardDivider()
+                    GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
                     val (torLabel, torColor) = when {
                         torMode == TorMode.OFF || torStatus.mode == TorMode.OFF ->
                             stringResource(R.string.place_feed_tor_off) to colorScheme.error
@@ -246,12 +245,24 @@ internal fun PlaceFeedSettingsView(
                             stringResource(R.string.place_feed_tor_connecting, torStatus.bootstrapPercent) to palette.accentOrange
                         else -> stringResource(R.string.place_feed_tor_starting) to palette.accentOrange
                     }
-                    StatusRow(
+                    PlaceFeedRow(
                         title = stringResource(R.string.place_feed_settings_tor),
-                        subtitle = stringResource(R.string.place_feed_settings_tor_desc),
-                        iconRes = R.drawable.ic_spec_globe,
-                        status = torLabel,
-                        statusColor = torColor
+                        subtitle = AnnotatedString(stringResource(R.string.place_feed_settings_tor_desc)),
+                        leading = { PlaceFeedIconTile(R.drawable.ic_spec_globe, palette.accentPurple) },
+                        trailing = {
+                            StatusPill(
+                                text = torLabel,
+                                color = torColor,
+                                leading = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(torColor)
+                                    )
+                                }
+                            )
+                        }
                     )
                 }
             }
@@ -259,16 +270,13 @@ internal fun PlaceFeedSettingsView(
             item(key = "blocked") {
                 PlaceFeedSection(stringResource(R.string.place_feed_settings_blocked)) {
                     if (blockedPubkeys.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.place_feed_settings_blocked_empty),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 13.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = SheetRowHorizontal, vertical = 15.dp)
+                        PlaceFeedRow(
+                            title = stringResource(R.string.place_feed_settings_blocked_empty),
+                            titleColor = colorScheme.onSurfaceVariant
                         )
                     } else {
                         blockedPubkeys.forEachIndexed { index, pubkey ->
-                            if (index > 0) SheetCardDivider()
+                            if (index > 0) GroupedDivider(startInset = 64.dp)
                             BlockedRow(pubkey = pubkey, onUnblock = { onUnblock(pubkey) })
                         }
                     }
@@ -278,153 +286,73 @@ internal fun PlaceFeedSettingsView(
     }
 }
 
-@Composable
-private fun RowText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = title,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun RowIcon(@DrawableRes iconRes: Int) {
-    Icon(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(SheetRowLeadingSlot)
-    )
-}
-
-/** One-of-two choice row: a check on the right marks the active option, as in the language menu. */
+/** One-of-two choice row: a check on the trailing edge marks the active option. */
 @Composable
 private fun CheckRow(
     title: String,
     subtitle: String,
     @DrawableRes iconRes: Int,
+    tileColor: Color,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RowIcon(iconRes)
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        RowText(title, subtitle, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        val checkAlpha by animateFloatAsState(
-            targetValue = if (selected) 1f else 0f,
-            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-            label = "placeFeedCheck"
-        )
-        Icon(
-            imageVector = Icons.Filled.Check,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .size(20.dp)
-                .alpha(checkAlpha)
-        )
-    }
+    val checkAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "placeFeedCheck"
+    )
+    PlaceFeedRow(
+        title = title,
+        subtitle = AnnotatedString(subtitle),
+        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        leading = { PlaceFeedIconTile(iconRes, tileColor) },
+        trailing = {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(22.dp)
+                    .alpha(checkAlpha)
+            )
+        }
+    )
 }
 
-/** The About sheet's `SettingsToggleRow`: the whole row toggles, not just the switch. */
+/** Whole row toggles, not just the switch. */
 @Composable
 private fun ToggleRow(
     title: String,
     subtitle: String,
     @DrawableRes iconRes: Int,
+    tileColor: Color,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Switch
-            ) { onCheckedChange(!checked) }
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RowIcon(iconRes)
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        RowText(title, subtitle, Modifier.weight(1f))
-        Spacer(Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            interactionSource = interactionSource,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colorScheme.primary,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = colorScheme.surfaceVariant
-            )
-        )
-    }
-}
-
-@Composable
-private fun StatusRow(
-    title: String,
-    subtitle: String,
-    @DrawableRes iconRes: Int,
-    status: String,
-    statusColor: Color
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RowIcon(iconRes)
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        RowText(title, subtitle, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(statusColor, CircleShape)
-            )
-            Text(
-                text = status,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = statusColor
+    PlaceFeedRow(
+        title = title,
+        subtitle = AnnotatedString(subtitle),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        leading = { PlaceFeedIconTile(iconRes, tileColor) },
+        trailing = {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = colorScheme.primary,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                    uncheckedBorderColor = Color.Transparent
+                )
             )
         }
-    }
+    )
 }
 
-/**
- * Title (and optional right-aligned value) over a full-width choice bar, mirroring the About
- * sheet's difficulty card, at the same 12.dp inset as its theme picker.
- */
+/** Title (and optional trailing value) over a full-width segmented control. */
 @Composable
 private fun ChoiceBlock(
     title: String,
@@ -435,28 +363,23 @@ private fun ChoiceBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = topPadding, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             if (value != null) {
                 Text(
                     text = value,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -467,25 +390,11 @@ private fun ChoiceBlock(
 
 @Composable
 private fun BlockedRow(pubkey: String, onUnblock: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
     val npub = remember(pubkey) { npubFor(pubkey) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = SheetRowHorizontal, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PlaceFeedAvatar(name = pubkey, color = authorColor(pubkey), size = SheetRowLeadingSlot)
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        Text(
-            text = npub?.let(::shortNpub) ?: pubkey.take(16),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        TextAction(text = stringResource(R.string.place_feed_unblock), onClick = onUnblock)
-    }
+    PlaceFeedRow(
+        title = npub?.let(::shortNpub) ?: pubkey.take(16),
+        titleMono = true,
+        leading = { PlaceFeedAvatar(name = pubkey, color = authorColor(pubkey), size = 36.dp) },
+        trailing = { TextAction(text = stringResource(R.string.place_feed_unblock), onClick = onUnblock) }
+    )
 }

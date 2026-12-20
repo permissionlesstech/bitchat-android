@@ -8,9 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,6 +84,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.emoji.EmojiPickerSheet
 import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlin.math.roundToInt
 
 /** One row of the menu shown with the emoji bar. */
@@ -97,11 +99,17 @@ data class MessageMenuAction(
 private val BarHeight = 52.dp
 private val BarPadding = 6.dp
 private val MaxSlotWidth = 46.dp
-private val MenuWidth = 240.dp
-private val MenuIconSize = 18.dp
-private val MenuIconGap = 12.dp
-/** Icons sit a step behind their label, so the words still lead. */
-private const val MenuIconAlpha = 0.75f
+private val MenuWidth = 250.dp
+private val MenuCorner = 16.dp
+private val MenuRowHeight = 48.dp
+private val MenuIconSize = 20.dp
+private val MenuIconGap = 14.dp
+/** Row dividers start under the label, past the icon column. */
+private val MenuDividerInset = 16.dp + MenuIconSize + MenuIconGap
+/** The band that sets destructive actions apart from the rest. */
+private val MenuGroupGap = 6.dp
+/** Lifts the bar and the menu off the dimmed conversation. */
+private val FloatingElevation = 12.dp
 private val EdgeMargin = 12.dp
 private val Gap = 8.dp
 /** Far enough that the chosen emoji clears the fingertip covering its slot. */
@@ -330,11 +338,11 @@ private fun ReactionBar(
     onChoose: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    // A floating pill lifted off the dimmed conversation by fill and shadow alone, no outline.
     Surface(
-        shape = RoundedCornerShape(BarHeight / 2),
-        color = colors.surfaceVariant,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, colors.outline),
+        shape = CircleShape,
+        color = floatingSurfaceColor(),
+        shadowElevation = FloatingElevation,
         modifier = Modifier.height(BarHeight),
     ) {
         // Reserves the bar's size. The emoji themselves are drawn outside the surface, which
@@ -353,7 +361,7 @@ private fun ReactionBar(
                 Text(
                     text = emoji,
                     // Sized in dp: the slots do not grow with the font scale, so neither may these.
-                    fontSize = with(LocalDensity.current) { 25.dp.toSp() },
+                    fontSize = with(LocalDensity.current) { 26.dp.toSp() },
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -368,16 +376,20 @@ private fun ReactionBar(
             enabled = enabled,
             onChoose = onChoose,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
+            Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .background(colors.surface, CircleShape)
-                    .border(1.dp, colors.outline, CircleShape)
-                    .padding(5.dp),
-            )
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -451,7 +463,8 @@ private fun ReactionSlot(
                 }
                 .then(
                     if (isMine) {
-                        Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                        // Your current reaction sits on a soft green disc; picking it again removes it.
+                        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), CircleShape)
                     } else {
                         Modifier
                     }
@@ -470,48 +483,84 @@ private fun MessageMenu(
     onDone: () -> Unit,
 ) {
     if (actions.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = RoundedCornerShape(MenuCorner),
+        color = floatingSurfaceColor(),
+        shadowElevation = FloatingElevation,
         modifier = Modifier.width(MenuWidth),
     ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 4.dp)
-        ) {
-            actions.forEach { action ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(enabled = enabled, role = Role.Button) {
-                            onDone()
-                            action.onClick()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    action.icon?.let { icon ->
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = action.color.copy(alpha = MenuIconAlpha),
-                            modifier = Modifier.size(MenuIconSize),
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            actions.forEachIndexed { index, action ->
+                val destructive = action.color == colors.error
+                if (index > 0) {
+                    val previousDestructive = actions[index - 1].color == colors.error
+                    if (destructive && !previousDestructive) {
+                        // Destructive actions sit in their own group, as on iOS context menus.
+                        Spacer(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(MenuGroupGap)
+                                .background(palette.groupedBackground.copy(alpha = 0.7f))
                         )
-                        Spacer(Modifier.width(MenuIconGap))
+                    } else {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = if (action.icon != null) MenuDividerInset else 16.dp),
+                            thickness = 0.5.dp,
+                            color = palette.cardDivider,
+                        )
                     }
-                    Text(
-                        text = action.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = action.color,
-                    )
                 }
+                MenuRow(action = action, enabled = enabled, onDone = onDone)
             }
         }
     }
+}
+
+@Composable
+private fun MenuRow(
+    action: MessageMenuAction,
+    enabled: Boolean,
+    onDone: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = MenuRowHeight)
+            .clickable(enabled = enabled, role = Role.Button) {
+                onDone()
+                action.onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        action.icon?.let { icon ->
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = action.color,
+                modifier = Modifier.size(MenuIconSize),
+            )
+            Spacer(Modifier.width(MenuIconGap))
+        }
+        Text(
+            text = action.title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = action.color,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * Fill of the floating bar and menu. Dark: one step above the cards, so it reads as lifted over
+ * the dimmed chat. Light: the white card colour, carried by its shadow.
+ */
+@Composable
+private fun floatingSurfaceColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (colors.background.luminance() < 0.5f) colors.surfaceContainerHigh else LocalBitchatPalette.current.card
 }
 
 internal const val REACTION_PICKER_TAG = "reaction-picker"

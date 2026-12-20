@@ -3,35 +3,52 @@ package com.bitchat.android.ui.media
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatPrimaryButton
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.IconTile
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Dialog for handling received file messages in modern chat style
+ * Dialog for a received file: a file-type tile, the name, size and type, and the actions.
  */
 @Composable
 fun FileViewerDialog(
@@ -41,93 +58,107 @@ fun FileViewerDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    val (typeIcon, typeColor) = fileTypeVisual(packet.mimeType)
 
     Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(palette.card)
+                .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            IconTile(
+                icon = typeIcon,
+                color = typeColor,
+                size = 60.dp,
+                iconTint = if (typeColor == colors.primary) colors.onPrimary else Color.White
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // The shipped strings carry a leading emoji; the tile above replaces it.
+            Text(
+                text = stringResource(R.string.file_viewer_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = packet.fileName,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "${FileUtils.formatFileSize(packet.fileSize)} \u00B7 ${packet.mimeType}",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = BitchatMonoFontFamily,
+                color = palette.textTertiary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(24.dp))
+
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // File received header
-                Text(
-                    text = stringResource(R.string.file_viewer_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                // File info
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = stringResource(R.string.file_viewer_name, packet.fileName),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.file_viewer_size, FileUtils.formatFileSize(packet.fileSize)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(R.string.file_viewer_type, packet.mimeType),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Action buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Open/Save button
-                    Button(
-                        onClick = {
-                            coroutineScope.launch {
-                                // Try to save to Downloads first
-                                try {
-                                    onSaveToDevice(packet.content, packet.fileName)
-                                    onDismiss()
-                                } catch (e: Exception) {
-                                    // If save fails, try to open directly
-                                    tryOpenFile(context, packet)
-                                    onDismiss()
-                                }
+                BitchatPrimaryButton(
+                    text = stringResource(R.string.file_viewer_open_save),
+                    onClick = {
+                        coroutineScope.launch {
+                            // Try to save to Downloads first
+                            try {
+                                onSaveToDevice(packet.content, packet.fileName)
+                                onDismiss()
+                            } catch (e: Exception) {
+                                // If save fails, try to open directly
+                                tryOpenFile(context, packet)
+                                onDismiss()
                             }
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text(stringResource(R.string.file_viewer_open_save))
-                    }
-
-                    // Dismiss button
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
-                    ) {
-                        Text(stringResource(R.string.close_with_emoji))
-                    }
-                }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                BitchatTonalButton(
+                    text = stringResource(R.string.close_plain),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
-} 
+}
+
+/** Glyph and tile colour for a MIME type. */
+@Composable
+private fun fileTypeVisual(mimeType: String): Pair<ImageVector, Color> {
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    val mime = mimeType.lowercase()
+    return when {
+        mime.startsWith("application/pdf") -> Icons.Rounded.PictureAsPdf to palette.accentOrange
+        mime.startsWith("image/") -> Icons.Rounded.Image to palette.accentPurple
+        mime.startsWith("audio/") -> Icons.Rounded.AudioFile to palette.accentOrange
+        mime.startsWith("video/") -> Icons.Rounded.VideoFile to palette.link
+        mime.contains("zip") || mime.contains("rar") || mime.contains("compressed") ->
+            Icons.Rounded.FolderZip to palette.textTertiary
+        mime.startsWith("text/") || mime.contains("document") -> Icons.Rounded.Description to palette.link
+        else -> Icons.AutoMirrored.Rounded.InsertDriveFile to colors.primary
+    }
+}
 
 /**
  * Attempts to open a file using system viewers or save to device

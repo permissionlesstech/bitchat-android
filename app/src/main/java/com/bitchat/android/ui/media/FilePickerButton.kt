@@ -1,21 +1,18 @@
 package com.bitchat.android.ui.media
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Attachment
+import androidx.compose.material.icons.filled.AttachFile
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
 import com.bitchat.android.features.file.FileUtils
 
 @Composable
@@ -37,18 +34,15 @@ fun FilePickerButton(
         }
     }
 
-    IconButton(
-        onClick = {
-            // Allow any MIME type; user asked to choose between image or file at higher level UI
-            filePicker.launch(arrayOf("*/*"))
-        },
-        modifier = modifier.size(32.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Attachment,
-            contentDescription = stringResource(R.string.cd_pick_file),
-            tint = Color.Gray,
-            modifier = Modifier.size(20.dp).rotate(90f)
-        )
-    }
+    // Same round tonal disc as the composer's other secondary buttons; the touch target is 44 dp.
+    CircleIconButton(
+        icon = Icons.Filled.AttachFile,
+        contentDescription = stringResource(R.string.cd_pick_file),
+        // Allow any MIME type; user asked to choose between image or file at higher level UI
+        onClick = { filePicker.launch(arrayOf("*/*")) },
+        modifier = modifier,
+        size = 40.dp,
+        iconSize = 22.dp,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }

@@ -16,7 +16,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -52,7 +51,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -68,8 +66,8 @@ import androidx.compose.material.icons.outlined.EmojiSymbols
 import androidx.compose.material.icons.outlined.EmojiTransportation
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,9 +89,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -106,6 +104,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
@@ -114,7 +113,6 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -123,11 +121,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatTextField
+import com.bitchat.android.core.ui.component.polished.EmptyState
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.launch
@@ -204,8 +202,8 @@ internal fun EmojiPicker(
 
     LaunchedEffect(results != null) { gridState.scrollToItem(0) }
 
+    // The sheet already draws the grabber; the picker starts with its search field.
     Column(modifier.fillMaxWidth()) {
-        DragHandle()
         EmojiSearchField(
             query = query,
             onQueryChange = {
@@ -213,7 +211,7 @@ internal fun EmojiPicker(
                 query = it
             },
             onFocused = onSearchFocused,
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         )
         AnimatedVisibility(
             visible = results == null && content != null,
@@ -311,25 +309,10 @@ internal class PickerContent(
 
 // MARK: - Chrome
 
-private val GridPadding = 6.dp
+private val GridPadding = 10.dp
+private val TabRowHeight = 44.dp
 private val CellMinSize = 46.dp
 private val EmojiSize = 28.dp
-
-@Composable
-private fun DragHandle() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(width = 32.dp, height = 4.dp)
-                .background(LocalBitchatPalette.current.inputOutline, CircleShape)
-        )
-    }
-}
 
 @Composable
 private fun EmojiSearchField(
@@ -339,28 +322,51 @@ private fun EmojiSearchField(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalBitchatPalette.current
-    val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
-    var focused by remember { mutableStateOf(false) }
-    val outline by animateColorAsState(
-        if (focused) palette.inputOutlineFocused else palette.inputOutline,
-        tween(BitchatMotion.QUICK_MS),
-        label = "searchOutline",
-    )
-    val fill by animateColorAsState(
-        if (focused) palette.inputSurfaceFocused else palette.inputSurface,
-        tween(BitchatMotion.QUICK_MS),
-        label = "searchFill",
-    )
-    val textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
-    val shape = RoundedCornerShape(12.dp)
+    val clearLabel = stringResource(R.string.cd_clear_search)
 
-    BasicTextField(
+    BitchatTextField(
         value = query,
         onValueChange = onQueryChange,
+        placeholder = stringResource(R.string.emoji_search_hint),
         singleLine = true,
-        textStyle = textStyle,
-        cursorBrush = SolidColor(colors.primary),
+        leadingIcon = {
+            Icon(
+                Icons.Outlined.Search,
+                contentDescription = null,
+                tint = palette.textTertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        trailingIcon = {
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = fadeIn(tween(BitchatMotion.QUICK_MS)) + scaleIn(initialScale = 0.6f),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.6f),
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(onClickLabel = clearLabel, role = Role.Button) { onQueryChange("") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .background(palette.textTertiary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = clearLabel,
+                            tint = palette.inputSurface,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -369,63 +375,8 @@ private fun EmojiSearchField(
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
             .testTag(EMOJI_SEARCH_TAG)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            },
-        decorationBox = { field ->
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .background(fill, shape)
-                    .border(1.dp, outline, shape)
-                    .padding(start = 10.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = palette.textTertiary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(stringResource(R.string.emoji_search_hint), style = textStyle, color = palette.textTertiary)
-                    }
-                    field()
-                }
-                AnimatedVisibility(
-                    visible = query.isNotEmpty(),
-                    enter = fadeIn(tween(BitchatMotion.QUICK_MS)) + scaleIn(initialScale = 0.6f),
-                    exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + scaleOut(targetScale = 0.6f),
-                ) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClickLabel = stringResource(R.string.cd_clear_search)) { onQueryChange("") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(20.dp)
-                                .background(colors.surfaceVariant, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_clear_search),
-                                tint = palette.textTertiary,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
+            .onFocusChanged { if (it.hasFocus) onFocused() },
     )
 }
 
@@ -440,7 +391,6 @@ private fun CategoryTabs(
     onSelect: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
     val scope = rememberCoroutineScope()
     var tapped by remember(content) { mutableStateOf<Int?>(null) }
     val scrolled by remember(content, gridState) {
@@ -448,15 +398,14 @@ private fun CategoryTabs(
     }
     val selected = tapped ?: scrolled
 
-    Column {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp)
-            .height(34.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 2.dp)
+            .height(TabRowHeight)
     ) {
         val tabWidth = maxWidth / content.categories.size
-        val pillWidth = minOf(tabWidth - 2.dp, 36.dp)
+        val pillWidth = minOf(tabWidth - 2.dp, 40.dp)
         val pillX by animateDpAsState(
             tabWidth * selected + (tabWidth - pillWidth) / 2,
             spring(dampingRatio = 0.82f, stiffness = 700f),
@@ -465,15 +414,15 @@ private fun CategoryTabs(
         Box(
             Modifier
                 .offset { IntOffset(pillX.roundToPx(), 0) }
-                .size(pillWidth, 32.dp)
+                .size(pillWidth, 34.dp)
                 .align(Alignment.CenterStart)
-                .background(colors.primary.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                .background(colors.primary.copy(alpha = 0.16f), CircleShape)
         )
         Row(Modifier.fillMaxSize()) {
             content.categories.forEachIndexed { index, category ->
                 val isSelected = index == selected
                 val tint by animateColorAsState(
-                    if (isSelected) colors.primary else palette.textTertiary,
+                    if (isSelected) colors.primary else colors.onSurfaceVariant,
                     tween(BitchatMotion.QUICK_MS),
                     label = "tabTint",
                 )
@@ -505,13 +454,11 @@ private fun CategoryTabs(
                         category.icon,
                         contentDescription = stringResource(category.title),
                         tint = tint,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
         }
-    }
-    HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
     }
 }
 
@@ -582,14 +529,12 @@ private fun EmojiGrid(
         }
 
         if (isSearch && content.items.isEmpty()) {
-            Text(
-                stringResource(R.string.emoji_search_empty, query),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalBitchatPalette.current.textTertiary,
-                textAlign = TextAlign.Center,
+            EmptyState(
+                icon = Icons.Outlined.SearchOff,
+                title = stringResource(R.string.emoji_search_empty, query),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 48.dp, start = 24.dp, end = 24.dp),
+                    .padding(top = 24.dp),
             )
         }
 
@@ -601,8 +546,8 @@ private fun EmojiGrid(
                 .height(bottomInset + 20.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                        1f to MaterialTheme.colorScheme.background,
+                        0f to LocalBitchatPalette.current.groupedBackground.copy(alpha = 0f),
+                        1f to LocalBitchatPalette.current.groupedBackground,
                     )
                 )
         )
@@ -618,22 +563,20 @@ private fun PickerItem.Cell.isIn(reactions: Set<String>): Boolean =
 
 @Composable
 private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean) {
-    val palette = LocalBitchatPalette.current
     val title = if (label.category == null) stringResource(R.string.emoji_search_results)
     else stringResource(label.category.title)
     val primary = MaterialTheme.colorScheme.primary
     Text(
         text = buildAnnotatedString {
-            append(title.uppercase())
+            append(title)
             if (isSearch) withStyle(SpanStyle(color = primary)) { append("  ${label.count}") }
         },
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
-        modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 6.dp),
+        modifier = Modifier
+            .semantics { heading() }
+            .padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
     )
 }
 
@@ -674,10 +617,8 @@ private fun EmojiCell(
             .padding(1.dp)
             .onPlaced { placement[0] = it }
             .then(
-                if (isMine) Modifier
-                    .background(colors.primaryContainer, shape)
-                    .border(1.5.dp, colors.primary, shape)
-                else Modifier
+                // Your reactions sit on a soft green tile; picking one again takes it back.
+                if (isMine) Modifier.background(colors.primary.copy(alpha = 0.2f), shape) else Modifier
             )
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -778,9 +719,9 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
     )
     val bounds = layout.bounds
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceVariant,
-        shadowElevation = 8.dp,
+        shape = RoundedCornerShape(18.dp),
+        color = if (colors.background.luminance() < 0.5f) colors.surfaceContainerHigh else LocalBitchatPalette.current.card,
+        shadowElevation = 12.dp,
         modifier = Modifier
             .offset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
             .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })
@@ -810,8 +751,8 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
                         .clip(slotShape)
                         .then(
                             when {
-                                isHovered -> Modifier.background(colors.primaryContainer, slotShape)
-                                isCurrent -> Modifier.border(1.5.dp, colors.primary.copy(alpha = 0.7f), slotShape)
+                                isHovered -> Modifier.background(colors.primary.copy(alpha = 0.24f), slotShape)
+                                isCurrent -> Modifier.background(colors.surfaceContainerHighest, slotShape)
                                 else -> Modifier
                             }
                         )

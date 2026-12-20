@@ -43,13 +43,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,10 +72,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -87,27 +89,26 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.polished.BitchatAvatar
+import com.bitchat.android.core.ui.component.polished.IconTile
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
@@ -129,10 +130,16 @@ private val PadDiameter = 200.dp
 private val PadStage = 300.dp
 
 /** Size of the mic / speaker / check glyph on the pad. */
-private val PadGlyphSize = 56.dp
+private val PadGlyphSize = 64.dp
 
-/** Width of the rim that fills as a transmission approaches its cap. */
-private val ProgressRingWidth = 4.dp
+/** Width of the ring that fills as a transmission approaches its cap. */
+private val ProgressRingWidth = 5.dp
+
+/** Space between the pad's edge and its progress ring. */
+private val ProgressRingGap = 10.dp
+
+/** The speaker's avatar on the pad while someone else is talking. */
+private val SpeakerAvatarSize = 104.dp
 
 /** How long an outcome ("sent", "canceled") stays on screen before the status returns. */
 private const val OUTCOME_VISIBLE_MS = 1_400L
@@ -304,22 +311,32 @@ private fun WalkieTalkieContent(
     val elapsedSeconds by remember { derivedStateOf { elapsedMs / 1_000L } }
     val pastWarning by remember { derivedStateOf { WalkieTalkieRules.isNearLimit(elapsedMs) } }
     val nearLimit = mode == PadMode.ON_AIR && pastWarning
+    // Green at rest and while a note goes out, red while the microphone is open (the "on air"
+    // lamp), orange as the cap approaches, the speaker's own colour while listening.
     val accent = when (mode) {
         PadMode.CANCEL_ARMED -> colorScheme.error
         PadMode.RECEIVING -> talkerColor ?: colorScheme.primary
-        else -> if (nearLimit) palette.accentOrange else colorScheme.primary
+        PadMode.ON_AIR -> if (nearLimit) palette.accentOrange else colorScheme.error
+        PadMode.IDLE, PadMode.SENDING -> colorScheme.primary
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ConversationHeader(
-            leadingIconRes = R.drawable.ic_spec_walkie_talkie,
-            leadingIconTint = colorScheme.primary,
-            title = stringResource(R.string.walkie_title)
-        ) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    IconTile(
+                        icon = ImageVector.vectorResource(R.drawable.ic_spec_walkie_talkie),
+                        color = colorScheme.primary,
+                        iconTint = colorScheme.onPrimary
+                    )
+                    BitchatSheetTitle(stringResource(R.string.walkie_title))
+                }
+            }
+        )
 
         Column(
             modifier = Modifier
@@ -328,7 +345,7 @@ private fun WalkieTalkieContent(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(8.dp))
             ChannelChip(target = target, readiness = readiness, nearbyCount = nearbyCount)
 
             // Weighted below the pad more than above, so it sits in the upper-middle of the sheet,
@@ -344,6 +361,7 @@ private fun WalkieTalkieContent(
                 sentPulse = { sentPulse.value },
                 shakeOffset = { shake.value },
                 showSentGlyph = outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT,
+                talkerName = talker?.let { (target as? WalkieTarget.Direct)?.displayName ?: it.nickname },
                 onPress = {
                     if (micPermission.status !is PermissionStatus.Granted) {
                         micPermission.launchPermissionRequest()
@@ -386,9 +404,8 @@ private fun WalkieTalkieContent(
             )
             Text(
                 text = stringResource(R.string.walkie_hint_slide_cancel),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                color = palette.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .graphicsLayer {
                         alpha = hintAlpha
@@ -396,12 +413,15 @@ private fun WalkieTalkieContent(
                     }
                     .clearAndSetSemantics { }
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(28.dp))
         }
     }
 }
 
-/** Where the voice goes, and whether it goes out live. */
+/**
+ * Where the voice goes, and whether it goes out live: the recipient (avatar for a person, the
+ * mesh glyph for the public channel), a short scope line, and a live lamp.
+ */
 @Composable
 private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearbyCount: Int) {
     val colorScheme = MaterialTheme.colorScheme
@@ -420,10 +440,9 @@ private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearby
         label = "walkieLinkDotAlpha"
     )
 
-    val (name, nameColor) = when (target) {
-        WalkieTarget.PublicMesh -> "#mesh" to colorScheme.primary
-        is WalkieTarget.Direct -> "@${target.displayName}" to
-            colorForPeer(PeerIdentity.mesh(target.meshPeerID), palette)
+    val name = when (target) {
+        WalkieTarget.PublicMesh -> "#mesh"
+        is WalkieTarget.Direct -> "@${target.displayName}"
     }
     val detail = when (target) {
         WalkieTarget.PublicMesh -> stringResource(R.string.walkie_nearby_count, nearbyCount)
@@ -432,42 +451,65 @@ private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearby
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(palette.inputButton)
-            .heightIn(min = 36.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .clip(CircleShape)
+            .background(palette.card)
+            .heightIn(min = 44.dp)
+            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor.copy(alpha = dotColor.alpha * dotAlpha))
-        )
+        when (target) {
+            WalkieTarget.PublicMesh -> IconTile(
+                icon = Icons.Filled.Hub,
+                color = colorScheme.primary,
+                iconTint = colorScheme.onPrimary,
+                size = 30.dp,
+                modifier = Modifier.clip(CircleShape)
+            )
+            is WalkieTarget.Direct -> BitchatAvatar(
+                name = target.displayName,
+                color = colorForPeer(PeerIdentity.mesh(target.meshPeerID), palette),
+                size = 30.dp
+            )
+        }
         Text(
             text = name,
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            color = nameColor,
+            style = MaterialTheme.typography.titleSmall,
+            color = colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
-        Text(text = "·", fontFamily = BitchatFontFamily, fontSize = 13.sp, color = palette.textTertiary)
+        if (target is WalkieTarget.Direct) {
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = null,
+                tint = colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp)
+            )
+        }
         Text(
             text = detail,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
             maxLines = 1
+        )
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor.copy(alpha = dotColor.alpha * dotAlpha))
         )
     }
 }
 
+/** What the centre of the pad shows. */
+private enum class PadFace { MIC, SENT, CANCEL, SPEAKER }
+
 /**
- * The talk pad: a tinted disc on a stage of rings.
+ * The talk pad: a big solid disc on a stage of rings. Green and breathing at rest; held, it
+ * swells, glows and turns red like an on-air lamp, with its clock running round the rim.
+ * While someone else talks it shows their avatar and the waves arrive from outside.
  *
  * Everything that moves every frame (levels, waves, progress) is read inside draw lambdas, so a
  * live meter redraws the canvas without recomposing the screen.
@@ -482,43 +524,64 @@ private fun WalkiePad(
     sentPulse: () -> Float,
     shakeOffset: () -> Float,
     showSentGlyph: Boolean,
+    talkerName: String?,
     onPress: () -> Boolean,
     onCancelArmedChange: (Boolean) -> Unit,
     onRelease: (cancel: Boolean) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val transmitting = mode == PadMode.ON_AIR || mode == PadMode.CANCEL_ARMED || mode == PadMode.SENDING
+    // The finger is down: feedback starts on touch, before the recorder confirms.
+    var held by remember { mutableStateOf(false) }
 
     val animatedAccent by animateColorAsState(
         targetValue = accent,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "walkieAccent"
     )
-    val padScale by animateFloatAsState(
+    // Solid while it is yours to press or you are talking; a soft wash behind a speaker's avatar;
+    // neutral once a release would throw the take away.
+    val padFill by animateColorAsState(
         targetValue = when (mode) {
-            PadMode.ON_AIR -> 1.07f
-            PadMode.SENDING -> 1.0f
-            PadMode.CANCEL_ARMED -> 0.9f
-            PadMode.RECEIVING -> 1.02f
-            PadMode.IDLE -> 1f
+            PadMode.CANCEL_ARMED -> colorScheme.surfaceContainerHighest
+            PadMode.RECEIVING -> accent.copy(alpha = 0.18f)
+            else -> accent
+        },
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "walkiePadFill"
+    )
+    val glyphTint by animateColorAsState(
+        targetValue = when (mode) {
+            PadMode.CANCEL_ARMED -> colorScheme.error
+            PadMode.RECEIVING -> accent
+            PadMode.ON_AIR -> colorScheme.onError
+            PadMode.IDLE, PadMode.SENDING -> colorScheme.onPrimary
+        },
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkieGlyphTint"
+    )
+    val padScale by animateFloatAsState(
+        targetValue = when {
+            mode == PadMode.CANCEL_ARMED -> 0.9f
+            mode == PadMode.ON_AIR -> 1.08f
+            held && mode == PadMode.IDLE -> 1.05f
+            mode == PadMode.SENDING -> 1.0f
+            mode == PadMode.RECEIVING -> 1.02f
+            else -> 1f
         },
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "walkiePadScale"
     )
-    val fillAlpha by animateFloatAsState(
-        targetValue = when (mode) {
-            PadMode.IDLE -> 0.10f
-            PadMode.RECEIVING -> 0.16f
-            PadMode.ON_AIR, PadMode.SENDING -> 0.24f
-            PadMode.CANCEL_ARMED -> 0.16f
+    val glow by animateFloatAsState(
+        targetValue = when {
+            mode == PadMode.ON_AIR -> 1f
+            held && mode == PadMode.IDLE -> 0.7f
+            mode == PadMode.IDLE -> 0.35f
+            mode == PadMode.SENDING || mode == PadMode.RECEIVING -> 0.4f
+            else -> 0f
         },
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS),
-        label = "walkieFill"
-    )
-    val borderWidth by animateFloatAsState(
-        targetValue = if (transmitting) 4f else 1.25f,
-        animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "walkieBorder"
+        label = "walkieGlow"
     )
     val ringAlpha by animateFloatAsState(
         targetValue = if (mode == PadMode.ON_AIR || mode == PadMode.CANCEL_ARMED) 1f else 0f,
@@ -536,7 +599,7 @@ private fun WalkiePad(
         label = "walkieInwardWaves"
     )
     val breathing by animateFloatAsState(
-        targetValue = if (mode == PadMode.IDLE) 1f else 0f,
+        targetValue = if (mode == PadMode.IDLE && !held) 1f else 0f,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS),
         label = "walkieBreathing"
     )
@@ -579,6 +642,7 @@ private fun WalkiePad(
     val onAirLabel = stringResource(R.string.walkie_on_air)
     val a11yTalk = stringResource(R.string.walkie_a11y_talk)
     val a11ySend = stringResource(R.string.walkie_a11y_send)
+    val trackColor = colorScheme.onSurface.copy(alpha = 0.08f)
 
     Box(
         modifier = Modifier
@@ -592,14 +656,32 @@ private fun WalkiePad(
             val padRadius = baseRadius * padScale
             val currentLevel = level.value
 
+            // A soft coloured glow under the pad: faint at rest, full while held, and it
+            // swells with the voice.
+            val glowStrength = glow + 0.6f * currentLevel
+            if (glowStrength > 0.001f) {
+                val glowRadius = padRadius * (1.32f + 0.22f * currentLevel)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to animatedAccent.copy(alpha = 0.34f * glowStrength.coerceAtMost(1.2f)),
+                        0.72f to animatedAccent.copy(alpha = 0.10f * glowStrength.coerceAtMost(1.2f)),
+                        1.0f to Color.Transparent,
+                        center = center,
+                        radius = glowRadius
+                    ),
+                    radius = glowRadius,
+                    center = center
+                )
+            }
+
             // Idle: one slow ring that breathes out, inviting a press.
             if (breathing > 0f) {
                 val p = breathPhase
                 drawCircle(
-                    color = animatedAccent.copy(alpha = 0.22f * (1f - p) * breathing),
+                    color = animatedAccent.copy(alpha = 0.30f * (1f - p) * breathing),
                     radius = padRadius * (1f + 0.22f * p),
                     center = center,
-                    style = Stroke(width = 1.25.dp.toPx())
+                    style = Stroke(width = 1.5.dp.toPx())
                 )
             }
 
@@ -609,9 +691,9 @@ private fun WalkiePad(
                     val p = (wavePhase + i / 3f) % 1f
                     drawCircle(
                         color = animatedAccent.copy(
-                            alpha = (1f - p) * 0.32f * (0.35f + 0.65f * currentLevel) * outwardWaves
+                            alpha = (1f - p) * 0.36f * (0.35f + 0.65f * currentLevel) * outwardWaves
                         ),
-                        radius = padRadius * (1f + 0.62f * p),
+                        radius = padRadius * (1.08f + 0.56f * p),
                         center = center,
                         style = Stroke(width = (1.5f + 2f * currentLevel).dp.toPx())
                     )
@@ -624,7 +706,7 @@ private fun WalkiePad(
                     val p = (wavePhase + i / 3f) % 1f
                     drawCircle(
                         color = animatedAccent.copy(
-                            alpha = p * 0.30f * (0.35f + 0.65f * currentLevel) * inwardWaves
+                            alpha = p * 0.34f * (0.35f + 0.65f * currentLevel) * inwardWaves
                         ),
                         radius = padRadius * (1.62f - 0.62f * p),
                         center = center,
@@ -633,46 +715,39 @@ private fun WalkiePad(
                 }
             }
 
-            // A soft halo that swells with the voice.
-            if (currentLevel > 0.001f) {
-                drawCircle(
-                    color = animatedAccent.copy(alpha = 0.16f),
-                    radius = padRadius * (1.03f + 0.24f * currentLevel),
-                    center = center
-                )
-            }
-
             // Sent: a single ring that flies off the pad.
             val sent = sentPulse()
             if (sent < 1f) {
                 drawCircle(
-                    color = animatedAccent.copy(alpha = 0.55f * (1f - sent)),
+                    color = animatedAccent.copy(alpha = 0.6f * (1f - sent)),
                     radius = padRadius * (1f + 0.75f * sent),
                     center = center,
-                    style = Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = 2.5.dp.toPx())
                 )
             }
 
-            // The pad. While on air its rim becomes the clock: a faint track that fills toward the cap.
-            drawCircle(color = animatedAccent.copy(alpha = fillAlpha), radius = padRadius, center = center)
-            drawCircle(
-                color = animatedAccent.copy(
-                    alpha = lerpFloat(if (transmitting) 0.9f else 0.45f, 0.28f, ringAlpha)
-                ),
-                radius = padRadius,
-                center = center,
-                style = Stroke(width = borderWidth.dp.toPx())
-            )
+            // The pad itself: a solid disc.
+            drawCircle(color = padFill, radius = padRadius, center = center)
+
+            // While on air a ring just outside the pad becomes the clock: a faint track that
+            // fills toward the cap.
             if (ringAlpha > 0f) {
-                val topLeft = Offset(center.x - padRadius, center.y - padRadius)
+                val ringRadius = padRadius + ProgressRingGap.toPx()
+                val stroke = ProgressRingWidth.toPx()
+                drawCircle(
+                    color = trackColor.copy(alpha = trackColor.alpha * ringAlpha),
+                    radius = ringRadius,
+                    center = center,
+                    style = Stroke(width = stroke)
+                )
                 drawArc(
                     color = animatedAccent.copy(alpha = ringAlpha),
                     startAngle = -90f,
                     sweepAngle = 360f * progress(),
                     useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(padRadius * 2f, padRadius * 2f),
-                    style = Stroke(width = ProgressRingWidth.toPx(), cap = StrokeCap.Round)
+                    topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                    size = Size(ringRadius * 2f, ringRadius * 2f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
                 )
             }
         }
@@ -696,39 +771,44 @@ private fun WalkiePad(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        val started = latestOnPress.value()
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val radius = size.width / 2f
-                        var armed = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            // Swallow the whole gesture so the sheet never drags underneath a hold.
-                            change.consume()
-                            if (!change.pressed) break
-                            if (!started) continue
-                            val nowArmed = WalkieTalkieRules.isCancelGesture(
-                                (change.position - center).getDistance(),
-                                radius
-                            )
-                            if (nowArmed != armed) {
-                                armed = nowArmed
-                                latestOnCancelArmed.value(armed)
+                        held = true
+                        try {
+                            val started = latestOnPress.value()
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val radius = size.width / 2f
+                            var armed = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                // Swallow the whole gesture so the sheet never drags underneath a hold.
+                                change.consume()
+                                if (!change.pressed) break
+                                if (!started) continue
+                                val nowArmed = WalkieTalkieRules.isCancelGesture(
+                                    (change.position - center).getDistance(),
+                                    radius
+                                )
+                                if (nowArmed != armed) {
+                                    armed = nowArmed
+                                    latestOnCancelArmed.value(armed)
+                                }
                             }
+                            if (started) latestOnRelease.value(armed)
+                        } finally {
+                            held = false
                         }
-                        if (started) latestOnRelease.value(armed)
                     }
                 },
             contentAlignment = Alignment.Center
         ) {
-            val glyph: ImageVector = when {
-                showSentGlyph && mode == PadMode.IDLE -> Icons.Filled.Check
-                mode == PadMode.CANCEL_ARMED -> Icons.Filled.Close
-                mode == PadMode.RECEIVING -> Icons.AutoMirrored.Filled.VolumeUp
-                else -> Icons.Filled.Mic
+            val face = when {
+                showSentGlyph && mode == PadMode.IDLE -> PadFace.SENT
+                mode == PadMode.CANCEL_ARMED -> PadFace.CANCEL
+                mode == PadMode.RECEIVING -> PadFace.SPEAKER
+                else -> PadFace.MIC
             }
             AnimatedContent(
-                targetState = glyph,
+                targetState = face,
                 transitionSpec = {
                     (scaleIn(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), initialScale = 0.6f) +
                         fadeIn(tween(BitchatMotion.STANDARD_MS))) togetherWith
@@ -736,15 +816,29 @@ private fun WalkiePad(
                             fadeOut(tween(BitchatMotion.QUICK_MS)))
                 },
                 label = "walkieGlyph"
-            ) { icon ->
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = animatedAccent,
-                    modifier = Modifier
-                        .size(PadGlyphSize)
-                        .scale(padScale)
-                )
+            ) { shown ->
+                val glyphModifier = Modifier.scale(padScale)
+                if (shown == PadFace.SPEAKER && talkerName != null) {
+                    // Who is talking, right where you look: their avatar fills the pad.
+                    BitchatAvatar(
+                        name = talkerName,
+                        color = accent,
+                        size = SpeakerAvatarSize,
+                        modifier = glyphModifier
+                    )
+                } else {
+                    Icon(
+                        imageVector = when (shown) {
+                            PadFace.SENT -> Icons.Filled.Check
+                            PadFace.CANCEL -> Icons.Filled.Close
+                            PadFace.SPEAKER -> Icons.AutoMirrored.Filled.VolumeUp
+                            PadFace.MIC -> Icons.Filled.Mic
+                        },
+                        contentDescription = null,
+                        tint = glyphTint,
+                        modifier = glyphModifier.size(PadGlyphSize)
+                    )
+                }
             }
         }
     }
@@ -800,9 +894,7 @@ private fun WalkieStatus(
             ) { (text, color) ->
                 Text(
                     text = text,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     color = color,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -811,7 +903,7 @@ private fun WalkieStatus(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         val transmitting = mode == PadMode.ON_AIR || mode == PadMode.CANCEL_ARMED || mode == PadMode.SENDING
         val detail = when {
@@ -826,11 +918,15 @@ private fun WalkieStatus(
         }
         Text(
             text = detail,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
+            // The running clock is data: mono keeps its digits from jittering as they tick.
+            style = if (transmitting) {
+                MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatMonoFontFamily)
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
             color = if (transmitting) colorScheme.onSurface.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.heightIn(min = 18.dp)
+            modifier = Modifier.heightIn(min = 20.dp)
         )
     }
 }
@@ -880,6 +976,3 @@ private fun View.walkieHaptic(kind: WalkieHaptic) {
     }
     runCatching { performHapticFeedback(constant) }
 }
-
-private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction

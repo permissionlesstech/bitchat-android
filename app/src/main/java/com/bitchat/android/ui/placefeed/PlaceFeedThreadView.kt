@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,8 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,26 +26,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
+import com.bitchat.android.core.ui.component.polished.SectionTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
-import com.bitchat.android.ui.HeaderIconSize
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
- * NIP-10 thread: the root post, then its replies oldest-first. A reply to a reply is indented
- * one step and labelled with whom it answers; deeper nesting is flattened to that one step so
- * the column never runs out of width on a phone.
+ * NIP-10 thread: the parent post as a full card, then its replies oldest-first under a muted
+ * count. Replies are lighter cards with smaller avatars; a reply to a reply is indented one
+ * step behind a thread rail and labelled with whom it answers. Deeper nesting is flattened to
+ * that one step so the column never runs out of width on a phone.
  */
 @Composable
 internal fun PlaceFeedThreadView(
@@ -62,8 +60,6 @@ internal fun PlaceFeedThreadView(
     onBack: () -> Unit,
     onClose: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
     val listState = rememberLazyListState()
     val repliesById = remember(replies) { replies.associateBy { it.id } }
 
@@ -91,7 +87,13 @@ internal fun PlaceFeedThreadView(
                     body = stringResource(R.string.place_feed_thread_gone_body),
                     iconRes = R.drawable.ic_spec_eye_off,
                     modifier = Modifier.align(Alignment.Center),
-                    action = { TextAction(stringResource(R.string.place_feed_back_to_feed), onBack) }
+                    action = {
+                        BitchatTonalButton(
+                            text = stringResource(R.string.place_feed_back_to_feed),
+                            onClick = onBack,
+                            icon = Icons.AutoMirrored.Filled.ArrowBack
+                        )
+                    }
                 )
             }
             return@Column
@@ -105,10 +107,10 @@ internal fun PlaceFeedThreadView(
             contentPadding = PaddingValues(
                 start = PlaceFeedHorizontalPadding,
                 end = PlaceFeedHorizontalPadding,
-                top = 8.dp,
-                bottom = 16.dp
+                top = 4.dp,
+                bottom = 20.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item(key = "root") {
                 PlaceFeedPostCard(
@@ -121,18 +123,13 @@ internal fun PlaceFeedThreadView(
                 )
             }
             item(key = "replies_label") {
-                Text(
+                SectionTitle(
                     text = if (replies.isEmpty()) {
                         stringResource(R.string.place_feed_thread_no_replies)
                     } else {
                         pluralStringResource(R.plurals.place_feed_reply_count, replies.size, replies.size)
-                    }.uppercase(),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.8.sp,
-                    color = palette.textTertiary,
-                    modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp)
+                    },
+                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 0.dp)
                 )
             }
             items(replies, key = { it.id }) { reply ->
@@ -162,6 +159,10 @@ internal fun PlaceFeedThreadView(
     }
 }
 
+/**
+ * One reply: a card with a 30.dp avatar. Nested replies sit one step in, behind a thin thread
+ * rail; the reply currently being answered picks up a green rail and a soft green wash.
+ */
 @Composable
 private fun ReplyRow(
     reply: PlaceFeedPost,
@@ -172,39 +173,50 @@ private fun ReplyRow(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val meta = ui.metaFor(reply, parent?.let { "@${it.shortAuthorName}" })
     val actions = ui.actionsFor(reply, onReply, false)
-    val railColor = if (isTarget) colorScheme.primary else colorScheme.outlineVariant
+    val nested = parent != null
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .padding(start = if (parent != null) 22.dp else 6.dp)
-            .background(
-                if (isTarget) colorScheme.primary.copy(alpha = 0.06f) else colorScheme.background,
-                RoundedCornerShape(12.dp)
-            )
     ) {
-        Box(
-            modifier = Modifier
-                .padding(vertical = 6.dp)
-                .width(2.dp)
-                .fillMaxHeight()
-                .background(railColor, RoundedCornerShape(1.dp))
-        )
+        if (nested) {
+            Box(
+                modifier = Modifier
+                    .width(ReplyIndent)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 6.dp)
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(
+                            if (isTarget) colorScheme.primary else palette.cardDivider,
+                            RoundedCornerShape(1.dp)
+                        )
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp, top = 8.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .clip(PlaceFeedCardShape)
+                .background(palette.card)
+                .background(if (isTarget) colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PlaceFeedAuthorLine(
                 post = reply,
                 meta = meta,
                 actions = actions,
                 nowSeconds = ui.nowSeconds,
-                avatarSize = 24
+                avatarSize = 30
             )
             PlaceFeedPostBody(
                 post = reply,
@@ -221,36 +233,44 @@ private fun ReplyRow(
     }
 }
 
-/** Back arrow for the sub-views: same 44.dp ripple target and glyph size as the header's actions. */
+/** Width of the rail column in front of a nested reply. */
+private val ReplyIndent = 22.dp
+
+/** Back control for the sub-views: the same circular tonal disc as the sheet's close button. */
 @Composable
 internal fun BackIcon(onBack: () -> Unit) {
     PlaceFeedTopBarAction(
         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
         description = stringResource(R.string.place_feed_back),
-        tint = MaterialTheme.colorScheme.onSurface,
-        onClick = onBack
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        onClick = onBack,
+        modifier = Modifier.padding(start = 4.dp)
     )
 }
 
 /**
- * A top-bar action: 44.dp ripple target with a [HeaderIconSize] glyph, the geometry of the shared
- * [com.bitchat.android.core.ui.component.button.CloseButton] and the network sheet's actions.
+ * A top-bar action: the Polished circular tonal button (32.dp disc, 44.dp target), matching
+ * the sheet's [com.bitchat.android.core.ui.component.button.CloseButton].
  */
 @Composable
 internal fun PlaceFeedTopBarAction(
     imageVector: ImageVector,
     description: String,
     tint: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color.Unspecified
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
-        Icon(
-            imageVector = imageVector,
-            contentDescription = description,
-            tint = tint,
-            modifier = Modifier.size(HeaderIconSize)
-        )
-    }
+    CircleIconButton(
+        icon = imageVector,
+        contentDescription = description,
+        onClick = onClick,
+        modifier = modifier,
+        size = 32.dp,
+        iconSize = 17.dp,
+        containerColor = containerColor,
+        contentColor = tint
+    )
 }
 
 /** Sub-view title: the shared sheet title style, kept to one line. */
@@ -267,7 +287,4 @@ internal fun SubViewTitle(title: String) {
 
 /** [com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle]'s style, for titles that need more than its text-only API. */
 internal val PlaceFeedTitleStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.titleMedium.copy(
-        fontWeight = FontWeight.Bold,
-        fontFamily = BitchatFontFamily
-    )
+    @Composable get() = MaterialTheme.typography.titleLarge

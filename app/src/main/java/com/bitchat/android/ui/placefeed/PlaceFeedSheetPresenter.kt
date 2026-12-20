@@ -20,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,9 +34,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatTextButton
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.geohash.ChannelID
@@ -55,7 +54,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedTrustResolver
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.DataManager
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -556,84 +555,69 @@ fun PlaceFeedSheetPresenter(
     }
 
     pendingBlock?.let { (pubkey, label) ->
-        AlertDialog(
-            onDismissRequest = { pendingBlock = null },
-            title = {
-                Text(
-                    text = stringResource(R.string.place_feed_block_confirm_title, label),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                )
+        PlaceFeedConfirmDialog(
+            title = stringResource(R.string.place_feed_block_confirm_title, label),
+            body = stringResource(R.string.place_feed_block_confirm_body),
+            confirmLabel = stringResource(R.string.place_feed_action_block),
+            onConfirm = {
+                viewModel.blockPlaceFeedAuthor(pubkey)
+                pendingBlock = null
+                // Whatever was open was about this author; land back on the feed.
+                popToFeed()
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.place_feed_block_confirm_body),
-                    fontFamily = BitchatFontFamily
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.blockPlaceFeedAuthor(pubkey)
-                    pendingBlock = null
-                    // Whatever was open was about this author; land back on the feed.
-                    popToFeed()
-                }) {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_block),
-                        color = MaterialTheme.colorScheme.error,
-                        fontFamily = BitchatFontFamily
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingBlock = null }) {
-                    Text(stringResource(android.R.string.cancel), fontFamily = BitchatFontFamily)
-                }
-            }
+            onDismiss = { pendingBlock = null }
         )
     }
 
     pendingDelete?.let { post ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = {
-                Text(
-                    text = stringResource(
-                        if (post.isReply) R.string.place_feed_delete_reply_title else R.string.place_feed_delete_post_title
-                    ),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                )
+        PlaceFeedConfirmDialog(
+            title = stringResource(
+                if (post.isReply) R.string.place_feed_delete_reply_title else R.string.place_feed_delete_post_title
+            ),
+            body = stringResource(R.string.place_feed_delete_body),
+            confirmLabel = stringResource(R.string.place_feed_action_delete),
+            onConfirm = {
+                manager.deletePost(post)
+                pendingDelete = null
+                if (!post.isReply && (currentRoute as? PlaceFeedRoute.Thread)?.rootId == post.id) pop()
+                threadRootId?.let { drafts.thread(it) }
+                    ?.takeIf { it.replyTargetId.equals(post.id, ignoreCase = true) }
+                    ?.replyTargetId = null
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.place_feed_delete_body),
-                    fontFamily = BitchatFontFamily
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    manager.deletePost(post)
-                    pendingDelete = null
-                    if (!post.isReply && (currentRoute as? PlaceFeedRoute.Thread)?.rootId == post.id) pop()
-                    threadRootId?.let { drafts.thread(it) }
-                        ?.takeIf { it.replyTargetId.equals(post.id, ignoreCase = true) }
-                        ?.replyTargetId = null
-                }) {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                        fontFamily = BitchatFontFamily
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(android.R.string.cancel), fontFamily = BitchatFontFamily)
-                }
-            }
+            onDismiss = { pendingDelete = null }
         )
     }
+}
+
+/** Destructive confirmation on the card surface: red confirm, neutral cancel. */
+@Composable
+private fun PlaceFeedConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LocalBitchatPalette.current.card,
+        shape = MaterialTheme.shapes.extraLarge,
+        titleContentColor = colorScheme.onSurface,
+        textContentColor = colorScheme.onSurfaceVariant,
+        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+        text = { Text(text = body, style = MaterialTheme.typography.bodyMedium) },
+        confirmButton = {
+            BitchatTextButton(text = confirmLabel, onClick = onConfirm, color = colorScheme.error)
+        },
+        dismissButton = {
+            BitchatTextButton(
+                text = stringResource(android.R.string.cancel),
+                onClick = onDismiss,
+                color = colorScheme.onSurface
+            )
+        }
+    )
 }
 
 /** How long the sheet waits for nearby cells before falling back to the place picker. */

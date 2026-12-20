@@ -2,106 +2,248 @@ package com.bitchat.android.ui.debug
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.widget.Toast
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.SettingsEthernet
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.draw.rotate
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.services.meshgraph.MeshGraphService
-import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.res.stringResource
-import com.bitchat.android.R
-import androidx.compose.ui.platform.LocalContext
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatTextButton
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.GroupedDivider
+import com.bitchat.android.core.ui.component.polished.GroupedRow
+import com.bitchat.android.core.ui.component.polished.GroupedRowDividerInsetWithIcon
+import com.bitchat.android.core.ui.component.polished.GroupedSection
+import com.bitchat.android.core.ui.component.polished.IconTile
+import com.bitchat.android.core.ui.component.polished.StatusPill
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.services.meshgraph.MeshGraphService
+import com.bitchat.android.ui.BitchatSegmentedControl
+import com.bitchat.android.ui.SettingsSwitchRow
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.util.DistributionInfoProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// MARK: - Debug sheet building blocks
+//
+// The debug sheet uses the same grouped cards as Settings, but stays dense: values, IDs, hex
+// and counters are set in Geist Mono so they scan as data; labels stay in the sans UI face.
+
+/** Mono text style for debug values (IDs, addresses, counters, hex). */
+@Composable
+internal fun debugMonoStyle(): TextStyle =
+    MaterialTheme.typography.bodySmall.copy(fontFamily = BitchatMonoFontFamily)
+
+/** Smaller mono style for dense lists (console lines, legends, axes). */
+@Composable
+internal fun debugMonoSmallStyle(): TextStyle =
+    MaterialTheme.typography.labelSmall.copy(fontFamily = BitchatMonoFontFamily, fontWeight = FontWeight.Normal)
+
+/** Slider colours for tuning rows: brand thumb and track, tick marks hidden (they crowd at 30+ steps). */
+@Composable
+internal fun debugSliderColors(): SliderColors {
+    val colorScheme = MaterialTheme.colorScheme
+    return SliderDefaults.colors(
+        thumbColor = colorScheme.primary,
+        activeTrackColor = colorScheme.primary,
+        inactiveTrackColor = colorScheme.surfaceContainerHighest,
+        activeTickColor = Color.Transparent,
+        inactiveTickColor = Color.Transparent,
+    )
+}
+
+/** A labelled slider inside a grouped card: label left, mono value right, slider beneath. */
+@Composable
+internal fun DebugSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            if (valueText.isNotEmpty()) {
+                Spacer(Modifier.width(12.dp))
+                Text(valueText, style = debugMonoStyle(), color = colorScheme.onSurfaceVariant)
+            }
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
+            colors = debugSliderColors()
+        )
+    }
+}
+
+/** Muted explanatory or status line inside a card, aligned with row text. */
+@Composable
+private fun DebugCardNote(text: String, mono: Boolean = false, start: androidx.compose.ui.unit.Dp = 16.dp) {
+    Text(
+        text = text,
+        style = if (mono) debugMonoStyle() else MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 10.dp, bottom = 10.dp)
+    )
+}
+
+/** Label above a mono value; wraps long values such as certificate fingerprints. */
+@Composable
+private fun DistributionInfoRow(label: String, value: String) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+        Text(value, style = debugMonoStyle(), color = colorScheme.onSurface)
+    }
+}
+
+/** One device row: mono identity line, muted details, one trailing text action. */
+@Composable
+private fun DebugDeviceRow(
+    title: String,
+    detail: String,
+    actionText: String,
+    actionColor: Color,
+    onAction: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = debugMonoStyle(), color = colorScheme.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+        }
+        BitchatTextButton(text = actionText, onClick = onAction, color = actionColor)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MeshTopologySection(
     localPeerID: String? = null,
     blePeerIDs: Set<String> = emptySet(),
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val graphService = remember { MeshGraphService.getInstance() }
     val snapshot by graphService.graphState.collectAsState()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsState()
     val wifiAwarePeerIDs = remember(wifiAwareConnected) { wifiAwareConnected.keys.toSet() }
 
-    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.SettingsEthernet, contentDescription = null, tint = Color(0xFF8E8E93))
-                Text("Mesh topology", fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            val nodes = snapshot.nodes
-            val edges = snapshot.edges
-            val empty = nodes.isEmpty()
-            if (empty) {
-                Text("No gossip yet", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
-            } else {
-                ForceDirectedMeshGraph(
-                    nodes = nodes,
-                    edges = edges,
-                    wifiAwarePeerIDs = wifiAwarePeerIDs,
-                    blePeerIDs = blePeerIDs,
-                    localPeerID = localPeerID,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .background(colorScheme.surface.copy(alpha = 0.4f))
-                )
-                
-                // Flexible peer list
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    nodes.forEach { node ->
-                        val label = "${node.peerID.take(8)} • ${node.nickname ?: "Unknown"}"
-                        Text(
-                            text = label,
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 11.sp,
-                            color = colorScheme.onSurface.copy(alpha = 0.85f)
-                        )
-                    }
+    GroupedSection(title = "Mesh topology") {
+        val nodes = snapshot.nodes
+        val edges = snapshot.edges
+        if (nodes.isEmpty()) {
+            GroupedRow(
+                title = "No gossip yet",
+                titleColor = colorScheme.onSurfaceVariant,
+                leading = { IconTile(icon = Icons.Filled.SettingsEthernet, color = palette.textTertiary) }
+            )
+        } else {
+            ForceDirectedMeshGraph(
+                nodes = nodes,
+                edges = edges,
+                wifiAwarePeerIDs = wifiAwarePeerIDs,
+                blePeerIDs = blePeerIDs,
+                localPeerID = localPeerID,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
+                    .height(300.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.inputSurface)
+            )
+
+            // Flexible peer list
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                nodes.forEach { node ->
+                    val label = "${node.peerID.take(8)} • ${node.nickname ?: "Unknown"}"
+                    Text(text = label, style = debugMonoSmallStyle(), color = colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -113,87 +255,44 @@ private fun DistributionInfoSection(info: DistributionInfoProvider.DistributionI
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colorScheme.surfaceVariant.copy(alpha = 0.2f)
-    ) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Filled.Devices, contentDescription = null, tint = Color(0xFF5856D6))
-                Text(
-                    "Distribution info",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
+    GroupedSection(title = "Distribution info") {
+        if (info == null) {
+            DebugCardNote("Inspecting installed package…")
+        } else {
+            val rows = buildList {
+                add("Install source" to info.installSource)
+                info.installerPackage?.let { add("Installer package" to it) }
+                add("Package format" to info.packageFormat)
+                add("APK architecture" to info.architecture)
+                add("Sharing source" to info.sharingSource)
+                add("Version" to "${info.versionName} (${info.versionCode})")
+                add("Signing channel" to info.signingChannel)
+                add("Certificate SHA-256" to (info.certificateSha256 ?: "Unavailable"))
+            }
+            rows.forEachIndexed { index, (label, value) ->
+                if (index > 0) GroupedDivider()
+                DistributionInfoRow(label, value)
             }
 
-            if (info == null) {
-                Text(
-                    "Inspecting installed package…",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    color = colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-            } else {
-                DistributionInfoRow("Install source", info.installSource)
-                info.installerPackage?.let {
-                    DistributionInfoRow("Installer package", it)
-                }
-                DistributionInfoRow("Package format", info.packageFormat)
-                DistributionInfoRow("APK architecture", info.architecture)
-                DistributionInfoRow("Sharing source", info.sharingSource)
-                DistributionInfoRow("Version", "${info.versionName} (${info.versionCode})")
-                DistributionInfoRow("Signing channel", info.signingChannel)
-                DistributionInfoRow(
-                    label = "Certificate SHA-256",
-                    value = info.certificateSha256 ?: "Unavailable"
-                )
-
-                if (info.certificateSha256 != null) {
-                    TextButton(
-                        onClick = {
-                            val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(
-                                ClipData.newPlainText(
-                                    "BitChat signing certificate SHA-256",
-                                    info.certificateSha256
-                                )
+            if (info.certificateSha256 != null) {
+                GroupedDivider()
+                GroupedRow(
+                    title = "Copy certificate fingerprint",
+                    titleColor = colorScheme.primary,
+                    leading = { IconTile(icon = Icons.Filled.ContentCopy, color = colorScheme.primary) },
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(
+                            ClipData.newPlainText(
+                                "BitChat signing certificate SHA-256",
+                                info.certificateSha256
                             )
-                            Toast.makeText(context, "Certificate fingerprint copied", Toast.LENGTH_SHORT).show()
-                        },
-                        contentPadding = PaddingValues(horizontal = 0.dp)
-                    ) {
-                        Text("Copy certificate fingerprint", fontFamily = BitchatFontFamily)
+                        )
+                        Toast.makeText(context, "Certificate fingerprint copied", Toast.LENGTH_SHORT).show()
                     }
-                }
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun DistributionInfoRow(label: String, value: String) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            label,
-            fontFamily = BitchatFontFamily,
-            fontSize = 10.sp,
-            color = colorScheme.onSurface.copy(alpha = 0.55f)
-        )
-        Text(
-            value,
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            color = colorScheme.onSurface.copy(alpha = 0.9f)
-        )
     }
 }
 
@@ -207,6 +306,7 @@ fun DebugSettingsSheet(
     meshService: BluetoothMeshService
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val bitchatPalette = LocalBitchatPalette.current
     val manager = remember { DebugSettingsManager.getInstance() }
 
     val verboseLogging by manager.verboseLoggingEnabled.collectAsState()
@@ -338,323 +438,304 @@ fun DebugSettingsSheet(
         Box(modifier = Modifier.fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 80.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(top = 72.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 item {
                     Text(
                         text = stringResource(R.string.debug_tools_desc),
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 12.sp,
-                        color = colorScheme.onSurface.copy(alpha = 0.7f)
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
-            item {
-                DistributionInfoSection(distributionInfo)
-            }
-            item {
-                SpamFilterDebugSection()
-            }
-            // Verbose logging toggle
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.SettingsEthernet, contentDescription = null, tint = Color(0xFF00C851))
-                            Text(stringResource(R.string.debug_verbose_logging), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.weight(1f))
-                            Switch(checked = verboseLogging, onCheckedChange = { manager.setVerboseLoggingEnabled(it) })
-                        }
-                        Text(
-                            stringResource(R.string.debug_verbose_hint),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 11.sp,
-                            color = colorScheme.onSurface.copy(alpha = 0.7f)
+                item {
+                    DistributionInfoSection(distributionInfo)
+                }
+                item {
+                    SpamFilterDebugSection()
+                }
+                // Verbose logging toggle
+                item {
+                    GroupedSection(footer = stringResource(R.string.debug_verbose_hint)) {
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.SettingsEthernet,
+                            tileColor = colorScheme.primary,
+                            title = stringResource(R.string.debug_verbose_logging),
+                            checked = verboseLogging,
+                            onCheckedChange = { manager.setVerboseLoggingEnabled(it) }
                         )
                     }
                 }
-            }
 
-            // Mesh topology visualization (moved below verbose logging)
-            item {
-                val blePeerIDs = remember(connectedDevices) {
-                    connectedDevices.mapNotNull { it.peerID }.toSet()
+                // Mesh topology visualization (below verbose logging)
+                item {
+                    val blePeerIDs = remember(connectedDevices) {
+                        connectedDevices.mapNotNull { it.peerID }.toSet()
+                    }
+                    MeshTopologySection(
+                        localPeerID = meshService.myPeerID,
+                        blePeerIDs = blePeerIDs,
+                    )
                 }
-                MeshTopologySection(
-                    localPeerID = meshService.myPeerID,
-                    blePeerIDs = blePeerIDs,
-                )
-            }
 
-            // GATT controls
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Bluetooth, contentDescription = null, tint = Color(0xFF007AFF))
-                            Text(stringResource(R.string.debug_bluetooth_roles), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.debug_gatt_server), fontFamily = BitchatFontFamily, modifier = Modifier.weight(1f))
-                            Switch(checked = gattServerEnabled, onCheckedChange = {
+                // GATT controls
+                item {
+                    val serverCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_SERVER }
+                    val clientCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_CLIENT }
+                    val overallCount = connectedDevices.size
+                    GroupedSection(
+                        title = stringResource(R.string.debug_bluetooth_roles),
+                        footer = stringResource(R.string.debug_roles_hint)
+                    ) {
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.Bluetooth,
+                            tileColor = bitchatPalette.link,
+                            title = stringResource(R.string.debug_gatt_server),
+                            subtitle = stringResource(R.string.debug_connections_fmt, serverCount, maxServer),
+                            checked = gattServerEnabled,
+                            onCheckedChange = {
                                 manager.setGattServerEnabled(it)
                                 scope.launch {
                                     if (it) meshService.connectionManager.startServer() else meshService.connectionManager.stopServer()
                                 }
-                            })
-                        }
-                        val serverCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_SERVER }
-                        Text(stringResource(R.string.debug_connections_fmt, serverCount, maxServer), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.debug_max_server), fontFamily = BitchatFontFamily, modifier = Modifier.width(90.dp))
-                            Slider(
-                                value = maxServer.toFloat(),
-                                onValueChange = { manager.setMaxServerConnections(it.toInt().coerceAtLeast(1)) },
-                                valueRange = 1f..32f,
-                                steps = 30
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.debug_gatt_client), fontFamily = BitchatFontFamily, modifier = Modifier.weight(1f))
-                            Switch(checked = gattClientEnabled, onCheckedChange = {
+                            }
+                        )
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_max_server),
+                            valueText = maxServer.toString(),
+                            value = maxServer.toFloat(),
+                            onValueChange = { manager.setMaxServerConnections(it.toInt().coerceAtLeast(1)) },
+                            valueRange = 1f..32f,
+                            steps = 30
+                        )
+                        GroupedDivider()
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.Bluetooth,
+                            tileColor = bitchatPalette.link,
+                            title = stringResource(R.string.debug_gatt_client),
+                            subtitle = stringResource(R.string.debug_connections_fmt, clientCount, maxClient),
+                            checked = gattClientEnabled,
+                            onCheckedChange = {
                                 manager.setGattClientEnabled(it)
                                 scope.launch {
                                     if (it) meshService.connectionManager.startClient() else meshService.connectionManager.stopClient()
                                 }
-                            })
-                        }
-                        val clientCount = connectedDevices.count { it.connectionType == ConnectionType.GATT_CLIENT }
-                        Text(stringResource(R.string.debug_connections_fmt, clientCount, maxClient), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.debug_max_client), fontFamily = BitchatFontFamily, modifier = Modifier.width(90.dp))
-                            Slider(
-                                value = maxClient.toFloat(),
-                                onValueChange = { manager.setMaxClientConnections(it.toInt().coerceAtLeast(1)) },
-                                valueRange = 1f..32f,
-                                steps = 30
-                            )
-                        }
-                        val overallCount = connectedDevices.size
-                        Text(stringResource(R.string.debug_overall_connections_fmt, overallCount, maxOverall), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.debug_max_overall), fontFamily = BitchatFontFamily, modifier = Modifier.width(90.dp))
-                            Slider(
-                                value = maxOverall.toFloat(),
-                                onValueChange = { manager.setMaxConnectionsOverall(it.toInt().coerceAtLeast(1)) },
-                                valueRange = 1f..32f,
-                                steps = 30
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.debug_roles_hint),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 11.sp,
-                            color = colorScheme.onSurface.copy(alpha = 0.7f)
+                            }
+                        )
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_max_client),
+                            valueText = maxClient.toString(),
+                            value = maxClient.toFloat(),
+                            onValueChange = { manager.setMaxClientConnections(it.toInt().coerceAtLeast(1)) },
+                            valueRange = 1f..32f,
+                            steps = 30
+                        )
+                        GroupedDivider()
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_max_overall),
+                            valueText = stringResource(R.string.debug_overall_connections_fmt, overallCount, maxOverall),
+                            value = maxOverall.toFloat(),
+                            onValueChange = { manager.setMaxConnectionsOverall(it.toInt().coerceAtLeast(1)) },
+                            valueRange = 1f..32f,
+                            steps = 30
                         )
                     }
                 }
-            }
 
-            // Transport toggles (BLE + Wi‑Fi Aware)
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Devices, contentDescription = null, tint = Color(0xFF4CAF50))
-                            Text("Transports", fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Bluetooth, contentDescription = null, tint = Color(0xFF007AFF))
-                            Spacer(Modifier.width(8.dp))
-                            Text("BLE", fontFamily = BitchatFontFamily, modifier = Modifier.weight(1f))
-                            Switch(checked = bleEnabled, onCheckedChange = {
-                                manager.setBleEnabled(it)
-                            })
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Wifi, contentDescription = null, tint = Color(0xFF9C27B0))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Wi‑Fi Aware", fontFamily = BitchatFontFamily, modifier = Modifier.weight(1f))
-                            val wifiSwitchEnabled = wifiAwareSupported
-                            Text(
-                                when {
-                                    !wifiAwareSupported -> "unsupported"
-                                    wifiAwareAvailable -> "available"
-                                    else -> "unavailable"
-                                },
-                                fontFamily = BitchatFontFamily,
-                                fontSize = 11.sp,
-                                color = colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Switch(
-                                checked = wifiAwareEnabled && wifiAwareSupported,
-                                enabled = wifiSwitchEnabled,
-                                onCheckedChange = { on ->
-                                    if (on) enableWifiAware() else manager.setWifiAwareEnabled(false)
-                                }
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.width(24.dp))
-                            Text("Wi‑Fi Aware verbose logging", fontFamily = BitchatFontFamily, modifier = Modifier.weight(1f))
-                            Switch(checked = wifiAwareVerbose, onCheckedChange = { manager.setWifiAwareVerbose(it) })
-                        }
+                // Transport toggles (BLE + Wi‑Fi Aware)
+                item {
+                    GroupedSection(title = "Transports") {
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.Bluetooth,
+                            tileColor = bitchatPalette.link,
+                            title = "BLE",
+                            checked = bleEnabled,
+                            onCheckedChange = { manager.setBleEnabled(it) }
+                        )
+                        GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.Wifi,
+                            tileColor = bitchatPalette.accentPurple,
+                            title = "Wi‑Fi Aware",
+                            subtitle = when {
+                                !wifiAwareSupported -> "unsupported"
+                                wifiAwareAvailable -> "available"
+                                else -> "unavailable"
+                            },
+                            checked = wifiAwareEnabled && wifiAwareSupported,
+                            enabled = wifiAwareSupported,
+                            onCheckedChange = { on ->
+                                if (on) enableWifiAware() else manager.setWifiAwareEnabled(false)
+                            }
+                        )
+                        GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.BugReport,
+                            tileColor = colorScheme.onSurfaceVariant,
+                            title = "Wi‑Fi Aware verbose logging",
+                            checked = wifiAwareVerbose,
+                            onCheckedChange = { manager.setWifiAwareVerbose(it) }
+                        )
                     }
                 }
-            }
 
-            // Packet relay controls and stats
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Persistent notification is controlled by About sheet (MeshServicePreferences.isBackgroundEnabled)
-
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.PowerSettingsNew, contentDescription = null, tint = Color(0xFFFF9500))
-                            Text(stringResource(R.string.debug_packet_relay), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.weight(1f))
-                            Switch(checked = packetRelayed, onCheckedChange = { manager.setPacketRelayEnabled(it) })
+                // Packet relay controls and stats
+                item {
+                    // Persistent notification is controlled by About sheet (MeshServicePreferences.isBackgroundEnabled)
+                    var graphMode by rememberSaveable { mutableStateOf(GraphMode.OVERALL) }
+                    val perDeviceIncoming by manager.perDeviceIncomingLastSecond.collectAsState()
+                    val perPeerIncoming by manager.perPeerIncomingLastSecond.collectAsState()
+                    val perDeviceOutgoing by manager.perDeviceOutgoingLastSecond.collectAsState()
+                    val perPeerOutgoing by manager.perPeerOutgoingLastSecond.collectAsState()
+                    val perDeviceIncoming1m by manager.perDeviceIncomingLastMinute.collectAsState()
+                    val perDeviceOutgoing1m by manager.perDeviceOutgoingLastMinute.collectAsState()
+                    val perPeerIncoming1m by manager.perPeerIncomingLastMinute.collectAsState()
+                    val perPeerOutgoing1m by manager.perPeerOutgoingLastMinute.collectAsState()
+                    val perDeviceIncomingTotal by manager.perDeviceIncomingTotal.collectAsState()
+                    val perDeviceOutgoingTotal by manager.perDeviceOutgoingTotal.collectAsState()
+                    val perPeerIncomingTotal by manager.perPeerIncomingTotal.collectAsState()
+                    val perPeerOutgoingTotal by manager.perPeerOutgoingTotal.collectAsState()
+                    val nicknameMap = remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
+                    val devicePeerMap = remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+                    LaunchedEffect(Unit) {
+                        try { nicknameMap.value = meshService.getPeerNicknames() } catch (_: Exception) { }
+                        // Try to fetch device->peer map periodically for legend resolution
+                        while (isPresented) {
+                            try { devicePeerMap.value = meshService.getDeviceAddressToPeerMapping() } catch (_: Exception) { }
+                            kotlinx.coroutines.delay(1000)
                         }
-                        // Removed aggregate labels; we will show per-direction compact labels below titles
-                        // Toggle: overall vs per-connection vs per-peer
-                        var graphMode by rememberSaveable { mutableStateOf(GraphMode.OVERALL) }
-                        val perDeviceIncoming by manager.perDeviceIncomingLastSecond.collectAsState()
-                        val perPeerIncoming by manager.perPeerIncomingLastSecond.collectAsState()
-                        val perDeviceOutgoing by manager.perDeviceOutgoingLastSecond.collectAsState()
-                        val perPeerOutgoing by manager.perPeerOutgoingLastSecond.collectAsState()
-                        val perDeviceIncoming1m by manager.perDeviceIncomingLastMinute.collectAsState()
-                        val perDeviceOutgoing1m by manager.perDeviceOutgoingLastMinute.collectAsState()
-                        val perPeerIncoming1m by manager.perPeerIncomingLastMinute.collectAsState()
-                        val perPeerOutgoing1m by manager.perPeerOutgoingLastMinute.collectAsState()
-                        val perDeviceIncomingTotal by manager.perDeviceIncomingTotal.collectAsState()
-                        val perDeviceOutgoingTotal by manager.perDeviceOutgoingTotal.collectAsState()
-                        val perPeerIncomingTotal by manager.perPeerIncomingTotal.collectAsState()
-                        val perPeerOutgoingTotal by manager.perPeerOutgoingTotal.collectAsState()
-                        val nicknameMap = remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
-                        val devicePeerMap = remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-                        LaunchedEffect(Unit) {
-                            try { nicknameMap.value = meshService.getPeerNicknames() } catch (_: Exception) { }
-                            // Try to fetch device->peer map periodically for legend resolution
-                            while (isPresented) {
-                                try { devicePeerMap.value = meshService.getDeviceAddressToPeerMapping() } catch (_: Exception) { }
-                                kotlinx.coroutines.delay(1000)
-                            }
+                    }
+
+                    // Time series state
+                    var overallSeriesIncoming by rememberSaveable { mutableStateOf(List(60) { 0f }) }
+                    var overallSeriesOutgoing by rememberSaveable { mutableStateOf(List(60) { 0f }) }
+                    var stackedKeysIncoming by rememberSaveable { mutableStateOf(listOf<String>()) }
+                    var stackedKeysOutgoing by rememberSaveable { mutableStateOf(listOf<String>()) }
+                    var stackedSeriesIncoming by rememberSaveable { mutableStateOf<Map<String, List<Float>>>(emptyMap()) }
+                    var stackedSeriesOutgoing by rememberSaveable { mutableStateOf<Map<String, List<Float>>>(emptyMap()) }
+                    var highlightedKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+                    // Series colours for the stacked legend: theme accents first, then a stable
+                    // hue per key once those run out.
+                    val seriesPalette = listOf(
+                        colorScheme.primary,
+                        bitchatPalette.link,
+                        bitchatPalette.accentOrange,
+                        colorScheme.error,
+                        bitchatPalette.accentPurple,
+                    )
+                    val colorForKey = remember { mutableStateMapOf<String, Color>() }
+                    fun stableColorFor(key: String): Color {
+                        // Deterministic fallback color based on key hash using HSV palette
+                        val h = (key.hashCode().toUInt().toInt() and 0x7FFFFFFF) % 360
+                        return Color.hsv(h.toFloat(), 0.65f, 0.95f)
+                    }
+                    // Ensure colors are assigned for current keys before drawing
+                    fun ensureColors(keys: List<String>) {
+                        keys.forEachIndexed { idx, k ->
+                            colorForKey.putIfAbsent(k, seriesPalette.getOrNull(idx) ?: stableColorFor(k))
                         }
+                    }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Mode selector
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = graphMode == GraphMode.OVERALL,
-                                    onClick = { graphMode = GraphMode.OVERALL },
-                                    label = { Text("Overall") }
-                                )
-                                FilterChip(
-                                    selected = graphMode == GraphMode.PER_DEVICE,
-                                    onClick = { graphMode = GraphMode.PER_DEVICE },
-                                    label = { Text("Per Device") },
-                                    leadingIcon = { Icon(Icons.Filled.Devices, contentDescription = null) }
-                                )
-                                FilterChip(
-                                    selected = graphMode == GraphMode.PER_PEER,
-                                    onClick = { graphMode = GraphMode.PER_PEER },
-                                    label = { Text("Per Peer") },
-                                    leadingIcon = { Icon(Icons.Filled.SettingsEthernet, contentDescription = null) }
-                                )
-                            }
-
-                            // Time series state
-                            var overallSeriesIncoming by rememberSaveable { mutableStateOf(List(60) { 0f }) }
-                            var overallSeriesOutgoing by rememberSaveable { mutableStateOf(List(60) { 0f }) }
-                            var stackedKeysIncoming by rememberSaveable { mutableStateOf(listOf<String>()) }
-                            var stackedKeysOutgoing by rememberSaveable { mutableStateOf(listOf<String>()) }
-                            var stackedSeriesIncoming by rememberSaveable { mutableStateOf<Map<String, List<Float>>>(emptyMap()) }
-                            var stackedSeriesOutgoing by rememberSaveable { mutableStateOf<Map<String, List<Float>>>(emptyMap()) }
-                            var highlightedKey by rememberSaveable { mutableStateOf<String?>(null) }
-
-                            // Color palette for stacked legend
-                            val palette = remember {
-                                listOf(
-                                    Color(0xFF00C851), Color(0xFF007AFF), Color(0xFFFF9500), Color(0xFFFF3B30),
-                                    Color(0xFF5AC8FA), Color(0xFFAF52DE), Color(0xFFFF2D55), Color(0xFF34C759),
-                                    Color(0xFFFFCC00), Color(0xFF5856D6)
-                                )
-                            }
-                            val colorForKey = remember { mutableStateMapOf<String, Color>() }
-                            fun stableColorFor(key: String): Color {
-                                // Deterministic fallback color based on key hash using HSV palette
-                                val h = (key.hashCode().toUInt().toInt() and 0x7FFFFFFF) % 360
-                                return Color.hsv(h.toFloat(), 0.65f, 0.95f)
-                            }
-                            // Ensure colors are assigned for current keys before drawing
-                            fun ensureColors(keys: List<String>) {
-                                keys.forEachIndexed { idx, k ->
-                                    colorForKey.putIfAbsent(k, palette.getOrNull(idx) ?: stableColorFor(k))
+                    LaunchedEffect(isPresented, graphMode) {
+                        while (isPresented) {
+                            when (graphMode) {
+                                GraphMode.OVERALL -> {
+                                    val sIn = relayStats.lastSecondIncoming.toFloat()
+                                    val sOut = relayStats.lastSecondOutgoing.toFloat()
+                                    overallSeriesIncoming = (overallSeriesIncoming + sIn).takeLast(60)
+                                    overallSeriesOutgoing = (overallSeriesOutgoing + sOut).takeLast(60)
                                 }
-                            }
-
-                            LaunchedEffect(isPresented, graphMode) {
-                                while (isPresented) {
-                                    when (graphMode) {
-                                        GraphMode.OVERALL -> {
-                                            val sIn = relayStats.lastSecondIncoming.toFloat()
-                                            val sOut = relayStats.lastSecondOutgoing.toFloat()
-                                            overallSeriesIncoming = (overallSeriesIncoming + sIn).takeLast(60)
-                                            overallSeriesOutgoing = (overallSeriesOutgoing + sOut).takeLast(60)
+                                GraphMode.PER_DEVICE -> {
+                                    val snapshotIn = perDeviceIncoming
+                                    val snapshotOut = perDeviceOutgoing
+                                    fun advance(base: Map<String, List<Float>>, snap: Map<String, Int>): Map<String, List<Float>> {
+                                        val next = mutableMapOf<String, List<Float>>()
+                                        val union = (base.keys + snap.keys).toSet()
+                                        union.forEach { k ->
+                                            val prev = base[k] ?: List(60) { 0f }
+                                            val s = (snap[k] ?: 0).toFloat()
+                                            next[k] = (prev + s).takeLast(60)
                                         }
-                                        GraphMode.PER_DEVICE -> {
-                                            val snapshotIn = perDeviceIncoming
-                                            val snapshotOut = perDeviceOutgoing
-                                            fun advance(base: Map<String, List<Float>>, snap: Map<String, Int>): Map<String, List<Float>> {
-                                                val next = mutableMapOf<String, List<Float>>()
-                                                val union = (base.keys + snap.keys).toSet()
-                                                union.forEach { k ->
-                                                    val prev = base[k] ?: List(60) { 0f }
-                                                    val s = (snap[k] ?: 0).toFloat()
-                                                    next[k] = (prev + s).takeLast(60)
-                                                }
-                                                return next
-                                            }
-                                            // Advance and prune fully-stale series (all-zero in visible window)
-                                            stackedSeriesIncoming = advance(stackedSeriesIncoming, snapshotIn).filterValues { series -> series.any { it != 0f } }
-                                            stackedSeriesOutgoing = advance(stackedSeriesOutgoing, snapshotOut).filterValues { series -> series.any { it != 0f } }
-                                            stackedKeysIncoming = stackedSeriesIncoming.keys.sorted()
-                                            stackedKeysOutgoing = stackedSeriesOutgoing.keys.sorted()
-                                        }
-                                        GraphMode.PER_PEER -> {
-                                            val snapshotIn = perPeerIncoming
-                                            val snapshotOut = perPeerOutgoing
-                                            fun advance(base: Map<String, List<Float>>, snap: Map<String, Int>): Map<String, List<Float>> {
-                                                val next = mutableMapOf<String, List<Float>>()
-                                                val union = (base.keys + snap.keys).toSet()
-                                                union.forEach { k ->
-                                                    val prev = base[k] ?: List(60) { 0f }
-                                                    val s = (snap[k] ?: 0).toFloat()
-                                                    next[k] = (prev + s).takeLast(60)
-                                                }
-                                                return next
-                                            }
-                                            stackedSeriesIncoming = advance(stackedSeriesIncoming, snapshotIn).filterValues { series -> series.any { it != 0f } }
-                                            stackedSeriesOutgoing = advance(stackedSeriesOutgoing, snapshotOut).filterValues { series -> series.any { it != 0f } }
-                                            stackedKeysIncoming = stackedSeriesIncoming.keys.sorted()
-                                            stackedKeysOutgoing = stackedSeriesOutgoing.keys.sorted()
-                                        }
+                                        return next
                                     }
-                                    kotlinx.coroutines.delay(1000)
+                                    // Advance and prune fully-stale series (all-zero in visible window)
+                                    stackedSeriesIncoming = advance(stackedSeriesIncoming, snapshotIn).filterValues { series -> series.any { it != 0f } }
+                                    stackedSeriesOutgoing = advance(stackedSeriesOutgoing, snapshotOut).filterValues { series -> series.any { it != 0f } }
+                                    stackedKeysIncoming = stackedSeriesIncoming.keys.sorted()
+                                    stackedKeysOutgoing = stackedSeriesOutgoing.keys.sorted()
+                                }
+                                GraphMode.PER_PEER -> {
+                                    val snapshotIn = perPeerIncoming
+                                    val snapshotOut = perPeerOutgoing
+                                    fun advance(base: Map<String, List<Float>>, snap: Map<String, Int>): Map<String, List<Float>> {
+                                        val next = mutableMapOf<String, List<Float>>()
+                                        val union = (base.keys + snap.keys).toSet()
+                                        union.forEach { k ->
+                                            val prev = base[k] ?: List(60) { 0f }
+                                            val s = (snap[k] ?: 0).toFloat()
+                                            next[k] = (prev + s).takeLast(60)
+                                        }
+                                        return next
+                                    }
+                                    stackedSeriesIncoming = advance(stackedSeriesIncoming, snapshotIn).filterValues { series -> series.any { it != 0f } }
+                                    stackedSeriesOutgoing = advance(stackedSeriesOutgoing, snapshotOut).filterValues { series -> series.any { it != 0f } }
+                                    stackedKeysIncoming = stackedSeriesIncoming.keys.sorted()
+                                    stackedKeysOutgoing = stackedSeriesOutgoing.keys.sorted()
                                 }
                             }
-                            
-                            // Helper functions moved to top-level composable below to avoid scope issues
+                            kotlinx.coroutines.delay(1000)
+                        }
+                    }
 
-                            // Render two blocks: Incoming and Outgoing
-                            Text("Incoming", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                            Text(
-                                "${relayStats.lastSecondIncoming}/s • ${relayStats.lastMinuteIncoming}/m • ${relayStats.last15MinuteIncoming}/15m • total ${relayStats.totalIncomingCount}",
-                                fontFamily = BitchatFontFamily, fontSize = 10.sp, color = colorScheme.onSurface.copy(alpha = 0.6f)
+                    val legendTitleFor: (String) -> String = { key ->
+                        when (graphMode) {
+                            GraphMode.PER_PEER -> {
+                                val nick = nicknameMap.value[key]
+                                val prefix = key.take(6)
+                                if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix
+                            }
+                            GraphMode.PER_DEVICE -> {
+                                val device = key
+                                val pid = connectedDevices.firstOrNull { it.deviceAddress == device }?.peerID
+                                    ?: devicePeerMap.value[device]
+                                if (pid != null) {
+                                    val nick = nicknameMap.value[pid]
+                                    val prefix = pid.take(6)
+                                    "$device (${if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix})"
+                                } else device
+                            }
+                            else -> key
+                        }
+                    }
+
+                    GroupedSection {
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.PowerSettingsNew,
+                            tileColor = bitchatPalette.accentOrange,
+                            title = stringResource(R.string.debug_packet_relay),
+                            checked = packetRelayed,
+                            onCheckedChange = { manager.setPacketRelayEnabled(it) }
+                        )
+                        GroupedDivider()
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Mode selector: overall vs per-connection vs per-peer
+                            BitchatSegmentedControl(
+                                options = listOf("Overall", "Per Device", "Per Peer"),
+                                selectedIndex = graphMode.ordinal,
+                                onSelect = { graphMode = GraphMode.entries[it] },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(Modifier.height(4.dp))
+                            RelayDirectionHeader(
+                                title = "Incoming",
+                                stats = "${relayStats.lastSecondIncoming}/s • ${relayStats.lastMinuteIncoming}/m • ${relayStats.last15MinuteIncoming}/15m • total ${relayStats.totalIncomingCount}"
                             )
                             DrawGraphBlock(
                                 title = "Incoming",
@@ -666,26 +747,7 @@ fun DebugSettingsSheet(
                                 onToggleHighlight = { key -> highlightedKey = if (highlightedKey == key) null else key },
                                 ensureColors = { keys -> ensureColors(keys) },
                                 colorForKey = { k -> colorForKey[k] ?: stableColorFor(k) },
-                                legendTitleFor = { key ->
-                                    when (graphMode) {
-                                        GraphMode.PER_PEER -> {
-                                            val nick = nicknameMap.value[key]
-                                            val prefix = key.take(6)
-                                            if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix
-                                        }
-                                        GraphMode.PER_DEVICE -> {
-                                            val device = key
-                                            val pid = connectedDevices.firstOrNull { it.deviceAddress == device }?.peerID
-                                                ?: devicePeerMap.value[device]
-                                            if (pid != null) {
-                                                val nick = nicknameMap.value[pid]
-                                                val prefix = pid.take(6)
-                                                "$device (${if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix})"
-                                            } else device
-                                        }
-                                        else -> key
-                                    }
-                                },
+                                legendTitleFor = legendTitleFor,
                                 legendMetricsFor = { key ->
                                     when (graphMode) {
                                         GraphMode.PER_PEER -> {
@@ -704,13 +766,11 @@ fun DebugSettingsSheet(
                                     }
                                 }
                             )
-                            if (graphMode != GraphMode.OVERALL && stackedKeysIncoming.isNotEmpty()) { /* legend printed inside DrawGraphBlock */ }
 
                             Spacer(Modifier.height(8.dp))
-                            Text("Outgoing", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                            Text(
-                                "${relayStats.lastSecondOutgoing}/s • ${relayStats.lastMinuteOutgoing}/m • ${relayStats.last15MinuteOutgoing}/15m • total ${relayStats.totalOutgoingCount}",
-                                fontFamily = BitchatFontFamily, fontSize = 10.sp, color = colorScheme.onSurface.copy(alpha = 0.6f)
+                            RelayDirectionHeader(
+                                title = "Outgoing",
+                                stats = "${relayStats.lastSecondOutgoing}/s • ${relayStats.lastMinuteOutgoing}/m • ${relayStats.last15MinuteOutgoing}/15m • total ${relayStats.totalOutgoingCount}"
                             )
                             DrawGraphBlock(
                                 title = "Outgoing",
@@ -722,26 +782,7 @@ fun DebugSettingsSheet(
                                 onToggleHighlight = { key -> highlightedKey = if (highlightedKey == key) null else key },
                                 ensureColors = { keys -> ensureColors(keys) },
                                 colorForKey = { k -> colorForKey[k] ?: stableColorFor(k) },
-                                legendTitleFor = { key ->
-                                    when (graphMode) {
-                                        GraphMode.PER_PEER -> {
-                                            val nick = nicknameMap.value[key]
-                                            val prefix = key.take(6)
-                                            if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix
-                                        }
-                                        GraphMode.PER_DEVICE -> {
-                                            val device = key
-                                            val pid = connectedDevices.firstOrNull { it.deviceAddress == device }?.peerID
-                                                ?: devicePeerMap.value[device]
-                                            if (pid != null) {
-                                                val nick = nicknameMap.value[pid]
-                                                val prefix = pid.take(6)
-                                                "$device (${if (!nick.isNullOrBlank()) "$nick ($prefix)" else prefix})"
-                                            } else device
-                                        }
-                                        else -> key
-                                    }
-                                },
+                                legendTitleFor = legendTitleFor,
                                 legendMetricsFor = { key ->
                                     when (graphMode) {
                                         GraphMode.PER_PEER -> {
@@ -760,175 +801,196 @@ fun DebugSettingsSheet(
                                     }
                                 }
                             )
-                            if (graphMode != GraphMode.OVERALL && stackedKeysOutgoing.isNotEmpty()) { /* legend printed inside DrawGraphBlock */ }
                         }
                     }
                 }
-            }
 
-            // Wi‑Fi Aware controls and status
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val running by com.bitchat.android.wifiaware.WifiAwareController.running.collectAsState()
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.WifiTethering, contentDescription = null, tint = Color(0xFF9C27B0))
-                            Text("Wi‑Fi Aware", fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.weight(1f))
-                            val wifiStatusText = when {
-                                !wifiAwareSupported -> "unsupported"
-                                running -> "running"
-                                !wifiAwareAvailable -> "unavailable"
-                                else -> "stopped"
-                            }
-                            Text(wifiStatusText, fontFamily = BitchatFontFamily, fontSize = 12.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        }
-                        if (!wifiAwareSupported) {
-                            Text(
-                                wifiAwareSupportStatus?.reason ?: "Wi-Fi Aware is not supported on this device",
-                                fontFamily = BitchatFontFamily,
-                                fontSize = 11.sp,
-                                color = colorScheme.onSurface.copy(alpha = 0.6f)
+                // Wi‑Fi Aware controls and status
+                item {
+                    val running by com.bitchat.android.wifiaware.WifiAwareController.running.collectAsState()
+                    val wifiStatusText = when {
+                        !wifiAwareSupported -> "unsupported"
+                        running -> "running"
+                        !wifiAwareAvailable -> "unavailable"
+                        else -> "stopped"
+                    }
+                    GroupedSection(
+                        title = "Wi‑Fi Aware",
+                        footer = if (!wifiAwareSupported) {
+                            wifiAwareSupportStatus?.reason ?: "Wi-Fi Aware is not supported on this device"
+                        } else {
+                            null
+                        },
+                        titleTrailing = {
+                            StatusPill(
+                                text = wifiStatusText,
+                                color = if (running) colorScheme.primary else colorScheme.onSurfaceVariant
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AssistChip(
-                                onClick = enableWifiAware,
-                                enabled = wifiAwareSupported,
-                                label = { Text("Start") }
-                            )
-                            AssistChip(onClick = { manager.setWifiAwareEnabled(false) }, label = { Text("Stop") })
-                            AssistChip(
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BitchatTonalButton(text = "Start", onClick = enableWifiAware, enabled = wifiAwareSupported)
+                            BitchatTonalButton(text = "Stop", onClick = { manager.setWifiAwareEnabled(false) })
+                            BitchatTonalButton(
+                                text = "Announce",
                                 onClick = { com.bitchat.android.wifiaware.WifiAwareController.getService()?.sendBroadcastAnnounce() },
-                                enabled = running,
-                                label = { Text("Announce") }
+                                enabled = running
                             )
                         }
-                        Text("Discovered: ${wifiAwareDiscovered.size}", fontFamily = BitchatFontFamily, fontSize = 12.sp)
+                        GroupedDivider()
+                        DebugListHeader(title = "Discovered", count = wifiAwareDiscovered.size)
                         if (wifiAwareDiscovered.isEmpty()) {
-                            Text("No discoveries yet", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
+                            DebugCardNote("No discoveries yet")
                         } else {
-                            wifiAwareDiscovered.entries.take(50).forEach { (peer, nick) ->
-                                Text("• ${if (nick.isBlank()) peer.take(8) + "…" else nick} (${peer.take(8)}…) ", fontFamily = BitchatFontFamily, fontSize = 12.sp)
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+                                wifiAwareDiscovered.entries.take(50).forEach { (peer, nick) ->
+                                    Text(
+                                        "${if (nick.isBlank()) peer.take(8) + "…" else nick} (${peer.take(8)}…)",
+                                        style = debugMonoStyle(),
+                                        color = colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
-                        Divider()
-                        Text("Connected: ${wifiAwareConnected.size}", fontFamily = BitchatFontFamily, fontSize = 12.sp)
+                        GroupedDivider()
+                        DebugListHeader(title = "Connected", count = wifiAwareConnected.size)
                         if (wifiAwareConnected.isEmpty()) {
-                            Text("No active sockets", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
+                            DebugCardNote("No active sockets")
                         } else {
-                            wifiAwareConnected.entries.take(50).forEach { (peer, ip) ->
-                                Text("• ${peer.take(8)}… @ $ip", fontFamily = BitchatFontFamily, fontSize = 12.sp)
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+                                wifiAwareConnected.entries.take(50).forEach { (peer, ip) ->
+                                    Text("${peer.take(8)}… @ $ip", style = debugMonoStyle(), color = colorScheme.onSurface)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Connected devices
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.SettingsEthernet, contentDescription = null, tint = Color(0xFF9C27B0))
-                            Text("Sync settings", fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Text(stringResource(R.string.debug_max_packets_per_sync_fmt, seenCapacity), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Slider(value = seenCapacity.toFloat(), onValueChange = { manager.setSeenPacketCapacity(it.toInt()) }, valueRange = 10f..1000f, steps = 99)
-                        Text(stringResource(R.string.debug_max_gcs_filter_size_fmt, gcsMaxBytes), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Slider(value = gcsMaxBytes.toFloat(), onValueChange = { manager.setGcsMaxBytes(it.toInt()) }, valueRange = 128f..1024f, steps = 0)
-                        Text(stringResource(R.string.debug_target_fpr_fmt, gcsFpr), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                        Slider(value = gcsFpr.toFloat(), onValueChange = { manager.setGcsFprPercent(it.toDouble()) }, valueRange = 0.1f..5.0f, steps = 49)
-                        val p = remember(gcsFpr) { com.bitchat.android.sync.GCSFilter.deriveP(gcsFpr / 100.0) }
-                        val nmax = remember(gcsFpr, gcsMaxBytes) { com.bitchat.android.sync.GCSFilter.estimateMaxElementsForSize(gcsMaxBytes, p) }
-                        Text(stringResource(R.string.debug_derived_p_fmt, p.toString(), nmax.toString()), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
+                // Sync settings
+                item {
+                    val p = remember(gcsFpr) { com.bitchat.android.sync.GCSFilter.deriveP(gcsFpr / 100.0) }
+                    val nmax = remember(gcsFpr, gcsMaxBytes) { com.bitchat.android.sync.GCSFilter.estimateMaxElementsForSize(gcsMaxBytes, p) }
+                    GroupedSection(title = stringResource(R.string.debug_sync_settings)) {
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_max_packets_per_sync_fmt, seenCapacity),
+                            valueText = "",
+                            value = seenCapacity.toFloat(),
+                            onValueChange = { manager.setSeenPacketCapacity(it.toInt()) },
+                            valueRange = 10f..1000f,
+                            steps = 99
+                        )
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_max_gcs_filter_size_fmt, gcsMaxBytes),
+                            valueText = "",
+                            value = gcsMaxBytes.toFloat(),
+                            onValueChange = { manager.setGcsMaxBytes(it.toInt()) },
+                            valueRange = 128f..1024f,
+                            steps = 0
+                        )
+                        DebugSliderRow(
+                            label = stringResource(R.string.debug_target_fpr_fmt, gcsFpr),
+                            valueText = "",
+                            value = gcsFpr.toFloat(),
+                            onValueChange = { manager.setGcsFprPercent(it.toDouble()) },
+                            valueRange = 0.1f..5.0f,
+                            steps = 49
+                        )
+                        GroupedDivider()
+                        DebugCardNote(
+                            stringResource(R.string.debug_derived_p_fmt, p.toString(), nmax.toString()),
+                            mono = true
+                        )
                     }
                 }
-            }
 
-            // Connected devices
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Devices, contentDescription = null, tint = Color(0xFF4CAF50))
-                            Text(stringResource(R.string.debug_connected_devices), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        val localAddr = remember { meshService.connectionManager.getLocalAdapterAddress() }
-                        Text(stringResource(R.string.debug_our_device_id_fmt, localAddr ?: stringResource(R.string.unknown)), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
+                // Connected devices
+                item {
+                    val localAddr = remember { meshService.connectionManager.getLocalAdapterAddress() }
+                    GroupedSection(title = stringResource(R.string.debug_connected_devices)) {
+                        DebugCardNote(
+                            stringResource(R.string.debug_our_device_id_fmt, localAddr ?: stringResource(R.string.unknown)),
+                            mono = true
+                        )
                         if (connectedDevices.isEmpty()) {
-                            Text("None", fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
+                            GroupedDivider()
+                            DebugCardNote(stringResource(R.string.debug_none))
                         } else {
                             connectedDevices.forEach { dev ->
-                                Surface(shape = RoundedCornerShape(8.dp), color = colorScheme.surface.copy(alpha = 0.6f)) {
-                                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text((dev.peerID ?: stringResource(R.string.unknown)) + " • ${dev.deviceAddress}", fontFamily = BitchatFontFamily, fontSize = 12.sp)
-                                            val roleLabel = if (dev.connectionType == ConnectionType.GATT_SERVER) stringResource(R.string.debug_role_server) else stringResource(R.string.debug_role_client)
-                                            Text("${dev.nickname ?: ""} • " + stringResource(R.string.debug_rssi_fmt, dev.rssi ?: stringResource(R.string.debug_question_mark)) + " • $roleLabel" + (if (dev.isDirectConnection) stringResource(R.string.debug_direct_suffix) else ""), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                                        }
-                                        Text(stringResource(R.string.debug_disconnect), color = Color(0xFFBF1A1A), fontFamily = BitchatFontFamily, modifier = Modifier.clickable {
-                                            meshService.connectionManager.disconnectAddress(dev.deviceAddress)
-                                        })
-                                    }
+                                GroupedDivider()
+                                val roleLabel = if (dev.connectionType == ConnectionType.GATT_SERVER) {
+                                    stringResource(R.string.debug_role_server)
+                                } else {
+                                    stringResource(R.string.debug_role_client)
                                 }
+                                DebugDeviceRow(
+                                    title = (dev.peerID ?: stringResource(R.string.unknown)) + " • ${dev.deviceAddress}",
+                                    detail = "${dev.nickname ?: ""} • " +
+                                        stringResource(R.string.debug_rssi_fmt, dev.rssi ?: stringResource(R.string.debug_question_mark)) +
+                                        " • $roleLabel" +
+                                        (if (dev.isDirectConnection) stringResource(R.string.debug_direct_suffix) else ""),
+                                    actionText = stringResource(R.string.debug_disconnect),
+                                    actionColor = colorScheme.error,
+                                    onAction = { meshService.connectionManager.disconnectAddress(dev.deviceAddress) }
+                                )
                             }
                         }
                     }
                 }
-            }
 
-            // Recent scan results
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Bluetooth, contentDescription = null, tint = Color(0xFF007AFF))
-                            Text(stringResource(R.string.debug_recent_scan_results), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
+                // Recent scan results
+                item {
+                    GroupedSection(title = stringResource(R.string.debug_recent_scan_results)) {
                         if (scanResults.isEmpty()) {
-                            Text(stringResource(R.string.debug_none), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.6f))
+                            DebugCardNote(stringResource(R.string.debug_none))
                         } else {
-                            scanResults.forEach { res ->
-                                Surface(shape = RoundedCornerShape(8.dp), color = colorScheme.surface.copy(alpha = 0.6f)) {
-                                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text((res.peerID ?: stringResource(R.string.unknown)) + " • ${res.deviceAddress}", fontFamily = BitchatFontFamily, fontSize = 12.sp)
-                                            Text(stringResource(R.string.debug_rssi_fmt, res.rssi.toString()), fontFamily = BitchatFontFamily, fontSize = 11.sp, color = colorScheme.onSurface.copy(alpha = 0.7f))
-                                        }
-                                        Text(stringResource(R.string.debug_connect), color = Color(0xFF00C851), fontFamily = BitchatFontFamily, modifier = Modifier.clickable {
-                                            meshService.connectionManager.connectToAddress(res.deviceAddress)
-                                        })
-                                    }
+                            scanResults.forEachIndexed { index, res ->
+                                if (index > 0) GroupedDivider()
+                                DebugDeviceRow(
+                                    title = (res.peerID ?: stringResource(R.string.unknown)) + " • ${res.deviceAddress}",
+                                    detail = stringResource(R.string.debug_rssi_fmt, res.rssi.toString()),
+                                    actionText = stringResource(R.string.debug_connect),
+                                    actionColor = colorScheme.primary,
+                                    onAction = { meshService.connectionManager.connectToAddress(res.deviceAddress) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Debug console
+                item {
+                    GroupedSection(
+                        title = stringResource(R.string.debug_debug_console),
+                        titleTrailing = {
+                            BitchatTextButton(
+                                text = stringResource(R.string.debug_clear),
+                                onClick = { manager.clearDebugMessages() },
+                                color = colorScheme.error
+                            )
+                        }
+                    ) {
+                        if (debugMessages.isEmpty()) {
+                            DebugCardNote(stringResource(R.string.debug_none))
+                        } else {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 260.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                debugMessages.takeLast(100).reversed().forEach { msg ->
+                                    Text("${msg.content}", style = debugMonoSmallStyle(), color = colorScheme.onSurface)
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            // Debug console
-            item {
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceVariant.copy(alpha = 0.2f)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.BugReport, contentDescription = null, tint = Color(0xFFFF9500))
-                            Text(stringResource(R.string.debug_debug_console), fontFamily = BitchatFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.weight(1f))
-                            Text(stringResource(R.string.debug_clear), color = Color(0xFFBF1A1A), fontFamily = BitchatFontFamily, modifier = Modifier.clickable {
-                                manager.clearDebugMessages()
-                            })
-                        }
-                        Column(Modifier.heightIn(max = 260.dp).background(colorScheme.surface.copy(alpha = 0.5f)).padding(8.dp)) {
-                            debugMessages.takeLast(100).reversed().forEach { msg ->
-                                Text("${msg.content}", fontFamily = BitchatFontFamily, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-                item { Spacer(Modifier.height(16.dp)) }
             }
 
             BitchatSheetTopBar(
@@ -938,12 +1000,12 @@ fun DebugSettingsSheet(
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.BugReport,
-                            contentDescription = null,
-                            tint = Color(0xFFFF9500)
+                        IconTile(
+                            icon = Icons.Filled.BugReport,
+                            color = bitchatPalette.accentOrange,
+                            size = 28.dp
                         )
                         BitchatSheetTitle(
                             text = stringResource(R.string.debug_tools)
@@ -955,6 +1017,30 @@ fun DebugSettingsSheet(
     }
 }
 
+/** Direction label with its live counters in mono. */
+@Composable
+private fun RelayDirectionHeader(title: String, stats: String) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurface)
+        Text(stats, style = debugMonoSmallStyle(), color = colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Sub-list heading inside a card: label plus mono count. */
+@Composable
+private fun DebugListHeader(title: String, count: Int) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Text(count.toString(), style = debugMonoStyle(), color = colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DrawGraphBlock(
     title: String,
@@ -970,6 +1056,9 @@ private fun DrawGraphBlock(
     legendMetricsFor: (String) -> String
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val axisColor = LocalBitchatPalette.current.cardDivider
+    val overallColor = colorScheme.primary
+    val axisLabelStyle = debugMonoSmallStyle()
     val leftGutter = 40.dp
     Box(Modifier.fillMaxWidth().height(56.dp)) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -979,7 +1068,7 @@ private fun DrawGraphBlock(
             val w = availW / barCount
             val h = size.height
             drawLine(
-                color = Color(0x33888888),
+                color = axisColor,
                 start = androidx.compose.ui.geometry.Offset(axisPx, h - 1f),
                 end = androidx.compose.ui.geometry.Offset(size.width, h - 1f),
                 strokeWidth = 1f
@@ -995,7 +1084,7 @@ private fun DrawGraphBlock(
                             val barHeight = (h * ratio).coerceAtLeast(0f)
                             if (barHeight > 0.5f) {
                                 drawRect(
-                                    color = Color(0xFF00C851),
+                                    color = overallColor,
                                     topLeft = androidx.compose.ui.geometry.Offset(x = axisPx + i * w, y = h - barHeight),
                                     size = androidx.compose.ui.geometry.Size(w, barHeight)
                                 )
@@ -1042,9 +1131,8 @@ private fun DrawGraphBlock(
             Box(Modifier.width(leftGutter).fillMaxHeight()) {
                 Text(
                     "p/s",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 10.sp,
-                    color = colorScheme.onSurface.copy(alpha = 0.7f),
+                    style = axisLabelStyle,
+                    color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp).rotate(-90f)
                 )
                 val topLabel = when (graphMode) {
@@ -1056,16 +1144,14 @@ private fun DrawGraphBlock(
                 }
                 Text(
                     topLabel,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 10.sp,
-                    color = colorScheme.onSurface.copy(alpha = 0.7f),
+                    style = axisLabelStyle,
+                    color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp)
                 )
                 Text(
                     "0",
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 10.sp,
-                    color = colorScheme.onSurface.copy(alpha = 0.7f),
+                    style = axisLabelStyle,
+                    color = colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp)
                 )
             }
@@ -1075,22 +1161,35 @@ private fun DrawGraphBlock(
 
     val drawKeys = if (stackedKeys.isNotEmpty()) stackedKeys else stackedSeries.keys.sorted()
     if (graphMode != GraphMode.OVERALL && drawKeys.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                drawKeys.forEach { key ->
-                    val baseColor = colorForKey(key)
-                    val dimmed = highlightedKey != null && highlightedKey != key
-                    val swatchColor = if (dimmed) baseColor.copy(alpha = 0.35f) else baseColor
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.clickable { onToggleHighlight(key) }
-                    ) {
-                        Box(Modifier.size(10.dp).background(swatchColor, RoundedCornerShape(2.dp)))
-                        Column {
-                            Text(legendTitleFor(key), fontFamily = BitchatFontFamily, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dimmed) 0.6f else 0.95f))
-                            Text(legendMetricsFor(key), fontFamily = BitchatFontFamily, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dimmed) 0.45f else 0.75f))
-                        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            drawKeys.forEach { key ->
+                val baseColor = colorForKey(key)
+                val dimmed = highlightedKey != null && highlightedKey != key
+                val swatchColor = if (dimmed) baseColor.copy(alpha = 0.35f) else baseColor
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onToggleHighlight(key) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Box(Modifier.size(10.dp).background(swatchColor, RoundedCornerShape(3.dp)))
+                    Column {
+                        Text(
+                            legendTitleFor(key),
+                            style = axisLabelStyle,
+                            color = colorScheme.onSurface.copy(alpha = if (dimmed) 0.6f else 1f)
+                        )
+                        Text(
+                            legendMetricsFor(key),
+                            style = axisLabelStyle,
+                            color = colorScheme.onSurfaceVariant.copy(alpha = if (dimmed) 0.6f else 1f)
+                        )
                     }
                 }
             }

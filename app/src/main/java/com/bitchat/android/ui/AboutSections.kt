@@ -1,63 +1,78 @@
 package com.bitchat.android.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.GroupedDivider
+import com.bitchat.android.core.ui.component.polished.GroupedRow
+import com.bitchat.android.core.ui.component.polished.GroupedRowDividerInsetWithIcon
+import com.bitchat.android.core.ui.component.polished.GroupedSection
+import com.bitchat.android.core.ui.component.polished.IconTile
+import com.bitchat.android.core.ui.component.polished.SectionTitle
 import com.bitchat.android.core.ui.icon.BitChatIcon
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
- * Building blocks for the redesigned About sheet.
+ * Building blocks for the About / Settings sheet, plus a few sheet primitives other sheets share.
  *
  * Kept in a separate file from [AboutSheet] because the sheet itself is mostly wiring for
  * preferences, whereas these are pure presentation.
  */
 
-/** Horizontal inset shared by every About section, so cards and labels align to one grid. */
-internal val AboutHorizontalPadding = 20.dp
+/** Horizontal inset shared by every sheet section, so cards and labels align to one grid. */
+internal val AboutHorizontalPadding = 16.dp
 
-/** Card corner radius for grouped rows. */
+/** Card corner radius for grouped rows (`shapes.medium`). */
 internal val AboutCardShape = RoundedCornerShape(16.dp)
 
 /** Leading icon column in settings-style sheet rows. */
@@ -86,26 +101,20 @@ enum class AboutTab {
     Settings,
 }
 
-/**
- * Small uppercase section label, e.g. `SETTINGS`.
- *
- * Uppercasing happens here rather than in the string resource so translators supply natural
- * sentence case and locales without a case distinction are unaffected.
- */
+/** Muted label naming a group of rows, aligned with the card edge below it. */
 @Composable
 internal fun AboutSectionLabel(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
-    Text(
-        text = text.uppercase(),
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
-        modifier = modifier.padding(start = AboutHorizontalPadding, top = 24.dp, bottom = 8.dp)
+    SectionTitle(
+        text = text,
+        modifier = modifier.padding(
+            start = AboutHorizontalPadding + 4.dp,
+            end = AboutHorizontalPadding + 4.dp,
+            top = 24.dp,
+            bottom = 8.dp
+        )
     )
 }
 
@@ -124,8 +133,8 @@ internal fun SheetIconSectionHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = AboutHorizontalPadding + 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -139,18 +148,14 @@ internal fun SheetIconSectionHeader(
             )
             Text(
                 text = title,
-                fontSize = 17.sp,
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.primary
+                style = MaterialTheme.typography.titleMedium,
+                color = colorScheme.onSurface
             )
         }
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                fontFamily = BitchatFontFamily,
+                style = MaterialTheme.typography.bodySmall,
                 color = colorScheme.onSurfaceVariant
             )
         }
@@ -160,16 +165,15 @@ internal fun SheetIconSectionHeader(
 /** Inset divider used inside grouped sheet cards (aligns with text column after the leading slot). */
 @Composable
 internal fun SheetCardDivider() {
-    val colorScheme = MaterialTheme.colorScheme
     HorizontalDivider(
         modifier = Modifier.padding(start = SheetRowDividerInset),
-        thickness = 1.dp,
-        color = colorScheme.outlineVariant
+        thickness = 0.5.dp,
+        color = LocalBitchatPalette.current.cardDivider
     )
 }
 
 /**
- * Centered app identity block: logo, wordmark, tagline, version.
+ * Centered app identity block: app mark on a brand tile, name, tagline and a mono version pill.
  */
 @Composable
 internal fun AboutHero(
@@ -185,51 +189,56 @@ internal fun AboutHero(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = BitChatIcon,
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier.size(64.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(76.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(colorScheme.primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = BitChatIcon,
+                contentDescription = null,
+                tint = colorScheme.onPrimary,
+                modifier = Modifier.size(44.dp)
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = stringResource(R.string.app_name),
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 40.sp,
-            // Monospace at display size leaves too much air between glyphs; pull it in slightly
-            // so the wordmark reads as a single unit.
-            letterSpacing = (-0.5).sp,
-            color = colorScheme.primary
+            style = MaterialTheme.typography.headlineLarge,
+            color = colorScheme.onSurface,
+            textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
             text = stringResource(R.string.about_tagline),
-            fontFamily = BitchatFontFamily,
-            fontSize = 16.sp,
-            color = colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyLarge,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = stringResource(R.string.version_prefix, versionName),
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            color = palette.textTertiary
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = BitchatMonoFontFamily,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.card)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
 
 /**
- * Two-up tab bar with a sliding underline indicator.
- *
- * The indicator animates its offset rather than cross-fading two static bars, which is what
- * makes the switch feel physically connected to the tap.
+ * Info / Settings switcher: a segmented control directly under the hero.
  */
 @Composable
 internal fun AboutTabBar(
@@ -237,256 +246,249 @@ internal fun AboutTabBar(
     onSelect: (AboutTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-
-    var rowWidth by remember { mutableStateOf(0.dp) }
-    val tabWidth = rowWidth / 2
-    val indicatorOffset by animateDpAsState(
-        targetValue = if (selected == AboutTab.Info) 0.dp else tabWidth,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabIndicator"
-    )
-
-    Column(
+    BitchatSegmentedControl(
+        options = listOf(
+            stringResource(R.string.about_tab_info),
+            stringResource(R.string.about_tab_settings)
+        ),
+        selectedIndex = if (selected == AboutTab.Info) 0 else 1,
+        onSelect = { index -> onSelect(if (index == 0) AboutTab.Info else AboutTab.Settings) },
+        role = Role.Tab,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = AboutHorizontalPadding)
-            .onSizeChanged { size ->
-                rowWidth = with(density) { size.width.toDp() }
-            }
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_info),
-                isSelected = selected == AboutTab.Info,
-                onClick = { onSelect(AboutTab.Info) },
-                modifier = Modifier.weight(1f)
-            )
-            AboutTabLabel(
-                text = stringResource(R.string.about_tab_settings),
-                isSelected = selected == AboutTab.Settings,
-                onClick = { onSelect(AboutTab.Settings) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Box(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-            Box(
-                modifier = Modifier
-                    // Lambda overload: the offset is animated every frame, and the non-lambda
-                    // version would invalidate composition rather than just layout.
-                    .offset { IntOffset(x = indicatorOffset.roundToPx(), y = 0) }
-                    .width(tabWidth)
-                    .height(2.dp)
-                    .background(colorScheme.primary)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutTabLabel(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    val color by animateColorAsState(
-        targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-        label = "aboutTabLabelColor"
     )
-
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clickable(onClickLabel = text) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.8.sp,
-            color = color
-        )
-    }
-}
-
-/** One line of the "How To Use" list: an icon plus a single instruction. */
-@Composable
-private fun AboutInstructionRow(
-    @DrawableRes iconRes: Int,
-    text: String
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(22.dp)
-        )
-        Text(
-            text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = colorScheme.onSurface
-        )
-    }
 }
 
 /**
- * The "How To Use" tab: a short, scannable list of the gestures that are not self-evident.
+ * iOS-style segmented control: a soft track with a sliding thumb under the selected option.
+ *
+ * The thumb is drawn behind the labels rather than laid out as a child, so the control's height
+ * follows the label text and survives large font scales. Track and thumb use the card / tonal
+ * fills so the control reads correctly on a grouped card as well as on the sheet background.
+ */
+@Composable
+internal fun BitchatSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
+    trackColor: Color = LocalBitchatPalette.current.inputSurface,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    val isLight = palette.card.luminance() > 0.5f
+    val thumbColor = if (isLight) palette.card else colorScheme.surfaceContainerHighest
+    val count = options.size.coerceAtLeast(1)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(trackColor)
+            .padding(3.dp)
+    ) {
+        val segmentWidth: Dp = maxWidth / count
+        val thumbOffset by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex.coerceIn(0, count - 1),
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "segmentThumb"
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val w = segmentWidth.toPx()
+                    drawRoundRect(
+                        color = thumbColor,
+                        topLeft = Offset(thumbOffset.toPx(), 0f),
+                        size = Size(w, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f)
+                    )
+                }
+                .selectableGroup()
+        ) {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selectedIndex
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
+                    animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                    label = "segmentLabel"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 38.dp)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = isSelected,
+                            role = role,
+                            onClick = { onSelect(index) }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = labelColor,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Switch colours shared by settings rows: white thumb, brand track, no outline. */
+@Composable
+internal fun bitchatSwitchColors(): SwitchColors {
+    val colorScheme = MaterialTheme.colorScheme
+    return SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = colorScheme.primary,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = Color.White,
+        uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+        uncheckedBorderColor = Color.Transparent,
+        disabledCheckedTrackColor = colorScheme.primary.copy(alpha = 0.38f),
+        disabledUncheckedTrackColor = colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+        disabledUncheckedBorderColor = Color.Transparent,
+        disabledCheckedBorderColor = Color.Transparent,
+    )
+}
+
+/**
+ * A grouped row whose whole surface toggles a switch: icon tile, title, subtitle, switch.
+ *
+ * The row (not the switch) owns the toggle semantics, so TalkBack announces one control with
+ * its state and the touch target spans the full width.
+ */
+@Composable
+internal fun SettingsSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    tileColor: Color = MaterialTheme.colorScheme.primary,
+    enabled: Boolean = true,
+) {
+    val palette = LocalBitchatPalette.current
+    // Cross-fade so a row becoming available (Tor finishing bootstrap) eases in.
+    val tile by animateColorAsState(
+        targetValue = if (enabled) tileColor else palette.textTertiary,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "settingsRowTile"
+    )
+    GroupedRow(
+        title = title,
+        subtitle = subtitle,
+        enabled = enabled,
+        modifier = modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onCheckedChange
+        ),
+        leading = icon?.let { { IconTile(icon = it, color = tile) } },
+        trailing = {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                colors = bitchatSwitchColors()
+            )
+        }
+    )
+}
+
+/** One capability or instruction row with a coloured tile, for the Info tab. */
+@Composable
+private fun AboutInfoRow(
+    @DrawableRes iconRes: Int,
+    tileColor: Color,
+    title: String,
+    subtitle: String? = null,
+) {
+    GroupedRow(
+        title = title,
+        subtitle = subtitle,
+        leading = {
+            IconTile(icon = ImageVector.vectorResource(iconRes), color = tileColor)
+        }
+    )
+}
+
+/**
+ * The "How To Use" group: a short, scannable list of the gestures that are not self-evident.
  */
 @Composable
 internal fun AboutHowToUseSection(modifier: Modifier = Modifier) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    val rows = listOf(
+        Triple(R.drawable.ic_spec_person, colorScheme.primary, R.string.about_howto_nickname),
+        Triple(R.drawable.ic_spec_globe, palette.accentPurple, R.string.about_howto_channels),
+        Triple(R.drawable.ic_spec_people, palette.link, R.string.about_howto_people),
+        Triple(R.drawable.ic_spec_bookmark_outline, palette.ecashEnd, R.string.about_howto_bookmark),
+        Triple(R.drawable.ic_spec_mention, palette.accentOrange, R.string.about_howto_mention),
+        Triple(R.drawable.ic_spec_command, colorScheme.onSurfaceVariant, R.string.about_howto_commands),
+        Triple(R.drawable.ic_spec_waveform, colorScheme.error, R.string.about_howto_panic),
+    )
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.about_how_to_use_heading),
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = colorScheme.primary,
-            modifier = Modifier.padding(
-                start = AboutHorizontalPadding,
-                top = 20.dp,
-                bottom = 8.dp
-            )
-        )
-
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_person,
-            text = stringResource(R.string.about_howto_nickname)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_globe,
-            text = stringResource(R.string.about_howto_channels)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_people,
-            text = stringResource(R.string.about_howto_people)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_bookmark_outline,
-            text = stringResource(R.string.about_howto_bookmark)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_mention,
-            text = stringResource(R.string.about_howto_mention)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_command,
-            text = stringResource(R.string.about_howto_commands)
-        )
-        AboutInstructionRow(
-            iconRes = R.drawable.ic_spec_waveform,
-            text = stringResource(R.string.about_howto_panic)
-        )
+    GroupedSection(
+        title = stringResource(R.string.about_how_to_use_heading),
+        modifier = modifier.padding(top = 24.dp)
+    ) {
+        rows.forEachIndexed { index, (icon, tile, text) ->
+            if (index > 0) GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
+            AboutInfoRow(iconRes = icon, tileColor = tile, title = stringResource(text))
+        }
     }
 }
 
 /**
- * Capability list, laid out like [AboutHowToUseSection]: flat rows, no card surface or dividers.
+ * Capability list: what bitchat does, one grouped row per promise.
  */
 @Composable
 internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
+    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val features = listOf(
-        Triple(
-            R.drawable.ic_spec_wifi_off,
-            R.string.about_offline_mesh_title,
-            R.string.about_offline_mesh_desc
-        ),
-        Triple(
-            R.drawable.ic_spec_lock,
-            R.string.about_e2e_title,
-            R.string.about_e2e_desc
-        ),
-        Triple(
-            R.drawable.ic_spec_globe,
-            R.string.about_online_geohash_title,
-            R.string.about_online_geohash_desc
-        ),
-        Triple(
-            R.drawable.ic_spec_eye_off,
-            R.string.about_no_tracking_title,
-            R.string.about_no_tracking_desc
-        ),
+        FeatureSpec(R.drawable.ic_spec_wifi_off, colorScheme.primary, R.string.about_offline_mesh_title, R.string.about_offline_mesh_desc),
+        FeatureSpec(R.drawable.ic_spec_lock, palette.link, R.string.about_e2e_title, R.string.about_e2e_desc),
+        FeatureSpec(R.drawable.ic_spec_globe, palette.accentPurple, R.string.about_online_geohash_title, R.string.about_online_geohash_desc),
+        FeatureSpec(R.drawable.ic_spec_eye_off, colorScheme.onSurfaceVariant, R.string.about_no_tracking_title, R.string.about_no_tracking_desc),
     )
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        features.forEach { (icon, titleRes, descRes) ->
-            AboutFeatureRow(
-                iconRes = icon,
-                title = stringResource(titleRes),
-                subtitle = stringResource(descRes)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutFeatureRow(
-    @DrawableRes iconRes: Int,
-    title: String,
-    subtitle: String
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
+    GroupedSection(
+        title = stringResource(R.string.about_section_about),
+        modifier = modifier.padding(top = 24.dp)
     ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(22.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 20.sp,
-                color = colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = colorScheme.onSurfaceVariant
+        features.forEachIndexed { index, feature ->
+            if (index > 0) GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
+            AboutInfoRow(
+                iconRes = feature.iconRes,
+                tileColor = feature.tileColor,
+                title = stringResource(feature.titleRes),
+                subtitle = stringResource(feature.descRes)
             )
         }
     }
 }
+
+private data class FeatureSpec(
+    @DrawableRes val iconRes: Int,
+    val tileColor: Color,
+    val titleRes: Int,
+    val descRes: Int,
+)
 
 /**
- * Small uppercase pill, e.g. the `RECOMMENDED` badge beside the Tor routing toggle.
+ * Small rounded pill, e.g. the `Recommended` badge beside the Tor routing toggle.
  */
 @Composable
 internal fun BitchatBadge(
@@ -496,16 +498,16 @@ internal fun BitchatBadge(
     val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .background(colorScheme.primary.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(colorScheme.primary.copy(alpha = 0.15f))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {
         Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
-            color = colorScheme.primary
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.primary,
+            maxLines = 1
         )
     }
 }
@@ -516,34 +518,28 @@ internal fun BitchatBadge(
 internal val SheetHorizontalPadding = 16.dp
 
 /**
- * Section divider label used across the sheets, e.g. `BOOKMARKED`, `NEARBY`, `ON LOCATION`.
+ * Section label used across the sheets, e.g. `Bookmarked`, `Nearby`, `On location`.
  */
 @Composable
 internal fun SheetSectionLabel(
     text: String,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
-    Text(
-        text = text.uppercase(),
-        fontFamily = BitchatFontFamily,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.8.sp,
-        color = palette.textTertiary,
+    SectionTitle(
+        text = text,
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = SheetHorizontalPadding + 14.dp,
-                end = SheetHorizontalPadding,
+                start = SheetHorizontalPadding + 4.dp,
+                end = SheetHorizontalPadding + 4.dp,
                 top = 20.dp,
-                bottom = 6.dp
+                bottom = 8.dp
             )
     )
 }
 
 /**
- * Circular tinted badge holding a section's icon, used at the top of the sheets.
+ * Circular badge holding a section's icon, used at the top of the sheets.
  */
 @Composable
 internal fun SheetHeaderBadge(
@@ -554,23 +550,24 @@ internal fun SheetHeaderBadge(
     Box(
         modifier = modifier
             .size(44.dp)
-            .background(colorScheme.surface, androidx.compose.foundation.shape.CircleShape),
+            .clip(CircleShape)
+            .background(LocalBitchatPalette.current.card),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = colorScheme.primary,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(24.dp)
         )
     }
 }
 
 /**
- * Full-width destructive action, e.g. `REMOVE LOCATION ACCESS`.
+ * Full-width destructive action, e.g. `Remove location access`.
  *
- * Tinted fill plus an outline rather than a solid red button: the action is legitimate but
- * rarely wanted, and a solid red block would dominate the sheet.
+ * A soft tinted pill rather than a solid red button: the action is legitimate but rarely
+ * wanted, and a solid red block would dominate the sheet. No outline; the tint separates it.
  */
 @Composable
 internal fun SheetDestructiveButton(
@@ -586,19 +583,19 @@ internal fun SheetDestructiveButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))
+            .heightIn(min = 50.dp),
+        shape = CircleShape,
+        color = accent.copy(alpha = 0.12f)
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
             Text(
-                text = text.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = accent
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = accent,
+                textAlign = TextAlign.Center
             )
         }
     }

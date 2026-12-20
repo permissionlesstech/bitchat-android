@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,8 +36,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.PinDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,33 +57,27 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
+import com.bitchat.android.core.ui.component.polished.GroupedDivider
+import com.bitchat.android.core.ui.component.polished.GroupedHorizontalMargin
+import com.bitchat.android.core.ui.component.polished.GroupedRowDividerInsetWithIcon
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
-import com.bitchat.android.ui.AboutHorizontalPadding
 import com.bitchat.android.ui.GeohashPickerActivity
-import com.bitchat.android.ui.SheetCardDivider
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.SheetRowLeadingGutter
-import com.bitchat.android.ui.SheetRowLeadingSlot
-import com.bitchat.android.ui.SheetRowSelectedDot
-import com.bitchat.android.ui.SheetRowVertical
-import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.rememberPressScale
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
@@ -90,8 +86,8 @@ import com.bitchat.android.ui.theme.LocalBitchatPalette
  * authorized), bookmarks, or any geohash typed by hand. Nothing here touches location unless the
  * user taps "Use my location".
  *
- * Rows use the location sheet's geometry exactly: 22.dp leading slot (a 12.dp dot when
- * selected), title over a one-line subtitle, grouped in 16.dp cards under uppercase labels.
+ * Polished grouped lists: rows led by coloured icon tiles, the place's name over its geohash
+ * (in the mono data face), and a green check on the place that is open now.
  */
 @Composable
 internal fun PlaceFeedPlacePicker(
@@ -152,6 +148,7 @@ internal fun PlaceFeedPlacePicker(
         )
     }
 
+    val palette = LocalBitchatPalette.current
     Column(modifier = Modifier.fillMaxSize()) {
         if (!embedded) {
             BitchatSheetTopBar(
@@ -168,11 +165,12 @@ internal fun PlaceFeedPlacePicker(
         ) {
             if (activeChannel != null) {
                 item(key = "active") {
-                    PlaceFeedSection(stringResource(R.string.place_feed_picker_active)) {
+                    PlaceFeedSection(stringResource(R.string.place_feed_picker_active), topGap = 8.dp) {
                         PlaceRow(
                             title = activeChannel.locationName ?: stringResource(R.string.place_feed_picker_active_channel),
-                            subtitle = "#${activeChannel.geohash}",
+                            subtitle = geohashSubtitle(activeChannel.geohash),
                             iconRes = R.drawable.ic_spec_globe,
+                            tileColor = palette.link,
                             selected = current?.geohash == activeChannel.geohash,
                             onClick = { onPick(activeChannel) }
                         )
@@ -181,20 +179,27 @@ internal fun PlaceFeedPlacePicker(
             }
 
             item(key = "nearby") {
-                PlaceFeedSection(stringResource(R.string.place_feed_picker_nearby)) {
+                PlaceFeedSection(
+                    stringResource(R.string.place_feed_picker_nearby),
+                    topGap = if (activeChannel != null) 24.dp else 8.dp
+                ) {
                     when {
                         !locationAvailable -> PlaceRow(
                             title = stringResource(R.string.place_feed_enable_location),
-                            subtitle = stringResource(
-                                when (locationBlocker) {
-                                    PlaceFeedLocationBlocker.NONE -> R.string.place_feed_enable_location_desc
-                                    PlaceFeedLocationBlocker.PERMISSION_BLOCKED -> R.string.open_settings
-                                    PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
-                                }
+                            subtitle = AnnotatedString(
+                                stringResource(
+                                    when (locationBlocker) {
+                                        PlaceFeedLocationBlocker.NONE -> R.string.place_feed_enable_location_desc
+                                        PlaceFeedLocationBlocker.PERMISSION_BLOCKED -> R.string.open_settings
+                                        PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
+                                    }
+                                )
                             ),
                             iconRes = R.drawable.ic_spec_on_location_person,
+                            tileColor = MaterialTheme.colorScheme.primary,
                             selected = false,
                             titleColor = MaterialTheme.colorScheme.primary,
+                            showChevron = true,
                             onClick = onEnableLocation
                         )
                         nearby.isEmpty() -> LoadingRow(
@@ -202,16 +207,16 @@ internal fun PlaceFeedPlacePicker(
                             spinning = isLocating
                         )
                         else -> nearby.forEachIndexed { index, channel ->
-                            if (index > 0) SheetCardDivider()
+                            if (index > 0) GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
                             val name = locationNames[channel.level]
                             PlaceRow(
                                 title = name ?: levelLabel(channel.level),
-                                subtitle = if (name != null) {
-                                    "${levelLabel(channel.level)} · #${channel.geohash}"
-                                } else {
-                                    "#${channel.geohash}"
-                                },
+                                subtitle = geohashSubtitle(
+                                    geohash = channel.geohash,
+                                    prefix = if (name != null) levelLabel(channel.level) else null
+                                ),
                                 iconRes = R.drawable.ic_spec_on_location_person,
+                                tileColor = MaterialTheme.colorScheme.primary,
                                 selected = current?.geohash == channel.geohash,
                                 onClick = {
                                     onPick(
@@ -233,12 +238,14 @@ internal fun PlaceFeedPlacePicker(
                 item(key = "bookmarks") {
                     PlaceFeedSection(stringResource(R.string.place_feed_picker_bookmarks)) {
                         bookmarks.forEachIndexed { index, geohash ->
-                            if (index > 0) SheetCardDivider()
+                            if (index > 0) GroupedDivider(startInset = GroupedRowDividerInsetWithIcon)
                             val name = bookmarkNames[geohash]
                             PlaceRow(
                                 title = name ?: "#$geohash",
-                                subtitle = if (name != null) "#$geohash" else null,
+                                titleMono = name == null,
+                                subtitle = if (name != null) geohashSubtitle(geohash) else null,
                                 iconRes = R.drawable.ic_spec_bookmark_filled,
+                                tileColor = palette.accentOrange,
                                 selected = current?.geohash == geohash,
                                 onClick = {
                                     onPick(
@@ -260,6 +267,7 @@ internal fun PlaceFeedPlacePicker(
                 PlaceFeedSection(stringResource(R.string.place_feed_picker_custom)) {
                     GeohashRow(
                         value = custom,
+                        isError = customError,
                         onValueChange = {
                             custom = it.filter { ch -> !ch.isWhitespace() && ch != '#' }.take(12)
                             customError = false
@@ -277,10 +285,9 @@ internal fun PlaceFeedPlacePicker(
                 ) {
                     Text(
                         text = stringResource(R.string.place_feed_picker_invalid),
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = AboutHorizontalPadding + SheetRowHorizontal, top = 8.dp)
+                        modifier = Modifier.padding(start = GroupedHorizontalMargin + 4.dp, top = 8.dp)
                     )
                 }
             }
@@ -301,98 +308,81 @@ private fun levelLabel(level: GeohashChannelLevel): String = when (level) {
 @Composable
 private fun PlaceRow(
     title: String,
-    subtitle: String?,
+    subtitle: AnnotatedString?,
     @DrawableRes iconRes: Int,
+    tileColor: Color,
     selected: Boolean,
     onClick: () -> Unit,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface
+    titleColor: Color = Color.Unspecified,
+    titleMono: Boolean = false,
+    showChevron: Boolean = false
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Row(
+    PlaceFeedRow(
+        title = title,
+        subtitle = subtitle,
+        titleColor = titleColor,
+        titleMono = titleMono,
         modifier = Modifier
-            .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(SheetRowSelectedDot)
-                        .background(colorScheme.primary, CircleShape)
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(SheetRowLeadingSlot)
-                )
+            .semantics { this.selected = selected },
+        leading = { PlaceFeedIconTile(iconRes, tileColor) },
+        trailing = when {
+            selected -> {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
-        }
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            showChevron -> {
+                {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = LocalBitchatPalette.current.textTertiary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
+            else -> null
         }
-    }
+    )
 }
 
-/** The location sheet's "finding nearby channels" row. */
+/** "Finding nearby cells…" with a spinner in the tile slot. */
 @Composable
 private fun LoadingRow(text: String, spinning: Boolean) {
     val colorScheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(SheetRowLeadingGutter),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
-            if (spinning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = colorScheme.onSurfaceVariant
-                )
+    PlaceFeedRow(
+        title = text,
+        titleColor = colorScheme.onSurfaceVariant,
+        leading = {
+            Box(modifier = Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                if (spinning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = colorScheme.primary,
+                        trackColor = Color.Transparent
+                    )
+                }
             }
         }
-        Text(
-            text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            color = colorScheme.onSurfaceVariant
-        )
-    }
+    )
 }
 
 /**
- * The location sheet's teleport row: pin, `#`, an inline field, the map button, and a tonal
- * button that arms itself once the input is a valid geohash.
+ * Teleport row: a filled mono field with a `#` prefix and the map button, then an Open pill
+ * that arms itself (turns green) once the input is a valid geohash.
  */
 @Composable
 private fun GeohashRow(
     value: String,
+    isError: Boolean,
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onOpenMap: () -> Unit
@@ -401,98 +391,100 @@ private fun GeohashRow(
     val palette = LocalBitchatPalette.current
     val isValid = PlaceFeedValidation.isValidGeohash(value.trim().lowercase())
     val buttonLabel by animateColorAsState(
-        targetValue = if (isValid) colorScheme.primary else palette.textTertiary,
+        targetValue = when {
+            isValid -> colorScheme.onPrimary
+            value.isNotBlank() -> colorScheme.onSurface
+            else -> palette.textTertiary
+        },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedOpenLabel"
     )
     val buttonContainer by animateColorAsState(
-        targetValue = if (isValid) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surfaceVariant,
+        targetValue = if (isValid) colorScheme.primary else colorScheme.surfaceContainerHighest,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedOpenContainer"
     )
+    val fieldColor by animateColorAsState(
+        targetValue = if (isError) colorScheme.error.copy(alpha = 0.12f) else palette.inputSurface,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "placeFeedGeohashField"
+    )
     val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.92f)
+    val scale = rememberPressScale(interaction, pressedScale = 0.94f)
+    val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = BitchatMonoFontFamily)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SheetRowHorizontal, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.PinDrop,
-                contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(SheetRowLeadingSlot)
-            )
-        }
-        Spacer(Modifier.width(SheetRowLeadingGutter))
-        Text(
-            text = stringResource(R.string.hash_symbol),
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            color = palette.textTertiary
-        )
-        Spacer(Modifier.width(4.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(fontFamily = BitchatFontFamily, fontSize = 14.sp, color = colorScheme.primary),
-            cursorBrush = SolidColor(colorScheme.primary),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii,
-                imeAction = ImeAction.Go
-            ),
-            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-            modifier = Modifier.weight(1f),
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.geohash_placeholder),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 14.sp,
-                            color = palette.textTertiary
-                        )
-                    }
-                    inner()
-                }
-            }
-        )
-        Box(
+        Row(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .pressScaleClickable(onClick = onOpenMap),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(fieldColor)
+                .padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.Map,
+            Text(
+                text = stringResource(R.string.hash_symbol),
+                style = mono,
+                color = palette.textTertiary
+            )
+            Spacer(Modifier.width(2.dp))
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = mono.copy(color = if (isError) colorScheme.error else colorScheme.onSurface),
+                cursorBrush = SolidColor(colorScheme.primary),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Ascii,
+                    imeAction = ImeAction.Go
+                ),
+                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.geohash_placeholder),
+                                style = mono,
+                                color = palette.textTertiary
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+            CircleIconButton(
+                icon = Icons.Filled.Map,
                 contentDescription = stringResource(R.string.cd_open_map),
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+                onClick = onOpenMap,
+                size = 32.dp,
+                iconSize = 20.dp,
+                containerColor = Color.Transparent,
+                contentColor = colorScheme.onSurfaceVariant
             )
         }
         Surface(
             onClick = onSubmit,
             enabled = value.isNotBlank(),
-            shape = RoundedCornerShape(8.dp),
+            shape = CircleShape,
             color = buttonContainer,
             interactionSource = interaction,
             modifier = Modifier.scale(scale)
         ) {
             Text(
-                text = stringResource(R.string.place_feed_picker_open).uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
+                text = stringResource(R.string.place_feed_picker_open),
+                style = MaterialTheme.typography.labelLarge,
                 color = buttonLabel,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp)
             )
         }
     }

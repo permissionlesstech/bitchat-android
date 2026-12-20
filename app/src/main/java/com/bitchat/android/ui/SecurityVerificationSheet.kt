@@ -1,25 +1,33 @@
 package com.bitchat.android.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.NoEncryption
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Warning as OutlinedWarning
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.NoEncryption
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Warning as OutlinedWarning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,19 +44,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
+import com.bitchat.android.core.ui.component.polished.BitchatAvatar
+import com.bitchat.android.core.ui.component.polished.BitchatPrimaryButton
+import com.bitchat.android.core.ui.component.polished.BitchatTonalButton
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
+import com.bitchat.android.core.ui.component.polished.EmptyState
+import com.bitchat.android.core.ui.component.polished.GroupedRow
+import com.bitchat.android.core.ui.component.polished.GroupedSection
+import com.bitchat.android.core.ui.component.polished.IconTile
+import com.bitchat.android.core.ui.component.polished.SectionGap
+import com.bitchat.android.core.ui.component.polished.StatusPill
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.services.ContactDirectory
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 
 private data class SecurityStatusInfo(
     val text: String,
@@ -70,76 +93,83 @@ fun SecurityVerificationSheet(
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
 
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = colorScheme.primary
-    val boxColor = colorScheme.surfaceVariant
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
     BitchatBottomSheet(
         modifier = modifier,
         onDismissRequest = onDismiss,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SecurityVerificationHeader(
-                accent = accent,
+        Column(modifier = Modifier.fillMaxSize()) {
+            BitchatSheetTopBar(
+                title = {
+                    BitchatSheetTitle(text = stringResource(R.string.security_verification_title))
+                },
                 onClose = onDismiss
             )
 
-            if (peerID == null) {
-                Text(
-                    text = stringResource(R.string.fingerprint_no_peer),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatFontFamily),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            val selectedPeerID = peerID
+            if (selectedPeerID == null) {
+                EmptyState(
+                    icon = Icons.Outlined.Fingerprint,
+                    title = stringResource(R.string.fingerprint_no_peer),
+                    modifier = Modifier.padding(top = 24.dp)
                 )
-            } else {
-                val selectedPeerID = peerID!!
-                val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
-                val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
-                val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
-                val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
-                val sessionState = resolveConversationSessionState(
-                    conversationID = selectedPeerID,
-                    activeMeshPeerID = activeMeshPeerID,
-                    peerSessionStates = peerSessionStates
-                )
-                val statusInfo = buildStatusInfo(
-                    isVerified = isVerified,
-                    sessionState = sessionState,
-                    accent = accent
-                )
+                return@Column
+            }
 
-                SecurityStatusCard(
+            val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
+            val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
+            val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
+            val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
+            val sessionState = resolveConversationSessionState(
+                conversationID = selectedPeerID,
+                activeMeshPeerID = activeMeshPeerID,
+                peerSessionStates = peerSessionStates
+            )
+            val statusInfo = buildStatusInfo(
+                isVerified = isVerified,
+                sessionState = sessionState
+            )
+            val canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp, bottom = 24.dp)
+            ) {
+                PeerSecurityHeader(
                     displayName = displayName,
-                    accent = accent,
-                    boxColor = boxColor,
+                    avatarColor = colorForPeer(
+                        sheetPeerIdentity(selectedPeerID),
+                        LocalBitchatPalette.current
+                    ),
+                    isVerified = isVerified,
                     statusInfo = statusInfo
                 )
 
-                FingerprintBlock(
+                SectionGap()
+
+                FingerprintSection(
                     title = stringResource(R.string.fingerprint_their),
-                    fingerprint = fingerprint,
-                    boxColor = boxColor,
-                    accent = accent
+                    fingerprint = fingerprint
                 )
 
-                FingerprintBlock(
+                SectionGap()
+
+                FingerprintSection(
                     title = stringResource(R.string.fingerprint_yours),
-                    fingerprint = viewModel.getMyFingerprint(),
-                    boxColor = boxColor,
-                    accent = accent
+                    fingerprint = viewModel.getMyFingerprint()
                 )
+
+                SectionGap()
+
+                VerificationStateSection(isVerified = isVerified, displayName = displayName)
 
                 SecurityVerificationActions(
                     isVerified = isVerified,
                     fingerprint = fingerprint,
-                    displayName = displayName,
-                    accent = accent,
-                    canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex),
+                    canStartHandshake = canStartHandshake,
                     onStartHandshake = { viewModel.initiateMeshHandshake(selectedPeerID) },
                     onVerify = { fp -> viewModel.verifyFingerprintValue(fp) },
                     onUnverify = { fp -> viewModel.unverifyFingerprintValue(fp) }
@@ -149,35 +179,21 @@ fun SecurityVerificationSheet(
     }
 }
 
-@Composable
-private fun SecurityVerificationHeader(
-    accent: Color,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.security_verification_title),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = accent
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        val dismiss = LocalSheetDismiss.current
-        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
+/** Avatar seed for the open conversation; matches how chat colours mesh and Nostr peers. */
+private fun sheetPeerIdentity(peerID: String): PeerIdentity =
+    if (peerID.startsWith("nostr:", ignoreCase = true) || peerID.startsWith("nostr_", ignoreCase = true)) {
+        PeerIdentity.nostr(peerID)
+    } else {
+        PeerIdentity.mesh(peerID)
     }
-}
 
 @Composable
 private fun buildStatusInfo(
     isVerified: Boolean,
-    sessionState: String?,
-    accent: Color
+    sessionState: String?
 ): SecurityStatusInfo {
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val text = when {
         isVerified -> stringResource(R.string.fingerprint_status_verified)
         sessionState == "established" -> stringResource(R.string.fingerprint_status_encrypted)
@@ -193,50 +209,96 @@ private fun buildStatusInfo(
         else -> Icons.Outlined.NoEncryption
     }
     val tint = when {
-        isVerified -> Color(0xFF32D74B)
-        sessionState == "failed" -> Color(0xFFFF3B30)
-        sessionState == "handshaking" -> Color(0xFFFF9500)
-        sessionState == "established" -> Color(0xFF32D74B)
-        else -> accent.copy(alpha = 0.6f)
+        isVerified -> colors.primary
+        sessionState == "failed" -> colors.error
+        sessionState == "handshaking" -> palette.accentOrange
+        sessionState == "established" -> colors.primary
+        else -> colors.onSurfaceVariant
     }
     return SecurityStatusInfo(text, icon, tint)
 }
 
+/** Who this is, with a check badge on the avatar once verified and the session state below. */
 @Composable
-private fun SecurityStatusCard(
+private fun PeerSecurityHeader(
     displayName: String,
-    accent: Color,
-    boxColor: Color,
+    avatarColor: Color,
+    isVerified: Boolean,
     statusInfo: SecurityStatusInfo
 ) {
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(boxColor, shape = MaterialTheme.shapes.medium)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = statusInfo.icon,
-            contentDescription = null,
-            tint = statusInfo.tint
+        Box {
+            BitchatAvatar(name = displayName, color = avatarColor, size = 80.dp)
+            if (isVerified) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 2.dp, y = 2.dp)
+                        .size(28.dp)
+                        // Ring in the sheet colour cuts the badge out of the avatar.
+                        .border(3.dp, palette.groupedBackground, CircleShape)
+                        .padding(3.dp)
+                        .background(colors.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = displayName,
+            style = MaterialTheme.typography.headlineSmall,
+            color = colors.onSurface,
+            textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = accent
+        Spacer(modifier = Modifier.height(8.dp))
+        StatusPill(
+            text = statusInfo.text,
+            color = statusInfo.tint,
+            leading = {
+                Icon(
+                    imageVector = statusInfo.icon,
+                    contentDescription = null,
+                    tint = statusInfo.tint,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        )
+    }
+}
+
+/** Verified / not-verified explanation as a single grouped row. */
+@Composable
+private fun VerificationStateSection(isVerified: Boolean, displayName: String) {
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    GroupedSection {
+        if (isVerified) {
+            GroupedRow(
+                title = stringResource(R.string.fingerprint_verified_label),
+                subtitle = stringResource(R.string.fingerprint_verified_message),
+                titleColor = colors.primary,
+                leading = { IconTile(icon = Icons.Filled.Verified, color = colors.primary, iconTint = colors.onPrimary) }
             )
-            Text(
-                text = statusInfo.text,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = BitchatFontFamily
-                ),
-                color = accent.copy(alpha = 0.8f)
+        } else {
+            GroupedRow(
+                title = stringResource(R.string.fingerprint_not_verified_label),
+                subtitle = stringResource(R.string.fingerprint_not_verified_message_fmt, displayName),
+                titleColor = palette.accentOrange,
+                leading = { IconTile(icon = Icons.Filled.Warning, color = palette.accentOrange) }
             )
         }
     }
@@ -246,174 +308,130 @@ private fun SecurityStatusCard(
 private fun SecurityVerificationActions(
     isVerified: Boolean,
     fingerprint: String?,
-    displayName: String,
-    accent: Color,
     canStartHandshake: Boolean,
     onStartHandshake: () -> Unit,
     onVerify: (String) -> Unit,
     onUnverify: (String) -> Unit
 ) {
-    if (canStartHandshake) {
-        Button(
-            onClick = onStartHandshake,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = stringResource(R.string.fingerprint_start_handshake),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp
-            )
-        }
-    }
-
-    if (isVerified) {
-        VerificationStatusRow(
-            icon = Icons.Filled.Verified,
-            iconTint = Color(0xFF32D74B),
-            text = stringResource(R.string.fingerprint_verified_label),
-            textTint = Color(0xFF32D74B)
-        )
-        Text(
-            text = stringResource(R.string.fingerprint_verified_message),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = accent.copy(alpha = 0.7f),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-        Button(
-            onClick = { fingerprint?.let(onUnverify) },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF3B30),
-                contentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = stringResource(R.string.verify_remove),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp
-            )
-        }
-    } else {
-        VerificationStatusRow(
-            icon = Icons.Filled.Warning,
-            iconTint = Color(0xFFFF9500),
-            text = stringResource(R.string.fingerprint_not_verified_label),
-            textTint = Color(0xFFFF9500)
-        )
-        Text(
-            text = stringResource(R.string.fingerprint_not_verified_message_fmt, displayName),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = accent.copy(alpha = 0.7f),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-        if (fingerprint != null) {
-            Button(
-                onClick = { onVerify(fingerprint) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF34C759),
-                    contentColor = Color.White
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.fingerprint_mark_verified),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun VerificationStatusRow(
-    icon: ImageVector,
-    iconTint: Color,
-    text: String,
-    textTint: Color
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+    val buttonModifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp)
+    Column(
+        modifier = Modifier.padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = textTint
-        )
+        if (canStartHandshake) {
+            BitchatPrimaryButton(
+                text = stringResource(R.string.fingerprint_start_handshake),
+                onClick = onStartHandshake,
+                modifier = buttonModifier
+            )
+        }
+        if (isVerified) {
+            BitchatTonalButton(
+                text = stringResource(R.string.verify_remove),
+                onClick = { fingerprint?.let(onUnverify) },
+                contentColor = MaterialTheme.colorScheme.error,
+                modifier = buttonModifier
+            )
+        } else if (fingerprint != null) {
+            BitchatPrimaryButton(
+                text = stringResource(R.string.fingerprint_mark_verified),
+                onClick = { onVerify(fingerprint) },
+                icon = Icons.Filled.Verified,
+                modifier = buttonModifier
+            )
+        }
     }
 }
 
+/**
+ * A fingerprint as a grid of four-character groups, four groups per line, in mono so columns
+ * line up for comparing by eye. Long-press (or the copy button) copies the raw value.
+ */
 @Composable
-private fun FingerprintBlock(
+private fun FingerprintSection(
     title: String,
-    fingerprint: String?,
-    boxColor: Color,
-    accent: Color
+    fingerprint: String?
 ) {
     val clipboardManager = LocalClipboardManager.current
     var showMenu by remember(fingerprint) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    val copyLabel = stringResource(R.string.fingerprint_copy)
+    val colors = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
+    // Four groups per line normally; two once large text would no longer fit across the card.
+    val groupsPerLine = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    GroupedSection(
+        title = title,
+        titleTrailing = if (fingerprint != null) {
+            {
+                CircleIconButton(
+                    icon = Icons.Outlined.ContentCopy,
+                    contentDescription = copyLabel,
+                    onClick = { clipboardManager.setText(AnnotatedString(fingerprint)) },
+                    size = 28.dp,
+                    iconSize = 14.dp,
+                    contentColor = colors.onSurfaceVariant
+                )
+            }
+        } else {
+            null
+        }
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = accent.copy(alpha = 0.8f)
-        )
         if (fingerprint != null) {
-            Column {
-                Text(
-                    text = formatFingerprint(fingerprint),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 14.sp
-                    ),
-                    color = accent,
-                    textAlign = TextAlign.Center,
+            Box {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .combinedClickable(
                             interactionSource = interactionSource,
                             indication = null,
                             onClick = {},
-                            onLongClick = { showMenu = true }
+                            onLongClick = { showMenu = true },
+                            onLongClickLabel = copyLabel
                         )
-                        .background(boxColor, shape = MaterialTheme.shapes.small)
-                        .padding(16.dp),
-                )
+                        .semantics { contentDescription = fingerprint.chunked(4).joinToString(" ") }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    fingerprintLines(fingerprint, groupsPerLine).forEach { line ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            line.forEach { group ->
+                                Text(
+                                    text = group,
+                                    fontFamily = BitchatMonoFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 1.sp,
+                                    color = colors.onSurface
+                                )
+                            }
+                            // Keep a short last line aligned to the grid columns.
+                            repeat(groupsPerLine - line.size) {
+                                Text(
+                                    text = " ".repeat(FINGERPRINT_GROUP_SIZE),
+                                    fontFamily = BitchatMonoFontFamily,
+                                    fontSize = 15.sp,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                        }
+                    }
+                }
                 DropdownMenu(
                     expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
+                    onDismissRequest = { showMenu = false },
+                    containerColor = colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.medium
                 ) {
                     DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.fingerprint_copy)) },
+                        text = { Text(text = copyLabel, style = MaterialTheme.typography.bodyLarge) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
                         onClick = {
                             clipboardManager.setText(AnnotatedString(fingerprint))
                             showMenu = false
@@ -422,24 +440,26 @@ private fun FingerprintBlock(
                 }
             }
         } else {
-            Text(
-                text = stringResource(R.string.fingerprint_pending),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatFontFamily),
-                color = Color(0xFFFF9500),
-                modifier = Modifier.padding(16.dp)
+            GroupedRow(
+                title = stringResource(R.string.fingerprint_pending),
+                titleColor = palette.accentOrange,
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = null,
+                        tint = palette.accentOrange,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             )
         }
     }
 }
 
-private fun formatFingerprint(fingerprint: String): String {
-    val upper = fingerprint.uppercase()
-    val sb = StringBuilder()
-    upper.forEachIndexed { index, c ->
-        if (index > 0 && index % 4 == 0) {
-            if (index % 16 == 0) sb.append('\n') else sb.append(' ')
-        }
-        sb.append(c)
-    }
-    return sb.toString()
-}
+/** Uppercase four-character groups, [groupsPerLine] per line. */
+private fun fingerprintLines(fingerprint: String, groupsPerLine: Int): List<List<String>> =
+    fingerprint.uppercase()
+        .chunked(FINGERPRINT_GROUP_SIZE)
+        .chunked(groupsPerLine)
+
+private const val FINGERPRINT_GROUP_SIZE = 4

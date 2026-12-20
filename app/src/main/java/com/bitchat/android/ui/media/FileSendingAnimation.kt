@@ -1,43 +1,43 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
-import kotlinx.coroutines.delay
+import com.bitchat.android.ui.theme.ChatVisualTokens
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
- * Matrix-style file sending animation with character-by-character reveal
- * Shows a file icon with filename being "typed" out character by character
- * and progress visualization
+ * An outgoing file while it is still in flight: a card in your own bubble colour with the file's
+ * type tile, its name, and a rounded progress bar with the percentage beside it.
  */
 @Composable
 fun FileSendingAnimation(
@@ -45,114 +45,90 @@ fun FileSendingAnimation(
     fileName: String,
     progress: Float = 0f
 ) {
-    var revealedChars by remember(fileName) { mutableFloatStateOf(0f) }
-    var showCursor by remember { mutableStateOf(true) }
-
-    // Animate character reveal
-    val animatedChars by animateFloatAsState(
-        targetValue = revealedChars,
-        animationSpec = tween(
-            durationMillis = 50 * fileName.length,
-            easing = LinearEasing
-        ),
-        label = "fileNameReveal"
+    val palette = LocalBitchatPalette.current
+    val clamped = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "fileSendProgress"
     )
 
-    // Cursor blinking
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(500)
-            showCursor = !showCursor
-        }
-    }
-
-    // Trigger reveal animation
-    LaunchedEffect(fileName) {
-        revealedChars = fileName.length.toFloat()
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // File icon
-        Icon(
-            imageVector = Icons.Filled.Description,
-            contentDescription = stringResource(R.string.cd_file),
-            tint = Color(0xFF00C851), // Green like app theme
-            modifier = Modifier.size(32.dp)
-        )
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    // Sending is always yours, so the card sits on the trailing side like your bubbles do.
+    Box(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 300.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.bubbleOwn)
+                .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Filename reveal animation (Matrix-style)
-            Row(verticalAlignment = Alignment.Bottom) {
-                // Revealed part of filename
-                val revealedText = fileName.substring(0, animatedChars.toInt())
-                androidx.compose.material3.Text(
-                    text = revealedText,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = BitchatFontFamily,
-                        color = Color.White
-                    ),
-                    modifier = Modifier.padding(end = 2.dp)
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(palette.onBubbleOwn.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
+                    contentDescription = stringResource(R.string.cd_file),
+                    tint = palette.onBubbleOwn,
+                    modifier = Modifier.size(22.dp)
                 )
+            }
 
-                // Blinking cursor (only if not fully revealed)
-                if (animatedChars < fileName.length && showCursor) {
-                    androidx.compose.material3.Text(
-                        text = stringResource(R.string.underscore),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = BitchatFontFamily,
-                            color = Color.White
-                        )
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = fileName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.onBubbleOwn,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ProgressTrack(
+                        progress = { animatedProgress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f) }
+                    )
+                    Text(
+                        text = "${(clamped * 100).toInt()}%",
+                        style = ChatVisualTokens.MetaStyle,
+                        color = palette.onBubbleOwnMuted,
+                        maxLines = 1
                     )
                 }
             }
-
-            // Progress visualization
-            FileProgressBars(
-                progress = progress,
-                modifier = Modifier.fillMaxWidth().height(20.dp)
-            )
         }
     }
 }
 
-/**
- * ASCII-style progress bars for file transfer
- */
+/** A thin rounded track that fills with [progress]. */
 @Composable
-private fun FileProgressBars(
-    progress: Float,
-    modifier: Modifier = Modifier
-) {
-    val bars = 12
-    val filledBars = (progress * bars).toInt()
-
-    // Create a matrix-style progress bar string
-    val ctx = LocalContext.current
-    val progressString = buildString {
-        val brackets = ctx.getString(R.string.progress_bar_brackets, "", 0)
-        append("[")
-        for (i in 0 until bars) {
-            append(if (i < filledBars) ctx.getString(R.string.progress_filled) else ctx.getString(R.string.progress_empty))
-        }
-        append("] ")
-        append("${(progress * 100).toInt()}%")
-    }
-
-    androidx.compose.material3.Text(
-        text = progressString,
-        style = MaterialTheme.typography.bodySmall.copy(
-            fontFamily = BitchatFontFamily,
-            color = Color(0xFF00FF7F) // Matrix green
-        ),
+private fun ProgressTrack(progress: () -> Float, modifier: Modifier = Modifier) {
+    val palette = LocalBitchatPalette.current
+    Box(
         modifier = modifier
-    )
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(CircleShape)
+            .background(palette.onBubbleOwn.copy(alpha = 0.18f))
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress().coerceIn(0f, 1f))
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(palette.onBubbleOwn)
+        )
+    }
 }

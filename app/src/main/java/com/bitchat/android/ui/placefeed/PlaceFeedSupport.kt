@@ -11,12 +11,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,27 +26,37 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatAvatar
+import com.bitchat.android.core.ui.component.polished.EmptyState
+import com.bitchat.android.core.ui.component.polished.GroupedSection
+import com.bitchat.android.core.ui.component.polished.IconTile
 import com.bitchat.android.nostr.Bech32
 import com.bitchat.android.nostr.hexToByteArray
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
@@ -52,11 +64,9 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedFilter
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostExpiry
-import com.bitchat.android.ui.AboutCardShape
-import com.bitchat.android.ui.AboutHorizontalPadding
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMonoFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
@@ -75,7 +85,7 @@ internal sealed interface PlaceFeedRoute {
     data object PlacePicker : PlaceFeedRoute
 }
 
-/** Card geometry shared by feed cards, settings cards and the picker. */
+/** Card geometry shared by feed cards, settings cards and the picker (the Polished 16.dp card). */
 internal val PlaceFeedCardShape = RoundedCornerShape(16.dp)
 internal val PlaceFeedHorizontalPadding = 16.dp
 internal val PlaceFeedPillShape = RoundedCornerShape(999.dp)
@@ -158,7 +168,8 @@ internal fun authorColor(pubkeyHex: String): Color =
 internal fun authorTint(post: PlaceFeedPost, isOwn: Boolean): Color =
     if (isOwn) LocalBitchatPalette.current.accentOrange else authorColor(post.pubkey)
 
-/** Initial-letter disc tinted with the author's hue, as in the people sheets. */
+
+/** The author's gradient avatar, shared with chat and the people sheets. */
 @Composable
 internal fun PlaceFeedAvatar(
     name: String,
@@ -166,25 +177,12 @@ internal fun PlaceFeedAvatar(
     size: Dp = 30.dp,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .background(color.copy(alpha = 0.16f), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = name.trim().firstOrNull()?.uppercase() ?: "#",
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (size.value * 0.42f).sp,
-            color = color
-        )
-    }
+    BitchatAvatar(name = name, color = color, size = size, modifier = modifier)
 }
 
 /** Trust mark shown after an author's name. Nothing at all for unknown authors. */
 @Composable
-internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
+internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 14.dp) {
     when (trust) {
         PlaceFeedAuthorTrust.VERIFIED -> Icon(
             imageVector = Icons.Filled.Verified,
@@ -202,39 +200,42 @@ internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
     }
 }
 
-/** Small uppercase metadata tag: `POW 12`, `TELEPORTED`, `FADES 5H`. */
+/** Small rounded metadata pill: `PoW 12`, `teleported`, `fades 5h`. */
 @Composable
 internal fun PlaceFeedTag(
     text: String,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mono: Boolean = false
 ) {
     Box(
         modifier = modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {
         Text(
-            text = text.uppercase(),
-            fontFamily = BitchatFontFamily,
-            fontSize = 9.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
+            text = text,
+            style = if (mono) {
+                MaterialTheme.typography.labelSmall.copy(fontFamily = BitchatMonoFontFamily)
+            } else {
+                MaterialTheme.typography.labelSmall
+            },
             color = color,
             maxLines = 1
         )
     }
 }
 
-/** Corner radius of every Place Feed control, matching the About sheet's choice chips. */
-internal val PlaceFeedControlShape = RoundedCornerShape(10.dp)
+/** Corner radius of compact Place Feed controls: fully rounded, like every Polished chip. */
+internal val PlaceFeedControlShape = CircleShape
 
 /**
- * Quiet tonal chip used by the filter rail and the composer.
+ * Quiet tonal pill used by the filter rail and the composer.
  *
  * No outline: resting chips sit on a neutral fill, the selected one picks up a soft primary
- * tint. Same tint-not-fill rule as the composer buttons, so a row of chips never shouts.
+ * tint, so a row of chips never shouts. The visible pill is [PlaceFeedChipHeight]; the touch
+ * target is padded out to the 48dp minimum.
  */
 @Composable
 internal fun PlaceFeedChip(
@@ -245,7 +246,7 @@ internal fun PlaceFeedChip(
     @DrawableRes iconRes: Int? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    restingColor: Color = MaterialTheme.colorScheme.surface,
+    restingColor: Color = LocalBitchatPalette.current.card,
     role: Role = Role.Tab,
     onClickLabel: String? = null
 ) {
@@ -260,14 +261,14 @@ internal fun PlaceFeedChip(
         targetValue = when {
             !enabled -> palette.textTertiary
             selected -> colorScheme.primary
-            else -> colorScheme.onSurfaceVariant
+            else -> colorScheme.onSurface
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChipContent"
     )
     Row(
         modifier = modifier
-            .height(PlaceFeedChipHeight)
+            .minimumInteractiveComponentSize()
             .semantics {
                 if (role == Role.Tab) this.selected = selected
                 this.role = role
@@ -278,30 +279,32 @@ internal fun PlaceFeedChip(
                 onClickLabel = onClickLabel,
                 pressedScale = 0.94f
             )
-            .background(container, PlaceFeedControlShape)
-            .padding(horizontal = 12.dp),
+            .heightIn(min = PlaceFeedChipHeight)
+            .clip(PlaceFeedControlShape)
+            .background(container)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val iconTint = if (selected || !enabled) content else colorScheme.onSurfaceVariant
         if (iconRes != null) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(14.dp)
+                tint = iconTint,
+                modifier = Modifier.size(15.dp)
             )
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(15.dp)
+                tint = iconTint,
+                modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = content,
             maxLines = 1
@@ -309,11 +312,11 @@ internal fun PlaceFeedChip(
     }
 }
 
-internal val PlaceFeedChipHeight = 32.dp
+internal val PlaceFeedChipHeight = 34.dp
 
 /**
- * Equal-width choice bar: the About sheet's theme / layout picker, reused for every one-of-N
- * Place Feed setting so the two settings screens read as one system.
+ * Segmented control for every one-of-N Place Feed setting: one neutral track, the chosen
+ * segment filled in brand green.
  */
 @Composable
 internal fun <T> PlaceFeedChoiceBar(
@@ -324,8 +327,13 @@ internal fun <T> PlaceFeedChoiceBar(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(LocalBitchatPalette.current.inputSurface)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEach { option ->
             PlaceFeedChoice(
@@ -347,7 +355,7 @@ private fun PlaceFeedChoice(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        targetValue = if (selected) colorScheme.primary else colorScheme.surfaceVariant,
+        targetValue = if (selected) colorScheme.primary else Color.Transparent,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChoiceFill"
     )
@@ -356,36 +364,32 @@ private fun PlaceFeedChoice(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChoiceLabel"
     )
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        shape = PlaceFeedControlShape,
-        color = container
+    Box(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(container)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                fontFamily = BitchatFontFamily,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = content,
-                maxLines = 1
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = content,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
     }
 }
 
 /**
  * Centered state for loading, empty and error bodies.
  *
- * Every variant shares the same 48.dp leading disc, so swapping one state for another (loading
- * to empty, say) cross-fades in place instead of shifting the column.
+ * Settled states are the shared [EmptyState]; the loading state mirrors its geometry (56.dp
+ * disc, titleMedium) with a spinner in the disc, so swapping one for the other cross-fades in
+ * place instead of shifting the column.
  */
 @Composable
 internal fun PlaceFeedNotice(
@@ -396,91 +400,147 @@ internal fun PlaceFeedNotice(
     loading: Boolean = false,
     action: (@Composable () -> Unit)? = null
 ) {
+    if (!loading) {
+        val spacedAction: (@Composable () -> Unit)? = action?.let { content ->
+            @Composable { Box(Modifier.padding(top = 8.dp)) { content() } }
+        }
+        EmptyState(
+            icon = ImageVector.vectorResource(iconRes),
+            title = title,
+            body = body?.takeIf { it.isNotBlank() },
+            modifier = modifier,
+            action = spacedAction
+        )
+        return
+    }
     val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 32.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .background(colorScheme.surface, CircleShape),
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = colorScheme.primary
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.5.dp,
+                color = colorScheme.primary,
+                trackColor = Color.Transparent
+            )
         }
-        Spacer(Modifier.height(14.dp))
         Text(
             text = title,
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (loading) colorScheme.onSurfaceVariant else colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium,
+            color = colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         if (!body.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = body,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         }
         if (action != null) {
-            Spacer(Modifier.height(16.dp))
-            action()
+            Box(Modifier.padding(top = 8.dp)) { action() }
         }
     }
 }
 
 /**
- * Settings-style section: uppercase label above a rounded card. Shared by settings and the
- * place picker so both match the About and location sheets.
+ * Settings-style section: a muted title over a rounded grouped card. Shared by settings, the
+ * place picker and the author view so every Place Feed list reads as one system.
  */
 @Composable
 internal fun PlaceFeedSection(
     label: String?,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    footer: String? = null,
+    topGap: Dp = 24.dp,
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (label != null) {
+    GroupedSection(
+        modifier = modifier.padding(top = topGap),
+        title = label,
+        footer = footer,
+        content = content
+    )
+}
+
+/**
+ * A grouped-card row: leading slot, title over an optional subtitle, trailing slot. Like
+ * [com.bitchat.android.core.ui.component.polished.GroupedRow], but the subtitle can carry data
+ * (a geohash, an npub) in the mono face.
+ */
+@Composable
+internal fun PlaceFeedRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: AnnotatedString? = null,
+    titleColor: Color = Color.Unspecified,
+    titleMono: Boolean = false,
+    subtitleMono: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle != null) 60.dp else 52.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        leading?.invoke()
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = label.uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = LocalBitchatPalette.current.textTertiary,
-                modifier = Modifier.padding(start = AboutHorizontalPadding, top = 24.dp, bottom = 8.dp)
+                text = title,
+                style = if (titleMono) {
+                    MaterialTheme.typography.bodyLarge.copy(fontFamily = BitchatMonoFontFamily)
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
+                color = if (titleColor == Color.Unspecified) colorScheme.onSurface else titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = if (subtitleMono) {
+                        MaterialTheme.typography.bodySmall.copy(fontFamily = BitchatMonoFontFamily)
+                    } else {
+                        MaterialTheme.typography.bodySmall
+                    },
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AboutHorizontalPadding),
-            shape = AboutCardShape,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) { content() }
-        }
+        trailing?.invoke()
     }
+}
+
+/** `prefix · #geohash`, with the geohash in the mono data face. */
+@Composable
+internal fun geohashSubtitle(geohash: String, prefix: String? = null): AnnotatedString =
+    buildAnnotatedString {
+        if (!prefix.isNullOrBlank()) append("$prefix · ")
+        withStyle(SpanStyle(fontFamily = BitchatMonoFontFamily)) { append("#$geohash") }
+    }
+
+/** A leading [IconTile] for a drawable glyph. */
+@Composable
+internal fun PlaceFeedIconTile(@DrawableRes iconRes: Int, color: Color) {
+    IconTile(icon = ImageVector.vectorResource(iconRes), color = color)
 }

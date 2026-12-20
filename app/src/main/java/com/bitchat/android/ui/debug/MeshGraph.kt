@@ -28,6 +28,7 @@ import kotlin.math.*
 import kotlin.random.Random
 import androidx.compose.material3.MaterialTheme
 import com.bitchat.android.ui.debug.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 // Physics constants
 private const val REPULSION_FORCE = 100000f
@@ -265,7 +266,15 @@ fun ForceDirectedMeshGraph(
     val density = LocalDensity.current
     val simulation = remember { Simulation() }
     val colorScheme = MaterialTheme.colorScheme
-    
+    val palette = LocalBitchatPalette.current
+    // Graph colours come from theme tokens: links in the link blue, live routes in the accent
+    // orange, nodes in brand green with a ring in the card fill so they lift off the canvas.
+    val edgeColor = palette.link
+    val routeBaseColor = palette.accentOrange
+    val nodeColor = colorScheme.primary
+    val nodeRingColor = palette.card
+    val labelColor = colorScheme.onSurfaceVariant.toArgb()
+
     // Listen for visual events
     val debugManager = remember { DebugSettingsManager.getInstance() }
     LaunchedEffect(Unit) {
@@ -354,7 +363,7 @@ fun ForceDirectedMeshGraph(
                 if (n1 != null && n2 != null) {
                     val start = Offset(n1.x, n1.y)
                     val end = Offset(n2.x, n2.y)
-                    val baseColor = Color(0xFF4A90E2)
+                    val baseColor = edgeColor
                     
                     if (edge.isConfirmed) {
                         drawLine(
@@ -393,7 +402,7 @@ fun ForceDirectedMeshGraph(
             
             // Draw Active Routes (overlay)
             simulation.activeRoutes.forEach { (route, intensity) ->
-                val routeColor = Color(0xFFFFD700).copy(alpha = intensity) // Gold
+                val routeColor = routeBaseColor.copy(alpha = intensity)
                 val strokeW = 4f * intensity + 2f
                 
                 for (i in 0 until route.size - 1) {
@@ -412,10 +421,9 @@ fun ForceDirectedMeshGraph(
             }
 
             // Draw Nodes
-            val labelColor = colorScheme.onSurface.toArgb()
             val textPaint = android.graphics.Paint().apply {
                 isAntiAlias = true
-                textSize = 12.sp.toPx()
+                textSize = 11.sp.toPx()
                 this.color = labelColor
             }
             
@@ -426,19 +434,19 @@ fun ForceDirectedMeshGraph(
                 // Pulse glow
                 if (pulse > 0.05f) {
                      drawCircle(
-                        color = Color(0xFF00FF00).copy(alpha = pulse * 0.6f),
+                        color = nodeColor.copy(alpha = pulse * 0.45f),
                         radius = 16f + (pulse * 20f),
                         center = center
                     )
                 }
 
                 drawCircle(
-                    color = Color(0xFF00C851),
+                    color = nodeColor,
                     radius = 16f + (pulse * 4f), // Slight scale up
                     center = center
                 )
                 drawCircle(
-                    color = Color.White,
+                    color = nodeRingColor,
                     radius = 12f + (pulse * 3f),
                     center = center,
                     style = Stroke(width = 2f)
@@ -491,7 +499,7 @@ fun ForceDirectedMeshGraph(
                     EdgeTransport.BLE -> Icons.Outlined.Bluetooth
                 },
                 contentDescription = null,
-                tint = colorScheme.onSurface.copy(alpha = 0.82f),
+                tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .offset {
                         IntOffset(

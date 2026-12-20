@@ -1,8 +1,6 @@
 package com.bitchat.android.ui.media
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Camera
-import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoCamera
 import android.Manifest
 import android.content.pm.PackageManager
@@ -19,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -51,7 +50,7 @@ fun ImagePickerButton(
         val path = capturedImagePath
         if (success && !path.isNullOrBlank()) {
             // Downscale + correct orientation, then send; delete original
-            val outPath = com.bitchat.android.features.media.ImageUtils.downscalePathAndSaveToAppFiles(context, path)
+            val outPath = ImageUtils.downscalePathAndSaveToAppFiles(context, path)
             if (!outPath.isNullOrBlank()) {
                 onImageReady(outPath)
             }
@@ -87,6 +86,7 @@ fun ImagePickerButton(
         }
     }
 
+    val pickLabel = stringResource(com.bitchat.android.R.string.pick_image)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -97,6 +97,8 @@ fun ImagePickerButton(
         modifier = modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
+            role = Role.Button,
+            onClickLabel = pickLabel,
             onClick = { imagePicker.launch("image/*") },
             onLongClick = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -109,7 +111,7 @@ fun ImagePickerButton(
     ) { tint ->
         Icon(
             imageVector = Icons.Filled.PhotoCamera,
-            contentDescription = stringResource(com.bitchat.android.R.string.pick_image),
+            contentDescription = pickLabel,
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)
         )

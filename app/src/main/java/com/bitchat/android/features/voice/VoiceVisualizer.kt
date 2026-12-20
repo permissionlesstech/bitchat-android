@@ -9,11 +9,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.sin
 
+private const val BAR_COUNT = 24
+
+/**
+ * A live level meter: rounded vertical bars, centred on the midline, that rise with [amplitude]
+ * (raw recorder amplitude, 0..~32k). The bars follow a gentle arch so the meter reads as a voice
+ * rather than a flat block, and fade slightly toward the edges.
+ */
 @Composable
 fun CyberpunkVisualizer(amplitude: Int, color: Color, modifier: Modifier = Modifier) {
     val norm = min(1f, amplitude / 20_000f)
@@ -28,15 +38,26 @@ fun CyberpunkVisualizer(amplitude: Int, color: Color, modifier: Modifier = Modif
     ) {
         val w = size.width
         val h = size.height
-        val barCount = 24
-        val gap = 6f
-        val bw = (w - gap * (barCount - 1)) / barCount
-        for (i in 0 until barCount) {
-            val phase = (i.toFloat() / barCount)
-            val barH = (0.2f + heightFrac * (0.8f * (0.5f + 0.5f * kotlin.math.sin(phase * Math.PI * 2).toFloat()))) * h
-            val x = i * (bw + gap)
-            val y = (h - barH) / 2f
-            drawRect(color.copy(alpha = 0.85f), topLeft = androidx.compose.ui.geometry.Offset(x, y), size = androidx.compose.ui.geometry.Size(bw, barH))
+        val gap = 4.dp.toPx()
+        val barWidth = ((w - gap * (BAR_COUNT - 1)) / BAR_COUNT).coerceAtLeast(1f)
+        val minBar = barWidth
+        val midY = h / 2f
+        for (i in 0 until BAR_COUNT) {
+            val phase = i.toFloat() / (BAR_COUNT - 1)
+            // An arch across the meter, with a little ripple so neighbours differ.
+            val arch = sin(phase * PI).toFloat()
+            val ripple = 0.5f + 0.5f * sin(phase * PI * 6).toFloat()
+            val fraction = (0.18f + heightFrac * (0.55f * arch + 0.27f * ripple)).coerceIn(0f, 1f)
+            val barHeight = (fraction * h).coerceAtLeast(minBar)
+            val x = i * (barWidth + gap) + barWidth / 2f
+            val half = (barHeight - barWidth).coerceAtLeast(0f) / 2f
+            drawLine(
+                color = color.copy(alpha = 0.55f + 0.45f * arch),
+                start = Offset(x, midY - half),
+                end = Offset(x, midY + half),
+                strokeWidth = barWidth,
+                cap = StrokeCap.Round
+            )
         }
     }
 }
