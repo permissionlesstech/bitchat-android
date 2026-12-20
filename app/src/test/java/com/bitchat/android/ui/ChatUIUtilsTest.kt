@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.theme.BitchatFontFamily
@@ -697,6 +698,125 @@ class ChatUIUtilsTest {
         )
 
         assertEquals(PeerIdentity.nostr(pubkey), identity)
+    }
+
+    @Test
+    fun `rendered body isolates mention suffix and leaves url punctuation outside`() {
+        val body = formatTextMessageBody(
+            message = message("hi @alice#abcd (https://example.invalid)."),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+
+        assertTrue(body.text.contains("\u2066@alice#abcd\u2069"))
+        assertTrue(body.text.contains("(\u2066https://example.invalid\u2069)."))
+        assertFalse(body.text.contains("\u2066https://example.invalid)\u2069"))
+        val url = body.getStringAnnotations("url_click", 0, body.length).single()
+        assertEquals("https://example.invalid", url.item)
+        assertEquals("https://example.invalid", body.text.substring(url.start, url.end))
+
+        val underlinedSpans = body.spanStyles.filter { it.item.textDecoration == TextDecoration.Underline }
+        assertEquals(1, underlinedSpans.size)
+        val underlinedText = body.text.substring(underlinedSpans.single().start, underlinedSpans.single().end)
+        assertFalse("closing paren must not be styled as link", underlinedText.contains(")"))
+        assertFalse("trailing period must not be styled as link", underlinedText.endsWith("."))
+
+        val closingParenIndex = body.text.indexOf(')')
+        val closingParenStyles = body.spanStyles.filter {
+            it.start <= closingParenIndex && closingParenIndex < it.end
+        }
+        assertTrue(closingParenStyles.all { it.item.color == colorScheme.onSurface && it.item.textDecoration == null })
+    }
+
+    @Test
+    fun `rendered body preserves balanced parentheses in urls while trimming outer wrappers`() {
+        val wikiUrl = "https://en.wikipedia.org/wiki/Kotlin_(programming_language)"
+        val bareBody = formatTextMessageBody(
+            message = message("see $wikiUrl"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+        assertTrue(bareBody.text.contains("\u2066$wikiUrl\u2069"))
+        val bareClick = bareBody.getStringAnnotations("url_click", 0, bareBody.length).single()
+        assertEquals(wikiUrl, bareClick.item)
+
+        val wrappedBody = formatTextMessageBody(
+            message = message("see ($wikiUrl)."),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+        assertTrue(wrappedBody.text.contains("(\u2066$wikiUrl\u2069)."))
+        val wrappedClick = wrappedBody.getStringAnnotations("url_click", 0, wrappedBody.length).single()
+        assertEquals(wikiUrl, wrappedClick.item)
+        assertEquals(wikiUrl, wrappedBody.text.substring(wrappedClick.start, wrappedClick.end))
+
+        val outerParenIndex = wrappedBody.text.lastIndexOf(')')
+        assertTrue(
+            wrappedBody.spanStyles
+                .filter { it.start <= outerParenIndex && outerParenIndex < it.end }
+                .all { it.item.textDecoration == null && it.item.color == colorScheme.onSurface }
+        )
+    }
+
+    @Test
+    fun `rendered body ignores email domains but highlights mentions after period or hyphen`() {
+        val emailBody = formatTextMessageBody(
+            message = message("reach user@example.invalid or first.last@example.invalid"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+        assertTrue(mentionChipSpans(emailBody).isEmpty())
+
+        val punctuationBody = formatTextMessageBody(
+            message = message("hello.@alice and hey-@carol"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+        val chips = mentionChipSpans(punctuationBody).map {
+            punctuationBody.text.substring(it.start, it.end)
+        }
+        assertEquals(listOf("@alice", "@carol"), chips)
+        assertTrue(punctuationBody.text.contains("hello.\u2066@alice\u2069"))
+        assertTrue(punctuationBody.text.contains("hey-\u2066@carol\u2069"))
+    }
+
+    @Test
+    fun `rendered body isolates ltr mentions geohashes and urls inside rtl arabic text`() {
+        val body = formatTextMessageBody(
+            message = message("مرحبا @alice#abcd في #9q8yy https://bitchat.free"),
+            currentUserNickname = "bob",
+            palette = palette,
+            contentColor = colorScheme.onSurface,
+            linkColor = colorScheme.secondary,
+            timeFormatter = timeFormatter,
+            includeTimestamp = false,
+        )
+
+        assertTrue(body.text.contains("\u2066@alice#abcd\u2069"))
+        assertTrue(body.text.contains("\u2066#9q8yy\u2069"))
+        assertTrue(body.text.contains("\u2066https://bitchat.free\u2069"))
+        assertEquals("9q8yy", body.getStringAnnotations("geohash_click", 0, body.length).single().item)
+        assertEquals("https://bitchat.free", body.getStringAnnotations("url_click", 0, body.length).single().item)
     }
 
     private fun rgbToHsv(r: Float, g: Float, b: Float, out: FloatArray) {
