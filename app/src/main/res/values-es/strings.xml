@@ -423,20 +423,22 @@
     <string name="walkie_sent">enviado</string>
     <string name="walkie_sent_at_limit">enviado · límite de 1 minuto</string>
     <string name="walkie_canceled">cancelado</string>
-    <string name="walkie_too_short">mantén un poco más</string>
     <string name="walkie_failed">micrófono no disponible</string>
     <string name="walkie_talking">%1$s está hablando</string>
     <string name="walkie_playing_live">reproduciendo en vivo</string>
     <string name="walkie_ready_live">se transmite en vivo mientras hablas</string>
     <string name="walkie_ready_voice_note">sin enlace en vivo · envía una nota de voz</string>
     <string name="walkie_ready_live_off">voz en vivo desactivada · envía una nota de voz</string>
-    <string name="walkie_hint_slide_cancel">desliza para cancelar</string>
+    <string name="walkie_hint_slide_cancel">desliza hacia arriba para cancelar</string>
     <string name="walkie_a11y_talk">empezar a hablar</string>
     <string name="walkie_a11y_send">enviar</string>
     <string name="walkie_you">tú</string>
-    <string name="walkie_now">ahora</string>
-    <string name="walkie_channel_number">CN %1$s</string>
     <string name="walkie_a11y_channel">Canal %1$s, %2$d de %3$d</string>
     <string name="walkie_a11y_next_channel">Canal siguiente</string>
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
+    <string name="walkie_searching">buscando gente cerca</string>
+    <string name="walkie_alone_title">Aún no hay nadie al alcance</string>
+    <string name="walkie_alone_body">Habla igualmente: se publicará en %1$s como nota de voz.</string>
+    <string name="walkie_time_left">quedan</string>
+    <string name="walkie_time_max">máx</string>
 </resources>

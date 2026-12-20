@@ -448,20 +448,22 @@
     <string name="walkie_sent">verzonden</string>
     <string name="walkie_sent_at_limit">verzonden · limiet van 1 minuut</string>
     <string name="walkie_canceled">geannuleerd</string>
-    <string name="walkie_too_short">iets langer ingedrukt houden</string>
     <string name="walkie_failed">microfoon niet beschikbaar</string>
     <string name="walkie_talking">%1$s praat</string>
     <string name="walkie_playing_live">live afspelen</string>
     <string name="walkie_ready_live">wordt live verzonden tijdens het spreken</string>
     <string name="walkie_ready_voice_note">geen live verbinding · verstuurt een spraaknotitie</string>
     <string name="walkie_ready_live_off">live spraak staat uit · verstuurt een spraaknotitie</string>
-    <string name="walkie_hint_slide_cancel">wegschuiven om te annuleren</string>
+    <string name="walkie_hint_slide_cancel">schuif omhoog om te annuleren</string>
     <string name="walkie_a11y_talk">beginnen met praten</string>
     <string name="walkie_a11y_send">verzenden</string>
     <string name="walkie_you">jij</string>
-    <string name="walkie_now">nu</string>
-    <string name="walkie_channel_number">KN %1$s</string>
     <string name="walkie_a11y_channel">Kanaal %1$s, %2$d van %3$d</string>
     <string name="walkie_a11y_next_channel">Volgend kanaal</string>
     <string name="walkie_a11y_previous_channel">Vorig kanaal</string>
+    <string name="walkie_searching">zoeken naar mensen in de buurt</string>
+    <string name="walkie_alone_title">Nog niemand binnen bereik</string>
+    <string name="walkie_alone_body">Praat toch: het verschijnt in %1$s als spraakbericht.</string>
+    <string name="walkie_time_left">over</string>
+    <string name="walkie_time_max">max</string>
 </resources>

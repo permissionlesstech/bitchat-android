@@ -422,20 +422,22 @@
     <string name="walkie_sent">ส่งแล้ว</string>
     <string name="walkie_sent_at_limit">ส่งแล้ว · จำกัด 1 นาที</string>
     <string name="walkie_canceled">ยกเลิกแล้ว</string>
-    <string name="walkie_too_short">กดค้างนานขึ้นอีกนิด</string>
     <string name="walkie_failed">ไมโครโฟนใช้งานไม่ได้</string>
     <string name="walkie_talking">%1$s กำลังพูด</string>
     <string name="walkie_playing_live">กำลังเล่นสด</string>
     <string name="walkie_ready_live">ส่งสดขณะที่คุณพูด</string>
     <string name="walkie_ready_voice_note">ไม่มีการเชื่อมต่อสด · ส่งเป็นข้อความเสียง</string>
     <string name="walkie_ready_live_off">ปิดเสียงสดอยู่ · ส่งเป็นข้อความเสียง</string>
-    <string name="walkie_hint_slide_cancel">เลื่อนออกเพื่อยกเลิก</string>
+    <string name="walkie_hint_slide_cancel">เลื่อนขึ้นเพื่อยกเลิก</string>
     <string name="walkie_a11y_talk">เริ่มพูด</string>
     <string name="walkie_a11y_send">ส่ง</string>
     <string name="walkie_you">คุณ</string>
-    <string name="walkie_now">ตอนนี้</string>
-    <string name="walkie_channel_number">ช่อง %1$s</string>
     <string name="walkie_a11y_channel">ช่อง %1$s, %2$d จาก %3$d</string>
     <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
+    <string name="walkie_searching">กำลังค้นหาคนใกล้เคียง</string>
+    <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
+    <string name="walkie_alone_body">พูดได้เลย: จะโพสต์ใน %1$s เป็นข้อความเสียง</string>
+    <string name="walkie_time_left">เหลือ</string>
+    <string name="walkie_time_max">สูงสุด</string>
 </resources>

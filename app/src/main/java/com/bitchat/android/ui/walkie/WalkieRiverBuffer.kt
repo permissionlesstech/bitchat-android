@@ -102,6 +102,25 @@ class WalkieRiverBuffer(
         return if (place == 0) levelA[slot] else levelB[slot]
     }
 
+    /**
+     * Wipes [voice] from every column, as if it had never spoken: a take that was too short to
+     * send leaves no trace. Whoever shared a column with it keeps their place.
+     */
+    fun erase(voice: Int) {
+        if (voice == NONE) return
+        for (slot in 0 until capacity) {
+            if (voiceA[slot] == voice) {
+                voiceA[slot] = voiceB[slot]
+                levelA[slot] = levelB[slot]
+                voiceB[slot] = NONE
+                levelB[slot] = 0f
+            } else if (voiceB[slot] == voice) {
+                voiceB[slot] = NONE
+                levelB[slot] = 0f
+            }
+        }
+    }
+
     /** True when nothing has been audible for [windowMs] before [nowMs]. */
     fun isQuiet(nowMs: Long, windowMs: Long): Boolean =
         lastSoundMs == Long.MIN_VALUE || nowMs - lastSoundMs > windowMs

@@ -15,6 +15,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,7 +85,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
     var showLocationChannelsSheet by remember { mutableStateOf(false) }
     var showPlaceFeedSheet by remember { mutableStateOf(false) }
-    var showWalkieTalkie by remember { mutableStateOf(false) }
+    // Saveable, so switching between light and dark (which recreates the screen) keeps it open.
+    var showWalkieTalkie by rememberSaveable { mutableStateOf(false) }
     // Triple-tapping the logo asks first: the same logo opens App Info on a
     // single tap, so a fumbled tap must never be able to wipe the device.
     var showPanicConfirmation by remember { mutableStateOf(false) }

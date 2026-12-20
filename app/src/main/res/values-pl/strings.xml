@@ -430,20 +430,22 @@
     <string name="walkie_sent">wysłano</string>
     <string name="walkie_sent_at_limit">wysłano · limit 1 minuty</string>
     <string name="walkie_canceled">anulowano</string>
-    <string name="walkie_too_short">przytrzymaj trochę dłużej</string>
     <string name="walkie_failed">mikrofon niedostępny</string>
     <string name="walkie_talking">%1$s mówi</string>
     <string name="walkie_playing_live">odtwarzanie na żywo</string>
     <string name="walkie_ready_live">transmisja na żywo podczas mówienia</string>
     <string name="walkie_ready_voice_note">brak połączenia na żywo · wyśle notatkę głosową</string>
     <string name="walkie_ready_live_off">głos na żywo wyłączony · wyśle notatkę głosową</string>
-    <string name="walkie_hint_slide_cancel">przesuń w bok, aby anulować</string>
+    <string name="walkie_hint_slide_cancel">przesuń w górę, aby anulować</string>
     <string name="walkie_a11y_talk">zacznij mówić</string>
     <string name="walkie_a11y_send">wyślij</string>
     <string name="walkie_you">ty</string>
-    <string name="walkie_now">teraz</string>
-    <string name="walkie_channel_number">KN %1$s</string>
     <string name="walkie_a11y_channel">Kanał %1$s, %2$d z %3$d</string>
     <string name="walkie_a11y_next_channel">Następny kanał</string>
     <string name="walkie_a11y_previous_channel">Poprzedni kanał</string>
+    <string name="walkie_searching">szukanie osób w pobliżu</string>
+    <string name="walkie_alone_title">Nikogo jeszcze w zasięgu</string>
+    <string name="walkie_alone_body">Mów mimo to: trafi do %1$s jako notatka głosowa.</string>
+    <string name="walkie_time_left">zostało</string>
+    <string name="walkie_time_max">maks.</string>
 </resources>

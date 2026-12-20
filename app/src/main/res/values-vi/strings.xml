@@ -422,20 +422,22 @@
     <string name="walkie_sent">đã gửi</string>
     <string name="walkie_sent_at_limit">đã gửi · giới hạn 1 phút</string>
     <string name="walkie_canceled">đã hủy</string>
-    <string name="walkie_too_short">giữ lâu hơn một chút</string>
     <string name="walkie_failed">micrô không khả dụng</string>
     <string name="walkie_talking">%1$s đang nói</string>
     <string name="walkie_playing_live">đang phát trực tiếp</string>
     <string name="walkie_ready_live">truyền trực tiếp khi bạn nói</string>
     <string name="walkie_ready_voice_note">không có kết nối trực tiếp · gửi tin nhắn thoại</string>
     <string name="walkie_ready_live_off">giọng nói trực tiếp đang tắt · gửi tin nhắn thoại</string>
-    <string name="walkie_hint_slide_cancel">trượt ra để hủy</string>
+    <string name="walkie_hint_slide_cancel">vuốt lên để hủy</string>
     <string name="walkie_a11y_talk">bắt đầu nói</string>
     <string name="walkie_a11y_send">gửi</string>
     <string name="walkie_you">bạn</string>
-    <string name="walkie_now">bây giờ</string>
-    <string name="walkie_channel_number">KN %1$s</string>
     <string name="walkie_a11y_channel">Kênh %1$s, %2$d trên %3$d</string>
     <string name="walkie_a11y_next_channel">Kênh tiếp theo</string>
     <string name="walkie_a11y_previous_channel">Kênh trước</string>
+    <string name="walkie_searching">đang tìm người ở gần</string>
+    <string name="walkie_alone_title">Chưa có ai trong phạm vi</string>
+    <string name="walkie_alone_body">Cứ nói đi: sẽ được đăng lên %1$s dưới dạng tin nhắn thoại.</string>
+    <string name="walkie_time_left">còn lại</string>
+    <string name="walkie_time_max">tối đa</string>
 </resources>

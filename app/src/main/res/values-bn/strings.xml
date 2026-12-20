@@ -422,20 +422,22 @@
     <string name="walkie_sent">পাঠানো হয়েছে</string>
     <string name="walkie_sent_at_limit">পাঠানো হয়েছে · 1 মিনিটের সীমা</string>
     <string name="walkie_canceled">বাতিল হয়েছে</string>
-    <string name="walkie_too_short">আরেকটু বেশি ধরে রাখুন</string>
     <string name="walkie_failed">মাইক্রোফোন উপলব্ধ নেই</string>
     <string name="walkie_talking">%1$s কথা বলছেন</string>
     <string name="walkie_playing_live">লাইভ চলছে</string>
     <string name="walkie_ready_live">কথা বলার সাথে সাথে লাইভ যায়</string>
     <string name="walkie_ready_voice_note">লাইভ সংযোগ নেই · ভয়েস বার্তা পাঠাবে</string>
     <string name="walkie_ready_live_off">লাইভ ভয়েস বন্ধ · ভয়েস বার্তা পাঠাবে</string>
-    <string name="walkie_hint_slide_cancel">বাতিল করতে সরিয়ে স্লাইড করুন</string>
+    <string name="walkie_hint_slide_cancel">বাতিল করতে উপরে সোয়াইপ করুন</string>
     <string name="walkie_a11y_talk">কথা বলা শুরু করুন</string>
     <string name="walkie_a11y_send">পাঠান</string>
     <string name="walkie_you">আপনি</string>
-    <string name="walkie_now">এখন</string>
-    <string name="walkie_channel_number">চ্যানেল %1$s</string>
     <string name="walkie_a11y_channel">চ্যানেল %1$s, %3$d-এর মধ্যে %2$d</string>
     <string name="walkie_a11y_next_channel">পরের চ্যানেল</string>
     <string name="walkie_a11y_previous_channel">আগের চ্যানেল</string>
+    <string name="walkie_searching">কাছাকাছি লোক খোঁজা হচ্ছে</string>
+    <string name="walkie_alone_title">এখনও কেউ রেঞ্জে নেই</string>
+    <string name="walkie_alone_body">তবুও কথা বলুন: এটি %1$s-এ ভয়েস নোট হিসেবে যাবে।</string>
+    <string name="walkie_time_left">বাকি</string>
+    <string name="walkie_time_max">সর্বোচ্চ</string>
 </resources>

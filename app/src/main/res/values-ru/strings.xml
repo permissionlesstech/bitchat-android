@@ -410,20 +410,22 @@
     <string name="walkie_sent">отправлено</string>
     <string name="walkie_sent_at_limit">отправлено · лимит 1 минута</string>
     <string name="walkie_canceled">отменено</string>
-    <string name="walkie_too_short">удерживайте чуть дольше</string>
     <string name="walkie_failed">микрофон недоступен</string>
     <string name="walkie_talking">%1$s говорит</string>
     <string name="walkie_playing_live">воспроизведение в прямом эфире</string>
     <string name="walkie_ready_live">голос передаётся в реальном времени</string>
     <string name="walkie_ready_voice_note">нет прямой связи · отправит голосовое сообщение</string>
     <string name="walkie_ready_live_off">живой голос выключен · отправит голосовое сообщение</string>
-    <string name="walkie_hint_slide_cancel">сдвиньте в сторону для отмены</string>
+    <string name="walkie_hint_slide_cancel">проведите вверх для отмены</string>
     <string name="walkie_a11y_talk">начать говорить</string>
     <string name="walkie_a11y_send">отправить</string>
     <string name="walkie_you">вы</string>
-    <string name="walkie_now">сейчас</string>
-    <string name="walkie_channel_number">КН %1$s</string>
     <string name="walkie_a11y_channel">Канал %1$s, %2$d из %3$d</string>
     <string name="walkie_a11y_next_channel">Следующий канал</string>
     <string name="walkie_a11y_previous_channel">Предыдущий канал</string>
+    <string name="walkie_searching">ищем людей поблизости</string>
+    <string name="walkie_alone_title">Пока никого в зоне досягаемости</string>
+    <string name="walkie_alone_body">Говорите всё равно: это уйдёт в %1$s как голосовое сообщение.</string>
+    <string name="walkie_time_left">осталось</string>
+    <string name="walkie_time_max">макс.</string>
 </resources>

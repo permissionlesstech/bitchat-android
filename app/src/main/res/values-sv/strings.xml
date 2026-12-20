@@ -408,20 +408,22 @@
     <string name="walkie_sent">skickat</string>
     <string name="walkie_sent_at_limit">skickat · gräns på 1 minut</string>
     <string name="walkie_canceled">avbrutet</string>
-    <string name="walkie_too_short">håll in lite längre</string>
     <string name="walkie_failed">mikrofonen är inte tillgänglig</string>
     <string name="walkie_talking">%1$s pratar</string>
     <string name="walkie_playing_live">spelas upp live</string>
     <string name="walkie_ready_live">sänds live medan du pratar</string>
     <string name="walkie_ready_voice_note">ingen livelänk · skickar en röstanteckning</string>
     <string name="walkie_ready_live_off">liveröst är av · skickar en röstanteckning</string>
-    <string name="walkie_hint_slide_cancel">dra bort för att avbryta</string>
+    <string name="walkie_hint_slide_cancel">dra uppåt för att avbryta</string>
     <string name="walkie_a11y_talk">börja prata</string>
     <string name="walkie_a11y_send">skicka</string>
     <string name="walkie_you">du</string>
-    <string name="walkie_now">nu</string>
-    <string name="walkie_channel_number">KN %1$s</string>
     <string name="walkie_a11y_channel">Kanal %1$s, %2$d av %3$d</string>
     <string name="walkie_a11y_next_channel">Nästa kanal</string>
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
+    <string name="walkie_searching">letar efter folk i närheten</string>
+    <string name="walkie_alone_title">Ingen inom räckhåll än</string>
+    <string name="walkie_alone_body">Prata ändå: det läggs upp i %1$s som röstmeddelande.</string>
+    <string name="walkie_time_left">kvar</string>
+    <string name="walkie_time_max">max</string>
 </resources>
