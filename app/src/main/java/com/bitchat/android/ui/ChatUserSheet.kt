@@ -103,17 +103,19 @@ fun ChatUserSheet(
                     
                     // Only show user actions for other users' messages or when no message is selected
                     if (selectedMessage?.sender != viewModel.nickname.value) {
-                        // Send private message action
-                        item {
-                            UserActionRow(
-                                title = stringResource(R.string.action_private_message_title, targetNickname),
-                                subtitle = stringResource(R.string.action_private_message_subtitle),
-                                titleColor = standardPurple,
-                                onClick = {
-                                    userActions.sendPrivateMessage()
-                                    onDismiss()
-                                }
-                            )
+                        // Send private message action (unavailable for ephemeral bridged authors)
+                        if (userActions.canSendPrivateMessage) {
+                            item {
+                                UserActionRow(
+                                    title = stringResource(R.string.action_private_message_title, targetNickname),
+                                    subtitle = stringResource(R.string.action_private_message_subtitle),
+                                    titleColor = standardPurple,
+                                    onClick = {
+                                        userActions.sendPrivateMessage()
+                                        onDismiss()
+                                    }
+                                )
+                            }
                         }
 
                         // Block action
@@ -157,21 +159,19 @@ internal class MessageUserActions(
     private val nickname: String,
     private val message: BitchatMessage?
 ) {
+    val canSendPrivateMessage: Boolean
+        get() = canSendPrivateMessageFor(message)
+
     fun sendPrivateMessage() {
-        if (viewModel.selectedLocationChannel.value is ChannelID.Location) {
-            val senderPeerID = message?.senderPeerID
-            if (senderPeerID?.startsWith("nostr:") == true) {
-                viewModel.startGeohashDMByShortId(senderPeerID.substring(6))
-            } else {
-                viewModel.startGeohashDMByNickname(nickname)
-            }
-        } else {
-            // Mesh chat
-            val peerID = message?.senderPeerID ?: viewModel.getPeerIDForNickname(nickname)
-            if (peerID != null) {
-                viewModel.showPrivateChatSheet(peerID)
-            }
-        }
+        dispatchPrivateMessageAction(
+            selectedChannel = viewModel.selectedLocationChannel.value,
+            nickname = nickname,
+            message = message,
+            resolveMeshPeerId = viewModel::getPeerIDForNickname,
+            onStartGeohashDmByShortId = viewModel::startGeohashDMByShortId,
+            onStartGeohashDmByNickname = viewModel::startGeohashDMByNickname,
+            onShowMeshPrivateChat = viewModel::showPrivateChatSheet
+        )
     }
 
     fun block() {
@@ -186,6 +186,41 @@ internal class MessageUserActions(
     }
 
     companion object {
+        private const val BRIDGE_PEER_PREFIX = "bridge:"
+
+        internal fun canSendPrivateMessageFor(message: BitchatMessage?): Boolean {
+            if (message == null) return true
+            if (message.isBridged) return false
+            if (message.senderPeerID?.startsWith(BRIDGE_PEER_PREFIX) == true) return false
+            return true
+        }
+
+        internal fun dispatchPrivateMessageAction(
+            selectedChannel: ChannelID?,
+            nickname: String,
+            message: BitchatMessage?,
+            resolveMeshPeerId: (nickname: String) -> String?,
+            onStartGeohashDmByShortId: (shortId: String) -> Unit,
+            onStartGeohashDmByNickname: (nickname: String) -> Unit,
+            onShowMeshPrivateChat: (peerId: String) -> Unit
+        ) {
+            if (!canSendPrivateMessageFor(message)) return
+            if (selectedChannel is ChannelID.Location) {
+                val senderPeerID = message?.senderPeerID
+                if (senderPeerID?.startsWith("nostr:") == true) {
+                    onStartGeohashDmByShortId(senderPeerID.substring(6))
+                } else {
+                    onStartGeohashDmByNickname(nickname)
+                }
+            } else {
+                // Mesh chat
+                val peerID = message?.senderPeerID ?: resolveMeshPeerId(nickname)
+                if (peerID != null && !peerID.startsWith(BRIDGE_PEER_PREFIX)) {
+                    onShowMeshPrivateChat(peerID)
+                }
+            }
+        }
+
         internal fun dispatchBlockAction(
             selectedChannel: ChannelID?,
             nickname: String,
@@ -252,12 +287,16 @@ internal fun messageMenuActions(
     return listOfNotNull(
         reply,
         copy,
-        MessageMenuAction(
-            title = stringResource(R.string.action_private_message_title, nickname),
-            color = LocalBitchatPalette.current.accentPurple,
-            onClick = actions::sendPrivateMessage,
-            icon = Icons.Outlined.Email
-        ),
+        if (actions.canSendPrivateMessage) {
+            MessageMenuAction(
+                title = stringResource(R.string.action_private_message_title, nickname),
+                color = LocalBitchatPalette.current.accentPurple,
+                onClick = actions::sendPrivateMessage,
+                icon = Icons.Outlined.Email
+            )
+        } else {
+            null
+        },
         MessageMenuAction(
             title = stringResource(R.string.action_block_title, nickname),
             color = colorScheme.error,
