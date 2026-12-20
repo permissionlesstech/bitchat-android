@@ -1,42 +1,71 @@
 package com.bitchat.android.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.PinDrop
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Public
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.PinDrop
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -45,21 +74,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperBadge
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
@@ -70,23 +112,12 @@ import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-
-/**
- * Leading column width matching settings rows: 22.dp glyph + 16.dp gutter before title text.
- * Selection dots and row icons sit in this column so every option lines up with About settings.
- */
-private val ChannelLeadingSlot = SheetRowLeadingSlot
-private val ChannelLeadingGutter = SheetRowLeadingGutter
-private val ChannelRowHorizontal = SheetRowHorizontal
-private val ChannelRowVertical = SheetRowVertical
-private val ChannelDividerInset = SheetRowDividerInset
-/** 2× the previous 6.dp selected indicator; sits centered in [ChannelLeadingSlot]. */
-private val ChannelSelectedDot = SheetRowSelectedDot
 
 /**
  * Pause between applying a channel selection and dismissing the sheet.
@@ -97,7 +128,9 @@ private val ChannelSelectedDot = SheetRowSelectedDot
 private const val SelectionConfirmDelayMs = 180L
 
 /**
- * Location Channels sheet: grouped card rows matching About → Settings.
+ * Location Channels sheet, in Soft Paper: two chapters (the offline mesh, then location channels)
+ * each opened by a sans title and one muted line, with their choices in white cards under mono
+ * labels. The active channel is the one row whose radio is solid ink.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,10 +198,7 @@ fun LocationChannelsSheet(
         }
     }
 
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    val standardGreen = colorScheme.primary
-    val standardBlue = colorScheme.secondary
 
     val nearbyChannels = remember(availableChannels) {
         availableChannels.filter { it.level != GeohashChannelLevel.BUILDING }
@@ -209,23 +239,16 @@ fun LocationChannelsSheet(
                     contentPadding = PaddingValues(top = 72.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    // Mesh section: icon + title header, offline subtitle, then selection card
+                    // Mesh chapter: title + offline subtitle, then the one mesh option.
                     item(key = "mesh_card") {
-                        Column {
-                            SheetIconSectionHeader(
+                        Column(modifier = Modifier.padding(horizontal = PaperSpacing.Screen)) {
+                            ChapterHeader(
                                 iconRes = R.drawable.ic_spec_range,
                                 title = stringResource(R.string.mesh_title),
                                 subtitle = stringResource(R.string.mesh_section_subtitle),
                                 modifier = Modifier.padding(top = 8.dp)
                             )
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding)
-                                    .padding(top = 10.dp),
-                                color = colorScheme.surface,
-                                shape = AboutCardShape
-                            ) {
+                            PaperCard(modifier = Modifier.fillMaxWidth()) {
                                 ChannelOptionRow(
                                     title = meshTitleWithCount(viewModel),
                                     subtitle = stringResource(
@@ -236,9 +259,9 @@ fun LocationChannelsSheet(
                                         },
                                         meshRangeString()
                                     ),
+                                    subtitleIsMachineValue = false,
                                     isSelected = selectedChannel is ChannelID.Mesh,
                                     participantCount = meshCount(viewModel),
-                                    titleColor = standardBlue,
                                     titleBold = meshCount(viewModel) > 0,
                                     onClick = {
                                         locationManager.select(ChannelID.Mesh)
@@ -250,11 +273,15 @@ fun LocationChannelsSheet(
                     }
 
                     item(key = "location_channels_header") {
-                        SheetIconSectionHeader(
+                        ChapterHeader(
                             iconRes = R.drawable.ic_spec_globe,
                             title = stringResource(R.string.location_channels_heading),
                             subtitle = stringResource(R.string.location_channels_desc),
-                            modifier = Modifier.padding(top = 20.dp)
+                            modifier = Modifier.padding(
+                                start = PaperSpacing.Screen,
+                                end = PaperSpacing.Screen,
+                                top = ChapterGap
+                            )
                         )
                     }
 
@@ -262,98 +289,91 @@ fun LocationChannelsSheet(
                         item(key = "teleported_card") {
                             val coverage = coverageString(channel.geohash.length)
                             val name = bookmarkNames[channel.geohash]
-                            val subtitle = "#${channel.geohash} • $coverage" +
-                                (name?.let { " • ${formattedNamePrefix(channel.level)}$it" } ?: "")
+                            val subtitle = "#${channel.geohash} · $coverage" +
+                                (name?.let { " · ${formattedNamePrefix(channel.level)}$it" } ?: "")
                             val participantCount = geohashParticipantCounts[channel.geohash] ?: 0
                             val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
 
-                            Column {
-                                AboutSectionLabel(text = stringResource(R.string.cd_teleported))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = AboutHorizontalPadding),
-                                    color = colorScheme.surface,
-                                    shape = AboutCardShape
-                                ) {
-                                    ChannelOptionRow(
-                                        title = geohashHashTitleWithCount(
-                                            channel.geohash,
-                                            participantCount
-                                        ),
-                                        subtitle = subtitle,
-                                        isSelected = true,
-                                        participantCount = participantCount,
-                                        titleColor = standardGreen,
-                                        titleBold = participantCount > 0,
-                                        trailingContent = {
-                                            ChannelBookmarkButton(
-                                                bookmarked = isBookmarked,
-                                                onClick = {
-                                                    bookmarksStore.toggle(channel.geohash)
-                                                }
-                                            )
-                                        },
-                                        onClick = {
-                                            locationManager.select(ChannelID.Location(channel))
-                                            onDismiss()
-                                        }
-                                    )
-                                }
+                            PaperGroup(
+                                modifier = Modifier.padding(
+                                    start = PaperSpacing.Screen,
+                                    end = PaperSpacing.Screen,
+                                    bottom = PaperSpacing.Group
+                                ),
+                                title = stringResource(R.string.cd_teleported)
+                            ) {
+                                ChannelOptionRow(
+                                    title = geohashHashTitleWithCount(
+                                        channel.geohash,
+                                        participantCount
+                                    ),
+                                    subtitle = subtitle,
+                                    isSelected = true,
+                                    participantCount = participantCount,
+                                    titleBold = participantCount > 0,
+                                    trailingContent = {
+                                        ChannelBookmarkButton(
+                                            bookmarked = isBookmarked,
+                                            onClick = {
+                                                bookmarksStore.toggle(channel.geohash)
+                                            }
+                                        )
+                                    },
+                                    onClick = {
+                                        locationManager.select(ChannelID.Location(channel))
+                                        onDismiss()
+                                    }
+                                )
                             }
                         }
                     }
 
                     if (bookmarks.isNotEmpty()) {
                         item(key = "bookmarks_card") {
-                            Column {
-                                AboutSectionLabel(text = stringResource(R.string.bookmarked))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = AboutHorizontalPadding),
-                                    color = colorScheme.surface,
-                                    shape = AboutCardShape
-                                ) {
-                                    Column {
-                                        bookmarks.forEachIndexed { index, gh ->
-                                            if (index > 0) SheetCardDivider()
-                                            val level = levelForLength(gh.length)
-                                            val channel = GeohashChannel(level = level, geohash = gh)
-                                            val coverage = coverageString(gh.length)
-                                            val name = bookmarkNames[gh]
-                                            val subtitle = "#$gh • $coverage" +
-                                                (name?.let { " • ${formattedNamePrefix(level)}$it" } ?: "")
-                                            val participantCount = geohashParticipantCounts[gh] ?: 0
+                            PaperGroup(
+                                modifier = Modifier.padding(
+                                    start = PaperSpacing.Screen,
+                                    end = PaperSpacing.Screen,
+                                    bottom = PaperSpacing.Group
+                                ),
+                                title = stringResource(R.string.bookmarked)
+                            ) {
+                                bookmarks.forEachIndexed { index, gh ->
+                                    if (index > 0) ChannelDivider()
+                                    val level = levelForLength(gh.length)
+                                    val channel = GeohashChannel(level = level, geohash = gh)
+                                    val coverage = coverageString(gh.length)
+                                    val name = bookmarkNames[gh]
+                                    val subtitle = "#$gh · $coverage" +
+                                        (name?.let { " · ${formattedNamePrefix(level)}$it" } ?: "")
+                                    val participantCount = geohashParticipantCounts[gh] ?: 0
 
-                                            ChannelOptionRow(
-                                                title = geohashHashTitleWithCount(gh, participantCount),
-                                                subtitle = subtitle,
-                                                isSelected = isChannelSelected(channel, selectedChannel),
-                                                participantCount = participantCount,
-                                                titleBold = participantCount > 0,
-                                                trailingContent = {
-                                                    ChannelBookmarkButton(
-                                                        bookmarked = true,
-                                                        onClick = { bookmarksStore.toggle(gh) }
-                                                    )
-                                                },
-                                                onClick = {
-                                                    val inRegional =
-                                                        availableChannels.any { it.geohash == gh }
-                                                    locationManager.selectManual(
-                                                        channel = channel,
-                                                        teleported = !appLocationEnabled ||
-                                                            availableChannels.isEmpty() ||
-                                                            !inRegional
-                                                    )
-                                                    onDismiss()
-                                                }
+                                    ChannelOptionRow(
+                                        title = geohashHashTitleWithCount(gh, participantCount),
+                                        subtitle = subtitle,
+                                        isSelected = isChannelSelected(channel, selectedChannel),
+                                        participantCount = participantCount,
+                                        titleBold = participantCount > 0,
+                                        trailingContent = {
+                                            ChannelBookmarkButton(
+                                                bookmarked = true,
+                                                onClick = { bookmarksStore.toggle(gh) }
                                             )
-                                            LaunchedEffect(gh) {
-                                                bookmarksStore.resolveNameIfNeeded(gh)
-                                            }
+                                        },
+                                        onClick = {
+                                            val inRegional =
+                                                availableChannels.any { it.geohash == gh }
+                                            locationManager.selectManual(
+                                                channel = channel,
+                                                teleported = !appLocationEnabled ||
+                                                    availableChannels.isEmpty() ||
+                                                    !inRegional
+                                            )
+                                            onDismiss()
                                         }
+                                    )
+                                    LaunchedEffect(gh) {
+                                        bookmarksStore.resolveNameIfNeeded(gh)
                                     }
                                 }
                             }
@@ -364,37 +384,49 @@ fun LocationChannelsSheet(
                         permissionState == LocationChannelManager.PermissionState.DENIED
                     ) {
                         item(key = "permissions") {
-                            Column(
+                            // A calm card rather than a red slab: the dot says something is wrong,
+                            // the button says what to do about it.
+                            PaperCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding)
-                                    .padding(top = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.location_permission_denied),
-                                    fontSize = 12.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    color = colorScheme.error
+                                    .padding(
+                                        start = PaperSpacing.Screen,
+                                        end = PaperSpacing.Screen,
+                                        bottom = PaperSpacing.Group
+                                    ),
+                                shape = PaperShapes.CardSmall,
+                                contentPadding = PaddingValues(
+                                    start = PaperSpacing.Card,
+                                    end = 8.dp,
+                                    top = 6.dp,
+                                    bottom = 6.dp
                                 )
-                                TextButton(
-                                    onClick = {
-                                        val intent =
-                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                data = Uri.fromParts(
-                                                    "package",
-                                                    context.packageName,
-                                                    null
-                                                )
-                                            }
-                                        context.startActivity(intent)
-                                    },
-                                    contentPadding = PaddingValues(0.dp)
-                                ) {
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    PaperDot(color = palette.accentRed)
                                     Text(
+                                        text = stringResource(R.string.location_permission_denied),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.ink,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                                    )
+                                    PaperButton(
                                         text = stringResource(R.string.open_settings),
-                                        fontSize = 12.sp,
-                                        fontFamily = BitchatFontFamily
+                                        onClick = {
+                                            val intent =
+                                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                    data = Uri.fromParts(
+                                                        "package",
+                                                        context.packageName,
+                                                        null
+                                                    )
+                                                }
+                                            context.startActivity(intent)
+                                        },
+                                        style = PaperButtonStyle.Tonal,
+                                        compact = true
                                     )
                                 }
                             }
@@ -403,100 +435,89 @@ fun LocationChannelsSheet(
 
                     // Nearby location channels and the control for teleporting somewhere new.
                     item(key = "channels_card") {
-                        Column {
-                            AboutSectionLabel(
+                        Column(modifier = Modifier.padding(horizontal = PaperSpacing.Screen)) {
+                            PaperSectionHeader(
                                 text = stringResource(R.string.location_channels_nearby)
                             )
                             if (!appLocationEnabled) {
-                                SheetDestructiveButton(
+                                PaperButton(
                                     text = stringResource(R.string.enable_location_services),
-                                    isDestructive = false,
                                     onClick = { locationManager.enableLocationServices() },
-                                    modifier = Modifier.padding(
-                                        start = AboutHorizontalPadding,
-                                        end = AboutHorizontalPadding,
-                                        bottom = 10.dp
-                                    )
+                                    leadingIcon = Icons.Outlined.MyLocation,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 12.dp)
                                 )
                             }
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding),
-                                color = colorScheme.surface,
-                                shape = AboutCardShape
-                            ) {
-                                Column {
-                                    if (locationServicesEnabled) {
-                                        if (nearbyChannels.isNotEmpty()) {
-                                            nearbyChannels.forEachIndexed { index, channel ->
-                                                if (index > 0) SheetCardDivider()
-                                                val coverage = coverageString(channel.geohash.length)
-                                                val nameBase = locationNames[channel.level]
-                                                val namePart = nameBase?.let { formattedNamePrefix(channel.level) + it }
-                                                val subtitlePrefix = "#${channel.geohash} • $coverage"
-                                                val participantCount = geohashParticipantCounts[channel.geohash] ?: 0
-                                                val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
+                            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                                if (locationServicesEnabled) {
+                                    if (nearbyChannels.isNotEmpty()) {
+                                        nearbyChannels.forEachIndexed { index, channel ->
+                                            if (index > 0) ChannelDivider()
+                                            val coverage = coverageString(channel.geohash.length)
+                                            val nameBase = locationNames[channel.level]
+                                            val namePart = nameBase?.let { formattedNamePrefix(channel.level) + it }
+                                            val subtitlePrefix = "#${channel.geohash} · $coverage"
+                                            val participantCount = geohashParticipantCounts[channel.geohash] ?: 0
+                                            val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
 
-                                                ChannelOptionRow(
-                                                    title = geohashTitleWithCount(channel, participantCount),
-                                                    subtitle = subtitlePrefix + (namePart?.let { " • $it" } ?: ""),
-                                                    isSelected = isChannelSelected(channel, selectedChannel),
-                                                    participantCount = participantCount,
-                                                    titleColor = standardGreen,
-                                                    titleBold = participantCount > 0,
-                                                    trailingContent = {
-                                                        ChannelBookmarkButton(
-                                                            bookmarked = isBookmarked,
-                                                            onClick = { bookmarksStore.toggle(channel.geohash) }
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        if (locationManager.selectNearby(channel)) {
-                                                            onDismiss()
-                                                        }
+                                            ChannelOptionRow(
+                                                title = geohashTitleWithCount(channel, participantCount),
+                                                subtitle = subtitlePrefix + (namePart?.let { " · $it" } ?: ""),
+                                                isSelected = isChannelSelected(channel, selectedChannel),
+                                                participantCount = participantCount,
+                                                titleBold = participantCount > 0,
+                                                trailingContent = {
+                                                    ChannelBookmarkButton(
+                                                        bookmarked = isBookmarked,
+                                                        onClick = { bookmarksStore.toggle(channel.geohash) }
+                                                    )
+                                                },
+                                                onClick = {
+                                                    if (locationManager.selectNearby(channel)) {
+                                                        onDismiss()
                                                     }
-                                                )
-                                            }
-                                            SheetCardDivider()
-                                        } else if (showNearbyLoading) {
-                                            ChannelLoadingRow()
-                                            SheetCardDivider()
+                                                }
+                                            )
                                         }
+                                        PaperDivider()
+                                    } else if (showNearbyLoading) {
+                                        ChannelLoadingRow()
+                                        PaperDivider()
                                     }
-
-                                    CustomGeohashRow(
-                                        customGeohash = customGeohash,
-                                        onGeohashChange = { value ->
-                                            val allowed = "0123456789bcdefghjkmnpqrstuvwxyz".toSet()
-                                            customGeohash = value
-                                                .lowercase()
-                                                .replace("#", "")
-                                                .filter { it in allowed }
-                                                .take(12)
-                                            customError = null
-                                        },
-                                        onFocusGained = {
-                                            coroutineScope.launch { sheetState.expand() }
-                                        },
-                                        onOpenMap = {
-                                            val normalized = customGeohash.trim().lowercase().replace("#", "")
-                                            val initial = when {
-                                                normalized.isNotBlank() -> normalized
-                                                selectedChannel is ChannelID.Location ->
-                                                    (selectedChannel as ChannelID.Location).channel.geohash
-                                                else -> ""
-                                            }
-                                            val intent = Intent(context, GeohashPickerActivity::class.java).apply {
-                                                putExtra(GeohashPickerActivity.EXTRA_INITIAL_GEOHASH, initial)
-                                            }
-                                            mapPickerLauncher.launch(intent)
-                                        },
-                                        onTeleport = {
-                                            teleportToGeohash(customGeohash)
-                                        }
-                                    )
                                 }
+
+                                CustomGeohashRow(
+                                    customGeohash = customGeohash,
+                                    onGeohashChange = { value ->
+                                        val allowed = "0123456789bcdefghjkmnpqrstuvwxyz".toSet()
+                                        customGeohash = value
+                                            .lowercase()
+                                            .replace("#", "")
+                                            .filter { it in allowed }
+                                            .take(12)
+                                        customError = null
+                                    },
+                                    onFocusGained = {
+                                        coroutineScope.launch { sheetState.expand() }
+                                    },
+                                    onOpenMap = {
+                                        val normalized = customGeohash.trim().lowercase().replace("#", "")
+                                        val initial = when {
+                                            normalized.isNotBlank() -> normalized
+                                            selectedChannel is ChannelID.Location ->
+                                                (selectedChannel as ChannelID.Location).channel.geohash
+                                            else -> ""
+                                        }
+                                        val intent = Intent(context, GeohashPickerActivity::class.java).apply {
+                                            putExtra(GeohashPickerActivity.EXTRA_INITIAL_GEOHASH, initial)
+                                        }
+                                        mapPickerLauncher.launch(intent)
+                                    },
+                                    onTeleport = {
+                                        teleportToGeohash(customGeohash)
+                                    }
+                                )
                             }
 
                             AnimatedVisibility(
@@ -515,13 +536,9 @@ fun LocationChannelsSheet(
                                 val shownError = remember(customError) { customError ?: "" }
                                 Text(
                                     text = shownError,
-                                    fontSize = 12.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    color = colorScheme.error,
-                                    modifier = Modifier.padding(
-                                        start = AboutHorizontalPadding + ChannelRowHorizontal,
-                                        top = 8.dp
-                                    )
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.accentRed,
+                                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp)
                                 )
                             }
                         }
@@ -532,59 +549,63 @@ fun LocationChannelsSheet(
                         val torAvailable = remember { torProvider.isTorAvailable() }
                         var torMode by remember { mutableStateOf(TorPreferenceManager.get(context)) }
 
-                        Column {
-                            AboutSectionLabel(text = stringResource(R.string.about_network))
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding),
-                                color = colorScheme.surface,
-                                shape = AboutCardShape
-                            ) {
-                                ChannelSettingsToggleRow(
-                                    icon = Icons.Filled.Security,
-                                    title = stringResource(R.string.location_tor_routing_title),
-                                    subtitle = stringResource(R.string.location_tor_routing_desc),
-                                    checked = torMode == TorMode.ON,
-                                    enabled = torAvailable,
-                                    statusIndicator = {
-                                        BitchatBadge(text = stringResource(R.string.badge_recommended))
-                                    },
-                                    onCheckedChange = { enabled ->
-                                        if (torAvailable) {
-                                            torMode = if (enabled) TorMode.ON else TorMode.OFF
-                                            TorPreferenceManager.set(context, torMode)
-                                        }
+                        PaperGroup(
+                            modifier = Modifier.padding(
+                                start = PaperSpacing.Screen,
+                                end = PaperSpacing.Screen,
+                                top = PaperSpacing.Group
+                            ),
+                            title = stringResource(R.string.about_network),
+                            footer = if (!torAvailable) {
+                                stringResource(R.string.tor_not_available_in_this_build)
+                            } else {
+                                null
+                            }
+                        ) {
+                            ChannelSettingsToggleRow(
+                                icon = Icons.Filled.Security,
+                                title = stringResource(R.string.location_tor_routing_title),
+                                subtitle = stringResource(R.string.location_tor_routing_desc),
+                                checked = torMode == TorMode.ON,
+                                enabled = torAvailable,
+                                statusIndicator = {
+                                    PaperBadge(text = stringResource(R.string.badge_recommended))
+                                },
+                                onCheckedChange = { enabled ->
+                                    if (torAvailable) {
+                                        torMode = if (enabled) TorMode.ON else TorMode.OFF
+                                        TorPreferenceManager.set(context, torMode)
                                     }
-                                )
-                            }
-                            if (!torAvailable) {
-                                Text(
-                                    text = stringResource(R.string.tor_not_available_in_this_build),
-                                    fontSize = 12.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    color = palette.textTertiary,
-                                    modifier = Modifier.padding(
-                                        start = AboutHorizontalPadding + ChannelRowHorizontal,
-                                        top = 8.dp
-                                    )
-                                )
-                            }
+                                }
+                            )
                         }
                     }
 
                     if (appLocationEnabled) {
                         item(key = "location_toggle") {
-                            SheetDestructiveButton(
-                                text = stringResource(R.string.disable_location_services),
-                                isDestructive = true,
-                                onClick = { locationManager.disableLocationServices() },
-                                modifier = Modifier.padding(
-                                    start = AboutHorizontalPadding,
-                                    end = AboutHorizontalPadding,
-                                    top = 24.dp
+                            // Removing access is legitimate but rarely wanted: a quiet card row in
+                            // red, not a solid red button that would dominate the sheet.
+                            PaperCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = PaperSpacing.Screen,
+                                        end = PaperSpacing.Screen,
+                                        top = PaperSpacing.Group
+                                    )
+                            ) {
+                                PaperRow(
+                                    title = stringResource(R.string.disable_location_services),
+                                    titleColor = palette.accentRed,
+                                    leading = {
+                                        PaperRowIcon(
+                                            icon = Icons.Outlined.LocationOff,
+                                            tint = palette.accentRed
+                                        )
+                                    },
+                                    onClick = { locationManager.disableLocationServices() }
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -648,9 +669,73 @@ fun LocationChannelsSheet(
     }
 }
 
+/** Space above a chapter title: a step more than between groups, so chapters read as such. */
+private val ChapterGap = 28.dp
+
+/** Width of a row's leading tile (radio or glyph), matching [PaperRowIcon]. */
+private val ChannelLeadingSize = 36.dp
+
+/** Divider inset under a channel row's text, after the radio tile. */
+private val ChannelDividerInset = PaperSpacing.Card + ChannelLeadingSize + 14.dp
+
+@Composable
+private fun ChannelDivider() {
+    PaperDivider(startInset = ChannelDividerInset)
+}
+
 /**
- * Single channel option — settings-row geometry: 22.dp leading slot, title + subtitle, trailing.
- * Selected state is a 12.dp green dot centered in the leading slot (icon-sized footprint).
+ * Opens one of the sheet's two chapters: a glyph tile, a sans title and one muted line.
+ * Hierarchy, top down: chapter (sans), group (mono label), row.
+ */
+@Composable
+private fun ChapterHeader(
+    @DrawableRes iconRes: Int,
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalBitchatPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, bottom = 14.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(palette.sunken, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = palette.ink,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.ink
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Single channel option: a radio tile, a sans title with its people count as a mono label, and a
+ * subtitle (geohash and coverage as machine values). The active channel's radio is solid ink.
  */
 @Composable
 private fun ChannelOptionRow(
@@ -658,93 +743,106 @@ private fun ChannelOptionRow(
     subtitle: String,
     isSelected: Boolean,
     participantCount: Int,
-    titleColor: Color? = null,
     titleBold: Boolean = false,
-    leadingIcon: ImageVector? = null,
-    leadingIconRes: Int? = null,
+    subtitleIsMachineValue: Boolean = true,
     trailingContent: (@Composable (() -> Unit))? = null,
     onClick: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val (baseTitle, countSuffix) = splitTitleAndCount(title)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = ChannelRowHorizontal, vertical = ChannelRowVertical),
+            .heightIn(min = 64.dp)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .padding(
+                start = PaperSpacing.Card,
+                end = if (trailingContent != null) 4.dp else PaperSpacing.Card,
+                top = 12.dp,
+                bottom = 12.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(ChannelLeadingSlot),
+            modifier = Modifier.size(ChannelLeadingSize),
             contentAlignment = Alignment.Center
         ) {
-            when {
-                isSelected -> {
-                    Box(
-                        modifier = Modifier
-                            .size(ChannelSelectedDot)
-                            .background(colorScheme.primary, CircleShape)
-                    )
-                }
-                leadingIcon != null -> {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                leadingIconRes != null -> {
-                    Icon(
-                        painter = painterResource(leadingIconRes),
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            ChannelRadio(selected = isSelected)
         }
 
-        Spacer(modifier = Modifier.width(ChannelLeadingGutter))
+        Spacer(modifier = Modifier.width(14.dp))
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = baseTitle,
-                    fontSize = 14.sp,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = if (titleBold) FontWeight.SemiBold else FontWeight.Medium,
-                    color = titleColor ?: colorScheme.onSurface
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (titleBold || isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 countSuffix?.let { count ->
+                    // People here is a live signal: green once anyone is around.
                     AnimatedCountLabel(
                         count = participantCount,
-                        text = count,
-                        fontSize = 11.sp,
-                        fontFamily = BitchatFontFamily,
-                        color = colorScheme.onSurfaceVariant
+                        text = count.uppercase(),
+                        style = PaperType.monoLabel,
+                        color = if (participantCount > 0) palette.accentGreen else palette.inkFaint
                     )
                 }
             }
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
-                fontFamily = BitchatFontFamily,
-                lineHeight = 17.sp,
-                color = colorScheme.onSurfaceVariant
+                style = if (subtitleIsMachineValue) PaperType.monoValue else MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
         if (trailingContent != null) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             trailingContent()
+        }
+    }
+}
+
+/** Radio mark for a channel row: a hairline ring, or solid ink with a paper centre when active. */
+@Composable
+private fun ChannelRadio(selected: Boolean) {
+    val palette = LocalBitchatPalette.current
+    val fill by animateColorAsState(
+        targetValue = if (selected) palette.ink else Color.Transparent,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "channelRadioFill"
+    )
+    val ring by animateColorAsState(
+        targetValue = if (selected) palette.ink else palette.inkFaint.copy(alpha = 0.6f),
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "channelRadioRing"
+    )
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .border(1.5.dp, ring, CircleShape)
+            .background(fill, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .background(palette.onInk, CircleShape)
+            )
         }
     }
 }
@@ -754,11 +852,12 @@ private fun ChannelBookmarkButton(
     bookmarked: Boolean,
     onClick: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Box(
         modifier = Modifier
-            .size(36.dp)
-            .clickable(onClick = onClick),
+            .size(48.dp)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -772,43 +871,45 @@ private fun ChannelBookmarkButton(
             contentDescription = stringResource(
                 if (bookmarked) R.string.cd_remove_bookmark else R.string.cd_add_bookmark
             ),
-            tint = if (bookmarked) colorScheme.primary else colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
+            tint = if (bookmarked) palette.ink else palette.inkFaint,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
 
 @Composable
 private fun ChannelLoadingRow() {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ChannelRowHorizontal, vertical = ChannelRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(ChannelLeadingGutter),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(ChannelLeadingSlot),
+            modifier = Modifier.size(ChannelLeadingSize),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
-                color = colorScheme.onSurfaceVariant
+                color = palette.inkMuted,
+                trackColor = Color.Transparent
             )
         }
         Text(
             text = stringResource(R.string.finding_nearby_channels),
-            fontSize = 12.sp,
-            fontFamily = BitchatFontFamily,
-            color = colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkMuted
         )
     }
 }
 
 /**
- * Teleport / custom geohash control unified into the same card as channel options.
+ * Teleport / custom geohash control, the last row of the nearby card: a pin tile, an inline mono
+ * field, the map button and a Teleport pill that turns solid ink once the geohash is valid.
  */
 @Composable
 private fun CustomGeohashRow(
@@ -818,7 +919,6 @@ private fun CustomGeohashRow(
     onOpenMap: () -> Unit,
     onTeleport: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
@@ -826,51 +926,24 @@ private fun CustomGeohashRow(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val normalized = customGeohash.trim().lowercase().replace("#", "")
     val isValid = validateGeohash(normalized)
-    // Typing the last character of a valid geohash arms the button; cross-fading both the label
-    // and its container makes that the moment the row confirms the input is usable.
-    val teleportColor by animateColorAsState(
-        targetValue = if (isValid) colorScheme.primary else palette.textTertiary,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "teleportLabel"
-    )
-    val teleportContainer by animateColorAsState(
-        targetValue = if (isValid) {
-            colorScheme.primary.copy(alpha = 0.16f)
-        } else {
-            colorScheme.surfaceVariant
-        },
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "teleportContainer"
-    )
-    val teleportInteraction = remember { MutableInteractionSource() }
-    val teleportScale = rememberPressScale(teleportInteraction, pressedScale = 0.92f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .bringIntoViewRequester(bringIntoViewRequester)
-            .padding(horizontal = ChannelRowHorizontal, vertical = ChannelRowVertical),
+            .padding(start = PaperSpacing.Card, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier.size(ChannelLeadingSlot),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PinDrop,
-                contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        PaperRowIcon(icon = Icons.Filled.PinDrop)
 
-        Spacer(modifier = Modifier.width(ChannelLeadingGutter))
+        Spacer(modifier = Modifier.width(14.dp))
 
         Text(
             text = stringResource(R.string.hash_symbol),
-            fontSize = 14.sp,
-            fontFamily = BitchatFontFamily,
-            color = palette.textTertiary
+            style = PaperType.monoValue,
+            fontSize = 15.sp,
+            color = palette.inkFaint
         )
 
         Spacer(modifier = Modifier.width(4.dp))
@@ -878,12 +951,8 @@ private fun CustomGeohashRow(
         BasicTextField(
             value = customGeohash,
             onValueChange = onGeohashChange,
-            textStyle = TextStyle(
-                fontSize = 14.sp,
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.primary
-            ),
-            cursorBrush = SolidColor(colorScheme.primary),
+            textStyle = PaperType.monoValue.copy(fontSize = 15.sp, color = palette.ink),
+            cursorBrush = SolidColor(palette.ink),
             singleLine = true,
             modifier = Modifier
                 .weight(1f)
@@ -907,56 +976,39 @@ private fun CustomGeohashRow(
                 if (customGeohash.isEmpty()) {
                     Text(
                         text = stringResource(R.string.geohash_placeholder),
-                        fontSize = 14.sp,
-                        fontFamily = BitchatFontFamily,
-                        color = palette.textTertiary,
+                        style = PaperType.monoValue,
+                        fontSize = 15.sp,
+                        color = palette.inkFaint,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 inner()
             }
         )
 
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .pressScaleClickable(onClick = onOpenMap),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Map,
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            PaperIconButton(
+                icon = Icons.Filled.Map,
                 contentDescription = stringResource(R.string.cd_open_map),
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+                onClick = onOpenMap,
+                elevated = false,
+                container = palette.sunken
             )
         }
 
-        Surface(
+        // Arms (solid ink) on the keystroke that completes a valid geohash.
+        PaperButton(
+            text = stringResource(R.string.teleport),
             onClick = onTeleport,
             enabled = isValid,
-            shape = RoundedCornerShape(8.dp),
-            color = teleportContainer,
-            interactionSource = teleportInteraction,
-            modifier = Modifier.scale(teleportScale)
-        ) {
-            Text(
-                text = stringResource(R.string.teleport).uppercase(),
-                fontSize = 11.sp,
-                letterSpacing = 0.8.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = BitchatFontFamily,
-                color = teleportColor,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-            )
-        }
+            style = if (isValid) PaperButtonStyle.Primary else PaperButtonStyle.Tonal,
+            compact = true
+        )
     }
 }
 
-/** Settings-toggle row geometry (icon + title/subtitle + switch), local copy for this sheet. */
+/** A settings toggle row: the whole row toggles; the ink switch only shows the state. */
 @Composable
 private fun ChannelSettingsToggleRow(
     icon: ImageVector,
@@ -967,25 +1019,29 @@ private fun ChannelSettingsToggleRow(
     enabled: Boolean = true,
     statusIndicator: (@Composable () -> Unit)? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ChannelRowHorizontal, vertical = ChannelRowVertical),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 64.dp)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { if (enabled) onCheckedChange(it) }
+            )
+            .padding(horizontal = PaperSpacing.Card, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) colorScheme.primary else palette.textTertiary,
-            modifier = Modifier.size(ChannelLeadingSlot)
+        PaperRowIcon(
+            icon = icon,
+            tint = if (enabled) palette.ink else palette.inkFaint
         )
-        Spacer(modifier = Modifier.width(ChannelLeadingGutter))
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -993,32 +1049,22 @@ private fun ChannelSettingsToggleRow(
             ) {
                 Text(
                     text = title,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (enabled) colorScheme.onSurface else palette.textTertiary
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) palette.ink else palette.inkFaint,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 statusIndicator?.invoke()
             }
             Text(
                 text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = if (enabled) colorScheme.onSurfaceVariant else palette.textTertiary
+                style = MaterialTheme.typography.bodySmall,
+                color = if (enabled) palette.inkMuted else palette.inkFaint
             )
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        Switch(
+        PaperSwitch(
             checked = checked,
-            onCheckedChange = { if (enabled) onCheckedChange(it) },
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colorScheme.primary,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = colorScheme.surfaceVariant
-            )
+            onCheckedChange = null,
+            enabled = enabled
         )
     }
 }
