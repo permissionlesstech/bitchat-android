@@ -45,6 +45,7 @@ object NostrBackgroundRuntime {
     private lateinit var subscriptions: NostrSubscriptionManager
     private lateinit var locationChannels: LocationChannelManager
     private lateinit var eventProcessor: NostrBackgroundEventProcessor
+    private val dmRelayListRetry = DmRelayListRetry(scope, attempt = { publishDmRelayListIfConnected() })
 
     fun initialize(app: Application) {
         synchronized(lock) {
@@ -69,6 +70,8 @@ object NostrBackgroundRuntime {
 
     fun resetSubscriptions() {
         if (!initialized) return
+        // A retry for the previous identity's list must not outlive it.
+        dmRelayListRetry.cancel()
         subscriptions.unsubscribeAllOwned()
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
@@ -112,12 +115,15 @@ object NostrBackgroundRuntime {
 
     private fun observeDirectMessageRelayConnectivity() {
         val relayManager = NostrRelayManager.getInstance(application)
+        val defaultRelays = NostrRelayManager.defaultRelays().toSet()
         scope.launch {
+            // Every newly connected default relay is another chance to publish: the publisher
+            // skips a list that is already confirmed or in flight.
             relayManager.relays
-                .map { relayManager.isDirectMessageRelayConnected(it) }
+                .map { relays -> relays.filter { it.isConnected && it.url in defaultRelays }.map { it.url }.toSet() }
                 .distinctUntilChanged()
                 .collect { connected ->
-                    if (connected) {
+                    if (connected.isNotEmpty()) {
                         publishDmRelayListIfConnected()
                     }
                 }
@@ -141,7 +147,8 @@ object NostrBackgroundRuntime {
                 NostrIdentityBridge.getCurrentNostrIdentity(application)
                     ?.publicKeyHex
                     ?.equals(identity.publicKeyHex, ignoreCase = true) == true
-            }
+            },
+            onAttemptFinished = dmRelayListRetry::onResult
         )
     }
 

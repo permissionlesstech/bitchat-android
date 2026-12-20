@@ -71,7 +71,7 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 
 - Computes `SHA-256("<pubkeyHex>|<relay1,relay2,...>")` over validated public `wss://` default DM relays.
 - Publishes via `NostrRelayManager.sendEventConfirmed` only when the account identity or relay list changes and at least one default DM relay is connected.
-- Persists the digest **only** after a relay confirms NIP-01 `OK` and the account identity is still current (protecting against stale writes across panic wipes). If no relay confirms, nothing is persisted and the next connection attempt retries.
+- Persists the digest **only** after a relay confirms NIP-01 `OK` and the account identity is still current (protecting against stale writes across panic wipes). If no relay confirms, nothing is persisted, and `DmRelayListRetry` tries again after 30 seconds, doubling the wait after each further failure up to 15 minutes (reset on success or by `NostrBackgroundRuntime.resetSubscriptions`). Each newly connected default relay also triggers an attempt; a list already confirmed or in flight is not sent again.
 - **Stealth Mode hook:** Publishing is gated by `allowPublish` (`NostrBackgroundRuntime.allowDmRelayListPublish`, wired for Stealth Mode). When `allowPublish()` returns `false`, no kind-`10050` event is published or cached.
 
 ### Resolving Recipient Kind 10050 Relays & Fan-Out

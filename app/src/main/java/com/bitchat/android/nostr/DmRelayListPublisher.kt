@@ -76,7 +76,9 @@ class DmRelayListPublisher internal constructor(
         relays: List<String>,
         allowPublish: () -> Boolean = { true },
         send: (NostrEvent, (Boolean) -> Unit) -> Unit,
-        isStillCurrent: () -> Boolean
+        isStillCurrent: () -> Boolean,
+        /** Called once per attempt actually sent, with whether a relay confirmed it. */
+        onAttemptFinished: (accepted: Boolean) -> Unit = {}
     ) {
         val update = synchronized(lock) {
             val lastDigest = prefs.getString(DIGEST_KEY, null)
@@ -101,6 +103,7 @@ class DmRelayListPublisher internal constructor(
                     prefs.edit { putString(DIGEST_KEY, digest) }
                 }
             }
+            onAttemptFinished(accepted)
         }
     }
 
