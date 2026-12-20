@@ -26,7 +26,9 @@ data class PeerInfo(
     /** Noise key that the preserved capability state was actually signed alongside. */
     var verifiedAnnouncementNoisePublicKey: ByteArray? = null,
     /** Precision-6 mesh-bridge rendezvous geohash cell from signed announce TLV 0x06. */
-    var bridgeGeohash: String? = null
+    var bridgeGeohash: String? = null,
+    /** Wall-clock timestamp when the latest verified announcement was applied for this peer. */
+    var verifiedAnnouncementAtMs: Long = 0L
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -57,6 +59,7 @@ data class PeerInfo(
             if (!thisVerifiedAnnouncementKey.contentEquals(otherVerifiedAnnouncementKey)) return false
         } else if (otherVerifiedAnnouncementKey != null) return false
         if (bridgeGeohash != other.bridgeGeohash) return false
+        if (verifiedAnnouncementAtMs != other.verifiedAnnouncementAtMs) return false
         
         return true
     }
@@ -74,6 +77,7 @@ data class PeerInfo(
         result = 31 * result + hasVerifiedAnnouncement.hashCode()
         result = 31 * result + (verifiedAnnouncementNoisePublicKey?.contentHashCode() ?: 0)
         result = 31 * result + (bridgeGeohash?.hashCode() ?: 0)
+        result = 31 * result + verifiedAnnouncementAtMs.hashCode()
         return result
     }
 }
@@ -144,7 +148,8 @@ class PeerManager(
             capabilities = existing?.capabilities,
             hasVerifiedAnnouncement = existing?.hasVerifiedAnnouncement == true,
             verifiedAnnouncementNoisePublicKey = existing?.verifiedAnnouncementNoisePublicKey,
-            bridgeGeohash = existing?.bridgeGeohash
+            bridgeGeohash = existing?.bridgeGeohash,
+            verifiedAnnouncementAtMs = existing?.verifiedAnnouncementAtMs ?: 0L
         )
     }
 
@@ -161,7 +166,8 @@ class PeerManager(
         signingPublicKey: ByteArray,
         isVerified: Boolean,
         capabilities: PeerCapabilities?,
-        bridgeGeohash: String? = null
+        bridgeGeohash: String? = null,
+        announcementAtMs: Long = System.currentTimeMillis()
     ): Boolean = updatePeerInfoInternal(
         peerID = peerID,
         nickname = nickname,
@@ -171,7 +177,8 @@ class PeerManager(
         capabilities = capabilities,
         hasVerifiedAnnouncement = true,
         verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf(),
-        bridgeGeohash = bridgeGeohash
+        bridgeGeohash = bridgeGeohash,
+        verifiedAnnouncementAtMs = announcementAtMs
     )
 
     /** Replace capability/Ed identity from Noise 0x21 in one peer-map mutation. */
@@ -185,6 +192,15 @@ class PeerManager(
         val announcementMatchesAuthenticatedState = existing?.hasVerifiedAnnouncement == true &&
             existing.verifiedAnnouncementNoisePublicKey?.contentEquals(authenticatedNoisePublicKey) == true &&
             existing.signingPublicKey?.contentEquals(state.signingPublicKey) == true
+        val effectiveCapabilities = if (announcementMatchesAuthenticatedState) {
+            // Static capabilities come authoritatively from authenticated Noise PEER_STATE, while
+            // dynamic runtime capabilities (GATEWAY | BRIDGE) already signed in a matching
+            // verified ANNOUNCE are preserved when PEER_STATE omits them (e.g. cross-platform
+            // peers or runtime toggles occurring around session establishment).
+            state.capabilities.withDynamicRuntimeFrom(existing.capabilities)
+        } else {
+            state.capabilities
+        }
         val replacement = PeerInfo(
             id = peerID,
             // A copied-static preannouncement cannot retain its attacker-chosen display name once
@@ -196,17 +212,20 @@ class PeerManager(
             signingPublicKey = state.signingPublicKey.copyOf(),
             isVerifiedNickname = existing?.isVerifiedNickname == true && announcementMatchesAuthenticatedState,
             lastSeen = System.currentTimeMillis(),
-            capabilities = state.capabilities,
+            capabilities = effectiveCapabilities,
             hasVerifiedAnnouncement = announcementMatchesAuthenticatedState,
             verifiedAnnouncementNoisePublicKey = authenticatedNoisePublicKey.copyOf()
                 .takeIf { announcementMatchesAuthenticatedState },
-            bridgeGeohash = existing?.bridgeGeohash?.takeIf { announcementMatchesAuthenticatedState }
+            bridgeGeohash = existing?.bridgeGeohash?.takeIf { announcementMatchesAuthenticatedState },
+            verifiedAnnouncementAtMs = existing?.verifiedAnnouncementAtMs
+                ?.takeIf { announcementMatchesAuthenticatedState } ?: 0L
         )
         peers[peerID] = replacement
         cleanupWakeup.trySend(Unit)
         if (existing == null || existing != replacement) notifyPeerListUpdate()
     }
 
+    @Synchronized
     private fun updatePeerInfoInternal(
         peerID: String,
         nickname: String,
@@ -216,7 +235,8 @@ class PeerManager(
         capabilities: PeerCapabilities?,
         hasVerifiedAnnouncement: Boolean,
         verifiedAnnouncementNoisePublicKey: ByteArray?,
-        bridgeGeohash: String? = null
+        bridgeGeohash: String? = null,
+        verifiedAnnouncementAtMs: Long = 0L
     ): Boolean {
         if (peerID == "unknown") return false
 
@@ -252,7 +272,8 @@ class PeerManager(
             capabilities = capabilities,
             hasVerifiedAnnouncement = hasVerifiedAnnouncement,
             verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf(),
-            bridgeGeohash = bridgeGeohash
+            bridgeGeohash = bridgeGeohash,
+            verifiedAnnouncementAtMs = verifiedAnnouncementAtMs
         )
         
         peers[peerID] = peerInfo

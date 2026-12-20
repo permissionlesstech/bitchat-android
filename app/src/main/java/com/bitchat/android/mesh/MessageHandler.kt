@@ -453,15 +453,16 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /** Validates and dispatches a `NOSTR_CARRIER` (0x28) payload to the bridge/gateway runtime. */
-    fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean {
+    suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean {
         val peerID = routed.peerID ?: return false
         if (peerID == myPeerID) return false
         val handler = MeshBridgeTraffic.handler
-        // Builds without bridge/gateway (e.g. Wear OS) still relay valid broadcast carriers.
+        // Builds without bridge/gateway (e.g. Wear OS) still relay valid broadcast carriers
+        // after strict TLV framing, addressing-mode, and geohash checks.
         if (handler == null) {
             val carrier = com.bitchat.android.model.NostrCarrierPacket.decode(routed.packet.payload)
                 ?: return false
-            return !directedToUs && !carrier.direction.isDirected
+            return !directedToUs && !carrier.direction.isDirected && carrier.hasValidGeohash()
         }
         return handler.onNostrCarrier(routed.packet.payload, peerID, directedToUs)
     }

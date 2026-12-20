@@ -440,6 +440,16 @@ class BridgeEngineTest {
         assertTrue(h.engine.handleMeshCarrier(carrier, "peer-mesh", directedToUs = true))
         assertEquals(1, h.engine.queuedUplinkCount)
 
+        // Forged TO_BRIDGE returns false and does not enqueue.
+        h.signatureValid = { false }
+        val forgedDeposit = h.remoteMeshEvent(content = "forged bridge uplink")
+        val forgedCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", forgedDeposit)
+        )
+        assertFalse(h.engine.handleMeshCarrier(forgedCarrier, "peer-mesh", directedToUs = true))
+        assertEquals(1, h.engine.queuedUplinkCount)
+        h.signatureValid = { true }
+
         // Relays connect while geo-relay directory is unavailable -> publish returns false.
         h.relaysConnected = true
         h.engine.flushQueuedUplinks()

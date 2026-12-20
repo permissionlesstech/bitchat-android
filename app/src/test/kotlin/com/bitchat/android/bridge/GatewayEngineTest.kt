@@ -298,21 +298,30 @@ class GatewayEngineTest {
         val dmCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", dmKind)
         )
-        h.engine.handleMeshCarrier(dmCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(dmCarrier, "peer-a", directedToUs = true))
 
         // Stale event (> 15 min) is rejected.
         val stale = h.makeEvent("evt-stale", createdAtSec = ((h.nowMs - 20 * 60_000L) / 1000L).toInt())
         val staleCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", stale)
         )
-        h.engine.handleMeshCarrier(staleCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(staleCarrier, "peer-a", directedToUs = true))
 
         // Mismatched #g tag is rejected.
         val wrongTag = h.makeEvent("evt-wrong-tag", geohash = "ezs42e")
         val wrongTagCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", wrongTag)
         )
-        h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true))
+
+        // Invalid Schnorr signature on TO_GATEWAY must return false.
+        val badSigHarness = Harness(relaysConnected = true, signatureValid = { false })
+        badSigHarness.engine.setEnabled(true)
+        assertFalse(badSigHarness.engine.handleMeshCarrier(toGw, "peer-a", directedToUs = true))
+
+        // Disabled gateway returns false for TO_GATEWAY.
+        h.engine.setEnabled(false)
+        assertFalse(h.engine.handleMeshCarrier(toGw, "peer-a", directedToUs = true))
 
         assertTrue(h.published.isEmpty())
     }

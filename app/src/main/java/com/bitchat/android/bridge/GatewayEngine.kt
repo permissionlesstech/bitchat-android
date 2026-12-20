@@ -84,7 +84,9 @@ internal class GatewayEngine(
     /**
      * Handles an incoming `NOSTR_CARRIER` packet for gateway directions.
      *
-     * Returns true when the packet is structurally acceptable for its direction/addressing mode.
+     * Returns true only after addressing, structural, freshness, kind, geohash-tag, and Schnorr
+     * signature checks succeed so malformed or forged carriers never refresh peer liveness or
+     * get relayed across the mesh.
      */
     fun handleMeshCarrier(
         carrier: NostrCarrierPacket,
@@ -92,10 +94,7 @@ internal class GatewayEngine(
         directedToUs: Boolean
     ): Boolean = when (carrier.direction) {
         NostrCarrierPacket.Direction.TO_GATEWAY -> {
-            if (!directedToUs) false else {
-                handleUplinkDeposit(carrier, fromPeerId)
-                true
-            }
+            if (!directedToUs) false else handleUplinkDeposit(carrier, fromPeerId)
         }
         NostrCarrierPacket.Direction.FROM_GATEWAY -> {
             if (directedToUs) false else handleDownlinkBroadcast(carrier)
@@ -180,13 +179,13 @@ internal class GatewayEngine(
     internal val queuedUplinkCount: Int get() = relay.queuedUplinks.size
     internal val pendingDownlinkCount: Int get() = relay.pendingDownlinks.size
 
-    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String) {
-        if (!isEnabled) return
+    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String): Boolean {
+        if (!isEnabled) return false
         // Cheap structural checks first, then dedup, then per-depositor rate limit, then Schnorr.
-        val (canonical, event) = structurallyValidEvent(carrier) ?: return
-        if (relay.isAlreadyHandledForUplink(event.id)) return
-        if (!relay.allowUplinkDeposit(depositor)) return
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
+        val (canonical, event) = structurallyValidEvent(carrier) ?: return false
+        if (relay.isAlreadyHandledForUplink(event.id)) return false
+        if (!relay.allowUplinkDeposit(depositor)) return false
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
 
         val accepted = if (deps.isRelaysConnected()) {
             publishUplink(event, canonical) ||
@@ -211,6 +210,7 @@ internal class GatewayEngine(
                 emitBroadcast = ::emitDownlinkBroadcast
             )
         }
+        return true
     }
 
     private fun publishUplink(event: NostrEvent, geohash: String): Boolean {

@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,7 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
 
     @After
     fun tearDown() {
+        LiveLocationPrivacyGate.update(false)
         scope.cancel()
     }
 
@@ -238,12 +240,301 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         assertEquals(1, ws.sentTexts.size)
     }
 
-    private fun newManager() = NostrRelayManager(
+    @Test
+    fun `ephemeral peer uplink never promotes live-GPS geo relays into nonLiveRelayUrls`() {
+        val liveRelay1 = "wss://geo-live-1.example"
+        val liveRelay2 = "wss://geo-live-2.example"
+        val remoteRelay = "wss://geo-remote-3.example"
+        val directory = mapOf(
+            "u4pruy" to listOf(liveRelay1, liveRelay2),
+            "u4pruz" to listOf(liveRelay1, remoteRelay)
+        )
+        val manager = newManager(
+            closestRelaysForGeohash = { gh, n -> directory[gh].orEmpty().take(n) },
+            ephemeralUplinkIdleTimeoutMs = 10_000L
+        )
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        // User opens a live-GPS geohash channel.
+        LiveLocationPrivacyGate.update(true)
+        val liveToken = requireNotNull(LiveLocationPrivacyGate.captureToken())
+        manager.ensureGeohashRelaysConnected(
+            geohash = "u4pruy",
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = liveToken
+        )
+        dispatcher.scheduler.runCurrent()
+        val (liveWs1, _) = openRelay(liveRelay1)
+        val (liveWs2, _) = openRelay(liveRelay2)
+
+        // Nearby peer deposits a TO_GATEWAY uplink for the same live geohash (and another overlapping it).
+        val identity = NostrIdentity.fromPrivateKey("66".repeat(32))
+        val peerEventSame = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("g", "u4pruy")),
+            content = "peer-uplink-same"
+        ).sign(identity.privateKeyHex)
+        val peerEventOverlap = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_001,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("g", "u4pruz")),
+            content = "peer-uplink-overlap"
+        ).sign(identity.privateKeyHex)
+
+        assertTrue(
+            manager.sendEventToGeohash(
+                event = peerEventSame,
+                geohash = "u4pruy",
+                includeDefaults = false,
+                nRelays = 5,
+                liveLocationToken = null,
+                fallbackToDefaults = false,
+                owner = "mesh-bridge",
+                ephemeral = true
+            )
+        )
+        assertTrue(
+            manager.sendEventToGeohash(
+                event = peerEventOverlap,
+                geohash = "u4pruz",
+                includeDefaults = false,
+                nRelays = 5,
+                liveLocationToken = null,
+                fallbackToDefaults = false,
+                owner = "mesh-bridge",
+                ephemeral = true
+            )
+        )
+        dispatcher.scheduler.runCurrent()
+        val (remoteWs, _) = openRelay(remoteRelay)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(2, liveWs1.sentTexts.size)
+        assertEquals(1, liveWs2.sentTexts.size)
+        assertEquals(1, remoteWs.sentTexts.size)
+
+        // Revoking live location MUST immediately tear down both live-GPS relays and clear the
+        // live geohash mapping, proving the peer uplinks did not poison live provenance.
+        LiveLocationPrivacyGate.update(false)
+        dispatcher.scheduler.runCurrent()
+
+        val trackedUrls = manager.getRelayStatuses().map { it.url }.toSet()
+        assertFalse("liveRelay1 must be torn down on live revocation", liveRelay1 in trackedUrls)
+        assertFalse("liveRelay2 must be torn down on live revocation", liveRelay2 in trackedUrls)
+        assertTrue("liveWs1 must be cancelled on revocation", liveWs1.cancelled)
+        assertTrue("liveWs2 must be cancelled on revocation", liveWs2.cancelled)
+        assertTrue("live geohash mapping must be cleared", manager.getRelaysForGeohash("u4pruy").isEmpty())
+        assertTrue("remote ephemeral relay still tracked until idle/release", remoteRelay in trackedUrls)
+
+        // Advancing past idle timeout releases the remote ephemeral relay too.
+        advance(10_001L)
+        val afterIdle = manager.getRelayStatuses().map { it.url }.toSet()
+        assertFalse("idle ephemeral relay must auto-release", remoteRelay in afterIdle)
+        assertTrue("remoteWs must be closed on idle release", remoteWs.closed)
+    }
+
+    @Test
+    fun `owner relay leases isolate rendezvous relays and release them on cell switch or disable`() {
+        val sharedUserRelay = "wss://geo-shared.example"
+        val cellARelay = "wss://geo-cell-a.example"
+        val cellBRelay = "wss://geo-cell-b.example"
+        val directory = mapOf(
+            "ezs42e" to listOf(sharedUserRelay),
+            "u4pruy" to listOf(sharedUserRelay, cellARelay),
+            "u4pruz" to listOf(sharedUserRelay, cellBRelay)
+        )
+        val manager = newManager(
+            closestRelaysForGeohash = { gh, n -> directory[gh].orEmpty().take(n) }
+        )
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        // User has a persistent manual geohash channel on sharedUserRelay.
+        manager.ensureGeohashRelaysConnected("ezs42e", nRelays = 5, includeDefaults = false, liveLocationToken = null)
+        dispatcher.scheduler.runCurrent()
+        val (sharedWs, _) = openRelay(sharedUserRelay)
+
+        // Mesh Bridge acquires a rendezvous lease for cell A (non-live peer-advertised cell).
+        val leasedA = manager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruy"),
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = null
+        )
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf(sharedUserRelay, cellARelay), leasedA)
+        val (cellAWs, _) = openRelay(cellARelay)
+        assertTrue(cellARelay in manager.getRelayStatuses().map { it.url })
+
+        // Switching the rendezvous lease to cell B must immediately close cellARelay.
+        val leasedB = manager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruz"),
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = null
+        )
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf(sharedUserRelay, cellBRelay), leasedB)
+        assertTrue("cellARelay must close when dropped from lease", cellAWs.closed)
+        assertFalse(cellARelay in manager.getRelayStatuses().map { it.url })
+        val (cellBWs, _) = openRelay(cellBRelay)
+
+        // Releasing the rendezvous lease (bridge disabled) closes cellBRelay while preserving
+        // sharedUserRelay and default relays.
+        manager.releaseRelayLease("mesh-bridge-rendezvous")
+        dispatcher.scheduler.runCurrent()
+        val remaining = manager.getRelayStatuses().map { it.url }.toSet()
+        assertTrue("cellBRelay must close when lease is released", cellBWs.closed)
+        assertFalse(cellBRelay in remaining)
+        assertFalse("sharedUserRelay must stay open for user geohash", sharedWs.closed)
+        assertTrue(sharedUserRelay in remaining)
+        assertTrue(NostrRelayManager.defaultRelays().all { it in remaining })
+    }
+
+    @Test
+    fun `ephemeral uplink relays enforce bounded LRU cap and immediate owner release`() {
+        val manager = newManager(
+            closestRelaysForGeohash = { gh, _ -> listOf("wss://ephemeral-$gh.example") },
+            ephemeralUplinkIdleTimeoutMs = 60_000L
+        )
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        val identity = NostrIdentity.fromPrivateKey("77".repeat(32))
+        val geohashes = (0 until 24).map { idx ->
+            val a = "0123456789bcdefghjkmnpqrstuvwxyz"[idx % 32]
+            "u4pru$a"
+        }
+
+        // Send and deliver uplinks across 24 distinct geohashes (> MAX_EPHEMERAL_UPLINK_RELAYS = 16).
+        geohashes.forEachIndexed { idx, gh ->
+            val event = NostrEvent(
+                pubkey = identity.publicKeyHex,
+                createdAt = 1_700_000_000 + idx,
+                kind = NostrKind.EPHEMERAL_EVENT,
+                tags = listOf(listOf("g", gh)),
+                content = "uplink-$idx"
+            ).sign(identity.privateKeyHex)
+            assertTrue(
+                manager.sendEventToGeohash(
+                    event = event,
+                    geohash = gh,
+                    includeDefaults = false,
+                    nRelays = 1,
+                    liveLocationToken = null,
+                    fallbackToDefaults = false,
+                    owner = "mesh-bridge",
+                    ephemeral = true
+                )
+            )
+            dispatcher.scheduler.runCurrent()
+            openRelay("wss://ephemeral-$gh.example")
+            dispatcher.scheduler.runCurrent()
+        }
+
+        val defaultCount = NostrRelayManager.defaultRelays().size
+        val extraRelays = manager.getRelayStatuses()
+            .map { it.url }
+            .filterNot { it in NostrRelayManager.defaultRelays() }
+        assertTrue(
+            "Ephemeral relays must be capped at ${NostrRelayManager.MAX_EPHEMERAL_UPLINK_RELAYS}, got ${extraRelays.size}",
+            extraRelays.size <= NostrRelayManager.MAX_EPHEMERAL_UPLINK_RELAYS
+        )
+        assertFalse(
+            "Oldest LRU ephemeral relay must have been evicted",
+            "wss://ephemeral-${geohashes.first()}.example" in extraRelays
+        )
+
+        // Disabling Mesh Bridge calls cancelPendingEvents + releaseEphemeralRelays -> zero leaks.
+        manager.cancelPendingEvents("mesh-bridge")
+        manager.releaseEphemeralRelays("mesh-bridge")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(defaultCount, manager.getRelayStatuses().size)
+    }
+
+    @Test
+    fun `live rendezvous lease is torn down on live-location revocation and unreachable ephemeral relays expire`() {
+        val liveRendezvousRelay = "wss://geo-live-rendezvous.example"
+        val deadEphemeralRelay = "wss://ephemeral-dead.example"
+        val directory = mapOf(
+            "u4pruy" to listOf(liveRendezvousRelay),
+            "ezs42e" to listOf(deadEphemeralRelay)
+        )
+        val manager = newManager(
+            closestRelaysForGeohash = { gh, n -> directory[gh].orEmpty().take(n) },
+            ephemeralUplinkIdleTimeoutMs = 5_000L
+        )
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        LiveLocationPrivacyGate.update(true)
+        val token = requireNotNull(LiveLocationPrivacyGate.captureToken())
+        val leased = manager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruy"),
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = token
+        )
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf(liveRendezvousRelay), leased)
+        val (liveWs, _) = openRelay(liveRendezvousRelay)
+
+        // Revoking live location immediately tears down the live rendezvous relay.
+        LiveLocationPrivacyGate.update(false)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(liveWs.cancelled)
+        assertFalse(liveRendezvousRelay in manager.getRelayStatuses().map { it.url })
+
+        // An ephemeral uplink to a dead/unreachable relay (never calls onOpen) expires after idle timeout.
+        val identity = NostrIdentity.fromPrivateKey("88".repeat(32))
+        val event = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("g", "ezs42e")),
+            content = "unreachable-uplink"
+        ).sign(identity.privateKeyHex)
+        assertTrue(
+            manager.sendEventToGeohash(
+                event = event,
+                geohash = "ezs42e",
+                includeDefaults = false,
+                nRelays = 1,
+                liveLocationToken = null,
+                fallbackToDefaults = false,
+                owner = "mesh-bridge",
+                ephemeral = true
+            )
+        )
+        dispatcher.scheduler.runCurrent()
+        assertTrue(deadEphemeralRelay in manager.getRelayStatuses().map { it.url })
+
+        advance(5_001L)
+        assertFalse(
+            "unreachable ephemeral relay must be released after idle window",
+            deadEphemeralRelay in manager.getRelayStatuses().map { it.url }
+        )
+    }
+
+    private fun newManager(
+        closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
+        ephemeralUplinkIdleTimeoutMs: Long = NostrRelayManager.EPHEMERAL_UPLINK_IDLE_RELEASE_MS
+    ) = NostrRelayManager(
         webSocketFactory = { factory },
         scope = scope,
         monotonicClockMs = { fakeMonoMs.get() },
         awaitTorRoute = { true },
-        backgroundStateFlow = isBackground
+        backgroundStateFlow = isBackground,
+        closestRelaysForGeohash = closestRelaysForGeohash,
+        ephemeralUplinkIdleTimeoutMs = ephemeralUplinkIdleTimeoutMs
     )
 
     private fun openRelay(url: String): Pair<FakeWebSocket, WebSocketListener> {
@@ -295,6 +586,8 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
     ) : WebSocket {
         val url: String = RELAY_URL_PATTERN.replace(originalRequest.url.toString(), "wss://").trimEnd('/')
         val sentTexts = mutableListOf<String>()
+        var closed: Boolean = false
+        var cancelled: Boolean = false
 
         override fun request(): Request = originalRequest
         override fun queueSize(): Long = 0L
@@ -303,8 +596,13 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
             return true
         }
         override fun send(bytes: ByteString): Boolean = true
-        override fun close(code: Int, reason: String?): Boolean = true
-        override fun cancel() = Unit
+        override fun close(code: Int, reason: String?): Boolean {
+            closed = true
+            return true
+        }
+        override fun cancel() {
+            cancelled = true
+        }
     }
 
     private companion object {

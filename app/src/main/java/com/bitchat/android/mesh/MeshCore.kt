@@ -73,7 +73,7 @@ class MeshCore(
             store = authenticatedPeerStateStore,
             localStateProvider = {
                 AuthenticatedPeerState(
-                    localCapabilities,
+                    MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
                     requireNotNull(encryptionService.getSigningPublicKey())
                 )
             },

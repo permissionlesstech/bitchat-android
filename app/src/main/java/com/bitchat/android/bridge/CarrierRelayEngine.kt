@@ -355,7 +355,8 @@ internal class CarrierRelayEngine(
  */
 internal class BoundedCarrierQueue<T>(
     private val maxPackets: Int = 64,
-    private val maxBytes: Int = 256 * 1024
+    private val maxBytes: Int = 256 * 1024,
+    private val onDrop: ((T) -> Unit)? = null
 ) {
     init {
         require(maxPackets > 0) { "maxPackets must be positive" }
@@ -391,6 +392,7 @@ internal class BoundedCarrierQueue<T>(
         while (true) {
             val dropped = channel.tryReceive().getOrNull() ?: break
             pendingBytes.addAndGet(-dropped.bytes)
+            onDrop?.invoke(dropped.item)
         }
     }
 

@@ -29,6 +29,7 @@ import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.ui.DataManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
@@ -80,11 +82,13 @@ class BridgeRuntime private constructor(
     private data class PendingCarrier(
         val carrier: NostrCarrierPacket,
         val fromPeerID: String,
-        val directedToUs: Boolean
+        val directedToUs: Boolean,
+        val result: CompletableDeferred<Boolean>
     )
     private val carrierQueue = BoundedCarrierQueue<PendingCarrier>(
         maxPackets = MAX_PENDING_CARRIERS,
-        maxBytes = MAX_PENDING_CARRIER_BYTES
+        maxBytes = MAX_PENDING_CARRIER_BYTES,
+        onDrop = { it.result.complete(false) }
     )
 
     @Volatile
@@ -116,7 +120,8 @@ class BridgeRuntime private constructor(
                     liveLocationToken = null,
                     fallbackToDefaults = false,
                     owner = OWNER_BRIDGE,
-                    deliveryGuard = { !panicQuiesced && enabledSnapshot }
+                    deliveryGuard = { !panicQuiesced && enabledSnapshot },
+                    ephemeral = true
                 )
             }
 
@@ -182,7 +187,8 @@ class BridgeRuntime private constructor(
                     liveLocationToken = liveLocationToken,
                     fallbackToDefaults = false,
                     owner = if (isLocalOutbound) OWNER_BRIDGE_OUTBOUND else OWNER_BRIDGE,
-                    deliveryGuard = guard
+                    deliveryGuard = guard,
+                    ephemeral = true
                 )
             }
 
@@ -193,16 +199,13 @@ class BridgeRuntime private constructor(
                 if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
                     return false
                 }
-                val targetRelays = linkedSetOf<String>()
-                cells.forEach { cell ->
-                    relayManager.ensureGeohashRelaysConnected(
-                        geohash = cell,
-                        nRelays = GEOHASH_RELAY_COUNT,
-                        includeDefaults = false,
-                        liveLocationToken = liveLocationToken
-                    )
-                    targetRelays += relayManager.getRelaysForGeohash(cell)
-                }
+                val targetRelays = relayManager.acquireGeohashRelayLease(
+                    leaseKey = RENDEZVOUS_RELAY_LEASE_KEY,
+                    geohashes = cells,
+                    nRelays = GEOHASH_RELAY_COUNT,
+                    includeDefaults = false,
+                    liveLocationToken = liveLocationToken
+                )
                 if (targetRelays.isEmpty()) return false
                 rendezvousSubscription.replace(
                     close = relayManager::unsubscribe,
@@ -218,7 +221,7 @@ class BridgeRuntime private constructor(
                                     if (!panicQuiesced) bridgeEngine.handleRendezvousEvent(event)
                                 }
                             },
-                            targetRelayUrls = targetRelays.toList(),
+                            targetRelayUrls = targetRelays,
                             owner = OWNER_BRIDGE,
                             liveLocationToken = liveLocationToken
                         )
@@ -229,6 +232,9 @@ class BridgeRuntime private constructor(
 
             override fun closeRendezvousSubscription() {
                 rendezvousSubscription.close(relayManager::unsubscribe)
+                if (relayManagerAccessed) {
+                    relayManager.releaseRelayLease(RENDEZVOUS_RELAY_LEASE_KEY)
+                }
             }
 
             override fun isRelaysConnected(): Boolean = relayManager.isConnected.value
@@ -372,26 +378,32 @@ class BridgeRuntime private constructor(
         scope.launch {
             while (true) {
                 val pending = carrierQueue.receive()
-                if (panicQuiesced) continue
-                try {
-                    if (pending.carrier.direction.isBridge) {
-                        bridgeEngine.handleMeshCarrier(
-                            pending.carrier,
-                            pending.fromPeerID,
-                            pending.directedToUs
-                        )
-                    } else {
-                        gatewayEngine.handleMeshCarrier(
-                            pending.carrier,
-                            pending.fromPeerID,
-                            pending.directedToUs
-                        )
+                val accepted = if (panicQuiesced || pending.result.isCompleted) {
+                    false
+                } else {
+                    try {
+                        if (pending.carrier.direction.isBridge) {
+                            bridgeEngine.handleMeshCarrier(
+                                pending.carrier,
+                                pending.fromPeerID,
+                                pending.directedToUs
+                            )
+                        } else {
+                            gatewayEngine.handleMeshCarrier(
+                                pending.carrier,
+                                pending.fromPeerID,
+                                pending.directedToUs
+                            )
+                        }
+                    } catch (ce: CancellationException) {
+                        pending.result.complete(false)
+                        throw ce
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Ignoring malformed inbound NOSTR_CARRIER: ${t.message}")
+                        false
                     }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Ignoring malformed inbound NOSTR_CARRIER: ${t.message}")
                 }
+                pending.result.complete(accepted)
                 yield()
             }
         }
@@ -440,6 +452,7 @@ class BridgeRuntime private constructor(
         outboundPolicy.set(BridgeOutboundPolicy.capture(enabled, nearbyOnly = false))
         if (!enabled) {
             cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
+            releaseEphemeralRelays(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
         }
         prefs.edit { putBoolean(KEY_ENABLED, enabled) }
         _uiState.value = _uiState.value.copy(
@@ -648,29 +661,48 @@ class BridgeRuntime private constructor(
         }
     }
 
-    override fun onNostrCarrier(
+    override suspend fun onNostrCarrier(
         payload: ByteArray,
         fromPeerID: String,
         directedToUs: Boolean
     ): Boolean {
         if (panicQuiesced) return false
         val carrier = NostrCarrierPacket.decode(payload) ?: return false
-        // Validate addressing mode synchronously so malformed packets are rejected immediately.
-        if (carrier.direction.isDirected != directedToUs) return false
+        // Validate addressing mode and canonical geohash synchronously before admission.
+        if (carrier.direction.isDirected != directedToUs || !carrier.hasValidGeohash()) return false
+        val verification = CompletableDeferred<Boolean>()
         val admitted = carrierQueue.tryEnqueue(
-            PendingCarrier(carrier, fromPeerID, directedToUs),
+            PendingCarrier(carrier, fromPeerID, directedToUs, verification),
             payload.size
         )
         if (!admitted) {
             Log.w(TAG, "Dropping inbound NOSTR_CARRIER: bounded admission queue saturated")
             return false
         }
-        return true
+        return try {
+            val verified = withTimeoutOrNull(CARRIER_VERIFICATION_TIMEOUT_MS) {
+                verification.await()
+            }
+            if (verified == null) {
+                verification.complete(false)
+                false
+            } else {
+                verified
+            }
+        } catch (ce: CancellationException) {
+            verification.complete(false)
+            throw ce
+        }
     }
 
     private fun cancelPendingRelayPublications(vararg owners: String) {
         if (!relayManagerAccessed) return
         owners.forEach(relayManager::cancelPendingEvents)
+    }
+
+    private fun releaseEphemeralRelays(vararg owners: String) {
+        if (!relayManagerAccessed) return
+        owners.forEach(relayManager::releaseEphemeralRelays)
     }
 
     private fun isNostrSenderBlocked(pubkeyHex: String): Boolean {
@@ -735,9 +767,11 @@ class BridgeRuntime private constructor(
         private const val KEY_ENABLED = "bridge_enabled_v1"
         private const val OWNER_BRIDGE = "mesh-bridge"
         private const val OWNER_BRIDGE_OUTBOUND = "mesh-bridge-outbound"
+        private const val RENDEZVOUS_RELAY_LEASE_KEY = "mesh-bridge-rendezvous"
         private const val GEOHASH_RELAY_COUNT = 5
         private const val MAX_PENDING_CARRIERS = 64
         private const val MAX_PENDING_CARRIER_BYTES = 256 * 1024
+        private const val CARRIER_VERIFICATION_TIMEOUT_MS = 2_000L
 
         @Volatile
         private var instance: BridgeRuntime? = null

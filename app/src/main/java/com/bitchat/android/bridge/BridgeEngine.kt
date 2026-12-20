@@ -407,17 +407,14 @@ internal class BridgeEngine(
         }
     }
 
-    /** Handles incoming `NOSTR_CARRIER` packets for bridge directions. */
+    /** Handles incoming `NOSTR_CARRIER` packets for bridge directions; fails closed before Schnorr verification. */
     fun handleMeshCarrier(
         carrier: NostrCarrierPacket,
         fromPeerId: String,
         directedToUs: Boolean
     ): Boolean = when (carrier.direction) {
         NostrCarrierPacket.Direction.TO_BRIDGE -> {
-            if (!directedToUs) false else {
-                handleUplinkDeposit(carrier, fromPeerId)
-                true
-            }
+            if (!directedToUs) false else handleUplinkDeposit(carrier, fromPeerId)
         }
         NostrCarrierPacket.Direction.FROM_BRIDGE -> {
             if (directedToUs) false else handleDownlinkBroadcast(carrier)
@@ -476,12 +473,12 @@ internal class BridgeEngine(
     internal val pendingDownlinkCount: Int get() = relay.pendingDownlinks.size
     internal val activeSubscribedCells: Set<String> get() = subscribedCells
 
-    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String) {
-        if (!isEnabled) return
-        val (cell, event) = structurallyValidEvent(carrier) ?: return
-        if (relay.isAlreadyHandledForUplink(event.id)) return
-        if (!relay.allowUplinkDeposit(depositor)) return
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
+    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String): Boolean {
+        if (!isEnabled) return false
+        val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        if (relay.isAlreadyHandledForUplink(event.id)) return false
+        if (!relay.allowUplinkDeposit(depositor)) return false
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
 
         val accepted = if (deps.isRelaysConnected()) {
             // Peer-deposited events belong to the depositor's cell, not our live GPS token.
@@ -495,6 +492,7 @@ internal class BridgeEngine(
             relay.enqueueUplink(CarrierRelayEngine.QueuedUplink(depositor, cell, event))
         }
         if (accepted) uplinksAccepted++
+        return true
     }
 
     private fun handleDownlinkBroadcast(carrier: NostrCarrierPacket): Boolean {

@@ -1,9 +1,15 @@
 package com.bitchat
 
+import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PeerManager
 import com.bitchat.android.mesh.PeerManagerDelegate
+import com.bitchat.android.mesh.mergeTransportPeerInfo
+import com.bitchat.android.model.AuthenticatedPeerState
 import com.bitchat.android.model.PeerCapabilities
 import junit.framework.TestCase.assertEquals
+import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertNull
+import junit.framework.TestCase.assertTrue
 import org.junit.Test
 
 
@@ -345,5 +351,204 @@ class PeerManagerTest {
         val actualLine2 = debugLines[1]
 
         assertEquals(expectedLine2, actualLine2)
+    }
+
+    @Test
+    fun authenticated_peer_state_preserves_dynamic_gateway_bridge_from_matching_verified_announce() {
+        val peerID = "peer-bridge-noise"
+        val noiseKey = ByteArray(32) { 0x11 }
+        val signingKey = ByteArray(32) { 0x22 }
+        val announcedCaps = PeerCapabilities(
+            PeerCapabilities.LOCAL_SUPPORTED.rawValue or
+                PeerCapabilities.GATEWAY.rawValue or
+                PeerCapabilities.BRIDGE.rawValue
+        )
+
+        peerManager.updatePeerInfoFromVerifiedAnnouncement(
+            peerID = peerID,
+            nickname = "gateway-peer",
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerified = true,
+            capabilities = announcedCaps,
+            bridgeGeohash = "u4pruy",
+            announcementAtMs = 1_000L
+        )
+
+        // Noise PEER_STATE (0x21) carries only static capabilities (e.g. cross-platform peer
+        // or state generated before a runtime toggle). Matching verified Ed+Noise announce's
+        // dynamic GATEWAY/BRIDGE bits and bridgeGeohash must survive.
+        peerManager.applyAuthenticatedPeerState(
+            peerID = peerID,
+            authenticatedNoisePublicKey = noiseKey,
+            state = AuthenticatedPeerState(PeerCapabilities.LOCAL_SUPPORTED, signingKey)
+        )
+
+        val peer = peerManager.getPeerInfo(peerID)!!
+        assertTrue(peer.hasVerifiedAnnouncement)
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.PRIVATE_MEDIA))
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.GROUPS))
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.BRIDGE))
+        assertEquals("u4pruy", peer.bridgeGeohash)
+        assertEquals(1_000L, peer.verifiedAnnouncementAtMs)
+
+        // A later verified announce toggling Mesh Bridge OFF clears dynamic bits and cell.
+        peerManager.updatePeerInfoFromVerifiedAnnouncement(
+            peerID = peerID,
+            nickname = "gateway-peer",
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerified = true,
+            capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+            bridgeGeohash = null,
+            announcementAtMs = 2_000L
+        )
+
+        val updated = peerManager.getPeerInfo(peerID)!!
+        assertFalse(updated.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertFalse(updated.capabilities!!.contains(PeerCapabilities.BRIDGE))
+        assertNull(updated.bridgeGeohash)
+    }
+
+    @Test
+    fun authenticated_peer_state_strips_spoofed_bridge_bits_on_ed_key_mismatch() {
+        val peerID = "peer-spoofed-bridge"
+        val noiseKey = ByteArray(32) { 0x31 }
+        val attackerEd = ByteArray(32) { 0x41 }
+        val victimEd = ByteArray(32) { 0x51 }
+        val spoofedCaps = PeerCapabilities(
+            PeerCapabilities.LOCAL_SUPPORTED.rawValue or
+                PeerCapabilities.GATEWAY.rawValue or
+                PeerCapabilities.BRIDGE.rawValue
+        )
+
+        peerManager.updatePeerInfoFromVerifiedAnnouncement(
+            peerID = peerID,
+            nickname = "attacker",
+            noisePublicKey = noiseKey,
+            signingPublicKey = attackerEd,
+            isVerified = true,
+            capabilities = spoofedCaps,
+            bridgeGeohash = "u4pruy",
+            announcementAtMs = 1_000L
+        )
+
+        peerManager.applyAuthenticatedPeerState(
+            peerID = peerID,
+            authenticatedNoisePublicKey = noiseKey,
+            state = AuthenticatedPeerState(PeerCapabilities.LOCAL_SUPPORTED, victimEd)
+        )
+
+        val peer = peerManager.getPeerInfo(peerID)!!
+        assertFalse(peer.hasVerifiedAnnouncement)
+        assertFalse(peer.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertFalse(peer.capabilities!!.contains(PeerCapabilities.BRIDGE))
+        assertNull(peer.bridgeGeohash)
+        assertEquals(0L, peer.verifiedAnnouncementAtMs)
+    }
+
+    @Test
+    fun authenticated_peer_state_adopts_dynamic_bits_emitted_in_noise_0x21() {
+        val peerID = "peer-noise-dynamic"
+        val noiseKey = ByteArray(32) { 0x61 }
+        val signingKey = ByteArray(32) { 0x71 }
+
+        peerManager.updatePeerInfoFromVerifiedAnnouncement(
+            peerID = peerID,
+            nickname = "alice",
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerified = true,
+            capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+            bridgeGeohash = null,
+            announcementAtMs = 1_000L
+        )
+
+        val dynamicState = AuthenticatedPeerState(
+            PeerCapabilities(
+                PeerCapabilities.LOCAL_SUPPORTED.rawValue or
+                    PeerCapabilities.GATEWAY.rawValue or
+                    PeerCapabilities.BRIDGE.rawValue
+            ),
+            signingKey
+        )
+        peerManager.applyAuthenticatedPeerState(peerID, noiseKey, dynamicState)
+
+        val peer = peerManager.getPeerInfo(peerID)!!
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertTrue(peer.capabilities!!.contains(PeerCapabilities.BRIDGE))
+    }
+
+    @Test
+    fun merge_transport_peer_info_reconciles_fresher_dynamic_capabilities_across_ble_and_wifi() {
+        val noiseKey = ByteArray(32) { 0x81.toByte() }
+        val signingKey = ByteArray(32) { 0x82.toByte() }
+        val otherSigningKey = ByteArray(32) { 0x83.toByte() }
+        val staticCaps = PeerCapabilities.LOCAL_SUPPORTED
+        val bridgeCaps = PeerCapabilities(
+            PeerCapabilities.LOCAL_SUPPORTED.rawValue or
+                PeerCapabilities.GATEWAY.rawValue or
+                PeerCapabilities.BRIDGE.rawValue
+        )
+
+        // 1. BLE (primary) has older announce without bridge; Wi-Fi (secondary) has newer announce WITH bridge.
+        val bleOlder = PeerInfo(
+            id = "peer-dual",
+            nickname = "alice",
+            isConnected = true,
+            isDirectConnection = true,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            isVerifiedNickname = true,
+            lastSeen = 1_000L,
+            capabilities = staticCaps,
+            hasVerifiedAnnouncement = true,
+            verifiedAnnouncementNoisePublicKey = noiseKey,
+            bridgeGeohash = null,
+            verifiedAnnouncementAtMs = 1_000L
+        )
+        val wifiNewerOn = bleOlder.copy(
+            capabilities = bridgeCaps,
+            bridgeGeohash = "u4pruy",
+            verifiedAnnouncementAtMs = 2_000L
+        )
+        val mergedOn = mergeTransportPeerInfo(bleOlder, wifiNewerOn)!!
+        assertTrue(mergedOn.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertTrue(mergedOn.capabilities!!.contains(PeerCapabilities.BRIDGE))
+        assertEquals("u4pruy", mergedOn.bridgeGeohash)
+        assertEquals(2_000L, mergedOn.verifiedAnnouncementAtMs)
+
+        // 2. BLE (primary) has bridge ON at t=2000; Wi-Fi (secondary) has newer announce turning bridge OFF at t=3000.
+        val wifiNewerOff = bleOlder.copy(
+            capabilities = staticCaps,
+            bridgeGeohash = null,
+            verifiedAnnouncementAtMs = 3_000L
+        )
+        val mergedOff = mergeTransportPeerInfo(mergedOn, wifiNewerOff)!!
+        assertFalse(mergedOff.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertFalse(mergedOff.capabilities!!.contains(PeerCapabilities.BRIDGE))
+        assertNull(mergedOff.bridgeGeohash)
+        assertEquals(3_000L, mergedOff.verifiedAnnouncementAtMs)
+
+        // 3. BLE (primary) only has Noise PEER_STATE (no announce yet); Wi-Fi has matching verified announce.
+        val blePeerStateOnly = bleOlder.copy(
+            nickname = "peer-dual",
+            isVerifiedNickname = false,
+            hasVerifiedAnnouncement = false,
+            verifiedAnnouncementNoisePublicKey = null,
+            verifiedAnnouncementAtMs = 0L
+        )
+        val mergedFromSecondary = mergeTransportPeerInfo(blePeerStateOnly, wifiNewerOn)!!
+        assertTrue(mergedFromSecondary.hasVerifiedAnnouncement)
+        assertEquals("alice", mergedFromSecondary.nickname)
+        assertTrue(mergedFromSecondary.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertEquals("u4pruy", mergedFromSecondary.bridgeGeohash)
+
+        // 4. Mismatched Ed key on secondary transport must NEVER be merged (fail closed).
+        val wifiMismatched = wifiNewerOn.copy(signingPublicKey = otherSigningKey)
+        val mergedRejected = mergeTransportPeerInfo(bleOlder, wifiMismatched)!!
+        assertFalse(mergedRejected.capabilities!!.contains(PeerCapabilities.GATEWAY))
+        assertNull(mergedRejected.bridgeGeohash)
     }
 }

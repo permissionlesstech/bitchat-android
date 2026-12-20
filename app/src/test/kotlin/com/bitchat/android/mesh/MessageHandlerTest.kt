@@ -72,6 +72,7 @@ class MessageHandlerTest {
 
     @After
     fun tearDown() {
+        MeshBridgeTraffic.handler = null
         MeshGraphService.resetForTesting()
     }
 
@@ -701,5 +702,105 @@ class MessageHandlerTest {
             peerID
         )
         assertFalse(handler.handleMessage(staleFile))
+    }
+
+    @Test
+    fun `handleNostrCarrier obeys Wear OS strict TLV and geohash rules when bridge handler is null`() = runBlocking {
+        MeshBridgeTraffic.handler = null
+        fun routedCarrier(payload: ByteArray, recipientID: ByteArray = SpecialRecipients.BROADCAST) = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = recipientID,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+
+        val validBroadcast = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_BRIDGE,
+                "u4pruy",
+                """{"id":"ok"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertTrue(handler.handleNostrCarrier(routedCarrier(validBroadcast), directedToUs = false))
+        assertFalse(handler.handleNostrCarrier(routedCarrier(validBroadcast, myPeerID.hexToBytes()), directedToUs = true))
+
+        val directedInBroadcast = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                """{"id":"bad"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrier(routedCarrier(directedInBroadcast), directedToUs = false))
+
+        val badBridgeGeohash = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_BRIDGE,
+                "u4pru",
+                """{"id":"bad-gh"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrier(routedCarrier(badBridgeGeohash), directedToUs = false))
+
+        assertFalse(handler.handleNostrCarrier(routedCarrier(byteArrayOf(0x01, 0x00, 0x05)), directedToUs = false))
+    }
+
+    @Test
+    fun `handleNostrCarrier awaits suspending bridge handler verification verdict`() = runBlocking {
+        var verdict = false
+        MeshBridgeTraffic.handler = object : MeshBridgeTrafficHandler {
+            override fun runtimeCapabilities(): PeerCapabilities = PeerCapabilities.NONE
+            override fun advertisedBridgeCell(): String? = null
+            override fun captureOutboundPolicy(): BridgeOutboundPolicy = BridgeOutboundPolicy.DENIED
+            override fun onOutgoingPublicMeshMessage(
+                content: String,
+                senderPeerID: String,
+                timestampMs: Long,
+                nickname: String?,
+                policyAtSend: BridgeOutboundPolicy
+            ) = Unit
+            override fun onAuthenticatedRadioMessage(stableMessageID: String) = Unit
+            override fun onVerifiedAnnouncement(peerID: String, announcement: IdentityAnnouncement) = Unit
+            override suspend fun onNostrCarrier(
+                payload: ByteArray,
+                fromPeerID: String,
+                directedToUs: Boolean
+            ): Boolean {
+                kotlinx.coroutines.yield()
+                return verdict
+            }
+        }
+
+        val payload = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.FROM_GATEWAY,
+                "u4pruy",
+                """{"id":"evt"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        val routed = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+
+        assertFalse(handler.handleNostrCarrier(routed, directedToUs = false))
+        verdict = true
+        assertTrue(handler.handleNostrCarrier(routed, directedToUs = false))
     }
 }

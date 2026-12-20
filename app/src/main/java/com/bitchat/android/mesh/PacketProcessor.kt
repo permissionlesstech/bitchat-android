@@ -169,7 +169,12 @@ class PacketProcessor(
                         delegate?.handleNostrCarrier(routed, directedToUs = true) ?: false
                     isBroadcast ->
                         delegate?.handleNostrCarrier(routed, directedToUs = false) ?: false
-                    else -> true // Directed to another peer: let PacketRelayManager forward it.
+                    else -> {
+                        // Directed to another peer: fail closed on TLV framing, directed
+                        // addressing mode, and canonical geohash before liveness/relaying.
+                        com.bitchat.android.model.NostrCarrierPacket.decode(packet.payload)
+                            ?.let { it.direction.isDirected && it.hasValidGeohash() } == true
+                    }
                 }
             }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
