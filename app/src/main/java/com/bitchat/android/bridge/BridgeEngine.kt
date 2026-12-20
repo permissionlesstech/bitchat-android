@@ -52,6 +52,15 @@ internal class BridgeEngine(
         fun deriveBridgeIdentity(cell: String): NostrIdentity?
         fun onStateChanged(state: BridgeUiState)
         fun onActiveCellChanged(cell: String?)
+        /**
+         * Live atomic outbound policy snapshot from the runtime, checked synchronously alongside
+         * the engine's serial state so opt-out / Nearby-only toggles block queued sends immediately.
+         */
+        fun liveOutboundPolicy(): BridgeOutboundPolicy? = null
+        fun runWithLiveLocationConsent(
+            liveLocationToken: Long?,
+            action: () -> Boolean
+        ): Boolean = action()
     }
 
     private sealed interface ClassifiedEvent {
@@ -113,8 +122,15 @@ internal class BridgeEngine(
     var rendezvousInjected: Long = 0L
         private set
 
-    fun currentOutboundPolicy(): BridgeOutboundPolicy =
-        BridgeOutboundPolicy.capture(enabled = isEnabled, nearbyOnly = nearbyOnly)
+    fun currentOutboundPolicy(): BridgeOutboundPolicy {
+        val enginePolicy = BridgeOutboundPolicy.capture(enabled = isEnabled, nearbyOnly = nearbyOnly)
+        val livePolicy = deps.liveOutboundPolicy() ?: enginePolicy
+        return if (enginePolicy.permitsPublication(livePolicy)) {
+            BridgeOutboundPolicy.ALLOWED
+        } else {
+            BridgeOutboundPolicy.DENIED
+        }
+    }
 
     fun uiState(): BridgeUiState = BridgeUiState(
         enabled = isEnabled,
@@ -253,7 +269,9 @@ internal class BridgeEngine(
         policyAtSend: BridgeOutboundPolicy
     ): Boolean {
         if (!policyAtSend.permitsPublication(currentOutboundPolicy())) return false
-        val cell = activeCell ?: resolveCell()?.first ?: return false
+        val (cell, cellLiveToken) = activeCell?.let { it to activeCellLiveToken }
+            ?: resolveCell()
+            ?: return false
         if (content.isBlank() || content.toByteArray(Charsets.UTF_8).size > MAX_CONTENT_BYTES) {
             return false
         }
@@ -267,21 +285,33 @@ internal class BridgeEngine(
             meshTimestampMs = timestampMs,
             createdAtSeconds = (nowMs() / 1000L).toInt()
         )
-        // Re-check policy right before I/O in case the user disabled bridging mid-operation.
+        // Re-check policy right before I/O in case the user disabled bridging or chose Nearby only.
         if (!policyAtSend.permitsPublication(currentOutboundPolicy())) return false
 
-        relay.publishedEventIds.add(event.id)
-        injectedEventIds.add(event.id) // Our own timeline already holds this message.
-        if (deps.isRelaysConnected() && deps.publishToCellRelays(event, cell, activeCellLiveToken)) {
+        if (deps.isRelaysConnected() && deps.publishToCellRelays(event, cell, cellLiveToken)) {
+            relay.publishedEventIds.add(event.id)
+            injectedEventIds.add(event.id) // Our own timeline already holds this message.
             return true
         }
+        // Re-check policy before mesh bridge handoff as well.
+        if (!policyAtSend.permitsPublication(currentOutboundPolicy())) return false
         val bridgePeer = deps.availableBridgePeers().firstOrNull() ?: return false
         val carrier = NostrCarrierPacket.fromNostrEvent(
             NostrCarrierPacket.Direction.TO_BRIDGE,
             cell,
             event
         ) ?: return false
-        if (!deps.sendCarrierToPeer(carrier.encode(), bridgePeer)) return false
+        val encoded = carrier.encode()
+        val sent = deps.runWithLiveLocationConsent(cellLiveToken) {
+            if (!policyAtSend.permitsPublication(currentOutboundPolicy())) {
+                false
+            } else {
+                deps.sendCarrierToPeer(encoded, bridgePeer)
+            }
+        }
+        if (!sent) return false
+        relay.publishedEventIds.add(event.id)
+        injectedEventIds.add(event.id) // Our own timeline already holds this message.
         uplinksSent++
         return true
     }

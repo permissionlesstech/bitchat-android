@@ -34,6 +34,16 @@ internal class GatewayEngine(
         fun isRelaysConnected(): Boolean
         fun currentGeohash(): String?
         fun injectInboundGeohashEvent(event: NostrEvent, geohash: String)
+        fun acceptsLiveLocationToken(token: Long): Boolean = true
+        fun runWithLiveLocationConsent(
+            liveLocationToken: Long?,
+            action: () -> Boolean
+        ): Boolean {
+            if (liveLocationToken != null && !acceptsLiveLocationToken(liveLocationToken)) {
+                return false
+            }
+            return action()
+        }
     }
 
     private val relay = CarrierRelayEngine(
@@ -98,7 +108,14 @@ internal class GatewayEngine(
      * Hands a locally signed geohash event to a reachable mesh gateway peer when no Nostr relay
      * connection is available. Returns true when handed to a gateway peer.
      */
-    fun uplinkViaMesh(event: NostrEvent, geohash: String): Boolean {
+    fun uplinkViaMesh(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ): Boolean {
+        if (liveLocationToken != null && !deps.acceptsLiveLocationToken(liveLocationToken)) {
+            return false
+        }
         if (deps.isRelaysConnected()) return false
         val canonical = GeohashValidation.canonicalize(geohash) ?: return false
         if (event.kind !in SUPPORTED_CARRIED_KINDS) return false
@@ -113,7 +130,11 @@ internal class GatewayEngine(
             canonical,
             event
         ) ?: return false
-        if (!deps.sendCarrierToPeer(carrier.encode(), gatewayPeer)) return false
+        val encoded = carrier.encode()
+        val sent = deps.runWithLiveLocationConsent(liveLocationToken) {
+            deps.sendCarrierToPeer(encoded, gatewayPeer)
+        }
+        if (!sent) return false
         uplinksSent++
         return true
     }

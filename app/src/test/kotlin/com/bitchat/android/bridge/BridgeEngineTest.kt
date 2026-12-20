@@ -23,7 +23,9 @@ class BridgeEngineTest {
         var meshAdvertisedCell: String? = null,
         var bridgePeers: List<String> = listOf("1122334455667788"),
         var subscriptionOpens: Boolean = true,
-        var signatureValid: (NostrEvent) -> Boolean = { true }
+        var signatureValid: (NostrEvent) -> Boolean = { true },
+        var livePolicyOverride: BridgeOutboundPolicy? = null,
+        var liveConsentActive: Boolean = true
     ) {
         val ownIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-own-test-seed")
         val remoteIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-remote-test-seed")
@@ -92,6 +94,14 @@ class BridgeEngineTest {
                 }
                 override fun onActiveCellChanged(cell: String?) {
                     activeCellChanges += cell
+                }
+                override fun liveOutboundPolicy(): BridgeOutboundPolicy? = livePolicyOverride
+                override fun runWithLiveLocationConsent(
+                    liveLocationToken: Long?,
+                    action: () -> Boolean
+                ): Boolean {
+                    if (liveLocationToken != null && !liveConsentActive) return false
+                    return action()
                 }
             },
             nowMs = { nowMs },
@@ -331,5 +341,55 @@ class BridgeEngineTest {
         assertTrue(h.latestState.participants.isEmpty())
         assertTrue(h.engine.activeSubscribedCells.isEmpty())
         assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+
+    @Test
+    fun liveAtomicOutboundPolicyRevocationBlocksQueuedBridgeOutgoingBeforeEngineToggleRuns() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+        h.published.clear()
+
+        // Capture send-time ALLOW policy, then simulate user toggling off / Nearby-only
+        // on the UI thread (updating atomic liveOutboundPolicy) before the serial dispatcher
+        // processes setEnabled(false) / setNearbyOnly(true).
+        val policyAtSend = h.engine.currentOutboundPolicy()
+        assertEquals(BridgeOutboundPolicy.ALLOWED, policyAtSend)
+        h.livePolicyOverride = BridgeOutboundPolicy.DENIED
+
+        val published = h.engine.bridgeOutgoing(
+            content = "must not leave radio after toggle",
+            senderPeerId = "0102030405060708",
+            timestampMs = h.nowMs,
+            nickname = "alice",
+            policyAtSend = policyAtSend
+        )
+        assertFalse(published)
+        assertTrue(h.published.isEmpty())
+        assertTrue(h.directedSends.isEmpty())
+
+        // Same invariant holds for offline TO_BRIDGE mesh carrier handoff.
+        h.relaysConnected = false
+        val sentToBridge = h.engine.bridgeOutgoing(
+            content = "must not hand off to bridge peer",
+            senderPeerId = "0102030405060708",
+            timestampMs = h.nowMs + 10L,
+            nickname = "alice",
+            policyAtSend = policyAtSend
+        )
+        assertFalse(sentToBridge)
+        assertTrue(h.directedSends.isEmpty())
+
+        // Live-location revocation also blocks TO_BRIDGE carrier handoff for a live-derived cell.
+        h.livePolicyOverride = BridgeOutboundPolicy.ALLOWED
+        h.liveConsentActive = false
+        val blockedByLocation = h.engine.bridgeOutgoing(
+            content = "must not hand off after location revocation",
+            senderPeerId = "0102030405060708",
+            timestampMs = h.nowMs + 20L,
+            nickname = "alice",
+            policyAtSend = policyAtSend
+        )
+        assertFalse(blockedByLocation)
+        assertTrue(h.directedSends.isEmpty())
     }
 }

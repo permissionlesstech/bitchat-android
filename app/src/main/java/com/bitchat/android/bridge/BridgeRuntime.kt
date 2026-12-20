@@ -99,8 +99,10 @@ class BridgeRuntime private constructor(
                 currentMesh()?.sendNostrCarrier(payload, recipientPeerID = null)
             }
 
-            override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean =
-                currentMesh()?.sendNostrCarrier(payload, recipientPeerID = peerId) == true
+            override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean {
+                if (panicQuiesced) return false
+                return currentMesh()?.sendNostrCarrier(payload, recipientPeerID = peerId) == true
+            }
 
             override fun availableGatewayPeers(): List<String> = connectedPeersWith(PeerCapabilities.GATEWAY)
 
@@ -112,6 +114,14 @@ class BridgeRuntime private constructor(
             override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
                 NostrBackgroundRuntime.injectGatewayGeohashEvent(event, geohash)
             }
+
+            override fun acceptsLiveLocationToken(token: Long): Boolean =
+                LiveLocationPrivacyGate.accepts(token)
+
+            override fun runWithLiveLocationConsent(
+                liveLocationToken: Long?,
+                action: () -> Boolean
+            ): Boolean = runWithLiveConsent(liveLocationToken, action)
         },
         scheduleTimer = { delayMs, action ->
             scope.launch {
@@ -127,14 +137,17 @@ class BridgeRuntime private constructor(
                 event: NostrEvent,
                 cell: String,
                 liveLocationToken: Long?
-            ): Boolean = relayManager.sendEventToGeohash(
-                event = event,
-                geohash = cell,
-                includeDefaults = false,
-                nRelays = GEOHASH_RELAY_COUNT,
-                liveLocationToken = liveLocationToken,
-                fallbackToDefaults = false
-            )
+            ): Boolean {
+                if (panicQuiesced || !enabledSnapshot) return false
+                return relayManager.sendEventToGeohash(
+                    event = event,
+                    geohash = cell,
+                    includeDefaults = false,
+                    nRelays = GEOHASH_RELAY_COUNT,
+                    liveLocationToken = liveLocationToken,
+                    fallbackToDefaults = false
+                )
+            }
 
             override fun openRendezvousSubscription(
                 cells: Set<String>,
@@ -207,8 +220,10 @@ class BridgeRuntime private constructor(
 
             override fun availableBridgePeers(): List<String> = connectedPeersWith(PeerCapabilities.BRIDGE)
 
-            override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean =
-                currentMesh()?.sendNostrCarrier(payload, recipientPeerID = peerId) == true
+            override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean {
+                if (panicQuiesced || outboundPolicy.get() != BridgeOutboundPolicy.ALLOWED) return false
+                return currentMesh()?.sendNostrCarrier(payload, recipientPeerID = peerId) == true
+            }
 
             override fun broadcastCarrierToMesh(payload: ByteArray) {
                 currentMesh()?.sendNostrCarrier(payload, recipientPeerID = null)
@@ -250,6 +265,14 @@ class BridgeRuntime private constructor(
                 activeCellSnapshot = cell
                 currentMesh()?.sendBroadcastAnnounce()
             }
+
+            override fun liveOutboundPolicy(): BridgeOutboundPolicy =
+                if (panicQuiesced) BridgeOutboundPolicy.DENIED else outboundPolicy.get()
+
+            override fun runWithLiveLocationConsent(
+                liveLocationToken: Long?,
+                action: () -> Boolean
+            ): Boolean = runWithLiveConsent(liveLocationToken, action)
         },
         scheduleTimer = { delayMs, action ->
             scope.launch {
@@ -376,10 +399,19 @@ class BridgeRuntime private constructor(
      * Attempts to uplink a locally signed geohash channel event through a nearby mesh gateway
      * when Nostr relays are unreachable. Works even when this device's own bridge switch is off.
      */
-    fun uplinkGeohashViaMesh(event: NostrEvent, geohash: String) {
+    fun uplinkGeohashViaMesh(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ) {
         if (panicQuiesced) return
+        if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) return
         scope.launch {
-            gatewayEngine.uplinkViaMesh(event, geohash)
+            if (panicQuiesced) return@launch
+            if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                return@launch
+            }
+            gatewayEngine.uplinkViaMesh(event, geohash, liveLocationToken)
         }
     }
 
@@ -492,6 +524,9 @@ class BridgeRuntime private constructor(
     ) {
         if (panicQuiesced || !policyAtSend.permitsPublication(outboundPolicy.get())) return
         scope.launch {
+            if (panicQuiesced || !policyAtSend.permitsPublication(outboundPolicy.get())) {
+                return@launch
+            }
             bridgeEngine.bridgeOutgoing(
                 content = content,
                 senderPeerId = senderPeerID,
@@ -538,6 +573,19 @@ class BridgeRuntime private constructor(
             }
         }
         return true
+    }
+
+    private fun runWithLiveConsent(
+        liveLocationToken: Long?,
+        action: () -> Boolean
+    ): Boolean {
+        if (panicQuiesced) return false
+        if (liveLocationToken == null) return action()
+        var succeeded = false
+        val allowed = LiveLocationPrivacyGate.runIfAllowed(liveLocationToken) {
+            succeeded = action()
+        }
+        return allowed && succeeded
     }
 
     private fun connectedPeersWith(capability: PeerCapabilities): List<String> {

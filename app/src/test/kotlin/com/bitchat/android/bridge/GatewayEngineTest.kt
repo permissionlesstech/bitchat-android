@@ -15,7 +15,9 @@ class GatewayEngineTest {
         var relaysConnected: Boolean = true,
         var currentGeohash: String? = "u4pruy",
         var gatewayPeers: List<String> = listOf("aabbccdd11223344"),
-        var signatureValid: (NostrEvent) -> Boolean = { true }
+        var signatureValid: (NostrEvent) -> Boolean = { true },
+        var activeLiveLocationTokens: MutableSet<Long> = mutableSetOf(42L),
+        var revokeTokenAtTransmissionBoundary: Boolean = false
     ) {
         val published = mutableListOf<Pair<NostrEvent, String>>()
         val broadcasts = mutableListOf<ByteArray>()
@@ -41,6 +43,20 @@ class GatewayEngineTest {
                 override fun currentGeohash(): String? = currentGeohash
                 override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
                     injected += event to geohash
+                }
+                override fun acceptsLiveLocationToken(token: Long): Boolean =
+                    token in activeLiveLocationTokens
+                override fun runWithLiveLocationConsent(
+                    liveLocationToken: Long?,
+                    action: () -> Boolean
+                ): Boolean {
+                    if (liveLocationToken != null && revokeTokenAtTransmissionBoundary) {
+                        activeLiveLocationTokens.remove(liveLocationToken)
+                    }
+                    if (liveLocationToken != null && liveLocationToken !in activeLiveLocationTokens) {
+                        return false
+                    }
+                    return action()
                 }
             },
             nowMs = { nowMs },
@@ -246,5 +262,33 @@ class GatewayEngineTest {
         h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true)
 
         assertTrue(h.published.isEmpty())
+    }
+
+    @Test
+    fun uplinkViaMeshEnforcesLiveLocationConsentThroughTransmissionBoundary() {
+        val h = Harness(relaysConnected = false)
+        val event = h.makeEvent("evt-live-1")
+
+        // Valid live token succeeds.
+        assertTrue(h.engine.uplinkViaMesh(event, "u4pruy", liveLocationToken = 42L))
+        assertEquals(1, h.directedSends.size)
+
+        // Revoked token before handoff is rejected without sending.
+        h.activeLiveLocationTokens.clear()
+        val event2 = h.makeEvent("evt-live-2")
+        assertFalse(h.engine.uplinkViaMesh(event2, "u4pruy", liveLocationToken = 42L))
+        assertEquals(1, h.directedSends.size)
+
+        // Token revoked right at the mesh transmission boundary is rejected without sending.
+        h.activeLiveLocationTokens.add(99L)
+        h.revokeTokenAtTransmissionBoundary = true
+        val event3 = h.makeEvent("evt-live-3")
+        assertFalse(h.engine.uplinkViaMesh(event3, "u4pruy", liveLocationToken = 99L))
+        assertEquals(1, h.directedSends.size)
+
+        // Manual/teleported channel (null live token) still uplinks after live revocation.
+        val manualEvent = h.makeEvent("evt-manual-1")
+        assertTrue(h.engine.uplinkViaMesh(manualEvent, "u4pruy", liveLocationToken = null))
+        assertEquals(2, h.directedSends.size)
     }
 }

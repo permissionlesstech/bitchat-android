@@ -183,8 +183,10 @@ class GeohashViewModel(
                 )
                 // If no relay is currently connected, hand the locally signed event to a nearby
                 // mesh gateway peer (still kept in NostrRelayManager's queue; relays dedup by ID).
-                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.uplinkGeohashViaMesh(event, channel.geohash)
+                if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                    com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
+                        ?.uplinkGeohashViaMesh(event, channel.geohash, liveLocationToken)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash message: ${e.message}")
             }
