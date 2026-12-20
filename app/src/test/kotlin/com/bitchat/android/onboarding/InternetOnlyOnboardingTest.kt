@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.ui.debug.DebugPreferenceManager
 import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServicePreferences
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,6 +63,14 @@ class InternetOnlyOnboardingTest {
             onOnboardingFailed = { failures++ }
         )
         controller.setup()
+    }
+
+    @After
+    fun tearDown() {
+        MeshServicePreferences.setLocalMeshEnabled(true)
+        MeshServicePreferences.setBackgroundEnabled(true)
+        DebugPreferenceManager.setBleEnabled(true)
+        DebugPreferenceManager.setWifiAwareEnabled(false)
     }
 
     private fun results(result: Map<String, Boolean>) {

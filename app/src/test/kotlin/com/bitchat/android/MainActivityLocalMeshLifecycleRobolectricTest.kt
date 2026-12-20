@@ -20,6 +20,7 @@ import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.debug.DebugPreferenceManager
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,6 +63,14 @@ class MainActivityLocalMeshLifecycleRobolectricTest {
             Manifest.permission.BLUETOOTH_SCAN,
             Manifest.permission.ACCESS_FINE_LOCATION
         )
+    }
+
+    @After
+    fun tearDown() {
+        MeshServicePreferences.setLocalMeshEnabled(true)
+        MeshServicePreferences.setBackgroundEnabled(true)
+        DebugPreferenceManager.setBleEnabled(true)
+        DebugPreferenceManager.setWifiAwareEnabled(false)
     }
 
     @Test
