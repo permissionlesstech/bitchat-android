@@ -198,68 +198,121 @@ class GossipArchiveRestoreCoordinatorTest {
     }
 
     @Test
-    fun `fifteen archived messages from one sender spaced across five hours hydrate cleanly through SpamFilter`() {
+    fun `fifteen archived messages from one sender spaced across five hours hydrate cleanly while archive spam bursts are blocked`() {
         val nowMs = AtomicLong(baseNowMs)
         peerManager.clockMs = { nowMs.get() }
-        val realSpamFilter = SpamFilter(clock = { nowMs.get() })
+        val prevEnabled = SpamFilter.shared.enabled
+        val prevDebugBypass = SpamFilter.shared.debugBypass
+        SpamFilter.shared.enabled = true
+        SpamFilter.shared.debugBypass = false
+        SpamFilter.shared.reset()
+        try {
+            // Confirm global live SpamFilter.shared keeps its tight 1-hour backdate clamp.
+            assertEquals(60L * 60L * 1_000L, SpamFilter.shared.config.maxBackdateMs)
 
-        val fiveHoursMs = 5 * 60 * 60 * 1_000L
-        val aliceAnnounce = signPacket(
-            announcePacket(peerAlice, baseNowMs - fiveHoursMs - 10_000L),
-            peerAlice.signingPrivateKey
-        )
-        val distinctTexts = listOf(
-            "morning check-in from the harbor boardwalk",
-            "coffee cart near south pier just opened",
-            "spotted clear skies over the ridge trail",
-            "ferry schedule shifted fifteen minutes later",
-            "picking up fresh sourdough from the bakery",
-            "bicycle pump available by the library steps",
-            "band is setting up acoustic guitars in the park",
-            "shaded picnic tables are free on the east lawn",
-            "ice water refill station works near gate two",
-            "farmers market peaches are ripe this afternoon",
-            "train from downtown arrived right on time",
-            "book swap shelf has several travel guides",
-            "breeze picked up along the waterfront path",
-            "lanterns just turned on around the plaza",
-            "wrapping up the walk before sunset tonight"
-        )
-        val aliceMessages = distinctTexts.mapIndexed { idx, text ->
-            signPacket(
-                broadcastMessage(
-                    senderHex = peerAlice.peerID,
-                    timestampMs = baseNowMs - fiveHoursMs + idx * 20 * 60_000L,
-                    text = text
-                ),
+            val fiveHoursMs = 5 * 60 * 60 * 1_000L
+            val aliceAnnounce = signPacket(
+                announcePacket(peerAlice, baseNowMs - fiveHoursMs - 10_000L),
                 peerAlice.signingPrivateKey
             )
-        }
-
-        val coordinator = GossipArchiveRestoreCoordinator(
-            myPeerID = localIdentity.peerID,
-            peerManager = peerManager,
-            localSigningPublicKeyProvider = { localIdentity.signingPublicKey },
-            localNicknameProvider = { localIdentity.nickname },
-            verifyEd25519 = ::verifyEd25519,
-            authenticatedSigningKeyProvider = { null },
-            blockedFingerprintsProvider = { emptySet() },
-            spamFilterCheck = { message ->
-                realSpamFilter.shouldHide(message, SpamFilter.meshSenderKey(message))
-            },
-            clockMs = { nowMs.get() }
-        )
-
-        val validated = coordinator.validateRestoredArchive(
-            GossipMessageArchive.ArchiveSnapshot(
-                messages = aliceMessages,
-                announcements = listOf(aliceAnnounce)
+            val bobAnnounce = signPacket(
+                announcePacket(peerBob, baseNowMs - 3 * 60 * 60 * 1_000L - 10_000L),
+                peerBob.signingPrivateKey
             )
-        )
-        assertEquals(15, validated.messages.size)
+            val distinctTexts = listOf(
+                "morning check-in from the harbor boardwalk",
+                "coffee cart near south pier just opened",
+                "spotted clear skies over the ridge trail",
+                "ferry schedule shifted fifteen minutes later",
+                "picking up fresh sourdough from the bakery",
+                "bicycle pump available by the library steps",
+                "band is setting up acoustic guitars in the park",
+                "shaded picnic tables are free on the east lawn",
+                "ice water refill station works near gate two",
+                "farmers market peaches are ripe this afternoon",
+                "train from downtown arrived right on time",
+                "book swap shelf has several travel guides",
+                "breeze picked up along the waterfront path",
+                "lanterns just turned on around the plaza",
+                "wrapping up the walk before sunset tonight"
+            )
+            val aliceMessages = distinctTexts.mapIndexed { idx, text ->
+                signPacket(
+                    broadcastMessage(
+                        senderHex = peerAlice.peerID,
+                        timestampMs = baseNowMs - fiveHoursMs + idx * 20 * 60_000L,
+                        text = text
+                    ),
+                    peerAlice.signingPrivateKey
+                )
+            }
+            // Bob sends a rapid 10-message burst of distinct texts 1 second apart 3 hours ago:
+            // only the 6-message token-bucket burst should be admitted; the remaining 4 must
+            // still be caught by the ephemeral archive filter's MESSAGE_RATE check.
+            val bobBurstTexts = listOf(
+                "checking tide tables before launching the kayak",
+                "bringing extra rope and dry bags to the pier",
+                "wind gusts picked up near the north lighthouse",
+                "red buoys mark the channel past the sandbar",
+                "harbor patrol radio announced smooth conditions",
+                "packing thermos soup and oranges for the crossing",
+                "seagulls gathered around the fishing trawler dock",
+                "fog bank lifted above the eastern headland ridge",
+                "paddle blades rinsed and stowed on the rack",
+                "returning to the boat ramp before evening dusk"
+            )
+            val bobBurstMessages = bobBurstTexts.mapIndexed { idx, text ->
+                signPacket(
+                    broadcastMessage(
+                        senderHex = peerBob.peerID,
+                        timestampMs = baseNowMs - 3 * 60 * 60 * 1_000L + idx * 1_000L,
+                        text = text
+                    ),
+                    peerBob.signingPrivateKey
+                )
+            }
 
-        coordinator.onPublicMessagesRestored(validated)
-        assertEquals(distinctTexts, AppStateStore.publicMessages.value.map { it.content })
+            // Omit spamFilterCheck so the real one-shot 6-hour archive SpamFilter path runs.
+            val coordinator = GossipArchiveRestoreCoordinator(
+                myPeerID = localIdentity.peerID,
+                peerManager = peerManager,
+                localSigningPublicKeyProvider = { localIdentity.signingPublicKey },
+                localNicknameProvider = { localIdentity.nickname },
+                verifyEd25519 = ::verifyEd25519,
+                authenticatedSigningKeyProvider = { null },
+                blockedFingerprintsProvider = { emptySet() },
+                clockMs = { nowMs.get() }
+            )
+
+            val validated = coordinator.validateRestoredArchive(
+                GossipMessageArchive.ArchiveSnapshot(
+                    messages = aliceMessages + bobBurstMessages,
+                    announcements = listOf(aliceAnnounce, bobAnnounce)
+                )
+            )
+            assertEquals(25, validated.messages.size)
+
+            coordinator.onPublicMessagesRestored(validated)
+            val restored = AppStateStore.publicMessages.value
+            val restoredAlice = restored.filter { it.senderPeerID == peerAlice.peerID }.map { it.content }
+            val restoredBob = restored.filter { it.senderPeerID == peerBob.peerID }.map { it.content }
+            assertEquals("All 15 spaced 5h messages must hydrate cleanly", distinctTexts, restoredAlice)
+            assertEquals("Rapid spam burst in archive must be rate-limited to 6", 6, restoredBob.size)
+
+            // When global SpamFilter.shared is disabled, archive restore skips spam filtering.
+            AppStateStore.clear()
+            SpamFilter.shared.enabled = false
+            coordinator.onPublicMessagesRestored(validated)
+            val restoredWhenDisabled = AppStateStore.publicMessages.value
+            assertEquals(
+                10,
+                restoredWhenDisabled.count { it.senderPeerID == peerBob.peerID }
+            )
+        } finally {
+            SpamFilter.shared.enabled = prevEnabled
+            SpamFilter.shared.debugBypass = prevDebugBypass
+            SpamFilter.shared.reset()
+        }
     }
 
     private fun createCoordinator(

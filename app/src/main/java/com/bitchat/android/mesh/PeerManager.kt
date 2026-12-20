@@ -97,6 +97,7 @@ class PeerManager(
         private const val TAG = "PeerManager"
         internal const val MAX_HISTORICAL_PEERS = 500
         internal const val MAX_UNREFERENCED_HISTORICAL_PEERS = 64
+        internal const val UNREFERENCED_HISTORICAL_PEER_GRACE_MS = 30_000L
         internal const val HISTORICAL_PEER_MAX_AGE_MS =
             AnnouncementIdentityValidator.HISTORICAL_MAX_AGE_MS
     }
@@ -104,11 +105,15 @@ class PeerManager(
     private data class HistoricalPeerEntry(
         val info: PeerInfo,
         val announcedAtMs: Long,
-        val fromLivePeer: Boolean
+        val fromLivePeer: Boolean,
+        val recordedAtMonoMs: Long,
+        val insertSeq: Long
     )
 
-    // Injectable wall clock for deterministic expiry tests
+    // Injectable clocks for deterministic expiry and FIFO eviction tests
     internal var clockMs: () -> Long = { System.currentTimeMillis() }
+    internal var monoClockMs: () -> Long = { System.nanoTime() / 1_000_000L }
+    private var historicalInsertSeq: Long = 0L
 
     // Centralized timeout from AppConstants
     private val stalePeerTimeoutMs: Long = com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS
@@ -316,6 +321,15 @@ class PeerManager(
         )
         
         peers[peerID] = peerInfo
+        if (hasVerifiedAnnouncement) {
+            val staleHistorical = historicalPeers[peerID]
+            if (staleHistorical != null && (
+                !keysMatch(staleHistorical.info.signingPublicKey, signingPublicKey) ||
+                !keysMatch(staleHistorical.info.noisePublicKey, noisePublicKey)
+            )) {
+                historicalPeers.remove(peerID, staleHistorical)
+            }
+        }
         cleanupWakeup.trySend(Unit)
         
         // Update derived state only
@@ -401,7 +415,15 @@ class PeerManager(
             }
         }
 
-        val existing = historicalPeers[peerID]
+        val monoNow = monoClockMs()
+        val existing = historicalPeers[peerID]?.takeUnless { entry ->
+            val expired = (now - entry.announcedAtMs) > HISTORICAL_PEER_MAX_AGE_MS ||
+                (!entry.fromLivePeer && (monoNow - entry.recordedAtMonoMs) > UNREFERENCED_HISTORICAL_PEER_GRACE_MS)
+            if (expired) {
+                historicalPeers.remove(peerID, entry)
+            }
+            expired
+        }
         if (existing != null && !forceReplace) {
             if (existing.info.noisePublicKey != null &&
                 !existing.info.noisePublicKey!!.contentEquals(noisePublicKey)
@@ -418,7 +440,7 @@ class PeerManager(
                     historicalPeers[peerID] = existing.copy(fromLivePeer = true)
                     trimHistoricalPeersIfNeededLocked()
                 }
-                return true
+                return historicalPeers[peerID]?.info?.signingPublicKey?.contentEquals(signingPublicKey) == true
             }
         }
 
@@ -432,6 +454,8 @@ class PeerManager(
 
         val noiseCopy = noisePublicKey.copyOf()
         val signingCopy = signingPublicKey.copyOf()
+        val entryRecordedAtMonoMs = if (existing != null && !forceReplace) existing.recordedAtMonoMs else monoNow
+        val entryInsertSeq = if (existing != null && !forceReplace) existing.insertSeq else ++historicalInsertSeq
         historicalPeers[peerID] = HistoricalPeerEntry(
             info = PeerInfo(
                 id = peerID,
@@ -448,11 +472,13 @@ class PeerManager(
                 bridgeGeohash = null
             ),
             announcedAtMs = announcedAtMs,
-            fromLivePeer = effectiveFromLivePeer
+            fromLivePeer = effectiveFromLivePeer,
+            recordedAtMonoMs = entryRecordedAtMonoMs,
+            insertSeq = entryInsertSeq
         )
         trimHistoricalPeersIfNeededLocked()
         cleanupWakeup.trySend(Unit)
-        return true
+        return historicalPeers[peerID]?.info?.signingPublicKey?.contentEquals(signingPublicKey) == true
     }
 
     /**
@@ -479,16 +505,37 @@ class PeerManager(
             historicalPeers.remove(peerID, entry)
             return null
         }
+        if (!entry.fromLivePeer && (monoClockMs() - entry.recordedAtMonoMs) > UNREFERENCED_HISTORICAL_PEER_GRACE_MS) {
+            historicalPeers.remove(peerID, entry)
+            return null
+        }
         return entry.info
     }
 
     private fun trimHistoricalPeersIfNeededLocked() {
+        val monoNow = monoClockMs()
+        val expiredOrphans = historicalPeers.entries
+            .filter { (_, entry) ->
+                !entry.fromLivePeer && (monoNow - entry.recordedAtMonoMs) > UNREFERENCED_HISTORICAL_PEER_GRACE_MS
+            }
+            .map { it.key to it.value }
+        expiredOrphans.forEach { (peerID, entry) ->
+            historicalPeers.remove(peerID, entry)
+        }
+
+        // Evict unreferenced sync-learned entries in strict FIFO arrival order so backdated
+        // legitimate peers cannot be immediately evicted by newer-timestamped attacker announces.
+        val unreferencedFifo =
+            compareBy<Map.Entry<String, HistoricalPeerEntry>> { it.value.recordedAtMonoMs }
+                .thenBy { it.value.insertSeq }
+                .thenBy { it.value.announcedAtMs }
+
         var unreferencedCount = historicalPeers.values.count { !it.fromLivePeer }
         while (unreferencedCount > MAX_UNREFERENCED_HISTORICAL_PEERS) {
             val oldestUnreferenced = historicalPeers.entries
                 .asSequence()
                 .filter { !it.value.fromLivePeer }
-                .minByOrNull { it.value.announcedAtMs }
+                .minWithOrNull(unreferencedFifo)
                 ?: break
             if (historicalPeers.remove(oldestUnreferenced.key, oldestUnreferenced.value)) {
                 unreferencedCount--
@@ -500,7 +547,7 @@ class PeerManager(
             val victim = historicalPeers.entries
                 .asSequence()
                 .filter { !it.value.fromLivePeer }
-                .minByOrNull { it.value.announcedAtMs }
+                .minWithOrNull(unreferencedFifo)
                 ?: historicalPeers.entries.minByOrNull { it.value.announcedAtMs }
                 ?: break
             if (!historicalPeers.remove(victim.key, victim.value)) {
@@ -817,8 +864,9 @@ class PeerManager(
     /**
      * Clean up stale peers (same 3-minute threshold as iOS)
      */
-    private fun cleanupStalePeers() {
+    internal fun cleanupStalePeers() {
         val now = clockMs()
+        val monoNow = monoClockMs()
         
         val peersToRemove = peers.filterValues { (now - it.lastSeen) > stalePeerTimeoutMs }
             .keys
@@ -830,7 +878,10 @@ class PeerManager(
         }
 
         val expiredHistorical = historicalPeers.entries
-            .filter { (_, entry) -> (now - entry.announcedAtMs) > HISTORICAL_PEER_MAX_AGE_MS }
+            .filter { (_, entry) ->
+                (now - entry.announcedAtMs) > HISTORICAL_PEER_MAX_AGE_MS ||
+                    (!entry.fromLivePeer && (monoNow - entry.recordedAtMonoMs) > UNREFERENCED_HISTORICAL_PEER_GRACE_MS)
+            }
             .map { it.key to it.value }
         expiredHistorical.forEach { (peerID, entry) ->
             historicalPeers.remove(peerID, entry)

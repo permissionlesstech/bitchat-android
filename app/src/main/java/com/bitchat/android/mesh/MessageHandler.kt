@@ -413,6 +413,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state")
             return AnnounceHandlingResult.Rejected
         }
+        val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+            persistedSigningKey.contentEquals(announcement.signingPublicKey)
 
         var verified = true
 
@@ -427,6 +429,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         }
 
         if (
+            !matchesAuthenticatedSigningKey &&
             existingPeer?.signingPublicKey != null &&
             !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
         ) {
@@ -453,7 +456,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 nickname = nickname,
                 noisePublicKey = noisePublicKey,
                 signingPublicKey = signingPublicKey,
-                announcedAtMs = packetTs
+                announcedAtMs = packetTs,
+                forceReplace = matchesAuthenticatedSigningKey
             ) ?: false
             if (!recorded) {
                 return AnnounceHandlingResult.Rejected
@@ -882,7 +886,8 @@ interface MessageHandlerDelegate {
         nickname: String,
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
-        announcedAtMs: Long
+        announcedAtMs: Long,
+        forceReplace: Boolean = false
     ): Boolean = false
     fun updatePeerInfoFromVerifiedAnnouncement(
         peerID: String,

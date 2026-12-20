@@ -388,14 +388,16 @@ class MeshCore(
                 nickname: String,
                 noisePublicKey: ByteArray,
                 signingPublicKey: ByteArray,
-                announcedAtMs: Long
+                announcedAtMs: Long,
+                forceReplace: Boolean
             ): Boolean {
                 return peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
                     peerID = peerID,
                     nickname = nickname,
                     noisePublicKey = noisePublicKey,
                     signingPublicKey = signingPublicKey,
-                    announcedAtMs = announcedAtMs
+                    announcedAtMs = announcedAtMs,
+                    forceReplace = forceReplace
                 )
             }
 

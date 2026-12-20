@@ -33,6 +33,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -366,6 +367,108 @@ class PanicTeardownArchiveLifecycleTest {
         assertFalse(WifiAwareController.isSuspendedForPanic())
         val freshBle = MeshServiceHolder.getOrCreate(context)
         assertNotNull(freshBle)
+    }
+
+    @Test
+    fun `MeshServiceHolder clear preserves panic suspension and MeshForegroundService blocks start while suspended`() {
+        constructionStubs += Mockito.mockConstruction(EncryptionService::class.java) { mock, _ ->
+            whenever(mock.getIdentityFingerprint()).thenReturn(syntheticFingerprint)
+        }
+        constructionStubs += Mockito.mockConstruction(BluetoothMeshService::class.java) { mock, _ ->
+            whenever(mock.myPeerID).thenReturn(syntheticPeerId)
+            whenever(mock.isReusable()).thenReturn(true)
+        }
+        constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
+
+        MeshServiceHolder.clearForPanic()
+        assertTrue(MeshServiceHolder.isPanicSuspended())
+
+        // Normal ACTION_STOP / clear() must NEVER lift panic suspension.
+        MeshServiceHolder.clear()
+        assertTrue("MeshServiceHolder.clear() must preserve panicSuspended", MeshServiceHolder.isPanicSuspended())
+        assertNull(MeshServiceHolder.getOrCreateIfNotSuspended(context))
+
+        // MeshForegroundService.ensureMeshStarted() must refuse to recreate/start BLE while panic is suspended.
+        val fgs = org.robolectric.Robolectric.buildService(MeshForegroundService::class.java).get()
+        val ensureMeshStarted = MeshForegroundService::class.java.getDeclaredMethod("ensureMeshStarted").apply {
+            isAccessible = true
+        }
+        ensureMeshStarted.invoke(fgs)
+        assertNull("MeshForegroundService must not start BLE while panicSuspended", MeshServiceHolder.meshService)
+        assertNull("MeshForegroundService must not create UnifiedMeshService while panicSuspended", MeshServiceHolder.unifiedMeshService)
+
+        // Only explicit resumeAfterPanic() lifts panic suspension.
+        MeshServiceHolder.resumeAfterPanic()
+        assertFalse(MeshServiceHolder.isPanicSuspended())
+        assertNotNull(MeshServiceHolder.getOrCreateIfNotSuspended(context))
+    }
+
+    @Test
+    fun `WifiAwareController ABA panic-and-resume race destroys stale pre-panic service without clobbering post-panic services`() {
+        val constructedCores = mutableListOf<MeshCore>()
+        val constructedBluetooth = mutableListOf<BluetoothMeshService>()
+        constructionStubs += Mockito.mockConstruction(EncryptionService::class.java) { mock, _ ->
+            whenever(mock.getIdentityFingerprint()).thenReturn(syntheticFingerprint)
+        }
+        constructionStubs += Mockito.mockConstruction(BluetoothMeshService::class.java) { mock, _ ->
+            whenever(mock.myPeerID).thenReturn(syntheticPeerId)
+            whenever(mock.isReusable()).thenReturn(true)
+            constructedBluetooth += mock
+        }
+        constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
+        constructionStubs += Mockito.mockConstruction(MeshCore::class.java) { mock, _ ->
+            constructedCores += mock
+        }
+        constructionStubs += Mockito.mockConstruction(FragmentingPacketSender::class.java)
+
+        WifiAwareController.initialize(context, enabledByDefault = false)
+        var postPanicBle: BluetoothMeshService? = null
+        var postPanicGossip: GossipSyncManager? = null
+        val postPanicScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        var triggerFullPanicAndResume = true
+        try {
+            Mockito.doAnswer {
+                if (triggerFullPanicAndResume) {
+                    triggerFullPanicAndResume = false
+                    // Simulate full ABA: panic triggers AND completes resumeAfterPanic(),
+                    // recreating fresh post-panic BLE + shared gossip BEFORE startIfPossible()
+                    // reaches its publish lock.
+                    MeshServiceHolder.clearForPanic()
+                    WifiAwareController.resumeAfterPanic()
+                    postPanicBle = MeshServiceHolder.getOrCreate(context)
+                    val gossip = GossipSyncManager(
+                        myPeerID = syntheticPeerId,
+                        scope = postPanicScope,
+                        configProvider = testConfigProvider()
+                    )
+                    MeshServiceHolder.setGossipManager(gossip) { it }
+                    postPanicGossip = gossip
+                }
+                null
+            }.whenever(awareManager).attach(any(), any())
+
+            WifiAwareController.setEnabled(true)
+
+            // 1. Stale pre-panic WifiAwareMeshService must NOT be published and MUST be torn down via stopForPanic().
+            assertNull("Stale pre-panic WifiAwareMeshService must not be published after ABA", WifiAwareController.getService())
+            assertFalse(WifiAwareController.running.value)
+            verify(constructedCores.first(), times(1)).stopForPanic()
+
+            // 2. Fresh post-panic services created after resumeAfterPanic() must remain completely intact!
+            assertFalse("Post-panic MeshServiceHolder must not be re-suspended", MeshServiceHolder.isPanicSuspended())
+            assertFalse("Post-panic WifiAwareController must not be re-suspended", WifiAwareController.isSuspendedForPanic())
+            assertSame("Fresh post-panic BluetoothMeshService must not be clobbered", postPanicBle, MeshServiceHolder.meshService)
+            assertSame("Fresh post-panic shared gossip must not be clobbered", postPanicGossip, MeshServiceHolder.sharedGossipSyncManager)
+
+            // 3. A stale expectedGeneration passed to MeshServiceHolder.clearForPanic must also be a no-op.
+            val staleGen = MeshServiceHolder.currentPanicGeneration() - 1L
+            MeshServiceHolder.clearForPanic(expectedGeneration = staleGen)
+            assertFalse(MeshServiceHolder.isPanicSuspended())
+            assertSame(postPanicBle, MeshServiceHolder.meshService)
+            assertSame(postPanicGossip, MeshServiceHolder.sharedGossipSyncManager)
+        } finally {
+            postPanicScope.cancel()
+        }
     }
 
     @Test

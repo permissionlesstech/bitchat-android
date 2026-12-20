@@ -828,4 +828,191 @@ class PeerManagerTest {
             pm.shutdown()
         }
     }
+
+    @Test
+    fun unreferenced_historical_peers_evict_fifo_so_recent_attacker_announces_cannot_evict_newly_synced_older_peer() {
+        var nowMs = 1_700_000_000_000L
+        var monoMs = 10_000L
+        val pm = PeerManager().apply {
+            clockMs = { nowMs }
+            monoClockMs = { monoMs }
+        }
+        try {
+            // Attacker pre-fills all 64 unreferenced slots with fresh-looking announces (now - 3m01s).
+            val attackerIds = (0 until PeerManager.MAX_UNREFERENCED_HISTORICAL_PEERS).map { i ->
+                "ee0000000000%04x".format(i)
+            }
+            attackerIds.forEachIndexed { idx, pid ->
+                monoMs += 10L
+                assertTrue(
+                    pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                        peerID = pid,
+                        nickname = "attacker-$idx",
+                        noisePublicKey = ByteArray(32) { (idx + 1).toByte() },
+                        signingPublicKey = ByteArray(32) { (idx + 80).toByte() },
+                        announcedAtMs = nowMs - 181_000L
+                    )
+                )
+            }
+
+            // Now a legitimate 2-hour-old departed peer arrives via gossip sync (even on the SAME
+            // monotonic millisecond or later). FIFO eviction must evict attackerIds[0], NEVER the
+            // newly arrived 2-hour-old departed peer!
+            val departedPeerId = "dd00000000000001"
+            assertTrue(
+                "Newly synced 2h-old peer must survive FIFO eviction",
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = departedPeerId,
+                    nickname = "departed-2h",
+                    noisePublicKey = ByteArray(32) { 0x42 },
+                    signingPublicKey = ByteArray(32) { 0x43 },
+                    announcedAtMs = nowMs - 2 * 60 * 60 * 1_000L
+                )
+            )
+            assertNull("Earliest attacker orphan must be evicted first (FIFO)", pm.getHistoricalPeerInfo(attackerIds[0]))
+            assertTrue(
+                "Newly synced 2h-old departed peer must remain present",
+                pm.getHistoricalPeerInfo(departedPeerId) != null
+            )
+            assertTrue("Newer attacker orphans stay until rotated out", pm.getHistoricalPeerInfo(attackerIds[1]) != null)
+        } finally {
+            pm.shutdown()
+        }
+    }
+
+    @Test
+    fun unreferenced_historical_peers_expire_after_30s_grace_while_promoted_peers_last_6h() {
+        var nowMs = 1_700_000_000_000L
+        var monoMs = 50_000L
+        val pm = PeerManager().apply {
+            clockMs = { nowMs }
+            monoClockMs = { monoMs }
+        }
+        try {
+            val orphanPeer = "cc00000000000001"
+            val promotedPeer = "cc00000000000002"
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = orphanPeer,
+                    nickname = "orphan",
+                    noisePublicKey = ByteArray(32) { 0x11 },
+                    signingPublicKey = ByteArray(32) { 0x21 },
+                    announcedAtMs = nowMs - 200_000L,
+                    fromLivePeer = false
+                )
+            )
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = promotedPeer,
+                    nickname = "promoted",
+                    noisePublicKey = ByteArray(32) { 0x12 },
+                    signingPublicKey = ByteArray(32) { 0x22 },
+                    announcedAtMs = nowMs - 200_000L,
+                    fromLivePeer = true
+                )
+            )
+
+            // Still alive within 30s grace.
+            monoMs += PeerManager.UNREFERENCED_HISTORICAL_PEER_GRACE_MS
+            pm.cleanupStalePeers()
+            assertTrue(pm.getHistoricalPeerInfo(orphanPeer) != null)
+            assertTrue(pm.getHistoricalPeerInfo(promotedPeer) != null)
+
+            // Past 30s grace: unreferenced orphan is expired by cleanupStalePeers(), while
+            // promoted entry remains retained for the full 6h + 3m historical window.
+            monoMs += 1_000L
+            pm.cleanupStalePeers()
+            assertNull(pm.getHistoricalPeerInfo(orphanPeer))
+            assertTrue(pm.getHistoricalPeerInfo(promotedPeer) != null)
+
+            nowMs += PeerManager.HISTORICAL_PEER_MAX_AGE_MS + 1_000L
+            pm.cleanupStalePeers()
+            assertNull(pm.getHistoricalPeerInfo(promotedPeer))
+        } finally {
+            pm.shutdown()
+        }
+    }
+
+    @Test
+    fun recordHistoricalPeer_returns_false_when_immediately_evicted_by_capacity_cap() {
+        var nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            // Fill all MAX_HISTORICAL_PEERS slots with newer promoted peers.
+            for (i in 0 until PeerManager.MAX_HISTORICAL_PEERS) {
+                val pid = "ab0000000000%04x".format(i)
+                assertTrue(
+                    pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                        peerID = pid,
+                        nickname = "promoted-$i",
+                        noisePublicKey = ByteArray(32) { ((i % 200) + 1).toByte() },
+                        signingPublicKey = ByteArray(32) { ((i % 200) + 20).toByte() },
+                        announcedAtMs = nowMs - 60_000L + i,
+                        fromLivePeer = true
+                    )
+                )
+            }
+
+            // Inserting a 501st promoted entry with an older announcedAtMs causes immediate eviction
+            // during trimHistoricalPeersIfNeededLocked(); return value MUST truthfully be false.
+            val evictedPeerId = "ab99999999999999"
+            assertFalse(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = evictedPeerId,
+                    nickname = "older-promoted",
+                    noisePublicKey = ByteArray(32) { 0x77 },
+                    signingPublicKey = ByteArray(32) { 0x78 },
+                    announcedAtMs = nowMs - 4 * 60 * 60 * 1_000L,
+                    fromLivePeer = true
+                )
+            )
+            assertNull(pm.getHistoricalPeerInfo(evictedPeerId))
+        } finally {
+            pm.shutdown()
+        }
+    }
+
+    @Test
+    fun verified_announcement_update_purges_conflicting_stale_historical_peer_before_later_removePeer() {
+        var nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            val peerID = "deadbeef55667788"
+            val noiseKey = ByteArray(32) { 0x31 }
+            val staleKey = ByteArray(32) { 0xAA.toByte() }
+            val authenticatedKey = ByteArray(32) { 0x41 }
+
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "stale-spoof",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = staleKey,
+                    announcedAtMs = nowMs - 60_000L
+                )
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(staleKey))
+
+            // Verified announcement carrying the authenticated Ed key updates live peers[peerID]
+            // and must purge the conflicting stale historicalPeers[peerID].
+            pm.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "real-peer",
+                noisePublicKey = noiseKey,
+                signingPublicKey = authenticatedKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                announcementAtMs = nowMs
+            )
+            assertNull(pm.getHistoricalPeerInfo(peerID))
+
+            // Subsequent removePeer persists the new verified Ed key cleanly.
+            pm.removePeer(peerID)
+            val saved = pm.getHistoricalPeerInfo(peerID)!!
+            assertTrue(saved.signingPublicKey!!.contentEquals(authenticatedKey))
+            assertEquals("real-peer", saved.nickname)
+        } finally {
+            pm.shutdown()
+        }
+    }
 }

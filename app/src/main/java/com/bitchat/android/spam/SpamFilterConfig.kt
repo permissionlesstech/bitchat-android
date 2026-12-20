@@ -1,7 +1,5 @@
 package com.bitchat.android.spam
 
-import com.bitchat.android.mesh.BroadcastPacketPolicy
-
 /**
  * Tunables for [SpamFilter]. These are code-level knobs only; the user can just turn the
  * filter on or off.
@@ -24,12 +22,10 @@ data class SpamFilterConfig(
     ),
     val repetition: RepetitionConfig = RepetitionConfig(),
     /**
-     * How far in the past a message timestamp is trusted. Matches the 6-hour public mesh archive
-     * and gossip retention window so restored archive messages and synced history are evaluated at
-     * their signed timestamps instead of collapsing onto a shorter backdate clamp; older or future
+     * How far in the past a message timestamp is trusted for live traffic; older or future
      * timestamps are clamped into [now - maxBackdateMs, now].
      */
-    val maxBackdateMs: Long = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS,
+    val maxBackdateMs: Long = 60L * 60L * 1000L,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */
