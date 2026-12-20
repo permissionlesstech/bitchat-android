@@ -134,7 +134,6 @@
     <string name="cd_offline_favorite">Favorit (offline)</string>
     <string name="cd_decrease_precision">Minska precision</string>
     <string name="cd_increase_precision">Öka precision</string>
-    <string name="cd_select_geohash">Välj geohash</string>
     <string name="cd_scroll_to_bottom">Rulla längst ned</string>
     <string name="cd_file">Fil</string>
     <string name="cd_image">Bild</string>
@@ -156,12 +155,17 @@
 
     <string name="choose_action_message_or_user">välj en åtgärd för meddelandet eller användaren</string>
     <string name="choose_action_user">välj en åtgärd för den här användaren</string>
+    <string name="action_reply_title">Svara</string>
+    <string name="reply_banner_title">Svarar @%1$s</string>
+    <string name="cd_cancel_reply">Avbryt svar</string>
+    <string name="cd_quoted_message">Svar till %1$s: %2$s</string>
+    <string name="reply_show_original">Visa originalmeddelandet</string>
+    <string name="reply_original_not_loaded">Originalmeddelandet finns inte i den här chatten</string>
+    <string name="reply_preview_photo">Bild</string>
+    <string name="reply_preview_voice">Röstmeddelande</string>
+    <string name="reply_preview_file">Fil</string>
     <string name="action_copy_message_title">kopiera meddelande</string>
     <string name="action_copy_message_subtitle">kopiera meddelandet till urklipp</string>
-    <string name="action_slap_title">ge %1$s en örfil</string>
-    <string name="action_slap_subtitle">skicka en skämtsam örfil</string>
-    <string name="action_hug_title">krama %1$s</string>
-    <string name="action_hug_subtitle">skicka en vänlig kram</string>
     <string name="action_block_title">blockera %1$s</string>
     <string name="action_block_subtitle">blockera alla meddelanden från den här användaren</string>
 
@@ -259,8 +263,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">ingen i närheten…</string>
     <string name="you_suffix"> (du)</string>
-    <string name="pan_zoom_instruction">panorera och zooma för att välja geohash</string>
-    <string name="select">välj</string>
     <string name="type_a_message_placeholder">skriv ett meddelande…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">nämn</string>
@@ -276,6 +278,24 @@
     <string name="media_type_image">Bild</string>
     <string name="media_type_file">Fil</string>
 
+    <string name="reaction_preview">Reaktion: %1$s</string>
+    <string name="cd_react_with">Reagera med %1$s</string>
+    <string name="cd_more_emoji">Fler emojier</string>
+    <string name="emoji_search_hint">Sök emoji</string>
+    <string name="emoji_search_results">Resultat</string>
+    <string name="emoji_search_empty">Inga emoji för ”%1$s”</string>
+    <string name="cd_clear_search">Rensa sökning</string>
+    <string name="cd_emoji_variants">Hudtoner</string>
+    <string name="emoji_category_recent">Senast använda</string>
+    <string name="emoji_category_smileys">Smileys och känslor</string>
+    <string name="emoji_category_people">Personer</string>
+    <string name="emoji_category_animals">Djur och natur</string>
+    <string name="emoji_category_food">Mat och dryck</string>
+    <string name="emoji_category_travel">Resor och platser</string>
+    <string name="emoji_category_activity">Aktiviteter</string>
+    <string name="emoji_category_objects">Föremål</string>
+    <string name="emoji_category_symbols">Symboler</string>
+    <string name="emoji_category_flags">Flaggor</string>
     <string name="notification_sent_image">📷 skickade en bild</string>
     <string name="notification_sent_voice">🎤 skickade ett röstmeddelande</string>
     <string name="notification_sent_file">📎 skickade en fil</string>
@@ -319,19 +339,7 @@
         <item quantity="one">1 person</item>
         <item quantity="other">%d personer</item>
     </plurals>
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d anteckning</item>
-    <item quantity="other">#%1$s ± 1 • %2$d anteckningar</item>
-  </plurals>
-  <string name="location_notes_description">lägg till korta permanenta anteckningar för den här platsen så att andra besökare kan hitta dem.</string>
-  <string name="location_notes_relays_unavailable">geo-reläer är inte tillgängliga; anteckningar pausade</string>
-  <string name="location_notes_no_relays_title">inga geo-reläer i närheten</string>
-  <string name="location_notes_no_relays_desc">anteckningar är beroende av geo-reläer. kontrollera anslutningen och försök igen.</string>
-  <string name="loading_location_notes">laddar anteckningar…</string>
-  <string name="location_notes_empty_title">inga anteckningar ännu</string>
-  <string name="location_notes_empty_desc">var först med att lägga till en anteckning för den här platsen.</string>
   <string name="dismiss">stäng</string>
-  <string name="location_notes_input_placeholder">lägg till en anteckning för den här platsen</string>
     <string name="bluetooth_recommended">Bluetooth rekommenderas</string>
     <string name="mesh_service_notification_content">Mesh körs — %1$d peers</string>
 
@@ -371,11 +379,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Öppna Om</string>
-  <string name="nearby_notes_reveal">kolla om anteckningar lämnats här</string>
-  <string name="nearby_notes_one">1 anteckning lämnad här — tryck för att läsa</string>
-  <string name="nearby_notes_many">%d anteckningar lämnade här — tryck för att läsa</string>
     <string name="about_language">Språk</string>
     <string name="about_app_language">Appspråk</string>
     <string name="about_system_default">Systemstandard</string>
     <string name="about_select_language">Välj språk</string>
+    <string name="about_spam_filter_title">Spamfilter</string>
+    <string name="about_spam_filter_desc">Dölj offentliga meddelanden från personer som skriver för snabbt, upprepar sig eller skickar för många länkar.</string>
+    <string name="globe_live">live</string>
+    <string name="globe_connecting">ansluter</string>
+    <string name="globe_offline">offline</string>
+    <string name="globe_hint_drag">snurra</string>
+    <string name="globe_hint_pinch">zooma</string>
+    <string name="globe_hint_tap">tryck på en prick</string>
+    <string name="globe_no_activity">ingen aktivitet nyligen</string>
+    <string name="cd_show_whole_globe">Visa hela jordklotet</string>
+    <string name="cd_globe_activity">%1$d aktiva chattar, %2$d personer online</string>
+    <string name="cd_channel_activity">%1$d personer, %2$d meddelanden den senaste timmen</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Öppna walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_encrypted">krypterad</string>
+    <string name="walkie_hold_to_talk">håll in för att prata</string>
+    <string name="walkie_on_air">i sändning</string>
+    <string name="walkie_recording">spelar in</string>
+    <string name="walkie_release_to_cancel">släpp för att avbryta</string>
+    <string name="walkie_sending">skickar…</string>
+    <string name="walkie_sent">skickat</string>
+    <string name="walkie_sent_at_limit">skickat · gräns på 1 minut</string>
+    <string name="walkie_canceled">avbrutet</string>
+    <string name="walkie_too_short">håll in lite längre</string>
+    <string name="walkie_failed">mikrofonen är inte tillgänglig</string>
+    <string name="walkie_talking">%1$s pratar</string>
+    <string name="walkie_playing_live">spelas upp live</string>
+    <string name="walkie_ready_live">sänds live medan du pratar</string>
+    <string name="walkie_ready_voice_note">ingen livelänk · skickar en röstanteckning</string>
+    <string name="walkie_ready_live_off">liveröst är av · skickar en röstanteckning</string>
+    <string name="walkie_hint_slide_cancel">dra bort för att avbryta</string>
+    <string name="walkie_a11y_talk">börja prata</string>
+    <string name="walkie_a11y_send">skicka</string>
 </resources>

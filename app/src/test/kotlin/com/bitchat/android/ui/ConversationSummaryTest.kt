@@ -233,6 +233,26 @@ class ConversationSummaryTest {
         assertEquals(47, conversation.unreadCount)
     }
 
+    @Test
+    fun `a reaction previews as its emoji and a withdrawn one previews what came before`() {
+        val hello = incoming("m1", "alice", 100L)
+        val added = incoming("r1", "alice", 200L, content = "[react:abcd1234:👍]")
+        val removed = incoming("r2", "alice", 300L, content = "[react:abcd1234:👍]")
+
+        fun preview(vararg messages: BitchatMessage) = buildConversationSummaries(
+            unreadConversationIDs = emptySet(),
+            privateChats = mapOf("alice-peer" to messages.toList()),
+            currentUserIdentifiers = setOf("me"),
+            canonicalize = { it },
+            isMessageRead = { true }
+        ).single()
+
+        assertEquals("👍", preview(hello, added).latestReaction)
+        val withdrawn = preview(hello, added, removed)
+        assertEquals(null, withdrawn.latestReaction)
+        assertEquals("hello", withdrawn.latestMessagePreview)
+    }
+
     private fun incoming(
         id: String,
         sender: String,

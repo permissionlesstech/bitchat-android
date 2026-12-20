@@ -14,14 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Modern chat-style file message display
@@ -42,13 +49,47 @@ import com.bitchat.android.model.BitchatFilePacket
 fun FileMessageItem(
     packet: BitchatFilePacket,
     onFileClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentPath: String? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val fileName = packet.fileName
+    val fileSize = packet.fileSize
+    val mimeType = packet.mimeType
+    var dialogPacket by remember(fileName, fileSize, contentPath) { mutableStateOf<BitchatFilePacket?>(null) }
+    var loadFailed by remember(fileName, fileSize, contentPath) { mutableStateOf(false) }
+    // The display packet is rebuilt every composition with a fresh empty byte array, so keying
+    // this effect on `packet` would cancel the read on every chat update.
+    LaunchedEffect(showDialog, contentPath, fileName, fileSize, mimeType) {
+        if (!showDialog) {
+            dialogPacket = null
+            return@LaunchedEffect
+        }
+        loadFailed = false
+        val inline = packet.content
+        if (inline.isNotEmpty() || contentPath.isNullOrBlank()) {
+            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, inline)
+            return@LaunchedEffect
+        }
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(contentPath)
+                if (!file.isFile) null else file.readBytes()
+            }.getOrNull()
+        }
+        if (bytes == null) {
+            loadFailed = true
+            dialogPacket = null
+            showDialog = false
+        } else {
+            dialogPacket = BitchatFilePacket(fileName, fileSize, mimeType, bytes)
+        }
+    }
 
+    Column(modifier = modifier.fillMaxWidth(0.8f)) {
     Card(
-        modifier = modifier
-            .fillMaxWidth(0.8f)
+        modifier = Modifier
+            .fillMaxWidth()
             .clickable { showDialog = true },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
@@ -99,10 +140,34 @@ fun FileMessageItem(
         }
     }
 
-    // File viewer dialog
-    if (showDialog) {
+    if (loadFailed) {
+        Text(
+            text = stringResource(com.bitchat.android.R.string.file_unavailable),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+    }
+
+    val loadedPacket = dialogPacket
+    if (showDialog && loadedPacket == null && !loadFailed) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+            },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        )
+    }
+    if (showDialog && loadedPacket != null) {
         FileViewerDialog(
-            packet = packet,
+            packet = loadedPacket,
             onDismiss = { showDialog = false },
             onSaveToDevice = { content, fileName ->
                 // In a real implementation, this would save to Downloads

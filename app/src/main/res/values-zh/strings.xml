@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">收藏（离线）</string>
     <string name="cd_decrease_precision">降低精度</string>
     <string name="cd_increase_precision">提高精度</string>
-    <string name="cd_select_geohash">选择 geohash</string>
     <string name="cd_scroll_to_bottom">滚动到底部</string>
     <string name="cd_file">文件</string>
     <string name="cd_image">图片</string>
@@ -169,12 +168,17 @@
     <!-- 用户操作面板 -->
     <string name="choose_action_message_or_user">为此消息或用户选择操作</string>
     <string name="choose_action_user">为此用户选择操作</string>
+    <string name="action_reply_title">回复</string>
+    <string name="reply_banner_title">回复 @%1$s</string>
+    <string name="cd_cancel_reply">取消回复</string>
+    <string name="cd_quoted_message">回复 %1$s：%2$s</string>
+    <string name="reply_show_original">显示原消息</string>
+    <string name="reply_original_not_loaded">原消息不在此聊天中</string>
+    <string name="reply_preview_photo">照片</string>
+    <string name="reply_preview_voice">语音消息</string>
+    <string name="reply_preview_file">文件</string>
     <string name="action_copy_message_title">复制消息</string>
     <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
-    <string name="action_slap_title">扇 %1$s 一下</string>
-    <string name="action_slap_subtitle">发送一个打趣的“扇巴掌”</string>
-    <string name="action_hug_title">拥抱 %1$s</string>
-    <string name="action_hug_subtitle">发送一个友好的拥抱</string>
     <string name="action_block_title">屏蔽 %1$s</string>
     <string name="action_block_subtitle">屏蔽该用户的所有消息</string>
 
@@ -275,8 +279,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">附近无人…</string>
     <string name="you_suffix"> (你)</string>
-    <string name="pan_zoom_instruction">拖动/缩放以选择 geohash</string>
-    <string name="select">选择</string>
     <string name="type_a_message_placeholder">输入消息…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">提及</string>
@@ -295,6 +297,24 @@
     <!-- 消息状态 -->
 
     <!-- 通知文本辅助 -->
+    <string name="reaction_preview">回应：%1$s</string>
+    <string name="cd_react_with">用 %1$s 回应</string>
+    <string name="cd_more_emoji">更多表情符号</string>
+    <string name="emoji_search_hint">搜索表情</string>
+    <string name="emoji_search_results">结果</string>
+    <string name="emoji_search_empty">没有与“%1$s”相关的表情</string>
+    <string name="cd_clear_search">清除搜索</string>
+    <string name="cd_emoji_variants">肤色</string>
+    <string name="emoji_category_recent">最近使用</string>
+    <string name="emoji_category_smileys">笑脸与情感</string>
+    <string name="emoji_category_people">人物</string>
+    <string name="emoji_category_animals">动物与自然</string>
+    <string name="emoji_category_food">食物与饮料</string>
+    <string name="emoji_category_travel">旅行与地点</string>
+    <string name="emoji_category_activity">活动</string>
+    <string name="emoji_category_objects">物品</string>
+    <string name="emoji_category_symbols">符号</string>
+    <string name="emoji_category_flags">旗帜</string>
     <string name="notification_sent_image">📷 发送了图片</string>
     <string name="notification_sent_voice">🎤 发送了语音消息</string>
     <string name="notification_sent_file">📎 发送了文件</string>
@@ -345,19 +365,7 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 条笔记</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 条笔记</item>
-  </plurals>
-  <string name="location_notes_description">为此位置添加简短的永久备注，方便其他访客查看。</string>
-  <string name="location_notes_relays_unavailable">地理中继不可用；笔记已暂停</string>
-  <string name="location_notes_no_relays_title">附近没有地理中继</string>
-  <string name="location_notes_no_relays_desc">笔记依赖地理中继。请检查连接后重试。</string>
-  <string name="loading_location_notes">正在加载笔记…</string>
-  <string name="location_notes_empty_title">还没有笔记</string>
-  <string name="location_notes_empty_desc">成为第一个为此地点添加笔记的人。</string>
   <string name="dismiss">关闭</string>
-  <string name="location_notes_input_placeholder">为此地点添加一条笔记</string>
     <string name="bluetooth_recommended">建议开启蓝牙</string>
     <string name="mesh_service_notification_content">Mesh 运行中 — %1$d 个节点</string>
 
@@ -397,11 +405,43 @@
   <string name="verify_success_body">你已验证 %1$s</string>
   <string name="verify_success_system_message">已验证 %1$s</string>
     <string name="cd_open_about">打开“关于”</string>
-  <string name="nearby_notes_reveal">查看这里留下的留言</string>
-  <string name="nearby_notes_one">这里留有 1 条留言 — 点按阅读</string>
-  <string name="nearby_notes_many">这里留有 %d 条留言 — 点按阅读</string>
     <string name="about_language">语言</string>
     <string name="about_app_language">应用语言</string>
     <string name="about_system_default">跟随系统</string>
     <string name="about_select_language">选择语言</string>
+    <string name="about_spam_filter_title">垃圾消息过滤器</string>
+    <string name="about_spam_filter_desc">隐藏发送过快、重复发言或发送过多链接的用户的公开消息。</string>
+    <string name="globe_live">实时</string>
+    <string name="globe_connecting">连接中</string>
+    <string name="globe_offline">离线</string>
+    <string name="globe_hint_drag">旋转</string>
+    <string name="globe_hint_pinch">缩放</string>
+    <string name="globe_hint_tap">点按圆点</string>
+    <string name="globe_no_activity">最近没有活动</string>
+    <string name="cd_show_whole_globe">显示整个地球</string>
+    <string name="cd_globe_activity">%1$d 个活跃聊天，%2$d 人在线</string>
+    <string name="cd_channel_activity">%1$d 人，过去一小时 %2$d 条消息</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">对讲机</string>
+    <string name="cd_open_walkie">打开对讲机</string>
+    <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_encrypted">已加密</string>
+    <string name="walkie_hold_to_talk">按住说话</string>
+    <string name="walkie_on_air">实时通话中</string>
+    <string name="walkie_recording">录音中</string>
+    <string name="walkie_release_to_cancel">松开即取消</string>
+    <string name="walkie_sending">发送中…</string>
+    <string name="walkie_sent">已发送</string>
+    <string name="walkie_sent_at_limit">已发送 · 1 分钟上限</string>
+    <string name="walkie_canceled">已取消</string>
+    <string name="walkie_too_short">再多按一会儿</string>
+    <string name="walkie_failed">麦克风不可用</string>
+    <string name="walkie_talking">%1$s 正在讲话</string>
+    <string name="walkie_playing_live">实时播放中</string>
+    <string name="walkie_ready_live">边说边实时传输</string>
+    <string name="walkie_ready_voice_note">无实时连接 · 将发送语音消息</string>
+    <string name="walkie_ready_live_off">实时语音已关闭 · 将发送语音消息</string>
+    <string name="walkie_hint_slide_cancel">滑开以取消</string>
+    <string name="walkie_a11y_talk">开始讲话</string>
+    <string name="walkie_a11y_send">发送</string>
 </resources>

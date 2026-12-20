@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">お気に入り (オフライン)</string>
     <string name="cd_decrease_precision">精度を下げる</string>
     <string name="cd_increase_precision">精度を上げる</string>
-    <string name="cd_select_geohash">Geohash を選択</string>
     <string name="cd_scroll_to_bottom">一番下へスクロール</string>
     <string name="cd_file">ファイル</string>
     <string name="cd_image">画像</string>
@@ -176,12 +175,17 @@
     <!-- ユーザーアクション シート -->
     <string name="choose_action_message_or_user">このメッセージまたはユーザーの操作を選択</string>
     <string name="choose_action_user">このユーザーの操作を選択</string>
+    <string name="action_reply_title">返信</string>
+    <string name="reply_banner_title">\@%1$sに返信</string>
+    <string name="cd_cancel_reply">返信をキャンセル</string>
+    <string name="cd_quoted_message">%1$sへの返信: %2$s</string>
+    <string name="reply_show_original">元のメッセージを表示</string>
+    <string name="reply_original_not_loaded">元のメッセージはこのチャットにありません</string>
+    <string name="reply_preview_photo">写真</string>
+    <string name="reply_preview_voice">音声メッセージ</string>
+    <string name="reply_preview_file">ファイル</string>
     <string name="action_copy_message_title">メッセージをコピー</string>
     <string name="action_copy_message_subtitle">このメッセージをクリップボードにコピー</string>
-    <string name="action_slap_title">%1$s を平手打ち</string>
-    <string name="action_slap_subtitle">冗談の平手打ちを送る</string>
-    <string name="action_hug_title">%1$s をハグ</string>
-    <string name="action_hug_subtitle">フレンドリーなハグを送る</string>
     <string name="action_block_title">%1$s をブロック</string>
     <string name="action_block_subtitle">このユーザーからのすべてのメッセージをブロック</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat はあなたの位置情報を追跡しません</string>
     <string name="nobody_around">誰もいません…</string>
     <string name="you_suffix"> (あなた)</string>
-    <string name="pan_zoom_instruction">パン/ズームして geohash を選択</string>
-    <string name="select">選択</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">ファイル</string>
 
     <!-- 通知テキストヘルパー -->
+    <string name="reaction_preview">リアクション: %1$s</string>
+    <string name="cd_react_with">%1$sでリアクション</string>
+    <string name="cd_more_emoji">その他の絵文字</string>
+    <string name="emoji_search_hint">絵文字を検索</string>
+    <string name="emoji_search_results">検索結果</string>
+    <string name="emoji_search_empty">「%1$s」の絵文字はありません</string>
+    <string name="cd_clear_search">検索をクリア</string>
+    <string name="cd_emoji_variants">肌の色</string>
+    <string name="emoji_category_recent">最近使用</string>
+    <string name="emoji_category_smileys">スマイリーと感情</string>
+    <string name="emoji_category_people">人</string>
+    <string name="emoji_category_animals">動物と自然</string>
+    <string name="emoji_category_food">食べ物と飲み物</string>
+    <string name="emoji_category_travel">旅行と場所</string>
+    <string name="emoji_category_activity">アクティビティ</string>
+    <string name="emoji_category_objects">物</string>
+    <string name="emoji_category_symbols">記号</string>
+    <string name="emoji_category_flags">旗</string>
     <string name="notification_sent_image">📷 画像を送信しました</string>
     <string name="notification_sent_voice">🎤 ボイスメモを送信しました</string>
     <string name="notification_sent_file">📎 ファイルを送信しました</string>
@@ -334,19 +354,7 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 件のメモ</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 件のメモ</item>
-  </plurals>
-  <string name="location_notes_description">他の訪問者が見つけられるよう、この場所に短いメモを追加しましょう。</string>
-  <string name="location_notes_relays_unavailable">ジオリレーが利用できません。メモを一時停止中</string>
-  <string name="location_notes_no_relays_title">近くにジオリレーがありません</string>
-  <string name="location_notes_no_relays_desc">メモはジオリレーに依存します。接続を確認して再試行してください。</string>
-  <string name="loading_location_notes">メモを読み込み中…</string>
-  <string name="location_notes_empty_title">まだメモはありません</string>
-  <string name="location_notes_empty_desc">この場所の最初のメモを追加しましょう。</string>
   <string name="dismiss">閉じる</string>
-  <string name="location_notes_input_placeholder">この場所へのメモを追加</string>
     <string name="bluetooth_recommended">Bluetooth推奨</string>
     <string name="mesh_service_notification_content">メッシュ実行中 — %1$d ピア</string>
 
@@ -386,11 +394,43 @@
   <string name="verify_success_body">%1$s を検証しました</string>
   <string name="verify_success_system_message">%1$s を検証しました</string>
     <string name="cd_open_about">このアプリについてを開く</string>
-  <string name="nearby_notes_reveal">ここに残されたメモを確認</string>
-  <string name="nearby_notes_one">ここに1件のメモがあります — タップして読む</string>
-  <string name="nearby_notes_many">ここに%d件のメモがあります — タップして読む</string>
     <string name="about_language">言語</string>
     <string name="about_app_language">アプリの言語</string>
     <string name="about_system_default">システムのデフォルト</string>
     <string name="about_select_language">言語を選択</string>
+    <string name="about_spam_filter_title">スパムフィルター</string>
+    <string name="about_spam_filter_desc">短時間に大量のメッセージを送信したり、同じ内容を繰り返したり、リンクを大量に投稿したりする人の公開メッセージを非表示にします。</string>
+    <string name="globe_live">ライブ</string>
+    <string name="globe_connecting">接続中</string>
+    <string name="globe_offline">オフライン</string>
+    <string name="globe_hint_drag">回転</string>
+    <string name="globe_hint_pinch">ズーム</string>
+    <string name="globe_hint_tap">ドットをタップ</string>
+    <string name="globe_no_activity">最近のアクティビティなし</string>
+    <string name="cd_show_whole_globe">地球全体を表示</string>
+    <string name="cd_globe_activity">アクティブなチャット %1$d 件、オンライン %2$d 人</string>
+    <string name="cd_channel_activity">%1$d 人、過去1時間のメッセージ %2$d 件</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">トランシーバー</string>
+    <string name="cd_open_walkie">トランシーバーを開く</string>
+    <string name="walkie_nearby_count">近くに%1$d人</string>
+    <string name="walkie_encrypted">暗号化済み</string>
+    <string name="walkie_hold_to_talk">長押しで話す</string>
+    <string name="walkie_on_air">オンエア中</string>
+    <string name="walkie_recording">録音中</string>
+    <string name="walkie_release_to_cancel">指を離すとキャンセル</string>
+    <string name="walkie_sending">送信中…</string>
+    <string name="walkie_sent">送信済み</string>
+    <string name="walkie_sent_at_limit">送信済み · 1分の上限</string>
+    <string name="walkie_canceled">キャンセルしました</string>
+    <string name="walkie_too_short">もう少し長く押してください</string>
+    <string name="walkie_failed">マイクを使用できません</string>
+    <string name="walkie_talking">%1$sが話しています</string>
+    <string name="walkie_playing_live">ライブ再生中</string>
+    <string name="walkie_ready_live">話すとリアルタイムで配信</string>
+    <string name="walkie_ready_voice_note">ライブ接続なし · ボイスメモを送信</string>
+    <string name="walkie_ready_live_off">ライブ音声オフ · ボイスメモを送信</string>
+    <string name="walkie_hint_slide_cancel">スライドしてキャンセル</string>
+    <string name="walkie_a11y_talk">話し始める</string>
+    <string name="walkie_a11y_send">送信</string>
 </resources>
