@@ -1060,7 +1060,7 @@ class ChatViewModel(
         if (content.startsWith("/")) {
             val selectedLocationForCommand = state.selectedLocationChannel.value
             commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel, timestampMs ->
-                if (selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
+                if (channel == null && selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
                     // Route command-generated public messages via Nostr in geohash channels
                     geohashViewModel.sendGeohashMessage(
                         messageContent,
@@ -1088,9 +1088,10 @@ class ChatViewModel(
 
     /** Sends [content] to the public timeline on screen; returns false when it was refused. */
     private fun sendPublicTimelineMessage(content: String): Boolean {
-        // Check if we're in a location channel
+        // Check if we're in a location channel (only when no mesh channel is active)
+        val currentChannelValue = state.getCurrentChannelValue()
         val selectedLocationChannel = state.selectedLocationChannel.value
-        if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
+        if (currentChannelValue == null && selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
             // Send to geohash channel via Nostr ephemeral event
             geohashViewModel.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
             return true
@@ -1098,7 +1099,6 @@ class ChatViewModel(
 
         // Send public/channel message via mesh
         val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
-        val currentChannelValue = state.getCurrentChannelValue()
         if (currentChannelValue != null &&
             channelManager.refuseSendIfPasswordProtected(currentChannelValue)
         ) {
