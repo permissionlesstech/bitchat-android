@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import android.util.Log
+import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.mesh.MeshService
@@ -10,6 +11,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.OutgoingMediaFileName
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.services.ContactDirectory
 import java.util.Date
 import java.security.MessageDigest
@@ -42,6 +44,8 @@ class MediaSendingManager(
     private val channelManager: ChannelManager,
     private val scope: CoroutineScope,
     private val internetMedia: InternetMediaSender,
+    /** Resolves localized notices shown in the conversation, e.g. `Context::getString`. */
+    private val getString: (Int) -> String,
     private val mediaWorkDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val getMeshService: () -> MeshService
 ) {
@@ -197,6 +201,15 @@ class MediaSendingManager(
         messageType: BitchatMessageType
     ) {
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
+        if (!isOnMesh(recipient?.meshPeerID) &&
+            AccountNostrConversations.isStandardNip17Plaintext(toPeerID)
+        ) {
+            addPrivateMediaSystemMessage(
+                toPeerID,
+                getString(R.string.private_media_unsupported_standard_nostr)
+            )
+            return
+        }
         if (!isOnMesh(recipient?.meshPeerID) &&
             sendOverInternet(toPeerID, filePacket, filePath, messageType)
         ) return

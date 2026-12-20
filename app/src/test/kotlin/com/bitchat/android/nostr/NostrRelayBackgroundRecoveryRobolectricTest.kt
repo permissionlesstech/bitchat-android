@@ -166,6 +166,78 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         assertEquals(1, liveStatus.messagesReceived)
     }
 
+    @Test
+    fun `revoked deliveryGuard and cancelPendingEvents prevent queued publications from flushing on relay open`() {
+        val manager = newManager()
+        val targetRelay = NostrRelayManager.defaultRelays()[0]
+        val identity = NostrIdentity.fromPrivateKey("44".repeat(32))
+
+        fun signed(content: String): NostrEvent = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = listOf(listOf("r", "u4pruy")),
+            content = content
+        ).sign(identity.privateKeyHex)
+
+        val cancelledByOwner = signed("cancelled-by-owner")
+        val revokedByGuard = signed("revoked-by-guard")
+        val keptEvent = signed("kept-event")
+
+        var guardAllowed = true
+        assertTrue(
+            manager.sendEvent(
+                cancelledByOwner,
+                relayUrls = listOf(targetRelay),
+                owner = "mesh-bridge-outbound",
+                deliveryGuard = { true }
+            )
+        )
+        assertTrue(
+            manager.sendEvent(
+                revokedByGuard,
+                relayUrls = listOf(targetRelay),
+                owner = "other-owner",
+                deliveryGuard = { guardAllowed }
+            )
+        )
+        assertTrue(
+            manager.sendEvent(
+                keptEvent,
+                relayUrls = listOf(targetRelay),
+                owner = "keep-owner",
+                deliveryGuard = { true }
+            )
+        )
+
+        // Revoke consent before the target relay WebSocket opens.
+        manager.cancelPendingEvents("mesh-bridge-outbound")
+        guardAllowed = false
+
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (ws, _) = openRelay(targetRelay)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, ws.sentTexts.size)
+        assertTrue(ws.sentTexts.single().contains(keptEvent.id))
+        assertFalse(ws.sentTexts.any { it.contains(cancelledByOwner.id) })
+        assertFalse(ws.sentTexts.any { it.contains(revokedByGuard.id) })
+
+        // Immediate publish on an already-open relay is also rejected when deliveryGuard is false.
+        val blockedNow = signed("blocked-while-open")
+        assertFalse(
+            manager.sendEvent(
+                blockedNow,
+                relayUrls = listOf(targetRelay),
+                owner = "mesh-bridge-outbound",
+                deliveryGuard = { false }
+            )
+        )
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, ws.sentTexts.size)
+    }
+
     private fun newManager() = NostrRelayManager(
         webSocketFactory = { factory },
         scope = scope,
@@ -222,10 +294,14 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         private val originalRequest: Request
     ) : WebSocket {
         val url: String = RELAY_URL_PATTERN.replace(originalRequest.url.toString(), "wss://").trimEnd('/')
+        val sentTexts = mutableListOf<String>()
 
         override fun request(): Request = originalRequest
         override fun queueSize(): Long = 0L
-        override fun send(text: String): Boolean = true
+        override fun send(text: String): Boolean {
+            sentTexts += text
+            return true
+        }
         override fun send(bytes: ByteString): Boolean = true
         override fun close(code: Int, reason: String?): Boolean = true
         override fun cancel() = Unit

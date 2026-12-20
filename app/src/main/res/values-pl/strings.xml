@@ -3,19 +3,7 @@
     <!-- TODO: Polish translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review -->
     
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d notatka</item>
-    <item quantity="other">#%1$s ± 1 • %2$d notatek</item>
-  </plurals>
-  <string name="location_notes_description">dodaj krótkie stałe notatki do tej lokalizacji, aby inni odwiedzający mogli je znaleźć.</string>
-  <string name="location_notes_relays_unavailable">przekaźniki geo niedostępne; notatki wstrzymane</string>
-  <string name="location_notes_no_relays_title">brak przekaźników geo w pobliżu</string>
-  <string name="location_notes_no_relays_desc">notatki zależą od przekaźników geo. sprawdź połączenie i spróbuj ponownie.</string>
-  <string name="loading_location_notes">ładowanie notatek…</string>
-  <string name="location_notes_empty_title">brak notatek</string>
-  <string name="location_notes_empty_desc">bądź pierwszy, który doda notatkę dla tego miejsca.</string>
   <string name="dismiss">zamknij</string>
-  <string name="location_notes_input_placeholder">dodaj notatkę dla tego miejsca</string>
     <string name="skip">Pomiń</string>
     <string name="bluetooth_recommended">Bluetooth zalecany</string>
     <string name="mesh_service_notification_content">Mesh działa — %1$d peerów</string>
@@ -118,7 +106,6 @@
     <string name="cd_add_bookmark">Dodaj zakładkę</string>
     <string name="cd_nostr_reachable">Dostępny przez Nostr</string>
     <string name="cd_unread_private_messages">Nieprzeczytane wiadomości prywatne</string>
-    <string name="cd_location_notes">Notatki lokalizacji</string>
     <string name="cd_teleported">Teleportowany</string>
     <string name="cd_open_location_channels">Otwórz ustawienia lokalizacji i kanałów</string>
     <string name="cd_connected_peers">Połączeni użytkownicy</string>

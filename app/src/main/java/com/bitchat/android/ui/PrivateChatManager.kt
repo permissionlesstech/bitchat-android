@@ -69,7 +69,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return false
         }
 
@@ -115,7 +115,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return false
         }
 
@@ -158,7 +158,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return false
         }
 
@@ -278,7 +278,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
 
             // End private chat if currently in one with this peer
             if (state.getSelectedPrivateChatPeerValue() == peerID) {
@@ -302,7 +302,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return true
         }
         return false
@@ -320,7 +320,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return false
         }
     }
@@ -339,7 +339,7 @@ class PrivateChatManager(
                     timestamp = Date(),
                     isRelay = false
                 )
-                messageManager.addMessage(systemMessage)
+                messageManager.addCommandReply(systemMessage)
                 return false
             }
         } else {
@@ -349,7 +349,7 @@ class PrivateChatManager(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return false
         }
     }
@@ -420,6 +420,23 @@ class PrivateChatManager(
         } else {
             messageManager.addPrivateMessage(inferredPeer, message)
         }
+    }
+
+    /**
+     * Durably records a message this account sent from another client (a NIP-17 self-copy) as
+     * outgoing history. It is never counted as unread and never triggers receipts.
+     *
+     * The copy carries this device's peer ID, as messages sent from here do, so it stays on the
+     * outgoing side after a nickname change.
+     */
+    suspend fun recordOutgoingCopyDurably(conversationID: String, message: BitchatMessage): Boolean {
+        if (isPeerBlocked(conversationID)) return false
+        messageManager.initializePrivateChat(conversationID)
+        return messageManager.addPrivateMessageDurably(
+            peerID = conversationID,
+            message = message.copy(senderPeerID = noiseSessionDelegate.getMyPeerID()),
+            forceRead = true
+        )
     }
 
     /**

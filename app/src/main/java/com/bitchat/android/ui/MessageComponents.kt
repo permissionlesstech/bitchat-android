@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
@@ -844,17 +845,16 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                 color = colorScheme.onSurface,
             )
 
-            // Try to load the file packet from the path
+            // Name and size only. The bytes are read when the viewer opens, not while this
+            // row is composed during a scroll.
             val packet = try {
                 val file = java.io.File(path)
-                if (file.exists()) {
-                    // Create a temporary BitchatFilePacket for display
-                    // In a real implementation, this would be stored with the packet metadata
+                if (file.isFile) {
                     com.bitchat.android.model.BitchatFilePacket(
                         fileName = file.name,
                         fileSize = file.length(),
                         mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
-                        content = file.readBytes()
+                        content = ByteArray(0)
                     )
                 } else null
             } catch (e: Exception) {
@@ -882,6 +882,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                             // Static file display with open/save dialog
                             FileMessageItem(
                                 packet = packet,
+                                contentPath = path,
                                 onFileClick = {
                                     // handled inside FileMessageItem via dialog
                                 }
@@ -1090,27 +1091,41 @@ internal fun TextMessageLayout(
         verticalArrangement = Arrangement.spacedBy(MessageGrouping.SENDER_TO_BODY_SPACING),
     ) {
         if (showSender) {
-            AnnotatedClickableText(
-                text = senderText,
-                annotationTags = listOf("nickname_click"),
-                onAnnotationClick = { tag, item ->
-                    if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNicknameClick.invoke(item)
-                        true
-                    } else {
-                        false
-                    }
-                },
-                onLongPress = handleLongPress,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = MessageGrouping.SENDER_TOP_PADDING),
-                fontFamily = BitchatFontFamily,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                style = MessageSenderTextStyle,
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (message.isBridged) {
+                    Icon(
+                        imageVector = Icons.Filled.Hub,
+                        contentDescription = stringResource(R.string.cd_bridged_message),
+                        tint = Color(0xFF00BCD4),
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                AnnotatedClickableText(
+                    text = senderText,
+                    annotationTags = listOf("nickname_click"),
+                    onAnnotationClick = { tag, item ->
+                        if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNicknameClick.invoke(item)
+                            true
+                        } else {
+                            false
+                        }
+                    },
+                    onLongPress = handleLongPress,
+                    modifier = Modifier.weight(1f, fill = false),
+                    fontFamily = BitchatFontFamily,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MessageSenderTextStyle,
+                )
+            }
         }
 
         quoteBlock?.let { quote ->
@@ -1252,24 +1267,37 @@ private fun BubbleTextMessageLayout(
                     // messengers, instead of floating above it. Own bubbles never show a name —
                     // the end side is attribution enough. Continuation bubbles skip it too.
                     if (showSender && !isSelf) {
-                        AnnotatedClickableText(
-                            text = senderText,
-                            annotationTags = listOf("nickname_click"),
-                            onAnnotationClick = { tag, item ->
-                                if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onNicknameClick.invoke(item)
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                            onLongPress = onLongPress,
-                            fontFamily = BitchatFontFamily,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MessageSenderTextStyle,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (message.isBridged) {
+                                Icon(
+                                    imageVector = Icons.Filled.Hub,
+                                    contentDescription = stringResource(R.string.cd_bridged_message),
+                                    tint = Color(0xFF00BCD4),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                            AnnotatedClickableText(
+                                text = senderText,
+                                annotationTags = listOf("nickname_click"),
+                                onAnnotationClick = { tag, item ->
+                                    if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onNicknameClick.invoke(item)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                                onLongPress = onLongPress,
+                                fontFamily = BitchatFontFamily,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MessageSenderTextStyle,
+                            )
+                        }
                     }
 
                     quoteBlock?.let { quote ->

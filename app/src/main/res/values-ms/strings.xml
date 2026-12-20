@@ -74,7 +74,6 @@
   <!-- Chat header &amp; accessibility -->
   <string name="cd_nostr_reachable">Boleh dihubungi melalui Nostr</string>
   <string name="cd_unread_private_messages">Mesej peribadi belum dibaca</string>
-  <string name="cd_location_notes">Nota lokasi</string>
   <string name="cd_teleported">Diteleport</string>
   <string name="cd_open_location_channels">Buka tetapan lokasi dan saluran</string>
   <string name="cd_connected_peers">Rakan disambungkan</string>
@@ -220,19 +219,7 @@
   <string name="location_level_province">wilayah</string>
   <string name="location_level_region">rantau</string>
 
-  <!-- Location notes sheet -->
-  <plurals name="location_notes_title">
-    <item quantity="other">#%1$s ± 1 • %2$d nota</item>
-  </plurals>
-  <string name="location_notes_description">tambah nota kekal ringkas pada lokasi ini untuk pelawat lain temui.</string>
-  <string name="location_notes_relays_unavailable">geganti geo tidak tersedia; nota dijeda</string>
-  <string name="location_notes_no_relays_title">tiada geganti geo berdekatan</string>
-  <string name="location_notes_no_relays_desc">nota bergantung pada geganti geo. semak sambungan dan cuba lagi.</string>
-  <string name="loading_location_notes">memuatkan nota…</string>
-  <string name="location_notes_empty_title">belum ada nota</string>
-  <string name="location_notes_empty_desc">jadilah yang pertama menambah satu untuk tempat ini.</string>
   <string name="dismiss">tolak</string>
-  <string name="location_notes_input_placeholder">tambah nota untuk tempat ini</string>
 
   <!-- Debug / Diagnostics -->
   <string name="debug_tools">alat nyahpepijat</string>

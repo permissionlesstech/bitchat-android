@@ -430,8 +430,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             noisePublicKey = noisePublicKey,
             signingPublicKey = signingPublicKey,
             isVerified = true,
-            capabilities = announcement.capabilities
+            capabilities = announcement.capabilities,
+            bridgeGeohash = announcement.bridgeGeohash
         ) ?: false
+
+        try {
+            MeshBridgeTraffic.handler?.onVerifiedAnnouncement(peerID, announcement)
+        } catch (_: Exception) { }
 
         // Update mesh graph from gossip neighbors (only if TLV present)
         try {
@@ -444,6 +449,20 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         return AnnounceHandlingResult.Accepted(isFirstAnnounce)
     }
     
+    /** Validates and dispatches a `NOSTR_CARRIER` (0x28) payload to the bridge/gateway runtime. */
+    fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean {
+        val peerID = routed.peerID ?: return false
+        if (peerID == myPeerID) return false
+        val handler = MeshBridgeTraffic.handler
+        // Builds without bridge/gateway (e.g. Wear OS) still relay valid broadcast carriers.
+        if (handler == null) {
+            val carrier = com.bitchat.android.model.NostrCarrierPacket.decode(routed.packet.payload)
+                ?: return false
+            return !directedToUs && !carrier.direction.isDirected
+        }
+        return handler.onNostrCarrier(routed.packet.payload, peerID, directedToUs)
+    }
+
     /**
      * Handle Noise handshake - SIMPLIFIED iOS-compatible version
      * Single handshake type (0x10) with response determined by payload analysis
@@ -570,14 +589,24 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             }
 
             // Fallback: plain text
+            val content = String(packet.payload, Charsets.UTF_8)
             val message = BitchatMessage(
                 id = PacketIdUtil.computeIdHex(packet).uppercase(),
                 sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                content = String(packet.payload, Charsets.UTF_8),
+                content = content,
                 senderPeerID = peerID,
                 timestamp = Date(packet.timestamp.toLong())
             )
             delegate?.onMessageReceived(message)
+            try {
+                MeshBridgeTraffic.handler?.onAuthenticatedRadioMessage(
+                    com.bitchat.android.model.MeshMessageIdentity.stableID(
+                        peerID,
+                        packet.timestamp.toLong(),
+                        content
+                    )
+                )
+            } catch (_: Exception) { }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process broadcast message: ${e.message}")
         }
@@ -775,7 +804,8 @@ interface MessageHandlerDelegate {
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
         isVerified: Boolean,
-        capabilities: com.bitchat.android.model.PeerCapabilities? = null
+        capabilities: com.bitchat.android.model.PeerCapabilities? = null,
+        bridgeGeohash: String? = null
     ): Boolean
     
     // Packet operations

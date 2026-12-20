@@ -111,11 +111,20 @@ class GeohashViewModel(
         }
     }
 
-    /** Returns true only when the persisted Nostr identity was wiped; the rest is in-memory teardown. */
+    /** Returns true only when the persisted Nostr identity and interop store were wiped. */
     fun panicReset(reconnectRelays: Boolean): Boolean {
         repo.clearAll()
         GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
+        val interopCleared = try {
+            com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()
+        } catch (_: Exception) {
+            false
+        }
+        try {
+            com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+            com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
+        } catch (_: Exception) { }
         subscriptionManager.unsubscribeAllOwned()
         currentGeohashPresenceSubId = null
         activeChannelGeohash = null
@@ -128,8 +137,8 @@ class GeohashViewModel(
         }
         NostrBackgroundRuntime.resetSubscriptions()
         try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic(reconnect = reconnectRelays && identityCleared) } catch (_: Exception) {}
-        try { com.bitchat.android.nostr.LocationNotesManager.getInstance().stop() } catch (_: Exception) {}
-        return identityCleared
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedManager.getInstance().resetForPanic() } catch (_: Exception) {}
+        return identityCleared && interopCleared
     }
 
     fun sendGeohashMessage(content: String, channel: com.bitchat.android.geohash.GeohashChannel, myPeerID: String, nickname: String?) {
@@ -181,6 +190,12 @@ class GeohashViewModel(
                     nRelays = 5,
                     liveLocationToken = liveLocationToken
                 )
+                // If no relay is currently connected, hand the locally signed event to a nearby
+                // mesh gateway peer (still kept in NostrRelayManager's queue; relays dedup by ID).
+                if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                    com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
+                        ?.uplinkGeohashViaMesh(event, channel.geohash, liveLocationToken)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash message: ${e.message}")
             }
@@ -286,30 +301,30 @@ class GeohashViewModel(
     fun getNostrKeyMapping(): Map<String, String> = repo.getNostrKeyMapping()
 
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {
+        val selected = state.selectedLocationChannel.value as? com.bitchat.android.geohash.ChannelID.Location
+        val geohash = selected?.channel?.geohash
         val pubkey = pubkeyHex?.takeIf { it.isNotBlank() }?.lowercase()
-            ?: repo.findPubkeyByNickname(targetNickname)
-        if (pubkey != null) {
+            ?: geohash?.let { repo.findPubkeyForGeohashBlock(it, targetNickname) }
+        val feedback = if (pubkey != null) {
             dataManager.addGeohashBlockedUser(pubkey)
             messageManager.removeGeohashMessagesFromSender(pubkey)
+            messageManager.removeBridgedMessagesFromSender(pubkey)
+            com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
             // Refresh people list and counts to remove blocked entry immediately
             repo.refreshGeohashPeople()
             repo.updateReactiveParticipantCounts()
-            val sysMsg = com.bitchat.android.model.BitchatMessage(
-                sender = "system",
-                content = "blocked $targetNickname in geohash channels",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addMessage(sysMsg)
+            "blocked $targetNickname in geohash channels"
         } else {
-            val sysMsg = com.bitchat.android.model.BitchatMessage(
-                sender = "system",
-                content = "user '$targetNickname' not found in current geohash",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addMessage(sysMsg)
+            "peer '$targetNickname' not found or ambiguous in this geohash"
         }
+        val message = com.bitchat.android.model.BitchatMessage(
+            sender = "system",
+            content = feedback,
+            timestamp = Date(),
+            isRelay = false
+        )
+        if (geohash != null) messageManager.addChannelMessage("geo:$geohash", message)
+        else messageManager.addMessage(message)
     }
 
     fun selectLocationChannel(channel: com.bitchat.android.geohash.ChannelID) {

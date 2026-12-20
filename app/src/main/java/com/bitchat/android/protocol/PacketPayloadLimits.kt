@@ -81,7 +81,6 @@ internal object PacketPayloadLimits {
     private const val PREKEY_BUNDLE: UByte = 0x24u
     private const val PING: UByte = 0x26u
     private const val PONG: UByte = 0x27u
-    private const val NOSTR_CARRIER: UByte = 0x28u
 
     /** Largest decoded payload accepted for a packet of [type], whether it arrived compressed or not. */
     fun maxPayloadBytes(type: UByte): Int {
@@ -89,6 +88,7 @@ internal object PacketPayloadLimits {
             MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED ->
                 return com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH
             MessageType.MESSAGE, MessageType.GROUP_MESSAGE -> return TWICE_V1_FRAME_BYTES
+            MessageType.NOSTR_CARRIER -> return ENVELOPE_BYTES
             MessageType.REQUEST_SYNC -> return REQUEST_SYNC_BYTES
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
             MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
@@ -96,7 +96,7 @@ internal object PacketPayloadLimits {
             null -> Unit
         }
         return when (type) {
-            COURIER_ENVELOPE, NOSTR_CARRIER -> ENVELOPE_BYTES
+            COURIER_ENVELOPE -> ENVELOPE_BYTES
             BOARD_POST, PREKEY_BUNDLE, PING, PONG -> CONTROL_BYTES
             else -> TWICE_V1_FRAME_BYTES
         }

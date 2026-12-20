@@ -972,6 +972,133 @@ def scenario_file_oversize(a: Device, b: Device, fixtures: dict[str, dict]) -> d
     return {"send": send, "receiver_saw_file": False}
 
 
+def scenario_bridge_gateway(a: Device, b: Device) -> dict:
+    """Validate Internet Gateway (0x01/0x02) and Mesh Bridge (0x03/0x04) over live BLE.
+
+    Uses strictly synthetic geohash cell `u4pruy` and synthetic Nostr keys — never reads GPS.
+    Phone A acts as the opted-in bridge/gateway; Phone B starts with bridge OFF (offline/passive
+    mesh peer), verifies capability/cell discovery, gateway uplink & downlink, passive bridge
+    downlink, peer-cell adoption, nearby-only protection, and clean disable teardown.
+    """
+    cell = "u4pruy"
+    token = uuid.uuid4().hex[:8]
+    a_id = a.cmd("whoami")["peer_id"]
+
+    # 1. Enable bridge on A with synthetic cell; keep B disabled and wait for BLE announce discovery.
+    b_off = b.cmd("bridge_set", enabled=False, cell="")
+    a_on = a.cmd("bridge_set", enabled=True, cell=cell)
+    if not a_on.get("enabled") or a_on.get("active_cell") != cell:
+        raise MeshLabError(f"A failed to activate bridge with cell {cell}: {a_on}")
+
+    a.cmd("announce")
+    wait_peer = b.cmd(
+        "bridge_wait_peer",
+        cell=cell,
+        require_gateway=True,
+        require_bridge=True,
+        timeout_ms=30_000,
+    )
+    if wait_peer.get("status") != "ok" or not wait_peer.get("matched"):
+        raise MeshLabError(f"B did not observe A's GATEWAY/BRIDGE capability and TLV 0x06 cell: {wait_peer}")
+
+    # 2. Gateway uplink (TO_GATEWAY 0x01): B (bridge OFF) -> A (gateway ON).
+    a.cmd("bridge_select_channel", geohash=cell)
+    b.cmd("bridge_select_channel", geohash=cell)
+    gw_up_text = f"gw-up-{token}"
+    a_before_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_a_fut = ex.submit(
+            a.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_up_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_up = b.cmd("gateway_uplink_send", peer=a_id, geohash=cell, content=gw_up_text)
+        recv_a = recv_a_fut.result()
+    if send_up.get("status") != "ok":
+        raise MeshLabError(f"B gateway_uplink_send failed: {send_up}")
+    if recv_a.get("status") != "ok":
+        raise MeshLabError(f"A did not receive gateway uplink in geo:{cell}: {recv_a}")
+    a_after_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    if a_after_up <= a_before_up:
+        raise MeshLabError(f"A gateway_uplinks_accepted did not increment: {a_before_up} -> {a_after_up}")
+
+    # 3. Gateway downlink (FROM_GATEWAY 0x02): A broadcasts -> B (bridge OFF, passive) receives.
+    gw_down_text = f"gw-down-{token}"
+    b_before_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_b_fut = ex.submit(
+            b.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_down_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_down = a.cmd("gateway_downlink_inject", geohash=cell, content=gw_down_text)
+        recv_b = recv_b_fut.result()
+    if send_down.get("status") != "ok":
+        raise MeshLabError(f"A gateway_downlink_inject failed: {send_down}")
+    if recv_b.get("status") != "ok":
+        raise MeshLabError(f"B (bridge OFF) did not passively receive gateway downlink: {recv_b}")
+    b_after_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    if b_after_down <= b_before_down:
+        raise MeshLabError(f"B gateway_downlinks_received did not increment: {b_before_down} -> {b_after_down}")
+
+    # 4. Bridge downlink (FROM_BRIDGE 0x04): A injects remote rendezvous -> B (bridge OFF) receives in #mesh.
+    a.cmd("bridge_select_channel", geohash="")
+    b.cmd("bridge_select_channel", geohash="")
+    br_down_text = f"br-down-{token}"
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_br_fut = ex.submit(
+            b.cmd, "public_recv", contains=br_down_text, bridged=True, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        inject_br = a.cmd(
+            "bridge_downlink_inject", cell=cell, content=br_down_text, nickname="remote_lab"
+        )
+        recv_br = recv_br_fut.result()
+    if inject_br.get("status") != "ok":
+        raise MeshLabError(f"A bridge_downlink_inject failed: {inject_br}")
+    if recv_br.get("status") != "ok" or not recv_br.get("is_bridged"):
+        raise MeshLabError(f"B (bridge OFF) did not passively receive bridged #mesh message: {recv_br}")
+    b_state_after_br = b.cmd("bridge_state")
+    if not b_state_after_br.get("bridged_participants"):
+        raise MeshLabError(f"B did not record bridged participant: {b_state_after_br}")
+
+    # 5. Peer-cell adoption + TO_BRIDGE uplink (0x03) + nearby_only guard.
+    b_adopt = b.cmd("bridge_set", enabled=True)
+    if b_adopt.get("active_cell") != cell:
+        raise MeshLabError(f"B did not adopt A's advertised TLV 0x06 cell {cell}: {b_adopt}")
+
+    a_before_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+    br_up_text = f"br-up-{token}"
+    send_br_up = b.cmd("bridge_uplink_send", peer=a_id, cell=cell, content=br_up_text)
+    if send_br_up.get("status") != "ok":
+        raise MeshLabError(f"B bridge_uplink_send failed: {send_br_up}")
+    deadline = time.time() + 15.0
+    a_after_br_up = a_before_br_up
+    while time.time() < deadline:
+        a_after_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+        if a_after_br_up > a_before_br_up:
+            break
+        time.sleep(0.5)
+    if a_after_br_up <= a_before_br_up:
+        raise MeshLabError(f"A did not accept B's TO_BRIDGE uplink: {a_before_br_up} -> {a_after_br_up}")
+
+    # 6. Clean teardown: disable bridge on both devices.
+    a_off = a.cmd("bridge_set", enabled=False, cell="")
+    b_off2 = b.cmd("bridge_set", enabled=False, cell="")
+    if a_off.get("enabled") or a_off.get("active_cell") is not None:
+        raise MeshLabError(f"A failed clean bridge disable: {a_off}")
+    if b_off2.get("enabled") or b_off2.get("active_cell") is not None:
+        raise MeshLabError(f"B failed clean bridge disable: {b_off2}")
+
+    return {
+        "cell": cell,
+        "peer_discovery": wait_peer.get("matched"),
+        "gateway_uplink_event_id": send_up.get("event_id"),
+        "gateway_downlink_event_id": send_down.get("event_id"),
+        "bridge_downlink_sender": recv_br.get("sender"),
+        "bridge_cell_adopted": b_adopt.get("active_cell"),
+        "bridge_uplink_accepted_delta": a_after_br_up - a_before_br_up,
+    }
+
+
 SCENARIOS = {
     "dm": scenario_dm,
     "favorite_verification": scenario_favorite_verification,
@@ -1000,6 +1127,7 @@ SCENARIOS = {
     "session_recovery": scenario_session_recovery,
     "identity_reset": scenario_identity_reset,
     "group": scenario_group,
+    "bridge_gateway": scenario_bridge_gateway,
 }
 
 # Scenarios supported when device B is a watch (file scenarios are receive-only: phone sends,

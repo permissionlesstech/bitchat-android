@@ -119,7 +119,6 @@
     <string name="notification_channel_geohash">Geohash txatak</string>
     <string name="notification_channel_geohash_description">Geohash kokapen-kanaletako aipamen eta mezuen jakinarazpenak</string>
     <string name="you">Zu</string>
-    <string name="cd_location_notes">Kokapeneko oharrak</string>
     <string name="cd_teleported">Teleportatua</string>
     <string name="cd_open_location_channels">Ireki kokapenaren eta kanalen ezarpenak</string>
     <string name="cd_connected_peers">Konektatutako kideak</string>
@@ -421,23 +420,7 @@
     <string name="location_level_province">Probintzia</string>
     <string name="location_level_region">Eskualdea</string>
 
-    <!-- Location notes sheet -->
-    <string name="nearby_notes_reveal">begiratu hemen utzitako oharrik dagoen</string>
-    <string name="nearby_notes_one">Ohar 1 utzi dute hemen — sakatu irakurtzeko</string>
-    <string name="nearby_notes_many">%d ohar utzi dituzte hemen — sakatu irakurtzeko</string>
-    <plurals name="location_notes_title">
-        <item quantity="one">#%1$s ± 1 • %2$d ohar</item>
-        <item quantity="other">#%1$s ± 1 • %2$d ohar</item>
-    </plurals>
-    <string name="location_notes_description">Gehitu ohar labur iraunkorrak kokapen honetan, beste bisitariek aurki ditzaten.</string>
-    <string name="location_notes_relays_unavailable">Geo-erreleak ez daude erabilgarri; oharrak pausatuta</string>
-    <string name="location_notes_no_relays_title">Ez dago geo-errelerik inguruan</string>
-    <string name="location_notes_no_relays_desc">Oharrak geo-erreleen mende daude. Egiaztatu konexioa eta saiatu berriro.</string>
-    <string name="loading_location_notes">Oharrak kargatzen…</string>
-    <string name="location_notes_empty_title">Oraindik ez dago oharrik</string>
-    <string name="location_notes_empty_desc">Izan zaitez leku honetan ohar bat gehitzen lehena.</string>
-    <string name="dismiss">Baztertu</string>
-    <string name="location_notes_input_placeholder">Gehitu ohar bat leku honetarako</string>
+      <string name="dismiss">Baztertu</string>
 
     <!-- Debug / Diagnostics -->
     <string name="debug_tools">Arazketa-tresnak</string>

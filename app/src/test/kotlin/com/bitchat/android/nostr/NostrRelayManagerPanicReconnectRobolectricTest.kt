@@ -59,6 +59,27 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
     }
 
     @Test
+    fun `inbox relays beyond the cap evict and release the least recently used one`() {
+        connectAndForgetInitialSockets()
+        val inboxes = (1..32).map { "wss://inbox-$it.example.org" }
+        inboxes.forEach { manager.ensureDirectMessageRelays(listOf(it)) }
+        dispatcher.scheduler.runCurrent()
+        // Requesting the first inbox again makes the second one the least recently used.
+        manager.ensureDirectMessageRelays(listOf(inboxes[0]))
+
+        val newcomer = "wss://inbox-33.example.org"
+        assertEquals(listOf(newcomer), manager.ensureDirectMessageRelays(listOf(newcomer)))
+        dispatcher.scheduler.runCurrent()
+
+        val urls = manager.getRelayStatuses().map { it.url }.toSet()
+        assertTrue(newcomer in urls)
+        assertTrue(inboxes[0] in urls)
+        assertFalse(inboxes[1] in urls)
+        assertTrue(factory.openedSinceReset.single { it.url == inboxes[1] }.closed)
+        assertFalse(factory.openedSinceReset.single { it.url == inboxes[0] }.closed)
+    }
+
+    @Test
     fun `panic wipe does not reconnect relays that only the wiped session used`() {
         connectAndForgetInitialSockets()
         manager.connectToRelays(listOf(SESSION_RELAY))
@@ -405,6 +426,81 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
         listener.onClosed(socket, 1000, "gone")
         assertEquals(listOf(true, false, false), results)
     }
+
+    @Test
+    fun `confirmed publish queues the event for an inbox relay that is still connecting`() {
+        val (privateKey, publicKey) = NostrCrypto.generateKeyPair()
+        val event = NostrEvent(
+            pubkey = publicKey,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP,
+            tags = emptyList(),
+            content = "group delivery"
+        ).sign(privateKey)
+        val results = mutableListOf<Boolean>()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (defaultSocket, defaultListener) = factory.openedWithListeners.first()
+        defaultListener.onOpen(defaultSocket, switchingProtocols(defaultSocket))
+
+        val inbox = "wss://member-inbox.example.org"
+        manager.sendEventConfirmed(event, extraRelayUrls = listOf(inbox)) { results += it }
+        dispatcher.scheduler.runCurrent()
+        defaultListener.onMessage(defaultSocket, """["OK","${event.id}",true,""]""")
+        dispatcher.scheduler.runCurrent()
+        // The default relay's answer completes the send before the inbox has connected.
+        assertEquals(listOf(true), results)
+        val (inboxSocket, inboxListener) = factory.openedWithListeners.single { it.first.url == inbox }
+        assertFalse(inboxSocket.sent.any { event.id in it })
+
+        inboxListener.onOpen(inboxSocket, switchingProtocols(inboxSocket))
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(inboxSocket.sent.any { event.id in it })
+    }
+
+    @Test
+    fun `inbox relays still owed queued events are not evicted by a large send`() {
+        connectAndForgetInitialSockets()
+        val (privateKey, publicKey) = NostrCrypto.generateKeyPair()
+        // One member inbox each, more than the usual cap of 32, all still connecting.
+        val inboxes = (1..40).map { "wss://member-$it.example.org" }
+        val events = inboxes.map { inbox ->
+            NostrEvent(
+                pubkey = publicKey,
+                createdAt = 1_700_000_000,
+                kind = NostrKind.GIFT_WRAP,
+                tags = emptyList(),
+                content = inbox
+            ).sign(privateKey).also { manager.sendEventToInboxRelays(it, listOf(inbox)) }
+        }
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(factory.openedSinceReset.none { it.closed })
+        assertTrue(inboxes.all { inbox -> manager.getRelayStatuses().any { it.url == inbox } })
+
+        // Each one still gets its event once it connects.
+        inboxes.zip(events).forEach { (inbox, event) ->
+            val (socket, listener) = factory.openedWithListeners.single { it.first.url == inbox }
+            listener.onOpen(socket, switchingProtocols(socket))
+            dispatcher.scheduler.runCurrent()
+            assertTrue(socket.sent.any { event.id in it })
+        }
+
+        // Once drained, the next request trims the held inbox relays back to the cap.
+        manager.ensureDirectMessageRelays(listOf("wss://member-41.example.org"))
+        dispatcher.scheduler.runCurrent()
+        val heldInboxes = manager.getRelayStatuses().count { it.url.startsWith("wss://member-") }
+        assertEquals(32, heldInboxes)
+    }
+
+    private fun switchingProtocols(socket: WebSocket): okhttp3.Response =
+        okhttp3.Response.Builder()
+            .request(socket.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(101)
+            .message("Switching Protocols")
+            .build()
 
     private fun connectAndForgetInitialSockets(): List<FakeWebSocket> {
         manager.connect()

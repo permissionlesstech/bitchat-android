@@ -31,6 +31,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.ReactionSendPacer
 import com.bitchat.android.ui.replies.privateComposerKey
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -179,6 +180,17 @@ class ChatViewModel(
     /** Groups we were added to and have not opened yet. */
     val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
+    private val bridgeRuntime = com.bitchat.android.bridge.BridgeRuntime.getInstance(application)
+    val bridgeUiState: StateFlow<com.bitchat.android.bridge.BridgeUiState> = bridgeRuntime.uiState
+
+    fun setBridgeEnabled(enabled: Boolean) {
+        bridgeRuntime.setEnabled(enabled)
+    }
+
+    fun setBridgeNearbyOnly(nearbyOnly: Boolean) {
+        bridgeRuntime.setNearbyOnly(nearbyOnly)
+    }
+
     // Create Noise session delegate for clean dependency injection
     private val noiseSessionDelegate = object : NoiseSessionDelegate {
         override fun hasEstablishedSession(peerID: String): Boolean = hasEstablishedSessionOnAnyLocalTransport(peerID)
@@ -304,7 +316,8 @@ class ChatViewModel(
         messageManager,
         channelManager,
         viewModelScope,
-        RemoteMediaService.getInstance(application)
+        RemoteMediaService.getInstance(application),
+        getString = application::getString
     ) { mesh }
     
     // Delegate handler for mesh callbacks
@@ -1041,7 +1054,10 @@ class ChatViewModel(
                 selectedPeerID = targetKey,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
                 )
                 canonical ?: targetKey
@@ -1071,7 +1087,7 @@ class ChatViewModel(
         if (content.startsWith("/")) {
             val selectedLocationForCommand = state.selectedLocationChannel.value
             commandProcessor.processCommand(content, mesh, mesh.myPeerID, { messageContent, mentions, channel, timestampMs ->
-                if (selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
+                if (channel == null && selectedLocationForCommand is com.bitchat.android.geohash.ChannelID.Location) {
                     // Route command-generated public messages via Nostr in geohash channels
                     geohashViewModel.sendGeohashMessage(
                         messageContent,
@@ -1099,9 +1115,10 @@ class ChatViewModel(
 
     /** Sends [content] to the public timeline on screen; returns false when it was refused. */
     private fun sendPublicTimelineMessage(content: String): Boolean {
-        // Check if we're in a location channel
+        // Check if we're in a location channel (only when no mesh channel is active)
+        val currentChannelValue = state.getCurrentChannelValue()
         val selectedLocationChannel = state.selectedLocationChannel.value
-        if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
+        if (currentChannelValue == null && selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
             // Send to geohash channel via Nostr ephemeral event
             geohashViewModel.sendGeohashMessage(content, selectedLocationChannel.channel, mesh.myPeerID, state.getNicknameValue())
             return true
@@ -1109,7 +1126,6 @@ class ChatViewModel(
 
         // Send public/channel message via mesh
         val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
-        val currentChannelValue = state.getCurrentChannelValue()
         if (currentChannelValue != null &&
             channelManager.refuseSendIfPasswordProtected(currentChannelValue)
         ) {
@@ -1196,6 +1212,10 @@ class ChatViewModel(
     ) {
         val targetID = ReactionTargets.targetID(message) ?: return
         if (message.isPrivate != (conversationPeerID != null)) return
+        // Plain NIP-17 clients have no BitChat reactions; they would see the encoded text.
+        if (conversationPeerID != null &&
+            AccountNostrConversations.isStandardNip17Plaintext(conversationPeerID)
+        ) return
         val payload = MessageReactionCodec.encode(emoji, targetID)
         if (MessageReactionCodec.parse(payload) == null) return
 
@@ -1261,7 +1281,10 @@ class ChatViewModel(
                 selectedPeerID = targetPeerID,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
             )
         )
@@ -1295,11 +1318,18 @@ class ChatViewModel(
                     recipientNicknameParam,
                     messageId
                 )
-                if (route == com.bitchat.android.services.MessageRouter.RouteResult.NOSTR) {
-                    messageManager.updateMessageDeliveryStatus(
-                        messageId,
-                        com.bitchat.android.model.DeliveryStatus.Sent
-                    )
+                when (route) {
+                    com.bitchat.android.services.MessageRouter.RouteResult.NOSTR ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Sent
+                        )
+                    com.bitchat.android.services.MessageRouter.RouteResult.DROPPED ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent")
+                        )
+                    else -> Unit
                 }
             }
             onAccepted(accepted)
@@ -1458,7 +1488,7 @@ class ChatViewModel(
         }
     }
     
-    // Location notes subscription management moved to LocationNotesViewModelExtensions.kt
+    // Place Feed subscription lifecycle is managed by PlaceFeedManager when the Place Feed sheet opens.
     
     /**
      * Update reactive states for all connected peers (session states, fingerprints, nicknames, RSSI)
@@ -1756,6 +1786,12 @@ class ChatViewModel(
             wipeComplete = false
         }
 
+        // Clear mesh-bridge & internet-gateway state and preferences
+        if (!bridgeRuntime.wipe()) {
+            Log.e(TAG, "Mesh-bridge panic wipe could not be completed")
+            wipeComplete = false
+        }
+
         // Clear seen message store and MessageRouter outbox
         try {
             com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
@@ -1800,6 +1836,17 @@ class ChatViewModel(
             try {
                 val locationManager = com.bitchat.android.geohash.LocationChannelManager.getInstance(getApplication())
                 locationManager.clearPersistedChannel()
+            } catch (_: Exception) {
+                wipeComplete = false
+            }
+
+            if (!com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()) {
+                Log.e(TAG, "Nostr peer interop store panic wipe could not be completed")
+                wipeComplete = false
+            }
+            try {
+                com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+                com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
             } catch (_: Exception) {
                 wipeComplete = false
             }
@@ -1994,6 +2041,44 @@ class ChatViewModel(
      */
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {
         geohashViewModel.blockUserInGeohash(targetNickname, pubkeyHex)
+    }
+
+    /**
+     * Block a bridged `#mesh` author by their authenticated Nostr pubkey so subsequent bridged and
+     * geohash events from that sender are suppressed without touching local mesh peers.
+     */
+    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
+        val pubkey = pubkeyHex.trim().lowercase()
+        if (pubkey.isEmpty()) return
+        dataManager.addGeohashBlockedUser(pubkey)
+        messageManager.removeBridgedMessagesFromSender(pubkey)
+        messageManager.removeGeohashMessagesFromSender(pubkey)
+        bridgeRuntime.onSenderBlocked(pubkey)
+        messageManager.addSystemMessage("blocked $targetNickname")
+    }
+
+    fun getBlockedNostrPubkeys(): Set<String> {
+        return dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
+    }
+
+    fun blockPlaceFeedAuthor(pubkeyHex: String) {
+        val normalized = pubkeyHex.trim().lowercase()
+        if (normalized.isEmpty()) return
+        dataManager.addGeohashBlockedUser(normalized)
+        messageManager.removeGeohashMessagesFromSender(normalized)
+        messageManager.removeBridgedMessagesFromSender(normalized)
+        bridgeRuntime.onSenderBlocked(normalized)
+    }
+
+    fun unblockPlaceFeedAuthor(pubkeyHex: String) {
+        val normalized = pubkeyHex.trim().lowercase()
+        if (normalized.isEmpty()) return
+        dataManager.removeGeohashBlockedUser(normalized)
+    }
+
+    /** True when this Nostr pubkey is blocked for geohash/location chats. */
+    fun isGeohashPubkeyBlocked(pubkeyHex: String): Boolean {
+        return dataManager.isGeohashUserBlocked(pubkeyHex.lowercase())
     }
 
     // MARK: - Navigation Management

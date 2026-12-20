@@ -119,6 +119,8 @@ fun ReactionPickerHost(
     menuActions: @Composable (BitchatMessage) -> List<MessageMenuAction>,
     onReact: (BitchatMessage, String) -> Unit,
     modifier: Modifier = Modifier,
+    /** False where the other side cannot receive reactions; the menu still opens. */
+    reactionsEnabled: Boolean = true,
 ) {
     var choosingAnyFor by remember { mutableStateOf<BitchatMessage?>(null) }
     val haptic = LocalHapticFeedback.current
@@ -132,6 +134,7 @@ fun ReactionPickerHost(
         },
         onMore = { choosingAnyFor = it },
         modifier = modifier,
+        reactionsEnabled = reactionsEnabled,
     )
 
     choosingAnyFor?.let { message ->
@@ -154,6 +157,7 @@ private fun ReactionPickerOverlay(
     onEmoji: (BitchatMessage, String) -> Unit,
     onMore: (BitchatMessage) -> Unit,
     modifier: Modifier,
+    reactionsEnabled: Boolean,
 ) {
     val transition = updateTransition(state.target, label = "reactionPicker")
     val message = transition.targetState ?: transition.currentState ?: return
@@ -166,10 +170,15 @@ private fun ReactionPickerOverlay(
         label = "reactionPickerProgress",
     ) { if (it == null) 0f else 1f }
 
+    val canReact = remember(message, reactionsEnabled) {
+        reactionsEnabled && ReactionTargets.targetID(message) != null
+    }
     val choose: (Int) -> Unit = { index ->
         val emoji = MessageReactionCodec.QUICK_REACTIONS.getOrNull(index)
         state.dismiss()
-        if (emoji != null) onEmoji(message, emoji) else onMore(message)
+        if (canReact) {
+            if (emoji != null) onEmoji(message, emoji) else onMore(message)
+        }
     }
     SideEffect { state.onSlotChosen = choose }
 
@@ -182,7 +191,6 @@ private fun ReactionPickerOverlay(
 
     BackHandler(enabled = isOpen) { state.dismiss() }
 
-    val canReact = remember(message) { ReactionTargets.targetID(message) != null }
     val mine = remember(state.summary, message.id) {
         state.summary.byMessageID[message.id].orEmpty()
             .filter { it.isMine }
