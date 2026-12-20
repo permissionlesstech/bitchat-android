@@ -48,28 +48,52 @@ fun GeohashPeopleList(
 
     val palette = LocalBitchatPalette.current
     val colorScheme = MaterialTheme.colorScheme
-    val myHex = remember(selectedLocationChannel) {
-        when (val channel = selectedLocationChannel) {
-            is com.bitchat.android.geohash.ChannelID.Location -> {
-                try {
-                    val identity = com.bitchat.android.nostr.NostrIdentityBridge.deriveIdentity(
-                        forGeohash = channel.channel.geohash,
-                        context = viewModel.getApplication()
-                    )
-                    identity.publicKeyHex.lowercase(Locale.ROOT)
-                } catch (e: Exception) {
-                    Log.e("GeohashPeopleList", "Failed to derive identity: ${e.message}")
-                    null
-                }
-            }
-            else -> null
+    val currentGeohash = (selectedLocationChannel as? com.bitchat.android.geohash.ChannelID.Location)
+        ?.channel?.geohash
+    val derivedSelfIdentity by produceState<Pair<String, String?>?>(
+        initialValue = currentGeohash?.let { geo ->
+            geo to com.bitchat.android.nostr.NostrIdentityBridge
+                .getCachedIdentity(geo)
+                ?.publicKeyHex
+                ?.lowercase(Locale.ROOT)
+        },
+        key1 = currentGeohash
+    ) {
+        if (currentGeohash == null) {
+            value = null
+            return@produceState
         }
+        val cachedHex = com.bitchat.android.nostr.NostrIdentityBridge
+            .getCachedIdentity(currentGeohash)
+            ?.publicKeyHex
+            ?.lowercase(Locale.ROOT)
+        // Immediately bind state to the newly selected channel so a previous channel's pubkey
+        // can never appear as self while a cold derivation runs on Dispatchers.IO.
+        value = currentGeohash to cachedHex
+        if (cachedHex != null) return@produceState
+
+        val derivedHex = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.bitchat.android.nostr.NostrIdentityBridge.deriveIdentity(
+                    forGeohash = currentGeohash,
+                    context = viewModel.getApplication()
+                ).publicKeyHex.lowercase(Locale.ROOT)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("GeohashPeopleList", "Failed to derive identity: ${e.message}")
+            null
+        }
+        value = currentGeohash to derivedHex
     }
+    val myHex = derivedSelfIdentity?.takeIf { it.first == currentGeohash }?.second
     val peopleIncludingSelf = remember(geohashPeople, myHex, nickname) {
-        if (myHex != null && geohashPeople.none { it.id.equals(myHex, ignoreCase = true) }) {
+        val currentMyHex = myHex
+        if (currentMyHex != null && geohashPeople.none { it.id.equals(currentMyHex, ignoreCase = true) }) {
             listOf(
                 GeoPerson(
-                    id = myHex,
+                    id = currentMyHex,
                     displayName = nickname.ifBlank { "anon" },
                     lastSeen = Date(0)
                 )
@@ -143,9 +167,7 @@ fun GeohashPeopleList(
                     hasUnreadDM = unreadPrivateMessages.contains("nostr_${person.id.take(16)}"),
                     isTeleported = personIsTeleported,
                     viewModel = viewModel,
-                    showHashSuffix = splitSuffix(person.displayName)
-                        .first
-                        .lowercase(Locale.ROOT) in duplicateBaseNames,
+                    showHashSuffix = canonicalNicknameBase(person.displayName) in duplicateBaseNames,
                     onTap = {
                         if (!isMe) {
                             viewModel.startGeohashDM(person.id)
@@ -186,7 +208,7 @@ internal data class GeohashPeopleSections(
  */
 internal fun duplicateGeohashBaseNames(people: List<GeoPerson>): Set<String> =
     people
-        .groupingBy { splitSuffix(it.displayName).first.lowercase(Locale.ROOT) }
+        .groupingBy { canonicalNicknameBase(it.displayName) }
         .eachCount()
         .filterValues { it > 1 }
         .keys
@@ -195,20 +217,19 @@ internal fun duplicateGeohashBaseNames(people: List<GeoPerson>): Set<String> =
  * The same `#abcd` disambiguator used by geohash chat.
  *
  * Presence rows normally carry only a base nickname, so derive the suffix from the full Nostr
- * public key when a collision exists. Preserve an already-announced suffix for compatibility.
+ * public key when a collision exists. Announced suffixes cannot override that identity.
  */
 internal fun geohashIdentitySuffix(person: GeoPerson, showHashSuffix: Boolean): String {
     if (!showHashSuffix) return ""
-    val announcedSuffix = splitSuffix(person.displayName).second
-    return announcedSuffix.ifEmpty { "#${person.id.takeLast(4)}" }
+    return "#${person.id.takeLast(4)}"
 }
 
 internal fun disambiguatedGeohashDisplayName(
     person: GeoPerson,
     duplicateBaseNames: Set<String>,
 ): String {
-    val baseName = splitSuffix(person.displayName).first
-    val showSuffix = baseName.lowercase(Locale.ROOT) in duplicateBaseNames
+    val baseName = splitSuffix(person.displayName.trim()).first
+    val showSuffix = canonicalNicknameBase(baseName) in duplicateBaseNames
     return baseName + geohashIdentitySuffix(person, showSuffix)
 }
 

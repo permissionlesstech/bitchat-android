@@ -1,8 +1,10 @@
 package com.bitchat.android.core.ui.component.sheet
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,6 +37,11 @@ val LocalSheetDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun BitchatBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    /**
+     * Insets the sheet keeps its content clear of. A sheet whose list scrolls under the
+     * navigation bar passes none and pads the list itself.
+     */
+    contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     onDismissRequest: () -> Unit,
     content: @Composable (ColumnScope.() -> Unit),
 ) {
@@ -59,6 +66,7 @@ fun BitchatBottomSheet(
         dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = contentWindowInsets,
     ) {
         CompositionLocalProvider(LocalSheetDismiss provides animatedDismiss) {
             content()

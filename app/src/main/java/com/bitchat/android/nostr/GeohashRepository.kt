@@ -25,6 +25,9 @@ class GeohashRepository(
         private const val PRESENCE_REFRESH_INTERVAL_MS = 100L
     }
 
+    // Shared-store collectors may resume inline while the store's monitor is held.
+    // Scheduling must not acquire the UI projection monitor in that callback.
+    private val presenceRefreshLock = Any()
     private var presenceRefreshJob: Job? = null
     private val geohashParticipants get() = participantStore.snapshots.value.participants
     private val geoNicknames get() = participantStore.snapshots.value.nicknames
@@ -34,7 +37,7 @@ class GeohashRepository(
         try {
             participantStore.snapshots.collect { schedulePresenceRefresh() }
         } finally {
-            synchronized(this@GeohashRepository) {
+            synchronized(presenceRefreshLock) {
                 presenceRefreshJob?.cancel()
                 presenceRefreshJob = null
             }
@@ -60,40 +63,76 @@ class GeohashRepository(
      */
     @Synchronized
     fun findPubkeyByNickname(targetNickname: String): String? {
-        val targetBase = targetNickname.substringBefore("#")
-        val targetSuffix = targetNickname.substringAfter("#", "").takeIf { it.isNotEmpty() }
-        val matches = geoNicknames.entries.filter { (pubkey, nickname) ->
-            nickname.substringBefore("#") == targetBase &&
-                (targetSuffix == null || pubkey.endsWith(targetSuffix, ignoreCase = true))
+        // Same unique-or-nil rule as mesh: colliding nicks must use the
+        // people-list suffix (last four hex characters of the pubkey).
+        return com.bitchat.android.ui.uniquePeerIDForNickname(
+            targetNickname,
+            geoNicknames,
+        ) { pubkey -> "#${pubkey.takeLast(4)}" }
+    }
+
+    /** Resolve a block command within the displayed channel, including anonymous senders. */
+    fun findPubkeyForGeohashBlock(geohash: String, targetNickname: String): String? {
+        val base = targetNickname.substringBefore('#')
+        val suffix = targetNickname.substringAfter('#', missingDelimiterValue = "")
+        if (base.isEmpty() || ('#' in targetNickname && suffix.length != 4)) return null
+
+        fun matches(pubkey: String, name: String): Boolean =
+            name.substringBefore('#').equals(base, ignoreCase = true) &&
+                (suffix.isEmpty() || pubkey.endsWith(suffix, ignoreCase = true))
+
+        val snapshot = participantStore.snapshots.value
+        val candidates = mutableSetOf<String>()
+        for (pubkey in snapshot.participants[geohash].orEmpty().keys) {
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
+            if (matches(pubkey, snapshot.nicknames[pubkey] ?: "anon")) candidates.add(pubkey)
         }
-        return matches.singleOrNull()?.key
+        // A person can age out of presence while their message is still visible.
+        for (message in state.getChannelMessagesValue()["geo:$geohash"].orEmpty()) {
+            val pubkey = message.senderNostrPubkey?.lowercase() ?: continue
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
+            if (matches(pubkey, message.originalSender ?: message.sender)) candidates.add(pubkey)
+        }
+        return candidates.singleOrNull()
     }
 
     @Synchronized
     fun findPubkeyByShortId(shortId: String): String? {
-        val needle = shortId.trim()
+        val needle = shortId.trim().lowercase()
         if (needle.isEmpty()) return null
         // An 8-hex sender id is only a prefix. Two participants can share it, and the
-        // first map hit would open a DM with the wrong person. Require one match.
+        // first map hit would open a DM with the wrong person. Normalize hex case before
+        // deduplicating so the same key stored in different cases counts once.
         val keys = LinkedHashSet<String>()
-        keys.addAll(geoNicknames.keys)
-        geohashParticipants.values.forEach { keys.addAll(it.keys) }
-        return keys.filter { it.startsWith(needle, ignoreCase = true) }.singleOrNull()
+        geoNicknames.keys.forEach { keys.add(it.lowercase()) }
+        geohashParticipants.values.forEach { participants ->
+            participants.keys.forEach { keys.add(it.lowercase()) }
+        }
+        return keys.filter { it.startsWith(needle) }.singleOrNull()
     }
 
     // peerID alias -> nostr pubkey mapping for geohash DMs and temp aliases
     private val nostrKeyMapping: MutableMap<String, String> = mutableMapOf()
 
-    // Current geohash in view
+    // Current geohash in view.  Written from the UI thread when the user picks
+    // a channel and read from Nostr handler and timer threads - including from
+    // the @Synchronized methods below, which only see a published write if the
+    // write itself is synchronized.  NotificationManager marks its copy of this
+    // state @Volatile for the same reason.
     private var currentGeohash: String? = null
 
+    @Synchronized
     fun setCurrentGeohash(geo: String?) { currentGeohash = geo }
+
+    @Synchronized
     fun getCurrentGeohash(): String? = currentGeohash
 
     @Synchronized
     fun clearAll() {
-        presenceRefreshJob?.cancel()
-        presenceRefreshJob = null
+        synchronized(presenceRefreshLock) {
+            presenceRefreshJob?.cancel()
+            presenceRefreshJob = null
+        }
         participantStore.clear()
         nostrKeyMapping.clear()
         state.setGeohashPeople(emptyList())
@@ -147,15 +186,19 @@ class GeohashRepository(
     }
 
     /** Coalesce relay bursts and shared-store updates into one UI snapshot per interval. */
-    @Synchronized
     private fun schedulePresenceRefresh() {
-        if (presenceRefreshJob?.isActive == true) return
-        presenceRefreshJob = scope.launch {
-            delay(PRESENCE_REFRESH_INTERVAL_MS)
-            synchronized(this@GeohashRepository) {
-                presenceRefreshJob = null
-                refreshGeohashPeople()
-                updateReactiveParticipantCounts()
+        synchronized(presenceRefreshLock) {
+            if (presenceRefreshJob?.isActive == true) return
+            presenceRefreshJob = scope.launch {
+                delay(PRESENCE_REFRESH_INTERVAL_MS)
+                synchronized(presenceRefreshLock) {
+                    presenceRefreshJob = null
+                }
+                // Release the scheduling lock before taking repository or shared-store locks.
+                synchronized(this@GeohashRepository) {
+                    refreshGeohashPeople()
+                    updateReactiveParticipantCounts()
+                }
             }
         }
     }
@@ -178,18 +221,20 @@ class GeohashRepository(
         }
         participantStore.pruneExpired()
         val participants = geohashParticipants[geohash].orEmpty()
+        val myHex = try {
+            NostrIdentityBridge.deriveIdentity(geohash, application).publicKeyHex
+        } catch (_: Exception) {
+            null
+        }
         // exclude blocked users from people list
         val people = participants.filterKeys { !dataManager.isGeohashUserBlocked(it) }
             .map { (pubkeyHex, lastSeen) ->
             // Use our actual nickname for self; otherwise use cached nickname or anon
-            val base = try {
-                val myHex = currentGeohash?.let { NostrIdentityBridge.deriveIdentity(it, application).publicKeyHex }
-                if (myHex != null && myHex.equals(pubkeyHex, true)) {
-                    state.getNicknameValue() ?: "anon"
-                } else {
-                    getCachedNickname(pubkeyHex) ?: "anon"
-                }
-            } catch (_: Exception) { getCachedNickname(pubkeyHex) ?: "anon" }
+            val base = if (myHex != null && myHex.equals(pubkeyHex, true)) {
+                state.getNicknameValue() ?: "anon"
+            } else {
+                getCachedNickname(pubkeyHex) ?: "anon"
+            }
             GeoPerson(
                 id = pubkeyHex.lowercase(),
                 displayName = base, // UI can add #hash if necessary

@@ -1,6 +1,6 @@
 # bitchat Privacy Policy
 
-*Last updated: January 2025*
+*Last updated: December 2026*
 
 ## Our Commitment
 
@@ -67,13 +67,22 @@ When you join a password-protected room:
 - Your nickname appears in the member list
 - Room owners can see you've joined
 
+### With Public Media Servers
+
+Photos and voice notes for a mutual favorite who is out of mesh range are sent over the internet:
+- The file is encrypted on your device and stored on a public Blossom server that we do not operate
+- The server sees the encrypted file, its size, and your IP address (unless Tor is enabled), but not its contents, your identity, or the recipient
+- Only the recipient gets the key, inside an encrypted private message
+- The server decides how long the encrypted file is kept
+- Receiving works the same way: media from favorites and verified contacts is downloaded automatically, media from anyone else only when you tap it
+
 ## What We DON'T Do
 
 bitchat **never**:
 - Collects personal information
 - Collects location history
 - Transmits any data to us (the developers)
-- Stores data on servers
+- Stores data on servers of our own
 - Shares data with third parties
 - Uses analytics or telemetry
 - Creates user profiles
@@ -128,7 +137,7 @@ bitchat does not knowingly collect information from children. The app has no age
 ## Security Measures
 
 - All communication is encrypted
-- No data transmitted to servers (there are none)
+- No data transmitted to us (we run no servers)
 - Open source code for public audit
 - Regular security updates
 - Cryptographic signatures prevent tampering
