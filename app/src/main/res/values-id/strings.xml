@@ -188,6 +188,8 @@
     <string name="action_copy_message_subtitle">Salin pesan ini ke clipboard</string>
     <string name="action_block_title">Blokir %1$s</string>
     <string name="action_block_subtitle">Blokir semua pesan dari pengguna ini</string>
+  <string name="action_delete_note_title">hapus catatan</string>
+  <string name="action_delete_note_subtitle">mengirim permintaan penghapusan nostr ke relay</string>
 
     <!-- Sheet channel geohash -->
     <string name="location_channels_title">#Channel lokasi</string>

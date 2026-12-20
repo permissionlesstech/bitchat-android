@@ -188,6 +188,8 @@
     <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào clipboard</string>
     <string name="action_block_title">Chặn %1$s</string>
     <string name="action_block_subtitle">Chặn tất cả tin nhắn từ người dùng này</string>
+  <string name="action_delete_note_title">xóa ghi chú</string>
+  <string name="action_delete_note_subtitle">gửi yêu cầu xóa nostr tới các relay</string>
 
     <!-- Sheet kênh geohash -->
     <string name="location_channels_title">#Kênh vị trí</string>
