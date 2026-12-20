@@ -2,6 +2,7 @@ package com.bitchat.android.ui.walkie
 
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -53,6 +54,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -174,8 +177,9 @@ fun WalkieTalkieContent(
     val nicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val liveVoiceEnabled = remember(context) { LiveVoicePreferences.isEnabled(context) }
 
-    // The tuned channel. It starts on the conversation the screen was opened from.
-    var target by remember { mutableStateOf(initialTarget) }
+    // The tuned channel. It starts on the conversation the screen was opened from, and survives
+    // a light/dark switch (which recreates the screen).
+    var target by rememberSaveable(stateSaver = WalkieTargetSaver) { mutableStateOf(initialTarget) }
     val channels = remember(target, connectedPeers, nicknames) {
         WalkieTalkieRules.channels(target, connectedPeers, viewModel.myPeerID, nicknames)
     }
@@ -873,21 +877,34 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
                 }
             }
         }
-        AnimatedContent(
-            targetState = end,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-            label = "walkieStatusEnd"
-        ) { text ->
+        // A plain crossfade: AnimatedContent's size animation could leave the hint clipped
+        // at a narrower width than the text needs.
+        Crossfade(targetState = end, animationSpec = tween(180), label = "walkieStatusEnd") { text ->
             Text(
                 text = text,
                 fontFamily = BitchatFontFamily,
                 fontSize = 10.sp,
                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 }
+
+/** Saves the tuned channel as plain strings: `[]` for `#mesh`, `[peerID, meshPeerID, name]` for a DM. */
+private val WalkieTargetSaver = listSaver<WalkieTarget, String>(
+    save = { t ->
+        when (t) {
+            WalkieTarget.PublicMesh -> emptyList()
+            is WalkieTarget.Direct -> listOf(t.peerID, t.meshPeerID, t.displayName)
+        }
+    },
+    restore = { v ->
+        if (v.size == 3) WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
+        else WalkieTarget.PublicMesh
+    }
+)
 
 /** A small lamp that blinks, like the tally light on a studio door. */
 @Composable
