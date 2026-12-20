@@ -114,6 +114,16 @@ data class NostrFilter(
             limit = limit
         )
 
+        /**
+         * NIP-09 deletions referencing specific events. Deletions from other Nostr clients need
+         * not carry a `g` tag, so the geohash-scoped engagement filter would miss them.
+         */
+        fun placeFeedDeletionsFor(eventIds: List<String>): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.DELETION),
+            tagFilters = mapOf("e" to eventIds.map { it.lowercase() }.distinct()),
+            limit = eventIds.size
+        )
+
         /** Specific kind-1 notes by id (thread roots or reacted-to posts outside the backlog). */
         fun placeFeedNotesById(ids: List<String>): NostrFilter = NostrFilter(
             ids = ids.map { it.lowercase() }.distinct(),

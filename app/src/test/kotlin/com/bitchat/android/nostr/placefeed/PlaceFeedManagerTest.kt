@@ -712,6 +712,48 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun deletionWithoutAGeohashTagFromAnotherClientRemovesThePost() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        val post = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic post deleted elsewhere",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 60).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(post)
+        harness.lastEoseHandler?.invoke()
+        assertEquals(1, manager.posts.value.size)
+
+        // A plain NIP-09 deletion as another client would send it: no `g` tag.
+        fun deletionBy(identity: NostrIdentity) = identity.signEvent(
+            NostrEvent(
+                pubkey = identity.publicKeyHex,
+                createdAt = harness.nowSec.toInt(),
+                kind = NostrKind.DELETION,
+                tags = listOf(listOf("e", post.id)),
+                content = ""
+            )
+        )
+        val deletion = deletionBy(peerIdentity)
+        assertFalse(harness.feedFilters.any { it.matches(deletion) })
+
+        advanceTimeBy(4_000)
+        runCurrent()
+        val watch = harness.subscribedFilters.single { it.kinds == listOf(NostrKind.DELETION) }
+        assertTrue(watch.matches(deletion))
+
+        // Someone else's deletion is still ignored; the author's removes the post.
+        harness.lastEventHandler?.invoke(deletionBy(placeIdentity))
+        assertEquals(1, manager.posts.value.size)
+        harness.lastEventHandler?.invoke(deletion)
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
     fun postingIdenticalTextTwiceInOneSecondShowsOnePost() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher)

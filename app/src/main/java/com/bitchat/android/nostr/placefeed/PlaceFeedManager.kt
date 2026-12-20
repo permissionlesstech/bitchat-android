@@ -98,6 +98,9 @@ class PlaceFeedManager internal constructor(
         private const val MAX_MISSING_TARGET_FETCH = 100
         private const val MAX_MISSING_TARGETS_PER_SESSION = 300
         private const val LIVE_MISSING_TARGET_SWEEP_DELAY_MS = 2_000L
+        private const val DELETION_WATCH_DELAY_MS = 3_000L
+        private const val MAX_DELETION_WATCH_NOTES = 200
+        private const val MAX_DELETION_WATCH_IDS = 250
         private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
         private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
@@ -183,6 +186,10 @@ class PlaceFeedManager internal constructor(
     private val missingTargetsRequested = mutableSetOf<String>()
     private var engagementSubscriptionId: String? = null
     private var liveMissingTargetSweepJob: Job? = null
+    /** `#e`-scoped deletion subscription covering what is loaded (deletions without a `g` tag). */
+    private var deletionWatchSubscriptionId: String? = null
+    private var deletionWatchIds: Set<String> = emptySet()
+    private var deletionWatchJob: Job? = null
     private var activeLiveLocationToken: Long? = null
     private var activeRelays: List<String> = emptyList()
     private var validGeohashes: Set<String> = emptySet()
@@ -1284,6 +1291,56 @@ class PlaceFeedManager internal constructor(
         }
     }
 
+    /**
+     * Keeps a deletion subscription scoped by `#e` to the loaded posts, replies and reactions, so
+     * an author's NIP-09 deletion sent from another client (no `g` tag) still removes them.
+     * Bounded to [MAX_DELETION_WATCH_IDS] most recent ids and refreshed at most every
+     * [DELETION_WATCH_DELAY_MS]; deletions still go through [ingestDeletion]'s author checks.
+     */
+    private fun scheduleDeletionWatch(deps: PlaceFeedDependencies) {
+        if (!_initialLoadComplete.value || activeSubscriptionId == null) return
+        if (deletionWatchJob?.isActive == true) return
+        val subId = activeSubscriptionId
+        deletionWatchJob = scope.launch {
+            delay(DELETION_WATCH_DELAY_MS)
+            if (activeSubscriptionId == subId) refreshDeletionWatch(deps)
+        }
+    }
+
+    private fun refreshDeletionWatch(deps: PlaceFeedDependencies) {
+        val inbound = inboundChannel ?: return
+        val center = _target.value?.geohash ?: return
+        val notes = (_posts.value + _repliesByRootId.value.values.flatten())
+            .sortedByDescending { it.createdAtSeconds }
+            .map { it.id }
+            .take(MAX_DELETION_WATCH_NOTES)
+        val reactions = reactionMetaByEventId.keys.toList().asReversed()
+            .take(MAX_DELETION_WATCH_IDS - notes.size)
+        val ids = (notes + reactions)
+            .filter { it.length == 64 && NostrProtocol.isValidHexIdentifier(it) }
+            .toSet()
+        if (ids.isEmpty() || ids == deletionWatchIds) return
+        val subId = newSubscriptionId()
+        auxSubscriptionIds.add(subId)
+        try {
+            subscribeInto(
+                deps, inbound, center, activeRelays, activeLiveLocationToken, subId,
+                NostrFilter.placeFeedDeletionsFor(ids.toList())
+            )
+        } catch (e: Exception) {
+            auxSubscriptionIds.remove(subId)
+            deps.logWarn("Failed to watch Place Feed deletions: ${e.message}")
+            return
+        }
+        // Open the new one before closing the old so no deletion slips through in between.
+        deletionWatchSubscriptionId?.let { previous ->
+            auxSubscriptionIds.remove(previous)
+            runCatching { deps.unsubscribe(previous) }
+        }
+        deletionWatchSubscriptionId = subId
+        deletionWatchIds = ids
+    }
+
     private fun noteMissingTargetArrived(subId: String, eventId: String) {
         val outstanding = missingTargetFetches[subId] ?: return
         outstanding.remove(eventId.lowercase())
@@ -1317,12 +1374,14 @@ class PlaceFeedManager internal constructor(
                             ingestVerifiedEvent(item.event)
                             noteMissingTargetArrived(item.subId, item.event.id)
                             scheduleLiveMissingTargetSweep(deps, item.event)
+                            if (item.event.kind != NostrKind.DELETION) scheduleDeletionWatch(deps)
                         }
                     }
                     is Inbound.Eose -> when (item.subId) {
                         activeSubscriptionId -> {
                             handleEose(deps, item.relays)
                             requestMissingTargets(deps, item.relays)
+                            scheduleDeletionWatch(deps)
                         }
                         engagementSubscriptionId -> requestMissingTargets(deps, item.relays)
                         // By-id fetches close on arrival or timeout, never on one relay's EOSE.
@@ -1805,6 +1864,10 @@ class PlaceFeedManager internal constructor(
         engagementSubscriptionId = null
         liveMissingTargetSweepJob?.cancel()
         liveMissingTargetSweepJob = null
+        deletionWatchJob?.cancel()
+        deletionWatchJob = null
+        deletionWatchSubscriptionId = null
+        deletionWatchIds = emptySet()
         missingTargetTimeouts.values.forEach { it.cancel() }
         missingTargetTimeouts.clear()
     }
