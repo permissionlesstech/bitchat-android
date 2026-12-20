@@ -1,5 +1,12 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.em
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.ui.theme.PaperSansFamily
+import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -80,6 +87,23 @@ internal val HeaderIconSize = 19.dp
  * the bar's height is driven by [HeaderTapTarget], not by the text.
  */
 private val HeaderTextSize = 17.sp
+
+/** Header titles and the nickname: sans, semibold, slightly tight like the rest of Soft Paper. */
+private val HeaderTitleStyle = TextStyle(
+    fontFamily = PaperSansFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = HeaderTextSize,
+    lineHeight = 22.sp,
+    letterSpacing = (-0.01).em,
+)
+
+/** Counts in the header cluster: machine values, so mono. */
+private val HeaderCountStyle = TextStyle(
+    fontFamily = BitchatFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 13.sp,
+    lineHeight = 16.sp,
+)
 
 /** Minimum tap target for every interactive element in the header. */
 private val HeaderTapTarget = 44.dp
@@ -338,18 +362,18 @@ fun NoiseSessionIcon(
             stringResource(R.string.cd_handshake_in_progress)
         )
         sessionState == "established" -> Triple(
-            colorScheme.primary,
+            palette.accentGreen,
             false,
             stringResource(R.string.cd_encrypted)
         )
         sessionState?.startsWith("failed") == true -> Triple(
-            colorScheme.error,
+            palette.accentRed,
             false,
             stringResource(R.string.cd_handshake_failed)
         )
         else -> Triple(
             // Not yet started — quiet grey open lock.
-            colorScheme.onSurfaceVariant,
+            palette.inkFaint,
             false,
             stringResource(R.string.cd_ready_for_handshake)
         )
@@ -457,10 +481,8 @@ fun ConversationHeader(
             // than the design wants between glyph and label.
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.primary,
+                style = HeaderTitleStyle,
+                color = LocalBitchatPalette.current.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -541,19 +563,14 @@ fun NicknameEditor(
     ) {
         Text(
             text = stringResource(R.string.at_symbol),
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
-            color = colorScheme.primary.copy(alpha = 0.7f)
+            style = HeaderTitleStyle,
+            color = LocalBitchatPalette.current.inkFaint
         )
 
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = colorScheme.primary,
-                fontFamily = BitchatFontFamily,
-                fontSize = HeaderTextSize
-            ),
+            textStyle = HeaderTitleStyle.copy(color = LocalBitchatPalette.current.ink),
             cursorBrush = SolidColor(colorScheme.primary),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -591,13 +608,13 @@ fun PeerCounter(
         is com.bitchat.android.geohash.ChannelID.Location -> {
             // Geohash channel: show geohash participants
             val count = geohashPeople.size
-            Pair(count, if (count > 0) colorScheme.primary else palette.textTertiary)
+            Pair(count, if (count > 0) palette.ink else palette.inkFaint)
         }
         is com.bitchat.android.geohash.ChannelID.Mesh,
         null -> {
             // Mesh channel: show Bluetooth-connected peers (excluding self)
             val count = connectedPeers.size
-            Pair(count, if (isConnected && count > 0) colorScheme.secondary else palette.textTertiary)
+            Pair(count, if (isConnected && count > 0) palette.accentGreen else palette.inkFaint)
         }
     }
 
@@ -632,16 +649,14 @@ fun PeerCounter(
 
         AnimatedCount(
             count = peopleCount,
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = HeaderTextSize,
+            style = HeaderCountStyle,
             color = animatedCountColor,
-            fontWeight = FontWeight.Medium
         )
 
         if (selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location &&
             bridgedPeerCount > 0
         ) {
-            val bridgeCyan = Color(0xFF00BCD4)
+            val bridgeCyan = palette.accentPurple
             Icon(
                 imageVector = Icons.Filled.Hub,
                 contentDescription = stringResource(R.string.cd_bridged_peers, bridgedPeerCount),
@@ -650,10 +665,8 @@ fun PeerCounter(
             )
             AnimatedCount(
                 count = bridgedPeerCount,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
+                style = HeaderCountStyle,
                 color = bridgeCyan,
-                fontWeight = FontWeight.Medium
             )
         }
 
@@ -661,10 +674,8 @@ fun PeerCounter(
             AnimatedCount(
                 count = joinedChannels.size,
                 prefix = stringResource(R.string.channel_count_prefix),
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                color = if (isConnected) colorScheme.primary else colorScheme.error,
-                fontWeight = FontWeight.Medium
+                style = HeaderCountStyle,
+                color = if (isConnected) palette.ink else palette.accentRed,
             )
         }
     }
@@ -795,11 +806,9 @@ private fun MainHeader(
             ) {
                 Text(
                     text = "/",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = HeaderTextSize,
-                    // Dimmed: the slash is a separator, not content. At full brightness it competed
-                    // with the nickname beside it.
-                    color = colorScheme.primary.copy(alpha = 0.45f),
+                    style = HeaderTitleStyle,
+                    // A separator, not content: hairline-quiet so the name leads.
+                    color = palette.inkFaint.copy(alpha = 0.6f),
                     modifier = Modifier.padding(end = 2.dp)
                 )
 
@@ -812,9 +821,13 @@ private fun MainHeader(
 
             // Order, left to right: unread DMs, place feed, channel, people. This cluster is measured
             // before the weighted nickname, so actions cannot be pushed off-screen by identity.
+            // On Soft Paper the cluster is one floating pill: the tools sit together on a card.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                modifier = Modifier
+                    .paperSurface(palette, PaperShapes.Pill, elevation = PaperElevation.Raised)
+                    .padding(horizontal = 2.dp)
             ) {
                 if (hasUnreadPrivateMessages.isNotEmpty()) {
                     HeaderIconButton(
@@ -917,7 +930,7 @@ private fun LocationChannelsButton(
         // so it is plain "mesh".
         else -> stringResource(R.string.mesh_label)
     }
-    val channelColor = if (isLocation) colorScheme.primary else colorScheme.secondary
+    val channelColor = if (isLocation) LocalBitchatPalette.current.ink else LocalBitchatPalette.current.accentGreen
     // Tor status only tints the globe (location channels). The local mesh stays blue.
     val torVisual = if (isLocation) {
         rememberTorConnectionVisual(normal = channelColor)
@@ -959,9 +972,7 @@ private fun LocationChannelsButton(
         if (showLabel) {
             Text(
                 text = badgeText,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = HeaderTextSize,
-                fontWeight = FontWeight.Medium,
+                style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium),
                 color = channelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -982,7 +993,7 @@ internal fun WalkieTalkieHeaderButton(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val tint by animateColorAsState(
-        targetValue = if (isSomeoneTalking) colorScheme.primary else colorScheme.onSurfaceVariant,
+        targetValue = if (isSomeoneTalking) LocalBitchatPalette.current.accentRed else LocalBitchatPalette.current.ink,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkieHeaderTint"
     )

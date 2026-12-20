@@ -43,9 +43,13 @@ internal object ChatVisualTokens {
     val SystemActionLineHeight: TextUnit = 16.sp
     val SystemTimeFontSize: TextUnit = 10.sp
 
-    val MessageItemSpacing: Dp = 4.dp
-    val SenderTopPadding: Dp = 12.dp
-    val SenderToBodySpacing: Dp = 5.dp
+    val MessageItemSpacing: Dp = 8.dp
+    val SenderTopPadding: Dp = 8.dp
+    val SenderToBodySpacing: Dp = 4.dp
+
+    /** Soft Paper: cards of one run sit close; a new speaker or run gets air above it. */
+    val PaperGroupedSpacing: Dp = 3.dp
+    val PaperNewRunSpacing: Dp = 14.dp
 
     // MARK: - Bubble geometry (ChatUiMode.Bubbles, the Soft Paper transcript)
 

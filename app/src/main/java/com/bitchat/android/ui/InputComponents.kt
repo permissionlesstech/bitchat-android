@@ -1,5 +1,11 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.paperSurface
+import com.bitchat.android.ui.theme.MessageBodyTextStyle
+import com.bitchat.android.ui.theme.PaperType
 import android.view.HapticFeedbackConstants
 import com.bitchat.android.ui.theme.BitchatFontFamily
 // [Goose] TODO: Replace inline file attachment stub with FilePickerButton abstraction that dispatches via FileShareDispatcher
@@ -155,7 +161,6 @@ class MentionVisualTransformation(
             builder.addStyle(
                 style = SpanStyle(
                     color = mentionColor,
-                    fontFamily = BitchatFontFamily,
                     fontWeight = FontWeight.SemiBold,
                 ),
                 start = start,
@@ -166,7 +171,7 @@ class MentionVisualTransformation(
                     style = SpanStyle(
                         color = mentionColor.copy(alpha = SUFFIX_ALPHA),
                         fontFamily = BitchatFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                     ),
                     start = suffixStart,
                     end = end,
@@ -242,10 +247,10 @@ private const val ComposerFillAlpha = 0.88f
 /**
  * The shared visual treatment for every button in the composer: camera, microphone, send.
  *
- * One style for all three, so the cluster reads as a set. At rest they are neutral grey discs;
- * "active" (send with something to send, microphone while recording) tints towards a soft green
- * rather than the terminal's full-brightness primary, which was far too loud sitting right next
- * to the text you are typing.
+ * Soft Paper: at rest a button is a bare ink glyph on the white pill; "active" (send with
+ * something to send, microphone while recording) fills into a solid disc — ink by default, the
+ * caller's accent otherwise — with the glyph knocked out in paper. One clear primary action at a
+ * time, the rest quiet.
  *
  * The caller owns the gesture, because the three buttons need very different ones (click,
  * long-press for the camera, press-and-hold for the microphone). This composable only supplies
@@ -256,24 +261,21 @@ internal fun ComposerActionSurface(
     isActive: Boolean,
     modifier: Modifier = Modifier,
     isPressed: Boolean = false,
-    /** Accent for the active state. Defaults to the soft green used by the microphone and send. */
+    /** Fill for the active state. Defaults to ink. */
     activeColor: Color = Color.Unspecified,
     contentDescription: String? = null,
     content: @Composable (tint: Color) -> Unit
 ) {
     val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
-    val accent = if (activeColor == Color.Unspecified) colorScheme.primary else activeColor
+    val accent = if (activeColor == Color.Unspecified) palette.ink else activeColor
 
     val container by animateColorAsState(
-        // A tint rather than a fill. A solid accent disc next to the text you are typing was the
-        // loudest thing on the screen; at 20% it still reads as "armed" without competing.
-        targetValue = if (isActive) accent.copy(alpha = 0.20f) else palette.inputButton,
+        targetValue = if (isActive) accent else accent.copy(alpha = 0f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
     )
     val tint by animateColorAsState(
-        targetValue = if (isActive) accent else colorScheme.onSurfaceVariant,
+        targetValue = if (isActive) palette.card else palette.inkMuted,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonTint"
     )
@@ -389,9 +391,10 @@ fun MessageInput(
     // the outline also firms up slightly in the same fast sweep — present, but muted.
     val borderColor by animateColorAsState(
         targetValue = when {
-            isRecording -> colorScheme.error.copy(alpha = 0.65f)
-            isFocused.value -> palette.inputOutlineFocused
-            else -> palette.inputOutline
+            isRecording -> palette.accentRed.copy(alpha = 0.55f)
+            isFocused.value -> palette.ink.copy(alpha = if (palette.isDark) 0.35f else 0.18f)
+            // At rest the pill is defined by its shadow by day and a hairline by night.
+            else -> if (palette.isDark) palette.hairline else Color.Transparent
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerBorder"
@@ -405,9 +408,8 @@ fun MessageInput(
     // (NOT the brand-tinted elevation color) so it protrudes from the flat black chat.
     val containerColor by animateColorAsState(
         targetValue = when {
-            isRecording -> colorScheme.surfaceVariant.copy(alpha = 0.97f)
-            else -> (if (isFocused.value) palette.inputSurfaceFocused else palette.inputSurface)
-                .copy(alpha = ComposerFillAlpha)
+            isRecording -> palette.card
+            else -> palette.card
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerContainer"
@@ -427,12 +429,12 @@ fun MessageInput(
                 .animateContentSize(
                     animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
                 )
-                .background(containerColor, ComposerShape)
+                .paperSurface(palette, ComposerShape, color = containerColor, elevation = PaperElevation.Floating)
                 .border(borderWidth, borderColor, ComposerShape),
             verticalAlignment = Alignment.Bottom
         ) {
             if (showBridgeScopeToggle && !isRecording) {
-                val bridgeCyan = Color(0xFF00BCD4)
+                val bridgeCyan = palette.accentPurple
                 val scopeDescription = stringResource(
                     if (bridgeNearbyOnly) R.string.cd_bridge_scope_nearby_only
                     else R.string.cd_bridge_scope_bridged
@@ -473,12 +475,11 @@ fun MessageInput(
                     // Near-white, not terminal green: this is the one place in the app where the
                     // user is composing rather than reading, and green-on-black is tiring to
                     // type into.
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = if (cashuToken == null) colorScheme.onSurface else Color.Transparent,
-                        fontFamily = BitchatFontFamily
+                    textStyle = MessageBodyTextStyle.copy(
+                        color = if (cashuToken == null) palette.ink else Color.Transparent,
                     ),
                     cursorBrush = SolidColor(
-                        if (isRecording || cashuToken != null) Color.Transparent else colorScheme.onSurface
+                        if (isRecording || cashuToken != null) Color.Transparent else palette.accentGreen
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
@@ -489,14 +490,13 @@ fun MessageInput(
                     maxLines = 6,
                     visualTransformation = remember(
                         palette,
-                        colorScheme.primary,
                         mentionPeerIdentities,
                     ) {
                         CombinedVisualTransformation(
                             listOf(
                                 SlashCommandVisualTransformation(
-                                    commandColor = colorScheme.primary,
-                                    commandBackground = colorScheme.primary.copy(alpha = 0.14f),
+                                    commandColor = palette.accentGreen,
+                                    commandBackground = palette.sunken,
                                 ),
                                 MentionVisualTransformation(
                                     mentionPeerIdentities = mentionPeerIdentities,
@@ -533,10 +533,8 @@ fun MessageInput(
                         text = if (
                             selectedPrivatePeer == null && currentChannel == null && activePublicTalker != null
                         ) "$activePublicTalker is live" else stringResource(R.string.type_a_message_placeholder),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = BitchatFontFamily
-                        ),
-                        color = palette.textTertiary,
+                        style = MessageBodyTextStyle,
+                        color = palette.inkFaint,
                         maxLines = 1,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -568,9 +566,8 @@ fun MessageInput(
                         Text(
                             text = (if (isLiveRecording) "LIVE · " else "") +
                                 String.format("%02d:%02d", secs / 60, secs % 60),
-                            fontFamily = BitchatFontFamily,
-                            color = colorScheme.error,
-                            fontSize = (BASE_FONT_SIZE - 4).sp
+                            style = PaperType.monoValue,
+                            color = palette.accentRed,
                         )
                         Spacer(Modifier.width(12.dp))
                         RealtimeScrollingWaveform(
@@ -776,13 +773,13 @@ private fun RecordingCancelButton(
         label = "cancelScale"
     )
     val container = androidx.compose.ui.graphics.lerp(
-        palette.inputButton,
-        colorScheme.error,
+        palette.sunken,
+        palette.accentRed,
         if (hover) 1f else proximity * 0.85f
     )
     val tint = androidx.compose.ui.graphics.lerp(
-        colorScheme.onSurfaceVariant,
-        colorScheme.onError,
+        palette.inkMuted,
+        Color.White,
         if (hover) 1f else proximity * 0.6f
     )
 
@@ -832,7 +829,7 @@ private fun SendButton(
         isActive = enabled,
         isPressed = isPressed,
         // Private chats and channels keep their orange identity, disc and glyph together.
-        activeColor = if (isAccented) palette.accentOrange else colorScheme.primary,
+        activeColor = if (isAccented) palette.accentOrange else palette.ink,
         modifier = modifier.clickable(
             interactionSource = interactionSource,
             indication = null,
@@ -858,9 +855,8 @@ fun CommandSuggestionsBox(
 
     Column(
         modifier = modifier
+            .paperSurface(LocalBitchatPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
             .verticalScroll(rememberScrollState())
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outlineVariant, RoundedCornerShape(8.dp))
             .padding(vertical = 6.dp)
     ) {
         suggestions.forEach { suggestion: CommandSuggestion ->
@@ -898,34 +894,24 @@ fun CommandSuggestionItem(
 
         Text(
             text = allCommands.joinToString(", "),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Medium
-            ),
-            color = colorScheme.primary,
-            fontSize = (BASE_FONT_SIZE - 2).sp
+            style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+            color = palette.ink,
         )
 
         // Show syntax if any
         suggestion.syntax?.let { syntax ->
             Text(
                 text = syntax,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = BitchatFontFamily
-                ),
-                color = colorScheme.onSurfaceVariant,
-                fontSize = (BASE_FONT_SIZE - 4).sp
+                style = PaperType.monoValue,
+                color = palette.inkMuted,
             )
         }
 
         // Show description
         Text(
             text = suggestion.description,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = palette.textTertiary,
-            fontSize = (BASE_FONT_SIZE - 4).sp,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkFaint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -952,9 +938,7 @@ fun MentionSuggestionsBox(
                     easing = FastOutSlowInEasing
                 )
             )
-            .clip(MentionSuggestionsShape)
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outlineVariant, MentionSuggestionsShape),
+            .paperSurface(palette, MentionSuggestionsShape, elevation = PaperElevation.Floating),
         contentPadding = PaddingValues(vertical = MentionSuggestionsVerticalPadding)
     ) {
         items(
@@ -1027,14 +1011,12 @@ fun MentionSuggestionItem(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        PaperDot(color = userColor, size = 8.dp)
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.mention_suggestion_at, suggestion),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = userColor,
-            fontSize = (BASE_FONT_SIZE - 2).sp,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -1043,12 +1025,9 @@ fun MentionSuggestionItem(
         Spacer(modifier = Modifier.width(12.dp))
 
         Text(
-            text = stringResource(R.string.mention),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily
-            ),
-            color = palette.textTertiary,
-            fontSize = (BASE_FONT_SIZE - 4).sp,
+            text = stringResource(R.string.mention).uppercase(),
+            style = PaperType.monoLabel,
+            color = palette.inkFaint,
             maxLines = 1
         )
     }
@@ -1060,4 +1039,4 @@ private val MentionSuggestionRowHeight = 48.dp
 private val MentionSuggestionsVerticalPadding = 6.dp
 private val MentionSuggestionsMaxHeight =
     (48 * MaxVisibleMentionSuggestions + 12).dp
-private val MentionSuggestionsShape = RoundedCornerShape(8.dp)
+private val MentionSuggestionsShape = RoundedCornerShape(16.dp)

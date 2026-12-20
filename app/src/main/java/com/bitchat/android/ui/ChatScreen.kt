@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import androidx.compose.material.icons.filled.Warning
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import android.os.Build
 // [Goose] Bridge file share events to ViewModel via dispatcher is installed in ChatScreen composition
 
@@ -452,22 +456,14 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .windowInsetsPadding(WindowInsets.ime)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.dp, colorScheme.primary)
-            ) {
-                IconButton(onClick = { forceScrollToBottom = !forceScrollToBottom }) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDownward,
-                        contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
-                        modifier = Modifier.size(22.dp),
-                        tint = colorScheme.primary
-                    )
-                }
-            }
+            // A floating paper disc, lifted above the transcript by its shadow.
+            com.bitchat.android.core.ui.component.paper.PaperIconButton(
+                icon = Icons.Filled.ArrowDownward,
+                contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
+                onClick = { forceScrollToBottom = !forceScrollToBottom },
+                size = 44.dp,
+                iconSize = 20.dp,
+            )
         }
 
         ReactionPickerHost(
@@ -532,57 +528,49 @@ fun ChatScreen(viewModel: ChatViewModel) {
     }
 
     if (showPanicConfirmation) {
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = { showPanicConfirmation = false },
-            title = { Text(stringResource(com.bitchat.android.R.string.panic_confirm_title)) },
-            text = { Text(stringResource(com.bitchat.android.R.string.panic_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPanicConfirmation = false
-                        messageText = TextFieldValue("")
-                        viewModel.clearSuggestions()
-                        viewModel.panicClearAllData()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(stringResource(com.bitchat.android.R.string.panic_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPanicConfirmation = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            icon = Icons.Filled.Warning,
+            title = stringResource(com.bitchat.android.R.string.panic_confirm_title),
+            text = stringResource(com.bitchat.android.R.string.panic_confirm_body),
+            confirm = PaperDialogAction(
+                text = stringResource(com.bitchat.android.R.string.panic_confirm_action),
+                style = PaperButtonStyle.Destructive,
+                onClick = {
+                    showPanicConfirmation = false
+                    messageText = TextFieldValue("")
+                    viewModel.clearSuggestions()
+                    viewModel.panicClearAllData()
+                },
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { showPanicConfirmation = false },
+            ),
         )
     }
 
     legacyPrivateMediaConsent?.let { request ->
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = { viewModel.cancelLegacyPrivateMedia(request.requestId) },
-            title = { Text(stringResource(com.bitchat.android.R.string.private_media_legacy_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        com.bitchat.android.R.string.private_media_legacy_body,
-                        request.fileName,
-                        request.recipientNickname,
-                        request.warning
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.approveLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(com.bitchat.android.R.string.private_media_legacy_send_once))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelLegacyPrivateMedia(request.requestId) }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            icon = Icons.Filled.Warning,
+            title = stringResource(com.bitchat.android.R.string.private_media_legacy_title),
+            text = stringResource(
+                com.bitchat.android.R.string.private_media_legacy_body,
+                request.fileName,
+                request.recipientNickname,
+                request.warning
+            ),
+            confirm = PaperDialogAction(
+                text = stringResource(com.bitchat.android.R.string.private_media_legacy_send_once),
+                onClick = { viewModel.approveLegacyPrivateMedia(request.requestId) },
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { viewModel.cancelLegacyPrivateMedia(request.requestId) },
+            ),
         )
     }
 }

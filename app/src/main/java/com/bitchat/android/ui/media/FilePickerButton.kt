@@ -47,7 +47,7 @@ fun FilePickerButton(
         Icon(
             imageVector = Icons.Filled.Attachment,
             contentDescription = stringResource(R.string.cd_pick_file),
-            tint = Color.Gray,
+            tint = com.bitchat.android.ui.theme.LocalBitchatPalette.current.inkMuted,
             modifier = Modifier.size(20.dp).rotate(90f)
         )
     }

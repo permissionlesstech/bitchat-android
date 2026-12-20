@@ -25,8 +25,8 @@ fun RealtimeScrollingWaveform(
     modifier: Modifier = Modifier,
     amplitudeNorm: Float,
     bars: Int = 240,
-    barColor: Color = Color(0xFF00FF7F),
-    baseColor: Color = Color(0xFF444444)
+    barColor: Color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
+    baseColor: Color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.hairline
 ) {
     val latestAmp by rememberUpdatedState(amplitudeNorm)
     val samples: SnapshotStateList<Float> = remember {

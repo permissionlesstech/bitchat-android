@@ -504,7 +504,8 @@ fun MessagesList(
 
             val topSpacing = MessageGrouping.topSpacingFor(
                 isGrouped = isGrouped,
-                isFirstInList = originalIndex == 0
+                isFirstInList = originalIndex == 0,
+                paper = bubbles.isBubbles,
             )
             // Derived, so opening the picker recomposes the one row it belongs to.
             val isPicking by remember(reactionPicker, message.id) {
@@ -835,7 +836,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         val (overrideProgress, _) = when (val st = message.deliveryStatus) {
             is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> {
                 if (st.total > 0 && st.reached < st.total) {
-                    (st.reached.toFloat() / st.total.toFloat()) to Color(0xFF1E88E5) // blue while sending
+                    (st.reached.toFloat() / st.total.toFloat()) to null
                 } else null to null
             }
             else -> null to null
@@ -1122,7 +1123,7 @@ internal fun TextMessageLayout(
                     Icon(
                         imageVector = Icons.Filled.Hub,
                         contentDescription = stringResource(R.string.cd_bridged_message),
-                        tint = Color(0xFF00BCD4),
+                        tint = palette.accentPurple,
                         modifier = Modifier.size(13.dp)
                     )
                 }

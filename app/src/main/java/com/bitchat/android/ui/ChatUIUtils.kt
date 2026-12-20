@@ -92,7 +92,7 @@ fun formatTextMessageSender(
     builder.pushStyle(
         SpanStyle(
             color = senderColor,
-            fontSize = ChatVisualTokens.SenderFontSize,
+            fontSize = ChatVisualTokens.MatrixBodyFontSize,
             fontWeight = senderWeight
         )
     )
@@ -115,7 +115,7 @@ fun formatTextMessageSender(
         builder.pushStyle(
             SpanStyle(
                 color = senderColor.copy(alpha = SUFFIX_ALPHA),
-                fontSize = ChatVisualTokens.SenderFontSize,
+                fontSize = ChatVisualTokens.MatrixBodyFontSize,
                 fontWeight = FontWeight.Normal
             )
         )
@@ -306,7 +306,7 @@ fun formatMessageHeaderAnnotatedString(
         builder.pushStyle(
             SpanStyle(
                 color = baseColor,
-                fontSize = ChatVisualTokens.SenderFontSize,
+                fontSize = ChatVisualTokens.MatrixBodyFontSize,
                 fontWeight = FontWeight.SemiBold,
             )
         )
@@ -329,7 +329,7 @@ fun formatMessageHeaderAnnotatedString(
             builder.pushStyle(
                 SpanStyle(
                     color = baseColor.copy(alpha = SUFFIX_ALPHA),
-                    fontSize = ChatVisualTokens.SenderFontSize,
+                    fontSize = ChatVisualTokens.MatrixBodyFontSize,
                     fontWeight = FontWeight.Normal,
                 )
             )

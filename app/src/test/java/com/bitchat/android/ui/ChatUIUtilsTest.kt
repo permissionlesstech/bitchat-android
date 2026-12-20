@@ -15,6 +15,7 @@ import com.bitchat.android.ui.theme.LightBitchatPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.PeerColorStyle
+import com.bitchat.android.ui.theme.PaperSansFamily
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -143,11 +144,15 @@ class ChatUIUtilsTest {
 
     @Test
     fun `chat text styles match the exported type scale`() {
-        assertEquals(14.sp, MessageBodyTextStyle.fontSize)
-        assertEquals(20.sp, MessageBodyTextStyle.lineHeight)
+        // Soft Paper reads in the platform sans; the Matrix transcript keeps the mono metrics.
+        assertEquals(15.sp, MessageBodyTextStyle.fontSize)
+        assertEquals(21.sp, MessageBodyTextStyle.lineHeight)
         assertEquals(FontWeight.Normal, MessageBodyTextStyle.fontWeight)
-        assertEquals(BitchatFontFamily, MessageBodyTextStyle.fontFamily)
-        assertEquals(14.sp, MessageSenderTextStyle.fontSize)
+        assertEquals(PaperSansFamily, MessageBodyTextStyle.fontFamily)
+        assertEquals(14.sp, ChatVisualTokens.MatrixBodyStyle.fontSize)
+        assertEquals(20.sp, ChatVisualTokens.MatrixBodyStyle.lineHeight)
+        assertEquals(BitchatFontFamily, ChatVisualTokens.MatrixBodyStyle.fontFamily)
+        assertEquals(13.sp, MessageSenderTextStyle.fontSize)
         assertEquals(16.sp, MessageSenderTextStyle.lineHeight)
         assertEquals(FontWeight.SemiBold, MessageSenderTextStyle.fontWeight)
     }
@@ -639,7 +644,9 @@ class ChatUIUtilsTest {
 
     @Test
     fun `material owns standard text while Bitchat palette owns peer chroma`() {
-        assertEquals(Color(0xFFF5F5F5), DarkBitchatColorScheme.onSurface)
+        // Soft Paper: standard text is the palette's ink in each theme.
+        assertEquals(DarkBitchatPalette.ink, DarkBitchatColorScheme.onSurface)
+        assertEquals(LightBitchatPalette.ink, LightBitchatColorScheme.onSurface)
         assertTrue(LightBitchatColorScheme.onSurface != DarkBitchatColorScheme.onSurface)
         assertTrue(
             LightBitchatPalette.peerColors != DarkBitchatPalette.peerColors

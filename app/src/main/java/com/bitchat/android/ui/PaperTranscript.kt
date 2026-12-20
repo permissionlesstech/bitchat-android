@@ -168,7 +168,7 @@ fun PaperSenderLine(
         }
     }
     Row(
-        modifier = modifier.padding(start = 4.dp, end = 4.dp, bottom = ChatVisualTokens.SenderToBodySpacing),
+        modifier = modifier.padding(start = 4.dp, end = 4.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

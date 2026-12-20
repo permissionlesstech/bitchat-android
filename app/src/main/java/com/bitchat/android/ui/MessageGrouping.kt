@@ -76,8 +76,10 @@ object MessageGrouping {
     }
 
     /** Top padding for a message given whether it continues the previous author's run. */
-    fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean): Dp = when {
+    fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean, paper: Boolean = false): Dp = when {
         isFirstInList -> 0.dp
+        paper && isGrouped -> ChatVisualTokens.PaperGroupedSpacing
+        paper -> ChatVisualTokens.PaperNewRunSpacing
         isGrouped -> GROUPED_SPACING
         else -> NEW_GROUP_SPACING
     }
