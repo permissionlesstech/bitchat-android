@@ -5,7 +5,6 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -70,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -119,10 +120,13 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Diameter of the talk pad itself. Big enough to find without looking. */
-private val PadDiameter = 176.dp
+private val PadDiameter = 200.dp
 
-/** The stage around the pad that ripples and the progress ring draw into. */
+/** The stage around the pad that the ripples draw into. */
 private val PadStage = 300.dp
+
+/** Size of the mic / speaker / check glyph on the pad. */
+private val PadGlyphSize = 56.dp
 
 /** Width of the rim that fills as a transmission approaches its cap. */
 private val ProgressRingWidth = 4.dp
@@ -182,6 +186,10 @@ private fun WalkieTalkieContent(
     val nearbyCount = connectedPeers.count { it != viewModel.myPeerID }
     val talker = WalkieTalkieRules.talkerFor(target, talkers)
     val talkerColor = talker?.let { colorForPeer(PeerIdentity.mesh(it.peerID), palette) }
+    // Same "@name" the channel chip and the chat use; in a DM, the name the chip already shows.
+    val talkerLabel = talker?.let {
+        "@" + ((target as? WalkieTarget.Direct)?.displayName ?: it.nickname)
+    }
 
     val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
     val scope = rememberCoroutineScope()
@@ -309,7 +317,9 @@ private fun WalkieTalkieContent(
             Spacer(Modifier.height(20.dp))
             ChannelChip(target = target, readiness = readiness, nearbyCount = nearbyCount)
 
-            Spacer(Modifier.weight(1f))
+            // Weighted below the pad more than above, so it sits in the upper-middle of the sheet,
+            // close to the chip that names where the voice goes.
+            Spacer(Modifier.weight(0.55f))
 
             WalkiePad(
                 mode = mode,
@@ -343,7 +353,7 @@ private fun WalkieTalkieContent(
                 mode = mode,
                 isLive = isLive,
                 readiness = readiness,
-                talkerName = talker?.nickname,
+                talkerName = talkerLabel,
                 talkerColor = talkerColor,
                 outcome = outcome,
                 elapsedMs = elapsedSeconds * 1_000L,
@@ -352,20 +362,26 @@ private fun WalkieTalkieContent(
 
             Spacer(Modifier.weight(1f))
 
-            // Only while holding: the one gesture that is not obvious from the pad itself.
-            AnimatedVisibility(
-                visible = mode == PadMode.ON_AIR,
-                enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) +
-                    slideInVertically(tween(BitchatMotion.EMPHASIZED_MS)) { it / 2 },
-                exit = fadeOut(tween(BitchatMotion.STANDARD_MS))
-            ) {
-                Text(
-                    text = stringResource(R.string.walkie_hint_slide_cancel),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = palette.textTertiary
-                )
-            }
+            // Only while holding: the one gesture that is not obvious from the pad itself. Always
+            // laid out and only faded, so showing it never moves the pad under the finger.
+            val hintVisible = mode == PadMode.ON_AIR
+            val hintAlpha by animateFloatAsState(
+                targetValue = if (hintVisible) 1f else 0f,
+                animationSpec = tween(if (hintVisible) BitchatMotion.EMPHASIZED_MS else BitchatMotion.STANDARD_MS),
+                label = "walkieHintAlpha"
+            )
+            Text(
+                text = stringResource(R.string.walkie_hint_slide_cancel),
+                fontFamily = BitchatFontFamily,
+                fontSize = 12.sp,
+                color = palette.textTertiary,
+                modifier = Modifier
+                    .graphicsLayer {
+                        alpha = hintAlpha
+                        translationY = (1f - hintAlpha) * 6.dp.toPx()
+                    }
+                    .clearAndSetSemantics { }
+            )
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -712,7 +728,7 @@ private fun WalkiePad(
                     contentDescription = null,
                     tint = animatedAccent,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(PadGlyphSize)
                         .scale(padScale)
                 )
             }

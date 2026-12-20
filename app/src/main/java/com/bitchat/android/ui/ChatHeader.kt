@@ -414,7 +414,8 @@ internal fun conversationTransportIcon(
  * move between the main timeline and a conversation.
  *
  * Actions are right-aligned and unweighted, so a long title yields space to them rather than
- * pushing them off screen.
+ * pushing them off screen. [titleTrailing] rides directly after the title (an action about the
+ * person or place named, rather than about the conversation); the title shortens before it does.
  */
 @Composable
 fun ConversationHeader(
@@ -424,6 +425,7 @@ fun ConversationHeader(
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
     leadingContentDescription: String? = null,
+    titleTrailing: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -462,6 +464,7 @@ fun ConversationHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
+                    .then(if (titleTrailing != null) Modifier.weight(1f, fill = false) else Modifier)
                     .offset(x = (-6).dp)
                     .then(
                         if (onTitleClick != null) {
@@ -474,6 +477,12 @@ fun ConversationHeader(
                         }
                     )
             )
+
+            if (titleTrailing != null) {
+                // The tap target's own padding already spaces it from the title; pull it in by the
+                // same nudge the title takes so the gap matches the glyph-to-title gap.
+                Box(modifier = Modifier.offset(x = (-6).dp)) { titleTrailing() }
+            }
         }
 
         Row(

@@ -2027,7 +2027,18 @@ fun PrivateChatSheet(
                                 stringResource(R.string.cd_nostr_reachable)
                             else -> null
                         },
-                        title = titleText
+                        title = titleText,
+                        // Talking to this person, so it sits with their name rather than among
+                        // the favorite/verification/session controls on the right.
+                        titleTrailing = walkieTarget?.let { target ->
+                            {
+                                WalkieTalkieHeaderButton(
+                                    onClick = { showWalkieTalkie = true },
+                                    isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                        .talkerFor(target, liveTalkers) != null
+                                )
+                            }
+                        }
                     ) {
                         if (group != null) {
                             ConversationHeaderAction(
@@ -2041,13 +2052,6 @@ fun PrivateChatSheet(
                                     tint = colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                        if (walkieTarget != null) {
-                            WalkieTalkieHeaderButton(
-                                onClick = { showWalkieTalkie = true },
-                                isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
-                                    .talkerFor(walkieTarget, liveTalkers) != null
-                            )
                         }
                         // Favorites, verification and the Noise session belong to one peer.
                         if (!isGroupConversation) {
