@@ -97,4 +97,12 @@ class MainActivityStartupWipeIsolationTest {
             sessionField.get(activity)
         )
     }
+
+    @Test
+    fun `BitchatApplication recognizes restart helper process name`() {
+        assertTrue(BitchatApplication.isRestartHelperProcessName("com.bitchat.droid:restart"))
+        assertTrue(BitchatApplication.isRestartHelperProcessName("com.bitchat.droid.debug:restart"))
+        org.junit.Assert.assertFalse(BitchatApplication.isRestartHelperProcessName("com.bitchat.droid"))
+        org.junit.Assert.assertFalse(BitchatApplication.isRestartHelperProcessName(null))
+    }
 }

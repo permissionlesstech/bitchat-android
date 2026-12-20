@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -225,6 +226,7 @@ class MainActivity : OrientationAwareActivity() {
                 val phase by startupGate.phase.collectAsState()
                 val retrying by startupGate.retrying.collectAsState()
                 var showPanicConfirmation by remember { mutableStateOf(false) }
+                var composerResetGeneration by remember { mutableIntStateOf(0) }
 
                 LaunchedEffect(Unit) {
                     chatSessionStartup.start()
@@ -290,7 +292,8 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenChatUser = { nick, msgId ->
                                     navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
                                 },
-                                onRequestPanicConfirmation = { showPanicConfirmation = true }
+                                onRequestPanicConfirmation = { showPanicConfirmation = true },
+                                composerResetGeneration = composerResetGeneration
                             )
                         }
 
@@ -390,6 +393,7 @@ class MainActivity : OrientationAwareActivity() {
                             showPanicConfirmation = showPanicConfirmation,
                             onConfirmPanic = {
                                 showPanicConfirmation = false
+                                composerResetGeneration++
                                 chatViewModel.clearSuggestions()
                                 chatViewModel.panicClearAllData()
                             },

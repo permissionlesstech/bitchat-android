@@ -1,6 +1,10 @@
 package com.bitchat.android
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.Context
+import android.os.Build
+import android.os.Process
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorAppBackground
@@ -29,9 +33,15 @@ class BitchatApplication : Application() {
     @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
 
     override fun onCreate() {
+        val restartHelper = isRestartHelperProcess()
         // Must execute BEFORE super.onCreate() / Hilt injection / Tor / Nostr / SQLite / FGS.
-        val pendingWipe = StartupWipe.finishPendingWipe(this)
+        // Skipped in the lightweight `:restart` helper process, which only hosts ProcessRestartActivity.
+        val pendingWipe = if (restartHelper) null else StartupWipe.finishPendingWipe(this)
         super.onCreate()
+
+        if (restartHelper) {
+            return
+        }
 
         if (StartupWipe.isIncompleteOnLaunch) {
             // Fail-closed: do not initialize identity, databases, Tor, Nostr, or transports.
@@ -39,7 +49,7 @@ class BitchatApplication : Application() {
             return
         }
 
-        if (pendingWipe.foundPending) {
+        if (pendingWipe?.foundPending == true) {
             val cleanupsConfirmed = StartupWipe.replayCleanups(panicCleanups.get())
             if (!cleanupsConfirmed) {
                 PanicOutcome.record(this, PanicOutcome.INCOMPLETE)
@@ -125,5 +135,23 @@ class BitchatApplication : Application() {
         try { com.bitchat.android.service.MeshForegroundService.start(this) } catch (_: Exception) { }
 
         // TorManager already initialized above
+    }
+
+    private fun isRestartHelperProcess(): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            val pid = Process.myPid()
+            (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.runningAppProcesses
+                ?.firstOrNull { it.pid == pid }
+                ?.processName
+        }
+        return isRestartHelperProcessName(processName)
+    }
+
+    internal companion object {
+        fun isRestartHelperProcessName(processName: String?): Boolean =
+            processName?.endsWith(":restart") == true
     }
 }

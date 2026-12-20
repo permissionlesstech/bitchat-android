@@ -294,6 +294,7 @@ class ChatViewModel @Inject constructor(
                 privateChatManager = privateChatManager,
                 messageSender = messageSender,
                 chatSessionStartup = chatSessionStartup,
+                sessionScope = sessionScope,
                 cleanups = emptySet(),
                 restarter = ProcessRestarter {}
             )

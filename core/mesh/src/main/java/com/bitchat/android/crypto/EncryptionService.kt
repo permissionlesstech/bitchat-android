@@ -4,8 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.noise.NoiseEncryptionService
 import com.bitchat.android.noise.NoiseHandshakeProcessingResult
 import com.bitchat.android.noise.AuthenticatedNoiseSession
@@ -60,27 +59,21 @@ open class EncryptionService(private val context: Context) {
     }
 
     private fun setUpEncryptedPrefs() {
-        val masterKey = MasterKey.Builder(context, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-
-        // Create encrypted shared preferences
-        prefs = EncryptedSharedPreferences.create(
-            context,
-            SECURE_PREFS_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+        // Route through SecureIdentityStateManager so MasterKey creation and
+        // EncryptedSharedPreferences opening are serialized against both concurrent callers and
+        // SandboxWipe exclusive wipes.
+        prefs = SecureIdentityStateManager.openEncryptedPreferences(context, SECURE_PREFS_NAME)
     }
 
     /**
      * Initialization logic moved to method to allow overriding in tests
      */
     protected open fun initialize() {
-        setUpEncryptedPrefs()
-        // Initialize or load Ed25519 signing keys
-        val keyPair = loadOrCreateEd25519KeyPair()
+        val keyPair = SecureIdentityStateManager.outsideAnyWipe {
+            setUpEncryptedPrefs()
+            // Initialize or load Ed25519 signing keys
+            loadOrCreateEd25519KeyPair()
+        }
         ed25519PrivateKey = keyPair.private as Ed25519PrivateKeyParameters
         ed25519PublicKey = keyPair.public as Ed25519PublicKeyParameters
         
@@ -171,7 +164,7 @@ open class EncryptionService(private val context: Context) {
      * Clear persistent identity (for panic mode)
      */
     /** Returns true only when both the Noise identity and the signing key were wiped from disk. */
-    fun clearPersistentIdentity(): Boolean {
+    fun clearPersistentIdentity(): Boolean = SecureIdentityStateManager.outsideAnyWipe {
         val noiseCleared = noiseService.clearPersistentIdentity()
         establishedSessions.clear()
         
@@ -179,7 +172,7 @@ open class EncryptionService(private val context: Context) {
         try {
             if (!prefs.edit().remove(ED25519_PRIVATE_KEY_PREF).commit()) {
                 Log.e(TAG, "❌ Ed25519 signing key wipe could not be committed")
-                return false
+                return@outsideAnyWipe false
             }
             Log.d(TAG, "🗑️ Cleared Ed25519 signing keys from preferences")
 
@@ -190,9 +183,9 @@ open class EncryptionService(private val context: Context) {
             Log.d(TAG, "✅ Rotated Ed25519 signing keys in memory")
         } catch (e: Exception) {
             Log.e(TAG, "❌ Failed to clear Ed25519 keys: ${e.message}")
-            return false
+            return@outsideAnyWipe false
         }
-        return noiseCleared
+        noiseCleared
     }
     
     /**

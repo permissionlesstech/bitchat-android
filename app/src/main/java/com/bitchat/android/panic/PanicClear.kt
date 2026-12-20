@@ -11,6 +11,7 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.sync.GossipMessageArchive
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MessageManager
@@ -85,6 +86,7 @@ class PanicClear internal constructor(
         privateChatManager: PrivateChatManager,
         messageSender: MessageSender,
         chatSessionStartup: ChatSessionStartup,
+        sessionScope: ChatSessionScope,
         cleanups: Set<@JvmSuppressWildcards PanicCleanup>,
         restarter: ProcessRestarter
     ) : this(
@@ -120,11 +122,17 @@ class PanicClear internal constructor(
             kotlinx.coroutines.yield()
         },
         stopTransports = {
+            // Cancel retained session coroutines (ConversationDirectory, PrivateChatSession, etc.)
+            // before clearing MeshServiceHolder so no late collector can recreate BluetoothMeshService
+            // or EncryptedSharedPreferences in the dying process during/after SandboxWipe.
+            runCatching { sessionScope.clear() }
             runCatching { meshAccess.unified.stopServices() }
             runCatching { MeshServiceHolder.clear() }
+            runCatching { MeshServiceHolder.awaitArchiveIdle() }
+            runCatching { GossipMessageArchive.wipeDefault(application) }
             runCatching { WifiAwareController.stop() }
             runCatching { SpamFilter.shared.reset() }
-            runCatching { MessageRouter.tryGetInstance()?.clearAll() }
+            runCatching { MessageRouter.panicClear(application) }
             runCatching { groupRuntime.wipe() }
         },
         runSandboxWipe = {

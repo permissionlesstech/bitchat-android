@@ -95,6 +95,28 @@ class SecureIdentityStateManager {
             return true
         }
 
+        /**
+         * Opens an [EncryptedSharedPreferences] store backed by the shared AndroidKeyStore master
+         * key, serialized against both concurrent MasterKey creation and [SandboxWipe] exclusive
+         * wipes so no caller can recreate an encrypted store mid-wipe or race on MasterKey init.
+         */
+        fun openEncryptedPreferences(context: Context, prefsName: String): SharedPreferences =
+            storageLock.read {
+                val appCtx = context.applicationContext ?: context
+                synchronized(prefsInitLock) {
+                    val masterKey = MasterKey.Builder(appCtx, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    EncryptedSharedPreferences.create(
+                        appCtx,
+                        prefsName,
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                }
+            }
+
         private fun getOrCreateEncryptedPrefs(context: Context): SharedPreferences =
             storageLock.read {
                 val appCtx = context.applicationContext ?: context
@@ -102,16 +124,7 @@ class SecureIdentityStateManager {
                     if (cachedAppContext === appCtx) {
                         cachedEncryptedPrefs?.let { return@read it }
                     }
-                    val masterKey = MasterKey.Builder(appCtx, MasterKey.DEFAULT_MASTER_KEY_ALIAS)
-                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                        .build()
-                    val created = EncryptedSharedPreferences.create(
-                        appCtx,
-                        PREFS_NAME,
-                        masterKey,
-                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                    )
+                    val created = openEncryptedPreferences(appCtx, PREFS_NAME)
                     cachedAppContext = appCtx
                     cachedEncryptedPrefs = created
                     synchronized(privateMediaPinsLock) {

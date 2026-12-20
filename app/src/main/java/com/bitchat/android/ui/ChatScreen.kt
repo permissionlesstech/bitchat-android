@@ -66,7 +66,8 @@ fun ChatScreen(
     onOpenLocationChannels: () -> Unit = {},
     onOpenPlaceFeed: () -> Unit = {},
     onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
-    onRequestPanicConfirmation: () -> Unit = {}
+    onRequestPanicConfirmation: () -> Unit = {},
+    composerResetGeneration: Int = 0
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val messages by viewModel.messages.collectAsStateWithLifecycle()
@@ -89,6 +90,12 @@ fun ChatScreen(
 
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
     var showWalkieTalkie by remember { mutableStateOf(false) }
+    var lastComposerResetGeneration by remember { mutableIntStateOf(composerResetGeneration) }
+    if (composerResetGeneration != lastComposerResetGeneration) {
+        lastComposerResetGeneration = composerResetGeneration
+        messageText = TextFieldValue("")
+        showWalkieTalkie = false
+    }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
     var viewerImagePaths by remember { mutableStateOf(emptyList<String>()) }
     var initialViewerIndex by remember { mutableStateOf(0) }
