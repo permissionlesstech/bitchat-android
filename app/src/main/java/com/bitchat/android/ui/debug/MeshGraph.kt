@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -26,8 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import kotlin.math.*
 import kotlin.random.Random
-import androidx.compose.material3.MaterialTheme
+import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.debug.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 
 // Physics constants
 private const val REPULSION_FORCE = 100000f
@@ -264,7 +265,15 @@ fun ForceDirectedMeshGraph(
 ) {
     val density = LocalDensity.current
     val simulation = remember { Simulation() }
-    val colorScheme = MaterialTheme.colorScheme
+    // Soft Paper: edges are ink lines on paper, each node wears its peer's identity hue (the
+    // local node is solid ink), and live activity is the green "it worked" accent.
+    val palette = LocalBitchatPalette.current
+    val nodeColors = remember(palette) { mutableMapOf<String, Color>() }
+    fun nodeColor(id: String): Color = if (id == localPeerID) {
+        palette.ink
+    } else {
+        nodeColors.getOrPut(id) { colorForPeer(PeerIdentity.mesh(id), palette) }
+    }
     
     // Listen for visual events
     val debugManager = remember { DebugSettingsManager.getInstance() }
@@ -354,14 +363,14 @@ fun ForceDirectedMeshGraph(
                 if (n1 != null && n2 != null) {
                     val start = Offset(n1.x, n1.y)
                     val end = Offset(n2.x, n2.y)
-                    val baseColor = Color(0xFF4A90E2)
+                    val baseColor = palette.ink.copy(alpha = 0.38f)
                     
                     if (edge.isConfirmed) {
                         drawLine(
                             color = baseColor,
                             start = start,
                             end = end,
-                            strokeWidth = 5f
+                            strokeWidth = 1.5.dp.toPx()
                         )
                     } else {
                         // Unconfirmed: draw "solid" from declarer, "dashed" from other
@@ -377,15 +386,15 @@ fun ForceDirectedMeshGraph(
                             color = baseColor,
                             start = solidStart,
                             end = mid,
-                            strokeWidth = 4f
+                            strokeWidth = 1.5.dp.toPx()
                         )
 
                         drawLine(
-                            color = baseColor.copy(alpha = 0.6f),
+                            color = baseColor.copy(alpha = 0.2f),
                             start = mid,
                             end = solidEnd,
-                            strokeWidth = 4f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                            strokeWidth = 1.5.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
                         )
                     }
                 }
@@ -393,8 +402,8 @@ fun ForceDirectedMeshGraph(
             
             // Draw Active Routes (overlay)
             simulation.activeRoutes.forEach { (route, intensity) ->
-                val routeColor = Color(0xFFFFD700).copy(alpha = intensity) // Gold
-                val strokeW = 4f * intensity + 2f
+                val routeColor = palette.accentGreen.copy(alpha = intensity)
+                val strokeW = (1.5f * intensity + 1.5f).dp.toPx()
                 
                 for (i in 0 until route.size - 1) {
                     val p1 = nodeMap[route[i]]
@@ -412,7 +421,7 @@ fun ForceDirectedMeshGraph(
             }
 
             // Draw Nodes
-            val labelColor = colorScheme.onSurface.toArgb()
+            val labelColor = palette.ink.toArgb()
             val textPaint = android.graphics.Paint().apply {
                 isAntiAlias = true
                 textSize = 12.sp.toPx()
@@ -426,22 +435,22 @@ fun ForceDirectedMeshGraph(
                 // Pulse glow
                 if (pulse > 0.05f) {
                      drawCircle(
-                        color = Color(0xFF00FF00).copy(alpha = pulse * 0.6f),
+                        color = palette.accentGreen.copy(alpha = pulse * 0.35f),
                         radius = 16f + (pulse * 20f),
                         center = center
                     )
                 }
 
+                // A card-coloured halo lifts the node off the edges beneath it.
                 drawCircle(
-                    color = Color(0xFF00C851),
-                    radius = 16f + (pulse * 4f), // Slight scale up
+                    color = palette.card,
+                    radius = 19f + (pulse * 4f),
                     center = center
                 )
                 drawCircle(
-                    color = Color.White,
-                    radius = 12f + (pulse * 3f),
-                    center = center,
-                    style = Stroke(width = 2f)
+                    color = nodeColor(node.id),
+                    radius = 15f + (pulse * 4f), // Slight scale up
+                    center = center
                 )
                 
                 // Label
@@ -491,7 +500,7 @@ fun ForceDirectedMeshGraph(
                     EdgeTransport.BLE -> Icons.Outlined.Bluetooth
                 },
                 contentDescription = null,
-                tint = colorScheme.onSurface.copy(alpha = 0.82f),
+                tint = palette.inkMuted,
                 modifier = Modifier
                     .offset {
                         IntOffset(
