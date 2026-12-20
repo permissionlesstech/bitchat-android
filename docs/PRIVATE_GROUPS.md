@@ -84,8 +84,9 @@ is used for nothing else.
 ### Group message
 
 Outer fields: `0x01` group ID, `0x02` epoch, `0x03` nonce (12 bytes), `0x04`
-ciphertext. Encryption is ChaCha20-Poly1305 with `groupID ‖ epoch` as additional
-data.
+ciphertext, and `0x05 = 0x01` on a Crew Mode pin without text (see
+[Crew Mode](#crew-mode)). Encryption is ChaCha20-Poly1305 with `groupID ‖ epoch` as
+additional data.
 
 | Encrypted field | Content |
 |---|---|
@@ -97,7 +98,7 @@ data.
 | `0x06` | Older iOS signature, see below |
 | `0x0D` | Signature v2 |
 | `0x07`–`0x09` | Optional proof of the author's Nostr key |
-| `0x0A`–`0x0C` | iOS Crew Mode. Android ignores them |
+| `0x0A`–`0x0C` | Optional Crew Mode pin, check-in and their signature, see below |
 
 Signature v2 is the author's Ed25519 signature over the following, where `len` is
 4 bytes:
@@ -146,6 +147,57 @@ signature v3 is rejected.
 Current iOS releases still reject payloads that lack a valid older signature, so
 Android writes them. That code is in `IosLegacySignatures.kt` and can be deleted as
 soon as iOS stops requiring them.
+
+## Crew Mode
+
+Members can share where they are and how they are, inside the encrypted group message
+and therefore only with the group. It works offline over the mesh, like any group
+message. Both clients offer it in every private group; the state's Crew Mode flag
+(`0x0B`) is kept when Android changes a group, but nothing depends on it.
+
+| Encrypted field | Content |
+|---|---|
+| `0x0A` | Pin, 15 bytes: `lat·10⁶ (int32) ‖ lon·10⁶ (int32) ‖ accuracy m (u16) ‖ heading° (u16, 0xFFFF none) ‖ battery % (u8, 0xFF none) ‖ lifetime s (u16)` |
+| `0x0B` | Check-in, 2 bytes: `status ‖ battery % (0xFF none)`. Status `0` safe, `1` moving, `2` at meetup, `3` need help, `4` SOS |
+| `0x0C` | The author's Ed25519 signature over the telemetry, 64 bytes |
+
+All integers are big-endian. Coordinates are rounded half away from zero to whole
+microdegrees and must lie within ±90° and ±180°. Heading is taken modulo 360, battery
+is capped at 100 and the lifetime is at least 60 seconds (default 1800).
+
+The telemetry signature covers the following, where the message ID has no length
+prefix and each length is one byte, `0` for an absent field:
+
+```text
+"bitchat-crew-v1" ‖ groupID ‖ epoch ‖ messageID ‖ time ‖ len ‖ pin ‖ len ‖ check-in
+```
+
+It binds the pin and check-in to the author and to this one message, so another member
+who holds the group key can neither move a pin nor copy it into another message. A
+field of the wrong size is ignored. If the signature is missing or invalid, both
+fields are dropped and the message text is still shown.
+
+- **Pin.** A pin alone has empty text and is not shown in the chat or notified; the
+  envelope says so with `0x05` so that a receiver need not decrypt to decide. Android
+  reads the location only when the user taps *Update pin* with sharing turned on for
+  that group: one fix at most 2 minutes old, waiting up to 30 seconds. There is no
+  background location and no background location permission.
+- **Check-in.** Its text is `<emoji> <status>`, plus ` · <battery>%` when a pin is
+  attached, in English as on iOS, so clients without Crew Mode show it as a message.
+  It carries the pin of a recent *Update pin* (at most 2 minutes old) if sharing is on.
+  *Need help* and *SOS* are confirmed before they are sent.
+- **Delivery.** Anything with coordinates is sent once, on the mesh and to each
+  member's relay, and is never written to the outbox or retried: a late location is
+  wrong, and a stored one outlives its purpose. A check-in without a pin is queued like
+  any message.
+- **Radar.** Receivers keep the latest pin and check-in of each member in memory only,
+  by group and fingerprint. A newer one replaces an older one, and a pin and a
+  check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
+  are cleared when a member leaves the roster, when we leave or are removed, and on a
+  panic wipe. Whether this device shares its pin is in memory only as well, so sharing
+  is off after a restart.
+- The radar is north-up and centered on our own last pin, with distance and direction
+  computed offline (haversine, initial bearing). No map is loaded.
 
 ## Delivery
 
@@ -200,8 +252,8 @@ opened, and discards all queued work. Android has no Stealth mode yet.
 
 ## Not supported on Android
 
-- **Crew Mode.** Android keeps the flag when it changes a group. Check-ins appear as
-  ordinary text. Location updates are not shown.
+- Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
+  and Stealth mode, which on iOS turns Crew Mode pins off.
 - Photos, files, voice notes and live voice in groups.
 - Wear OS does not take part in groups and does not advertise them. Watches still
   relay group messages.
@@ -215,3 +267,7 @@ supports groups. Invites are offered only to people with that bit.
   verified, forged and malformed input.
 - `GroupCoordinatorTest`: several simulated phones with mesh links and relays.
 - `GroupStoreTest`: storage, limits and wipe.
+- `CrewModeProtocolTest`: Crew Mode wire format, pins and check-ins sealed by iOS,
+  and stripped, forged, moved and malformed telemetry.
+- `CrewRadarStoreTest` and `CrewModeDeliveryTest`: expiry, merging, clearing, and
+  that nothing with coordinates is queued.
