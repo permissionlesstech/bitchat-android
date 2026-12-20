@@ -568,7 +568,30 @@ class BridgeRuntime private constructor(
         val telemetry: BridgeTelemetrySnapshot
     )
 
-    /** Panic wipe: immediately revokes outbound policy, stops timers/subscriptions, clears disk. */
+    /**
+     * Panic phase 1: immediately stops new bridge/gateway work, revokes outbound policy, cancels
+     * pending relay publications, drops queued carriers, and drains [serialDispatcher] so no
+     * in-flight bridged message can land after timelines are cleared.
+     */
+    suspend fun suspendForPanic() {
+        outboundPolicy.set(BridgeOutboundPolicy.DENIED)
+        panicQuiesced = true
+        enabledSnapshot = false
+        activeCellSnapshot = null
+        cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
+        carrierQueue.clear()
+        _uiState.value = BridgeUiState()
+        withContext(serialDispatcher) {
+            carrierQueue.clear()
+            stopMaintenanceLoop()
+            if (relayManagerAccessed) {
+                rendezvousSubscription.close(relayManager::unsubscribe)
+            }
+            localLocationCell = null
+        }
+    }
+
+    /** Panic phase 2: wipes engines, subscriptions, caches, and persisted bridge preferences. */
     @SuppressLint("ApplySharedPref", "UseKtx")
     suspend fun wipe(): Boolean {
         outboundPolicy.set(BridgeOutboundPolicy.DENIED)
@@ -592,6 +615,17 @@ class BridgeRuntime private constructor(
             }
             committed
         }
+    }
+
+    /**
+     * Panic phase 3: restores passive carrier reception (`FROM_GATEWAY` / `FROM_BRIDGE`),
+     * radio deduplication, and offline gateway uplinks after a confirmed wipe while keeping the
+     * Mesh Bridge switch off (`enabled = false`, `outboundPolicy = DENIED`).
+     */
+    fun resumeAfterPanic() {
+        enabledSnapshot = false
+        outboundPolicy.set(BridgeOutboundPolicy.DENIED)
+        panicQuiesced = false
     }
 
     // MARK: - MeshBridgeTrafficHandler

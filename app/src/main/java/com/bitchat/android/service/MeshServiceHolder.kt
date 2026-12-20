@@ -70,6 +70,21 @@ object MeshServiceHolder {
         }
     }
 
+    /**
+     * Panic-safe gossip stop for [owner]: when the last transport detaches, wipes the archive
+     * BEFORE stopping so [GossipSyncManager.stop]'s `persistNow()` cannot flush pre-panic
+     * messages back to disk.
+     */
+    @Synchronized
+    fun stopSharedGossipForPanic(owner: String) {
+        activeGossipOwners.remove(owner)
+        if (activeGossipOwners.isEmpty()) {
+            val mgr = sharedGossipSyncManager
+            try { mgr?.clear(wipeArchive = true) } catch (_: Exception) { }
+            try { mgr?.stop() } catch (_: Exception) { }
+        }
+    }
+
     private class TransportGossipDelegate(
         private val signer: (BitchatPacket) -> BitchatPacket
     ) : GossipSyncManager.Delegate {
@@ -151,21 +166,49 @@ object MeshServiceHolder {
         unifiedMeshService = null
     }
 
-    @Synchronized
     fun clear() {
-        android.util.Log.d(TAG, "Clearing BluetoothMeshService from holder")
-        // Stop first so any dirty public archive is persisted before in-memory teardown,
-        // and preserve the persisted archive across ordinary service stop/restarts.
-        val retiring = sharedGossipSyncManager
-        try { retiring?.stop() } catch (_: Exception) { }
-        try { retiring?.clear(wipeArchive = false) } catch (_: Exception) { }
-        if (retiring != null) {
-            retiring.delegate = null
-            retiringGossipManager = retiring
+        android.util.Log.d(TAG, "Clearing mesh services from holder")
+        // Tear down Wi-Fi Aware outside our monitor so it can safely detach from shared gossip.
+        try { com.bitchat.android.wifiaware.WifiAwareController.stop() } catch (_: Exception) { }
+        synchronized(this) {
+            // Stop first so any dirty public archive is persisted before in-memory teardown,
+            // and preserve the persisted archive across ordinary service stop/restarts.
+            val retiring = sharedGossipSyncManager
+            try { retiring?.stop() } catch (_: Exception) { }
+            try { retiring?.clear(wipeArchive = false) } catch (_: Exception) { }
+            if (retiring != null) {
+                retiring.delegate = null
+                retiringGossipManager = retiring
+            }
+            sharedGossipSyncManager = null
+            activeGossipOwners.clear()
+            meshService = null
+            unifiedMeshService = null
         }
-        sharedGossipSyncManager = null
-        activeGossipOwners.clear()
-        meshService = null
-        unifiedMeshService = null
+    }
+
+    /**
+     * Panic teardown: immediately stops both Wi-Fi Aware and BLE transports (without leave
+     * delays), wipes the shared gossip archive BEFORE stopping it so `persistNow()` cannot
+     * resurrect `public-messages.bin`, and clears all holder references.
+     */
+    fun clearForPanic() {
+        android.util.Log.w(TAG, "Clearing mesh services and wiping gossip archive for panic")
+        try { com.bitchat.android.wifiaware.WifiAwareController.stopForPanic() } catch (_: Exception) { }
+        val oldBluetooth = synchronized(this) { meshService }
+        try { oldBluetooth?.stopForPanic() } catch (_: Exception) { }
+        synchronized(this) {
+            val retiring = sharedGossipSyncManager
+            try { retiring?.clear(wipeArchive = true) } catch (_: Exception) { }
+            try { retiring?.stop() } catch (_: Exception) { }
+            if (retiring != null) {
+                retiring.delegate = null
+                retiringGossipManager = retiring
+            }
+            sharedGossipSyncManager = null
+            activeGossipOwners.clear()
+            meshService = null
+            unifiedMeshService = null
+        }
     }
 }

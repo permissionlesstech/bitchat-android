@@ -420,8 +420,12 @@ class UnifiedMeshService(
     }
 
     override fun clearAllInternalData() {
+        announcementJob?.cancel()
+        announcementJob = null
+        delegate = null
+        try { WifiAwareController.stopForPanic() } catch (_: Exception) { }
         try { bluetooth.clearAllInternalData() } catch (_: Exception) { }
-        try { wifiService()?.clearAllInternalData() } catch (_: Exception) { }
+        try { com.bitchat.android.service.MeshServiceHolder.clearForPanic() } catch (_: Exception) { }
     }
 
     override fun clearAllEncryptionData(): Boolean {
