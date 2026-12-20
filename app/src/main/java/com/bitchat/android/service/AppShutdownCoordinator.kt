@@ -58,6 +58,8 @@ class AppShutdownCoordinator internal constructor(
         restarter = restarter,
         stopTor = { app -> torManager.get().applyMode(app, TorMode.OFF) },
         awaitConversations = {
+            runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() }
+            runCatching { MeshServiceHolder.flushArchive() }
             runCatching { AppStateStore.awaitConversationPersistence() }
             runCatching { MeshServiceHolder.awaitArchiveIdle() }
         },
@@ -73,6 +75,9 @@ class AppShutdownCoordinator internal constructor(
     private var shuttingDown = false
     private var endDecided = false
     private val reopened = CompletableDeferred<Unit>()
+
+    val isShuttingDown: Boolean
+        get() = synchronized(lock) { shuttingDown }
 
     /**
      * Called when the UI or service is opened. Returns false when no shutdown is in flight.

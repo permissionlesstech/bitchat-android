@@ -11,6 +11,7 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.panic.PanicOutcome
+import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
@@ -71,16 +72,24 @@ class ChatSessionStartup @Inject constructor(
 
         loadPersistedState()
         announcePanicOutcomeIfPresent()
-        ContactDirectory.initialize(application) { meshAccess.unified }
+        ContactDirectory.initialize(application) { MeshServiceHolder.unifiedMeshService }
         AppStateStore.canonicalizePrivateChats()
         AppStateStore.reloadConversationPersistence(application)
 
         try {
-            MessageRouter.getInstance(application, meshAccess.unified).onMessageExpired = { messageID ->
+            val router = MessageRouter.getInstance(application, meshAccess.unified)
+            val expiredHandler: (String) -> Unit = { messageID ->
                 messageManager.updateMessageDeliveryStatus(
                     messageID,
                     DeliveryStatus.Failed("Message expired before delivery")
                 )
+            }
+            router.onMessageExpired = expiredHandler
+            sessionScope.addOnCleared {
+                val activeRouter = MessageRouter.tryGetInstance()
+                if (activeRouter?.onMessageExpired === expiredHandler) {
+                    activeRouter.onMessageExpired = null
+                }
             }
         } catch (_: Exception) { }
 

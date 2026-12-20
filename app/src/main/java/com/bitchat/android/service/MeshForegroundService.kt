@@ -199,13 +199,14 @@ class MeshForegroundService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (isShuttingDown) {
+        if (isShuttingDown || shutdownCoordinator()?.isShuttingDown == true) {
+            isShuttingDown = true
             // If started via startForegroundService(ACTION_START) while a quit is finishing,
             // satisfy Android's foreground promotion deadline immediately and ask the shutdown
             // coordinator to restart into a fresh process rather than reviving a half-torn-down one.
             if (intent?.action == ACTION_START) {
-                if (!isInForeground) {
-                    startForegroundCompat(buildNotification(0))
+                if (!isInForeground && startForegroundCompat(buildNotification(0))) {
+                    isInForeground = true
                 }
                 shutdownCoordinator()?.reopenAfterShutdown()
             }
@@ -229,19 +230,27 @@ class MeshForegroundService : Service() {
                 isShuttingDown = true
                 updateJob?.cancel()
                 updateJob = null
+                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() } catch (_: Exception) { }
                 try { stopForeground(true) } catch (_: Exception) { }
                 clearMeshNotifications()
                 isInForeground = false
+                if (unifiedMeshService == null) {
+                    try { meshService?.stopServices() } catch (_: Exception) { }
+                }
                 // Fully stop all background activity, stop Tor (without changing setting), then kill the app
                 shutdownCoordinator()?.requestFullShutdownAndKill(
                     app = application,
                     mesh = unifiedMeshService,
                     notificationManager = notificationManager,
                     stopForeground = {
-                        try { stopForeground(true) } catch (_: Exception) { }
-                        isInForeground = false
+                        scope.launch {
+                            try { stopForeground(true) } catch (_: Exception) { }
+                            isInForeground = false
+                        }
                     },
-                    stopService = { stopSelf() }
+                    stopService = {
+                        scope.launch { stopSelf() }
+                    }
                 )
                 return START_NOT_STICKY
             }

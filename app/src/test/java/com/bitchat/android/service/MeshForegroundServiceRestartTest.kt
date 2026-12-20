@@ -123,6 +123,44 @@ class MeshForegroundServiceRestartTest {
     }
 
     @Test
+    fun `fresh service instance receiving ACTION_START during singleton shutdown refuses to start mesh`() {
+        val blocker = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        val coordinator = spy(
+            AppShutdownCoordinator(
+                relayManager = Lazy { mock<NostrRelayManager>() },
+                powerManager = Lazy { mock<PowerManager>() },
+                restarter = Lazy { ProcessRestarter {} },
+                stopTor = { blocker.await() },
+                awaitConversations = { blocker.await() },
+                clearAppState = {},
+                scope = scope,
+                killProcess = {}
+            )
+        )
+        val firstService = createService().apply { shutdownCoordinatorOverride = coordinator }
+        val recreatedService = createService().apply { shutdownCoordinatorOverride = coordinator }
+
+        mockConstruction(PeerAvailabilityNotifier::class.java).use {
+            firstService.onCreate()
+            recreatedService.onCreate()
+            try {
+                firstService.onStartCommand(Intent(MeshForegroundService.ACTION_QUIT), 0, 1)
+                assertTrue(coordinator.isShuttingDown)
+
+                val result = recreatedService.onStartCommand(Intent(MeshForegroundService.ACTION_START), 0, 2)
+                assertEquals(Service.START_NOT_STICKY, result)
+                verify(coordinator).reopenAfterShutdown()
+                assertEquals(null, MeshServiceHolder.meshService)
+            } finally {
+                blocker.cancel()
+                firstService.onDestroy()
+                recreatedService.onDestroy()
+            }
+        }
+    }
+
+    @Test
     fun `service refuses to start or initialize mesh when StartupWipe is incomplete on launch`() {
         PanicMarker.markPending(context)
         StartupWipe.finishPendingWipe(context) {

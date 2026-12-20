@@ -53,6 +53,16 @@ object MeshServiceHolder {
         }
     }
 
+    /**
+     * Triggers an immediate archive persist on the active shared gossip manager (if any) without
+     * disposing the underlying mesh transport yet, so callers like `AppShutdownCoordinator` can
+     * await disk completion before process termination even while a leave packet is draining.
+     */
+    fun flushArchive() {
+        val current = synchronized(this) { sharedGossipSyncManager }
+        try { current?.stop() } catch (_: Exception) { }
+    }
+
     @Synchronized
     fun startSharedGossip(owner: String) {
         val wasIdle = activeGossipOwners.isEmpty()
