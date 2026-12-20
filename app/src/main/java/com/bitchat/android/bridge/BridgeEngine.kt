@@ -57,7 +57,11 @@ internal class BridgeEngine(
         fun isSenderBlocked(pubkeyHex: String): Boolean = false
         fun deriveBridgeIdentity(cell: String): NostrIdentity?
         fun onStateChanged(state: BridgeUiState)
-        fun onActiveCellChanged(cell: String?)
+        fun onActiveCellChanged(
+            cell: String?,
+            liveLocationToken: Long? = null,
+            announce: Boolean = true
+        )
         /**
          * Live atomic outbound policy snapshot from the runtime, checked synchronously alongside
          * the engine's serial state so opt-out / Nearby-only toggles block queued sends immediately.
@@ -162,7 +166,7 @@ internal class BridgeEngine(
             val hadCell = activeCell != null
             activeCell = null
             activeCellLiveToken = null
-            if (hadCell) deps.onActiveCellChanged(null)
+            if (hadCell) deps.onActiveCellChanged(null, null)
             emitState()
             return
         }
@@ -190,7 +194,7 @@ internal class BridgeEngine(
                 closeRendezvous()
                 activeCell = null
                 activeCellLiveToken = null
-                deps.onActiveCellChanged(null)
+                deps.onActiveCellChanged(null, null)
                 emitState()
             }
             return
@@ -203,10 +207,11 @@ internal class BridgeEngine(
             closeRendezvous()
             activeCell = cell
             activeCellLiveToken = liveToken
-            deps.onActiveCellChanged(cell)
+            deps.onActiveCellChanged(cell, liveToken)
             emitState()
         } else if (tokenChanged) {
             activeCellLiveToken = liveToken
+            deps.onActiveCellChanged(cell, liveToken, announce = false)
         }
 
         val cells = linkedSetOf(cell).apply { addAll(Geohash.neighborsSamePrecision(cell)) }
@@ -229,9 +234,10 @@ internal class BridgeEngine(
     fun onLiveLocationRevoked() {
         if (activeCellLiveToken == null) return
         closeRendezvous()
+        relay.clearPendingDownlinks()
         activeCell = null
         activeCellLiveToken = null
-        deps.onActiveCellChanged(null)
+        deps.onActiveCellChanged(null, null)
         emitState()
         if (isEnabled) {
             refreshRendezvous(forceResubscribe = true)
@@ -407,23 +413,41 @@ internal class BridgeEngine(
         }
     }
 
-    /** Handles incoming `NOSTR_CARRIER` packets for bridge directions. */
+    /** Handles incoming `NOSTR_CARRIER` packets for bridge directions; fails closed before Schnorr verification. */
     fun handleMeshCarrier(
         carrier: NostrCarrierPacket,
         fromPeerId: String,
         directedToUs: Boolean
     ): Boolean = when (carrier.direction) {
         NostrCarrierPacket.Direction.TO_BRIDGE -> {
-            if (!directedToUs) false else {
-                handleUplinkDeposit(carrier, fromPeerId)
-                true
-            }
+            if (!directedToUs) false else handleUplinkDeposit(carrier, fromPeerId)
         }
         NostrCarrierPacket.Direction.FROM_BRIDGE -> {
             if (directedToUs) false else handleDownlinkBroadcast(carrier)
         }
         NostrCarrierPacket.Direction.TO_GATEWAY,
         NostrCarrierPacket.Direction.FROM_GATEWAY -> false
+    }
+
+    /**
+     * Verifies a directed `TO_BRIDGE` carrier addressed to another bridge peer before relaying.
+     *
+     * Deliberately NOT gated on [isEnabled]: relay phones with Mesh Bridge off still forward valid
+     * uplinks toward a reachable bridge while failing closed on malformed framing, non-canonical
+     * precision-6 cells, unsupported kinds, mismatched `#r` tags, stale timestamps, or invalid
+     * Schnorr signatures without depositing, publishing, or injecting locally.
+     */
+    fun verifyDirectedCarrierForRelay(carrier: NostrCarrierPacket): Boolean {
+        if (carrier.direction != NostrCarrierPacket.Direction.TO_BRIDGE) return false
+        val (_, event) = structurallyValidEvent(carrier) ?: return false
+        if (relay.relayedDirectedEventIds.contains(event.id) ||
+            relay.meshBroadcastEventIds.contains(event.id) ||
+            relay.publishedEventIds.contains(event.id)
+        ) {
+            return false
+        }
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        return relay.relayedDirectedEventIds.add(event.id)
     }
 
     fun flushQueuedUplinks() {
@@ -468,7 +492,7 @@ internal class BridgeEngine(
         participantPruneGeneration++
         globalInboundRate.clear()
         perSignerInboundRate.clear()
-        if (hadCell) deps.onActiveCellChanged(null)
+        if (hadCell) deps.onActiveCellChanged(null, null)
         emitState()
     }
 
@@ -476,12 +500,14 @@ internal class BridgeEngine(
     internal val pendingDownlinkCount: Int get() = relay.pendingDownlinks.size
     internal val activeSubscribedCells: Set<String> get() = subscribedCells
 
-    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String) {
-        if (!isEnabled) return
-        val (cell, event) = structurallyValidEvent(carrier) ?: return
-        if (relay.isAlreadyHandledForUplink(event.id)) return
-        if (!relay.allowUplinkDeposit(depositor)) return
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
+    private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String): Boolean {
+        if (!isEnabled) return false
+        // Verify Schnorr before charging the per-depositor rate limit so spoofed unsigned
+        // senderIDs with invalid signatures cannot exhaust a legitimate depositor's quota.
+        val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        if (relay.isAlreadyHandledForUplink(event.id)) return false
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        if (!relay.allowUplinkDeposit(depositor)) return false
 
         val accepted = if (deps.isRelaysConnected()) {
             // Peer-deposited events belong to the depositor's cell, not our live GPS token.
@@ -495,15 +521,18 @@ internal class BridgeEngine(
             relay.enqueueUplink(CarrierRelayEngine.QueuedUplink(depositor, cell, event))
         }
         if (accepted) uplinksAccepted++
+        return true
     }
 
     private fun handleDownlinkBroadcast(carrier: NostrCarrierPacket): Boolean {
         // Passive radio reception: deliberately NOT gated on isEnabled.
         val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        // Check publishedEventIds AFTER Schnorr verification so an attacker reusing a known
+        // published event ID with bogus content/signature cannot be relayed across the mesh.
         if (relay.publishedEventIds.contains(event.id)) {
             return true
         }
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         // Mark AFTER signature verification so forged copies never poison loop suppression.
         val firstMeshArrival = relay.meshBroadcastEventIds.add(event.id)
         if (!firstMeshArrival || !receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) {
@@ -523,18 +552,29 @@ internal class BridgeEngine(
     }
 
     private fun shouldSuppressDownlinkAtSend(pending: CarrierRelayEngine.PendingDownlink): Boolean {
+        if (!isEnabled || pending.scope !in subscribedCells) return true
         val classified = classify(pending.event, pending.scope) as? ClassifiedEvent.Message
             ?: return true
         return classified.inbound.radioMessageIdHint?.let(::radioCopyAlreadyPresent) == true
     }
 
     private fun emitDownlinkBroadcast(pending: CarrierRelayEngine.PendingDownlink): Boolean {
+        if (!isEnabled || pending.scope !in subscribedCells) return false
         val carrier = NostrCarrierPacket.fromNostrEvent(
             NostrCarrierPacket.Direction.FROM_BRIDGE,
             pending.scope,
             pending.event
         ) ?: return false
-        deps.broadcastCarrierToMesh(carrier.encode())
+        val encoded = carrier.encode()
+        val sent = deps.runWithLiveLocationConsent(activeCellLiveToken) {
+            if (!isEnabled || pending.scope !in subscribedCells) {
+                false
+            } else {
+                deps.broadcastCarrierToMesh(encoded)
+                true
+            }
+        }
+        if (!sent) return false
         downlinksSent++
         return true
     }
@@ -577,10 +617,8 @@ internal class BridgeEngine(
     }
 
     private fun closeRendezvous() {
-        if (subscribedCells.isNotEmpty()) {
-            deps.closeRendezvousSubscription()
-            subscribedCells = emptySet()
-        }
+        deps.closeRendezvousSubscription()
+        subscribedCells = emptySet()
     }
 
     private fun structurallyValidEvent(carrier: NostrCarrierPacket): Pair<String, NostrEvent>? {

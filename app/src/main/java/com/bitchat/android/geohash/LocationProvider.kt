@@ -49,11 +49,13 @@ internal interface LocationProvider {
 internal fun createLocationProvider(
     context: Context,
     isAllowed: () -> Boolean = { LiveLocationPrivacyGate.isEnabled }
-): LocationProvider =
-    if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
-        ConnectionResult.SUCCESS
-    ) {
+): LocationProvider {
+    val availability = runCatching {
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+    }.getOrElse { ConnectionResult.SERVICE_MISSING }
+    return if (availability == ConnectionResult.SUCCESS) {
         FusedLocationProvider(context, isAllowed)
     } else {
         SystemLocationProvider(context, isAllowed)
     }
+}

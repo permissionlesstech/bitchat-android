@@ -1,5 +1,6 @@
 package com.bitchat.android.spam
 
+import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.model.BitchatMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -201,9 +202,56 @@ class SpamFilterTest {
 
     @Test
     fun `timestamps older than the backdate window are clamped`() {
-        // Spreading fake timestamps over days must not buy extra budget.
-        val verdicts = (0 until 10).map { send(timestampMs = now - (10 - it) * 86_400_000L) }
+        // Spreading fake timestamps beyond maxBackdateMs must not buy extra budget.
+        val beyondBackdateStart = now - filter.config.maxBackdateMs - 10 * 60_000L
+        val verdicts = (0 until 10).map { send(timestampMs = beyondBackdateStart + it * 60_000L) }
         assertEquals(6, verdicts.count { it == SpamVerdict.ALLOWED })
+    }
+
+    @Test
+    fun `live default filter enforces one hour backdate clamp against older flood attempts`() {
+        assertEquals(60L * 60L * 1_000L, SpamFilterConfig().maxBackdateMs)
+        // 15 messages stamped across 5h..1h20m ago all fall beyond the 1-hour backdate clamp and
+        // collapse onto (now - 1h), so only the initial burst of 6 is admitted.
+        val fiveHoursMs = 5 * 60 * 60 * 1_000L
+        val verdicts = (0 until 15).map { idx ->
+            send(
+                sender = "backdate-flooder",
+                timestampMs = now - fiveHoursMs + idx * 15 * 60_000L
+            )
+        }
+        assertEquals(6, verdicts.count { it == SpamVerdict.ALLOWED })
+        assertEquals(9, verdicts.count { it == SpamVerdict.MESSAGE_RATE })
+    }
+
+    @Test
+    fun `six hour archive configured filter admits fifteen messages spaced across five hours`() {
+        // Explicit 6-hour archive filter (used ephemerally during archive restore) admits 15
+        // distinct messages spaced 20 minutes apart over 5 hours without widening live defaults.
+        val archiveFilter = SpamFilter(
+            config = SpamFilterConfig(maxBackdateMs = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS),
+            clock = { now }
+        )
+        val fiveHoursMs = 5 * 60 * 60 * 1_000L
+        val chronological = (0 until 15).map { idx ->
+            archiveFilter.check(
+                senderKey = "alice-chronological",
+                messageId = "arch-c-$idx",
+                content = prose(),
+                timestampMs = now - fiveHoursMs + idx * 20 * 60_000L
+            )
+        }
+        assertTrue("Expected all 15 chronological 5h messages to pass", chronological.all { it == SpamVerdict.ALLOWED })
+
+        val newestFirst = (14 downTo 0).map { idx ->
+            archiveFilter.check(
+                senderKey = "alice-reverse",
+                messageId = "arch-r-$idx",
+                content = prose(),
+                timestampMs = now - fiveHoursMs + idx * 20 * 60_000L
+            )
+        }
+        assertTrue("Expected all 15 newest-first 5h messages to pass", newestFirst.all { it == SpamVerdict.ALLOWED })
     }
 
     @Test

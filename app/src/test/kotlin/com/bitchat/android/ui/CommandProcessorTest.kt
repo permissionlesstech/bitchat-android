@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.geohash.ChannelID
@@ -7,6 +8,10 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactIdentityResolver
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
@@ -17,6 +22,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageOutboxStore
+import com.bitchat.android.services.MessageRouter
+import java.io.File
+import java.util.UUID
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
@@ -69,6 +79,10 @@ class CommandProcessorTest {
 
   @After
   fun tearDown() {
+    MessageRouter.resetForTesting()
+    MessageRouter.disableSchedulerForTesting = false
+    GeohashConversationRegistry.clear()
+    GeohashAliasRegistry.clear()
     AppStateStore.clear()
   }
 
@@ -156,6 +170,40 @@ class CommandProcessorTest {
     assertTrue(AppStateStore.publicMessages.value.isEmpty())
     assertEquals(1, chatState.getChannelMessagesValue()["#kept"]?.size)
     assertEquals(1, AppStateStore.channelMessages.value["#kept"]?.size)
+  }
+
+  @Test
+  fun `clear in private chat cancels pending outbox messages for selected peer only`() {
+    val selectedPeer = "0102030405060708"
+    val otherPeer = "1112131415161718"
+    whenever(meshService.myPeerID).thenReturn("self")
+    val outboxFile = File(context.cacheDir, "cmd-clear-outbox-${UUID.randomUUID()}.sealed")
+    try {
+      MessageRouter.disableSchedulerForTesting = true
+      MessageRouter.resetForTesting()
+      MessageRouter.outboxStoreFactory = {
+        MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+      }
+      val router = MessageRouter.getInstance(context, meshService)
+      assertEquals(
+        MessageRouter.RouteResult.QUEUED,
+        router.sendPrivate("pending selected", selectedPeer, "alice", "msg-sel")
+      )
+      assertEquals(
+        MessageRouter.RouteResult.QUEUED,
+        router.sendPrivate("pending other", otherPeer, "bob", "msg-other")
+      )
+      assertEquals(2, router.pendingMessageCount())
+
+      chatState.setSelectedPrivateChatPeer(selectedPeer)
+      execute("/clear")
+
+      assertEquals(1, router.pendingMessageCount())
+      assertEquals(selectedPeer, chatState.getSelectedPrivateChatPeerValue())
+    } finally {
+      outboxFile.delete()
+      File(outboxFile.path + ".tmp").delete()
+    }
   }
 
   @Test
@@ -468,5 +516,75 @@ class CommandProcessorTest {
     assertFalse(chatState.getShowMentionSuggestionsValue())
     assertTrue(chatState.getMentionSuggestionsValue().isEmpty())
 
+  }
+
+  @Test
+  fun `msg command via MessageRouter updates delivery status for NOSTR and DROPPED routes`() {
+    val pubkeyHex = "1234567890abcdef".repeat(4)
+    val nostrAlias = "nostr_${pubkeyHex.take(16)}"
+    GeohashConversationRegistry.set(nostrAlias, "s000")
+    GeohashAliasRegistry.put(nostrAlias, pubkeyHex)
+    whenever(meshService.myPeerID).thenReturn("1111222233334444")
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(nostrAlias to "alice"))
+
+    val meshAccess: com.bitchat.android.ui.session.MeshAccess = mock()
+    whenever(meshAccess.unified).thenReturn(meshService)
+    val sessionScope = com.bitchat.android.ui.session.ChatSessionScope.forTest(testScope)
+    val messageSender = com.bitchat.android.ui.session.MessageSender(
+      application = context as Application,
+      state = chatState,
+      messageManager = messageManager,
+      channelManager = channelManager,
+      privateChatManager = mock(),
+      commandProcessor = commandProcessor,
+      geohashSession = mock(),
+      groupChatSession = mock(),
+      privateChatSession = mock(),
+      contactFavorites = mock(),
+      meshAccess = meshAccess,
+      sessionScope = sessionScope
+    )
+    val nostrTransport: NostrTransport = mock()
+    val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")
+    try {
+      MessageRouter.disableSchedulerForTesting = true
+      MessageRouter.resetForTesting()
+      MessageRouter.outboxStoreFactory = {
+        MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+      }
+      MessageRouter.nostrTransportFactory = { nostrTransport }
+      var blocked = false
+      MessageRouter.blockedPeerChecker = { _, _, _ -> blocked }
+
+      // RouteResult.NOSTR -> DeliveryStatus.Sent
+      commandProcessor.processCommand(
+        command = "/msg alice over nostr",
+        meshService = meshService,
+        myPeerID = "1111222233334444",
+        onSendMessage = { _, _, _, _ -> },
+        host = messageSender
+      )
+      val nostrMsg = chatState.getPrivateChatsValue()[nostrAlias]?.single()
+      assertEquals(DeliveryStatus.Sent, nostrMsg?.deliveryStatus)
+
+      // RouteResult.DROPPED -> DeliveryStatus.Failed
+      blocked = true
+      commandProcessor.processCommand(
+        command = "/msg alice blocked drop",
+        meshService = meshService,
+        myPeerID = "1111222233334444",
+        onSendMessage = { _, _, _, _ -> },
+        host = messageSender
+      )
+      val droppedMsg = chatState.getPrivateChatsValue()[nostrAlias]?.last()
+      assertEquals(
+        DeliveryStatus.Failed("Message could not be sent"),
+        droppedMsg?.deliveryStatus
+      )
+    } finally {
+      sessionScope.clear()
+      outboxFile.delete()
+      File(outboxFile.path + ".tmp").delete()
+    }
   }
 }

@@ -55,12 +55,22 @@ interface MeshBridgeTrafficHandler {
     fun onVerifiedAnnouncement(peerID: String, announcement: IdentityAnnouncement)
 
     /**
-     * Handles an incoming `NOSTR_CARRIER` (0x28) payload.
+     * Verifies and handles an incoming `NOSTR_CARRIER` (0x28) payload.
      *
-     * Returns true when the packet is structurally well-formed for its addressing mode so the
-     * packet processor may refresh peer liveness and relay broadcasts.
+     * Suspends through bounded structural, kind, canonical geohash, freshness, and Schnorr
+     * signature verification and returns true only when verification succeeds so the packet
+     * processor never relays forged/malformed carriers.
      */
-    fun onNostrCarrier(payload: ByteArray, fromPeerID: String, directedToUs: Boolean): Boolean
+    suspend fun onNostrCarrier(payload: ByteArray, fromPeerID: String, directedToUs: Boolean): Boolean
+
+    /**
+     * Verifies a directed `NOSTR_CARRIER` (0x28) addressed to another peer before mesh relay.
+     *
+     * Suspends through the same bounded queue, structural, kind, canonical geohash, freshness,
+     * tag-matching, and Schnorr verification checks as [onNostrCarrier], without depositing,
+     * publishing, or injecting locally.
+     */
+    suspend fun verifyDirectedNostrCarrierForRelay(payload: ByteArray, fromPeerID: String): Boolean
 }
 
 object MeshBridgeTraffic {

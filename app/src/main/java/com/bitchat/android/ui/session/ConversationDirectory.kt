@@ -322,6 +322,14 @@ class ConversationDirectory @Inject constructor(
             wasMuted = wasMuted,
             draft = draft
         ) ?: return null
+        runCatching {
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                router.cancelOutboxFor(canonicalID)
+                if (peerOrConversationID != canonicalID) {
+                    router.cancelOutboxFor(peerOrConversationID)
+                }
+            }
+        }
         conversationListPreferences.removeConversation(canonicalID)
 
         state.setPrivateChats(
