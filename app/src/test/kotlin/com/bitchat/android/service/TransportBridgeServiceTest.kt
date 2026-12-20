@@ -109,4 +109,21 @@ class TransportBridgeServiceTest {
         )
         assertEquals(2, attempts)
     }
+
+    @Test
+    fun `hasOtherTransportSession reports sessions only on other registered transports`() {
+        val peerID = "0102030405060708"
+        val sourceId = "source-${UUID.randomUUID()}"
+        TransportBridgeService.register(
+            targetId,
+            object : TransportBridgeService.TransportLayer {
+                override fun send(packet: RoutedPacket) = Unit
+                override fun hasEstablishedNoiseSession(peerID: String): Boolean = peerID == "0102030405060708"
+            }
+        )
+
+        assertTrue(TransportBridgeService.hasOtherTransportSession(sourceId, peerID))
+        assertFalse(TransportBridgeService.hasOtherTransportSession(targetId, peerID))
+        assertFalse(TransportBridgeService.hasOtherTransportSession(sourceId, "1112131415161718"))
+    }
 }

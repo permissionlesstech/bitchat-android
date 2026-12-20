@@ -94,7 +94,8 @@ object TestHookDriver {
             "inject_peers" -> injectPeers(intent.getStringExtra("peers"))
             "state" -> state(context)
             "clear_results" -> clearResults(context)
-            else -> err(cmd, "unknown command: $cmd")
+            else -> GroupTestHook.execute(context, cmd, intent)
+                ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
     }

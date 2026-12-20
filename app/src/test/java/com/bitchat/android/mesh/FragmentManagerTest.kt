@@ -391,4 +391,337 @@ class FragmentManagerTest {
 
         assertCompletes(original, fragments.last())
     }
+
+    @Test
+    fun `1 MiB v2 file transfer above 256 fragments round-trips through reassembly`() {
+        val payload = ByteArray(1024 * 1024).also { Random(0x5A17).nextBytes(it) }
+        val original = BitchatPacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = 1u,
+            payload = payload,
+            signature = ByteArray(64) { 0x33 },
+            ttl = 7u
+        )
+
+        val fragments = fragmentManager.createFragments(
+            packet = original,
+            maxFragments = com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS,
+            maxFrameBytes = com.bitchat.android.protocol.PacketPayloadLimits.maxFrameBytes(original.type)
+        )
+        assertTrue("1 MiB file must require >256 fragments, got ${fragments.size}", fragments.size > 2_000)
+        assertTrue(
+            "1 MiB file must stay within iOS 10,000 fragment cap",
+            fragments.size <= com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS
+        )
+
+        feedAllButLast(fragments)
+        assertCompletes(original, fragments.last())
+        assertEquals(0L, fragmentManager.globalBufferedBytesForTesting())
+    }
+
+    @Test
+    fun `fragment count boundary accepts 10000 and rejects 10001`() {
+        val idAccepted = ByteArray(8) { 0x11 }
+        val accepted = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(
+                fragmentID = idAccepted,
+                index = 0,
+                total = com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS,
+                originalType = MessageType.FILE_TRANSFER.value,
+                data = byteArrayOf(0x01)
+            ).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(accepted))
+        assertEquals(
+            1L + com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES,
+            fragmentManager.globalBufferedBytesForTesting()
+        )
+
+        val idRejected = ByteArray(8) { 0x12 }
+        val rejected = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(
+                fragmentID = idRejected,
+                index = 0,
+                total = com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS + 1,
+                originalType = MessageType.FILE_TRANSFER.value,
+                data = byteArrayOf(0x01)
+            ).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(rejected))
+        assertEquals(
+            1L + com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES,
+            fragmentManager.globalBufferedBytesForTesting()
+        )
+    }
+
+    @Test
+    fun `nested fragment claiming originalType FRAGMENT is rejected`() {
+        val nested = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(
+                fragmentID = ByteArray(8) { 0x22 },
+                index = 0,
+                total = 2,
+                originalType = MessageType.FRAGMENT.value,
+                data = byteArrayOf(0x01, 0x02)
+            ).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(nested))
+        assertEquals(0L, fragmentManager.globalBufferedBytesForTesting())
+    }
+
+    @Test
+    fun `non-media fragment stream is bounded by its per-type frame ceiling`() {
+        val announceCap = com.bitchat.android.protocol.PacketPayloadLimits.maxFrameBytes(MessageType.ANNOUNCE.value)
+        val fragId = ByteArray(8) { 0x33 }
+        val firstChunk = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(
+                fragmentID = fragId,
+                index = 0,
+                total = 2,
+                originalType = MessageType.ANNOUNCE.value,
+                data = ByteArray(announceCap) { 0x41 }
+            ).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(firstChunk))
+        assertTrue(fragmentManager.globalBufferedBytesForTesting() > announceCap.toLong())
+
+        // One byte past announceCap must be rejected without crashing or growing the set.
+        val before = fragmentManager.globalBufferedBytesForTesting()
+        val overflowChunk = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(
+                fragmentID = fragId,
+                index = 1,
+                total = 2,
+                originalType = MessageType.ANNOUNCE.value,
+                data = byteArrayOf(0x42)
+            ).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(overflowChunk))
+        assertEquals(before, fragmentManager.globalBufferedBytesForTesting())
+    }
+
+    @Test
+    fun `reassembled packet whose inner type differs from claimed originalType is dropped and freed`() {
+        val innerAnnounce = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = ByteArray(800) { (it % 251).toByte() },
+            ttl = 7u
+        )
+        val encoded = innerAnnounce.toBinaryData(padding = false)!!
+        val half = encoded.size / 2
+        val fragId = ByteArray(8) { 0x44 }
+        val f0 = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(fragId, 0, 2, MessageType.FILE_TRANSFER.value, encoded.copyOfRange(0, half)).encode(),
+            ttl = 7u
+        )
+        val f1 = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(fragId, 1, 2, MessageType.FILE_TRANSFER.value, encoded.copyOfRange(half, encoded.size)).encode(),
+            ttl = 7u
+        )
+
+        assertNull(fragmentManager.handleFragment(f0))
+        assertNull(fragmentManager.handleFragment(f1))
+        assertEquals("Completed spoofed set must be freed immediately", 0L, fragmentManager.globalBufferedBytesForTesting())
+    }
+
+    @Test
+    fun `map entry overhead bounds tiny-fragment floods and releases cleanly on clear`() {
+        val overhead = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES
+        val maxGlobal = com.bitchat.android.util.AppConstants.Fragmentation.MAX_GLOBAL_FRAGMENT_TOTAL_BYTES
+        val perEntryCharge = 1L + overhead
+        val fragId = ByteArray(8) { 0x55 }
+
+        // First fragment charges data (1) + entry overhead (64) = 65 bytes.
+        val f0 = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(fragId, 0, 10, MessageType.FILE_TRANSFER.value, byteArrayOf(0x01)).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(f0))
+        assertEquals(perEntryCharge, fragmentManager.globalBufferedBytesForTesting())
+
+        // Identical duplicate must not add another entry charge.
+        assertNull(fragmentManager.handleFragment(f0))
+        assertEquals(perEntryCharge, fragmentManager.globalBufferedBytesForTesting())
+
+        // Fill multiple streams with 1-byte fragments until the 4 MiB global cap rejects new entries.
+        var acceptedEntries = 1L
+        var rejectedByGlobalCap = false
+        outer@ for (stream in 1..63) {
+            val streamId = ByteArray(8) { if (it == 0) stream.toByte() else 0x5A }
+            for (idx in 0 until 2_000) {
+                val pkt = BitchatPacket(
+                    version = 1u,
+                    type = MessageType.FRAGMENT.value,
+                    senderID = hexStringToByteArray(senderID),
+                    recipientID = null,
+                    timestamp = 1u,
+                    payload = FragmentPayload(streamId, idx, 10_000, MessageType.FILE_TRANSFER.value, byteArrayOf(0x02)).encode(),
+                    ttl = 7u
+                )
+                val before = fragmentManager.globalBufferedBytesForTesting()
+                fragmentManager.handleFragment(pkt)
+                if (fragmentManager.globalBufferedBytesForTesting() == before) {
+                    rejectedByGlobalCap = true
+                    break@outer
+                }
+                acceptedEntries += 1
+            }
+        }
+        assertTrue("Global cap must stop tiny-fragment map flood", rejectedByGlobalCap)
+        assertEquals(acceptedEntries * perEntryCharge, fragmentManager.globalBufferedBytesForTesting())
+        assertTrue(fragmentManager.globalBufferedBytesForTesting() <= maxGlobal)
+        assertTrue(fragmentManager.globalBufferedBytesForTesting() + perEntryCharge > maxGlobal)
+
+        fragmentManager.clearAllFragments()
+        assertEquals(0L, fragmentManager.globalBufferedBytesForTesting())
+    }
+
+    @Test
+    fun `sliding inactivity timeout keeps active long transfer alive past 30s but reaps stalled duplicates`() {
+        var nowMs = 1_000L
+        val timedManager = FragmentManager { nowMs }
+        try {
+            val payload = ByteArray(1_600) { (it % 251).toByte() }
+            val original = BitchatPacket(
+                version = 2u,
+                type = MessageType.FILE_TRANSFER.value,
+                senderID = hexStringToByteArray(senderID),
+                recipientID = hexStringToByteArray(recipientID),
+                timestamp = 1u,
+                payload = payload,
+                ttl = 7u
+            )
+            val fragments = timedManager.createFragments(original)
+            assertTrue("Need at least 4 fragments", fragments.size >= 4)
+
+            // Deliver fragments spaced 15s apart (>45s total wall time > 30s timeout).
+            for (i in 0 until fragments.size - 1) {
+                assertNull(timedManager.handleFragment(fragments[i]))
+                nowMs += 15_000L
+                timedManager.cleanupOldFragments()
+            }
+            val completed = timedManager.handleFragment(fragments.last())
+            assertNotNull("Active transfer making progress must not expire after 30s total", completed)
+            assertTrue(original.payload.contentEquals(completed!!.payload))
+
+            // Start a second stream, stall it, and replay fragment 0 every 15s — duplicates must NOT refresh timeout.
+            val stalledFragments = timedManager.createFragments(original)
+            assertNull(timedManager.handleFragment(stalledFragments[0]))
+            nowMs += 20_000L
+            assertNull(timedManager.handleFragment(stalledFragments[0])) // duplicate
+            timedManager.cleanupOldFragments()
+            assertTrue("Still under 30s since first fragment", timedManager.globalBufferedBytesForTesting() > 0L)
+
+            nowMs += 15_000L // 35s since last new fragment, only 15s since duplicate
+            timedManager.cleanupOldFragments()
+            assertEquals("Stalled stream must expire even if duplicates were replayed", 0L, timedManager.globalBufferedBytesForTesting())
+
+            // Slow-loris stream dripping one new chunk every 20s must still be reaped after 5 minutes total.
+            val slowId = ByteArray(8) { 0x77 }
+            val startMs = nowMs
+            var idx = 0
+            while (nowMs - startMs <= com.bitchat.android.util.AppConstants.Fragmentation.MAX_ASSEMBLY_LIFETIME_MS) {
+                val pkt = BitchatPacket(
+                    version = 1u,
+                    type = MessageType.FRAGMENT.value,
+                    senderID = hexStringToByteArray(senderID),
+                    recipientID = null,
+                    timestamp = 1u,
+                    payload = FragmentPayload(slowId, idx++, 10_000, MessageType.FILE_TRANSFER.value, byteArrayOf(0x01)).encode(),
+                    ttl = 7u
+                )
+                assertNull(timedManager.handleFragment(pkt))
+                nowMs += 20_000L
+            }
+            assertTrue("Slow-loris set is buffered before cleanup", timedManager.globalBufferedBytesForTesting() > 0L)
+            timedManager.cleanupOldFragments()
+            assertEquals(
+                "Slow-loris stream exceeding max assembly lifetime must be reaped",
+                0L,
+                timedManager.globalBufferedBytesForTesting()
+            )
+        } finally {
+            timedManager.shutdown()
+        }
+    }
+
+    @Test
+    fun `undecodable completed fragment set releases global buffer immediately`() {
+        val fragId = ByteArray(8) { 0x66 }
+        val garbage = byteArrayOf(0x7F, 0x00, 0x01, 0x02) // invalid version 0x7F
+        val f0 = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(fragId, 0, 2, MessageType.FILE_TRANSFER.value, garbage.copyOfRange(0, 2)).encode(),
+            ttl = 7u
+        )
+        val f1 = BitchatPacket(
+            version = 1u,
+            type = MessageType.FRAGMENT.value,
+            senderID = hexStringToByteArray(senderID),
+            recipientID = null,
+            timestamp = 1u,
+            payload = FragmentPayload(fragId, 1, 2, MessageType.FILE_TRANSFER.value, garbage.copyOfRange(2, 4)).encode(),
+            ttl = 7u
+        )
+        assertNull(fragmentManager.handleFragment(f0))
+        assertTrue(fragmentManager.globalBufferedBytesForTesting() > 0L)
+        assertNull(fragmentManager.handleFragment(f1))
+        assertEquals(0L, fragmentManager.globalBufferedBytesForTesting())
+    }
 }

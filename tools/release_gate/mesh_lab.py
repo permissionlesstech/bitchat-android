@@ -705,6 +705,89 @@ def scenario_raw(a: Device, b: Device) -> dict:
     return {"send": result}
 
 
+def _group(device: Device, group: str) -> dict | None:
+    groups = device.cmd_ok("group_state")["groups"]
+    return next((g for g in groups if g["group"] == group), None)
+
+
+def _group_wait(device: Device, group: str, timeout_s: int = 90, **condition: object) -> dict:
+    result = device.cmd("group_wait", timeout_s * 1000, group=group, **condition)
+    if not result.get("reached"):
+        raise MeshLabError(f"[{device.alias}] group did not reach {condition}")
+    return result
+
+
+def _group_message(sender: Device, receiver: Device, group: str, label: str) -> str:
+    token = f"{label}-{uuid.uuid4().hex[:8]}"
+    sender.cmd_ok("group_send", group=group, content=token)
+    _group_wait(receiver, group, contains=token)
+    return token
+
+
+def scenario_group(a: Device, b: Device) -> dict:
+    """Private group between two phones: invite, both directions, co-admin, restart, removal.
+
+    A founds the group and invites B in one step. B is then made co-admin and demoted
+    again, leaves range and comes back, restarts, and is finally removed. Each step checks
+    the epoch on both phones and that messages arrive.
+    """
+    id_a, id_b = whoami(a), whoami(b)
+    fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Mesh Lab", invitees=fp_b)
+    group = created["group"]
+    steps: dict[str, object] = {"created": created["message"]}
+
+    _group_wait(b, group, epoch=2)
+    steps["a_to_b"] = _group_message(a, b, group, "a")
+    steps["b_to_a"] = _group_message(b, a, group, "b")
+
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=True)
+    state_b = _group_wait(b, group, epoch=3)
+    assert fp_b in _group(b, group)["admins"], state_b
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=False)
+    _group_wait(b, group, epoch=4)
+    assert fp_b not in _group(b, group)["admins"]
+    assert _group(b, group)["creator"] == fp_a
+    steps["co_admin"] = "promoted and demoted"
+
+    # Out of range: the message waits on A and arrives once B is back.
+    b.cmd_ok("ble", enabled=False)
+    away = f"away-{uuid.uuid4().hex[:8]}"
+    a.cmd_ok("group_send", group=group, content=away)
+    time.sleep(5)
+    b.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    _group_wait(b, group, timeout_s=180, contains=away)
+    steps["delivered_after_return"] = away
+
+    # B restarts: group, key and history are read back from the sealed store.
+    b.force_stop()
+    b.launch()
+    b.cmd_ok("start")
+    after = _group(b, group)
+    assert after is not None and after["epoch"] == 4, after
+    assert any(m["content"] == away for m in after["messages"]), after
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    steps["after_restart"] = _group_message(b, a, group, "restart")
+
+    a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    # The notice can be lost on a session that went stale while B restarted. A message B
+    # cannot open then makes B ask for the key, and A answers with the notice again.
+    a.cmd_ok("group_send", group=group, content=f"after-{uuid.uuid4().hex[:8]}")
+    _group_wait(b, group, absent=True)
+    assert _group(a, group)["epoch"] == 5
+    steps["removed"] = True
+    return steps
+
+
 # MARK: - session / identity churn scenarios
 
 def _dm_roundtrip(a: Device, b: Device, id_a: str, id_b: str) -> dict:
@@ -875,15 +958,15 @@ def scenario_identity_reset(a: Device, b: Device) -> dict:
 
 
 def scenario_file_oversize(a: Device, b: Device, fixtures: dict[str, dict]) -> dict:
-    """Oversized broadcast file must be rejected sender-side (>256 fragments)."""
-    fixture = fixtures["medium_512k.bin"]
+    """Oversized broadcast file must be rejected sender-side (> framed-file ceiling)."""
+    fixture = fixtures["large_2m.bin"]
     remote = a.push_fixture(fixture["path"])
     send = a.cmd("file_send", timeout_ms=60_000, path=remote)
     rejected = send.get("status") == "error" and "rejected" in send.get("error", "")
     if not rejected:
         raise MeshLabError(f"expected sender-side rejection, got: {send}")
     # Receiver must not see any file appear.
-    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="medium_512k")
+    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="large_2m")
     if recv.get("status") == "ok":
         raise MeshLabError(f"receiver unexpectedly saved an oversized file: {recv}")
     return {"send": send, "receiver_saw_file": False}
@@ -896,14 +979,14 @@ SCENARIOS = {
     "broadcast_spam": scenario_broadcast_spam,
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
-    # Broadcast transfers are receiver-capped at 256 fragments (~120 KB); only
-    # the small fixture is end-to-end receivable.
+    # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
+    # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(
         a, b,
         make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["small_1k.bin"]),
     ),
     "file_oversize": lambda a, b: scenario_file_oversize(
-        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")))
+        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["large_2m.bin"])
     ),
     # Private media is hard-capped at 256 fragments (PrivateMediaTransfer), so only
     # the small fixture fits; larger sizes are expected to be rejected by the sender.
@@ -916,6 +999,7 @@ SCENARIOS = {
     "raw": scenario_raw,
     "session_recovery": scenario_session_recovery,
     "identity_reset": scenario_identity_reset,
+    "group": scenario_group,
 }
 
 # Scenarios supported when device B is a watch (file scenarios are receive-only: phone sends,

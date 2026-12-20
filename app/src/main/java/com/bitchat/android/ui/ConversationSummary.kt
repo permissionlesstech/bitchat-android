@@ -3,6 +3,9 @@ package com.bitchat.android.ui
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.ReactionHistory
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
@@ -16,6 +19,8 @@ internal data class ConversationSummary(
     val latestActivityOrder: Long,
     val latestMessageType: BitchatMessageType,
     val latestMessagePreview: String,
+    /** Emoji of the latest message when it is a reaction; shown instead of the preview. */
+    val latestReaction: String? = null,
     val latestMessageIsOutgoing: Boolean = false,
     val latestDeliveryStatus: DeliveryStatus? = null,
     val transport: DirectMessageTransport,
@@ -79,6 +84,16 @@ internal fun buildConversationSummaries(
             message.sender.lowercase() in currentUsers ||
                 message.senderPeerID?.lowercase() in currentUsers
 
+        // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
+        val preview = if (MessageReactionCodec.isReaction(latest)) {
+            ReactionHistory.latestForPreview(
+                messages.sortedWith(compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }),
+                ::isOutgoing
+            ) ?: latest
+        } else {
+            latest
+        }
+
         val incoming = messages.filterNot {
             isOutgoing(it) || it.sender == "system"
         }
@@ -117,10 +132,11 @@ internal fun buildConversationSummaries(
             latestMessageAt =
                 PrivateMessageArrivalOrder.receivedAtOf(latest.id) ?: latest.timestamp.time,
             latestActivityOrder = activityOrder(latest),
-            latestMessageType = latest.type,
-            latestMessagePreview = latest.conversationPreview(),
-            latestMessageIsOutgoing = isOutgoing(latest),
-            latestDeliveryStatus = latest.deliveryStatus,
+            latestMessageType = preview.type,
+            latestMessagePreview = preview.conversationPreview(),
+            latestReaction = MessageReactionCodec.parse(preview)?.emoji,
+            latestMessageIsOutgoing = isOutgoing(preview),
+            latestDeliveryStatus = preview.deliveryStatus,
             transport = if (isNostrConversation) {
                 DirectMessageTransport.NOSTR
             } else {
@@ -174,10 +190,9 @@ private fun isNostrConversationKey(value: String): Boolean =
 
 private fun BitchatMessage.conversationPreview(): String {
     val preview = when (type) {
-        BitchatMessageType.File -> content
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-        else -> content
+        // A reply previews what its author wrote, not the quote, as on iOS.
+        BitchatMessageType.Message -> com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
+        else -> mediaFileName
     }
     return preview
         .replace(CONVERSATION_PREVIEW_WHITESPACE, " ")

@@ -70,7 +70,7 @@ class PasswordProtectedChannelRobolectricTest {
             command,
             mesh,
             myPeerID,
-            { content, _, target -> forwarded += content to target },
+            { content, _, target, _ -> forwarded += content to target },
             viewModel = null
         )
     }
@@ -140,6 +140,7 @@ class PasswordProtectedChannelRobolectricTest {
                 messages,
                 channels,
                 scope,
+                internetMedia = mock(),
                 mediaWorkDispatcher = Dispatchers.Unconfined,
                 getMeshService = { mesh }
             )

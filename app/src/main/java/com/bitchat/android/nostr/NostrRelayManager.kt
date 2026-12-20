@@ -58,6 +58,7 @@ class NostrRelayManager internal constructor(
         // throttle persistently failing relays so dead endpoints stop waking Tor/TLS every 5m.
         private const val BACKGROUND_DEAD_RELAY_BACKOFF_MS = 15 * 60_000L
         private const val BACKGROUND_DEAD_RELAY_MIN_ATTEMPTS = 4
+        private const val PUBLISH_CONFIRMATION_TIMEOUT_MS = 10_000L
         const val OWNER_LEGACY = "legacy"
         const val OWNER_BACKGROUND = "background"
         
@@ -144,7 +145,9 @@ class NostrRelayManager internal constructor(
          * shared deduplicator. For observers that must not consume events other subscriptions
          * still need (the globe activity sweep overlaps the open chat's subscription).
          */
-        val observeOnly: Boolean = false
+        val observeOnly: Boolean = false,
+        /** Optional callback invoked when a relay emits EOSE for this subscription. */
+        val onEose: (() -> Unit)? = null
     )
     
     // Event deduplication system
@@ -152,6 +155,7 @@ class NostrRelayManager internal constructor(
     
     // Bounded per-relay delivery queue for reconnect reliability.
     private val messageQueue = NostrPendingEventQueue(MAX_QUEUED_EVENTS)
+    private val publishConfirmations = NostrPublishConfirmations()
     
     // Subscription validation timer
     private var subscriptionValidationJob: Job? = null
@@ -374,7 +378,14 @@ class NostrRelayManager internal constructor(
         includeDefaults: Boolean = false,
         nRelays: Int = 5,
         owner: String = OWNER_LEGACY,
-        liveLocationToken: Long? = null
+        liveLocationToken: Long? = null,
+        /**
+         * Bypass the process-wide deduplicator and invoke [handler] synchronously on the socket
+         * thread. For callers that keep their own per-session id sets and must see relay replays
+         * after re-subscribing (the deduplicator never forgets an id it has seen).
+         */
+        observeOnly: Boolean = false,
+        onEose: (() -> Unit)? = null
     ): String {
         if (!isNetworkActionAllowed(liveLocationToken)) return id
         ensureGeohashRelaysConnected(
@@ -391,7 +402,9 @@ class NostrRelayManager internal constructor(
             handler = handler,
             targetRelayUrls = relayUrls,
             owner = owner,
-            liveLocationToken = liveLocationToken
+            liveLocationToken = liveLocationToken,
+            observeOnly = observeOnly,
+            onEose = onEose
         ).also { subscriptionId ->
             activeSubscriptions[subscriptionId]?.let { subscription ->
                 activeSubscriptions[subscriptionId] =
@@ -648,6 +661,7 @@ class NostrRelayManager internal constructor(
         sockets.forEach { webSocket ->
             webSocket.close(1000, "Manual disconnect")
         }
+        publishConfirmations.failAll()
 
         // Preserve logical subscriptions for controlled resets, but forget per-socket state.
         subscriptions.clear()
@@ -695,6 +709,48 @@ class NostrRelayManager internal constructor(
         if (!queued) return
     }
     
+    /** Whether a relay that carries direct messages is connected. */
+    val isDirectMessageRelayConnected: Boolean
+        get() = isDirectMessageRelayConnected(relays.value)
+
+    fun isDirectMessageRelayConnected(relays: List<Relay>): Boolean =
+        relays.any { it.isConnected && it.url in DEFAULT_RELAYS }
+
+    /**
+     * Publishes [event] to the connected default relays and reports whether one accepted it.
+     * Unlike [sendEvent], nothing is queued for later. The caller keeps the message and retries.
+     */
+    fun sendEventConfirmed(event: NostrEvent, onResult: (Boolean) -> Unit) {
+        val sockets = relays.value
+            .filter { it.isConnected && it.url in DEFAULT_RELAYS }
+            .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
+        if (sockets.isEmpty()) return onResult(false)
+        publishConfirmations.expect(event.id, sockets.mapTo(HashSet()) { it.first }, onResult)
+        scope.launch {
+            sockets.forEach { (relayUrl, webSocket) ->
+                if (!sendToRelay(event, webSocket, relayUrl)) {
+                    publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
+                }
+            }
+            delay(PUBLISH_CONFIRMATION_TIMEOUT_MS)
+            publishConfirmations.onTimeout(event.id)
+        }
+    }
+
+    /** Whether any of the target relay URLs currently has an active connection. */
+    fun isAnyRelayConnected(relayUrls: Collection<String>): Boolean {
+        if (relayUrls.isEmpty()) return false
+        val targetSet = relayUrls.toSet()
+        return synchronized(relaysList) {
+            relaysList.any { it.isConnected && it.url in targetSet }
+        }
+    }
+
+    /** Publish an event to the built-in default relay set (e.g., for opt-in public identity posts). */
+    fun sendEventToDefaultRelays(event: NostrEvent, liveLocationToken: Long? = null) {
+        sendEvent(event, Companion.defaultRelays(), liveLocationToken)
+    }
+
     /**
      * Subscribe to events matching a filter
      * The subscription will be automatically re-established on reconnection
@@ -706,7 +762,8 @@ class NostrRelayManager internal constructor(
         targetRelayUrls: List<String>? = null,
         owner: String = OWNER_LEGACY,
         liveLocationToken: Long? = null,
-        observeOnly: Boolean = false
+        observeOnly: Boolean = false,
+        onEose: (() -> Unit)? = null
     ): String {
         val subscriptionInfo = SubscriptionInfo(
             id = id,
@@ -715,7 +772,8 @@ class NostrRelayManager internal constructor(
             targetRelayUrls = targetRelayUrls?.toSet(),
             owner = owner,
             liveLocationToken = liveLocationToken,
-            observeOnly = observeOnly
+            observeOnly = observeOnly,
+            onEose = onEose
         )
         
         runNetworkAction(liveLocationToken) {
@@ -1236,10 +1294,19 @@ class NostrRelayManager internal constructor(
                 }
 
                 is NostrResponse.EndOfStoredEvents -> {
-                    // No action needed
+                    val subscriptionInfo = activeSubscriptions[response.subscriptionId]
+                    val eoseCallback = subscriptionInfo?.onEose
+                    if (eoseCallback != null) {
+                        scope.launch(Dispatchers.Main) {
+                            if (isNetworkActionAllowed(subscriptionInfo.liveLocationToken)) {
+                                eoseCallback()
+                            }
+                        }
+                    }
                 }
 
                 is NostrResponse.Ok -> {
+                    publishConfirmations.onAnswer(response.eventId, relayUrl, response.accepted)
                     val wasGiftWrap = pendingGiftWrapIDs.remove(response.eventId)
                     if (!response.accepted) {
                         val level = if (wasGiftWrap) Log.WARN else Log.ERROR
@@ -1269,6 +1336,7 @@ class NostrRelayManager internal constructor(
         // Ignore callbacks from intentionally closed or replaced sockets. They must not remove a
         // newer socket or schedule a reconnect after a controlled disconnect/privacy revocation.
         if (!connections.remove(relayUrl, webSocket)) return
+        publishConfirmations.onRelayGone(relayUrl)
         subscriptions.remove(relayUrl)
         handleCurrentDisconnection(relayUrl, error, liveLocationToken)
     }

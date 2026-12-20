@@ -144,6 +144,7 @@ class PacketProcessor(
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
             MessageType.MESSAGE -> handleMessage(routed)
             MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
+            MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> handleFragment(routed)
@@ -202,6 +203,11 @@ class PacketProcessor(
      */
     private suspend fun handleMessage(routed: RoutedPacket) {
         delegate?.handleMessage(routed)
+    }
+
+    /** Rejected group packets are not relayed and do not prove the sender is nearby. */
+    private suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
+        return delegate?.handleGroupMessage(routed) ?: false
     }
     
     /**
@@ -292,6 +298,7 @@ interface PacketProcessorDelegate {
     suspend fun handleNoiseEncrypted(routed: RoutedPacket): Boolean
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
     suspend fun handleMessage(routed: RoutedPacket)
+    suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
     fun handleFragment(packet: BitchatPacket): BitchatPacket?

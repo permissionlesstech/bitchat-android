@@ -1,6 +1,7 @@
 package com.bitchat.android.sync
 
 import android.util.Log
+import com.bitchat.android.mesh.GroupMessagePacketPolicy
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.model.RequestSyncPacket
@@ -20,7 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 
 /**
  * Gossip-based synchronization manager using on-demand GCS filters.
- * Tracks seen public packets (ANNOUNCE, broadcast MESSAGE) and periodically requests sync
+ * Tracks seen public packets (ANNOUNCE, broadcast MESSAGE, opaque GROUP_MESSAGE) and periodically requests sync
  * from neighbors. Responds to REQUEST_SYNC by sending missing packets.
  */
 class GossipSyncManager(
@@ -48,6 +49,9 @@ class GossipSyncManager(
 
     companion object {
         private const val TAG = "GossipSyncManager"
+        private const val GROUP_MESSAGE_CAPACITY = 200
+        private const val GROUP_MESSAGE_MAX_BYTES = 4 * 1024 * 1024
+        private val SYNCED_TYPES = SyncTypeFlags.PUBLIC_MESSAGES.union(SyncTypeFlags.GROUP_MESSAGE)
         const val DEFAULT_SYNC_INTERVAL_MS: Long = 30_000L
         const val FOREGROUND_LOW_BATTERY_SYNC_INTERVAL_MS: Long = 60_000L
 
@@ -77,6 +81,8 @@ class GossipSyncManager(
     // Stored packets for sync:
     // - broadcast messages: keep up to seenCapacity() most recent, keyed by packetId
     private val messages = LinkedHashMap<String, BitchatPacket>()
+    // - private-group ciphertext: relayed without membership, in its own bounded store
+    private val groupMessages = LinkedHashMap<String, BitchatPacket>()
     // - announcements: only keep latest per sender peerID
     private val latestAnnouncementByPeer = ConcurrentHashMap<String, Pair<String, BitchatPacket>>()
 
@@ -85,6 +91,7 @@ class GossipSyncManager(
     private val snapshotCacheLock = Any()
     private var cachedSnapshotVersion: Long = -1L
     private var cachedSnapshotExpiresAtWallMs: Long = Long.MAX_VALUE
+    private var cachedTypes: SyncTypeFlags? = null
     private var cachedCap: Int = -1
     private var cachedMaxBytes: Int = -1
     private var cachedFpr: Double = Double.NaN
@@ -179,6 +186,9 @@ class GossipSyncManager(
         synchronized(messages) {
             messages.clear()
         }
+        synchronized(groupMessages) {
+            groupMessages.clear()
+        }
         latestAnnouncementByPeer.clear()
         invalidateSnapshotCache(clearReferences = true)
         Log.d(TAG, "Cleared all gossip sync messages and announcements")
@@ -201,24 +211,34 @@ class GossipSyncManager(
     }
 
     fun onPublicPacketSeen(packet: BitchatPacket) {
-        // Only ANNOUNCE or broadcast MESSAGE
+        // Only ANNOUNCE, broadcast MESSAGE or broadcast GROUP_MESSAGE
         val mt = MessageType.fromValue(packet.type)
-        val isBroadcastMessage = (mt == MessageType.MESSAGE && (packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST)))
+        val isBroadcast = packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST)
+        val isBroadcastMessage = mt == MessageType.MESSAGE && isBroadcast
+        val isGroupMessage = mt == MessageType.GROUP_MESSAGE && isBroadcast
         val isAnnouncement = (mt == MessageType.ANNOUNCE)
-        if (!isBroadcastMessage && !isAnnouncement) return
+        if (!isBroadcastMessage && !isGroupMessage && !isAnnouncement) return
+        // Old group packets would only take sync slots that public messages need.
+        if (isGroupMessage && !GroupMessagePacketPolicy.isFresh(packet, wallClockMs())) return
 
         val idBytes = PacketIdUtil.computeIdBytes(packet)
         val id = idBytes.toHexString()
 
-        if (isBroadcastMessage) {
-            synchronized(messages) {
-                messages[id] = packet
+        if (isBroadcastMessage || isGroupMessage) {
+            val store = if (isGroupMessage) groupMessages else messages
+            val cap = if (isGroupMessage) {
+                GROUP_MESSAGE_CAPACITY
+            } else {
+                configProvider.seenCapacity().coerceAtLeast(1)
+            }
+            synchronized(store) {
+                store[id] = packet
                 // Enforce capacity (remove oldest when exceeded)
-                val cap = configProvider.seenCapacity().coerceAtLeast(1)
-                while (messages.size > cap) {
-                    val it = messages.entries.iterator()
+                while (store.size > cap) {
+                    val it = store.entries.iterator()
                     if (it.hasNext()) { it.next(); it.remove() } else break
                 }
+                if (isGroupMessage) trimGroupMessagesLocked()
             }
             invalidateSnapshotCache()
         } else if (isAnnouncement) {
@@ -288,9 +308,11 @@ class GossipSyncManager(
         // The same bounded window is advertised and offered. Otherwise every request
         // incorrectly treats older packets omitted from the filter as missing forever.
         if (!responseMutex.tryLock()) return
+        // Peers that predate typed requests only understand public messages.
+        val requestedTypes = request.types ?: SyncTypeFlags.PUBLIC_MESSAGES
         responseJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                val missing = buildSyncSnapshot().packets
+                val missing = buildSyncSnapshot(requestedTypes).packets
                     .filter { (id, _) -> !mightContain(hexToBytes(id)) }
                     .sortedWith(compareBy<Pair<String, BitchatPacket>> {
                         if (it.second.type == MessageType.ANNOUNCE.value) 0 else 1
@@ -328,7 +350,7 @@ class GossipSyncManager(
         val filter: GCSFilter.Params
     )
 
-    private fun buildSyncSnapshot(): SyncSnapshot {
+    private fun buildSyncSnapshot(types: SyncTypeFlags): SyncSnapshot {
         val maxBytes = try { configProvider.gcsMaxBytes() } catch (_: Exception) { defaultMaxBytes }
         val fpr = try { configProvider.gcsTargetFpr() } catch (_: Exception) { defaultFpr }
         val cap = configProvider.seenCapacity().coerceAtLeast(1)
@@ -340,6 +362,7 @@ class GossipSyncManager(
             if (existing != null &&
                 cachedSnapshotVersion == version &&
                 now <= cachedSnapshotExpiresAtWallMs &&
+                cachedTypes == types &&
                 cachedCap == cap &&
                 cachedMaxBytes == maxBytes &&
                 cachedFpr == fpr
@@ -351,7 +374,8 @@ class GossipSyncManager(
         val maxAnnouncementAgeMs = com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS
         var earliestExpiryWallMs = Long.MAX_VALUE
         val announcements = HashMap<String, Pair<String, BitchatPacket>>()
-        for ((peer, pair) in latestAnnouncementByPeer.entries) {
+        val storedAnnouncements = if (types.contains(MessageType.ANNOUNCE)) latestAnnouncementByPeer else emptyMap()
+        for ((peer, pair) in storedAnnouncements.entries) {
             val ts = pair.second.timestamp.toLong()
             if (now - ts <= maxAnnouncementAgeMs) {
                 announcements[peer] = pair
@@ -362,8 +386,21 @@ class GossipSyncManager(
             }
         }
         val candidates = announcements.values.toMutableList()
-        synchronized(messages) {
-            candidates.addAll(messages.entries.map { it.key to it.value })
+        if (types.contains(MessageType.MESSAGE)) {
+            synchronized(messages) {
+                candidates.addAll(messages.entries.map { it.key to it.value })
+            }
+        }
+        if (types.contains(MessageType.GROUP_MESSAGE)) {
+            synchronized(groupMessages) {
+                // Nothing else ages group messages out, and iOS drops them after six hours.
+                groupMessages.values.removeAll { !GroupMessagePacketPolicy.isFresh(it, now) }
+                for ((id, packet) in groupMessages) {
+                    candidates.add(id to packet)
+                    earliestExpiryWallMs =
+                        minOf(earliestExpiryWallMs, GroupMessagePacketPolicy.expiresAtMs(packet))
+                }
+            }
         }
         // Stable tie-breaking makes equal caches advertise the same window on different nodes.
         candidates.sortWith(compareByDescending<Pair<String, BitchatPacket>> { it.second.timestamp }
@@ -392,6 +429,7 @@ class GossipSyncManager(
             if (stateVersion.get() == version) {
                 cachedSnapshotVersion = version
                 cachedSnapshotExpiresAtWallMs = earliestExpiryWallMs
+                cachedTypes = types
                 cachedCap = cap
                 cachedMaxBytes = maxBytes
                 cachedFpr = fpr
@@ -403,14 +441,19 @@ class GossipSyncManager(
     }
 
     private fun buildGcsPayload(): ByteArray {
-        val snapshot = buildSyncSnapshot()
+        val snapshot = buildSyncSnapshot(SYNCED_TYPES)
         synchronized(snapshotCacheLock) {
             if (cachedSnapshot === snapshot) {
                 cachedGcsPayload?.let { return it }
             }
         }
         val params = snapshot.filter
-        val encoded = RequestSyncPacket(p = params.p, m = params.m.coerceAtLeast(1), data = params.data).encode()
+        val encoded = RequestSyncPacket(
+            p = params.p,
+            m = params.m.coerceAtLeast(1),
+            data = params.data,
+            types = SYNCED_TYPES
+        ).encode()
         synchronized(snapshotCacheLock) {
             if (cachedSnapshot === snapshot) {
                 cachedGcsPayload = encoded
@@ -455,6 +498,25 @@ class GossipSyncManager(
         Log.d(TAG, "Pruned ${stalePeers.size} stale announcements and $totalPrunedMsgs messages")
     }
 
+    /** Drops group messages of a peer who announced that they are leaving the mesh. */
+    fun removeGroupMessagesFrom(peerID: String) {
+        val key = peerID.lowercase()
+        val changed = synchronized(groupMessages) {
+            groupMessages.values.removeAll { it.senderID.toHexString() == key }
+        }
+        if (changed) invalidateSnapshotCache()
+    }
+
+    /** Anyone can flood opaque group messages, so bound them by size as well as by number. */
+    private fun trimGroupMessagesLocked() {
+        var excess = groupMessages.values.sumOf { it.payload.size } - GROUP_MESSAGE_MAX_BYTES
+        val oldestFirst = groupMessages.values.iterator()
+        while (excess > 0 && oldestFirst.hasNext()) {
+            excess -= oldestFirst.next().payload.size
+            oldestFirst.remove()
+        }
+    }
+
     // Explicitly remove stored announcement for a given peer (hex ID)
     fun removeAnnouncementForPeer(peerID: String) {
         val key = peerID.lowercase()
@@ -476,7 +538,8 @@ class GossipSyncManager(
                 messages.remove(id)
             }
         }
-        
+        // Group messages stay: members who were away still need them after the sender is gone.
+
         if (removedAnnouncement || idsToRemove.isNotEmpty()) {
             invalidateSnapshotCache()
         }

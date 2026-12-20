@@ -13,7 +13,9 @@ class NoiseSession(
     private val peerID: String,
     private val isInitiator: Boolean,
     private val localStaticPrivateKey: ByteArray,
-    private val localStaticPublicKey: ByteArray
+    private val localStaticPublicKey: ByteArray,
+    /** Monotonic milliseconds for every duration this session measures; see [NoiseSessionManager]. */
+    private val clock: () -> Long
 ) {
     
     companion object {
@@ -159,7 +161,7 @@ class NoiseSession(
     
     // Session state
     private var state: NoiseSessionState = NoiseSessionState.Uninitialized
-    private val creationTime = System.currentTimeMillis()
+    private val creationTime = clock()
     private var handshakeStartMs: Long? = null
     private var lastHandshakeActivityMs: Long? = null
     private var handshakeMessage1: ByteArray? = null
@@ -210,10 +212,6 @@ class NoiseSession(
     fun getLastHandshakeActivityMs(): Long? = lastHandshakeActivityMs
 
     internal fun getHandshakeMessage1(): ByteArray? = handshakeMessage1?.clone()
-
-    internal fun setLastHandshakeActivityForTest(timestampMs: Long) {
-        lastHandshakeActivityMs = timestampMs
-    }
     
     init {
         try {
@@ -295,9 +293,9 @@ class NoiseSession(
             initializeNoiseHandshake(HandshakeState.INITIATOR)
             state = NoiseSessionState.Handshaking
             if (handshakeStartMs == null) {
-                handshakeStartMs = System.currentTimeMillis()
+                handshakeStartMs = clock()
             }
-            lastHandshakeActivityMs = System.currentTimeMillis()
+            lastHandshakeActivityMs = clock()
             
             val messageBuffer = ByteArray(XX_MESSAGE_1_SIZE)
             val handshakeStateLocal = handshakeState ?: throw IllegalStateException("Handshake state is null")
@@ -331,14 +329,14 @@ class NoiseSession(
                 initializeNoiseHandshake(HandshakeState.RESPONDER)
                 state = NoiseSessionState.Handshaking
                 if (handshakeStartMs == null) {
-                    handshakeStartMs = System.currentTimeMillis()
+                    handshakeStartMs = clock()
                 }
             }
             
             if (state != NoiseSessionState.Handshaking) {
                 throw IllegalStateException("Invalid state for handshake: $state")
             }
-            lastHandshakeActivityMs = System.currentTimeMillis()
+            lastHandshakeActivityMs = clock()
             
             val handshakeStateLocal = handshakeState ?: throw IllegalStateException("Handshake state is null")
             
@@ -611,7 +609,7 @@ class NoiseSession(
     fun needsRekey(): Boolean {
         if (!isEstablished()) return false
         
-        val timeLimit = System.currentTimeMillis() - creationTime > REKEY_TIME_LIMIT
+        val timeLimit = clock() - creationTime > REKEY_TIME_LIMIT
         val messageLimit = (messagesSent + messagesReceived) > REKEY_MESSAGE_LIMIT
         
         return timeLimit || messageLimit
@@ -626,7 +624,7 @@ class NoiseSession(
         appendLine("  Role: ${if (isInitiator) "initiator" else "responder"}")
         appendLine("  Messages sent: $messagesSent")
         appendLine("  Messages received: $messagesReceived")
-        appendLine("  Session age: ${(System.currentTimeMillis() - creationTime) / 1000}s")
+        appendLine("  Session age: ${(clock() - creationTime) / 1000}s")
         appendLine("  Needs rekey: ${needsRekey()}")
         appendLine("  Has remote key: ${remoteStaticPublicKey != null}")
         appendLine("  Has send cipher: ${sendCipher != null}")

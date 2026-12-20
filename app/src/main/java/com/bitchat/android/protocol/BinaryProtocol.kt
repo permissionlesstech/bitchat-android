@@ -19,6 +19,7 @@ enum class MessageType(val value: UByte) {
     FRAGMENT(0x20u), // Fragmentation for large packets
     REQUEST_SYNC(0x21u), // GCS-based sync request
     FILE_TRANSFER(0x22u), // New: File transfer packet (BLE voice notes, etc.)
+    GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
     VOICE_FRAME(0x29u); // Ephemeral live push-to-talk frame; never added to gossip sync
 
     companion object {
@@ -31,6 +32,7 @@ enum class MessageType(val value: UByte) {
             0x20u.toUByte() -> FRAGMENT
             0x21u.toUByte() -> REQUEST_SYNC
             0x22u.toUByte() -> FILE_TRANSFER
+            0x25u.toUByte() -> GROUP_MESSAGE
             0x29u.toUByte() -> VOICE_FRAME
             else -> null
         }
@@ -261,9 +263,12 @@ object BinaryProtocol {
                 // across clients, but the "only if smaller" check need not.
             } else if (CompressionUtil.shouldCompress(payload)) {
                 CompressionUtil.compress(payload)?.let { compressedPayload ->
-                    originalPayloadSize = payload.size
-                    payload = compressedPayload
-                    isCompressed = true
+                    val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(packet.type)
+                    if (payload.size.toLong() <= compressedPayload.size.toLong() * maxDeflateRatio) {
+                        originalPayloadSize = payload.size
+                        payload = compressedPayload
+                        isCompressed = true
+                    }
                 }
             }
             
@@ -541,8 +546,13 @@ object BinaryProtocol {
                     return null
                 }
                 // Security check: Compression bomb protection
-                if (originalSize.toLong() > compressedSize.toLong() * PacketPayloadLimits.MAX_DEFLATE_RATIO) {
-                    Log.w("BinaryProtocol", "🚫 Impossible compression ratio: $originalSize bytes from $compressedSize")
+                val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(type)
+                if (originalSize.toLong() > compressedSize.toLong() * maxDeflateRatio) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "🚫 Impossible compression ratio for type $type: " +
+                            "$originalSize bytes from $compressedSize (max ${maxDeflateRatio}x)"
+                    )
                     return null
                 }
                 

@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import com.bitchat.android.ui.reactions.ReactionPickerHost
+import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
 import android.text.format.DateUtils
@@ -60,6 +62,7 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.ChannelID
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
@@ -96,6 +99,10 @@ fun MeshPeerListSheet(
     val selectedPrivatePeer by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val unreadChannelMessages by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
+    val unreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val unseenGroupIDs by viewModel.unseenGroupIDs.collectAsStateWithLifecycle()
+    var showNewGroupSheet by remember { mutableStateOf(false) }
     val peerNicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val peerRSSI by viewModel.peerRSSI.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
@@ -447,6 +454,22 @@ fun MeshPeerListSheet(
                             }
                         }
                     }
+
+                    if (selectedLocationChannel !is ChannelID.Location) {
+                        item(key = "groups_section") {
+                            GroupSection(
+                                modifier = Modifier.padding(top = 20.dp),
+                                groups = groups,
+                                myFingerprint = viewModel.getMyFingerprint(),
+                                unreadConversationIDs = unreadPrivateMessages + unseenGroupIDs,
+                                onGroupClick = { groupPeerID ->
+                                    viewModel.showPrivateChatSheet(groupPeerID)
+                                    onDismiss()
+                                },
+                                onNewGroup = { showNewGroupSheet = true }
+                            )
+                        }
+                    }
                 }
 
                 // TopBar (animated)
@@ -480,6 +503,17 @@ fun MeshPeerListSheet(
                         .padding(16.dp)
                 )
             }
+        }
+
+        if (showNewGroupSheet) {
+            NewGroupSheet(
+                viewModel = viewModel,
+                onDismiss = {
+                    showNewGroupSheet = false
+                    // A created group opens its own chat on top of the timeline.
+                    if (viewModel.privateChatSheetPeer.value != null) onDismiss()
+                }
+            )
         }
 
         pendingConversationDelete?.let { conversation ->
@@ -1156,6 +1190,8 @@ private fun ConversationRow(
             R.string.conversation_draft_preview,
             conversation.draft
         )
+        conversation.latestReaction != null ->
+            stringResource(R.string.reaction_preview, conversation.latestReaction)
         conversation.latestMessageType == BitchatMessageType.Image ->
             stringResource(R.string.notification_sent_image)
         conversation.latestMessageType == BitchatMessageType.Audio ->
@@ -1706,6 +1742,13 @@ fun PrivateChatSheet(
     val favoritePeers by viewModel.favoritePeers.collectAsStateWithLifecycle()
     val peerFavoritedUs by viewModel.peerFavoritedUs.collectAsStateWithLifecycle()
     val peerFingerprints by viewModel.peerFingerprints.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val group = remember(peerID, groups) { groups.firstOrNull { it.peerID == peerID } }
+    val isGroupConversation = GroupIds.isGroup(peerID)
+    var showGroupInfo by remember(peerID) { mutableStateOf(false) }
+    if (isPresented && showGroupInfo && group != null) {
+        GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
+    }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -1732,6 +1775,7 @@ fun PrivateChatSheet(
     val isConnected = activeMeshPeerID?.let { connectedPeers.contains(it) } == true || connectedPeers.contains(peerID) || isDirect
     val isNostrReachableFavorite =
         !isConnected && favoriteRelationship?.isMutual == true && favoriteRelationship.peerNostrPublicKey != null
+    val privateGroupLabel = stringResource(R.string.private_group)
 
     // Compute display name and title text reactively
     val displayName = remember(peerID, peerNicknames, favoriteRelationship) {
@@ -1741,8 +1785,10 @@ fun PrivateChatSheet(
             ?: favoriteRelationship?.peerNickname?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
             ?: viewModel.resolvePeerDisplayNameForFingerprint(peerID)
     }
-    val titleText = remember(peerID, peerNicknames, favoriteRelationship) {
-        if (isNostrPeer) {
+    val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
+        if (isGroupConversation) {
+            group?.let { "#${it.name} (${it.members.size})" } ?: privateGroupLabel
+        } else if (isNostrPeer) {
             val gh = GeohashConversationRegistry.get(peerID) ?: "geohash"
             val fullPubkey = GeohashAliasRegistry.get(peerID) ?: ""
             val name = if (fullPubkey.isNotEmpty()) {
@@ -1756,7 +1802,7 @@ fun PrivateChatSheet(
         }
     }
 
-    val conversationID = contactResolution.conversationID
+    val conversationID = if (isGroupConversation) peerID else contactResolution.conversationID
     val messages = privateChats[conversationID] ?: privateChats[peerID] ?: emptyList()
     val sessionState = resolveConversationSessionState(
         conversationID = peerID,
@@ -1766,8 +1812,15 @@ fun PrivateChatSheet(
     val fingerprint = activeMeshPeerID?.let { peerFingerprints[it] }
         ?: peerFingerprints[peerID]
         ?: ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
-    val isFavorite = remember(favoritePeers, fingerprint, peerID, favoriteRelationship) {
-        if (fingerprint != null) favoritePeers.contains(fingerprint) else viewModel.isFavorite(peerID)
+    val isFavorite = remember(
+        favoritePeers,
+        fingerprint,
+        peerID,
+        favoriteRelationship,
+        isGroupConversation
+    ) {
+        !isGroupConversation &&
+            if (fingerprint != null) favoritePeers.contains(fingerprint) else viewModel.isFavorite(peerID)
     }
     val theyFavoritedUs = remember(peerFavoritedUs, fingerprint, favoriteRelationship) {
         (fingerprint != null && peerFavoritedUs.contains(fingerprint)) ||
@@ -1827,6 +1880,11 @@ fun PrivateChatSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
         ) {
+            val reactionPicker = rememberReactionPickerState()
+            val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
+            val composerKey = com.bitchat.android.ui.replies.privateComposerKey(peerID)
+            val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
+            val replyTarget = replyTargets[composerKey]
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier.fillMaxSize()
@@ -1840,21 +1898,27 @@ fun PrivateChatSheet(
                     var isScrolledUp by remember { mutableStateOf(false) }
 
                     MessagesList(
-                        messages = messages,
+                        timeline = messages,
                         currentUserNickname = nickname,
                         meshService = viewModel.meshServiceFacade,
                         modifier = Modifier.weight(1f),
                         conversationKey = "dm:$peerID",
+                        isGroupConversation = isGroupConversation,
+                        replyLabels = replyLabels,
                         forceScrollToBottom = forceScrollToBottom,
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },
-                        onMessageLongPress = { /* handle long press */ },
+                        reactionPicker = reactionPicker,
+                        onToggleReaction = { message, emoji ->
+                            viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                        },
                         onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
                         onImageClick = { _, _, _ -> /* handle image click */ }
                     )
 
                     // Input section. No divider here: ChatInputSection draws its own fade and
                     // hairline.
+
                     var messageText by remember(peerID) {
                         mutableStateOf(
                             androidx.compose.ui.text.input.TextFieldValue(
@@ -1874,7 +1938,7 @@ fun PrivateChatSheet(
                         },
                         onSend = {
                             if (messageText.text.trim().isNotEmpty()) {
-                                viewModel.sendPrivateChatSheetMessage(peerID, messageText.text.trim()) { accepted ->
+                                viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
                                     if (accepted) {
                                         messageText =
                                             androidx.compose.ui.text.input.TextFieldValue("")
@@ -1904,7 +1968,17 @@ fun PrivateChatSheet(
                         currentChannel = null,
                         nickname = nickname,
                         colorScheme = colorScheme,
-                        showMediaButtons = true
+                        // No media in groups, and none to a throwaway geohash identity
+                        showMediaButtons = !isGroupConversation && !isNostrPeer,
+                        replyTarget = replyTarget,
+                        replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+                            quotedSender = replyTarget?.sender.orEmpty(),
+                            quoted = replyTarget?.let { target ->
+                                messages.lastOrNull { it.id == target.messageID }
+                            },
+                            isOwnName = replyTarget?.sender == nickname
+                        ),
+                        onCancelReply = { viewModel.cancelReply(composerKey) }
                     )
                 }
 
@@ -1916,72 +1990,93 @@ fun PrivateChatSheet(
                     color = colorScheme.background
                 ) {
                     ConversationHeader(
-                        leadingIconRes = conversationTransportIcon(
-                            isReachedOverInternet = isNostrPeer || isNostrReachableFavorite,
-                            isWifiAware = isWifiAware,
-                            isDirect = isDirect
-                        ),
+                        leadingIconRes = if (isGroupConversation) {
+                            R.drawable.ic_spec_people
+                        } else {
+                            conversationTransportIcon(
+                                isReachedOverInternet = isNostrPeer || isNostrReachableFavorite,
+                                isWifiAware = isWifiAware,
+                                isDirect = isDirect
+                            )
+                        },
                         leadingIconTint = colorScheme.primary,
                         leadingContentDescription = when {
+                            isGroupConversation -> stringResource(R.string.cd_group_chat)
                             isNostrPeer || isNostrReachableFavorite ->
                                 stringResource(R.string.cd_nostr_reachable)
                             else -> null
                         },
                         title = titleText
                     ) {
-                        ConversationHeaderAction(
-                            onClick = { viewModel.toggleFavorite(peerID) },
-                            contentDescription = if (isFavorite) {
-                                stringResource(R.string.cd_remove_favorite)
-                            } else {
-                                stringResource(R.string.cd_add_favorite)
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isFavorite) {
-                                        R.drawable.ic_spec_star_filled
-                                    } else {
-                                        R.drawable.ic_spec_star
-                                    }
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(HeaderIconSize)
-                                    .graphicsLayer {
-                                        rotationZ = starWobbleRotation.value
-                                        scaleX = starWobbleScale.value
-                                        scaleY = starWobbleScale.value
-                                    },
-                                tint = favoriteStarTint
-                            )
-                        }
-
-                        if (isVerified) {
-                            ConversationHeaderStatus {
+                        if (group != null) {
+                            ConversationHeaderAction(
+                                onClick = { showGroupInfo = true },
+                                contentDescription = stringResource(R.string.group_info)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Verified,
-                                    contentDescription = stringResource(
-                                        R.string.fingerprint_verified_label
-                                    ),
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
                                     modifier = Modifier.size(HeaderIconSize),
-                                    tint = colorScheme.primary
+                                    tint = colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-
-                        // Keep the lock nearest the close action: from right to left the security
-                        // cluster reads close, encryption, verification, then favorite.
-                        if (!isNostrPeer && !isNostrReachableFavorite) {
+                        // Favorites, verification and the Noise session belong to one peer.
+                        if (!isGroupConversation) {
                             ConversationHeaderAction(
-                                onClick = { viewModel.showSecurityVerificationSheet() },
-                                contentDescription = stringResource(R.string.verify_title)
+                                onClick = { viewModel.toggleFavorite(peerID) },
+                                contentDescription = if (isFavorite) {
+                                    stringResource(R.string.cd_remove_favorite)
+                                } else {
+                                    stringResource(R.string.cd_add_favorite)
+                                }
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    NoiseSessionIcon(
-                                        sessionState = sessionState,
-                                        modifier = Modifier.size(HeaderIconSize)
+                                Icon(
+                                    painter = painterResource(
+                                        if (isFavorite) {
+                                            R.drawable.ic_spec_star_filled
+                                        } else {
+                                            R.drawable.ic_spec_star
+                                        }
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(HeaderIconSize)
+                                        .graphicsLayer {
+                                            rotationZ = starWobbleRotation.value
+                                            scaleX = starWobbleScale.value
+                                            scaleY = starWobbleScale.value
+                                        },
+                                    tint = favoriteStarTint
+                                )
+                            }
+
+                            if (isVerified) {
+                                ConversationHeaderStatus {
+                                    Icon(
+                                        imageVector = Icons.Filled.Verified,
+                                        contentDescription = stringResource(
+                                            R.string.fingerprint_verified_label
+                                        ),
+                                        modifier = Modifier.size(HeaderIconSize),
+                                        tint = colorScheme.primary
                                     )
+                                }
+                            }
+
+                            // Keep the lock nearest the close action: from right to left the security
+                            // cluster reads close, encryption, verification, then favorite.
+                            if (!isNostrPeer && !isNostrReachableFavorite) {
+                                ConversationHeaderAction(
+                                    onClick = { viewModel.showSecurityVerificationSheet() },
+                                    contentDescription = stringResource(R.string.verify_title)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        NoiseSessionIcon(
+                                            sessionState = sessionState,
+                                            modifier = Modifier.size(HeaderIconSize)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1990,6 +2085,25 @@ fun PrivateChatSheet(
                         CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
                     }
                 }
+
+                ReactionPickerHost(
+                    state = reactionPicker,
+                    menuActions = { message ->
+                        messageMenuActions(
+                            message,
+                            viewModel,
+                            aboutAuthor = false,
+                            onReply = { replied ->
+                                com.bitchat.android.ui.replies.QuotedReplies
+                                    .target(replied, replyLabels)
+                                    ?.let { viewModel.startReply(composerKey, it) }
+                            }
+                        )
+                    },
+                    onReact = { message, emoji ->
+                        viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                    }
+                )
             }
         }
     }

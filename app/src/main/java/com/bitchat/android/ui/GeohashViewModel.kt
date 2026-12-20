@@ -128,7 +128,7 @@ class GeohashViewModel(
         }
         NostrBackgroundRuntime.resetSubscriptions()
         try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic(reconnect = reconnectRelays && identityCleared) } catch (_: Exception) {}
-        try { com.bitchat.android.nostr.LocationNotesManager.getInstance().stop() } catch (_: Exception) {}
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedManager.getInstance().resetForPanic() } catch (_: Exception) {}
         return identityCleared
     }
 
@@ -172,6 +172,7 @@ class GeohashViewModel(
                     nickname,
                     teleported
                 )
+                messageManager.setChannelMessageWireID("geo:${channel.geohash}", tempId, event.id)
                 val relayManager = NostrRelayManager.getInstance(getApplication())
                 relayManager.sendEventToGeohash(
                     event,

@@ -355,6 +355,57 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
         assertTrue(factory.openedSinceReset.isEmpty())
     }
 
+    @Test
+    fun `confirmed publish reports the relay's answer, a lost relay and silence`() {
+        val (privateKey, publicKey) = NostrCrypto.generateKeyPair()
+        fun event(content: String) = NostrEvent(
+            pubkey = publicKey,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP,
+            tags = emptyList(),
+            content = content
+        ).sign(privateKey)
+        val results = mutableListOf<Boolean>()
+        fun publish(event: NostrEvent) = manager.sendEventConfirmed(event) { results += it }
+
+        publish(event("offline"))
+        assertEquals(listOf(false), results)
+        assertFalse(manager.isDirectMessageRelayConnected)
+
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (socket, listener) = factory.openedWithListeners.first()
+        listener.onOpen(
+            socket,
+            okhttp3.Response.Builder()
+                .request(socket.request())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(101)
+                .message("Switching Protocols")
+                .build()
+        )
+        assertTrue(manager.isDirectMessageRelayConnected)
+
+        results.clear()
+        val accepted = event("accepted")
+        publish(accepted)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(socket.sent.any { accepted.id in it })
+        assertTrue(results.isEmpty())
+        listener.onMessage(socket, """["OK","${accepted.id}",true,""]""")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf(true), results)
+
+        publish(event("silence"))
+        dispatcher.scheduler.advanceTimeBy(10_001)
+        assertEquals(listOf(true, false), results)
+
+        publish(event("lost"))
+        dispatcher.scheduler.runCurrent()
+        listener.onClosed(socket, 1000, "gone")
+        assertEquals(listOf(true, false, false), results)
+    }
+
     private fun connectAndForgetInitialSockets(): List<FakeWebSocket> {
         manager.connect()
         dispatcher.scheduler.runCurrent()
