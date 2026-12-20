@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,30 +21,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperRuleLabel
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.ui.HeaderIconSize
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 
 /**
  * NIP-10 thread: the root post, then its replies oldest-first. A reply to a reply is indented
@@ -62,8 +61,6 @@ internal fun PlaceFeedThreadView(
     onBack: () -> Unit,
     onClose: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
     val listState = rememberLazyListState()
     val repliesById = remember(replies) { replies.associateBy { it.id } }
 
@@ -106,9 +103,9 @@ internal fun PlaceFeedThreadView(
                 start = PlaceFeedHorizontalPadding,
                 end = PlaceFeedHorizontalPadding,
                 top = 8.dp,
-                bottom = 16.dp
+                bottom = 20.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item(key = "root") {
                 PlaceFeedPostCard(
@@ -121,18 +118,14 @@ internal fun PlaceFeedThreadView(
                 )
             }
             item(key = "replies_label") {
-                Text(
+                // A rule between the post and its conversation, counting the replies.
+                PaperRuleLabel(
                     text = if (replies.isEmpty()) {
                         stringResource(R.string.place_feed_thread_no_replies)
                     } else {
                         pluralStringResource(R.plurals.place_feed_reply_count, replies.size, replies.size)
-                    }.uppercase(),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.8.sp,
-                    color = palette.textTertiary,
-                    modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp)
+                    },
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
                 )
             }
             items(replies, key = { it.id }) { reply ->
@@ -162,6 +155,11 @@ internal fun PlaceFeedThreadView(
     }
 }
 
+/**
+ * One reply as a smaller white card. A reply to a reply steps in once, with a hairline rail in
+ * the parent author's hue so the conversation's shape reads at a glance; the reply being answered
+ * is outlined in ink.
+ */
 @Composable
 private fun ReplyRow(
     reply: PlaceFeedPost,
@@ -171,33 +169,34 @@ private fun ReplyRow(
     onReply: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val meta = ui.metaFor(reply, parent?.let { "@${it.shortAuthorName}" })
     val actions = ui.actionsFor(reply, onReply, false)
-    val railColor = if (isTarget) colorScheme.primary else colorScheme.outlineVariant
+    val parentTint = parent?.let { authorTint(it, ui.metaFor(it, null).isOwn) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .padding(start = if (parent != null) 22.dp else 6.dp)
-            .background(
-                if (isTarget) colorScheme.primary.copy(alpha = 0.06f) else colorScheme.background,
-                RoundedCornerShape(12.dp)
-            )
     ) {
-        Box(
-            modifier = Modifier
-                .padding(vertical = 6.dp)
-                .width(2.dp)
-                .fillMaxHeight()
-                .background(railColor, RoundedCornerShape(1.dp))
-        )
+        if (parentTint != null) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(parentTint.copy(alpha = 0.55f), RoundedCornerShape(1.dp))
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp, top = 8.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .paperCard(shape = PaperShapes.CardSmall)
+                .then(
+                    if (isTarget) Modifier.border(1.5.dp, palette.ink, PaperShapes.CardSmall) else Modifier
+                )
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PlaceFeedAuthorLine(
                 post = reply,
@@ -221,34 +220,36 @@ private fun ReplyRow(
     }
 }
 
-/** Back arrow for the sub-views: same 44.dp ripple target and glyph size as the header's actions. */
+/** Back arrow for the sub-views: a paper circle, like every other icon action in the sheet. */
 @Composable
 internal fun BackIcon(onBack: () -> Unit) {
     PlaceFeedTopBarAction(
         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
         description = stringResource(R.string.place_feed_back),
-        tint = MaterialTheme.colorScheme.onSurface,
-        onClick = onBack
+        onClick = onBack,
+        modifier = Modifier.padding(start = 12.dp)
     )
 }
 
 /**
- * A top-bar action: 44.dp ripple target with a [HeaderIconSize] glyph, the geometry of the shared
- * [com.bitchat.android.core.ui.component.button.CloseButton] and the network sheet's actions.
+ * A top-bar action: the Soft Paper icon button (a 40.dp paper circle with a [HeaderIconSize]
+ * glyph) inside a 48.dp touch target. [active] turns it to solid ink, for a mode that is on.
  */
 @Composable
 internal fun PlaceFeedTopBarAction(
     imageVector: ImageVector,
     description: String,
-    tint: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
-        Icon(
-            imageVector = imageVector,
+    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        PaperIconButton(
+            icon = imageVector,
             contentDescription = description,
-            tint = tint,
-            modifier = Modifier.size(HeaderIconSize)
+            onClick = onClick,
+            iconSize = HeaderIconSize,
+            filled = active
         )
     }
 }
@@ -259,7 +260,7 @@ internal fun SubViewTitle(title: String) {
     Text(
         text = title,
         style = PlaceFeedTitleStyle,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = LocalBitchatPalette.current.ink,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -267,7 +268,4 @@ internal fun SubViewTitle(title: String) {
 
 /** [com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle]'s style, for titles that need more than its text-only API. */
 internal val PlaceFeedTitleStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.titleMedium.copy(
-        fontWeight = FontWeight.Bold,
-        fontFamily = BitchatFontFamily
-    )
+    get() = PaperType.title
