@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <!-- Body -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M7.25,6.5H12.75A2,2 0 0,1 14.75,8.5V16.5A2,2 0 0,1 12.75,18.5H7.25A2,2 0 0,1 5.25,16.5V8.5A2,2 0 0,1 7.25,6.5Z"/>
+    <!-- Antenna -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M7.75,6.5V1.75"/>
+    <!-- Speaker grille -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M8,9.75H12M8,12H12"/>
+    <!-- Talk button -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M10,14.25A1.125,1.125 0 1,1 10,16.5A1.125,1.125 0 1,1 10,14.25Z"/>
+    <!-- Signal arcs -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M10.6,2.4C11.35,2.9 11.75,3.6 11.75,4.4M12.6,0.9C13.85,1.75 14.5,2.95 14.5,4.4"/>
+</vector>

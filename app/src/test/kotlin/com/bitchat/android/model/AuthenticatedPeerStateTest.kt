@@ -160,6 +160,21 @@ class AuthenticatedPeerStateTest {
     }
 
     @Test
+    fun `local preserves caller-supplied capabilities alongside the reassembly ceiling`() {
+        val local = AuthenticatedPeerState.local(
+            signingPublicKey = signingKey,
+            capabilities = PeerCapabilities.PRIVATE_MEDIA
+        )
+
+        assertEquals(PeerCapabilities.PRIVATE_MEDIA, local.capabilities)
+        assertEquals(
+            AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID,
+            local.maxReassemblyFragments
+        )
+        assertEquals(local, AuthenticatedPeerState.decode(local.encode()))
+    }
+
+    @Test
     fun `a ceiling outside the wire field is refused at construction`() {
         listOf(0, -1, 0x10000).forEach { invalid ->
             try {

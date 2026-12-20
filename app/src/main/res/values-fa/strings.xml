@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">دلخواه (آفلاین)</string>
     <string name="cd_decrease_precision">کاهش دقت</string>
     <string name="cd_increase_precision">افزایش دقت</string>
-    <string name="cd_select_geohash">انتخاب geohash</string>
     <string name="cd_scroll_to_bottom">اسکرول به پایین</string>
     <string name="cd_file">فایل</string>
     <string name="cd_image">تصویر</string>
@@ -176,12 +175,17 @@
     <!-- برگهٔ اقدامات کاربر -->
     <string name="choose_action_message_or_user">اقدامی برای این پیام یا کاربر انتخاب کنید</string>
     <string name="choose_action_user">اقدامی برای این کاربر انتخاب کنید</string>
+    <string name="action_reply_title">پاسخ</string>
+    <string name="reply_banner_title">پاسخ به @%1$s</string>
+    <string name="cd_cancel_reply">لغو پاسخ</string>
+    <string name="cd_quoted_message">پاسخ به %1$s: %2$s</string>
+    <string name="reply_show_original">نمایش پیام اصلی</string>
+    <string name="reply_original_not_loaded">پیام اصلی در این گفتگو نیست</string>
+    <string name="reply_preview_photo">عکس</string>
+    <string name="reply_preview_voice">پیام صوتی</string>
+    <string name="reply_preview_file">فایل</string>
     <string name="action_copy_message_title">کپی پیام</string>
     <string name="action_copy_message_subtitle">این پیام را در کلیپ‌بورد کپی کن</string>
-    <string name="action_slap_title">%1$s را سیلی بزن</string>
-    <string name="action_slap_subtitle">یک سیلی شوخی ارسال کن</string>
-    <string name="action_hug_title">%1$s را بغل کن</string>
-    <string name="action_hug_subtitle">یک بغل دوستانه ارسال کن</string>
     <string name="action_block_title">%1$s را مسدود کن</string>
     <string name="action_block_subtitle">همهٔ پیام‌های این کاربر را مسدود کن</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat موقعیت شما را پیگیری نمی‌کند</string>
     <string name="nobody_around">کسی در اطراف نیست …</string>
     <string name="you_suffix"> (شما)</string>
-    <string name="pan_zoom_instruction">برای انتخاب geohash، جابه‌جا و زوم کنید</string>
-    <string name="select">انتخاب</string>
     <string name="type_a_message_placeholder">نوشتن پیام …</string>
     <string name="mention">ذکر</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">فایل</string>
 
     <!-- راهنمای متن اعلان -->
+    <string name="reaction_preview">واکنش: %1$s</string>
+    <string name="cd_react_with">واکنش با %1$s</string>
+    <string name="cd_more_emoji">ایموجی‌های بیشتر</string>
+    <string name="emoji_search_hint">جستجوی ایموجی</string>
+    <string name="emoji_search_results">نتایج</string>
+    <string name="emoji_search_empty">ایموجی‌ای برای «%1$s» نیست</string>
+    <string name="cd_clear_search">پاک کردن جستجو</string>
+    <string name="cd_emoji_variants">رنگ پوست</string>
+    <string name="emoji_category_recent">اخیراً استفاده‌شده</string>
+    <string name="emoji_category_smileys">شکلک‌ها و احساسات</string>
+    <string name="emoji_category_people">افراد</string>
+    <string name="emoji_category_animals">حیوانات و طبیعت</string>
+    <string name="emoji_category_food">خوراکی و نوشیدنی</string>
+    <string name="emoji_category_travel">سفر و مکان‌ها</string>
+    <string name="emoji_category_activity">فعالیت‌ها</string>
+    <string name="emoji_category_objects">اشیا</string>
+    <string name="emoji_category_symbols">نمادها</string>
+    <string name="emoji_category_flags">پرچم‌ها</string>
     <string name="notification_sent_image">📷 یک تصویر ارسال کرد</string>
     <string name="notification_sent_voice">🎤 یک پیام صوتی ارسال کرد</string>
     <string name="notification_sent_file">📎 یک فایل ارسال کرد</string>
@@ -373,11 +393,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">باز کردن درباره</string>
-  <string name="nearby_notes_reveal">یادداشت‌های باقی‌مانده در اینجا را بررسی کنید</string>
-  <string name="nearby_notes_one">۱ یادداشت اینجا باقی مانده — برای خواندن ضربه بزنید</string>
-  <string name="nearby_notes_many">%d یادداشت اینجا باقی مانده — برای خواندن ضربه بزنید</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">زبان برنامه</string>
     <string name="about_system_default">پیش‌فرض سیستم</string>
     <string name="about_select_language">انتخاب زبان</string>
+    <string name="about_spam_filter_title">فیلتر هرزنامه</string>
+    <string name="about_spam_filter_desc">پیام‌های عمومی افرادی را که خیلی سریع پیام می‌فرستند، خود را تکرار می‌کنند یا پیوندهای زیادی می‌فرستند پنهان کن.</string>
+    <string name="globe_live">زنده</string>
+    <string name="globe_connecting">در حال اتصال</string>
+    <string name="globe_offline">آفلاین</string>
+    <string name="globe_hint_drag">چرخش</string>
+    <string name="globe_hint_pinch">بزرگ‌نمایی</string>
+    <string name="globe_hint_tap">روی یک نقطه بزنید</string>
+    <string name="globe_no_activity">فعالیت اخیری نیست</string>
+    <string name="cd_show_whole_globe">نمایش کل کره زمین</string>
+    <string name="cd_globe_activity">%1$d گفتگوی فعال، %2$d نفر آنلاین</string>
+    <string name="cd_channel_activity">%1$d نفر، %2$d پیام در ساعت گذشته</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">بی‌سیم</string>
+    <string name="cd_open_walkie">باز کردن بی‌سیم</string>
+    <string name="walkie_nearby_count">%1$d نفر در نزدیکی</string>
+    <string name="walkie_encrypted">رمزگذاری‌شده</string>
+    <string name="walkie_hold_to_talk">برای صحبت نگه دارید</string>
+    <string name="walkie_on_air">روی آنتن</string>
+    <string name="walkie_recording">در حال ضبط</string>
+    <string name="walkie_release_to_cancel">برای لغو رها کنید</string>
+    <string name="walkie_sending">در حال ارسال…</string>
+    <string name="walkie_sent">ارسال شد</string>
+    <string name="walkie_sent_at_limit">ارسال شد · محدودیت 1 دقیقه</string>
+    <string name="walkie_canceled">لغو شد</string>
+    <string name="walkie_too_short">کمی بیشتر نگه دارید</string>
+    <string name="walkie_failed">میکروفون در دسترس نیست</string>
+    <string name="walkie_talking">%1$s در حال صحبت است</string>
+    <string name="walkie_playing_live">پخش زنده</string>
+    <string name="walkie_ready_live">هنگام صحبت زنده پخش می‌شود</string>
+    <string name="walkie_ready_voice_note">اتصال زنده نیست · پیام صوتی ارسال می‌شود</string>
+    <string name="walkie_ready_live_off">صدای زنده خاموش است · پیام صوتی ارسال می‌شود</string>
+    <string name="walkie_hint_slide_cancel">برای لغو به کنار بکشید</string>
+    <string name="walkie_a11y_talk">شروع صحبت</string>
+    <string name="walkie_a11y_send">ارسال</string>
 </resources>

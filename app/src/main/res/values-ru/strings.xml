@@ -134,7 +134,6 @@
     <string name="cd_offline_favorite">Избранное (оффлайн)</string>
     <string name="cd_decrease_precision">Уменьшить точность</string>
     <string name="cd_increase_precision">Увеличить точность</string>
-    <string name="cd_select_geohash">Выбрать geohash</string>
     <string name="cd_scroll_to_bottom">Прокрутить вниз</string>
     <string name="cd_file">Файл</string>
     <string name="cd_image">Изображение</string>
@@ -156,12 +155,17 @@
 
     <string name="choose_action_message_or_user">выберите действие для сообщения или пользователя</string>
     <string name="choose_action_user">выберите действие для пользователя</string>
+    <string name="action_reply_title">Ответить</string>
+    <string name="reply_banner_title">Ответ @%1$s</string>
+    <string name="cd_cancel_reply">Отменить ответ</string>
+    <string name="cd_quoted_message">Ответ %1$s: %2$s</string>
+    <string name="reply_show_original">Показать исходное сообщение</string>
+    <string name="reply_original_not_loaded">Исходного сообщения нет в этом чате</string>
+    <string name="reply_preview_photo">Фото</string>
+    <string name="reply_preview_voice">Голосовое сообщение</string>
+    <string name="reply_preview_file">Файл</string>
     <string name="action_copy_message_title">копировать сообщение</string>
     <string name="action_copy_message_subtitle">скопировать сообщение в буфер</string>
-    <string name="action_slap_title">дать пощёчину %1$s</string>
-    <string name="action_slap_subtitle">отправить шутливую пощёчину</string>
-    <string name="action_hug_title">обнять %1$s</string>
-    <string name="action_hug_subtitle">отправить дружеские объятия</string>
     <string name="action_block_title">заблокировать %1$s</string>
     <string name="action_block_subtitle">заблокировать все сообщения от этого пользователя</string>
 
@@ -259,8 +263,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">никого рядом…</string>
     <string name="you_suffix"> (вы)</string>
-    <string name="pan_zoom_instruction">прокрутите/масштабируйте для выбора geohash</string>
-    <string name="select">выбрать</string>
     <string name="type_a_message_placeholder">введите сообщение…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">упоминание</string>
@@ -276,6 +278,24 @@
     <string name="media_type_image">Изображение</string>
     <string name="media_type_file">Файл</string>
 
+    <string name="reaction_preview">Реакция: %1$s</string>
+    <string name="cd_react_with">Отреагировать: %1$s</string>
+    <string name="cd_more_emoji">Другие эмодзи</string>
+    <string name="emoji_search_hint">Поиск эмодзи</string>
+    <string name="emoji_search_results">Результаты</string>
+    <string name="emoji_search_empty">Нет эмодзи для «%1$s»</string>
+    <string name="cd_clear_search">Очистить поиск</string>
+    <string name="cd_emoji_variants">Оттенки кожи</string>
+    <string name="emoji_category_recent">Недавние</string>
+    <string name="emoji_category_smileys">Смайлики и эмоции</string>
+    <string name="emoji_category_people">Люди</string>
+    <string name="emoji_category_animals">Животные и природа</string>
+    <string name="emoji_category_food">Еда и напитки</string>
+    <string name="emoji_category_travel">Путешествия и места</string>
+    <string name="emoji_category_activity">Занятия</string>
+    <string name="emoji_category_objects">Предметы</string>
+    <string name="emoji_category_symbols">Символы</string>
+    <string name="emoji_category_flags">Флаги</string>
     <string name="notification_sent_image">📷 отправил изображение</string>
     <string name="notification_sent_voice">🎤 отправил голосовое</string>
     <string name="notification_sent_file">📎 отправил файл</string>
@@ -321,19 +341,7 @@
         <item quantity="other">%d человек</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d заметка</item>
-    <item quantity="other">#%1$s ± 1 • %2$d заметок</item>
-  </plurals>
-  <string name="location_notes_description">добавьте короткие постоянные заметки к этому месту, чтобы другие посетители могли их найти.</string>
-  <string name="location_notes_relays_unavailable">гео-релей недоступны; заметки приостановлены</string>
-  <string name="location_notes_no_relays_title">рядом нет гео-релеев</string>
-  <string name="location_notes_no_relays_desc">заметки зависят от гео-релеев. проверьте подключение и повторите попытку.</string>
-  <string name="loading_location_notes">загрузка заметок…</string>
-  <string name="location_notes_empty_title">заметок пока нет</string>
-  <string name="location_notes_empty_desc">станьте первым, кто добавит заметку для этого места.</string>
   <string name="dismiss">закрыть</string>
-  <string name="location_notes_input_placeholder">добавьте заметку для этого места</string>
     <string name="bluetooth_recommended">Рекомендуется Bluetooth</string>
     <string name="mesh_service_notification_content">Mesh запущен — %1$d пиров</string>
 
@@ -373,11 +381,43 @@
   <string name="verify_success_body">Вы проверили %1$s</string>
   <string name="verify_success_system_message">проверен %1$s</string>
     <string name="cd_open_about">Открыть раздел «О приложении»</string>
-  <string name="nearby_notes_reveal">проверить, есть ли здесь заметки</string>
-  <string name="nearby_notes_one">здесь оставлена 1 заметка — нажмите, чтобы прочитать</string>
-  <string name="nearby_notes_many">здесь оставлено заметок: %d — нажмите, чтобы прочитать</string>
     <string name="about_language">Язык</string>
     <string name="about_app_language">Язык приложения</string>
     <string name="about_system_default">Системный язык</string>
     <string name="about_select_language">Выбрать язык</string>
+    <string name="about_spam_filter_title">Спам-фильтр</string>
+    <string name="about_spam_filter_desc">Скрывать публичные сообщения от тех, кто пишет слишком быстро, повторяется или отправляет слишком много ссылок.</string>
+    <string name="globe_live">в эфире</string>
+    <string name="globe_connecting">подключение</string>
+    <string name="globe_offline">офлайн</string>
+    <string name="globe_hint_drag">вращать</string>
+    <string name="globe_hint_pinch">масштаб</string>
+    <string name="globe_hint_tap">нажмите на точку</string>
+    <string name="globe_no_activity">нет недавней активности</string>
+    <string name="cd_show_whole_globe">Показать весь глобус</string>
+    <string name="cd_globe_activity">Активных чатов: %1$d, людей онлайн: %2$d</string>
+    <string name="cd_channel_activity">Людей: %1$d, сообщений за последний час: %2$d</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Рация</string>
+    <string name="cd_open_walkie">Открыть рацию</string>
+    <string name="walkie_nearby_count">рядом: %1$d</string>
+    <string name="walkie_encrypted">зашифровано</string>
+    <string name="walkie_hold_to_talk">удерживайте, чтобы говорить</string>
+    <string name="walkie_on_air">в эфире</string>
+    <string name="walkie_recording">запись</string>
+    <string name="walkie_release_to_cancel">отпустите для отмены</string>
+    <string name="walkie_sending">отправка…</string>
+    <string name="walkie_sent">отправлено</string>
+    <string name="walkie_sent_at_limit">отправлено · лимит 1 минута</string>
+    <string name="walkie_canceled">отменено</string>
+    <string name="walkie_too_short">удерживайте чуть дольше</string>
+    <string name="walkie_failed">микрофон недоступен</string>
+    <string name="walkie_talking">%1$s говорит</string>
+    <string name="walkie_playing_live">воспроизведение в прямом эфире</string>
+    <string name="walkie_ready_live">голос передаётся в реальном времени</string>
+    <string name="walkie_ready_voice_note">нет прямой связи · отправит голосовое сообщение</string>
+    <string name="walkie_ready_live_off">живой голос выключен · отправит голосовое сообщение</string>
+    <string name="walkie_hint_slide_cancel">сдвиньте в сторону для отмены</string>
+    <string name="walkie_a11y_talk">начать говорить</string>
+    <string name="walkie_a11y_send">отправить</string>
 </resources>

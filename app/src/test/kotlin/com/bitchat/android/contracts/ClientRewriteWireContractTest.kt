@@ -183,6 +183,40 @@ class ClientRewriteWireContractTest {
     }
 
     @Test
+    fun `extended private message content has a two byte length and must be requested`() {
+        val content = "x".repeat(256)
+        val message = PrivateMessagePacket(messageID = "m1", content = content)
+        val wire = hex("00026d31" + "020100" + "78".repeat(256))
+
+        assertNull(message.encode())
+        assertArrayEquals(wire, message.encode(allowExtendedContent = true))
+        assertEquals(message, PrivateMessagePacket.decode(wire))
+
+        // Content that fits keeps the form every client can read.
+        assertArrayEquals(
+            hex("00026d3101026869"),
+            PrivateMessagePacket("m1", "hi").encode(allowExtendedContent = true)
+        )
+        assertNotNull(
+            PrivateMessagePacket("m1", "x".repeat(16_000)).encode(allowExtendedContent = true)
+        )
+        assertNull(
+            PrivateMessagePacket("m1", "x".repeat(16_001)).encode(allowExtendedContent = true)
+        )
+    }
+
+    @Test
+    fun `private message with repeated, unknown or invalid fields is rejected`() {
+        assertNull(PrivateMessagePacket.decode(hex("00026d310101680102000169")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d3101016802000169")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d3100026d32010168")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d31010168030100")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d310101ff")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d3102000568")))
+        assertNull(PrivateMessagePacket.decode(hex("00026d3102" + "3e81" + "78".repeat(16_001))))
+    }
+
+    @Test
     fun `fragment payload matches the thirteen byte iOS header`() {
         val fragment = FragmentPayload(
             fragmentID = hex("0001020304050607"),

@@ -78,9 +78,12 @@ data class AuthenticatedPeerState(
          * constant the reassembler enforces instead of being restated by
          * hand next to a capability set.
          */
-        fun local(signingPublicKey: ByteArray): AuthenticatedPeerState =
+        fun local(
+            signingPublicKey: ByteArray,
+            capabilities: PeerCapabilities = PeerCapabilities.LOCAL_SUPPORTED
+        ): AuthenticatedPeerState =
             AuthenticatedPeerState(
-                PeerCapabilities.LOCAL_SUPPORTED,
+                capabilities,
                 signingPublicKey,
                 AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID
             )

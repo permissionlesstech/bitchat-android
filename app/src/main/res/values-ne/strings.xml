@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">मनपर्ने (अफलाइन)</string>
     <string name="cd_decrease_precision">शुद्धता घटाउनुहोस्</string>
     <string name="cd_increase_precision">शुद्धता बढाउनुहोस्</string>
-    <string name="cd_select_geohash">geohash छान्नुहोस्</string>
     <string name="cd_scroll_to_bottom">तल स्क्रोल गर्नुहोस्</string>
     <string name="cd_file">फाइल</string>
     <string name="cd_image">तस्वीर</string>
@@ -169,12 +168,17 @@
     <!-- प्रयोगकर्ता कार्य शीट -->
     <string name="choose_action_message_or_user">यो सन्देश वा प्रयोगकर्ताका लागि कार्य छान्नुहोस्</string>
     <string name="choose_action_user">यस प्रयोगकर्ताका लागि कार्य छान्नुहोस्</string>
+    <string name="action_reply_title">जवाफ दिनुहोस्</string>
+    <string name="reply_banner_title">\@%1$s लाई जवाफ दिँदै</string>
+    <string name="cd_cancel_reply">जवाफ रद्द गर्नुहोस्</string>
+    <string name="cd_quoted_message">%1$s लाई जवाफ: %2$s</string>
+    <string name="reply_show_original">मूल सन्देश देखाउनुहोस्</string>
+    <string name="reply_original_not_loaded">मूल सन्देश यो च्याटमा छैन</string>
+    <string name="reply_preview_photo">फोटो</string>
+    <string name="reply_preview_voice">भ्वाइस सन्देश</string>
+    <string name="reply_preview_file">फाइल</string>
     <string name="action_copy_message_title">सन्देश प्रतिलिपि</string>
     <string name="action_copy_message_subtitle">यो सन्देश क्लिपबोर्डमा प्रतिलिपि गर्नुहोस्</string>
-    <string name="action_slap_title">%1$s लाई चड्कन</string>
-    <string name="action_slap_subtitle">मनोरञ्जनका लागि चड्कन पठाउनुहोस्</string>
-    <string name="action_hug_title">%1$s लाई अँगालो</string>
-    <string name="action_hug_subtitle">मैत्रीपूर्ण अँगालो पठाउनुहोस्</string>
     <string name="action_block_title">%1$s लाई ब्लक गर्नुहोस्</string>
     <string name="action_block_subtitle">यस प्रयोगकर्ताबाट सबै सन्देश ब्लक गर्नुहोस्</string>
 
@@ -275,8 +279,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">वरिपरि कोही छैन…</string>
     <string name="you_suffix"> (तपाईं)</string>
-    <string name="pan_zoom_instruction">geohash छान्न प्यान र जुम गर्नुहोस्</string>
-    <string name="select">छान्नुहोस्</string>
     <string name="type_a_message_placeholder">सन्देश टाइप गर्नुहोस्…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">उल्लेख</string>
@@ -295,6 +297,24 @@
     <!-- सन्देश स्थिति -->
 
     <!-- सूचना पाठ सहायक -->
+    <string name="reaction_preview">प्रतिक्रिया: %1$s</string>
+    <string name="cd_react_with">%1$s ले प्रतिक्रिया दिनुहोस्</string>
+    <string name="cd_more_emoji">थप इमोजी</string>
+    <string name="emoji_search_hint">इमोजी खोज्नुहोस्</string>
+    <string name="emoji_search_results">नतिजा</string>
+    <string name="emoji_search_empty">“%1$s” का लागि कुनै इमोजी छैन</string>
+    <string name="cd_clear_search">खोज मेटाउनुहोस्</string>
+    <string name="cd_emoji_variants">छालाका रङ</string>
+    <string name="emoji_category_recent">हालै प्रयोग गरिएका</string>
+    <string name="emoji_category_smileys">स्माइली र भावना</string>
+    <string name="emoji_category_people">मानिसहरू</string>
+    <string name="emoji_category_animals">जनावर र प्रकृति</string>
+    <string name="emoji_category_food">खाना र पेय</string>
+    <string name="emoji_category_travel">यात्रा र ठाउँहरू</string>
+    <string name="emoji_category_activity">गतिविधिहरू</string>
+    <string name="emoji_category_objects">वस्तुहरू</string>
+    <string name="emoji_category_symbols">प्रतीकहरू</string>
+    <string name="emoji_category_flags">झन्डाहरू</string>
     <string name="notification_sent_image">📷 तस्वीर पठाइयो</string>
     <string name="notification_sent_voice">🎤 भ्वाइस सन्देश पठाइयो</string>
     <string name="notification_sent_file">📎 फाइल पठाइयो</string>
@@ -384,11 +404,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">परिचय खोल्नुहोस्</string>
-  <string name="nearby_notes_reveal">यहाँ छोडिएका नोटहरू छन् कि हेर्नुहोस्</string>
-  <string name="nearby_notes_one">यहाँ 1 नोट छोडिएको छ — पढ्न ट्याप गर्नुहोस्</string>
-  <string name="nearby_notes_many">यहाँ %d नोटहरू छोडिएका छन् — पढ्न ट्याप गर्नुहोस्</string>
     <string name="about_language">भाषा</string>
     <string name="about_app_language">एपको भाषा</string>
     <string name="about_system_default">प्रणालीको पूर्वनिर्धारित</string>
     <string name="about_select_language">भाषा छान्नुहोस्</string>
+    <string name="about_spam_filter_title">स्प्याम फिल्टर</string>
+    <string name="about_spam_filter_desc">धेरै छिटो सन्देश पठाउने, एउटै कुरा दोहोर्‍याउने वा धेरै लिङ्क पठाउने व्यक्तिका सार्वजनिक सन्देशहरू लुकाउनुहोस्।</string>
+    <string name="globe_live">लाइभ</string>
+    <string name="globe_connecting">जडान हुँदै</string>
+    <string name="globe_offline">अफलाइन</string>
+    <string name="globe_hint_drag">घुमाउनुहोस्</string>
+    <string name="globe_hint_pinch">जुम</string>
+    <string name="globe_hint_tap">एउटा बिन्दुमा ट्याप गर्नुहोस्</string>
+    <string name="globe_no_activity">हालको कुनै गतिविधि छैन</string>
+    <string name="cd_show_whole_globe">पूरै ग्लोब देखाउनुहोस्</string>
+    <string name="cd_globe_activity">%1$d सक्रिय च्याट, %2$d जना अनलाइन</string>
+    <string name="cd_channel_activity">%1$d जना, पछिल्लो एक घण्टामा %2$d सन्देश</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">वाकी-टकी</string>
+    <string name="cd_open_walkie">वाकी-टकी खोल्नुहोस्</string>
+    <string name="walkie_nearby_count">नजिकै %1$d</string>
+    <string name="walkie_encrypted">इन्क्रिप्टेड</string>
+    <string name="walkie_hold_to_talk">बोल्न थिचिराख्नुहोस्</string>
+    <string name="walkie_on_air">प्रसारणमा</string>
+    <string name="walkie_recording">रेकर्ड हुँदैछ</string>
+    <string name="walkie_release_to_cancel">रद्द गर्न छोड्नुहोस्</string>
+    <string name="walkie_sending">पठाउँदै…</string>
+    <string name="walkie_sent">पठाइयो</string>
+    <string name="walkie_sent_at_limit">पठाइयो · 1 मिनेटको सीमा</string>
+    <string name="walkie_canceled">रद्द गरियो</string>
+    <string name="walkie_too_short">अलि लामो थिच्नुहोस्</string>
+    <string name="walkie_failed">माइक्रोफोन उपलब्ध छैन</string>
+    <string name="walkie_talking">%1$s बोल्दै हुनुहुन्छ</string>
+    <string name="walkie_playing_live">लाइभ बज्दैछ</string>
+    <string name="walkie_ready_live">बोल्दै गर्दा लाइभ पठाइन्छ</string>
+    <string name="walkie_ready_voice_note">लाइभ लिंक छैन · भ्वाइस नोट पठाउँछ</string>
+    <string name="walkie_ready_live_off">लाइभ भ्वाइस बन्द छ · भ्वाइस नोट पठाउँछ</string>
+    <string name="walkie_hint_slide_cancel">रद्द गर्न टाढा स्लाइड गर्नुहोस्</string>
+    <string name="walkie_a11y_talk">बोल्न सुरु गर्नुहोस्</string>
+    <string name="walkie_a11y_send">पठाउनुहोस्</string>
 </resources>

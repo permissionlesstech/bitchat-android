@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">Ankafizina tsy an-tserasera</string>
     <string name="cd_decrease_precision">Hampihenana ny fahamarinana</string>
     <string name="cd_increase_precision">Hampitombo ny fahamarinana</string>
-    <string name="cd_select_geohash">Hifidy geohash</string>
     <string name="cd_scroll_to_bottom">Hidina any ambany</string>
     <string name="cd_file">Rakitra</string>
     <string name="cd_image">Sary</string>
@@ -176,12 +175,17 @@
     <!-- Takelaka hetsika mpampiasa -->
     <string name="choose_action_message_or_user">safidio hetsika ho an\'ity hafatra na mpampiasa ity</string>
     <string name="choose_action_user">safidio hetsika ho an\'ity mpampiasa ity</string>
+    <string name="action_reply_title">Valio</string>
+    <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
+    <string name="cd_cancel_reply">Foano ny valiny</string>
+    <string name="cd_quoted_message">Valiny ho an\'i %1$s: %2$s</string>
+    <string name="reply_show_original">Asehoy ny hafatra tany am-boalohany</string>
+    <string name="reply_original_not_loaded">Tsy ao amin\'ity resaka ity ny hafatra tany am-boalohany</string>
+    <string name="reply_preview_photo">Sary</string>
+    <string name="reply_preview_voice">Hafatra feo</string>
+    <string name="reply_preview_file">Rakitra</string>
     <string name="action_copy_message_title">adikao ny hafatra</string>
     <string name="action_copy_message_subtitle">adikao ity hafatra ity any amin\'ny clipboard</string>
-    <string name="action_slap_title">kapohina %1$s</string>
-    <string name="action_slap_subtitle">handefasa hafatra kapohana an-dalao</string>
-    <string name="action_hug_title">honofinofy %1$s</string>
-    <string name="action_hug_subtitle">handefasa hafatra honofinofy sariaka</string>
     <string name="action_block_title">hanorina %1$s</string>
     <string name="action_block_subtitle">hanorina ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
 
@@ -284,8 +288,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">tsy misy olona manodidina...</string>
     <string name="you_suffix"> (ianao)</string>
-    <string name="pan_zoom_instruction">ahetsika sy ataovy lehibe mba hifidianana geohash</string>
-    <string name="select">hifidy</string>
     <string name="type_a_message_placeholder">soraty hafatra...</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">hanonona</string>
@@ -304,6 +306,24 @@
     <!-- Famantarana toe-javatra hafatra -->
 
     <!-- Mpanampy lahatsoratra fampandrenesana -->
+    <string name="reaction_preview">Fihetseham-po: %1$s</string>
+    <string name="cd_react_with">Hamaly amin\'ny %1$s</string>
+    <string name="cd_more_emoji">Emoji hafa</string>
+    <string name="emoji_search_hint">Hitady emoji</string>
+    <string name="emoji_search_results">Valiny</string>
+    <string name="emoji_search_empty">Tsy misy emoji ho an\'ny “%1$s”</string>
+    <string name="cd_clear_search">Fafao ny fikarohana</string>
+    <string name="cd_emoji_variants">Lokon-koditra</string>
+    <string name="emoji_category_recent">Vao nampiasaina</string>
+    <string name="emoji_category_smileys">Tarehy sy fihetseham-po</string>
+    <string name="emoji_category_people">Olona</string>
+    <string name="emoji_category_animals">Biby sy natiora</string>
+    <string name="emoji_category_food">Sakafo sy zava-pisotro</string>
+    <string name="emoji_category_travel">Dia sy toerana</string>
+    <string name="emoji_category_activity">Hetsika</string>
+    <string name="emoji_category_objects">Zavatra</string>
+    <string name="emoji_category_symbols">Marika</string>
+    <string name="emoji_category_flags">Saina</string>
     <string name="notification_sent_image">📷 nandefasa sary</string>
     <string name="notification_sent_voice">🎤 nandefasa hafatra feo</string>
     <string name="notification_sent_file">📎 nandefasa rakitra</string>
@@ -393,11 +413,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Sokafy ny momba</string>
-  <string name="nearby_notes_reveal">hizaha raha misy naoty navela teto</string>
-  <string name="nearby_notes_one">naoty 1 no navela teto — tsindrio raha hamaky</string>
-  <string name="nearby_notes_many">naoty %d no navela teto — tsindrio raha hamaky</string>
     <string name="about_language">Fiteny</string>
     <string name="about_app_language">Fitenin’ny app</string>
     <string name="about_system_default">Fitenin’ny rafitra</string>
     <string name="about_select_language">Safidio ny fiteny</string>
+    <string name="about_spam_filter_title">Sivana spam</string>
+    <string name="about_spam_filter_desc">Afeno ny hafatra ampahibemaso avy amin’ireo olona mandefa haingana loatra, mamerimberina hafatra, na mandefa rohy be loatra.</string>
+    <string name="globe_live">mivantana</string>
+    <string name="globe_connecting">mampifandray</string>
+    <string name="globe_offline">tsy mifandray</string>
+    <string name="globe_hint_drag">ahodino</string>
+    <string name="globe_hint_pinch">hanalehibe</string>
+    <string name="globe_hint_tap">tsindrio teboka iray</string>
+    <string name="globe_no_activity">tsy misy hetsika vao haingana</string>
+    <string name="cd_show_whole_globe">Asehoy ny tany manontolo</string>
+    <string name="cd_globe_activity">resaka mavitrika %1$d, olona %2$d an-tserasera</string>
+    <string name="cd_channel_activity">olona %1$d, hafatra %2$d tao anatin\'ny ora farany</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Sokafy ny walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d eo akaiky</string>
+    <string name="walkie_encrypted">voaafina</string>
+    <string name="walkie_hold_to_talk">tazomy raha hiteny</string>
+    <string name="walkie_on_air">eo am-pandefasana</string>
+    <string name="walkie_recording">mandrakitra</string>
+    <string name="walkie_release_to_cancel">alefaso raha hanafoana</string>
+    <string name="walkie_sending">mandefa…</string>
+    <string name="walkie_sent">lasa</string>
+    <string name="walkie_sent_at_limit">lasa · fetra 1 minitra</string>
+    <string name="walkie_canceled">nofoanana</string>
+    <string name="walkie_too_short">tazomy ela kokoa kely</string>
+    <string name="walkie_failed">tsy azo ampiasaina ny mikrô</string>
+    <string name="walkie_talking">miteny i %1$s</string>
+    <string name="walkie_playing_live">mandeha mivantana</string>
+    <string name="walkie_ready_live">mivantana rehefa miteny ianao</string>
+    <string name="walkie_ready_voice_note">tsy misy rohy mivantana · mandefa hafatra feo</string>
+    <string name="walkie_ready_live_off">maty ny feo mivantana · mandefa hafatra feo</string>
+    <string name="walkie_hint_slide_cancel">atosiho hiala raha hanafoana</string>
+    <string name="walkie_a11y_talk">manomboka miteny</string>
+    <string name="walkie_a11y_send">alefaso</string>
 </resources>
