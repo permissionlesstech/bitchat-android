@@ -54,7 +54,14 @@ class PlaceFeedManagerTest {
         var ioOverride: CoroutineDispatcher? = null
         /** When true, each cell gets its own synthetic persona instead of one shared key. */
         var perCellPersonas: Boolean = false
-        var lastEoseHandler: (() -> Unit)? = null
+        private val eoseHandlers = mutableListOf<() -> Unit>()
+        /** Signals EOSE on every subscription opened so far (stale ones are ignored by the manager). */
+        val lastEoseHandler: (() -> Unit)?
+            get() = if (eoseHandlers.isEmpty()) null else ({ eoseHandlers.toList().forEach { it() } })
+        val subscribedIds = mutableListOf<String>()
+        /** Filters of the place's feed subscriptions (posts), excluding engagement and by-id fetches. */
+        val feedFilters: List<NostrFilter>
+            get() = subscribedFilters.filter { it.kinds == listOf(NostrKind.TEXT_NOTE) && it.ids == null }
 
         fun createManager(
             placeId: NostrIdentity,
@@ -64,8 +71,9 @@ class PlaceFeedManagerTest {
                 relayLookup = { _, _ -> relays },
                 subscribe = { _, filter, id, _, _, handler, onEose ->
                     subscribedFilters.add(filter)
+                    subscribedIds.add(id)
                     lastEventHandler = handler
-                    lastEoseHandler = onEose
+                    eoseHandlers.add(onEose)
                     id
                 },
                 unsubscribe = { id -> unsubscribedIds.add(id) },
@@ -122,14 +130,18 @@ class PlaceFeedManagerTest {
 
         manager.openPlace(syntheticGeohash, locationName = "Synthetic Bay", isLiveDerived = false, isTeleported = true)
 
-        assertEquals(1, harness.subscribedFilters.size)
-        val cellsWithNeighbors = harness.subscribedFilters.last().getGeohashes()
+        // Posts and engagement are separate REQs over the same cells.
+        assertEquals(2, harness.subscribedFilters.size)
+        assertEquals(1, harness.feedFilters.size)
+        val engagement = harness.subscribedFilters.single { it.kinds == listOf(NostrKind.REACTION, NostrKind.DELETION) }
+        val cellsWithNeighbors = harness.feedFilters.last().getGeohashes()
         assertEquals(9, cellsWithNeighbors.size)
         assertTrue(syntheticGeohash in cellsWithNeighbors)
+        assertEquals(cellsWithNeighbors.toSet(), engagement.getGeohashes().toSet())
 
         harness.includeNeighbors = false
         manager.refresh()
-        assertEquals(listOf(syntheticGeohash), harness.subscribedFilters.last().getGeohashes())
+        assertEquals(listOf(syntheticGeohash), harness.feedFilters.last().getGeohashes())
     }
 
     @Test
@@ -152,9 +164,9 @@ class PlaceFeedManagerTest {
         assertTrue(manager.initialLoadComplete.value)
         assertEquals(1, manager.posts.value.size)
 
-        val subscriptionsBefore = harness.subscribedFilters.size
+        val subscriptionsBefore = harness.feedFilters.size
         manager.refresh(preserveTimeline = true)
-        assertEquals(subscriptionsBefore + 1, harness.subscribedFilters.size)
+        assertEquals(subscriptionsBefore + 1, harness.feedFilters.size)
         assertFalse(manager.initialLoadComplete.value)
         assertEquals(1, manager.posts.value.size)
 
@@ -562,6 +574,89 @@ class PlaceFeedManagerTest {
         )
         harness.lastEventHandler?.invoke(deletion)
         assertEquals(countAfterFlood - 1, manager.totalReactionCount(post.id))
+    }
+
+    @Test
+    fun rootsMissingFromTheBacklogAreFetchedById() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        // The backlog only holds a reply; its root is older than the backlog window.
+        val root = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic older thread root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 86_400).toInt(),
+            powDifficulty = 0
+        )
+        val reply = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic recent reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(root.id, root.id, root.pubkey),
+            createdAtSeconds = (harness.nowSec - 60).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(reply)
+        assertTrue(manager.posts.value.isEmpty())
+        harness.lastEoseHandler?.invoke()
+
+        val byId = harness.subscribedFilters.single { it.ids != null }
+        assertEquals(listOf(root.id.lowercase()), byId.ids)
+        harness.lastEventHandler?.invoke(root)
+        assertEquals(listOf(root.id.lowercase()), manager.posts.value.map { it.id })
+        assertEquals(1, manager.replyCount(root.id))
+
+        // The one-shot fetch closes at its EOSE.
+        val byIdSub = harness.subscribedIds[harness.subscribedFilters.indexOf(byId)]
+        harness.lastEoseHandler?.invoke()
+        assertTrue(byIdSub in harness.unsubscribedIds)
+    }
+
+    @Test
+    fun deletingOneOfTwoReactionEventsKeepsTheReactionShown() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val post = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 120).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(post)
+        val reactor = NostrIdentity.fromSeed("synthetic-reactor-birch")
+        // Removed and re-added: the original, the replacement, then the original's deletion.
+        val original = NostrProtocol.createGeohashReactionEvent(
+            emoji = "🔥", targetEventID = post.id, targetAuthorPubkey = post.pubkey,
+            geohash = syntheticGeohash, senderIdentity = reactor,
+            createdAtSeconds = (harness.nowSec - 90).toInt()
+        )
+        val replacement = NostrProtocol.createGeohashReactionEvent(
+            emoji = "🔥", targetEventID = post.id, targetAuthorPubkey = post.pubkey,
+            geohash = syntheticGeohash, senderIdentity = reactor,
+            createdAtSeconds = (harness.nowSec - 30).toInt()
+        )
+        val deleteOriginal = NostrProtocol.createDeleteEvent(
+            eventID = original.id, senderIdentity = reactor,
+            geohash = syntheticGeohash, createdAtSeconds = (harness.nowSec - 60).toInt()
+        )
+        harness.lastEventHandler?.invoke(original)
+        harness.lastEventHandler?.invoke(replacement)
+        harness.lastEventHandler?.invoke(deleteOriginal)
+        assertEquals(1, manager.totalReactionCount(post.id))
+
+        val deleteReplacement = NostrProtocol.createDeleteEvent(
+            eventID = replacement.id, senderIdentity = reactor,
+            geohash = syntheticGeohash, createdAtSeconds = harness.nowSec.toInt()
+        )
+        harness.lastEventHandler?.invoke(deleteReplacement)
+        assertEquals(0, manager.totalReactionCount(post.id))
     }
 
     @Test

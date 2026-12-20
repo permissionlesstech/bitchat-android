@@ -6,12 +6,12 @@ Place Feed replaces the legacy geohash Location Notes feature on Android with a 
 
 All events use the shared Nostr wire format and are compatible with `permissionlesstech/bitchat` (iOS Place Feed):
 
-- **Subscription (`NostrFilter.geohashFeed`)**:
-  - Single `REQ` per active place (preserving Tor socket budget).
-  - `kinds`: `[1, 7, 5]` (text posts/replies, NIP-25 reactions, NIP-09 deletions).
-  - `#g`: `[centerGeohash]` plus its 8 same-precision neighbors when neighbor cells are enabled, or `[centerGeohash]` when disabled.
-  - `limit`: `200`.
-  - Opaque subscription ID (`pfeed-<random>`) to avoid echoing geohashes in `REQ` IDs.
+- **Subscriptions** (all on the same relay sockets; nothing extra is opened per `REQ`):
+  - Posts (`NostrFilter.placeFeedNotes`): `kinds: [1]`, `limit: 200`. Its EOSE completes the initial load.
+  - Engagement (`NostrFilter.placeFeedEngagement`): `kinds: [7, 5]` (NIP-25 reactions, NIP-09 deletions), `limit: 500`. Separate from posts so a burst of reactions or deletions cannot crowd every post out of the backlog.
+  - `#g` for both: `[centerGeohash]` plus its 8 same-precision neighbors when neighbor cells are enabled, or `[centerGeohash]` when disabled.
+  - Missing targets (`NostrFilter.placeFeedNotesById`): after the posts EOSE, thread roots and reacted-to posts that are referenced but not loaded are fetched once by `ids` (at most 100, `kinds: [1]`); the `REQ` is closed at its EOSE. Fetched notes still must carry a subscribed `g` cell.
+  - Opaque subscription IDs (`pfeed-<random>`) to avoid echoing geohashes in `REQ` IDs.
 - **Posts & NIP-10 Threaded Replies (`kind 1`)**:
   - Required tag: `["g", "<lowercase-geohash>"]` (1–12 valid base32 characters).
   - Optional tags:

@@ -88,6 +88,9 @@ class PlaceFeedManager internal constructor(
         private const val MAX_TRACKED_REACTION_EVENTS = 2_000
         private const val MAX_TRACKED_DELETIONS = 2_000
         private const val MAX_DELETION_TAGS_PER_EVENT = 64
+        private const val NOTES_BACKLOG_LIMIT = 200
+        private const val ENGAGEMENT_BACKLOG_LIMIT = 500
+        private const val MAX_MISSING_TARGET_FETCH = 100
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
@@ -160,7 +163,12 @@ class PlaceFeedManager internal constructor(
         get() = _ownPlacePubkey.value?.takeLast(4)?.lowercase()
 
     // Internal tracking state
+    /** The posts subscription; its EOSE completes the initial load. */
     private var activeSubscriptionId: String? = null
+    /** Engagement and one-shot missing-post subscriptions belonging to the same session. */
+    private val auxSubscriptionIds = mutableSetOf<String>()
+    private val missingTargetSubscriptionIds = mutableSetOf<String>()
+    private var missingTargetsRequested = false
     private var activeLiveLocationToken: Long? = null
     private var activeRelays: List<String> = emptyList()
     private var validGeohashes: Set<String> = emptySet()
@@ -659,12 +667,20 @@ class PlaceFeedManager internal constructor(
                     removeReaction(targetId, normalizedEmoji, actorHex)
                     // Fall back to the reaction metadata in case our own stored reaction arrived
                     // before our keys for this place resolved.
-                    val reactionEventId = ownReactionEventIds.remove(key)
-                        ?: reactionMetaByEventId.entries.firstOrNull { (_, meta) ->
+                    // Retract every event of ours behind this reaction (e.g. removed and re-added
+                    // earlier), or a surviving one would bring it back on the next load. Also
+                    // covers our own stored reaction arriving before our keys resolved.
+                    val reactionEventIds = LinkedHashSet<String>()
+                    ownReactionEventIds.remove(key)?.let { reactionEventIds.add(it) }
+                    reactionMetaByEventId.entries
+                        .filter { (_, meta) ->
                             meta.targetId == targetId && meta.emoji == normalizedEmoji &&
                                 meta.actorPubkey == actorHex
-                        }?.key
-                    if (reactionEventId != null) {
+                        }
+                        .mapTo(reactionEventIds) { it.key }
+                    val signedWithPublicKey = publicIdentity != null &&
+                        actorHex == publicIdentity.publicKeyHex.lowercase()
+                    for (reactionEventId in reactionEventIds) {
                         reactionMetaByEventId.remove(reactionEventId)
                         recordDeletedEventId(reactionEventId)
                         val deletion = NostrProtocol.createDeleteEvent(
@@ -674,8 +690,6 @@ class PlaceFeedManager internal constructor(
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
                         if (generation != sessionGeneration) return@launchTracked
-                        val signedWithPublicKey = publicIdentity != null &&
-                            actorHex == publicIdentity.publicKeyHex.lowercase()
                         deps.sendEvent(deletion, relays, token)
                         if (signedWithPublicKey) {
                             deps.sendToDefaultRelays(deletion, token)
@@ -934,10 +948,16 @@ class PlaceFeedManager internal constructor(
                 if (reactionMeta.actorPubkey != deleterPubkey) continue
                 recordDeletedEventId(targetId)
                 reactionMetaByEventId.remove(targetId)
-                removeReaction(reactionMeta.targetId, reactionMeta.emoji, reactionMeta.actorPubkey)
+                // The same author may have another undeleted event for this emoji (removed and
+                // re-added): keep them shown while any such event remains.
+                val otherBacking = reactionMetaByEventId.entries.firstOrNull { it.value == reactionMeta }?.key
+                if (otherBacking == null) {
+                    removeReaction(reactionMeta.targetId, reactionMeta.emoji, reactionMeta.actorPubkey)
+                }
                 val ownKey = reactionTargetKey(reactionMeta.targetId, reactionMeta.emoji)
                 if (ownReactionEventIds[ownKey] == targetId) {
-                    ownReactionEventIds.remove(ownKey)
+                    if (otherBacking != null) ownReactionEventIds[ownKey] = otherBacking
+                    else ownReactionEventIds.remove(ownKey)
                 }
                 continue
             }
@@ -1086,24 +1106,24 @@ class PlaceFeedManager internal constructor(
         subscribedGeohashList = cells
         validGeohashes = cells.toSet()
 
-        // Opaque subscription ID avoids echoing the geohash in NIP-01 REQ IDs.
-        val subId = "pfeed-${UUID.randomUUID().toString().take(12)}"
+        // Opaque subscription IDs avoid echoing the geohash in NIP-01 REQ IDs.
+        val subId = newSubscriptionId()
         activeSubscriptionId = subId
-
-        val filter = NostrFilter.geohashFeed(geohashes = cells, since = null, limit = 200)
+        missingTargetsRequested = false
         val inbound = startInboundConsumer(deps)
 
         try {
-            deps.subscribe(
-                centerGeohash,
-                filter,
-                subId,
-                relays,
-                token,
-                // May be called on a relay socket thread: only enqueue here. Events and EOSE share
-                // one ordered queue so EOSE never overtakes events still being verified.
-                { event -> inbound.trySend(Inbound.Event(subId, event)) },
-                { inbound.trySend(Inbound.Eose(subId, relays)) }
+            // Posts and engagement are separate REQs, each with its own limit, so a burst of
+            // reactions or deletions can never crowd every post out of the backlog.
+            subscribeInto(
+                deps, inbound, centerGeohash, relays, token, subId,
+                NostrFilter.placeFeedNotes(cells, NOTES_BACKLOG_LIMIT)
+            )
+            val engagementId = newSubscriptionId()
+            auxSubscriptionIds.add(engagementId)
+            subscribeInto(
+                deps, inbound, centerGeohash, relays, token, engagementId,
+                NostrFilter.placeFeedEngagement(cells, ENGAGEMENT_BACKLOG_LIMIT)
             )
         } catch (e: Exception) {
             deps.logError("Failed to subscribe to Place Feed: ${e.message}")
@@ -1123,13 +1143,74 @@ class PlaceFeedManager internal constructor(
         }
     }
 
+    private fun newSubscriptionId(): String = "pfeed-${UUID.randomUUID().toString().take(12)}"
+
+    private fun isLiveSubscription(subId: String): Boolean =
+        subId == activeSubscriptionId || subId in auxSubscriptionIds
+
+    private fun subscribeInto(
+        deps: PlaceFeedDependencies,
+        inbound: Channel<Inbound>,
+        centerGeohash: String,
+        relays: List<String>,
+        token: Long?,
+        subId: String,
+        filter: NostrFilter
+    ) {
+        deps.subscribe(
+            centerGeohash,
+            filter,
+            subId,
+            relays,
+            token,
+            // May be called on a relay socket thread: only enqueue here. Events and EOSE share
+            // one ordered queue so EOSE never overtakes events still being verified.
+            { event -> inbound.trySend(Inbound.Event(subId, event)) },
+            { inbound.trySend(Inbound.Eose(subId, relays)) }
+        )
+    }
+
+    /**
+     * After the posts backlog: fetch thread roots and reacted-to posts that are referenced but
+     * fell outside it (e.g. the latest posts are all replies to older ones), once per session.
+     */
+    private fun requestMissingTargets(deps: PlaceFeedDependencies, relays: List<String>) {
+        if (missingTargetsRequested) return
+        missingTargetsRequested = true
+        val inbound = inboundChannel ?: return
+        val center = _target.value?.geohash ?: return
+        val missing = LinkedHashSet<String>()
+        for (rootId in _repliesByRootId.value.keys) {
+            if (rootId !in noteIds && rootId !in deletedEventIds) missing.add(rootId)
+        }
+        for (targetId in reactionActorsByTarget.keys) {
+            if (targetId !in noteIds && targetId !in deletedEventIds) missing.add(targetId)
+        }
+        val ids = missing.filter { it.length == 64 && NostrProtocol.isValidHexIdentifier(it) }
+            .take(MAX_MISSING_TARGET_FETCH)
+        if (ids.isEmpty()) return
+        val subId = newSubscriptionId()
+        auxSubscriptionIds.add(subId)
+        missingTargetSubscriptionIds.add(subId)
+        try {
+            subscribeInto(
+                deps, inbound, center, relays, activeLiveLocationToken, subId,
+                NostrFilter.placeFeedNotesById(ids)
+            )
+        } catch (e: Exception) {
+            deps.logWarn("Failed to request missing Place Feed posts: ${e.message}")
+            auxSubscriptionIds.remove(subId)
+            missingTargetSubscriptionIds.remove(subId)
+        }
+    }
+
     private fun startInboundConsumer(deps: PlaceFeedDependencies): Channel<Inbound> {
         stopInboundConsumer()
         val channel = Channel<Inbound>(Channel.UNLIMITED)
         inboundChannel = channel
         inboundJob = scope.launch {
             for (item in channel) {
-                if (activeSubscriptionId != item.subId) continue
+                if (!isLiveSubscription(item.subId)) continue
                 when (item) {
                     is Inbound.Event -> {
                         val valid = withContext(deps.verifyDispatcher) {
@@ -1139,9 +1220,21 @@ class PlaceFeedManager internal constructor(
                             deps.logWarn("Rejected Place Feed event with invalid signature")
                             continue
                         }
-                        if (activeSubscriptionId == item.subId) ingestVerifiedEvent(item.event)
+                        if (isLiveSubscription(item.subId)) ingestVerifiedEvent(item.event)
                     }
-                    is Inbound.Eose -> handleEose(deps, item.relays)
+                    is Inbound.Eose -> when (item.subId) {
+                        activeSubscriptionId -> {
+                            handleEose(deps, item.relays)
+                            requestMissingTargets(deps, item.relays)
+                        }
+                        in missingTargetSubscriptionIds -> {
+                            // One-shot fetch: close it once the relays have answered.
+                            missingTargetSubscriptionIds.remove(item.subId)
+                            auxSubscriptionIds.remove(item.subId)
+                            runCatching { deps.unsubscribe(item.subId) }
+                        }
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -1590,6 +1683,11 @@ class PlaceFeedManager internal constructor(
             runCatching { dependencies?.unsubscribe?.invoke(subId) }
             activeSubscriptionId = null
         }
+        for (subId in auxSubscriptionIds) {
+            runCatching { dependencies?.unsubscribe?.invoke(subId) }
+        }
+        auxSubscriptionIds.clear()
+        missingTargetSubscriptionIds.clear()
     }
 
     private fun clearTimelineData() {

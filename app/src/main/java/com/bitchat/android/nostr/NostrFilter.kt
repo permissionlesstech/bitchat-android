@@ -98,6 +98,30 @@ data class NostrFilter(
         }
         
         /**
+         * Place Feed posts and replies (kind 1) only. Requested separately from engagement so a
+         * burst of reactions or deletions cannot use up the post limit.
+         */
+        fun placeFeedNotes(geohashes: List<String>, limit: Int = 200): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /** Place Feed engagement: kind 7 reactions and kind 5 deletions. */
+        fun placeFeedEngagement(geohashes: List<String>, limit: Int = 500): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.REACTION, NostrKind.DELETION),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /** Specific kind-1 notes by id (thread roots or reacted-to posts outside the backlog). */
+        fun placeFeedNotesById(ids: List<String>): NostrFilter = NostrFilter(
+            ids = ids.map { it.lowercase() }.distinct(),
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            limit = ids.size
+        )
+
+        /**
          * Create filter for specific event IDs
          */
         fun forEvents(ids: List<String>): NostrFilter {
