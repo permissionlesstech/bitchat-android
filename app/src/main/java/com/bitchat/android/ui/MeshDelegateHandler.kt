@@ -1,10 +1,11 @@
 package com.bitchat.android.ui
 
 import com.bitchat.android.mesh.BluetoothMeshDelegate
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.services.ReactionNotificationPolicy
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.services.ContactDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -67,8 +68,9 @@ class MeshDelegateHandler(
                 }
             }
             
-            // Trigger haptic feedback
-            onHapticFeedback()
+            // A reaction is not a new message: no buzz, unread mark or mention alert.
+            val isReaction = MessageReactionCodec.isReaction(message)
+            if (!isReaction) onHapticFeedback()
 
             if (message.isPrivate) {
                 if (message.sender == "system") {
@@ -84,7 +86,9 @@ class MeshDelegateHandler(
                     }
 
                     // Show notification with enhanced information - now includes senderPeerID
-                    message.senderPeerID?.let { senderPeerID ->
+                    message.senderPeerID?.takeIf {
+                        ReactionNotificationPolicy.shouldNotify(message, getMyPeerID())
+                    }?.let { senderPeerID ->
                         // Use nickname if available, fall back to sender or senderPeerID
                         val senderNickname = message.sender.takeIf { it != senderPeerID } ?: senderPeerID
                         val preview = NotificationTextUtils.buildPrivateMessagePreview(message)
@@ -107,7 +111,7 @@ class MeshDelegateHandler(
                             selected is com.bitchat.android.geohash.ChannelID.Location && selected.channel.geohash.equals(geo, ignoreCase = true)
                         } else false
                     } catch (_: Exception) { false }
-                    if (!viewingClassic && !viewingGeohash) {
+                    if (!viewingClassic && !viewingGeohash && !isReaction) {
                         val currentUnread = state.getUnreadChannelMessagesValue().toMutableMap()
                         currentUnread[channel] = (currentUnread[channel] ?: 0) + 1
                         state.setUnreadChannelMessages(currentUnread)
@@ -116,7 +120,7 @@ class MeshDelegateHandler(
             } else {
                 // Public mesh message: AppStateStore is the source of truth; avoid double-adding to UI state
                 // Still run mention detection/notifications
-                checkAndTriggerMeshMentionNotification(message)
+                if (!isReaction) checkAndTriggerMeshMentionNotification(message)
             }
             
             // Periodic cleanup

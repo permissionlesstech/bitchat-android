@@ -2,19 +2,7 @@
 <resources>
     <!-- TODO: Chinese (Traditional) translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review. Also corrected Simplified->Traditional script errors in verify_*/fingerprint_* strings. -->
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 則筆記</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 則筆記</item>
-  </plurals>
-  <string name="location_notes_description">為此位置新增簡短永久備註，供其他訪客查看。</string>
-  <string name="location_notes_relays_unavailable">地理中繼無法使用；筆記已暫停</string>
-  <string name="location_notes_no_relays_title">附近沒有地理中繼</string>
-  <string name="location_notes_no_relays_desc">筆記依賴地理中繼。請檢查連線後重試。</string>
-  <string name="loading_location_notes">正在載入筆記…</string>
-  <string name="location_notes_empty_title">尚無筆記</string>
-  <string name="location_notes_empty_desc">成為第一個為此地點新增筆記的人。</string>
   <string name="dismiss">關閉</string>
-  <string name="location_notes_input_placeholder">為此地點新增一則筆記</string>
     <string name="skip">跳過</string>
     <string name="bluetooth_recommended">建議開啟藍牙</string>
     <string name="mesh_service_notification_content">Mesh 運行中 — %1$d 個節點</string>
@@ -119,7 +107,6 @@
   <string name="cd_add_bookmark">新增書籤</string>
   <string name="cd_nostr_reachable">可透過 Nostr 連線</string>
   <string name="cd_unread_private_messages">未讀私訊</string>
-  <string name="cd_location_notes">位置筆記</string>
   <string name="cd_teleported">已傳送</string>
   <string name="cd_connected_peers">已連線的節點</string>
   <string name="cd_geohash_participants">地理雜湊參與者</string>
@@ -216,12 +203,17 @@
   <string name="unknown">未知</string>
   <string name="choose_action_message_or_user">為此訊息或使用者選擇一項操作</string>
   <string name="choose_action_user">為此使用者選擇一項操作</string>
+  <string name="action_reply_title">回覆</string>
+  <string name="reply_banner_title">回覆 @%1$s</string>
+  <string name="cd_cancel_reply">取消回覆</string>
+  <string name="cd_quoted_message">回覆 %1$s：%2$s</string>
+  <string name="reply_show_original">顯示原始訊息</string>
+  <string name="reply_original_not_loaded">原始訊息不在此聊天中</string>
+  <string name="reply_preview_photo">照片</string>
+  <string name="reply_preview_voice">語音訊息</string>
+  <string name="reply_preview_file">檔案</string>
   <string name="action_copy_message_title">複製訊息</string>
   <string name="action_copy_message_subtitle">將此訊息複製到剪貼簿</string>
-  <string name="action_slap_title">拍打 %1$s</string>
-  <string name="action_slap_subtitle">傳送一則有趣的拍打訊息</string>
-  <string name="action_hug_title">擁抱 %1$s</string>
-  <string name="action_hug_subtitle">傳送一則友善的擁抱訊息</string>
   <string name="action_block_title">封鎖 %1$s</string>
   <string name="action_block_subtitle">封鎖來自此使用者的所有訊息</string>
   <string name="action_private_message_title">傳訊給 %1$s</string>
@@ -344,6 +336,24 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">圖片</string>
   <string name="media_type_file">檔案</string>
+  <string name="reaction_preview">回應：%1$s</string>
+  <string name="cd_react_with">用 %1$s 回應</string>
+  <string name="cd_more_emoji">更多表情符號</string>
+  <string name="emoji_search_hint">搜尋表情符號</string>
+  <string name="emoji_search_results">結果</string>
+  <string name="emoji_search_empty">沒有符合「%1$s」的表情符號</string>
+  <string name="cd_clear_search">清除搜尋</string>
+  <string name="cd_emoji_variants">膚色</string>
+  <string name="emoji_category_recent">最近使用</string>
+  <string name="emoji_category_smileys">笑臉與情緒</string>
+  <string name="emoji_category_people">人物</string>
+  <string name="emoji_category_animals">動物與自然</string>
+  <string name="emoji_category_food">食物與飲料</string>
+  <string name="emoji_category_travel">旅遊與地點</string>
+  <string name="emoji_category_activity">活動</string>
+  <string name="emoji_category_objects">物品</string>
+  <string name="emoji_category_symbols">符號</string>
+  <string name="emoji_category_flags">旗幟</string>
   <string name="notification_sent_image">📷 傳送了一張圖片</string>
   <string name="notification_sent_voice">🎤 傳送了一則語音訊息</string>
   <string name="notification_sent_file">📎 傳送了一個檔案</string>
