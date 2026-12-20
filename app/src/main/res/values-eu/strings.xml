@@ -119,7 +119,6 @@
     <string name="notification_channel_geohash">Geohash txatak</string>
     <string name="notification_channel_geohash_description">Geohash kokapen-kanaletako aipamen eta mezuen jakinarazpenak</string>
     <string name="you">Zu</string>
-    <string name="cd_location_notes">Kokapeneko oharrak</string>
     <string name="cd_teleported">Teleportatua</string>
     <string name="cd_open_location_channels">Ireki kokapenaren eta kanalen ezarpenak</string>
     <string name="cd_connected_peers">Konektatutako kideak</string>
@@ -366,12 +365,17 @@
     <!-- Chat user sheet actions -->
     <string name="choose_action_message_or_user">Aukeratu ekintza bat mezu edo erabiltzaile honetarako</string>
     <string name="choose_action_user">Aukeratu ekintza bat erabiltzaile honetarako</string>
+    <string name="action_reply_title">Erantzun</string>
+    <string name="reply_banner_title">\@%1$s(r)i erantzuten</string>
+    <string name="cd_cancel_reply">Utzi erantzuna</string>
+    <string name="cd_quoted_message">%1$s(r)i erantzuna: %2$s</string>
+    <string name="reply_show_original">Erakutsi jatorrizko mezua</string>
+    <string name="reply_original_not_loaded">Jatorrizko mezua ez dago txat honetan</string>
+    <string name="reply_preview_photo">Argazkia</string>
+    <string name="reply_preview_voice">Ahots-mezua</string>
+    <string name="reply_preview_file">Fitxategia</string>
     <string name="action_copy_message_title">Kopiatu mezua</string>
     <string name="action_copy_message_subtitle">Kopiatu mezu hau arbelean</string>
-    <string name="action_slap_title">Zaplaztekoa %1$s erabiltzaileari</string>
-    <string name="action_slap_subtitle">Bidali txantxetako zaplazteko-mezu bat</string>
-    <string name="action_hug_title">Besarkatu %1$s</string>
-    <string name="action_hug_subtitle">Bidali besarkada-mezu atsegin bat</string>
     <string name="action_block_title">Blokeatu %1$s</string>
     <string name="action_block_subtitle">Blokeatu erabiltzaile honen mezu guztiak</string>
     <string name="action_private_message_title">Mezua %1$s erabiltzaileari</string>
@@ -416,23 +420,7 @@
     <string name="location_level_province">Probintzia</string>
     <string name="location_level_region">Eskualdea</string>
 
-    <!-- Location notes sheet -->
-    <string name="nearby_notes_reveal">begiratu hemen utzitako oharrik dagoen</string>
-    <string name="nearby_notes_one">Ohar 1 utzi dute hemen — sakatu irakurtzeko</string>
-    <string name="nearby_notes_many">%d ohar utzi dituzte hemen — sakatu irakurtzeko</string>
-    <plurals name="location_notes_title">
-        <item quantity="one">#%1$s ± 1 • %2$d ohar</item>
-        <item quantity="other">#%1$s ± 1 • %2$d ohar</item>
-    </plurals>
-    <string name="location_notes_description">Gehitu ohar labur iraunkorrak kokapen honetan, beste bisitariek aurki ditzaten.</string>
-    <string name="location_notes_relays_unavailable">Geo-erreleak ez daude erabilgarri; oharrak pausatuta</string>
-    <string name="location_notes_no_relays_title">Ez dago geo-errelerik inguruan</string>
-    <string name="location_notes_no_relays_desc">Oharrak geo-erreleen mende daude. Egiaztatu konexioa eta saiatu berriro.</string>
-    <string name="loading_location_notes">Oharrak kargatzen…</string>
-    <string name="location_notes_empty_title">Oraindik ez dago oharrik</string>
-    <string name="location_notes_empty_desc">Izan zaitez leku honetan ohar bat gehitzen lehena.</string>
-    <string name="dismiss">Baztertu</string>
-    <string name="location_notes_input_placeholder">Gehitu ohar bat leku honetarako</string>
+      <string name="dismiss">Baztertu</string>
 
     <!-- Debug / Diagnostics -->
     <string name="debug_tools">Arazketa-tresnak</string>
@@ -561,6 +549,24 @@
     <string name="media_type_file">Fitxategia</string>
 
     <!-- Notification text helpers -->
+    <string name="reaction_preview">Erreakzioa: %1$s</string>
+    <string name="cd_react_with">Erreakzionatu honekin: %1$s</string>
+    <string name="cd_more_emoji">Emoji gehiago</string>
+    <string name="emoji_search_hint">Bilatu emojiak</string>
+    <string name="emoji_search_results">Emaitzak</string>
+    <string name="emoji_search_empty">Ez dago emojirik “%1$s” bilaketarako</string>
+    <string name="cd_clear_search">Garbitu bilaketa</string>
+    <string name="cd_emoji_variants">Azal-tonuak</string>
+    <string name="emoji_category_recent">Azkenaldian erabiliak</string>
+    <string name="emoji_category_smileys">Aurpegierak eta emozioak</string>
+    <string name="emoji_category_people">Pertsonak</string>
+    <string name="emoji_category_animals">Animaliak eta natura</string>
+    <string name="emoji_category_food">Janaria eta edaria</string>
+    <string name="emoji_category_travel">Bidaiak eta lekuak</string>
+    <string name="emoji_category_activity">Jarduerak</string>
+    <string name="emoji_category_objects">Objektuak</string>
+    <string name="emoji_category_symbols">Ikurrak</string>
+    <string name="emoji_category_flags">Banderak</string>
     <string name="notification_sent_image">📷 irudi bat bidali du</string>
     <string name="notification_sent_voice">🎤 ahots-mezu bat bidali du</string>
     <string name="notification_sent_file">📎 fitxategi bat bidali du</string>
@@ -632,4 +638,27 @@
     <string name="cd_show_whole_globe">Erakutsi globo osoa</string>
     <string name="cd_globe_activity">%1$d txat aktibo, %2$d pertsona konektatuta</string>
     <string name="cd_channel_activity">%1$d pertsona, %2$d mezu azken orduan</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Ireki walkie-talkie-a</string>
+    <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_encrypted">zifratua</string>
+    <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
+    <string name="walkie_on_air">airean</string>
+    <string name="walkie_recording">grabatzen</string>
+    <string name="walkie_release_to_cancel">askatu bertan behera uzteko</string>
+    <string name="walkie_sending">bidaltzen…</string>
+    <string name="walkie_sent">bidalita</string>
+    <string name="walkie_sent_at_limit">bidalita · minutu 1eko muga</string>
+    <string name="walkie_canceled">bertan behera utzita</string>
+    <string name="walkie_too_short">eutsi pixka bat gehiago</string>
+    <string name="walkie_failed">mikrofonoa ez dago erabilgarri</string>
+    <string name="walkie_talking">%1$s hizketan ari da</string>
+    <string name="walkie_playing_live">zuzenean erreproduzitzen</string>
+    <string name="walkie_ready_live">hitz egin ahala zuzenean igortzen da</string>
+    <string name="walkie_ready_voice_note">zuzeneko loturarik ez · ahots-oharra bidaltzen du</string>
+    <string name="walkie_ready_live_off">zuzeneko ahotsa desaktibatuta · ahots-oharra bidaltzen du</string>
+    <string name="walkie_hint_slide_cancel">irristatu bertan behera uzteko</string>
+    <string name="walkie_a11y_talk">hasi hitz egiten</string>
+    <string name="walkie_a11y_send">bidali</string>
 </resources>
