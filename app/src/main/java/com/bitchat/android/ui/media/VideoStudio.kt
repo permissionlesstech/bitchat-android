@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -143,7 +142,6 @@ fun VideoStudio(
     var captureHasAudio by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
     var cameraGranted by remember { mutableStateOf(hasPermission(context, Manifest.permission.CAMERA)) }
-    var confirmEnd by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(0L) }
     var uplinkKbps by remember { mutableDoubleStateOf(0.0) }
     val captureRef = remember { AtomicReference<LiveVideoCapture?>(null) }
@@ -367,7 +365,7 @@ fun VideoStudio(
         ImmersiveDialogEffect()
         BackHandler(enabled = true) {
             when {
-                phase == StudioPhase.RUNNING && mode == StudioMode.LIVE -> confirmEnd = true
+                phase == StudioPhase.RUNNING && mode == StudioMode.LIVE -> finish(canceled = false)
                 phase == StudioPhase.RUNNING -> finish(canceled = true)
                 phase == StudioPhase.IDLE -> onClose()
             }
@@ -386,7 +384,7 @@ fun VideoStudio(
                     uplinkKbps = uplinkKbps,
                     quality = quality,
                     onClose = {
-                        if (phase == StudioPhase.RUNNING && mode == StudioMode.LIVE) confirmEnd = true
+                        if (phase == StudioPhase.RUNNING && mode == StudioMode.LIVE) finish(canceled = false)
                         else if (phase == StudioPhase.RUNNING) finish(canceled = true)
                         else if (phase == StudioPhase.IDLE) onClose()
                     },
@@ -495,29 +493,12 @@ fun VideoStudio(
                     onShutter = {
                         when (phase) {
                             StudioPhase.IDLE -> if (cameraGranted) start()
-                            StudioPhase.RUNNING -> if (mode == StudioMode.LIVE) confirmEnd = true else finish(canceled = false)
+                            StudioPhase.RUNNING -> finish(canceled = false)
                             else -> Unit
                         }
                     }
                 )
             }
-        }
-
-        if (confirmEnd) {
-            AlertDialog(
-                onDismissRequest = { confirmEnd = false },
-                title = { Text(stringResource(R.string.video_end_live_title)) },
-                text = { Text(stringResource(R.string.video_end_live_message)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmEnd = false
-                        finish(canceled = false)
-                    }) { Text(stringResource(R.string.video_end_live_confirm), color = LiveRed) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmEnd = false }) { Text(stringResource(R.string.cancel)) }
-                }
-            )
         }
     }
 }

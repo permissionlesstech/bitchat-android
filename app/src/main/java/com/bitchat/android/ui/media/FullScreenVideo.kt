@@ -1,9 +1,15 @@
 package com.bitchat.android.ui.media
 
+import android.content.ContentValues
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.Surface
 import android.view.TextureView
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -51,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +78,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.bitchat.android.R
 import com.bitchat.android.features.video.LiveVideoManager
 import com.bitchat.android.ui.theme.BitchatFontFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val fullScreenDialog = DialogProperties(
     usePlatformDefaultWidth = false,
@@ -260,11 +272,14 @@ fun FullScreenLiveVideoViewer(
 /** Full-screen player for a finished video, with scrubbing and auto-hiding controls. */
 @Composable
 fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var prepared by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var aspect by remember { mutableFloatStateOf(0f) }
@@ -422,8 +437,37 @@ fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (!failed) {
+                        IconButton(
+                            enabled = !saving,
+                            onClick = {
+                                saving = true
+                                interaction++
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        saveVideoToGallery(context, path)
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            if (saved) R.string.toast_video_saved else R.string.toast_failed_to_save_video
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    saving = false
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Download,
+                                contentDescription = stringResource(R.string.cd_save_video),
+                                tint = if (saving) Color.White.copy(alpha = 0.5f) else Color.White
+                            )
+                        }
+                    }
                 }
             }
 
@@ -471,5 +515,46 @@ fun FullScreenVideoPlayer(path: String, title: String, onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+internal fun videoMimeTypeForName(name: String): String = when {
+    name.endsWith(".webm", ignoreCase = true) -> "video/webm"
+    name.endsWith(".mov", ignoreCase = true) -> "video/quicktime"
+    name.endsWith(".mkv", ignoreCase = true) -> "video/x-matroska"
+    else -> "video/mp4"
+}
+
+internal fun saveVideoToGallery(context: Context, path: String): Boolean {
+    val source = File(path)
+    if (!source.isFile || source.length() <= 0L) return false
+    val rawName = source.name.ifBlank { "bitchat_${System.currentTimeMillis()}.mp4" }
+    val displayName = if (rawName.contains('.')) rawName else "$rawName.mp4"
+    val mime = videoMimeTypeForName(displayName)
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+        put(MediaStore.Video.Media.MIME_TYPE, mime)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Bitchat")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+    }
+    val uri = runCatching {
+        resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+    }.getOrNull() ?: return false
+    return try {
+        val out = resolver.openOutputStream(uri) ?: error("Could not open MediaStore output stream")
+        out.use { output ->
+            source.inputStream().use { input -> input.copyTo(output) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+            resolver.update(uri, ready, null, null)
+        }
+        true
+    } catch (_: Exception) {
+        runCatching { resolver.delete(uri, null, null) }
+        false
     }
 }
