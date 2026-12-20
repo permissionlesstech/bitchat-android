@@ -424,13 +424,15 @@ fun MessageInput(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = ComposerMinHeight)
+                // The surface (and its shadow) sits outside the size animation: animateContentSize
+                // clips to its bounds, which would square off the shadow's corners.
+                .paperSurface(palette, ComposerShape, color = containerColor, elevation = PaperElevation.Floating)
+                .border(borderWidth, borderColor, ComposerShape)
                 // Grow smoothly as the field wraps to more lines rather than jumping a line at
                 // a time.
                 .animateContentSize(
                     animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
-                )
-                .paperSurface(palette, ComposerShape, color = containerColor, elevation = PaperElevation.Floating)
-                .border(borderWidth, borderColor, ComposerShape),
+                ),
             verticalAlignment = Alignment.Bottom
         ) {
             if (showBridgeScopeToggle && !isRecording) {

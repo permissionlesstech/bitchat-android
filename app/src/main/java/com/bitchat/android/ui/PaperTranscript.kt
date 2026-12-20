@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -271,13 +272,15 @@ fun PaperMessageFrame(
     val palette = LocalBitchatPalette.current
     val haptic = LocalHapticFeedback.current
     val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
-    val style = remember(palette, isSelf) { paperBubbleStyle(palette, isSelf) }
+    val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
+    // A failed send drops out of ink onto a plain card, so it reads as "not sent" at a glance;
+    // its content colours must follow the card, not the ink.
+    val style = remember(palette, isSelf, failed) { paperBubbleStyle(palette, isSelf && !failed) }
     val shape = remember(isSelf, showSender, endsRun) { paperBubbleShape(isSelf, showSender, endsRun) }
     val longPress: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onLongPress?.invoke()
     }
-    val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -309,8 +312,10 @@ fun PaperMessageFrame(
                                 .paperSurface(
                                     palette = palette,
                                     shape = shape,
-                                    color = if (failed) palette.card else style.container,
+                                    color = style.container,
                                     elevation = if (style.isInk) PaperElevation.Flat else PaperElevation.Raised,
+                                ).then(
+                                    if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
                                 )
                                 .combinedClickable(
                                     interactionSource = null,

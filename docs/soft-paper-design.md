@@ -68,10 +68,12 @@ roles.
 - Other people: white cards, 22dp corners tightening to 8dp where cards of one run meet; a name
   with a peer-colour dot above the first card of a run.
 - You: solid ink cards with paper-coloured text, aligned to the end.
-- Labels under the last card of a run: `09:16 · READ`. Failed sends turn the label red and show
-  a `Retry` outline pill.
+- Labels under the last card of a run: `09:16 ✓✓`. A failed send drops out of ink onto a plain
+  card with a warm red hairline, and its label turns red: `⚠ 09:16 NOT DELIVERED`.
 - Images are printed figures: a white frame, a caption line (`IMG · 1600×1200 · 184 KB`) and a
   thin ink progress bar while sending.
 - Voice notes: a round play button, a bar waveform and a mono duration.
 - Ecash is a perforated paper ticket. Internet media is a dashed placeholder that never loads on
   its own.
+- Chrome floats: the header is solid paper with a short fade under it, and the composer is its
+  own card with the transcript fading out above it. Neither bar draws a rule.

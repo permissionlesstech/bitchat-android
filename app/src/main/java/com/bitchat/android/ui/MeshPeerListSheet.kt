@@ -1248,6 +1248,9 @@ private fun ConversationSwipeItem(
                 enableDismissFromEndToStart = true,
                 onDismiss = onSwipeDismissed,
                 backgroundContent = {
+                    // Nothing behind the row at rest: a coloured layer there bleeds through the
+                    // card's anti-aliased corners as a faint rim.
+                    if (dismissState.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
                     val markRead = conversation.unreadCount > 0
                     val startToEnd =
                         dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
@@ -1392,12 +1395,15 @@ private fun ConversationRow(
         colorForPeer(peerIdentity, palette)
     }
     val (baseNameRaw, suffix) = splitSuffix(conversation.displayName)
+    // Same translated "now" the place feed uses for its first minute.
+    val justNow = stringResource(R.string.place_feed_time_now)
     val relativeTime by produceState(
-        initialValue = conversationRelativeTime(conversation.latestMessageAt),
-        conversation.latestMessageAt
+        initialValue = conversationRelativeTime(conversation.latestMessageAt, justNow),
+        conversation.latestMessageAt,
+        justNow,
     ) {
         while (true) {
-            value = conversationRelativeTime(conversation.latestMessageAt)
+            value = conversationRelativeTime(conversation.latestMessageAt, justNow)
             delay(DateUtils.MINUTE_IN_MILLIS)
         }
     }
@@ -1655,13 +1661,17 @@ private fun ConversationMenuItem(
     )
 }
 
-private fun conversationRelativeTime(timestamp: Long): String =
-    DateUtils.getRelativeTimeSpanString(
+/** "now" inside the first minute, where the platform would say "0 min. ago"; relative after that. */
+private fun conversationRelativeTime(timestamp: Long, justNow: String): String {
+    val now = System.currentTimeMillis()
+    if (now - timestamp < DateUtils.MINUTE_IN_MILLIS) return justNow
+    return DateUtils.getRelativeTimeSpanString(
         timestamp,
-        System.currentTimeMillis(),
+        now,
         DateUtils.MINUTE_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE
     ).toString()
+}
 
 @Composable
 private fun PeerItem(

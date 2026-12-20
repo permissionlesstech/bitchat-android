@@ -1207,7 +1207,9 @@ private fun PaperTextMessage(
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val palette = LocalBitchatPalette.current
-    val style = remember(palette, isSelf) { paperBubbleStyle(palette, isSelf) }
+    // Matches PaperMessageFrame: a failed send sits on a plain card, so its text uses card colours.
+    val onInk = isSelf && message.deliveryStatus !is DeliveryStatus.Failed
+    val style = remember(palette, onInk) { paperBubbleStyle(palette, onInk) }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val bodyText = remember(displayMessage, currentUserNickname, palette, style, mentionPeerIdentities) {

@@ -610,25 +610,28 @@ fun ChatInputSection(
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
     }.collectAsState()
     Column(
-        // Flat, slightly translucent screen background — the same treatment as the top bar, so the
-        // two bars are visibly the same kind of surface. No gradient: a soft ramp here just looked
-        // like a smudge above a crisp hairline. The rule is inside the background so the whole bar
-        // is one surface with a top border, rather than a line floating over the conversation.
+        // Soft Paper: no rule. The composer floats on its own card and the transcript fades out
+        // under it, so the bar never reads as a separate strip.
         modifier = modifier
             .fillMaxWidth()
-            .background(colorScheme.background.copy(alpha = BarBackgroundAlpha))
+            .background(
+                Brush.verticalGradient(
+                    0f to colorScheme.background.copy(alpha = 0f),
+                    0.4f to colorScheme.background.copy(alpha = BarBackgroundAlpha),
+                    1f to colorScheme.background,
+                )
+            )
     ) {
-        // Hairline marking where chrome begins. Faint on purpose — it is a hint, not a border.
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
 
         // Command suggestions box
         if (showCommandSuggestions && commandSuggestions.isNotEmpty()) {
             CommandSuggestionsBox(
                 suggestions = commandSuggestions,
                 onSuggestionClick = onCommandSuggestionClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp)
             )
-            HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
         }
         // Retain the final populated list while the picker exits. The state layer clears
         // suggestions together with visibility; without this snapshot the panel would empty and
@@ -670,9 +673,10 @@ fun ChatInputSection(
                     onSuggestionClick = { nickname ->
                         if (mentionPickerVisible) onMentionSuggestionClick(nickname)
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 )
-                HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
             }
         }
         // Kept through the exit animation, which would otherwise have nothing left to show.
@@ -732,13 +736,14 @@ fun ChatInputSection(
 private const val BarBackgroundAlpha = 0.88f
 
 /**
- * Fraction of the header that stays fully opaque, measured from the top.
+ * Height of the soft fade under the header.
  *
- * The header is the one place a gradient earns its keep: the status bar is transparent, so the
- * header has to be the true background colour where the two meet or the system bar stops looking
- * like part of the app. Everything below that stop matches the composer's flat translucency.
+ * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
+ * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
+ * it fades out above the floating composer.
  */
-private const val HeaderOpaqueStop = 0.72f
+private val HeaderFadeHeight = 14.dp
+
 @Composable
 private fun ChatFloatingHeader(
     selectedPrivatePeer: String?,
@@ -754,44 +759,48 @@ private fun ChatFloatingHeader(
     onWalkieTalkieClick: () -> Unit
 ) {
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .zIndex(1f)
-            // Fully opaque where it meets the system status bar, fading to translucent at its
-            // lower edge. The status bar itself is transparent, so anything less than opaque at
-            // the top would let the wallpaper or a light system-bar scrim bleed through and the
-            // header would stop reading as part of the app.
-            .background(
-                Brush.verticalGradient(
-                    0f to colorScheme.background,
-                    HeaderOpaqueStop to colorScheme.background,
-                    1f to colorScheme.background.copy(alpha = BarBackgroundAlpha)
-                )
+    Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Solid paper, extended under the transparent status bar so the system bar reads as
+                // part of the app and no scrolled text shows through behind the title.
+                .background(colorScheme.background)
+                .windowInsetsPadding(WindowInsets.statusBars) // Extend into status bar area
+        ) {
+            // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
+            // applies its own minimum heights, which made the header's spacing impossible to specify
+            // exactly. Height and edge insets belong to each header variant, so that a conversation
+            // header rendered here and one rendered in a sheet are laid out identically.
+            ChatHeaderContent(
+                selectedPrivatePeer = selectedPrivatePeer,
+                currentChannel = currentChannel,
+                nickname = nickname,
+                viewModel = viewModel,
+                onBackClick = {
+                    when {
+                        selectedPrivatePeer != null -> viewModel.endPrivateChat()
+                        currentChannel != null -> viewModel.switchToChannel(null)
+                    }
+                },
+                onSidebarClick = onSidebarToggle,
+                onTripleClick = onPanicClear,
+                onShowAppInfo = onShowAppInfo,
+                onLocationChannelsClick = onLocationChannelsClick,
+                onPlaceFeedClick = onPlaceFeedClick,
+                onWalkieTalkieClick = onWalkieTalkieClick
             )
-            .windowInsetsPadding(WindowInsets.statusBars) // Extend into status bar area
-    ) {
-        // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
-        // applies its own minimum heights, which made the header's spacing impossible to specify
-        // exactly. Height and edge insets belong to each header variant, so that a conversation
-        // header rendered here and one rendered in a sheet are laid out identically.
-        ChatHeaderContent(
-            selectedPrivatePeer = selectedPrivatePeer,
-            currentChannel = currentChannel,
-            nickname = nickname,
-            viewModel = viewModel,
-            onBackClick = {
-                when {
-                    selectedPrivatePeer != null -> viewModel.endPrivateChat()
-                    currentChannel != null -> viewModel.switchToChannel(null)
-                }
-            },
-            onSidebarClick = onSidebarToggle,
-            onTripleClick = onPanicClear,
-            onShowAppInfo = onShowAppInfo,
-            onLocationChannelsClick = onLocationChannelsClick,
-            onPlaceFeedClick = onPlaceFeedClick,
-            onWalkieTalkieClick = onWalkieTalkieClick
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HeaderFadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        0f to colorScheme.background,
+                        1f to colorScheme.background.copy(alpha = 0f),
+                    )
+                )
         )
     }
 }
