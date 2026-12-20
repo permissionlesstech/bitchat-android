@@ -1,13 +1,17 @@
 package com.bitchat.android.ui
 
 import android.util.Log
+import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.OutgoingMediaFileName
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.mesh.PrivateMediaPreparation
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.services.ContactDirectory
 import java.util.Date
 import java.security.MessageDigest
@@ -40,6 +44,8 @@ class MediaSendingManager(
     private val channelManager: ChannelManager,
     private val scope: CoroutineScope,
     private val internetMedia: InternetMediaSender,
+    /** Resolves localized notices shown in the conversation, e.g. `Context::getString`. */
+    private val getString: (Int) -> String,
     private val mediaWorkDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val getMeshService: () -> MeshService
 ) {
@@ -130,10 +136,12 @@ class MediaSendingManager(
     }
 
     fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath) { it.name to "audio/mp4" }
+        sendFile(toPeerIDOrNull, channelOrNull, filePath) {
+            LiveVoiceManager.outgoingVoiceNoteName(it.name) to "audio/mp4"
+        }
 
     fun sendImageNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath) { it.name to "image/jpeg" }
+        sendFile(toPeerIDOrNull, channelOrNull, filePath) { OutgoingMediaFileName.image() to "image/jpeg" }
 
     fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
         sendFile(toPeerIDOrNull, channelOrNull, filePath) { file ->
@@ -194,6 +202,15 @@ class MediaSendingManager(
     ) {
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
         if (!isOnMesh(recipient?.meshPeerID) &&
+            AccountNostrConversations.isStandardNip17Plaintext(toPeerID)
+        ) {
+            addPrivateMediaSystemMessage(
+                toPeerID,
+                getString(R.string.private_media_unsupported_standard_nostr)
+            )
+            return
+        }
+        if (!isOnMesh(recipient?.meshPeerID) &&
             sendOverInternet(toPeerID, filePacket, filePath, messageType)
         ) return
         if (recipient == null) {
@@ -251,8 +268,13 @@ class MediaSendingManager(
             return true
         }
         val recipientNickname = runCatching { ContactDirectory.resolve(peerID).displayName }.getOrNull()
-        val messageID = addPrivateMediaEcho(peerID, recipientNickname, filePath, messageType)
-            ?: return true
+        // Sent as an ordinary private message, so this ID is the one the recipient knows it by.
+        val messageID = newMessageID()
+        addPrivateMediaEcho(
+            peerID, recipientNickname, filePath, messageType,
+            id = messageID,
+            wireMessageID = messageID
+        ) ?: return true
         internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
         return true
     }
@@ -560,7 +582,12 @@ class MediaSendingManager(
         // Preparation already built and admitted the exact final packet. Map
         // progress before commit so the first asynchronous event cannot race us.
         val messageID =
-            addPrivateMediaEcho(conversationID, recipientNickname, filePath, messageType) ?: return
+            addPrivateMediaEcho(
+                conversationID, recipientNickname, filePath, messageType,
+                // The ID the recipient knows the file by, when it has one, so its delivery
+                // receipt and reactions find this copy.
+                id = preparation.transfer.messageID ?: newMessageID()
+            ) ?: return
         synchronized(transferMessageMap) {
             transferMessageMap[transferId] = messageID
             messageTransferMap[messageID] = transferId
@@ -585,15 +612,19 @@ class MediaSendingManager(
         }
     }
 
+    private fun newMessageID(): String = UUID.randomUUID().toString().uppercase()
+
     /** Adds the sender's own copy with progress at zero. Returns its ID, or null after reporting. */
     private suspend fun addPrivateMediaEcho(
         conversationID: String,
         recipientNickname: String?,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        id: String,
+        wireMessageID: String? = null
     ): String? {
         val message = BitchatMessage(
-            id = UUID.randomUUID().toString().uppercase(),
+            id = id,
             sender = state.getNicknameValue(),
             content = filePath,
             type = messageType,
@@ -601,7 +632,8 @@ class MediaSendingManager(
             isRelay = false,
             isPrivate = true,
             recipientNickname = recipientNickname,
-            senderPeerID = meshService.myPeerID
+            senderPeerID = meshService.myPeerID,
+            wireMessageID = wireMessageID
         )
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
             Log.e(TAG, "Private-media message could not be persisted; send aborted")

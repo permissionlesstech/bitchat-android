@@ -96,11 +96,27 @@ All three behaviours follow the iOS client and use the ordinary XX wire messages
   belonging to any previous session generation. When a verified direct announce
   arrives on a link that no current link proof covers and an established
   session exists, the session is revalidated with a fresh handshake. The
-  replacement initiator produces message 1 before the cached transport is
-  retired, so no new traffic is encrypted under keys the reconnected peer may
-  have lost. Revalidation runs at most once per link per minute; skipped,
-  deferred, or unsent attempts release the cooldown reservation, and link IDs
-  are unique per connection.
+  replacement runs as a candidate beside the established session, which keeps
+  encrypting and decrypting, and keeps its link proofs, until the replacement
+  completes. A replacement that stalls expires after 10 seconds and leaves the
+  established session in place.
+  Revalidation runs at most once per link per minute; skipped, deferred, or
+  unsent attempts release the cooldown reservation, and an attempt whose
+  message 1 could not be sent is withdrawn so the next one can start at once.
+  Link IDs are unique per connection.
+- Whenever a completed handshake replaces an established session, on either
+  side, the replaced session is kept for 30 seconds to decrypt packets that were
+  already in flight under it, like WireGuard's "previous" session. Nothing is
+  encrypted under it. A packet it decrypts carries the replaced generation's
+  binding, so generation-bound state (authenticated peer state) rejects it.
+  Removing a peer's session also removes the replaced one.
+- When both peers start a handshake at once, the lower peer ID keeps its own and
+  refuses the other's message 1, unless its own has already made no progress
+  for 10 seconds: a timed-out handshake always yields, even before the sweep
+  removes it.
+- Handshake timeouts, the replaced session's lifetime and rekey age are measured
+  on the monotonic elapsed-realtime clock, so a wall-clock change neither
+  extends nor shortens how long a handshake or key is kept.
 - Because local transports (`BLE`, `WIFI`) hold independent Noise session
   managers under the same peer ID, a transport does not forward bridged locally
   originated `NOISE_HANDSHAKE` or `NOISE_ENCRYPTED` packets directly to a peer

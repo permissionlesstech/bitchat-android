@@ -55,11 +55,17 @@ data class NoiseDecryptionResult(
 
 /**
  * SIMPLIFIED Noise session manager - focuses on core functionality only
+ *
+ * [clock] returns monotonic milliseconds. It measures every duration here and in the sessions this
+ * manager creates (handshake timeouts, the replaced-session lifetime, rekey age), so a wall-clock
+ * change can neither extend nor cut short how long keys are kept. Production passes the
+ * elapsed-realtime clock, which keeps counting through deep sleep.
  */
 class NoiseSessionManager(
     private val localStaticPrivateKey: ByteArray,
     private val localStaticPublicKey: ByteArray,
-    private val localPeerID: String
+    private val localPeerID: String,
+    private val clock: () -> Long
 ) {
     
     companion object {
@@ -68,12 +74,21 @@ class NoiseSessionManager(
         private const val HANDSHAKE_SWEEP_INTERVAL_MS = 2_000L
         private const val HANDSHAKE_MESSAGE_1_SIZE = 32
         private const val SESSION_TOKEN_SIZE = 32
+        /** How long a replaced session still decrypts packets that were in flight under it. */
+        internal const val PREVIOUS_SESSION_LIFETIME_MS = 30_000L
     }
 
+    /** A replaced session, kept only to decrypt packets that were already in flight under it. */
+    private class PreviousSession(val session: NoiseSession, val replacedAtMs: Long)
+
     private val sessions = ConcurrentHashMap<String, NoiseSession>()
-    // An inbound replacement handshake must prove its authenticated static-key binding before it
-    // can evict a working transport session. Keep responder candidates outside the active map.
+    // A replacement handshake must complete, proving its authenticated static-key binding, before
+    // it can take over from a working transport session. Candidates for either role stay outside
+    // the active map, so the established session keeps working while they run.
     private val responderCandidates = ConcurrentHashMap<String, NoiseSession>()
+    // The session each replacement took over from. Like WireGuard's "previous" slot, it only
+    // decrypts packets the peer sent before it switched; nothing is encrypted under it.
+    private val previousSessions = ConcurrentHashMap<String, PreviousSession>()
 
     // Peers whose current ordinary handshake owns one automatic retry if it times out. The flag
     // follows the peer, so an initiator that yields to a crossed responder keeps its retry.
@@ -90,22 +105,23 @@ class NoiseSessionManager(
 
     private val sweepRunnable = Runnable {
         try {
-            cleanupStaleHandshakes(System.currentTimeMillis())
+            cleanupStaleHandshakes()
         } catch (e: Exception) {
             Log.w(TAG, "Handshake sweep failed: ${e.message}")
         } finally {
             synchronized(sweepLock) {
                 pendingSweep = null
-                if (!isShutdown && hasActiveHandshakes()) {
+                if (!isShutdown && needsSweep()) {
                     scheduleNextSweepLocked()
                 }
             }
         }
     }
 
-    private fun hasActiveHandshakes(): Boolean =
+    private fun needsSweep(): Boolean =
         sessions.values.any { it.isHandshaking() } ||
-            responderCandidates.values.any { it.isHandshaking() }
+            responderCandidates.values.any { it.isHandshaking() } ||
+            previousSessions.isNotEmpty()
 
     private fun ensureHandshakeSweepScheduled() {
         synchronized(sweepLock) {
@@ -163,7 +179,23 @@ class NoiseSessionManager(
     fun removeSession(peerID: String) {
         sessions.remove(peerID)?.destroy()
         responderCandidates.remove(peerID)?.destroy()
+        previousSessions.remove(peerID)?.session?.destroy()
         clearRecoveryState(peerID)
+    }
+
+    /**
+     * Make the completed replacement [next] the live session. The established session it replaces
+     * stays available for decryption only, for [PREVIOUS_SESSION_LIFETIME_MS].
+     */
+    private fun promoteReplacement(peerID: String, next: NoiseSession, nowMs: Long) {
+        val replaced = sessions.put(peerID, next)
+        if (replaced == null || replaced === next) return
+        if (!replaced.isEstablished()) {
+            replaced.destroy()
+            return
+        }
+        previousSessions.put(peerID, PreviousSession(replaced, nowMs))?.session?.destroy()
+        ensureHandshakeSweepScheduled()
     }
 
     private fun clearRecoveryState(peerID: String) {
@@ -187,7 +219,7 @@ class NoiseSessionManager(
         replaceEstablished: Boolean = false,
         retryOnTimeout: Boolean = false
     ): ByteArray? {
-        val now = System.currentTimeMillis()
+        val now = clock()
         val existing = getSession(peerID)
         if (existing != null) {
             when {
@@ -222,12 +254,7 @@ class NoiseSessionManager(
         }
         
         // Create new session as initiator
-        val session = NoiseSession(
-            peerID = peerID,
-            isInitiator = true,
-            localStaticPrivateKey = localStaticPrivateKey,
-            localStaticPublicKey = localStaticPublicKey
-        )
+        val session = createSession(peerID, isInitiator = true)
         addSession(peerID, session)
         
         try {
@@ -244,27 +271,25 @@ class NoiseSessionManager(
     }
 
     /**
-     * Revalidate an established session with an ordinary XX handshake. The replacement initiator
-     * produces message 1 before the cached transport is retired, so a start failure leaves the
-     * working session untouched; once this returns, encryption waits for the new session.
-     * Returns null while a replacement handshake for the peer is already in progress, which
-     * revalidates the session on its own.
+     * Revalidate an established session with an ordinary XX handshake, without interrupting it.
+     * The replacement runs as a candidate while the established session keeps encrypting and
+     * decrypting. Only a completed replacement takes over, and the session it replaces still
+     * decrypts packets that were in flight under it. If the peer restarted and lost its keys,
+     * the replacement completes with it all the same; if the replacement stalls, it expires and
+     * the established session stays. Returns null while a replacement handshake for the peer is
+     * already in progress, which revalidates the session on its own.
      *
      * @throws NoiseSessionError.SessionNotEstablished when there is no established session.
      */
     @Synchronized
-    fun initiateReconnectHandshake(
-        peerID: String,
-        retryOnTimeout: Boolean = false,
-        nowMs: Long = System.currentTimeMillis()
-    ): ByteArray? {
+    fun initiateReconnectHandshake(peerID: String): ByteArray? {
         val established = getSession(peerID)
         if (established == null || !established.isEstablished()) {
             throw NoiseSessionError.SessionNotEstablished
         }
         val existingCandidate = responderCandidates[peerID]
         if (existingCandidate != null && existingCandidate.isHandshaking()) {
-            if (!isHandshakeStale(existingCandidate, nowMs)) {
+            if (!isHandshakeStale(existingCandidate, clock())) {
                 return null
             }
             if (responderCandidates.remove(peerID, existingCandidate)) {
@@ -278,12 +303,25 @@ class NoiseSessionManager(
             next.destroy()
             throw e
         }
-        responderCandidates.remove(peerID)?.destroy()
-        addSession(peerID, next)
-        pendingRecoveries.remove(peerID)
-        setRetryOnTimeout(peerID, retryOnTimeout)
+        responderCandidates.put(peerID, next)?.destroy()
         ensureHandshakeSweepScheduled()
         return msg
+    }
+
+    /**
+     * Withdraw the reconnect attempt that produced [message1] because it could not be sent. Only
+     * that exact attempt is removed: a newer attempt, a responder candidate and the established
+     * session are left untouched. Returns whether the attempt was withdrawn.
+     */
+    @Synchronized
+    fun abandonReconnectHandshake(peerID: String, message1: ByteArray): Boolean {
+        val candidate = responderCandidates[peerID] ?: return false
+        if (!candidate.isInitiatorRole() || !candidate.isHandshaking()) return false
+        val sent = candidate.getHandshakeMessage1() ?: return false
+        if (!sent.contentEquals(message1)) return false
+        if (!responderCandidates.remove(peerID, candidate)) return false
+        candidate.destroy()
+        return true
     }
 
     /**
@@ -346,11 +384,14 @@ class NoiseSessionManager(
         var response: ByteArray? = null
 
         try {
+            val now = clock()
             val existingCandidate = responderCandidates[peerID]
             if (existingCandidate != null) {
                 activeSession = if (message.size == HANDSHAKE_MESSAGE_1_SIZE) {
                     if (existingCandidate.isInitiatorRole()) {
-                        val shouldYield = localPeerID > peerID
+                        // A timed-out attempt never wins the tie-break, even before the sweep
+                        // removes it: its message 1 is gone, so refusing the peer's would stall both.
+                        val shouldYield = localPeerID > peerID || isHandshakeStale(existingCandidate, now)
                         if (!shouldYield) {
                             return NoiseHandshakeProcessingResult(
                                 response = null,
@@ -377,7 +418,7 @@ class NoiseSessionManager(
                     session.isInitiatorRole() &&
                     message.size == HANDSHAKE_MESSAGE_1_SIZE
                 ) {
-                    val shouldYield = localPeerID > peerID
+                    val shouldYield = localPeerID > peerID || isHandshakeStale(session, now)
                     if (shouldYield) {
                         Log.d(TAG, "Handshake collision with $peerID; yielding to responder")
                         if (sessions.remove(peerID, session)) session.destroy()
@@ -431,8 +472,7 @@ class NoiseSessionManager(
 
                 if (isReplacementCandidate) {
                     responderCandidates.remove(peerID, session)
-                    val previous = sessions.put(peerID, session)
-                    if (previous != null && previous !== session) previous.destroy()
+                    promoteReplacement(peerID, session, clock())
                 }
 
                 establishedRemoteKey = remoteStaticKey
@@ -468,7 +508,8 @@ class NoiseSessionManager(
         peerID = peerID,
         isInitiator = isInitiator,
         localStaticPrivateKey = localStaticPrivateKey,
-        localStaticPublicKey = localStaticPublicKey
+        localStaticPublicKey = localStaticPublicKey,
+        clock = clock
     )
 
     private fun isHandshakeStale(session: NoiseSession, nowMs: Long): Boolean {
@@ -479,10 +520,11 @@ class NoiseSessionManager(
 
     /**
      * Actively expire handshakes that stopped progressing (lost response, abandoned
-     * responder candidates). Established sessions are never touched here.
+     * replacement candidates) and replaced sessions past their lifetime. The live established
+     * sessions are never touched here.
      */
-    fun cleanupStaleHandshakes(nowMs: Long) {
-        val recoveries = expireStaleHandshakes(nowMs)
+    fun cleanupStaleHandshakes() {
+        val recoveries = expireStaleHandshakes(clock())
         val handler = onHandshakeRecoveryRequired ?: return
         recoveries.forEach { request -> runCatching { handler(request) } }
     }
@@ -509,10 +551,15 @@ class NoiseSessionManager(
         }
         responderCandidates.entries.toList().forEach { (peerID, session) ->
             if (session.isHandshaking() && isHandshakeStale(session, nowMs)) {
-                Log.d(TAG, "Expiring stale responder candidate for $peerID")
+                Log.d(TAG, "Expiring stale replacement candidate for $peerID")
                 if (responderCandidates.remove(peerID, session)) {
                     session.destroy()
                 }
+            }
+        }
+        previousSessions.entries.toList().forEach { (peerID, previous) ->
+            if (isExpired(previous, nowMs) && previousSessions.remove(peerID, previous)) {
+                previous.session.destroy()
             }
         }
         return recoveries
@@ -550,6 +597,12 @@ class NoiseSessionManager(
     fun decrypt(encryptedData: ByteArray, peerID: String): ByteArray =
         decryptWithSession(encryptedData, peerID).plaintext
 
+    /**
+     * Decrypt with the live session or, for a packet sent before the peer switched to it, with the
+     * session it replaced. The result names the session that decrypted it, so a packet from the
+     * replaced session never passes as the live generation. A failed attempt leaves both sessions'
+     * replay state unchanged.
+     */
     @Synchronized
     fun decryptWithSession(encryptedData: ByteArray, peerID: String): NoiseDecryptionResult {
         val session = getSession(peerID)
@@ -561,11 +614,33 @@ class NoiseSessionManager(
             Log.e(TAG, "Session not established with $peerID when trying to decrypt")
             throw IllegalStateException("Session not established with $peerID")
         }
-        val plaintext = session.decrypt(encryptedData)
-        val authenticatedSession = authenticatedSession(session)
+        val (plaintext, decryptedBy) = try {
+            session.decrypt(encryptedData) to session
+        } catch (e: Exception) {
+            decryptWithPrevious(encryptedData, peerID, clock()) ?: throw e
+        }
+        val authenticatedSession = authenticatedSession(decryptedBy)
             ?: throw IllegalStateException("Established session for $peerID has no channel binding")
         return NoiseDecryptionResult(plaintext, authenticatedSession)
     }
+
+    private fun decryptWithPrevious(
+        encryptedData: ByteArray,
+        peerID: String,
+        nowMs: Long
+    ): Pair<ByteArray, NoiseSession>? {
+        val previous = previousSessions[peerID] ?: return null
+        if (isExpired(previous, nowMs)) {
+            if (previousSessions.remove(peerID, previous)) previous.session.destroy()
+            return null
+        }
+        val plaintext = runCatching { previous.session.decrypt(encryptedData) }.getOrNull()
+            ?: return null
+        return plaintext to previous.session
+    }
+
+    private fun isExpired(previous: PreviousSession, nowMs: Long): Boolean =
+        nowMs - previous.replacedAtMs >= PREVIOUS_SESSION_LIFETIME_MS
     
     /**
      * Check if session is established with peer
@@ -639,7 +714,8 @@ class NoiseSessionManager(
     fun getDebugInfo(): String = buildString {
         appendLine("=== Noise Session Manager Debug ===")
         appendLine("Active sessions: ${sessions.size}")
-        appendLine("Responder candidates: ${responderCandidates.size}")
+        appendLine("Replacement candidates: ${responderCandidates.size}")
+        appendLine("Previous sessions: ${previousSessions.size}")
         appendLine("")
         
         if (sessions.isNotEmpty()) {
@@ -664,8 +740,10 @@ class NoiseSessionManager(
         }
         sessions.values.forEach { it.destroy() }
         responderCandidates.values.forEach { it.destroy() }
+        previousSessions.values.forEach { it.session.destroy() }
         sessions.clear()
         responderCandidates.clear()
+        previousSessions.clear()
         retryOnTimeoutPeers.clear()
         pendingRecoveries.clear()
         Log.d(TAG, "Noise session manager shut down")

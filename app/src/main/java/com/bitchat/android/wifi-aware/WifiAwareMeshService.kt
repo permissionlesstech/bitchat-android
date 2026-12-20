@@ -212,7 +212,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        if (delegate == null && message.isPrivate) {
+        if (
+            delegate == null && message.isPrivate &&
+            com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
+        ) {
             try {
                 val senderPeerID = message.senderPeerID
                 if (senderPeerID != null) {
@@ -1447,9 +1450,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
      * @param content   Text content of the message
      * @param mentions  Optional list of mentioned peer IDs
      * @param channel   Optional channel name
+     * @param timestampMs  Time carried on the wire
      */
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
-        meshCore.sendMessage(content, mentions, channel)
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
+        meshCore.sendMessage(content, mentions, channel, timestampMs)
     }
 
     /**
@@ -1483,6 +1487,21 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun sendVerifyResponse(peerID: String, noiseKeyHex: String, nonceA: ByteArray) {
         meshCore.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
     }
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) {
+        meshCore.sendGroupInvite(payload, recipientPeerID)
+    }
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) {
+        meshCore.sendGroupKeyUpdate(payload, recipientPeerID)
+    }
+
+    override fun broadcastGroupMessage(payload: ByteArray) {
+        meshCore.broadcastGroupMessage(payload)
+    }
+
+    override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean =
+        meshCore.sendNostrCarrier(payload, recipientPeerID)
 
     /**
      * Broadcasts a file (TLV payload) to all peers. Uses protocol version 2 to support
@@ -1603,6 +1622,10 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun getIdentityFingerprint(): String = meshCore.getIdentityFingerprint()
 
     override fun getStaticNoisePublicKey(): ByteArray? = meshCore.getStaticNoisePublicKey()
+
+    override fun getSigningPublicKey(): ByteArray? = meshCore.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? = meshCore.signData(data)
 
     /**
      * @return true if the UI should show an “encrypted” indicator for this peer.

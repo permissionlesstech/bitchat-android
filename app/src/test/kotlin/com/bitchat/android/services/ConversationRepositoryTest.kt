@@ -157,7 +157,9 @@ class ConversationRepositoryTest {
             sender = "alice",
             content = "[bitchat-media:v1:reference]",
             timestamp = Date(100L),
-            isPrivate = true
+            isPrivate = true,
+            // Must outlive the reference, or reactions lose the message.
+            wireMessageID = "photo"
         )
         repository.upsertMessage("peer-alice", setOf("peer-alice"), "alice", message, isRead = true)
 

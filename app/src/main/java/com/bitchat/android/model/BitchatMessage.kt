@@ -99,7 +99,21 @@ data class BitchatMessage(
      * surfaces color the sender by the same stable key while [senderPeerID] remains available for
      * mesh IDs and private-chat routing aliases.
      */
-    val senderNostrPubkey: String? = null
+    val senderNostrPubkey: String? = null,
+    /**
+     * The ID other devices know this message by, when the message itself does not show it: the
+     * Nostr event ID of an own location-channel message, learned after [id] was assigned, or the
+     * private message ID of a photo or voice note sent over the internet, which outlives the
+     * reference that [content] holds until the file is downloaded. Local metadata, never sent.
+     */
+    val wireMessageID: String? = null,
+    /** True when this `#mesh` message arrived via a mesh bridge rather than direct radio. */
+    val isBridged: Boolean = false,
+    /**
+     * Untrusted radio-copy hint recomputed from a bridged event's `m` tag. Used only to replace
+     * a bridged row once the matching authenticated radio packet arrives; never owns bridge dedup.
+     */
+    val bridgeRadioMessageIdHint: String? = null
 ) : Parcelable {
 
     /**
@@ -361,6 +375,7 @@ data class BitchatMessage(
         } else if (other.encryptedContent != null) return false
         if (isEncrypted != other.isEncrypted) return false
         if (deliveryStatus != other.deliveryStatus) return false
+        if (wireMessageID != other.wireMessageID) return false
 
         return true
     }
@@ -381,6 +396,7 @@ data class BitchatMessage(
         result = 31 * result + (encryptedContent?.contentHashCode() ?: 0)
         result = 31 * result + isEncrypted.hashCode()
         result = 31 * result + (deliveryStatus?.hashCode() ?: 0)
+        result = 31 * result + (wireMessageID?.hashCode() ?: 0)
         return result
     }
 }

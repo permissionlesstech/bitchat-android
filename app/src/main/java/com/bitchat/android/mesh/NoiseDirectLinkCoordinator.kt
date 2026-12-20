@@ -9,11 +9,12 @@ import com.bitchat.android.noise.NoiseSessionError
  */
 internal class NoiseDirectLinkCoordinator(
     private val linkAuth: NoiseLinkAuthState = NoiseLinkAuthState(),
-    private val getCurrentLinkID: (relayAddress: String) -> String?,
-    private val getObservedPeer: (relayAddress: String) -> String?,
+    private val isLinkCurrent: (relayAddress: String, linkID: String) -> Boolean,
+    private val getObservedPeer: (relayAddress: String, linkID: String) -> String?,
     private val hasEstablishedSession: (peerID: String) -> Boolean,
     private val canInitiateHandshake: (peerID: String) -> Boolean,
-    private val initiateReconnectHandshake: (peerID: String, retryOnTimeout: Boolean) -> ByteArray?,
+    private val initiateReconnectHandshake: (peerID: String) -> ByteArray?,
+    private val abandonReconnectHandshake: (peerID: String, message1: ByteArray) -> Unit,
     private val initiateFreshHandshake: (peerID: String) -> Unit,
     private val sendHandshake: (peerID: String, message: ByteArray) -> Boolean,
     private val nowMs: () -> Long = System::currentTimeMillis,
@@ -21,11 +22,11 @@ internal class NoiseDirectLinkCoordinator(
     private val onRevalidateError: (peerID: String, error: Exception) -> Unit = { _, _ -> }
 ) {
     private fun isCurrentPeerLink(linkID: String, relayAddress: String, peerID: String): Boolean =
-        getCurrentLinkID(relayAddress) == linkID && getObservedPeer(relayAddress) == peerID
+        isLinkCurrent(relayAddress, linkID) && getObservedPeer(relayAddress, linkID) == peerID
 
     private fun canMarkAuthenticatedLink(linkID: String, relayAddress: String, peerID: String): Boolean {
-        if (getCurrentLinkID(relayAddress) != linkID) return false
-        val observedPeer = getObservedPeer(relayAddress)
+        if (!isLinkCurrent(relayAddress, linkID)) return false
+        val observedPeer = getObservedPeer(relayAddress, linkID)
         return observedPeer == null || observedPeer == peerID
     }
 
@@ -58,7 +59,7 @@ internal class NoiseDirectLinkCoordinator(
         ) ?: return
         onRevalidateLog(peerID)
         val handshakeData = try {
-            initiateReconnectHandshake(peerID, true)
+            initiateReconnectHandshake(peerID)
         } catch (_: NoiseSessionError.SessionNotEstablished) {
             linkAuth.releaseRevalidation(reservation)
             if (canInitiateHandshake(peerID)) {
@@ -74,8 +75,10 @@ internal class NoiseDirectLinkCoordinator(
             linkAuth.releaseRevalidation(reservation)
             return
         }
-        linkAuth.retirePeerProofs(peerID)
+        // The established session keeps working while the replacement runs, so its link proofs stay
+        // valid until the replacement completes and [onKeyExchangeCompleted] retires them.
         if (!sendHandshake(peerID, handshakeData)) {
+            abandonReconnectHandshake(peerID, handshakeData)
             linkAuth.releaseRevalidation(reservation)
         }
     }

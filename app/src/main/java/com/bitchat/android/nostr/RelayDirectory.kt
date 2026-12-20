@@ -48,6 +48,21 @@ object RelayDirectory {
 
     private val relays: MutableList<RelayInfo> = mutableListOf()
     private val relaysLock = Any()
+    private val refreshListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    fun addRefreshListener(listener: () -> Unit) {
+        refreshListeners.addIfAbsent(listener)
+    }
+
+    fun removeRefreshListener(listener: () -> Unit) {
+        refreshListeners.remove(listener)
+    }
+
+    private fun notifyRefreshed() {
+        refreshListeners.forEach { listener ->
+            runCatching { listener() }
+        }
+    }
 
     fun initialize(application: Application) {
         if (initialized) return
@@ -206,6 +221,7 @@ object RelayDirectory {
             getPrefs(application).edit().putLong(KEY_LAST_UPDATE_MS, System.currentTimeMillis()).apply()
 
             Log.i(TAG, "✅ Using downloaded relay list (${dest.absolutePath}), entries=$entries, sha256=$hash, updatedAtMs=${getPrefs(application).getLong(KEY_LAST_UPDATE_MS, 0L)}")
+            notifyRefreshed()
             true
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch and swap relay list: ${e.message}")

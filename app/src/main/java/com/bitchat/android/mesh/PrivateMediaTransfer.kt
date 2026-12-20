@@ -2,6 +2,8 @@ package com.bitchat.android.mesh
 
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.NoisePayload
+import com.bitchat.android.model.PrivateMediaMessageIdentity
+import com.bitchat.android.util.toHexString
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.protocol.BitchatPacket
@@ -16,6 +18,8 @@ enum class PrivateMediaWireMode {
 class PreparedPrivateMediaTransfer internal constructor(
     val transferId: String,
     val wireMode: PrivateMediaWireMode,
+    /** The ID both ends know this file by, or null when it has none; see [privateMediaMessageID]. */
+    val messageID: String?,
     private val commitAction: () -> Boolean
 ) {
     private val committed = AtomicBoolean(false)
@@ -38,8 +42,27 @@ sealed interface PrivateMediaPreparation {
 internal data class BuiltPrivateMediaTransfer(
     val packet: BitchatPacket,
     val fragments: List<BitchatPacket>,
-    val wireMode: PrivateMediaWireMode
+    val wireMode: PrivateMediaWireMode,
+    val messageID: String?
 )
+
+/**
+ * The message ID both ends give a private file, or null when each end must invent its own.
+ *
+ * The single place that decides it, for sending and receiving alike. Only Noise-encrypted photos
+ * and voice notes have one, as on iOS: raw directed files are not authenticated as the
+ * recipient's, so they keep per-device IDs.
+ */
+internal fun privateMediaMessageID(
+    wireMode: PrivateMediaWireMode,
+    senderPeerID: String,
+    recipientPeerID: String,
+    fileName: String
+): String? = when (wireMode) {
+    PrivateMediaWireMode.ENCRYPTED_NOISE_0X20 ->
+        PrivateMediaMessageIdentity.stableID(senderPeerID, recipientPeerID, fileName)
+    PrivateMediaWireMode.SIGNED_DIRECTED_RAW_0X22 -> null
+}
 
 internal sealed interface PrivateMediaBuildOutcome {
     data class Ready(val built: BuiltPrivateMediaTransfer) : PrivateMediaBuildOutcome
@@ -209,7 +232,17 @@ internal class PrivateMediaTransferPreparer(
         }
 
         return PrivateMediaBuildOutcome.Ready(
-            BuiltPrivateMediaTransfer(finalized, fragments, mode)
+            BuiltPrivateMediaTransfer(
+                packet = finalized,
+                fragments = fragments,
+                wireMode = mode,
+                messageID = privateMediaMessageID(
+                    wireMode = mode,
+                    senderPeerID = senderID.toHexString(),
+                    recipientPeerID = recipientID.toHexString(),
+                    fileName = file.fileName
+                )
+            )
         )
     }
 }

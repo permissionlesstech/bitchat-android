@@ -21,6 +21,8 @@ enum class NoisePayloadType(val value: UByte) {
     PRIVATE_MESSAGE(0x01u),     // Private chat message with TLV encoding
     READ_RECEIPT(0x02u),        // Message was read
     DELIVERED(0x03u),           // Message was delivered
+    GROUP_INVITE(0x06u),        // Admin-signed private-group state
+    GROUP_KEY_UPDATE(0x07u),    // Admin-signed roster or key change, or a key request
     VOICE_FRAME(0x08u),         // Ephemeral live push-to-talk frame
     VERIFY_CHALLENGE(0x10u),    // Verification challenge
     VERIFY_RESPONSE(0x11u),     // Verification response
@@ -157,6 +159,9 @@ data class PrivateMessagePacket(
     companion object {
         private const val MAX_SHORT_VALUE_BYTES = 255
         const val MAX_EXTENDED_CONTENT_BYTES = 16_000
+
+        /** Longest text every client can read in a private message, in UTF-8 bytes. */
+        const val MAX_PLAIN_CONTENT_BYTES = MAX_SHORT_VALUE_BYTES
 
         /** Decode from TLV binary data. Unknown, repeated or malformed fields reject the message. */
         fun decode(data: ByteArray): PrivateMessagePacket? {

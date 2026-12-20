@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -82,11 +84,25 @@ fun AnnotatedClickableText(
                         )
                     }
                 },
-                onLongPress = currentOnLongPress?.let { callback ->
-                    { callback() }
+                // Looked up when it fires: this block outlives many recompositions.
+                onLongPress = if (onLongPress != null) {
+                    { currentOnLongPress?.invoke() }
+                } else {
+                    null
                 },
             )
-        },
+        }.then(
+            if (onLongPress != null) {
+                Modifier.semantics {
+                    onLongClick {
+                        currentOnLongPress?.invoke()
+                        true
+                    }
+                }
+            } else {
+                Modifier
+            }
+        ),
         color = color,
         fontFamily = fontFamily,
         softWrap = softWrap,

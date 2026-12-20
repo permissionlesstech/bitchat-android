@@ -3,6 +3,7 @@ package com.bitchat.android.nostr
 import android.os.Build
 import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.remoteMedia
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
@@ -198,6 +199,63 @@ class NostrDirectMessageHandlerTest {
     }
 
     @Test
+    fun `group traffic reaches groups only through the account identity`() {
+        val application = RuntimeEnvironment.getApplication()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val dataManager = DataManager(application)
+        val messages = mutableListOf<List<Byte>>()
+        val states = mutableListOf<Triple<NoisePayloadType, List<Byte>, String>>()
+        val handler = NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { mock<SeenMessageStore>() },
+            onGroupMessage = { messages += it.toList() },
+            onGroupState = { type, payload, sender ->
+                states += Triple(type, payload.toList(), sender)
+            }
+        )
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val peerID = "0011223344556677"
+        fun receive(content: String?, geohash: String) = handler.onGiftWrap(
+            privateMessageGiftWrap(requireNotNull(content), sender, recipient, now - 60, now - 5),
+            geohash,
+            recipient
+        )
+        fun message(value: Byte) = NostrEmbeddedBitChat.encodeGroupMessageForNostr(
+            byteArrayOf(value), recipient.publicKeyHex, peerID
+        )
+        fun invite(value: Byte) = NostrEmbeddedBitChat.encodeGroupStateForNostr(
+            NoisePayloadType.GROUP_INVITE, byteArrayOf(value), recipient.publicKeyHex, peerID
+        )
+
+        receive(message(1), geohash = "zzzzzz")
+        receive(invite(2), geohash = "zzzzzz")
+        receive(message(3), geohash = "")
+        receive(invite(4), geohash = "")
+
+        assertEquals(listOf(listOf<Byte>(3)), messages)
+        assertEquals(
+            listOf(
+                Triple(NoisePayloadType.GROUP_INVITE, listOf<Byte>(4), sender.publicKeyHex)
+            ),
+            states
+        )
+        assertEquals(emptyMap<String, Any>(), state.getPrivateChatsValue())
+    }
+
+    @Test
     fun `media reference arrives as a photo that is not loaded yet`() {
         val application = RuntimeEnvironment.getApplication()
         val state = ChatState(scope).apply { setNickname("recipient") }
@@ -244,6 +302,8 @@ class NostrDirectMessageHandlerTest {
         val message = state.getPrivateChatsValue().values.single().single()
         assertEquals(BitchatMessageType.Image, message.type)
         assertEquals(RemoteMediaFixture.URL, message.remoteMedia?.url)
+        // Reactions find it by this ID once the content has become a local path.
+        assertEquals("photo", message.wireMessageID)
         assertEquals("📷 sent an image", NotificationTextUtils.buildPrivateMessagePreview(message))
     }
 
