@@ -1,10 +1,12 @@
 package com.bitchat.android.nostr
 
 import android.os.Build
+import com.bitchat.android.features.media.remote.RemoteMediaFixture
 import com.bitchat.android.model.NoisePayload
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,6 +59,41 @@ class NostrEmbeddedBitChatTest {
     }
 
     @Test
+    fun `group payloads are wrapped like on iOS`() {
+        val recipient = "8899aabbccddeeff" + "00".repeat(24)
+        val sender = "0011223344556677"
+        val message = decode(
+            NostrEmbeddedBitChat.encodeGroupMessageForNostr(byteArrayOf(1, 2), recipient, sender)
+        )
+        assertEquals(MessageType.GROUP_MESSAGE.value, message.type)
+        assertEquals(listOf<Byte>(1, 2), message.payload.toList())
+
+        for (type in listOf(NoisePayloadType.GROUP_INVITE, NoisePayloadType.GROUP_KEY_UPDATE)) {
+            val state = decode(
+                NostrEmbeddedBitChat.encodeGroupStateForNostr(
+                    type, byteArrayOf(3), recipient, sender
+                )
+            )
+            assertEquals(MessageType.NOISE_ENCRYPTED.value, state.type)
+            val payload = NoisePayload.decode(state.payload)!!
+            assertEquals(type, payload.type)
+            assertEquals(listOf<Byte>(3), payload.data.toList())
+        }
+        assertNull(
+            NostrEmbeddedBitChat.encodeGroupStateForNostr(
+                NoisePayloadType.PRIVATE_MESSAGE, byteArrayOf(3), recipient, sender
+            )
+        )
+        // The longest message must fit too.
+        val long = ByteArray(0x10000 + 1)
+        assertEquals(
+            long.size,
+            decode(NostrEmbeddedBitChat.encodeGroupMessageForNostr(long, recipient, sender))
+                .payload.size
+        )
+    }
+
+    @Test
     fun `favorites envelope still carries the given sender ID`() {
         val senderPeerID = "0011223344556677"
         val packet = decode(
@@ -69,6 +106,24 @@ class NostrEmbeddedBitChatTest {
         )
 
         assertEquals(senderPeerID, packet.senderID.joinToString("") { "%02x".format(it) })
+    }
+
+    @Test
+    fun `only media references may be longer than a short message`() {
+        val marker = RemoteMediaFixture.MARKER
+        val packet = decode(
+            NostrEmbeddedBitChat.encodePMForNostr(
+                content = marker,
+                messageID = "m1",
+                recipientPeerID = "8899aabbccddeeff",
+                senderPeerID = "0011223344556677"
+            )
+        )
+        val payload = NoisePayload.decode(packet.payload)!!
+        assertEquals(marker, PrivateMessagePacket.decode(payload.data)!!.content)
+
+        assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("x".repeat(256), "m1"))
+        assertNull(NostrEmbeddedBitChat.encodePMForNostrNoRecipient("$marker hi", "m1"))
     }
 
     private fun decode(embedded: String?): BitchatPacket {

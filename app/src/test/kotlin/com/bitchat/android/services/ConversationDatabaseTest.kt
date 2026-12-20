@@ -100,6 +100,30 @@ class ConversationDatabaseTest {
     }
 
     @Test
+    fun `a message that learns its shared ID keeps its arrival position`() {
+        listOf("first", "live", "last").forEachIndexed { index, id ->
+            database.upsertMessage("contact_alice", setOf("contact_alice"), "alice", message(id, "alice", index.toLong()), false)
+        }
+
+        val result = database.replaceMessage(
+            oldMessageID = "live",
+            conversationID = "contact_alice",
+            aliases = setOf("contact_alice"),
+            displayName = "alice",
+            message = message("media-shared", "alice", 1L),
+            isRead = true
+        )
+
+        val restored = database.loadSnapshot()
+        assertTrue(result.inserted)
+        assertEquals(
+            listOf("first", "media-shared", "last"),
+            restored.chats.getValue("contact_alice").map { it.id }
+        )
+        assertTrue("media-shared" in restored.readMessageIDs)
+    }
+
+    @Test
     fun `aliases merge into one conversation and duplicate transport delivery stays unique`() {
         val first = message("first", "alice", 100L)
         val second = message("second", "alice", 200L)
@@ -361,6 +385,52 @@ class ConversationDatabaseTest {
 
             assertEquals(setOf(first.canonicalPath), orphaned)
             assertEquals(listOf("media-2"), database.loadSnapshot().arrivalOrder)
+        } finally {
+            first.delete()
+            second.delete()
+        }
+    }
+
+    @Test
+    fun `downloading media enforces the media byte limit right away`() {
+        database.close()
+        context.deleteDatabase(databaseName)
+        database = ConversationDatabase(
+            context = context,
+            databaseName = databaseName,
+            maxMessagesPerConversation = 10,
+            maxMessagesTotal = 10,
+            maxPayloadBytes = Long.MAX_VALUE,
+            maxMediaBytes = 4,
+            storageCipher = storageCipher
+        )
+        val first = File(context.filesDir, "download-first-${UUID.randomUUID()}.bin")
+            .apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val second = File(context.filesDir, "download-second-${UUID.randomUUID()}.bin")
+            .apply { writeBytes(byteArrayOf(5, 6, 7, 8)) }
+        try {
+            // Not-yet-downloaded media references take no media bytes.
+            listOf("remote-1" to 1L, "remote-2" to 2L).forEach { (id, time) ->
+                database.upsertMessage(
+                    "contact_alice",
+                    setOf("contact_alice"),
+                    "alice",
+                    message(id, "alice", time).copy(
+                        type = BitchatMessageType.Image,
+                        content = "[bitchat-media:v1:reference]"
+                    ),
+                    true
+                )
+            }
+
+            val firstDownload = database.replaceMessageContent("remote-1", first.absolutePath)
+            val secondDownload = database.replaceMessageContent("remote-2", second.absolutePath)
+
+            assertTrue(firstDownload.replaced)
+            assertTrue(firstDownload.orphanedMediaPaths.isEmpty())
+            assertTrue(secondDownload.replaced)
+            assertEquals(setOf(first.canonicalPath), secondDownload.orphanedMediaPaths)
+            assertEquals(listOf("remote-2"), database.loadSnapshot().arrivalOrder)
         } finally {
             first.delete()
             second.delete()
