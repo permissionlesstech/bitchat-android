@@ -17,6 +17,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,8 +90,10 @@ fun ChatScreen(
     val mentionSuggestions by viewModel.mentionSuggestions.collectAsStateWithLifecycle()
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
 
-    var messageText by remember { mutableStateOf(TextFieldValue("")) }
-    var lastComposerResetGeneration by remember { mutableIntStateOf(composerResetGeneration) }
+    var messageText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
+    var lastComposerResetGeneration by rememberSaveable { mutableIntStateOf(composerResetGeneration) }
     if (composerResetGeneration != lastComposerResetGeneration) {
         lastComposerResetGeneration = composerResetGeneration
         messageText = TextFieldValue("")
@@ -106,11 +109,11 @@ fun ChatScreen(
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedPrivatePeer) {
-        messageText = TextFieldValue(
-            selectedPrivatePeer
-                ?.let(viewModel::conversationDraft)
-                .orEmpty()
-        )
+        if (selectedPrivatePeer != null) {
+            messageText = TextFieldValue(
+                viewModel.conversationDraft(selectedPrivatePeer)
+            )
+        }
     }
 
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()

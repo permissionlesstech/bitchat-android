@@ -42,7 +42,8 @@ class AppStartupGate internal constructor(
     private val syncLocationPermissions: () -> Unit,
     private val startWifiAwareIfPossible: () -> Unit,
     private val performInit: suspend () -> Unit,
-    private val postInitDelayMs: Long
+    private val postInitDelayMs: Long,
+    private val attachForegroundDelegate: () -> Unit = {}
 ) {
     companion object {
         private const val TAG = "AppStartupGate"
@@ -74,11 +75,12 @@ class AppStartupGate internal constructor(
         performInit = {
             PoWPreferenceManager.init(application)
             PlaceFeedInitializer.initialize(application)
-            val mesh = meshAccess.unified
-            mesh.delegate = chatMeshDelegate
-            mesh.startServices()
+            meshAccess.unified.startServices()
         },
-        postInitDelayMs = DEFAULT_POST_INIT_DELAY_MS
+        postInitDelayMs = DEFAULT_POST_INIT_DELAY_MS,
+        attachForegroundDelegate = {
+            meshAccess.unified.delegate = chatMeshDelegate
+        }
     )
 
     private val _phase = MutableStateFlow(AppPhase.CHECKING)
@@ -92,6 +94,7 @@ class AppStartupGate internal constructor(
 
     private val started = AtomicBoolean(false)
     private val initCompletedPending = AtomicBoolean(false)
+    private val isActivityResumed = AtomicBoolean(false)
     private var initJob: Job? = null
 
     val isFirstTimeLaunch: Boolean
@@ -140,6 +143,7 @@ class AppStartupGate internal constructor(
      * disabled while the app was backgrounded.
      */
     fun onResumed() {
+        isActivityResumed.set(true)
         syncLocationPermissions()
         if (_phase.value != AppPhase.READY) return
 
@@ -152,6 +156,10 @@ class AppStartupGate internal constructor(
             return
         }
         startWifiAwareIfPossible()
+    }
+
+    fun onPaused() {
+        isActivityResumed.set(false)
     }
 
     /**
@@ -205,6 +213,9 @@ class AppStartupGate internal constructor(
                 }
 
                 performInit()
+                if (isActivityResumed.get()) {
+                    attachForegroundDelegate()
+                }
                 requestForegroundService?.invoke()
                 if (postInitDelayMs > 0L) {
                     delay(postInitDelayMs)
@@ -214,6 +225,9 @@ class AppStartupGate internal constructor(
                 _retrying.value = false
                 initCompletedPending.set(true)
                 _phase.value = AppPhase.READY
+                if (isActivityResumed.get()) {
+                    attachForegroundDelegate()
+                }
                 Log.i(TAG, "App initialization complete")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize app", e)

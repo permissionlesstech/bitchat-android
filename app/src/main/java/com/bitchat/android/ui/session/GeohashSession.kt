@@ -163,43 +163,10 @@ class GeohashSession @Inject constructor(
         activeChannelGeohash = null
         geoTimer?.cancel()
         geoTimer = null
-        NostrBackgroundRuntime.resetSubscriptions()
+        NostrBackgroundRuntime.stopForPanic()
         runCatching { nostrRelayManager.clearAllOnPanic(reconnect = false) }
         runCatching { placeFeedManager.resetForPanic() }
         runCatching { PlaceFeedPreferences.clearAll() }
-    }
-
-    /** Returns true only when the persisted Nostr identity and interop store were wiped. */
-    fun panicReset(reconnectRelays: Boolean): Boolean {
-        repo.clearAll()
-        GeohashAliasRegistry.clear()
-        GeohashConversationRegistry.clear()
-        val interopCleared = try {
-            com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()
-        } catch (_: Exception) {
-            false
-        }
-        try {
-            com.bitchat.android.nostr.DmRelayListPublisher.getInstance(application).clear()
-            com.bitchat.android.nostr.DmRelayListResolver.getInstance(application).clear()
-        } catch (_: Exception) { }
-        subscriptionManager.unsubscribeAllOwned()
-        currentGeohashPresenceSubId = null
-        activeChannelGeohash = null
-        geoTimer?.cancel()
-        geoTimer = null
-        val identityCleared = try {
-            NostrIdentityBridge.clearAllAssociations(application)
-        } catch (_: Exception) {
-            false
-        }
-        NostrBackgroundRuntime.resetSubscriptions()
-        runCatching {
-            nostrRelayManager.clearAllOnPanic(reconnect = reconnectRelays && identityCleared)
-        }
-        runCatching { placeFeedManager.resetForPanic() }
-        runCatching { PlaceFeedPreferences.clearAll() }
-        return identityCleared && interopCleared
     }
 
     fun sendGeohashMessage(
@@ -441,9 +408,10 @@ class GeohashSession @Inject constructor(
                     switchLocationChannel(ChannelID.Mesh)
                     return
                 }
-                // Step out of any classic mesh #channel so the timeline and send path stay aligned.
+                // Step out of any classic mesh #channel without resetting LocationChannelManager
+                // back to ChannelID.Mesh (the user just selected a geohash location channel).
                 if (state.getCurrentChannelValue() != null) {
-                    channelManager.switchToChannel(null)
+                    channelManager.switchToChannel(null, switchToMeshLocation = false)
                 }
                 Log.d(TAG, "📍 Switching to geohash channel")
                 activeChannelGeohash = channel.channel.geohash

@@ -231,6 +231,24 @@ class PrivateChatSheetSendRobolectricTest {
             verify(notificationManager).setCurrentPrivateChatPeer(null)
         }
 
+    @Test
+    fun `startPrivateChat for restored blocked peer without sheetPeer still triggers close callback`() =
+        runTest(dispatcher) {
+            var closedConversationID: String? = null
+            val sessionField = ChatViewModel::class.java.getDeclaredField("privateChatSession").apply {
+                isAccessible = true
+            }
+            val privateChatSession = sessionField.get(viewModel) as com.bitchat.android.ui.session.PrivateChatSession
+            privateChatSession.onClosePrivateChat = { closedConversationID = it }
+
+            viewModel.startPrivateChat(blockedPeerID)
+            runCurrent()
+
+            assertEquals(blockedPeerID, closedConversationID)
+            assertNull(viewModel.privateChatSheetPeer.value)
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+        }
+
     private fun sentTextIn(conversationID: String): List<String> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
             .filter { it.sender != "system" }

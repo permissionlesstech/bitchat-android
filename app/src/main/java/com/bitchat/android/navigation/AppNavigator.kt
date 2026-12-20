@@ -49,6 +49,11 @@ class AppNavigator @Inject constructor() : Navigator {
             backStack.removeAt(backStack.lastIndex)
             if (backStack.lastOrNull() == route) return
         }
+        // Keep non-root entries unique so Nav3 contentKeys never collide on A -> B -> A jumps.
+        val existingIndex = backStack.indexOfLast { it == route }
+        if (existingIndex > 0) {
+            backStack.removeAt(existingIndex)
+        }
         backStack.add(route)
     }
 
@@ -81,6 +86,21 @@ class AppNavigator @Inject constructor() : Navigator {
             if (predicate(backStack[index])) {
                 backStack.removeAt(index)
                 removed = true
+            }
+        }
+        suspendedChatStack?.let { saved ->
+            if (saved.size > 1) {
+                val filtered = buildList {
+                    add(saved.first())
+                    for (index in 1 until saved.size) {
+                        if (!predicate(saved[index])) {
+                            add(saved[index])
+                        } else {
+                            removed = true
+                        }
+                    }
+                }
+                suspendedChatStack = filtered.takeIf { it.size > 1 }
             }
         }
         return removed

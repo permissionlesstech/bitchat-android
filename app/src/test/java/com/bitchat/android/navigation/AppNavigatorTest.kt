@@ -224,4 +224,32 @@ class AppNavigatorTest {
 
         assertEquals(listOf(ChatRoute), nav.backStack.toList())
     }
+
+    @Test
+    fun `goTo moves an existing non-adjacent route to top instead of creating duplicate NavKeys`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(PrivateChatRoute("alice"))
+        nav.goTo(PrivateChatRoute("bob"))
+        nav.goTo(PrivateChatRoute("alice"))
+
+        assertEquals(
+            listOf(ChatRoute, PrivateChatRoute("bob"), PrivateChatRoute("alice")),
+            nav.backStack.toList()
+        )
+    }
+
+    @Test
+    fun `removeMatching also prunes routes suspended across an OnboardingRoute detour`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        nav.goTo(MeshPeerListRoute)
+        nav.goTo(PrivateChatRoute("group-1"))
+
+        nav.switchRoot(OnboardingRoute)
+        assertTrue(nav.removeMatching { it is PrivateChatRoute && it.conversationID == "group-1" })
+
+        nav.switchRoot(ChatRoute)
+        assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
+    }
 }

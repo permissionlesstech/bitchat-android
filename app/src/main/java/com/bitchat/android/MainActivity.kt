@@ -54,12 +54,15 @@ import com.bitchat.android.navigation.rootRouteFor
 import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
 import com.bitchat.android.onboarding.OnboardingRouteContent
+import com.bitchat.android.panic.PanicCleanup
+import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.panic.WipeIncompleteScreen
 import com.bitchat.android.service.AppShutdownCoordinator
 import com.bitchat.android.service.ForegroundServiceStartRetry
 import com.bitchat.android.service.MeshForegroundService
+import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.AboutSheet
 import com.bitchat.android.ui.ChatScreen
@@ -91,11 +94,11 @@ class MainActivity : OrientationAwareActivity() {
     // that no incomplete panic wipe requires fail-closed recovery.
     @Inject lateinit var shutdownCoordinator: Lazy<AppShutdownCoordinator>
     @Inject lateinit var processRestarter: Lazy<ProcessRestarter>
+    @Inject lateinit var panicCleanups: Lazy<Set<@JvmSuppressWildcards PanicCleanup>>
     @Inject lateinit var sessionProvider: Lazy<MainActivitySession>
 
     private var session: MainActivitySession? = null
     private val chatViewModel: ChatViewModel by viewModels()
-    private var launchIntentHandled = false
 
     private val foregroundServiceStartRetry by lazy {
         ForegroundServiceStartRetry(lifecycle) {
@@ -146,11 +149,21 @@ class MainActivity : OrientationAwareActivity() {
         if (StartupWipe.isIncompleteOnLaunch) {
             enableEdgeToEdge()
             setContent {
+                var isRetrying by remember { mutableStateOf(false) }
                 BitchatTheme {
                     WipeIncompleteScreen(
+                        isRetrying = isRetrying,
                         onRetryWipe = {
+                            if (isRetrying) return@WipeIncompleteScreen
+                            isRetrying = true
                             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                StartupWipe.finishPendingWipe(applicationContext)
+                                val result = StartupWipe.finishPendingWipe(applicationContext)
+                                if (result.markerClear) {
+                                    val cleanupsConfirmed = StartupWipe.replayCleanups(panicCleanups.get())
+                                    if (!cleanupsConfirmed) {
+                                        PanicOutcome.record(applicationContext, PanicOutcome.INCOMPLETE)
+                                    }
+                                }
                                 processRestarter.get().restart(reopenOnlyIfInFront = false)
                             }
                         }
@@ -161,7 +174,18 @@ class MainActivity : OrientationAwareActivity() {
         }
 
         if (shutdownCoordinator.get().reopenAfterShutdown()) {
-            finish()
+            // Keep a minimal foreground Activity window alive while AppShutdownCoordinator finishes
+            // flushing conversations and launches ProcessRestartActivity so Android 10+ BAL does
+            // not block the restart; ProcessRestartActivity terminates this PID immediately.
+            enableEdgeToEdge()
+            setContent {
+                BitchatTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {}
+                }
+            }
             return
         }
 
@@ -173,18 +197,18 @@ class MainActivity : OrientationAwareActivity() {
         val startupGate = activeSession.startupGate
         val readiness = activeSession.readiness
         val navigator = activeSession.navigator
+        val launchIntentState = activeSession.launchIntentState
         val privateChatSession = activeSession.privateChatSession
         val chatSessionStartup = activeSession.chatSessionStartup
         val liveVoiceManager = activeSession.liveVoiceManager
-        val meshAccess = activeSession.meshAccess
-        val chatMeshDelegate = activeSession.chatMeshDelegate
 
         val staleSavedScreens = StartupWipe.takeStaleSavedScreens(this)
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        launchIntentHandled = staleSavedScreens || LaunchIntentPolicy.launchIntentAlreadyHandled(
+        launchIntentState.onCreateIntent(
+            intent = intent,
             hasSavedInstanceState = savedInstanceState != null,
-            alreadyHandledInRetainedSession = launchIntentHandled,
-            launchedFromHistory = launchedFromHistory
+            launchedFromHistory = launchedFromHistory,
+            staleSavedScreens = staleSavedScreens
         )
 
         foregroundServiceStartRetry.requestStart()
@@ -204,10 +228,15 @@ class MainActivity : OrientationAwareActivity() {
                 navigator.initializeIfEmpty(initialRoot)
             }
         }
+        if (navigator.root != initialRoot) {
+            navigator.switchRoot(initialRoot)
+        }
 
         privateChatSession.onNavigateToPrivateChat = { conversationID ->
             runOnUiThread {
-                navigator.goTo(PrivateChatRoute(conversationID))
+                if (navigator.root == ChatRoute) {
+                    navigator.goTo(PrivateChatRoute(conversationID))
+                }
             }
         }
         privateChatSession.onClosePrivateChat = { conversationID ->
@@ -246,10 +275,13 @@ class MainActivity : OrientationAwareActivity() {
                     if (navigator.root != desiredRoot) {
                         navigator.switchRoot(desiredRoot)
                     }
-                    if (phase == AppPhase.READY && startupGate.takeInitCompleted() && !launchIntentHandled) {
-                        launchIntentHandled = true
-                        handleNotificationIntent(intent, navigator)
-                        handleVerificationIntent(intent, navigator)
+                    if (phase == AppPhase.READY) {
+                        startupGate.takeInitCompleted()
+                        val pending = launchIntentState.consumePendingIntent()
+                        if (pending != null) {
+                            handleNotificationIntent(pending, navigator)
+                            handleVerificationIntent(pending, navigator)
+                        }
                     }
                 }
 
@@ -259,14 +291,21 @@ class MainActivity : OrientationAwareActivity() {
 
                 val currentChannel by chatViewModel.currentChannel.collectAsState()
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
+                val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
-                LaunchedEffect(topRoute, currentChannel, selectedLocationChannel) {
+                LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
-                        topRoute is PrivateChatRoute ->
-                            liveVoiceManager.showDirectMessage(topRoute.conversationID)
+                        topRoute is PrivateChatRoute -> {
+                            val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
+                                ?: topRoute.conversationID
+                            liveVoiceManager.showDirectMessage(meshPeerID)
+                        }
                         topRoute is WalkieTalkieRoute -> {
                             if (topRoute.peerID != null) {
-                                liveVoiceManager.showDirectMessage(topRoute.peerID)
+                                val meshPeerID = topRoute.meshPeerID
+                                    ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
+                                    ?: topRoute.peerID
+                                liveVoiceManager.showDirectMessage(meshPeerID)
                             } else {
                                 liveVoiceManager.showPublicMesh()
                             }
@@ -460,7 +499,7 @@ class MainActivity : OrientationAwareActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WifiAwareController.running.collect { running ->
                     if (running && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        meshAccess.unified.delegate = chatMeshDelegate
+                        activeSession.meshAccess.unified.delegate = activeSession.chatMeshDelegate
                     }
                 }
             }
@@ -488,15 +527,21 @@ class MainActivity : OrientationAwareActivity() {
         if (StartupWipe.isIncompleteOnLaunch) return
 
         if (shutdownCoordinator.get().reopenAfterShutdown()) {
-            finish()
+            // Keep the existing foreground Activity window alive so Android 10+ BAL allows
+            // AppShutdownCoordinator to launch ProcessRestartActivity once flush completes.
             return
         }
 
         val activeSession = session ?: return
         val launchedFromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
-        if (!launchedFromHistory && activeSession.startupGate.phase.value == AppPhase.READY) {
-            handleNotificationIntent(intent, activeSession.navigator)
-            handleVerificationIntent(intent, activeSession.navigator)
+        if (launchedFromHistory) return
+        if (activeSession.startupGate.phase.value == AppPhase.READY) {
+            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
+            val pending = activeSession.launchIntentState.consumePendingIntent() ?: return
+            handleNotificationIntent(pending, activeSession.navigator)
+            handleVerificationIntent(pending, activeSession.navigator)
+        } else {
+            activeSession.launchIntentState.onNewIntent(intent, launchedFromHistory = false)
         }
     }
 
@@ -504,6 +549,7 @@ class MainActivity : OrientationAwareActivity() {
         super.onResume()
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
+        activeSession.notificationManager.setAppBackgroundState(false)
         activeSession.startupGate.onResumed()
         if (activeSession.startupGate.phase.value == AppPhase.READY) {
             try {
@@ -516,11 +562,11 @@ class MainActivity : OrientationAwareActivity() {
         super.onPause()
         if (StartupWipe.isIncompleteOnLaunch) return
         val activeSession = session ?: return
-        if (activeSession.startupGate.phase.value == AppPhase.READY) {
-            try {
-                activeSession.meshAccess.unified.delegate = null
-            } catch (_: Exception) { }
-        }
+        activeSession.startupGate.onPaused()
+        activeSession.notificationManager.setAppBackgroundState(true)
+        try {
+            activeSession.meshAccess.unified.delegate = null
+        } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
@@ -617,7 +663,6 @@ private fun AppForegroundEffect(
         liveVoiceManager.setAppForeground(started)
         onDispose {
             lifecycle.removeObserver(observer)
-            liveVoiceManager.setAppForeground(false)
         }
     }
 }

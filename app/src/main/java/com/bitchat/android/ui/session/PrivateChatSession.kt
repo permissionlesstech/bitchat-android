@@ -76,33 +76,43 @@ class PrivateChatSession @Inject constructor(
         }
 
         val token = synchronized(ownerLock) { ++activeOwnerToken }
-        val (conversationID, success) = withContext(Dispatchers.IO) {
+        val (conversationID, unreadAliases) = withContext(Dispatchers.IO) {
             val canonicalID = ContactDirectory.canonicalConversationId(peerID)
             AppStateStore.loadPrivateConversationHistory(canonicalID)
-            state.setPrivateChats(
-                ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
-            )
-            val unreadAliases = matchingUnreadAliases(
+            val aliases = matchingUnreadAliases(
                 unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
                 canonicalConversationID = canonicalID,
                 canonicalize = ContactDirectory::canonicalConversationId
             )
-            canonicalID to privateChatManager.startPrivateChat(
-                peerID = canonicalID,
-                meshService = meshAccess.unified,
-                unreadAliases = unreadAliases
-            )
+            canonicalID to aliases
         }
 
-        val stillOwner = synchronized(ownerLock) {
+        val (stillOwner, success) = synchronized(ownerLock) {
             if (activeOwnerToken != token) {
-                false
+                false to false
             } else {
-                activeConversationID = if (success) conversationID else null
-                true
+                state.setPrivateChats(
+                    ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
+                )
+                val started = privateChatManager.startPrivateChat(
+                    peerID = conversationID,
+                    meshService = meshAccess.unified,
+                    unreadAliases = unreadAliases
+                )
+                activeConversationID = if (started) conversationID else null
+                true to started
             }
         }
-        if (!stillOwner) return false
+        if (!stillOwner) {
+            val shouldRelease = synchronized(ownerLock) {
+                val active = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
+                active == null || !isSameConversation(active, conversationID)
+            }
+            if (shouldRelease) {
+                AppStateStore.releasePrivateConversationHistory(conversationID)
+            }
+            return false
+        }
 
         if (success) {
             if (state.getPrivateChatSheetPeerValue() == null) {
@@ -163,17 +173,33 @@ class PrivateChatSession @Inject constructor(
      * timeline behind it. A newer chat for someone else is left alone.
      */
     fun closeIfShowing(peerID: String) {
-        val sheetPeer = state.getPrivateChatSheetPeerValue()
-        if (sheetPeer != null) {
-            if (isSameConversation(sheetPeer, peerID)) {
-                end()
+        val conversationToRelease = synchronized(ownerLock) {
+            val sheetPeer = state.getPrivateChatSheetPeerValue()
+            val selectedPeer = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
+            val matches = when {
+                sheetPeer != null -> isSameConversation(sheetPeer, peerID)
+                selectedPeer != null -> isSameConversation(selectedPeer, peerID)
+                // Restored PrivateChatRoute for a blocked peer where neither sheetPeer nor
+                // selectedPeer was ever set yet.
+                else -> true
             }
-            return
+            if (!matches) return
+            activeOwnerToken++
+            activeConversationID = null
+            selectedPeer
         }
-        val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        if (selectedPeer != null && isSameConversation(selectedPeer, peerID)) {
-            end()
+
+        privateChatManager.endPrivateChat()
+        if (conversationToRelease != null) {
+            AppStateStore.releasePrivateConversationHistory(conversationToRelease)
+            state.setPrivateChats(
+                ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
+            )
         }
+        notificationManager.setCurrentPrivateChatPeer(null)
+        notificationManager.clearMeshMentionNotifications()
+        hideSheet()
+        onClosePrivateChat?.invoke(peerID)
     }
 
     private fun closeChatsOfDepartedGroups() {

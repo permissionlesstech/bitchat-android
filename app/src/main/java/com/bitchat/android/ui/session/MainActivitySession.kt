@@ -2,8 +2,10 @@ package com.bitchat.android.ui.session
 
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.navigation.AppNavigator
+import com.bitchat.android.navigation.LaunchIntentState
 import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.ReadinessSource
+import com.bitchat.android.ui.NotificationManager
 import javax.inject.Inject
 
 /**
@@ -20,7 +22,9 @@ class MainActivitySession @Inject constructor(
     val startupGate: AppStartupGate,
     val readiness: ReadinessSource,
     val navigator: AppNavigator,
+    val launchIntentState: LaunchIntentState,
     val privateChatSession: PrivateChatSession,
     val chatSessionStartup: ChatSessionStartup,
-    val liveVoiceManager: LiveVoiceManager
+    val liveVoiceManager: LiveVoiceManager,
+    val notificationManager: NotificationManager
 )

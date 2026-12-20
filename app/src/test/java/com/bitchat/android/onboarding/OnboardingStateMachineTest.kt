@@ -233,4 +233,33 @@ class OnboardingViewModelTest {
         runCurrent()
         assertEquals(OnboardingUiState.PermissionRequesting, vm.uiState.value)
     }
+
+    @Test
+    fun `AppStartupGate does not attach foreground delegate while paused during initialization`() = runTest(dispatcher) {
+        val readiness = FakeReadinessSource()
+        val skipSession = BluetoothSkipSession()
+        var attachedCount = 0
+        val gate = AppStartupGate(
+            readiness = readiness,
+            bluetoothSkipSession = skipSession,
+            scope = backgroundScope,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = {},
+            performInit = {},
+            postInitDelayMs = 300L,
+            attachForegroundDelegate = { attachedCount++ }
+        )
+
+        gate.onPaused()
+        gate.startIfNeeded()
+        testScheduler.advanceTimeBy(400L)
+        runCurrent()
+
+        assertEquals(AppPhase.READY, gate.phase.value)
+        assertEquals(
+            "Foreground mesh delegate must not attach while activity is backgrounded",
+            0,
+            attachedCount
+        )
+    }
 }
