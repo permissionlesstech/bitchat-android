@@ -49,6 +49,9 @@ class PlaceFeedManagerTest {
         val subscribedFilters = mutableListOf<NostrFilter>()
         val unsubscribedIds = mutableListOf<String>()
         var lastEventHandler: ((NostrEvent) -> Unit)? = null
+        /** When set, identity lookups block on it (on [ioOverride]) to hold a publish mid-flight. */
+        var identityGate: java.util.concurrent.CountDownLatch? = null
+        var ioOverride: CoroutineDispatcher? = null
         var lastEoseHandler: (() -> Unit)? = null
 
         fun createManager(
@@ -66,7 +69,10 @@ class PlaceFeedManagerTest {
                 unsubscribe = { id -> unsubscribedIds.add(id) },
                 sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
-                deriveIdentity = { placeId },
+                deriveIdentity = {
+                    identityGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    placeId
+                },
                 publicIdentity = { publicId },
                 anyRelayConnected = { relaysConnected },
                 relayConnectedFlow = { relayConnectedFlow },
@@ -75,7 +81,7 @@ class PlaceFeedManagerTest {
                 verifySignature = { it.isValidSignature() },
                 captureLiveLocationToken = { if (liveTokenValid) 42L else null },
                 acceptsLiveLocationToken = { liveTokenValid && it == 42L },
-                ioDispatcher = dispatcher,
+                ioDispatcher = ioOverride ?: dispatcher,
                 verifyDispatcher = dispatcher,
                 mainDispatcher = dispatcher,
                 logWarn = {},
@@ -357,6 +363,36 @@ class PlaceFeedManagerTest {
         assertTrue(harness.defaultRelayEvents.isEmpty())
         assertNull(manager.ownPublicPubkey.value)
         assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun panicWipeDuringAnInFlightPostPublishesNothing() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        harness.ioOverride = Dispatchers.Default
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        awaitCondition { manager.ownPlacePubkey.value != null }
+
+        val gate = java.util.concurrent.CountDownLatch(1)
+        harness.identityGate = gate
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Post still signing when panic runs",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+
+        manager.resetForPanic()
+        gate.countDown()
+
+        assertFalse(awaitReal(done))
+        assertTrue(harness.sentEvents.isEmpty())
+        assertTrue(harness.defaultRelayEvents.isEmpty())
+        assertTrue(manager.posts.value.isEmpty())
+        assertFalse(manager.isSending.value)
     }
 
     @Test

@@ -498,17 +498,14 @@ class PlaceFeedManager internal constructor(
                     return@launchTracked
                 }
 
+                // Enqueue on the manager's (main) thread, right after the generation check, with
+                // no suspension in between: panic wipe runs on the same thread, so a post can
+                // never be queued after the wipe has cleared the relay queue. Enqueueing is an
+                // in-memory, non-blocking call.
                 val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY
-                withContext(deps.ioDispatcher) {
-                    deps.sendEvent(event, relays, token)
-                    if (mirrorToDefaults) {
-                        deps.sendToDefaultRelays(event, token)
-                    }
-                }
-
-                if (generation != sessionGeneration) {
-                    onComplete?.invoke(false)
-                    return@launchTracked
+                deps.sendEvent(event, relays, token)
+                if (mirrorToDefaults) {
+                    deps.sendToDefaultRelays(event, token)
                 }
 
                 // Optimistic local echo
@@ -642,13 +639,12 @@ class PlaceFeedManager internal constructor(
                             geohash = current.geohash,
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
+                        if (generation != sessionGeneration) return@launchTracked
                         val signedWithPublicKey = publicIdentity != null &&
                             actorHex == publicIdentity.publicKeyHex.lowercase()
-                        withContext(deps.ioDispatcher) {
-                            deps.sendEvent(deletion, relays, token)
-                            if (signedWithPublicKey) {
-                                deps.sendToDefaultRelays(deletion, token)
-                            }
+                        deps.sendEvent(deletion, relays, token)
+                        if (signedWithPublicKey) {
+                            deps.sendToDefaultRelays(deletion, token)
                         }
                     }
                 } else {
@@ -660,9 +656,8 @@ class PlaceFeedManager internal constructor(
                         senderIdentity = placeIdentity,
                         createdAtSeconds = deps.nowSeconds().toInt()
                     )
-                    withContext(deps.ioDispatcher) {
-                        deps.sendEvent(reactionEvent, relays, token)
-                    }
+                    if (generation != sessionGeneration) return@launchTracked
+                    deps.sendEvent(reactionEvent, relays, token)
                     val reactionId = reactionEvent.id.lowercase()
                     recordReactionEventId(reactionId)
                     applyReaction(
@@ -737,11 +732,10 @@ class PlaceFeedManager internal constructor(
                     geohash = targetGeohash,
                     createdAtSeconds = deps.nowSeconds().toInt()
                 )
-                withContext(deps.ioDispatcher) {
-                    deps.sendEvent(deletion, relays, token)
-                    if (usedPublicHandle) {
-                        deps.sendToDefaultRelays(deletion, token)
-                    }
+                if (generation != sessionGeneration) return@launchTracked
+                deps.sendEvent(deletion, relays, token)
+                if (usedPublicHandle) {
+                    deps.sendToDefaultRelays(deletion, token)
                 }
 
                 val normalizedId = post.id.lowercase()
