@@ -53,6 +53,7 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 - **Outgoing self-copies:** every plain-text message to a `STANDARD_NIP17_PLAINTEXT` peer is sent with a copy of the same rumor gift-wrapped to our own account and published to our own inbox (the default relays our kind-`10050` list advertises), so other clients on this account show it as sent.
   - The rumor ID is recorded in `NostrPeerInteropStore` before publishing. When the relays echo that copy back to this device, it is ignored, because the message is already in the conversation; the record survives restarts, so the 48-hour history replay does not duplicate it either.
   - BitChat-framed (`bitchat1:`) traffic gets no self-copy.
+- **Distinct rumor IDs:** a rumor ID hashes only author, `created_at` (whole seconds), tags and text, so identical texts sent to the same peer within one second would collide and receivers would drop the repeat. `NostrTransport` remembers the last rumor second per hashed recipient and text (at most `64` entries, in memory) and moves a repeat to the next free second. No extra tags are added.
 
 ## 3. Account vs. Geohash Identity Isolation
 

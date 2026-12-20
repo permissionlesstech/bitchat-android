@@ -709,4 +709,45 @@ class NostrNip17InteropSimulationTest {
         assertNull(state.getPrivateChatsValue()["nostr_${externalPeer.publicKeyHex.take(16)}"])
         assertEquals(2, accountOutbound.size)
     }
+
+    @Test
+    fun `identical replies within one second get distinct rumor IDs`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val externalPeer = NostrIdentity.generate()
+        val accountOutbound = mutableListOf<NostrEvent>()
+        val fixedNow = (System.currentTimeMillis() / 1000).toInt()
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { androidAccount },
+            accountEventSender = { event, _ -> accountOutbound += event },
+            accountInboxEventSender = { _, _ -> },
+            nowSeconds = { fixedNow },
+            dispatcher = Dispatchers.Unconfined
+        )
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            externalPeer.publicKeyHex
+        )
+
+        transport.sendAccountDirectMessage("ok", externalPeer.publicKeyHex, "msg-1")
+        transport.sendAccountDirectMessage("ok", externalPeer.publicKeyHex, "msg-2")
+        transport.sendAccountDirectMessage("something else", externalPeer.publicKeyHex, "msg-3")
+
+        val received = accountOutbound
+            .filter { NostrProtocol.isGiftWrapAddressed(it, externalPeer.publicKeyHex) }
+            .map { NostrProtocol.decryptPrivateMessageDetailed(it, externalPeer)!! }
+        val ownCopies = accountOutbound
+            .filter { NostrProtocol.isGiftWrapAddressed(it, androidAccount.publicKeyHex) }
+            .map { NostrProtocol.decryptPrivateMessageDetailed(it, androidAccount)!! }
+        assertEquals(listOf("ok", "ok", "something else"), received.map { it.content })
+        assertEquals(3, received.map { it.rumorId }.distinct().size)
+        // The repeat moves to the next second; other text keeps the current one.
+        assertEquals(listOf(fixedNow, fixedNow + 1, fixedNow), received.map { it.timestamp })
+        // Each self-copy still carries the same rumor as the message it mirrors.
+        assertEquals(received.map { it.rumorId }, ownCopies.map { it.rumorId })
+        received.forEach { assertTrue(NostrPeerInteropStore.shared.isOwnOutgoingRumor(it.rumorId)) }
+    }
 }

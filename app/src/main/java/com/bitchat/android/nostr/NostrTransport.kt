@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -51,6 +52,7 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(event)
     },
+    private val nowSeconds: () -> Int = { (System.currentTimeMillis() / 1000).toInt() },
     dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     constructor(context: Context, senderPeerID: String = "") : this(
@@ -62,6 +64,7 @@ class NostrTransport internal constructor(
     companion object {
         private const val TAG = "NostrTransport"
         private const val READ_ACK_INTERVAL = com.bitchat.android.util.AppConstants.Nostr.READ_ACK_INTERVAL_MS
+        private const val MAX_TRACKED_RUMOR_TIMES = 64
 
         @Volatile
         private var INSTANCE: NostrTransport? = null
@@ -561,6 +564,30 @@ class NostrTransport internal constructor(
         }
     }
 
+    /** Last rumor second per hashed recipient and text, most recently used last. */
+    private val lastRumorCreatedAt = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean =
+            size > MAX_TRACKED_RUMOR_TIMES
+    }
+
+    /**
+     * A rumor's ID hashes only its author, time in whole seconds, recipient and text, so two
+     * identical messages to one peer within a second would share an ID, and receivers would drop
+     * the second as a duplicate. Such a repeat moves to the next free second instead.
+     */
+    private fun standardRumorCreatedAt(recipientHex: String, content: String): Int {
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest("$recipientHex|$content".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return synchronized(lastRumorCreatedAt) {
+            val previous = lastRumorCreatedAt[key]
+            val now = nowSeconds()
+            val createdAt = if (previous != null && previous >= now) previous + 1 else now
+            lastRumorCreatedAt[key] = createdAt
+            createdAt
+        }
+    }
+
     private fun sendStandardNip17Plaintext(
         content: String,
         recipientHex: String,
@@ -569,7 +596,8 @@ class NostrTransport internal constructor(
         val outgoing = NostrProtocol.createNip17PrivateMessageWithSelfCopy(
             content = content,
             recipientPubkey = recipientHex,
-            senderIdentity = senderIdentity
+            senderIdentity = senderIdentity,
+            rumorCreatedAt = standardRumorCreatedAt(recipientHex, content)
         )
         // Remember the rumor first, so the self-copy the relays echo back to our own inbox is
         // never stored as a second outgoing message.
