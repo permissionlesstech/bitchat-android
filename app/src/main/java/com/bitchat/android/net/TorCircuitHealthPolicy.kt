@@ -1,5 +1,6 @@
 package com.bitchat.android.net
 
+import android.os.SystemClock
 import com.bitchat.android.util.AppConstants
 
 /**
@@ -15,12 +16,14 @@ import com.bitchat.android.util.AppConstants
  * [minSpanMs], which separates "three parallel attempts lost a flaky circuit" from "still
  * failing twenty seconds later". Progress on the wire clears the tally.
  *
- * Kept free of Android and coroutine dependencies so the policy is directly testable.
+ * Kept free of coroutine dependencies and accepts an injectable monotonic clock so the policy is
+ * directly testable.
  */
 internal class TorCircuitHealthPolicy(
     private val failureThreshold: Int = AppConstants.Tor.CIRCUIT_FAILURE_THRESHOLD,
     private val minSpanMs: Long = AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS,
-    private val windowMs: Long = AppConstants.Tor.CIRCUIT_FAILURE_WINDOW_MS
+    private val windowMs: Long = AppConstants.Tor.CIRCUIT_FAILURE_WINDOW_MS,
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() }
 ) {
     private companion object {
         // Matched as substrings, in the same style as the bootstrap milestones in ArtiTorManager.
@@ -51,7 +54,7 @@ internal class TorCircuitHealthPolicy(
      * long enough, and often enough, to stop being advertised as connected.
      */
     @Synchronized
-    fun onCircuitFailure(nowMs: Long): Boolean {
+    fun onCircuitFailure(nowMs: Long = clock()): Boolean {
         val elapsed = nowMs - windowStartedAtMs
         // A stale window, or a clock that moved backwards, starts counting again.
         if (failureCount == 0 || elapsed > windowMs || elapsed < 0L) {

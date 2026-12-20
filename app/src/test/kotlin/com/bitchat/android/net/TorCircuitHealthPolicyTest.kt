@@ -133,4 +133,18 @@ class TorCircuitHealthPolicyTest {
         }
         assertTrue("a real outage must downgrade", downgrades == 1)
     }
+
+    @Test
+    fun `uses injected clock when timestamp is omitted`() {
+        var nowMs = 100_000L
+        val clockedPolicy = TorCircuitHealthPolicy(clock = { nowMs })
+
+        assertFalse(clockedPolicy.onCircuitFailure())
+        nowMs += 5_000L
+        assertFalse(clockedPolicy.onCircuitFailure())
+        nowMs += 5_000L
+        assertFalse(clockedPolicy.onCircuitFailure())
+        nowMs += AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS
+        assertTrue(clockedPolicy.onCircuitFailure())
+    }
 }

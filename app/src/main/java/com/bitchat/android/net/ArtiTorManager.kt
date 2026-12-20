@@ -1,6 +1,7 @@
 package com.bitchat.android.net
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.util.AppConstants
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CompletableDeferred
 
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicLong
 
@@ -113,10 +115,10 @@ class ArtiTorManager internal constructor(
     private var bindRetryAttempts = 0
     private var inactivityJob: Job? = null
     private var retryJob: Job? = null
-    private var restartJob: Job? = null
     private val circuitHealth = TorCircuitHealthPolicy()
     private val dormantLock = Any()
     private var dormantJob: Job? = null
+    private val restartInFlight = AtomicBoolean(false)
     private var currentApplication: Application? = null
     @Volatile
     private var isAppInBackground = false
@@ -140,7 +142,7 @@ class ArtiTorManager internal constructor(
 
     val statusFlow: StateFlow<TorStatus> = _statusFlow.asStateFlow()
 
-    internal var circuitFailureClock: () -> Long = { System.currentTimeMillis() }
+    internal var circuitFailureClock: () -> Long = { SystemClock.elapsedRealtime() }
 
     private val stateChangeDeferred = AtomicReference<CompletableDeferred<TorState>?>(null)
 
@@ -480,17 +482,13 @@ class ArtiTorManager internal constructor(
             }
             stopInactivityMonitoring()
             stopRetryMonitoring()
+            circuitHealth.reset()
         } catch (e: Exception) {
             Log.w(TAG, "Error stopping Arti: ${e.message}")
         }
     }
 
     private fun stopArti() {
-        // Only reached when the user turns Tor off. A pending restart is deliberately not
-        // cancelled by stopArtiInternal — that is what keeps a recovery alive across the stop —
-        // so it has to be dropped here or it would bring Arti back after an explicit off.
-        restartJob?.cancel()
-        restartJob = null
         stopArtiInternal()
         socksAddr = null
         _statusFlow.value = _statusFlow.value.copy(
@@ -515,16 +513,27 @@ class ArtiTorManager internal constructor(
     }
 
     /**
-     * Runs [restartArti] on a job the stop path does not cancel.
-     *
-     * `restartArti` stops Arti first, and `stopArtiInternal` cancels both `retryJob` and
-     * `inactivityJob`. A restart driven from either of those coroutines therefore cancels itself
-     * between the stop and the start, so Arti is stopped and never comes back until the user
-     * toggles Tor by hand. `restartJob` is not cancelled there, so the second half survives.
+     * Runs an automatic restart in its own coroutine. The watchdog and retry jobs request restarts,
+     * and stopping Arti cancels both jobs, so a restart running inside either would cancel itself.
+     * Holding [applyMutex] serializes the restart with mode changes, so turning Tor off always
+     * ends with Arti stopped.
      */
     private fun launchRestart(application: Application) {
-        if (restartJob?.isActive == true) return
-        restartJob = appScope.launch { restartArti(application) }
+        if (!restartInFlight.compareAndSet(false, true)) return
+        appScope.launch {
+            try {
+                applyMutex.withLock {
+                    if (
+                        desiredMode == TorMode.ON &&
+                        (lifecycleState == LifecycleState.STARTING || lifecycleState == LifecycleState.RUNNING)
+                    ) {
+                        restartArti(application)
+                    }
+                }
+            } finally {
+                restartInFlight.set(false)
+            }
+        }
     }
 
     private fun startInactivityMonitoring() {
@@ -607,16 +616,26 @@ class ArtiTorManager internal constructor(
             return
         }
         circuitHealth.reset()
-        Log.w(TAG, "Tor circuits failing after bootstrap; no longer reporting connected")
+        var downgraded = false
         // Drop below 100% rather than to ERROR: callers fail closed instead of leaking
         // to clearnet, the indicator stops claiming a working Tor, and the existing
         // watchdog plus retry path get another chance to re-establish the session.
-        _statusFlow.update {
-            it.copy(
-                state = TorState.BOOTSTRAPPING,
-                bootstrapPercent = 75
-            )
+        _statusFlow.update { current ->
+            if (current.state != TorState.RUNNING || lifecycleState != LifecycleState.RUNNING) {
+                downgraded = false
+                current
+            } else {
+                downgraded = true
+                current.copy(
+                    state = TorState.BOOTSTRAPPING,
+                    bootstrapPercent = 75
+                )
+            }
         }
+        if (!downgraded) {
+            return
+        }
+        Log.w(TAG, "Tor circuits failing after bootstrap; no longer reporting connected")
         startInactivityMonitoring()
         currentApplication?.let { scheduleRetry(it) }
     }
