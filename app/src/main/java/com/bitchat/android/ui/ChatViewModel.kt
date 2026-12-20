@@ -1447,7 +1447,7 @@ class ChatViewModel(
         }
     }
     
-    // Location notes subscription management moved to LocationNotesViewModelExtensions.kt
+    // Place Feed subscription lifecycle is managed by PlaceFeedManager when the Place Feed sheet opens.
     
     /**
      * Update reactive states for all connected peers (session states, fingerprints, nicknames, RSSI)
@@ -1993,6 +1993,28 @@ class ChatViewModel(
      */
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {
         geohashViewModel.blockUserInGeohash(targetNickname, pubkeyHex)
+    }
+
+    fun getBlockedNostrPubkeys(): Set<String> {
+        return dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
+    }
+
+    fun blockPlaceFeedAuthor(pubkeyHex: String) {
+        val normalized = pubkeyHex.trim().lowercase()
+        if (normalized.isEmpty()) return
+        dataManager.addGeohashBlockedUser(normalized)
+        messageManager.removeGeohashMessagesFromSender(normalized)
+    }
+
+    fun unblockPlaceFeedAuthor(pubkeyHex: String) {
+        val normalized = pubkeyHex.trim().lowercase()
+        if (normalized.isEmpty()) return
+        dataManager.removeGeohashBlockedUser(normalized)
+    }
+
+    /** True when this Nostr pubkey is blocked for geohash/location chats. */
+    fun isGeohashPubkeyBlocked(pubkeyHex: String): Boolean {
+        return dataManager.isGeohashUserBlocked(pubkeyHex.lowercase())
     }
 
     // MARK: - Navigation Management

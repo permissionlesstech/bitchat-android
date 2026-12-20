@@ -103,7 +103,6 @@
     <string name="cd_add_bookmark">Додати закладку</string>
     <string name="cd_nostr_reachable">Доступний через Nostr</string>
     <string name="cd_unread_private_messages">Непрочитані приватні повідомлення</string>
-    <string name="cd_location_notes">Нотатки про місце</string>
     <string name="cd_teleported">Телепортовано</string>
     <string name="cd_open_location_channels">Відкрити налаштування розташування та каналів</string>
     <string name="cd_connected_peers">Підключені піри</string>
@@ -235,15 +234,7 @@
     <string name="location_level_city">місто</string>
     <string name="location_level_province">область</string>
     <string name="location_level_region">регіон</string>
-    <string name="location_notes_description">додайте короткі постійні нотатки до цього місця, щоб їх могли знайти інші відвідувачі.</string>
-    <string name="location_notes_relays_unavailable">гео-ретранслятори недоступні; нотатки призупинено</string>
-    <string name="location_notes_no_relays_title">поруч немає гео-ретрансляторів</string>
-    <string name="location_notes_no_relays_desc">нотатки залежать від гео-ретрансляторів. перевірте з’єднання і спробуйте ще раз.</string>
-    <string name="loading_location_notes">завантаження нотаток…</string>
-    <string name="location_notes_empty_title">поки що немає нотаток</string>
-    <string name="location_notes_empty_desc">будьте першим, хто додасть нотатку для цього місця.</string>
     <string name="dismiss">закрити</string>
-    <string name="location_notes_input_placeholder">додати нотатку для цього місця</string>
     <string name="debug_tools">інструменти розробника</string>
     <string name="debug_tools_desc">утиліти розробника для діагностики та контролю</string>
     <string name="debug_verbose_logging">детальне логування</string>
@@ -396,12 +387,6 @@
     <string name="cancel">Скасувати</string>
     <string name="tor_not_available_in_this_build">Tor недоступний у цій збірці</string>
 
-    <plurals name="location_notes_title">
-        <item quantity="one">#%1$s ± 1 • %2$d нотатка</item>
-        <item quantity="few">#%1$s ± 1 • %2$d нотатки</item>
-        <item quantity="many">#%1$s ± 1 • %2$d нотаток</item>
-        <item quantity="other">#%1$s ± 1 • %2$d нотатки</item>
-    </plurals>
 
     <plurals name="notification_and_more">
         <item quantity="one">і ще %1$d</item>

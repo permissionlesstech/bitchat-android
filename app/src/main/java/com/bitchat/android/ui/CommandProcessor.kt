@@ -28,7 +28,7 @@ class CommandProcessor(
         CommandSuggestion("/clear", emptyList(), null, "clear chat messages"),
         CommandSuggestion("/group", emptyList(), "<create|invite|remove|leave|list>", "manage private groups"),
         CommandSuggestion("/hug", emptyList(), "<nickname>", "send someone a warm hug"),
-        CommandSuggestion("/j", listOf("/join"), "<channel>", "join or create a channel"),
+        CommandSuggestion("/j", listOf("/join"), "<channel> [password]", "join or create a channel"),
         CommandSuggestion("/m", listOf("/msg"), "<nickname> [message]", "send private message"),
         CommandSuggestion("/pay", emptyList(), "<token> [public]", "send a Cashu ecash token"),
         CommandSuggestion("/slap", emptyList(), "<nickname>", "slap someone with a trout"),
@@ -114,16 +114,16 @@ class CommandProcessor(
                     timestamp = Date(),
                     isRelay = false
                 )
-                messageManager.addMessage(systemMessage)
+                messageManager.addCommandReply(systemMessage)
             }
         } else {
             val systemMessage = BitchatMessage(
                 sender = "system",
-                content = "usage: /join <channel>",
+                content = "usage: /join <channel> [password]",
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -158,7 +158,7 @@ class CommandProcessor(
                             timestamp = Date(),
                             isRelay = false
                         )
-                        messageManager.addMessage(systemMessage)
+                        messageManager.addCommandReply(systemMessage)
                     }
                 }
             } else {
@@ -168,7 +168,7 @@ class CommandProcessor(
                     timestamp = Date(),
                     isRelay = false
                 )
-                messageManager.addMessage(systemMessage)
+                messageManager.addCommandReply(systemMessage)
             }
         } else {
             val systemMessage = BitchatMessage(
@@ -177,7 +177,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -232,27 +232,26 @@ class CommandProcessor(
             timestamp = Date(),
             isRelay = false
         )
-        messageManager.addMessage(systemMessage)
+        messageManager.addCommandReply(systemMessage)
     }
     
     private fun handleClearCommand() {
+        val peer = state.getSelectedPrivateChatPeerValue()
+        val location = state.selectedLocationChannel.value
+        val channel = state.getCurrentChannelValue()
         when {
-            state.getSelectedPrivateChatPeerValue() != null -> {
-                // Clear private chat
-                val peerID = state.getSelectedPrivateChatPeerValue()!!
-                messageManager.clearPrivateMessages(peerID)
-                // `/clear` removes history but should not navigate away from the chat the
-                // command was issued in. A later message will repopulate this conversation.
-                state.setSelectedPrivateChatPeer(peerID)
+            peer != null -> {
+                messageManager.clearPrivateMessages(peer)
+                // Clearing history keeps the conversation open for subsequent messages.
+                state.setSelectedPrivateChatPeer(peer)
             }
-            state.getCurrentChannelValue() != null -> {
-                // Clear channel messages
-                val channel = state.getCurrentChannelValue()!!
-                messageManager.clearChannelMessages(channel)
-            }
+            // Match ChatScreen: a named mesh channel is visible before a geohash selection.
+            channel != null -> messageManager.clearChannelMessages(channel)
+            location is com.bitchat.android.geohash.ChannelID.Location ->
+                messageManager.clearChannelMessages("geo:${location.channel.geohash}")
             else -> {
-                // Clear main messages and wipe cached public mesh gossip history
-                messageManager.clearMessages()
+                // Clear main mesh timeline and wipe cached public mesh gossip history.
+                messageManager.clearMeshTimeline()
                 runCatching {
                     com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
                         ?.removeAllPublicMessages()
@@ -271,7 +270,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
             return
         }
 
@@ -283,7 +282,7 @@ class CommandProcessor(
                     timestamp = Date(),
                     isRelay = false
                 )
-                channelManager.addChannelMessage(currentChannel,systemMessage,null)
+                messageManager.addCommandReply(systemMessage)
                 return
             }
             val newPassword = parts[1]
@@ -294,7 +293,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            channelManager.addChannelMessage(currentChannel,systemMessage,null)
+            messageManager.addCommandReply(systemMessage)
         }
         else{
             val systemMessage = BitchatMessage(
@@ -303,7 +302,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            channelManager.addChannelMessage(currentChannel,systemMessage,null)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -320,7 +319,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -335,7 +334,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -399,7 +398,7 @@ class CommandProcessor(
                 timestamp = Date(),
                 isRelay = false
             )
-            messageManager.addMessage(systemMessage)
+            messageManager.addCommandReply(systemMessage)
         }
     }
     
@@ -417,7 +416,7 @@ class CommandProcessor(
             timestamp = Date(),
             isRelay = false
         )
-        messageManager.addMessage(systemMessage)
+        messageManager.addCommandReply(systemMessage)
     }
 
     private fun handlePayCommand(
@@ -508,7 +507,7 @@ class CommandProcessor(
             timestamp = Date(),
             isRelay = false
         )
-        messageManager.addMessage(systemMessage)
+        messageManager.addCommandReply(systemMessage)
     }
     
     /**
@@ -612,14 +611,20 @@ class CommandProcessor(
             when (val selectedChannel = viewModel.selectedLocationChannel.value) {
                 is com.bitchat.android.geohash.ChannelID.Mesh,
                 null -> {
-                    // Mesh channel: use Bluetooth mesh peer nicknames
-                    val peerNicknames = meshService.getPeerNicknames()
-                    peerNicknames.values.filter { it != peerNicknames[meshService.myPeerID] }
+                    meshMentionCandidates(
+                        peerNicknames = meshService.getPeerNicknames(),
+                        myPeerID = meshService.myPeerID.orEmpty(),
+                        isPeerBlocked = privateChatManager::isPeerBlocked
+                    )
                 }
                 
                 is com.bitchat.android.geohash.ChannelID.Location -> {
                     // Location channel: use geohash participants with collision-resistant suffixes
-                    val geohashPeople = viewModel.geohashPeople.value
+                    val geohashPeople = excludeBlockedGeohashPeople(
+                        people = viewModel.geohashPeople.value,
+                        pubkeyOf = { it.id },
+                        isBlocked = viewModel::isGeohashPubkeyBlocked
+                    )
                     val currentNickname = state.getNicknameValue()
                     val duplicateNames = duplicateGeohashBaseNames(geohashPeople)
                     
@@ -643,9 +648,11 @@ class CommandProcessor(
                 }
             }
         } else {
-            // Fallback to mesh peers if no viewModel available
-            val peerNicknames = meshService.getPeerNicknames()
-            peerNicknames.values.filter { it != peerNicknames[meshService.myPeerID] }
+            meshMentionCandidates(
+                peerNicknames = meshService.getPeerNicknames(),
+                myPeerID = meshService.myPeerID.orEmpty(),
+                isPeerBlocked = privateChatManager::isPeerBlocked
+            )
         }
         
         val filteredNicknames = filterMentionCandidates(peerCandidates, textAfterAt)
@@ -773,3 +780,30 @@ internal fun filterMentionCandidates(
         .sortedWith(String.CASE_INSENSITIVE_ORDER)
         .toList()
 }
+
+/**
+ * Mesh @-mention candidates excluding self and blocked peers (iOS ChatComposerCoordinator parity).
+ */
+internal fun meshMentionCandidates(
+    peerNicknames: Map<String, String>,
+    myPeerID: String,
+    isPeerBlocked: (String) -> Boolean
+): List<String> {
+    val myNickname = peerNicknames[myPeerID]
+    return peerNicknames
+        .filter { (peerID, nick) ->
+            nick != myNickname && !isPeerBlocked(peerID)
+        }
+        .values
+        .toList()
+}
+
+/**
+ * Drop geohash people whose Nostr pubkey is blocked before building mention tokens.
+ */
+internal fun <T> excludeBlockedGeohashPeople(
+    people: List<T>,
+    pubkeyOf: (T) -> String,
+    isBlocked: (String) -> Boolean
+): List<T> = people.filterNot { isBlocked(pubkeyOf(it)) }
+
