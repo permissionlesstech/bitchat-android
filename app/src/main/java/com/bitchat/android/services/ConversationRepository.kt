@@ -10,6 +10,7 @@ import android.util.Log
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -96,6 +97,8 @@ class ConversationRepository internal constructor(
             try {
                 if (pruneFirst) {
                     deleteStoredMedia(database.pruneToRetentionLimits())
+                    // Transfers live in memory, so none started by an earlier process is running.
+                    database.failInterruptedTransfers()
                 }
                 onLoaded(database.loadInitialSnapshot())
                 _storeState.value = ConversationStoreState.Ready
@@ -185,6 +188,18 @@ class ConversationRepository internal constructor(
             }
         }
     }
+
+    suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
+        withContext(dispatcher) {
+            try {
+                val result = database.replaceMessageContent(messageID, content)
+                deleteStoredMedia(result.orphanedMediaPaths)
+                result.replaced
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to persist message content: ${error.message}")
+                false
+            }
+        }
 
     fun markRead(messageID: String) {
         scope.launch {
@@ -294,6 +309,31 @@ class ConversationRepository internal constructor(
         false
     }
 
+    /** Gives a stored message a new ID and content without moving it in the conversation. */
+    fun replaceMessage(
+        oldMessageID: String,
+        conversationID: String,
+        aliases: Set<String>,
+        displayName: String?,
+        message: BitchatMessage,
+        isRead: Boolean
+    ) {
+        scope.launch {
+            try {
+                val result = database.replaceMessage(
+                    oldMessageID, conversationID, aliases, displayName, message, isRead
+                )
+                deleteStoredMedia(result.orphanedMediaPaths)
+                _storeState.value = ConversationStoreState.Ready
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to replace private message", error)
+                _storeState.value = ConversationStoreState.Error(
+                    error.message ?: "Unable to save conversation"
+                )
+            }
+        }
+    }
+
     fun deleteMessage(messageID: String) {
         scope.launch {
             try {
@@ -354,6 +394,11 @@ internal data class ConversationUpsertResult(
     val orphanedMediaPaths: Set<String>
 )
 
+internal data class ConversationContentReplacement(
+    val replaced: Boolean,
+    val orphanedMediaPaths: Set<String>
+)
+
 internal data class PersistedConversationSnapshot(
     val chats: Map<String, List<BitchatMessage>>,
     val readMessageIDs: Set<String>,
@@ -393,6 +438,7 @@ internal class ConversationDatabase(
         internal const val DEFAULT_DATABASE_NAME = "private_conversations.db"
         internal const val DATABASE_VERSION = 4
         private const val PRUNE_INTERVAL = 64
+        private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
     }
 
@@ -858,6 +904,66 @@ internal class ConversationDatabase(
         )
     }
 
+    /** Marks messages that were still being sent as failed. */
+    fun failInterruptedTransfers() {
+        val interrupted = DeliveryStatus.Failed("interrupted")
+        writableDatabase.inTransaction {
+            val messages = rawQuery(
+                "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
+                    "FROM private_messages WHERE delivery_type = ?",
+                arrayOf(PARTIALLY_DELIVERED_TYPE.toString())
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.toMessage()) }
+            }
+            messages.forEach { message ->
+                update(
+                    "private_messages",
+                    ContentValues().apply {
+                        putAll(deliveryValues(interrupted, includeSensitiveText = false))
+                        put(
+                            "payload_ciphertext",
+                            encryptMessagePayload(message.copy(deliveryStatus = interrupted))
+                        )
+                    },
+                    "message_id = ?",
+                    arrayOf(message.id)
+                )
+            }
+        }
+    }
+
+    /**
+     * Points a message at new content, such as a just-downloaded media file. That file adds media
+     * bytes no insert accounted for, so the retention limits are enforced right away.
+     * `replaced` is false if the message does not exist (any more).
+     */
+    fun replaceMessageContent(messageID: String, content: String): ConversationContentReplacement {
+        val replaced = writableDatabase.inTransaction {
+            val current = rawQuery(
+                "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
+                    "FROM private_messages WHERE message_id = ?",
+                arrayOf(messageID)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.toMessage() else null
+            } ?: return@inTransaction false
+            val replacement = current.copy(content = content)
+            update(
+                "private_messages",
+                ContentValues().apply {
+                    put("payload_ciphertext", encryptMessagePayload(replacement))
+                },
+                "message_id = ?",
+                arrayOf(messageID)
+            )
+            registerAttachmentLocked(this, replacement)
+            true
+        }
+        return ConversationContentReplacement(
+            replaced = replaced,
+            orphanedMediaPaths = if (replaced) pruneToRetentionLimits() else emptySet()
+        )
+    }
+
     fun updateDeliveryStatus(messageID: String, status: DeliveryStatus) {
         val db = writableDatabase
         var found = false
@@ -877,13 +983,7 @@ internal class ConversationDatabase(
         }
 
         if (!found) return
-        val mayReplace = when {
-            status is DeliveryStatus.Failed ->
-                existing !is DeliveryStatus.Delivered && existing !is DeliveryStatus.Read
-            existing is DeliveryStatus.Failed -> true
-            else -> statusPriority(status) >= statusPriority(existing)
-        }
-        if (!mayReplace) return
+        if (!existing.canBecome(status)) return
         db.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
@@ -1016,6 +1116,54 @@ internal class ConversationDatabase(
             pruneDeletedMessageIDsLocked(this)
             unreferencedAttachmentPathsLocked(this, attachmentCandidates)
         }
+
+    /**
+     * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
+     * that learns its shared ID does not move to the end of the conversation. Falls back to a
+     * plain upsert when the old row is gone or the new ID is already stored.
+     */
+    fun replaceMessage(
+        oldMessageID: String,
+        conversationID: String,
+        aliases: Set<String>,
+        displayName: String?,
+        message: BitchatMessage,
+        isRead: Boolean
+    ): ConversationUpsertResult {
+        val normalizedID = conversationID.trim()
+        val replaced = writableDatabase.inTransaction {
+            if (normalizedID.isBlank() || isDeletedMessageLocked(this, message.id)) {
+                return@inTransaction null
+            }
+            val sequence = rawQuery(
+                "SELECT arrival_sequence FROM private_messages WHERE message_id = ?",
+                arrayOf(oldMessageID)
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+                ?: return@inTransaction null
+            val newIDStored = rawQuery(
+                "SELECT 1 FROM private_messages WHERE message_id = ?",
+                arrayOf(message.id)
+            ).use { it.moveToFirst() }
+            if (newIDStored) return@inTransaction null
+
+            val attachmentCandidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
+            delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
+            val values = message.toContentValues(normalizedID, isRead)
+                .apply { put("arrival_sequence", sequence) }
+            insertOrThrow("private_messages", null, values)
+            registerAttachmentLocked(this, message)
+            ConversationUpsertResult(
+                inserted = true,
+                orphanedMediaPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
+            )
+        }
+        return replaced
+            ?: upsertMessage(normalizedID, aliases, displayName, message, isRead).let { result ->
+                result.copy(
+                    orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
+                )
+            }
+    }
 
     fun deleteMessage(messageID: String): Set<String> =
         writableDatabase.inTransaction {
@@ -1699,21 +1847,11 @@ internal class ConversationDatabase(
                 if (includeSensitiveText) put("delivery_text", status.reason) else putNull("delivery_text")
             }
             is DeliveryStatus.PartiallyDelivered -> {
-                put("delivery_type", 6)
+                put("delivery_type", PARTIALLY_DELIVERED_TYPE)
                 put("delivery_reached", status.reached)
                 put("delivery_total", status.total)
             }
         }
-    }
-
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Failed -> 0
-        DeliveryStatus.Sending -> 1
-        DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
     }
 
     private fun Cursor.toMessage(): BitchatMessage {
@@ -1739,7 +1877,8 @@ internal class ConversationDatabase(
             encryptedContent = payload.encryptedContent,
             isEncrypted = boolean("is_encrypted"),
             deliveryStatus = toDeliveryStatus(payload.deliveryText),
-            senderNostrPubkey = payload.senderNostrPubkey
+            senderNostrPubkey = payload.senderNostrPubkey,
+            wireMessageID = payload.wireMessageID
         )
     }
 
@@ -1777,7 +1916,7 @@ internal class ConversationDatabase(
             at = Date(nullableLong("delivery_at") ?: 0L)
         )
         5 -> DeliveryStatus.Failed(deliveryText.orEmpty())
-        6 -> DeliveryStatus.PartiallyDelivered(
+        PARTIALLY_DELIVERED_TYPE -> DeliveryStatus.PartiallyDelivered(
             reached = nullableInt("delivery_reached") ?: 0,
             total = nullableInt("delivery_total") ?: 0
         )
@@ -1823,6 +1962,7 @@ internal class ConversationDatabase(
             )
             putNullable("delivery_text", message.deliveryStatus.sensitiveText())
             putNullable("sender_nostr_pubkey", message.senderNostrPubkey)
+            putNullable("wire_message_id", message.wireMessageID)
         }
         return storageCipher.encrypt(
             json.toString().toByteArray(Charsets.UTF_8),
@@ -1850,7 +1990,8 @@ internal class ConversationDatabase(
                 Base64.decode(it, Base64.NO_WRAP)
             },
             deliveryText = json.optionalString("delivery_text"),
-            senderNostrPubkey = json.optionalString("sender_nostr_pubkey")
+            senderNostrPubkey = json.optionalString("sender_nostr_pubkey"),
+            wireMessageID = json.optionalString("wire_message_id")
         )
     }
 
@@ -1908,7 +2049,8 @@ internal class ConversationDatabase(
         val channel: String?,
         val encryptedContent: ByteArray?,
         val deliveryText: String?,
-        val senderNostrPubkey: String?
+        val senderNostrPubkey: String?,
+        val wireMessageID: String?
     )
 
     private val MESSAGE_COLUMNS = arrayOf(

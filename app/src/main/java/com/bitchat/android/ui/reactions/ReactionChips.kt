@@ -1,0 +1,103 @@
+package com.bitchat.android.ui.reactions
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bitchat.android.model.MessageReaction
+
+/**
+ * The reactions on a message. Tapping one adds this user to it, or takes their own back.
+ *
+ * [overlapBubble] tucks the chips onto the bottom edge of the bubble above, within its padding.
+ */
+@Composable
+fun ReactionChips(
+    reactions: List<MessageReaction>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    overlapBubble: Boolean = false,
+    alignEnd: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    // Material would pad each chip to 48dp and push the messages apart. Compose still extends the
+    // touch area past the visible chip.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(
+                6.dp,
+                if (alignEnd) Alignment.End else Alignment.Start,
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = modifier
+                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 10.dp) else Modifier.padding(top = 4.dp)),
+        ) {
+            reactions.forEach { reaction ->
+                Surface(
+                    selected = reaction.isMine,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onToggle(reaction.emoji)
+                    },
+                    shape = RoundedCornerShape(13.dp),
+                    color = if (reaction.isMine) colors.primaryContainer else colors.surfaceVariant,
+                    border = BorderStroke(1.dp, if (reaction.isMine) colors.primary else colors.outline),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier
+                            .height(26.dp)
+                            .widthIn(min = 34.dp, max = 120.dp)
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            text = reaction.emoji,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (reaction.count > 1) {
+                            Text(
+                                text = reaction.count.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (reaction.isMine) colors.primary else colors.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.tuckUnder(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val overlap = 7.dp.roundToPx()
+    layout(placeable.width, (placeable.height - overlap).coerceAtLeast(0)) {
+        placeable.place(0, -overlap)
+    }
+}

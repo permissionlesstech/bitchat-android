@@ -24,6 +24,7 @@ class GossipSyncRequestBudgetTest {
         const val CAPACITY = 5
         const val MY_PEER = "aabbccddeeff0011"
         const val REQUESTER = "1122334455667788"
+        const val BASE_WALL_MS = 1_000_000L
     }
 
     /** A filter that claims to hold nothing, so every stored packet counts as missing. */
@@ -60,7 +61,7 @@ class GossipSyncRequestBudgetTest {
             myPeerID = MY_PEER,
             scope = this,
             configProvider = config,
-            nowMs = { clock },
+            wallClockMs = { BASE_WALL_MS },
             monotonicClockMs = { clock }
         )
         manager.delegate = delegate
@@ -79,7 +80,7 @@ class GossipSyncRequestBudgetTest {
         type = MessageType.MESSAGE.value,
         senderID = ByteArray(8) { 0x11 },
         recipientID = SpecialRecipients.BROADCAST,
-        timestamp = clock.toULong(),
+        timestamp = BASE_WALL_MS.toULong(),
         payload = body.toByteArray(),
         ttl = 3u
     )

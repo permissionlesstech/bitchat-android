@@ -4,6 +4,7 @@ import android.util.Log
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.PacketPayloadLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -121,7 +122,7 @@ class FragmentingPacketSender(
     private fun packetsForTransport(routed: RoutedPacket): List<BitchatPacket>? {
         routed.preparedPackets?.let { prepared ->
             if (prepared.isEmpty() ||
-                prepared.size > com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID) {
+                prepared.size > com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS) {
                 Log.e(logTag, "Rejected invalid prepared fragment plan (${prepared.size} packets)")
                 return null
             }
@@ -135,11 +136,12 @@ class FragmentingPacketSender(
 
         val manager = fragmentManager ?: return listOf(packet)
         return try {
-            // Receivers hard-cap reassembly at MAX_FRAGMENTS_PER_ID; sending more
-            // fragments would be undeliverable, so reject here instead.
+            // Bound outbound fragmentation by the receiver's count and per-type frame caps
+            // so undeliverable transfers fail immediately rather than burning airtime.
             val fragments = manager.createFragments(
-                packet,
-                com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID
+                packet = packet,
+                maxFragments = com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS,
+                maxFrameBytes = PacketPayloadLimits.maxFrameBytes(packet.type)
             )
             if (fragments.isEmpty()) {
                 Log.e(logTag, "Fragment manager returned no packets for packet type ${packet.type}")

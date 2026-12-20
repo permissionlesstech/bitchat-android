@@ -19,6 +19,8 @@ enum class MessageType(val value: UByte) {
     FRAGMENT(0x20u), // Fragmentation for large packets
     REQUEST_SYNC(0x21u), // GCS-based sync request
     FILE_TRANSFER(0x22u), // New: File transfer packet (BLE voice notes, etc.)
+    GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
+    NOSTR_CARRIER(0x28u), // Signed Nostr event ferried across mesh for gateway/bridge
     VOICE_FRAME(0x29u); // Ephemeral live push-to-talk frame; never added to gossip sync
 
     companion object {
@@ -31,6 +33,8 @@ enum class MessageType(val value: UByte) {
             0x20u.toUByte() -> FRAGMENT
             0x21u.toUByte() -> REQUEST_SYNC
             0x22u.toUByte() -> FILE_TRANSFER
+            0x25u.toUByte() -> GROUP_MESSAGE
+            0x28u.toUByte() -> NOSTR_CARRIER
             0x29u.toUByte() -> VOICE_FRAME
             else -> null
         }
@@ -219,6 +223,12 @@ object BinaryProtocol {
     private const val SENDER_ID_SIZE = 8
     private const val RECIPIENT_ID_SIZE = 8
     private const val SIGNATURE_SIZE = 64
+
+    // The payload cap excludes framing. Reuse PacketPayloadLimits' overhead
+    // bound (v2 header, IDs, route hops, compressed-size prefix, signature, padding).
+    const val MAX_WIRE_FRAME_LENGTH =
+        com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH +
+            PacketPayloadLimits.MAX_FRAME_OVERHEAD_BYTES
     object Flags {
         const val HAS_RECIPIENT: UByte = 0x01u
         const val HAS_SIGNATURE: UByte = 0x02u
@@ -261,9 +271,12 @@ object BinaryProtocol {
                 // across clients, but the "only if smaller" check need not.
             } else if (CompressionUtil.shouldCompress(payload)) {
                 CompressionUtil.compress(payload)?.let { compressedPayload ->
-                    originalPayloadSize = payload.size
-                    payload = compressedPayload
-                    isCompressed = true
+                    val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(packet.type)
+                    if (payload.size.toLong() <= compressedPayload.size.toLong() * maxDeflateRatio) {
+                        originalPayloadSize = payload.size
+                        payload = compressedPayload
+                        isCompressed = true
+                    }
                 }
             }
             
@@ -541,8 +554,13 @@ object BinaryProtocol {
                     return null
                 }
                 // Security check: Compression bomb protection
-                if (originalSize.toLong() > compressedSize.toLong() * PacketPayloadLimits.MAX_DEFLATE_RATIO) {
-                    Log.w("BinaryProtocol", "🚫 Impossible compression ratio: $originalSize bytes from $compressedSize")
+                val maxDeflateRatio = PacketPayloadLimits.maxDeflateRatio(type)
+                if (originalSize.toLong() > compressedSize.toLong() * maxDeflateRatio) {
+                    Log.w(
+                        "BinaryProtocol",
+                        "🚫 Impossible compression ratio for type $type: " +
+                            "$originalSize bytes from $compressedSize (max ${maxDeflateRatio}x)"
+                    )
                     return null
                 }
                 

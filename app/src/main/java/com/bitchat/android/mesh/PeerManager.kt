@@ -24,7 +24,9 @@ data class PeerInfo(
     var capabilities: PeerCapabilities? = null, // null means a signed old-client announce omitted TLV 0x05
     var hasVerifiedAnnouncement: Boolean = false,
     /** Noise key that the preserved capability state was actually signed alongside. */
-    var verifiedAnnouncementNoisePublicKey: ByteArray? = null
+    var verifiedAnnouncementNoisePublicKey: ByteArray? = null,
+    /** Precision-6 mesh-bridge rendezvous geohash cell from signed announce TLV 0x06. */
+    var bridgeGeohash: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -54,6 +56,7 @@ data class PeerInfo(
             if (otherVerifiedAnnouncementKey == null) return false
             if (!thisVerifiedAnnouncementKey.contentEquals(otherVerifiedAnnouncementKey)) return false
         } else if (otherVerifiedAnnouncementKey != null) return false
+        if (bridgeGeohash != other.bridgeGeohash) return false
         
         return true
     }
@@ -70,6 +73,7 @@ data class PeerInfo(
         result = 31 * result + (capabilities?.hashCode() ?: 0)
         result = 31 * result + hasVerifiedAnnouncement.hashCode()
         result = 31 * result + (verifiedAnnouncementNoisePublicKey?.contentHashCode() ?: 0)
+        result = 31 * result + (bridgeGeohash?.hashCode() ?: 0)
         return result
     }
 }
@@ -139,7 +143,8 @@ class PeerManager(
             isVerified = isVerified,
             capabilities = existing?.capabilities,
             hasVerifiedAnnouncement = existing?.hasVerifiedAnnouncement == true,
-            verifiedAnnouncementNoisePublicKey = existing?.verifiedAnnouncementNoisePublicKey
+            verifiedAnnouncementNoisePublicKey = existing?.verifiedAnnouncementNoisePublicKey,
+            bridgeGeohash = existing?.bridgeGeohash
         )
     }
 
@@ -155,7 +160,8 @@ class PeerManager(
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
         isVerified: Boolean,
-        capabilities: PeerCapabilities?
+        capabilities: PeerCapabilities?,
+        bridgeGeohash: String? = null
     ): Boolean = updatePeerInfoInternal(
         peerID = peerID,
         nickname = nickname,
@@ -164,7 +170,8 @@ class PeerManager(
         isVerified = isVerified,
         capabilities = capabilities,
         hasVerifiedAnnouncement = true,
-        verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf()
+        verifiedAnnouncementNoisePublicKey = noisePublicKey.copyOf(),
+        bridgeGeohash = bridgeGeohash
     )
 
     /** Replace capability/Ed identity from Noise 0x21 in one peer-map mutation. */
@@ -192,7 +199,8 @@ class PeerManager(
             capabilities = state.capabilities,
             hasVerifiedAnnouncement = announcementMatchesAuthenticatedState,
             verifiedAnnouncementNoisePublicKey = authenticatedNoisePublicKey.copyOf()
-                .takeIf { announcementMatchesAuthenticatedState }
+                .takeIf { announcementMatchesAuthenticatedState },
+            bridgeGeohash = existing?.bridgeGeohash?.takeIf { announcementMatchesAuthenticatedState }
         )
         peers[peerID] = replacement
         cleanupWakeup.trySend(Unit)
@@ -207,7 +215,8 @@ class PeerManager(
         isVerified: Boolean,
         capabilities: PeerCapabilities?,
         hasVerifiedAnnouncement: Boolean,
-        verifiedAnnouncementNoisePublicKey: ByteArray?
+        verifiedAnnouncementNoisePublicKey: ByteArray?,
+        bridgeGeohash: String? = null
     ): Boolean {
         if (peerID == "unknown") return false
 
@@ -228,6 +237,7 @@ class PeerManager(
         val capabilitiesChanged = existingPeer != null && existingPeer.capabilities != capabilities
         val announcementStateChanged = existingPeer != null &&
             existingPeer.hasVerifiedAnnouncement != hasVerifiedAnnouncement
+        val bridgeCellChanged = existingPeer != null && existingPeer.bridgeGeohash != bridgeGeohash
         
         // Update or create peer info
         val peerInfo = PeerInfo(
@@ -241,7 +251,8 @@ class PeerManager(
             lastSeen = now,
             capabilities = capabilities,
             hasVerifiedAnnouncement = hasVerifiedAnnouncement,
-            verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf()
+            verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf(),
+            bridgeGeohash = bridgeGeohash
         )
         
         peers[peerID] = peerInfo
@@ -255,7 +266,7 @@ class PeerManager(
             isNewPeer && isVerified -> true
             wasVerified != isVerified -> true
             nicknameChanged || noiseKeyChanged || signingKeyChanged || connectedChanged ||
-                capabilitiesChanged || announcementStateChanged -> true
+                capabilitiesChanged || announcementStateChanged || bridgeCellChanged -> true
             else -> false
         }
 
