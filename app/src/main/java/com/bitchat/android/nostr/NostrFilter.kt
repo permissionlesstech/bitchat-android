@@ -100,17 +100,54 @@ data class NostrFilter(
         }
         
         /**
-         * Create filter for geohash-scoped text notes (kind=1 with g tag)
+         * Create filter for geohash-scoped Place Feed (kind 1 posts/replies, kind 7 reactions,
+         * kind 5 deletions) across a center cell and its neighbors in a single REQ.
+         * Matches iOS `NostrFilter.geohashFeed`.
          */
-        fun geohashNotes(geohash: String, since: Long? = null, limit: Int = 200): NostrFilter {
+        fun geohashFeed(geohashes: List<String>, since: Long? = null, limit: Int = 200): NostrFilter {
+            val normalized = geohashes.map { it.lowercase() }.distinct()
             return NostrFilter(
-                kinds = listOf(NostrKind.TEXT_NOTE),
+                kinds = listOf(NostrKind.TEXT_NOTE, NostrKind.REACTION, NostrKind.DELETION),
                 since = since?.let { (it / 1000).toInt() },
-                tagFilters = mapOf("g" to listOf(geohash)),
+                tagFilters = mapOf("g" to normalized),
                 limit = limit
             )
         }
         
+        /**
+         * Place Feed posts and replies (kind 1) only. Requested separately from engagement so a
+         * burst of reactions or deletions cannot use up the post limit.
+         */
+        fun placeFeedNotes(geohashes: List<String>, limit: Int = 200): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /** Place Feed engagement: kind 7 reactions and kind 5 deletions. */
+        fun placeFeedEngagement(geohashes: List<String>, limit: Int = 500): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.REACTION, NostrKind.DELETION),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /**
+         * NIP-09 deletions referencing specific events. Deletions from other Nostr clients need
+         * not carry a `g` tag, so the geohash-scoped engagement filter would miss them.
+         */
+        fun placeFeedDeletionsFor(eventIds: List<String>): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.DELETION),
+            tagFilters = mapOf("e" to eventIds.map { it.lowercase() }.distinct()),
+            limit = eventIds.size
+        )
+
+        /** Specific kind-1 notes by id (thread roots or reacted-to posts outside the backlog). */
+        fun placeFeedNotesById(ids: List<String>): NostrFilter = NostrFilter(
+            ids = ids.map { it.lowercase() }.distinct(),
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            limit = ids.size
+        )
+
         /**
          * Create filter for specific event IDs
          */
@@ -256,5 +293,12 @@ data class NostrFilter(
      */
     fun getGeohash(): String? {
         return tagFilters?.get("g")?.firstOrNull()
+    }
+
+    /**
+     * Get all geohash values from g tag filter (if present)
+     */
+    fun getGeohashes(): List<String> {
+        return tagFilters?.get("g") ?: emptyList()
     }
 }
