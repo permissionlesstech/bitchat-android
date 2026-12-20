@@ -1,7 +1,6 @@
 package com.bitchat.android.net
 
 import android.os.SystemClock
-import com.bitchat.android.util.AppConstants
 
 /**
  * Decides when a Tor session that already finished bootstrapping should stop being reported as
@@ -20,12 +19,15 @@ import com.bitchat.android.util.AppConstants
  * directly testable.
  */
 internal class TorCircuitHealthPolicy(
-    private val failureThreshold: Int = AppConstants.Tor.CIRCUIT_FAILURE_THRESHOLD,
-    private val minSpanMs: Long = AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS,
-    private val windowMs: Long = AppConstants.Tor.CIRCUIT_FAILURE_WINDOW_MS,
+    private val failureThreshold: Int = CIRCUIT_FAILURE_THRESHOLD,
+    private val minSpanMs: Long = CIRCUIT_FAILURE_MIN_SPAN_MS,
+    private val windowMs: Long = CIRCUIT_FAILURE_WINDOW_MS,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() }
 ) {
-    private companion object {
+    internal companion object {
+        internal const val CIRCUIT_FAILURE_THRESHOLD: Int = 4
+        internal const val CIRCUIT_FAILURE_MIN_SPAN_MS: Long = 20_000L
+        internal const val CIRCUIT_FAILURE_WINDOW_MS: Long = 120_000L
         // Matched as substrings, in the same style as the bootstrap milestones in ArtiTorManager.
         //
         // Deliberately not "SOCKS connection error": tools/arti-build/src/lib.rs logs that

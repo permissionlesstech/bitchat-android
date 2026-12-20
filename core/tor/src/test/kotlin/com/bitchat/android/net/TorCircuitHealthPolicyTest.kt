@@ -1,6 +1,5 @@
 package com.bitchat.android.net
 
-import com.bitchat.android.util.AppConstants
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,7 +69,7 @@ class TorCircuitHealthPolicyTest {
 
         // Fourth failure, and by now the outage has lasted past the minimum span.
         assertTrue(
-            policy.onCircuitFailure(start + AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS)
+            policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS)
         )
     }
 
@@ -79,7 +78,7 @@ class TorCircuitHealthPolicyTest {
         val start = 500_000L
         assertFalse(policy.onCircuitFailure(start))
         // Long span, but only two failures in it.
-        assertFalse(policy.onCircuitFailure(start + AppConstants.Tor.CIRCUIT_FAILURE_WINDOW_MS))
+        assertFalse(policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_WINDOW_MS))
     }
 
     @Test
@@ -90,7 +89,7 @@ class TorCircuitHealthPolicyTest {
                 "occasional failures far apart are normal Tor behaviour",
                 policy.onCircuitFailure(t)
             )
-            t += AppConstants.Tor.CIRCUIT_FAILURE_WINDOW_MS + 1_000L
+            t += TorCircuitHealthPolicy.CIRCUIT_FAILURE_WINDOW_MS + 1_000L
         }
     }
 
@@ -105,7 +104,7 @@ class TorCircuitHealthPolicyTest {
 
         // Without the reset this next one would have been the fourth and would downgrade.
         assertFalse(
-            policy.onCircuitFailure(start + AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS)
+            policy.onCircuitFailure(start + TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS)
         )
     }
 
@@ -144,7 +143,7 @@ class TorCircuitHealthPolicyTest {
         assertFalse(clockedPolicy.onCircuitFailure())
         nowMs += 5_000L
         assertFalse(clockedPolicy.onCircuitFailure())
-        nowMs += AppConstants.Tor.CIRCUIT_FAILURE_MIN_SPAN_MS
+        nowMs += TorCircuitHealthPolicy.CIRCUIT_FAILURE_MIN_SPAN_MS
         assertTrue(clockedPolicy.onCircuitFailure())
     }
 }
