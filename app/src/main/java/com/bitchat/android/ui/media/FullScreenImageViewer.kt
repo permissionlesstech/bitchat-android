@@ -2,23 +2,21 @@ package com.bitchat.android.ui.media
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.FileDownload
 import android.content.ContentValues
 import android.os.Build
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,14 +25,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.ui.theme.PaperType
 import java.io.File
 
 /**
@@ -66,7 +67,9 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = Color.Black) {
+        // Immersive by design: the photograph sits on black in both themes, and the controls are
+        // translucent paper circles floating over it.
+        Surface(color = ViewerBackdrop) {
             Box(modifier = Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pagerState,
@@ -76,68 +79,103 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                     val bmp = remember(currentPath) { try { android.graphics.BitmapFactory.decodeFile(currentPath) } catch (_: Exception) { null } }
 
                     bmp?.let {
-                        androidx.compose.foundation.Image(
+                        Image(
                             bitmap = it.asImageBitmap(),
                             contentDescription = stringResource(R.string.cd_image_index_of, page + 1, imagePaths.size),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit
                         )
-                    } ?: run {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(text = stringResource(R.string.image_unavailable), color = Color.White)
-                        }
-                    }
-                }
-
-                // Image counter
-                if (imagePaths.size > 1) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .align(Alignment.TopCenter)
-                            .background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.image_counter, (pagerState.currentPage ?: 0) + 1, imagePaths.size),
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontFamily = BitchatFontFamily
-                        )
-                    }
+                    } ?: ImageUnavailable()
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
-                        .align(Alignment.TopEnd),
-                    horizontalArrangement = Arrangement.End
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(Color(0x66000000), CircleShape)
-                            .clickable { saveToDownloads(context, imagePaths[pagerState.currentPage].toString()) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(Icons.Filled.Download, stringResource(R.string.cd_save_current_image), tint = Color.White)
+                    // Image counter: a mono label in a translucent pill.
+                    if (imagePaths.size > 1) {
+                        Box(
+                            modifier = Modifier
+                                .background(ViewerControl, PaperShapes.Pill)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            MonoLabel(
+                                text = stringResource(R.string.image_counter, pagerState.currentPage + 1, imagePaths.size),
+                                color = ViewerContent,
+                                style = PaperType.monoSection
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(Color(0x66000000), CircleShape)
-                            .clickable { onClose() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(Icons.Filled.Close, stringResource(R.string.cd_close), tint = Color.White)
-                    }
+                    Spacer(Modifier.weight(1f))
+                    PaperIconButton(
+                        icon = Icons.Outlined.FileDownload,
+                        contentDescription = stringResource(R.string.cd_save_current_image),
+                        onClick = { saveToDownloads(context, imagePaths[pagerState.currentPage]) },
+                        size = ViewerButtonSize,
+                        iconSize = 21.dp,
+                        elevated = false,
+                        tint = ViewerContent,
+                        container = ViewerControl
+                    )
+                    PaperIconButton(
+                        icon = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.cd_close),
+                        onClick = onClose,
+                        size = ViewerButtonSize,
+                        iconSize = 21.dp,
+                        elevated = false,
+                        tint = ViewerContent,
+                        container = ViewerControl
+                    )
                 }
             }
         }
     }
 }
+
+/** Shown in place of a picture that can no longer be decoded. */
+@Composable
+private fun ImageUnavailable() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(ViewerControl, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.BrokenImage,
+                contentDescription = null,
+                tint = ViewerContent.copy(alpha = 0.7f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.image_unavailable),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ViewerContent.copy(alpha = 0.7f)
+        )
+    }
+}
+
+/*
+ * The viewer is a darkroom in both themes: these are the only fixed colours, and they belong to
+ * the photograph's backdrop rather than to the paper interface around it.
+ */
+private val ViewerBackdrop = Color.Black
+private val ViewerContent = Color.White
+private val ViewerControl = Color.White.copy(alpha = 0.14f)
+private val ViewerButtonSize = 44.dp
 
 private fun saveToDownloads(context: android.content.Context, path: String) {
     runCatching {
