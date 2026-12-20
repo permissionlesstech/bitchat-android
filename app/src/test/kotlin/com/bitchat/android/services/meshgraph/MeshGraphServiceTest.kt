@@ -138,4 +138,71 @@ class MeshGraphServiceTest {
         assertTrue(snapshot.nodes.any { it.peerID == "PeerA" })
         assertTrue(snapshot.nodes.any { it.peerID == "PeerC" })
     }
+
+    @Test
+    fun freshnessAndConfirmedNeighborRespectMonotonicClock() {
+        var nowMs = 5_000L
+        MeshGraphService.resetForTesting { nowMs }
+        val timedService = MeshGraphService.getInstance()
+
+        timedService.updateFromAnnouncement("PeerA", "Alice", listOf("PeerB"), 100UL)
+        timedService.updateFromAnnouncement("PeerB", "Bob", listOf("PeerA"), 100UL)
+
+        assertTrue(timedService.isFreshAnnouncement("PeerA"))
+        assertTrue(timedService.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+
+        // Exactly at the freshness boundary is still fresh
+        nowMs += MeshGraphService.DEFAULT_EDGE_MAX_AGE_MS
+        assertTrue(timedService.isFreshAnnouncement("PeerA"))
+        assertTrue(timedService.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+
+        // 1ms past expiry invalidates freshness and confirmed-edge status
+        nowMs += 1L
+        assertFalse(timedService.isFreshAnnouncement("PeerA"))
+        assertFalse(timedService.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+
+        // Refreshing only PeerA is not enough until PeerB is also fresh
+        timedService.updateFromAnnouncement("PeerA", "Alice", listOf("PeerB"), 200UL)
+        assertTrue(timedService.isFreshAnnouncement("PeerA"))
+        assertFalse(timedService.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+
+        timedService.updateFromAnnouncement("PeerB", "Bob", listOf("PeerA"), 200UL)
+        assertTrue(timedService.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+    }
+
+    @Test
+    fun removeDirectEdge_ClearsOnlyTargetEdge() {
+        service.updateFromAnnouncement("PeerA", "Alice", listOf("PeerB", "PeerC"), 100UL)
+        service.updateFromAnnouncement("PeerB", "Bob", listOf("PeerA", "PeerC"), 100UL)
+        service.updateFromAnnouncement("PeerC", "Carol", listOf("PeerA", "PeerB"), 100UL)
+
+        assertTrue(service.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+        assertTrue(service.isFreshConfirmedNeighbor("PeerA", "PeerC"))
+
+        service.removeDirectEdge("PeerA", "PeerB")
+
+        assertFalse(service.isFreshConfirmedNeighbor("PeerA", "PeerB"))
+        assertTrue(service.isFreshConfirmedNeighbor("PeerA", "PeerC"))
+        assertTrue(service.isFreshConfirmedNeighbor("PeerB", "PeerC"))
+    }
+
+    @Test
+    fun updateFromAnnouncement_EvictsOldestPeerAboveCapacity() {
+        var nowMs = 1_000L
+        MeshGraphService.resetForTesting { nowMs }
+        val boundedService = MeshGraphService.getInstance()
+
+        val totalPeers = MeshGraphService.MAX_TRACKED_PEERS + 5
+        for (i in 0 until totalPeers) {
+            nowMs += 10L
+            boundedService.updateFromAnnouncement("peer-%04d".format(i), null, emptyList(), (i + 1).toULong())
+        }
+
+        // Oldest 5 peers were evicted while newest remain fresh
+        for (i in 0 until 5) {
+            assertFalse(boundedService.isFreshAnnouncement("peer-%04d".format(i)))
+        }
+        assertTrue(boundedService.isFreshAnnouncement("peer-%04d".format(totalPeers - 1)))
+        assertEquals(MeshGraphService.MAX_TRACKED_PEERS, boundedService.graphState.value.nodes.size)
+    }
 }

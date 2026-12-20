@@ -20,10 +20,12 @@ import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.sync.GossipSyncManager
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
@@ -212,14 +214,16 @@ class MeshCore(
         packet: BitchatPacket,
         peerID: String?,
         relayAddress: String?,
-        ingressLinkID: String? = null
+        ingressLinkID: String? = null,
+        previousHopPeerID: String? = null
     ) {
         packetProcessor.processPacket(
             RoutedPacket(
                 packet = packet,
                 peerID = peerID,
                 relayAddress = relayAddress,
-                ingressLinkID = ingressLinkID
+                ingressLinkID = ingressLinkID,
+                previousHopPeerID = previousHopPeerID
             )
         )
     }
@@ -1065,11 +1069,43 @@ class MeshCore(
         peerManager.removePeer(peerID)
     }
 
+    private val topologyAnnounceLock = Any()
+    private var topologyAnnounceJob: Job? = null
+
+    private fun scheduleTopologyChangeAnnounce() {
+        synchronized(topologyAnnounceLock) {
+            topologyAnnounceJob?.cancel()
+            topologyAnnounceJob = scope.launch {
+                delay(500L)
+                if (isActive) {
+                    sendBroadcastAnnounce()
+                }
+            }
+        }
+    }
+
     fun setDirectConnection(peerID: String, isDirect: Boolean) {
         if (isDirect) {
             directPeers.add(peerID)
         } else {
-            directPeers.remove(peerID)
+            val removed = directPeers.remove(peerID)
+            if (removed) {
+                try {
+                    com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, directPeers)
+                } catch (_: Exception) { }
+                val stillDirectElsewhere = try {
+                    peerID in com.bitchat.android.services.AppStateStore.getDirectPeers()
+                } catch (_: Exception) { false }
+                if (!stillDirectElsewhere) {
+                    try {
+                        com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+                            .removeDirectEdge(myPeerID, peerID)
+                    } catch (_: Exception) { }
+                    if (directPeers.isNotEmpty()) {
+                        scheduleTopologyChangeAnnounce()
+                    }
+                }
+            }
         }
         peerManager.refreshPeerList()
     }

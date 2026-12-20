@@ -13,6 +13,9 @@ import android.util.Log
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.service.TransportBridgeService
+import com.bitchat.android.services.meshgraph.BroadcastPruningPolicy
+import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -48,7 +51,11 @@ class BluetoothPacketBroadcaster(
     private val connectionTracker: BluetoothConnectionTracker,
     private val fragmentManager: FragmentManager?,
     private val myPeerID: String,
-    private val onDeadLink: ((deviceAddress: String, linkID: String) -> Unit)? = null
+    private val onDeadLink: ((deviceAddress: String, linkID: String) -> Unit)? = null,
+    private val meshGraphProvider: () -> MeshGraphService = MeshGraphService::getInstance,
+    private val edgeMaxAgeMs: Long = MeshGraphService.DEFAULT_EDGE_MAX_AGE_MS,
+    private val isBridgedIngressCurrent: (RoutedPacket.BridgedIngressOrigin) -> Boolean =
+        TransportBridgeService::isBridgedIngressCurrent
 ) {
     
     companion object {
@@ -310,7 +317,16 @@ class BluetoothPacketBroadcaster(
         val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
         val senderPeerID = routed.peerID ?: packet.senderID.toHexString()
         val incomingAddr = routed.relayAddress
-        val incomingPeer = incomingAddr?.let { connectionTracker.getObservedPeerForAddress(it) }
+        val resolvedPreviousHopPeerID = when {
+            routed.bridgedIngress != null ->
+                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress) }
+            incomingAddr != null && routed.ingressLinkID != null ->
+                connectionTracker.getObservedPeerForLink(incomingAddr, routed.ingressLinkID)
+            else -> routed.previousHopPeerID
+        }
+        val incomingPeer = resolvedPreviousHopPeerID ?: incomingAddr?.let {
+            connectionTracker.getObservedPeerForAddress(it)
+        }
         val senderNick = nicknameResolver?.invoke(senderPeerID)
         val route = packet.route
         val routeInfo = if (!route.isNullOrEmpty()) "routed: ${route.size} hops" else null
@@ -409,7 +425,16 @@ class BluetoothPacketBroadcaster(
         val packetSenderHex = packet.senderID.toHexString()
         val senderPeerID = routed.peerID ?: packetSenderHex
         val incomingAddr = routed.relayAddress
-        val incomingPeer = incomingAddr?.let { connectionTracker.getObservedPeerForAddress(it) }
+        val resolvedPreviousHopPeerID = when {
+            routed.bridgedIngress != null ->
+                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress) }
+            incomingAddr != null && routed.ingressLinkID != null ->
+                connectionTracker.getObservedPeerForLink(incomingAddr, routed.ingressLinkID)
+            else -> routed.previousHopPeerID
+        }
+        val incomingPeer = resolvedPreviousHopPeerID ?: incomingAddr?.let {
+            connectionTracker.getObservedPeerForAddress(it)
+        }
         val verbose = try {
             com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().verboseLoggingEnabled.value
         } catch (_: Exception) { false }
@@ -444,26 +469,36 @@ class BluetoothPacketBroadcaster(
             }
         }
 
-        // Else, continue with broadcasting to all devices
+        // Else, continue with broadcasting to eligible connected devices
         val subscribedServers = connectionTracker.getSubscribedServerConnections()
         val clientConnections = connectionTracker.getClientConnections()
+        val graphService = meshGraphProvider()
         val isAnnounce = packet.type == MessageType.ANNOUNCE.value
         val sentAddresses = HashSet<String>()
 
-        val senderID = packetSenderHex
         var accepted = false
 
         // Send to server connections (devices connected to our GATT server)
         subscribedServers.forEach { serverConn ->
             val address = serverConn.device.address
-            if (address == routed.relayAddress || matchesPeer(serverConn, senderID)) {
+            val targetPeerID = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+            if (BroadcastPruningPolicy.shouldSkipTarget(
+                    routed = routed,
+                    myPeerID = myPeerID,
+                    targetPeerID = targetPeerID,
+                    targetAddress = address,
+                    resolvedPreviousHopPeerID = resolvedPreviousHopPeerID,
+                    graphService = graphService,
+                    edgeMaxAgeMs = edgeMaxAgeMs,
+                    targetLinkID = serverConn.linkID
+                )
+            ) {
                 return@forEach
             }
             if (notifyDeviceConn(serverConn, data, gattServer, characteristic)) {
                 accepted = true
                 sentAddresses += address
-                val toPeer = serverConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, toPeer, address, packet.ttl, packet.version, routeInfo)
+                logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, targetPeerID, address, packet.ttl, packet.version, routeInfo)
             }
         }
 
@@ -474,16 +509,26 @@ class BluetoothPacketBroadcaster(
         clientConnections.forEach { deviceConn ->
             if (!deviceConn.isReady) return@forEach
             val address = deviceConn.device.address
-            if (address == routed.relayAddress || matchesPeer(deviceConn, senderID)) {
+            if (!isAnnounce && address in sentAddresses) {
                 return@forEach
             }
-            if (!isAnnounce && address in sentAddresses) {
+            val targetPeerID = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
+            if (BroadcastPruningPolicy.shouldSkipTarget(
+                    routed = routed,
+                    myPeerID = myPeerID,
+                    targetPeerID = targetPeerID,
+                    targetAddress = address,
+                    resolvedPreviousHopPeerID = resolvedPreviousHopPeerID,
+                    graphService = graphService,
+                    edgeMaxAgeMs = edgeMaxAgeMs,
+                    targetLinkID = deviceConn.linkID
+                )
+            ) {
                 return@forEach
             }
             if (writeToDeviceConn(deviceConn, data)) {
                 accepted = true
-                val toPeer = deviceConn.observedPeerID ?: connectionTracker.getObservedPeerForAddress(address)
-                logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, toPeer, address, packet.ttl, packet.version, routeInfo)
+                logPacketRelay(typeName, senderPeerID, senderNick, incomingPeer, incomingAddr, targetPeerID, address, packet.ttl, packet.version, routeInfo)
             }
         }
         return accepted

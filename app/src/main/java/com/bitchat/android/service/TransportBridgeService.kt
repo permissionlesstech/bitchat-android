@@ -49,6 +49,12 @@ object TransportBridgeService {
          * Whether this transport currently holds an established Noise session with [peerID].
          */
         fun hasEstablishedNoiseSession(peerID: String): Boolean = false
+
+        /**
+         * Whether the exact ingress link ([relayAddress], [ingressLinkID]) on this transport is
+         * still active and verified. Used to validate bridged packets before neighbor pruning.
+         */
+        fun isIngressLinkCurrent(relayAddress: String?, ingressLinkID: String?): Boolean = true
     }
 
     private val transports = ConcurrentHashMap<String, TransportLayer>()
@@ -98,6 +104,47 @@ object TransportBridgeService {
         }
 
     /**
+     * Returns true when the originating transport's ingress link for a bridged packet is still
+     * current. Fails closed (`false`) if the source transport is unregistered or throws, causing
+     * broadcasters to skip neighbor pruning for the bridged packet.
+     */
+    fun isBridgedIngressCurrent(origin: RoutedPacket.BridgedIngressOrigin): Boolean {
+        val layer = transports[origin.transportId] ?: return false
+        return try {
+            layer.isIngressLinkCurrent(origin.relayAddress, origin.ingressLinkID)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun prepareBridgedRoutedPacket(
+        sourceId: String,
+        packet: RoutedPacket,
+        forwardedPacket: BitchatPacket
+    ): RoutedPacket {
+        val bridgedOrigin = packet.bridgedIngress ?: if (
+            packet.relayAddress != null || packet.ingressLinkID != null
+        ) {
+            RoutedPacket.BridgedIngressOrigin(
+                transportId = sourceId,
+                relayAddress = packet.relayAddress,
+                ingressLinkID = packet.ingressLinkID
+            )
+        } else {
+            null
+        }
+        return packet.copy(
+            packet = forwardedPacket,
+            relayAddress = null,
+            ingressLinkID = null,
+            bridgedIngress = bridgedOrigin,
+            preparedPackets = packet.preparedPackets?.map { prepared ->
+                prepared.copy(ttl = forwardedPacket.ttl)
+            }
+        )
+    }
+
+    /**
      * Broadcast a packet from a specific source transport to ALL other registered transports.
      * 
      * @param sourceId The ID of the transport initiating the broadcast (e.g., "BLE").
@@ -112,12 +159,7 @@ object TransportBridgeService {
         // Prepared private-media fragments must remain the admitted plan when
         // crossing transports, but relay TTL still has to advance on every
         // hop. TTL is excluded from the signature and does not affect size.
-        val forwarded = packet.copy(
-            packet = forwardedPacket,
-            preparedPackets = packet.preparedPackets?.map { prepared ->
-                prepared.copy(ttl = forwardedPacket.ttl)
-            }
-        )
+        val forwarded = prepareBridgedRoutedPacket(sourceId, packet, forwardedPacket)
 
         // Log.v(TAG, "Bridging packet type ${packet.packet.type} from $sourceId to ${targets.keys}")
         
@@ -141,12 +183,7 @@ object TransportBridgeService {
         val kind = "broadcast"
         val prepared = prepareForwardedPacket(kind, packet.packet) ?: return false
         val forwardedPacket = prepared.packet
-        val forwarded = packet.copy(
-            packet = forwardedPacket,
-            preparedPackets = packet.preparedPackets?.map { prepared ->
-                prepared.copy(ttl = forwardedPacket.ttl)
-            }
-        )
+        val forwarded = prepareBridgedRoutedPacket(sourceId, packet, forwardedPacket)
 
         var accepted = false
         targets.forEach { (id, layer) ->

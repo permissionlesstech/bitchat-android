@@ -240,7 +240,10 @@ class PacketProcessor(
                     packet = reassembledPacket,
                     peerID = routed.peerID,
                     relayAddress = routed.relayAddress,
-                    ingressLinkID = routed.ingressLinkID
+                    ingressLinkID = routed.ingressLinkID,
+                    previousHopPeerID = routed.previousHopPeerID,
+                    skipNeighborPruning = routed.skipNeighborPruning,
+                    bridgedIngress = routed.bridgedIngress
                 )
             )
         }

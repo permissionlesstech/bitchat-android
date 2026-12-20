@@ -139,4 +139,8 @@ When a node receives a packet **not** addressed to itself:
     *   **Action:** Attempt to unicast (`sendToPeer`) to the Next Hop.
     *   **Fallback:** If the Next Hop is unreachable, **fall back to broadcast/flood** to ensure delivery.
 3.  **If NO (Standard):**
-    *   Flood the packet to all connected neighbors (subject to TTL and probability rules).
+    *   Flood the packet to connected neighbors (subject to TTL and probability rules), applying **previous-hop and origin neighbor pruning** at the broadcaster layer (`BroadcastPruningPolicy`):
+        *   **Echo suppression:** Always skip sending back on the exact incoming link generation (`relayAddress` + `ingressLinkID`), back to the packet's `senderID` (origin), or back to the verified immediate previous hop (`previousHopPeerID`).
+        *   **Neighbor pruning:** For relayed non-conservative broadcasts (`MESSAGE`, `FRAGMENT`, `FILE_TRANSFER`, `VOICE_FRAME`, `GROUP_MESSAGE`), skip forwarding to a verified direct target peer `T` when `T` is a fresh, mutually confirmed 1-hop neighbor (local monotonic announcement age `<= 120 s` on both endpoints) of either `senderID` or `previousHopPeerID`.
+        *   **Fail-open invariants (no neighbor pruning):** Locally originated packets, conservative/topology-healing control traffic (`ANNOUNCE`, `LEAVE`, `NOISE_HANDSHAKE`, `NOISE_ENCRYPTED`, `REQUEST_SYNC`), failed source-route fallbacks, unidentified/provisional target links, and packets whose immediate previous hop is unknown, replaced before egress, or expired in the local graph always skip neighbor pruning.
+        *   **Wire compatibility:** Purely local egress filtering with zero wire-format changes; peers that omit neighbor `TLV 0x04` have no confirmed edges and are never pruned.

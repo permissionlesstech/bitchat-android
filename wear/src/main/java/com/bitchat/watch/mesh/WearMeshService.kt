@@ -161,7 +161,16 @@ class WearMeshService private constructor(private val context: Context) {
                         myPeerID = myPeerID
                     )
                 } catch (_: Exception) { }
-                meshCore.processIncoming(packet, peerID, device?.address, ingressLinkID)
+                val previousHopPeerID = device?.address?.let {
+                    connectionManager.getObservedPeerForLink(it, ingressLinkID)
+                }
+                meshCore.processIncoming(
+                    packet = packet,
+                    peerID = peerID,
+                    relayAddress = device?.address,
+                    ingressLinkID = ingressLinkID,
+                    previousHopPeerID = previousHopPeerID
+                )
             }
 
             override fun onDeviceConnected(
