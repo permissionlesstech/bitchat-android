@@ -150,16 +150,13 @@ data class PlaceFeedPost(
  * Shared validation & sanitization helpers for Place Feed geohashes and author metadata.
  */
 object PlaceFeedValidation {
-    private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
     const val MAX_CONTENT_CHARS = 16_000
     const val MAX_COMPOSER_BYTES = 512
     const val MAX_NICKNAME_UTF8_BYTES = 32
 
     /** Matches iOS `Geohash.isValidGeohash` (1..12 valid base32 chars). */
-    fun isValidGeohash(raw: String): Boolean {
-        val norm = raw.trim().lowercase()
-        return norm.length in 1..12 && norm.all { it in GEOHASH_ALPHABET }
-    }
+    fun isValidGeohash(raw: String): Boolean =
+        com.bitchat.android.geohash.Geohash.canonicalize(raw) != null
 
     /** Strips control chars/newlines and caps nickname to [MAX_NICKNAME_UTF8_BYTES] UTF-8 bytes. */
     fun sanitizeNickname(raw: String?): String? {

@@ -63,110 +63,105 @@ fun ChatUserSheet(
     val userActions = MessageUserActions(viewModel, targetNickname, selectedMessage)
 
     if (isPresented) {
-        BitchatBottomSheet(
-            onDismissRequest = onDismiss,
+        Column(
             modifier = modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = PaperSpacing.Screen)
+                .padding(top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
         ) {
+            // Header
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = PaperSpacing.Screen)
-                    .padding(top = 12.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+                modifier = Modifier.padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Header
-                Column(
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.at_nickname, targetNickname),
-                        style = PaperType.title,
-                        color = palette.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (selectedMessage != null) {
-                            stringResource(R.string.choose_action_message_or_user)
-                        } else {
-                            stringResource(R.string.choose_action_user)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted
-                    )
-                }
-
-                // Only show user actions for other users' messages or when no message is selected
-                val isOwnMessage = selectedMessage?.isFromSelf(
-                    viewModel.nickname.value,
-                    viewModel.myPeerID
-                ) == true
-                // Copy is only offered for text: media messages hold a file path or, until they
-                // are downloaded, the key to the file, neither of which belongs on the clipboard.
-                val copyableMessage = selectedMessage?.takeIf { it.type == BitchatMessageType.Message }
-                val rows = buildList<@Composable () -> Unit> {
-                    copyableMessage?.let { message ->
-                        add {
-                            UserActionRow(
-                                icon = Icons.Outlined.ContentCopy,
-                                title = stringResource(R.string.action_copy_message_title),
-                                subtitle = stringResource(R.string.action_copy_message_subtitle),
-                                onClick = {
-                                    // Copy the message content to clipboard
-                                    clipboardManager.setText(AnnotatedString(message.content))
-                                    onDismiss()
-                                }
-                            )
-                        }
-                    }
-                    if (!isOwnMessage) {
-                        // Send private message action (unavailable for ephemeral bridged authors)
-                        if (userActions.canSendPrivateMessage) {
-                            add {
-                                UserActionRow(
-                                    icon = Icons.Outlined.Email,
-                                    title = stringResource(R.string.action_private_message_title, targetNickname),
-                                    subtitle = stringResource(R.string.action_private_message_subtitle),
-                                    onClick = {
-                                        userActions.sendPrivateMessage()
-                                        onDismiss()
-                                    }
-                                )
-                            }
-                        }
-                        add {
-                            UserActionRow(
-                                icon = Icons.Outlined.Block,
-                                title = stringResource(R.string.action_block_title, targetNickname),
-                                subtitle = stringResource(R.string.action_block_subtitle),
-                                destructive = true,
-                                onClick = {
-                                    userActions.block()
-                                    onDismiss()
-                                }
-                            )
-                        }
-                    }
-                }
-
-                if (rows.isNotEmpty()) {
-                    PaperCard(modifier = Modifier.fillMaxWidth()) {
-                        rows.forEachIndexed { index, row ->
-                            if (index > 0) PaperDivider(startInset = UserActionDividerInset)
-                            row()
-                        }
-                    }
-                }
-
-                PaperButton(
-                    text = stringResource(R.string.cancel_lower),
-                    onClick = onDismiss,
-                    style = PaperButtonStyle.Tonal,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = stringResource(R.string.at_nickname, targetNickname),
+                    style = PaperType.title,
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (selectedMessage != null) {
+                        stringResource(R.string.choose_action_message_or_user)
+                    } else {
+                        stringResource(R.string.choose_action_user)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted
                 )
             }
+
+            // Only show user actions for other users' messages or when no message is selected
+            val isOwnMessage = selectedMessage?.isFromSelf(
+                viewModel.nickname.value,
+                viewModel.myPeerID
+            ) == true
+            // Copy is only offered for text: media messages hold a file path or, until they
+            // are downloaded, the key to the file, neither of which belongs on the clipboard.
+            val copyableMessage = selectedMessage?.takeIf { it.type == BitchatMessageType.Message }
+            val rows = buildList<@Composable () -> Unit> {
+                copyableMessage?.let { message ->
+                    add {
+                        UserActionRow(
+                            icon = Icons.Outlined.ContentCopy,
+                            title = stringResource(R.string.action_copy_message_title),
+                            subtitle = stringResource(R.string.action_copy_message_subtitle),
+                            onClick = {
+                                // Copy the message content to clipboard
+                                clipboardManager.setText(AnnotatedString(message.content))
+                                onDismiss()
+                            }
+                        )
+                    }
+                }
+                if (!isOwnMessage) {
+                    // Send private message action (unavailable for ephemeral bridged authors)
+                    if (userActions.canSendPrivateMessage) {
+                        add {
+                            UserActionRow(
+                                icon = Icons.Outlined.Email,
+                                title = stringResource(R.string.action_private_message_title, targetNickname),
+                                subtitle = stringResource(R.string.action_private_message_subtitle),
+                                onClick = {
+                                    userActions.sendPrivateMessage()
+                                    onDismiss()
+                                }
+                            )
+                        }
+                    }
+                    add {
+                        UserActionRow(
+                            icon = Icons.Outlined.Block,
+                            title = stringResource(R.string.action_block_title, targetNickname),
+                            subtitle = stringResource(R.string.action_block_subtitle),
+                            destructive = true,
+                            onClick = {
+                                userActions.block()
+                                onDismiss()
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (rows.isNotEmpty()) {
+                PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    rows.forEachIndexed { index, row ->
+                        if (index > 0) PaperDivider(startInset = UserActionDividerInset)
+                        row()
+                    }
+                }
+            }
+
+            PaperButton(
+                text = stringResource(R.string.cancel_lower),
+                onClick = onDismiss,
+                style = PaperButtonStyle.Tonal,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

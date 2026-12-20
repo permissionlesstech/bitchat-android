@@ -26,9 +26,11 @@ import com.bitchat.android.services.meshgraph.MeshGraphService
 import kotlin.math.*
 import kotlin.random.Random
 import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.debug.DebugSettingsManager.MeshVisualEvent
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
+import androidx.compose.material3.MaterialTheme
+import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
+import com.bitchat.android.diagnostics.DebugSettingsManager
 
 // Physics constants
 private const val REPULSION_FORCE = 100000f

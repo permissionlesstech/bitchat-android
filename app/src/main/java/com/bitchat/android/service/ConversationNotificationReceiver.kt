@@ -6,10 +6,11 @@ import android.content.Intent
 import androidx.core.app.RemoteInput
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.panic.StartupWipe
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.MessageRouter
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,7 @@ import java.util.UUID
 /** Handles privacy-scoped direct reply and mark-read actions from DM notifications. */
 class ConversationNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (StartupWipe.isIncompleteOnLaunch) return
         val conversationID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
             ?.let(ContactDirectory::canonicalConversationId)
             ?: return

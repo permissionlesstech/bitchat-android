@@ -211,10 +211,8 @@ fun LocationChannelsSheet(
         locationServicesEnabled
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             // Selection is applied immediately so the active dot snaps to the new row, then the
             // sheet slides away after a beat. Long enough to register the change, short enough
@@ -287,7 +285,7 @@ fun LocationChannelsSheet(
 
                     selectedChannelOutsideNearby?.let { channel ->
                         item(key = "teleported_card") {
-                            val coverage = coverageString(channel.geohash.length)
+                            val coverage = formatGeohashCoverage(channel.geohash.length)
                             val name = bookmarkNames[channel.geohash]
                             val subtitle = "#${channel.geohash} · $coverage" +
                                 (name?.let { " · ${formattedNamePrefix(channel.level)}$it" } ?: "")
@@ -340,9 +338,9 @@ fun LocationChannelsSheet(
                             ) {
                                 bookmarks.forEachIndexed { index, gh ->
                                     if (index > 0) ChannelDivider()
-                                    val level = levelForLength(gh.length)
+                                    val level = geohashLevelForLength(gh.length)
                                     val channel = GeohashChannel(level = level, geohash = gh)
-                                    val coverage = coverageString(gh.length)
+                                    val coverage = formatGeohashCoverage(gh.length)
                                     val name = bookmarkNames[gh]
                                     val subtitle = "#$gh · $coverage" +
                                         (name?.let { " · ${formattedNamePrefix(level)}$it" } ?: "")
@@ -454,7 +452,7 @@ fun LocationChannelsSheet(
                                     if (nearbyChannels.isNotEmpty()) {
                                         nearbyChannels.forEachIndexed { index, channel ->
                                             if (index > 0) ChannelDivider()
-                                            val coverage = coverageString(channel.geohash.length)
+                                            val coverage = formatGeohashCoverage(channel.geohash.length)
                                             val nameBase = locationNames[channel.level]
                                             val namePart = nameBase?.let { formattedNamePrefix(channel.level) + it }
                                             val subtitlePrefix = "#${channel.geohash} · $coverage"
@@ -1126,7 +1124,7 @@ private fun geohashTitleWithCount(channel: GeohashChannel, participantCount: Int
 @Composable
 private fun geohashHashTitleWithCount(geohash: String, participantCount: Int): String {
     val ctx = LocalContext.current
-    val level = levelForLength(geohash.length)
+    val level = geohashLevelForLength(geohash.length)
     val isHighPrecision = level.precision > 5
     val peopleText = if (isHighPrecision && participantCount == 0) {
         ctx.resources.getQuantityString(R.plurals.people_count, 0, 0).replace("0", "?")
@@ -1161,55 +1159,16 @@ internal fun selectedLocationChannelOutsideNearby(
     }
 }
 
-private fun validateGeohash(geohash: String): Boolean {
-    if (geohash.isEmpty() || geohash.length > 12) return false
-    val allowed = "0123456789bcdefghjkmnpqrstuvwxyz".toSet()
-    return geohash.all { it in allowed }
-}
+private fun validateGeohash(geohash: String): Boolean =
+    com.bitchat.android.geohash.Geohash.isValidLowercase(geohash)
 
 internal fun channelForManualGeohash(value: String): GeohashChannel? {
     val normalized = value.trim().lowercase().replace("#", "")
     if (!validateGeohash(normalized)) return null
     return GeohashChannel(
-        level = levelForLength(normalized.length),
+        level = geohashLevelForLength(normalized.length),
         geohash = normalized
     )
-}
-
-private fun levelForLength(length: Int): GeohashChannelLevel {
-    return when (length) {
-        in 0..2 -> GeohashChannelLevel.REGION
-        in 3..4 -> GeohashChannelLevel.PROVINCE
-        5 -> GeohashChannelLevel.CITY
-        6 -> GeohashChannelLevel.NEIGHBORHOOD
-        7 -> GeohashChannelLevel.BLOCK
-        8 -> GeohashChannelLevel.BUILDING
-        else -> if (length > 8) GeohashChannelLevel.BUILDING else GeohashChannelLevel.BLOCK
-    }
-}
-
-private fun coverageString(precision: Int): String {
-    val maxMeters = when (precision) {
-        2 -> 1_250_000.0
-        3 -> 156_000.0
-        4 -> 39_100.0
-        5 -> 4_890.0
-        6 -> 1_220.0
-        7 -> 153.0
-        8 -> 38.2
-        9 -> 4.77
-        10 -> 1.19
-        else -> if (precision <= 1) 5_000_000.0 else 1.19 * Math.pow(0.25, (precision - 10).toDouble())
-    }
-    return "~${formatDistance(maxMeters / 1000.0)} km"
-}
-
-private fun formatDistance(value: Double): String {
-    return when {
-        value >= 100 -> String.format("%.0f", value)
-        value >= 10 -> String.format("%.1f", value)
-        else -> String.format("%.1f", value)
-    }
 }
 
 private fun meshRangeString(): String = "~10–50m"

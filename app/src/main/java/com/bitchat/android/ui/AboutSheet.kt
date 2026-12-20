@@ -317,9 +317,8 @@ fun AboutSheet(
     var selectedTab by remember { mutableStateOf(AboutTab.Info) }
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(

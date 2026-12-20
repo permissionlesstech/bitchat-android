@@ -44,7 +44,9 @@ RESULTS_DIR = "cache/testhook/results"
 DEVICE_TMP_DIR = "/data/local/tmp/meshlab"
 APP_FIXTURE_DIR = f"/data/data/{APPLICATION_ID}/cache/fixtures"
 
-WATCH_APPLICATION_ID = "com.bitchat.watch"
+# The watch ships under the phone's application ID (one Play listing); its classes keep
+# the com.bitchat.watch namespace.
+WATCH_APPLICATION_ID = APPLICATION_ID
 WATCH_TEST_HOOK_ACTION = "com.bitchat.watch.TEST_HOOK"
 WATCH_TEST_HOOK_COMPONENT = f"{WATCH_APPLICATION_ID}/com.bitchat.watch.testhook.WearTestHookReceiver"
 
@@ -265,7 +267,7 @@ class Device:
 
 
 class WatchDevice(Device):
-    """Pixel Watch running the com.bitchat.watch debug build.
+    """Pixel Watch running the Wear OS debug build.
 
     Same test-hook protocol as the phone; different package/hook, a smaller permission
     set (Bluetooth + notifications only), and wake tweaks that skip phone-only keyguard
@@ -280,7 +282,7 @@ class WatchDevice(Device):
             hook_action=WATCH_TEST_HOOK_ACTION,
             hook_component=WATCH_TEST_HOOK_COMPONENT,
             permissions=WATCH_PERMISSIONS,
-            activity_component=f"{WATCH_APPLICATION_ID}/.MainActivity",
+            activity_component=f"{WATCH_APPLICATION_ID}/com.bitchat.watch.MainActivity",
         )
 
     def wake(self) -> None:

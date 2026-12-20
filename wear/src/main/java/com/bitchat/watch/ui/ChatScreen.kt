@@ -49,10 +49,11 @@ import com.bitchat.watch.ui.media.FileMessageChip
 import com.bitchat.watch.ui.media.FullScreenImageViewer
 import com.bitchat.watch.ui.media.ImageMessageItem
 import com.bitchat.watch.ui.media.VoiceNoteItem
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.peerIdentityForMessage
+import com.bitchat.android.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,7 +61,6 @@ import java.util.Locale
 
 @Composable
 fun ChatScreen(
-    active: Boolean = true,
     onOpenPeople: () -> Unit,
     onOpenTextInput: () -> Unit,
     onHorizontalGestureActive: (Boolean) -> Unit = {},
@@ -93,15 +93,6 @@ fun ChatScreen(
     // turn them into a page swipe.
     val horizontalGestureActive = voice.recording || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
-
-    // Only the foreground copy claims the conversation; a copy revealed behind a swipe must
-    // not clear the screen it is revealed from when the swipe is cancelled.
-    if (active) {
-        androidx.compose.runtime.DisposableEffect(liveVoiceManager) {
-            liveVoiceManager.showPublicMesh()
-            onDispose { liveVoiceManager.clearVisibleConversation() }
-        }
-    }
 
     ChatScaffold(
         timeline = messages,
@@ -223,7 +214,7 @@ fun MessageItem(
     val isSelf = message.senderPeerID == myPeerID
     val senderColor = when {
         isSelf -> palette.accentOrange
-        else -> colorForPeer(message.sender + (message.senderPeerID ?: ""), palette)
+        else -> colorForPeer(peerIdentityForMessage(message), palette)
     }
 
     // Snappy appear animation for new messages (BitchatMotion.EMPHASIZED_MS)

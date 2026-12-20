@@ -5,6 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import com.bitchat.android.ui.theme.DarkBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PeerColorStyle
 
 val BitchatWearColorScheme = ColorScheme(
     primary = Color(0xFF32D74B),
@@ -30,9 +33,26 @@ val BitchatWearColorScheme = ColorScheme(
     onError = Color.Black,
 )
 
+/**
+ * The watch keeps its own true-black OLED look. The shared [DarkBitchatPalette] carries the
+ * phone's Soft Paper night tones (warm charcoal), so the watch pins the values it was designed
+ * with rather than inheriting a phone redesign.
+ */
+private val WearBitchatPalette = DarkBitchatPalette.copy(
+    inputOutline = Color(0xFF333635),
+    inputOutlineFocused = Color(0xFF5A605D),
+    inputSurface = Color(0xFF0B0B0B),
+    inputSurfaceFocused = Color(0xFF151515),
+    inputButton = Color(0xFF1E1E1E),
+    textTertiary = Color(0xFF6B776B),
+    accentOrange = Color(0xFFFF9F0A),
+    accentPurple = Color(0xFFBF5AF2),
+    peerColors = PeerColorStyle(saturation = 0.55f, value = 0.82f),
+)
+
 @Composable
 fun BitchatWearTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalBitchatPalette provides DarkBitchatPalette) {
+    CompositionLocalProvider(LocalBitchatPalette provides WearBitchatPalette) {
         MaterialTheme(
             colorScheme = BitchatWearColorScheme,
             typography = BitchatWearTypography,

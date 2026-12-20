@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Message history remains in SQLite; these compact sets and drafts belong in the app's existing
  * Keystore-backed preference store. Panic clearing the identity store also removes these values.
  */
-internal class ConversationListPreferences private constructor(
+class ConversationListPreferences private constructor(
     private val stateManager: SecureIdentityStateManager,
     private val canonicalize: (String) -> String
 ) {

@@ -23,6 +23,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Date
 import java.util.concurrent.atomic.AtomicInteger
+import com.bitchat.android.service.notifications.NotificationManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeshDelegateHandlerStateContractTest {

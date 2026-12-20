@@ -180,7 +180,7 @@ fun WalkieTalkieSheet(
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun WalkieTalkieContent(
+fun WalkieTalkieContent(
     target: WalkieTarget,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit

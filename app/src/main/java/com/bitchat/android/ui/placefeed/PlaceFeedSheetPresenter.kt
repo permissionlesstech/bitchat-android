@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannelLevel
@@ -52,7 +54,8 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedTrustResolver
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -401,18 +404,19 @@ fun PlaceFeedSheetPresenter(
 
     // --- UI ------------------------------------------------------------------------------------
 
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-        contentWindowInsets = { WindowInsets(0) }
+    BitchatScreenContainer(
+        modifier = Modifier.fillMaxSize(),
+        applySystemBarInsets = false
     ) {
-        val dismiss = LocalSheetDismiss.current ?: onDismiss
+        val dismiss = onDismiss
 
-        // System back walks the sub-view stack first; only the feed itself lets back close the sheet.
+        // System back walks the sub-view stack first; only the feed itself lets back close the screen.
         BackHandler(enabled = backStack.size > 1) { pop() }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
         ) {
             AnimatedContent(

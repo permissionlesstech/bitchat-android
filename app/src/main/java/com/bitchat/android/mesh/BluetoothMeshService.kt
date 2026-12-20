@@ -40,7 +40,7 @@ import kotlin.random.Random
  * - PacketProcessor: Incoming packet routing
  */
 class BluetoothMeshService(private val context: Context) : TransportBridgeService.TransportLayer {
-    private val debugManager by lazy { try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
+    private val debugManager by lazy { try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
     
     companion object {
         private const val TAG = "BluetoothMeshService"
@@ -150,7 +150,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     private val voiceFrameQueue = Channel<VoiceFrameRequest>(capacity = 128)
     private lateinit var gossipSyncManager: GossipSyncManager
     // Service-level notification manager for background (no-UI) DMs
-    private val serviceNotificationManager = com.bitchat.android.ui.NotificationManager(
+    private val serviceNotificationManager = com.bitchat.android.service.notifications.NotificationManager(
         context.applicationContext,
         androidx.core.app.NotificationManagerCompat.from(context.applicationContext)
     )
@@ -163,9 +163,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     var delegate: BluetoothMeshDelegate? = null
     
     // Coroutines
-    // Tracks whether this instance has been terminated via stopServices()
+    // Tracks whether this instance has been terminated via stopServices() or dispose()
     @Volatile
     private var terminated = false
+    private val lifecycleLock = Any()
+    private var stopping = false
+    private var disposed = false
+    private var nicknameResolver: ((String) -> String?)? = null
     
     init {
         serviceScope.launch {
@@ -175,7 +179,6 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         VerificationService.configure(encryptionService)
         setupDelegates()
         messageHandler.packetProcessor = packetProcessor
-        //startPeriodicDebugLogging()
 
         // Flush queued private messages as soon as a BLE Noise session authenticates,
         // instead of relying on the foreground-only UI poll.
@@ -201,15 +204,15 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             scope = serviceScope,
             configProvider = object : GossipSyncManager.ConfigProvider {
                 override fun seenCapacity(): Int = try {
-                    com.bitchat.android.ui.debug.DebugPreferenceManager.getSeenPacketCapacity(500)
+                    com.bitchat.android.diagnostics.DebugPreferenceManager.getSeenPacketCapacity(500)
                 } catch (_: Exception) { 500 }
 
                 override fun gcsMaxBytes(): Int = try {
-                    com.bitchat.android.ui.debug.DebugPreferenceManager.getGcsMaxFilterBytes(400)
+                    com.bitchat.android.diagnostics.DebugPreferenceManager.getGcsMaxFilterBytes(400)
                 } catch (_: Exception) { 400 }
 
                 override fun gcsTargetFpr(): Double = try {
-                    com.bitchat.android.ui.debug.DebugPreferenceManager.getGcsFprPercent(1.0) / 100.0
+                    com.bitchat.android.diagnostics.DebugPreferenceManager.getGcsFprPercent(1.0) / 100.0
                 } catch (_: Exception) { 0.01 }
             },
             hasPeersProvider = {
@@ -282,31 +285,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
 
     private fun isBleTransportEnabled(): Boolean {
         return try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().bleEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
         } catch (_: Exception) {
-            try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
         }
     }
     
-    /**
-     * Start periodic debug logging every 10 seconds
-     */
-    private fun startPeriodicDebugLogging() {
-        serviceScope.launch {
-            while (isActive) {
-                try {
-                    delay(10000) // 10 seconds
-                    if (isActive) { // Double-check before logging
-                        val debugInfo = getDebugStatus()
-                        Log.d(TAG, "Periodic debug status:\n$debugInfo")
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error in periodic debug logging: ${e.message}")
-                }
-            }
-        }
-    }
-
     /**
      * Setup delegate connections between components
      */
@@ -314,6 +298,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         // Provide nickname resolver to BLE broadcaster and debug manager
         try {
             val resolver: (String) -> String? = { pid -> peerManager.getPeerNickname(pid) }
+            nicknameResolver = resolver
             connectionManager.setNicknameResolver(resolver)
             debugManager?.setNicknameResolver(resolver)
         } catch (_: Exception) { }
@@ -514,15 +499,6 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     Log.e(TAG, "Failed to initiate Noise handshake with $peerID: ${e.message}")
                 }
             }
-            
-            override fun processNoiseHandshakeMessage(payload: ByteArray, peerID: String): ByteArray? {
-                return try {
-                    encryptionService.processHandshakeMessage(payload, peerID)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to process handshake message from $peerID: ${e.message}")
-                    null
-                }
-            }
 
             override fun onAuthenticatedPeerStateReceived(
                 peerID: String,
@@ -561,7 +537,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                         val senderPeerID = message.senderPeerID
                         if (senderPeerID != null) {
                             val nick = try { peerManager.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                            val preview = com.bitchat.android.ui.NotificationTextUtils.buildPrivateMessagePreview(message)
+                            val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
                             serviceNotificationManager.setAppBackgroundState(true)
                             serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                         }
@@ -769,7 +745,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         ) {
             // Log incoming for debug graphs (do not double-count anywhere else)
             try {
-                com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
+                com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().logIncoming(
                     packet = packet,
                     fromPeerID = peerID,
                     fromNickname = null,
@@ -799,7 +775,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     val peer = linkID?.let { connectionManager.getObservedPeerForLink(addr, it) }
                         ?: connectionManager.getObservedPeerForAddress(addr)
                     val nick = peer?.let { peerManager.getPeerNickname(it) } ?: "unknown"
-                    com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
+                    com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
                         .logPeerConnection(peer ?: "unknown", nick, addr, isInbound = !isClient)
                 } catch (_: Exception) { }
             }
@@ -925,40 +901,76 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
     }
     
     /**
-     * Stop all mesh services
+     * Stop all mesh services. Does nothing on an inactive mesh (which may still be started later);
+     * call [dispose] to unconditionally release a mesh regardless of whether it ever started.
      */
     fun stopServices() {
         if (!isActive) {
             Log.w(TAG, "Mesh service not active, ignoring stop request")
             return
         }
-        
+
         Log.i(TAG, "Stopping Bluetooth mesh service")
         isActive = false
         TransportBridgeService.unregister("BLE")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("BLE") } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("BLE") } catch (_: Exception) { }
-        
+
         // Send leave announcement
         sendLeaveAnnouncement()
-        
-        serviceScope.launch {
-            delay(200) // Give leave message time to send
 
-            // Stop all components
-            com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
-            connectionManager.stopServices()
-            peerManager.shutdown()
-            fragmentManager.shutdown()
-            securityManager.shutdown()
-            messageHandler.shutdown()
-            packetProcessor.shutdown()
-            
-            // Mark this instance as terminated and cancel its scope so it won't be reused
-            terminated = true
-            serviceScope.cancel()
-            Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            stopping = true
         }
+        serviceScope.launch {
+            try {
+                delay(200) // Give leave message time to send
+                com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("BLE")
+            } finally {
+                disposeNow()
+            }
+        }
+    }
+
+    /**
+     * Unconditionally disposes this mesh, even if it was never started (e.g. Bluetooth off,
+     * missing permissions, or BLE disabled in debug settings), releasing its scopes, debug
+     * resolver, broadcaster, and encryption state.
+     */
+    fun dispose() {
+        synchronized(lifecycleLock) {
+            if (stopping) return
+        }
+        disposeNow()
+    }
+
+    private fun disposeNow() {
+        synchronized(lifecycleLock) {
+            if (disposed) return
+            disposed = true
+            stopping = false
+        }
+        isActive = false
+        terminated = true
+
+        fun release(part: String, block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not release $part: ${e.javaClass.simpleName}")
+            }
+        }
+        release("debug nickname resolver") { nicknameResolver?.let { debugManager?.clearNicknameResolver(it) } }
+        release("connections") { connectionManager.stopServices() }
+        release("peers") { peerManager.shutdown() }
+        release("fragments") { fragmentManager.shutdown() }
+        release("security") { securityManager.shutdown() }
+        release("message handler") { messageHandler.shutdown() }
+        release("packet processor") { packetProcessor.shutdown() }
+        release("encryption") { encryptionService.shutdown() }
+        serviceScope.cancel()
+        Log.i(TAG, "BluetoothMeshService terminated and scope cancelled")
     }
 
     /**

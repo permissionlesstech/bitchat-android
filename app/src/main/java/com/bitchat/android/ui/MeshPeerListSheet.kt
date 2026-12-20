@@ -190,10 +190,8 @@ fun MeshPeerListSheet(
     val palette = LocalBitchatPalette.current
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
@@ -1858,7 +1856,9 @@ fun PrivateChatSheet(
     isPresented: Boolean,
     peerID: String,
     viewModel: ChatViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
+    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
@@ -1877,7 +1877,6 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
-    var showWalkieTalkie by remember(peerID) { mutableStateOf(false) }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -1887,9 +1886,14 @@ fun PrivateChatSheet(
     val activeMeshPeerID = contactResolution.meshPeerID
     val isWifiAware = activeMeshPeerID in wifiAwareConnected.keys || peerID in wifiAwareConnected.keys
 
-    // Start private chat when screen opens
+    // Start private chat when screen opens and release ownership cleanly when popped.
     LaunchedEffect(peerID) {
         viewModel.startPrivateChat(peerID)
+    }
+    DisposableEffect(peerID) {
+        onDispose {
+            viewModel.endPrivateChatIfShowing(peerID)
+        }
     }
 
     val isNostrPeer = peerID.startsWith("nostr_") || peerID.startsWith("nostr:")
@@ -1933,7 +1937,7 @@ fun PrivateChatSheet(
             val gh = GeohashConversationRegistry.get(peerID) ?: "geohash"
             val fullPubkey = GeohashAliasRegistry.get(peerID) ?: ""
             val name = if (fullPubkey.isNotEmpty()) {
-                viewModel.geohashViewModel.displayNameForGeohashConversation(fullPubkey, gh)
+                viewModel.displayNameForGeohashConversation(fullPubkey, gh)
             } else {
                 peerNicknames[peerID] ?: "Unknown"
             }
@@ -2032,18 +2036,10 @@ fun PrivateChatSheet(
     val liveTalkers by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
     }.collectAsStateWithLifecycle()
-    if (isPresented && showWalkieTalkie && walkieTarget != null) {
-        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
-            target = walkieTarget,
-            viewModel = viewModel,
-            onDismiss = { showWalkieTalkie = false }
-        )
-    }
 
     if (isPresented) {
-        BitchatBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = Modifier.imePadding()
         ) {
             val reactionPicker = rememberReactionPickerState()
             val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
@@ -2085,12 +2081,28 @@ fun PrivateChatSheet(
                     // Input section. No divider here: ChatInputSection draws its own fade and
                     // hairline.
 
-                    var messageText by remember(peerID) {
+                    var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
+                    var messageText by remember {
+                        val initial = viewModel.conversationDraft(peerID)
                         mutableStateOf(
                             androidx.compose.ui.text.input.TextFieldValue(
-                                viewModel.conversationDraft(peerID)
+                                text = initial,
+                                selection = androidx.compose.ui.text.TextRange(initial.length)
                             )
                         )
+                    }
+                    LaunchedEffect(peerID) {
+                        val resolved = resolvePrivateChatDraftOnPeerChange(
+                            previousPeerID = trackedDraftPeerID,
+                            newPeerID = peerID,
+                            currentValue = messageText,
+                            canonicalize = ContactDirectory::canonicalConversationId,
+                            loadDraft = viewModel::conversationDraft
+                        )
+                        trackedDraftPeerID = peerID
+                        if (resolved != messageText) {
+                            messageText = resolved
+                        }
                     }
 
                     ChatInputSection(
@@ -2185,7 +2197,7 @@ fun PrivateChatSheet(
                         titleTrailing = walkieTarget?.let { target ->
                             {
                                 WalkieTalkieHeaderButton(
-                                    onClick = { showWalkieTalkie = true },
+                                    onClick = { onOpenWalkieTalkie(target) },
                                     isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
                                         .talkerFor(target, liveTalkers) != null
                                 )
@@ -2254,7 +2266,7 @@ fun PrivateChatSheet(
                             // cluster reads close, encryption, verification, then favorite.
                             if (!isNostrPeer && !isNostrReachableFavorite) {
                                 ConversationHeaderAction(
-                                    onClick = { viewModel.showSecurityVerificationSheet() },
+                                    onClick = { onShowSecurityVerification(peerID) },
                                     contentDescription = stringResource(R.string.verify_title)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

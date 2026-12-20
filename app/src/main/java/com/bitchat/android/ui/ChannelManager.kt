@@ -9,6 +9,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import com.bitchat.android.model.BitchatMessage
 import java.util.*
+import com.bitchat.android.services.DataManager
 
 /**
  * Handles channel management including creation, joining, leaving, and encryption
@@ -106,11 +107,13 @@ class ChannelManager(
         saveChannelData()
     }
     
-    fun switchToChannel(channel: String?) {
+    fun switchToChannel(channel: String?, switchToMeshLocation: Boolean = true) {
         state.setCurrentChannel(channel)
         state.setSelectedPrivateChatPeer(null)
-        state.setSelectedLocationChannel(ChannelID.Mesh)
-        onSwitchToMeshLocation()
+        if (switchToMeshLocation) {
+            state.setSelectedLocationChannel(ChannelID.Mesh)
+            onSwitchToMeshLocation()
+        }
         
         // Clear unread count
         channel?.let { ch ->

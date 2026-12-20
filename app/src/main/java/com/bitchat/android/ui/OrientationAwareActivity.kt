@@ -3,7 +3,7 @@ package com.bitchat.android.ui
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import com.bitchat.android.utils.DeviceUtils
+import com.bitchat.android.util.DeviceUtils
 
 /**
  * Base activity that automatically sets orientation based on device type.

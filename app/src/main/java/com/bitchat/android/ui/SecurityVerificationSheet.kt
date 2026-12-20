@@ -80,83 +80,80 @@ fun SecurityVerificationSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    peerIDOverride: String? = null
 ) {
     if (!isPresented) return
 
-    val peerID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val selectedPeer by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val peerID = peerIDOverride ?: selectedPeer
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
 
     val palette = LocalBitchatPalette.current
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
-    BitchatBottomSheet(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SecurityVerificationHeader(onClose = onDismiss)
+    Column(modifier = modifier.fillMaxSize()) {
+        SecurityVerificationHeader(onClose = onDismiss)
 
-            if (peerID == null) {
-                PaperEmptyState(
-                    icon = Icons.Outlined.Fingerprint,
-                    title = stringResource(R.string.fingerprint_no_peer),
-                    modifier = Modifier.padding(top = 24.dp),
-                )
-            } else {
-                val selectedPeerID = peerID!!
-                val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
-                val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
-                val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
-                val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
-                val sessionState = resolveConversationSessionState(
-                    conversationID = selectedPeerID,
-                    activeMeshPeerID = activeMeshPeerID,
-                    peerSessionStates = peerSessionStates
-                )
-                val statusInfo = buildStatusInfo(
-                    isVerified = isVerified,
-                    sessionState = sessionState,
-                    palette = palette
+        if (peerID == null) {
+            PaperEmptyState(
+                icon = Icons.Outlined.Fingerprint,
+                title = stringResource(R.string.fingerprint_no_peer),
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        } else {
+            val selectedPeerID = peerID!!
+            val displayName = viewModel.resolvePeerDisplayNameForFingerprint(selectedPeerID)
+            val fingerprint = viewModel.getPeerFingerprintForDisplay(selectedPeerID)
+            val isVerified = fingerprint != null && verifiedFingerprints.contains(fingerprint)
+            val activeMeshPeerID = ContactDirectory.resolve(selectedPeerID).meshPeerID
+            val sessionState = resolveConversationSessionState(
+                conversationID = selectedPeerID,
+                activeMeshPeerID = activeMeshPeerID,
+                peerSessionStates = peerSessionStates
+            )
+            val statusInfo = buildStatusInfo(
+                isVerified = isVerified,
+                sessionState = sessionState,
+                palette = palette
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = PaperSpacing.Screen)
+                    .padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
+            ) {
+                SecurityStatusCard(
+                    displayName = displayName,
+                    statusInfo = statusInfo
                 )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = PaperSpacing.Screen)
-                        .padding(top = 8.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
-                ) {
-                    SecurityStatusCard(
-                        displayName = displayName,
-                        statusInfo = statusInfo
+                PaperCard(modifier = Modifier.fillMaxWidth()) {
+                    FingerprintBlock(
+                        title = stringResource(R.string.fingerprint_their),
+                        fingerprint = fingerprint
                     )
-
-                    PaperCard(modifier = Modifier.fillMaxWidth()) {
-                        FingerprintBlock(
-                            title = stringResource(R.string.fingerprint_their),
-                            fingerprint = fingerprint
-                        )
-                        PaperDivider()
-                        FingerprintBlock(
-                            title = stringResource(R.string.fingerprint_yours),
-                            fingerprint = viewModel.getMyFingerprint()
-                        )
-                    }
-
-                    SecurityVerificationActions(
-                        isVerified = isVerified,
-                        fingerprint = fingerprint,
-                        displayName = displayName,
-                        canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex),
-                        onStartHandshake = { viewModel.initiateMeshHandshake(selectedPeerID) },
-                        onVerify = { fp -> viewModel.verifyFingerprintValue(fp) },
-                        onUnverify = { fp -> viewModel.unverifyFingerprintValue(fp) }
+                    PaperDivider()
+                    FingerprintBlock(
+                        title = stringResource(R.string.fingerprint_yours),
+                        fingerprint = viewModel.getMyFingerprint()
                     )
                 }
+
+                SecurityVerificationActions(
+                    isVerified = isVerified,
+                    fingerprint = fingerprint,
+                    displayName = displayName,
+                    canStartHandshake = fingerprint == null && selectedPeerID.matches(peerHexRegex),
+                    onStartHandshake = { viewModel.initiateMeshHandshake(selectedPeerID) },
+                    onVerify = { fp -> viewModel.verifyFingerprintValue(fp) },
+                    onUnverify = { fp -> viewModel.unverifyFingerprintValue(fp) }
+                )
             }
         }
     }

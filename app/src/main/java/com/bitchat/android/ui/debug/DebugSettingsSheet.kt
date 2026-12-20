@@ -91,11 +91,12 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
+import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.mesh.BluetoothMeshService
-import com.bitchat.android.onboarding.PermissionManager
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.paperSliderColors
@@ -107,6 +108,9 @@ import com.bitchat.android.util.DistributionInfoProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugMessage
+import com.bitchat.android.diagnostics.ConnectionType
 
 // MARK: - Soft Paper building blocks for the developer sheet
 
@@ -524,7 +528,7 @@ fun DebugSettingsSheet(
                 val directMap = peers.associateWith { pid -> meshService.getPeerInfo(pid)?.isDirectConnection == true }
                 val devices = entries.map { (address, isClient, rssi) ->
                     val pid = mapping[address]
-                    com.bitchat.android.ui.debug.ConnectedDevice(
+                    com.bitchat.android.diagnostics.ConnectedDevice(
                         deviceAddress = address,
                         peerID = pid,
                         nickname = pid?.let { nicknames[it] },
@@ -560,9 +564,7 @@ fun DebugSettingsSheet(
 
     if (!isPresented) return
 
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-    ) {
+    BitchatScreenContainer {
         // Mark debug sheet visible/invisible to gate heavy work
         LaunchedEffect(Unit) { DebugSettingsManager.getInstance().setDebugSheetVisible(true) }
         DisposableEffect(Unit) {
@@ -1037,8 +1039,8 @@ fun DebugSettingsSheet(
                         } else {
                             connectedDevices.forEach { dev ->
                                 DebugWellRow {
-                                    if (dev.peerID != null) {
-                                        PaperDot(color = colorForPeer(PeerIdentity.mesh(dev.peerID), palette))
+                                    dev.peerID?.let { pid ->
+                                        PaperDot(color = colorForPeer(PeerIdentity.mesh(pid), palette))
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         DebugValue((dev.peerID ?: stringResource(R.string.unknown)) + " • ${dev.deviceAddress}")

@@ -27,14 +27,16 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
+import com.bitchat.android.ui.PeerIdentity
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
-import com.bitchat.watch.ui.theme.colorForPeer
 
 @Composable
 fun UserDetailScreen(
     peerID: String,
-    onOpenVerification: () -> Unit
+    onOpenVerification: () -> Unit,
+    onOpenWalkie: () -> Unit = {}
 ) {
     val mesh = WearMeshService.peek()
     val revision by WearPeerIdentityState.revision.collectAsState()
@@ -62,7 +64,7 @@ fun UserDetailScreen(
                             text = nickname,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = colorForPeer(nickname + peerID, palette),
+                            color = colorForPeer(PeerIdentity.mesh(peerID), palette),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -117,6 +119,24 @@ fun UserDetailScreen(
                         text = if (identity.isFavorite) "Favorited" else "Favorite",
                         maxLines = 1
                     )
+                }
+            }
+
+            // Live push-to-talk with this person, on a screen of its own.
+            item {
+                FilledTonalButton(
+                    onClick = onOpenWalkie,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_spec_walkie_talkie),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                ) {
+                    Text(text = "Walkie-talkie", maxLines = 1)
                 }
             }
 

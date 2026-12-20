@@ -42,11 +42,15 @@ class PlaceFeedManagerTest {
         var includeNeighbors: Boolean = true,
         var relays: List<String> = listOf("wss://relay-a.example", "wss://relay-b.example"),
         var relaysConnected: Boolean = true,
+        var canUplinkViaMesh: Boolean = false,
+        var meshUplinkSucceeds: Boolean = true,
         var liveTokenValid: Boolean = true
     ) {
         val relayConnectedFlow = MutableStateFlow(relaysConnected)
         val sentEvents = mutableListOf<Pair<NostrEvent, List<String>>>()
         val defaultRelayEvents = mutableListOf<NostrEvent>()
+        val meshUplinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
+        val gatewayDownlinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         /** Cells whose relays were connected before publishing, with the live token used. */
         val connectedCells = mutableListOf<Pair<String, Long?>>()
         val subscribedFilters = mutableListOf<NostrFilter>()
@@ -93,6 +97,14 @@ class PlaceFeedManagerTest {
                 publicIdentity = { publicId },
                 anyRelayConnected = { relaysConnected },
                 relayConnectedFlow = { relayConnectedFlow },
+                canUplinkViaMesh = { canUplinkViaMesh },
+                uplinkViaMesh = { event, geohash, token ->
+                    meshUplinks.add(Triple(event, geohash, token))
+                    meshUplinkSucceeds
+                },
+                onRelayEventForGateway = { event, geohash, token ->
+                    gatewayDownlinks.add(Triple(event, geohash, token))
+                },
                 includeNeighborCells = { includeNeighbors },
                 nowSeconds = { nowSec },
                 verifySignature = { it.isValidSignature() },
@@ -1006,5 +1018,428 @@ class PlaceFeedManagerTest {
         assertEquals(PlaceFeedState.IDLE, manager.state.value)
         assertNull(manager.ownPlacePubkey.value)
         assertNull(manager.ownPublicPubkey.value)
+        assertTrue(manager.activeGatewayGeohashes().isEmpty())
+    }
+
+    @Test
+    fun offlinePostReplyReactionAndDeletionUplinkViaMeshWithLiveToken() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(
+            backgroundScope,
+            dispatcher,
+            relaysConnected = false,
+            canUplinkViaMesh = true,
+            liveTokenValid = true
+        )
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = true)
+        assertTrue(syntheticGeohash in manager.activeGatewayGeohashes())
+
+        // 1. Offline top-level post uplinks with live token and does NOT trigger gateway rebroadcast.
+        val postDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Offline synthetic notice",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { postDone.complete(it) }
+        )
+        assertTrue(awaitReal(postDone))
+        val rootPost = manager.posts.value.single()
+
+        // 2. Offline reply uplinks via mesh.
+        val replyDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Offline synthetic reply",
+            nickname = "maple",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = rootPost.id, replyAuthorPubkey = rootPost.pubkey),
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { replyDone.complete(it) }
+        )
+        assertTrue(awaitReal(replyDone))
+
+        // 3. Offline reaction add (kind 7) and retract (kind 5) both uplink via mesh.
+        manager.toggleReaction("🔥", rootPost)
+        awaitCondition { manager.reactionsForPost(rootPost.id).isNotEmpty() }
+        manager.toggleReaction("🔥", rootPost)
+        awaitCondition { manager.reactionsForPost(rootPost.id).isEmpty() }
+
+        // 4. Offline post deletion (kind 5) uplinks via mesh.
+        manager.deletePost(rootPost)
+        awaitCondition { manager.posts.value.isEmpty() }
+
+        assertEquals(
+            listOf(
+                NostrKind.TEXT_NOTE,
+                NostrKind.TEXT_NOTE,
+                NostrKind.REACTION,
+                NostrKind.DELETION,
+                NostrKind.DELETION
+            ),
+            harness.meshUplinks.map { it.first.kind }
+        )
+        assertTrue(harness.meshUplinks.all { it.second == syntheticGeohash && it.third == 42L })
+        assertTrue(harness.gatewayDownlinks.isEmpty())
+    }
+
+    @Test
+    fun offlineGatewayUplinkWithEmptyGeoRelayLookupNeverFallsBackToDefaultRelays() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(
+            backgroundScope,
+            dispatcher,
+            relays = emptyList(),
+            relaysConnected = false,
+            canUplinkViaMesh = true
+        )
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+        assertTrue(syntheticGeohash in manager.activeGatewayGeohashes())
+
+        // Even with PUBLIC_IDENTITY selected, empty geo-relay lookup must NOT mirror/fallback to default relays.
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Mesh-only public key post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PUBLIC_IDENTITY,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+        assertTrue(awaitReal(done))
+        assertTrue(harness.sentEvents.isEmpty())
+        assertTrue(harness.defaultRelayEvents.isEmpty())
+        assertEquals(1, harness.meshUplinks.size)
+        assertEquals(NostrKind.TEXT_NOTE, harness.meshUplinks.single().first.kind)
+        assertEquals(syntheticGeohash, harness.meshUplinks.single().second)
+    }
+
+    @Test
+    fun gatewayInjectionPipelineValidatesDedupesExpiresDeletesAndNeverLoops() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        val post = NostrProtocol.createGeohashTextNote(
+            content = "Arrived from gateway",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+
+        // While Place Feed is closed, gateway injection is a no-op.
+        assertTrue(manager.activeGatewayGeohashes().isEmpty())
+        manager.injectGatewayEvent(post, syntheticGeohash)
+        assertTrue(manager.posts.value.isEmpty())
+
+        // Open Place Feed: valid post injects, duplicate is ignored, and it never re-emits to gateway.
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+        assertEquals(setOf(syntheticGeohash), manager.activeGatewayGeohashes())
+        manager.injectGatewayEvent(post, syntheticGeohash)
+        manager.injectGatewayEvent(post, syntheticGeohash)
+        assertEquals(1, manager.posts.value.size)
+        assertTrue(harness.gatewayDownlinks.isEmpty())
+
+        // Tampered signature is rejected when signatureAlreadyVerified = false.
+        val forged = post.copy(id = "f".repeat(64), content = "Forged gateway post")
+        manager.injectGatewayEvent(forged, syntheticGeohash, signatureAlreadyVerified = false)
+        assertEquals(1, manager.posts.value.size)
+
+        // Unsubscribed geohash is ignored.
+        val otherCellPost = NostrProtocol.createGeohashTextNote(
+            content = "Wrong cell",
+            geohash = "ezs42e",
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        manager.injectGatewayEvent(otherCellPost, "ezs42e")
+        assertEquals(1, manager.posts.value.size)
+
+        // Gateway reaction and author-verified gateway deletion flow through the same pipeline.
+        val reaction = NostrProtocol.createGeohashReactionEvent(
+            emoji = "🔥",
+            targetEventID = post.id,
+            targetAuthorPubkey = post.pubkey,
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        manager.injectGatewayEvent(reaction, syntheticGeohash)
+        assertEquals(1, manager.reactionsForPost(post.id).single().count)
+
+        val spoofedDelete = NostrProtocol.createDeleteEvent(
+            eventID = post.id,
+            senderIdentity = placeIdentity, // Different author
+            geohash = syntheticGeohash,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        manager.injectGatewayEvent(spoofedDelete, syntheticGeohash)
+        assertEquals(1, manager.posts.value.size)
+
+        val validDelete = NostrProtocol.createDeleteEvent(
+            eventID = post.id,
+            senderIdentity = peerIdentity,
+            geohash = syntheticGeohash,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        manager.injectGatewayEvent(validDelete, syntheticGeohash)
+        assertTrue(manager.posts.value.isEmpty())
+        assertTrue(harness.gatewayDownlinks.isEmpty())
+
+        // Closing Place Feed clears activeGatewayGeohashes and stops injection.
+        manager.close()
+        assertTrue(manager.activeGatewayGeohashes().isEmpty())
+    }
+
+    @Test
+    fun failedMeshOnlyUplinkDoesNotInsertOptimisticPostOrMutateReactionsAndDeletions() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(
+            backgroundScope,
+            dispatcher,
+            relays = emptyList(),
+            relaysConnected = false,
+            canUplinkViaMesh = true,
+            meshUplinkSucceeds = false
+        )
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+
+        // 1. Failed mesh-only post fails cleanly with no phantom local echo.
+        val failedPostDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Should fail cleanly when mesh handoff fails",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { failedPostDone.complete(it) }
+        )
+        assertFalse(awaitReal(failedPostDone))
+        assertTrue(manager.posts.value.isEmpty())
+        assertEquals("Failed to send post", manager.errorMessage.value)
+
+        // 2. Seed a post via successful mesh handoff, then fail reaction add/retract and post delete.
+        harness.meshUplinkSucceeds = true
+        val okPostDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Seeded via gateway",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { okPostDone.complete(it) }
+        )
+        assertTrue(awaitReal(okPostDone))
+        val seededPost = manager.posts.value.single()
+
+        // Metadata-only locationName refresh while relays remain empty preserves received/seeded posts.
+        manager.openPlace(syntheticGeohash, locationName = "Synthetic Harbor", isLiveDerived = false, isTeleported = true)
+        assertEquals(1, manager.posts.value.size)
+        assertEquals("Synthetic Harbor", manager.target.value?.locationName)
+
+        // Failed reaction add does not apply locally.
+        harness.meshUplinkSucceeds = false
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { manager.errorMessage.value == "Failed to update reaction" }
+        assertTrue(manager.reactionsForPost(seededPost.id).isEmpty())
+
+        // Succeed adding reaction, then fail retracting it -> reaction remains shown.
+        harness.meshUplinkSucceeds = true
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { manager.reactionsForPost(seededPost.id).isNotEmpty() }
+        harness.meshUplinkSucceeds = false
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { !manager.hasReactionInFlight() }
+        assertEquals(1, manager.reactionsForPost(seededPost.id).single().count)
+
+        // Failed post deletion keeps the post locally.
+        manager.deletePost(seededPost)
+        awaitCondition { manager.errorMessage.value == "Failed to delete post" }
+        assertEquals(1, manager.posts.value.size)
+    }
+
+    @Test
+    fun relayEventsForwardToGatewayForLiveAndFreshBackfillAndSkipStaleBackfill() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        // Pre-sign test fixtures before opening so runTest's virtual clock does not advance
+        // the initial-load fallback timer while Dispatchers.Default signs events.
+        val staleBackfill = NostrProtocol.createGeohashTextNote(
+            content = "Old historical post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 2 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val freshBackfill = NostrProtocol.createGeohashTextNote(
+            content = "Recent post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 120).toInt(),
+            powDifficulty = 0
+        )
+        val slowRelayBackfill = NostrProtocol.createGeohashTextNote(
+            content = "Late slow-relay historical post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 3 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val liveMissingRoot = NostrProtocol.createGeohashTextNote(
+            content = "Six-hour-old thread root fetched for live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 6 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val liveReply = NostrProtocol.createGeohashTextNote(
+            content = "Live reply to older root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = liveMissingRoot.id, replyAuthorPubkey = liveMissingRoot.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val afterRevoke = NostrProtocol.createGeohashTextNote(
+            content = "After revocation",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = true)
+        assertFalse(manager.initialLoadComplete.value)
+        val feedHandler = harness.lastEventHandler!!
+
+        // Pre-EOSE backfill: stale (2 hours old) is NOT forwarded, fresh (2 min old) IS forwarded.
+        feedHandler.invoke(staleBackfill)
+        feedHandler.invoke(freshBackfill)
+        assertEquals(listOf(freshBackfill.id), harness.gatewayDownlinks.map { it.first.id })
+        assertEquals(42L, harness.gatewayDownlinks.single().third)
+
+        // After first relay's EOSE: a slow second relay's 3-hour-old backfill is STILL skipped!
+        harness.lastEoseHandler?.invoke()
+        assertTrue(manager.initialLoadComplete.value)
+        feedHandler.invoke(slowRelayBackfill)
+        assertEquals(listOf(freshBackfill.id), harness.gatewayDownlinks.map { it.first.id })
+
+        // A live reply IS forwarded, and its live missing-target sweep fetches the 6h-old root and forwards it too.
+        feedHandler.invoke(liveReply)
+        assertEquals(listOf(freshBackfill.id, liveReply.id), harness.gatewayDownlinks.map { it.first.id })
+
+        advanceTimeBy(2_500L)
+        runCurrent()
+        // lastEventHandler now points to the live missing-target by-id subscription.
+        harness.lastEventHandler?.invoke(liveMissingRoot)
+        assertEquals(
+            listOf(freshBackfill.id, liveReply.id, liveMissingRoot.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
+
+        // Live-location revocation immediately empties activeGatewayGeohashes and blocks gateway injection.
+        harness.liveTokenValid = false
+        assertTrue(manager.activeGatewayGeohashes().isEmpty())
+        manager.injectGatewayEvent(afterRevoke, syntheticGeohash)
+        assertNull(manager.target.value)
+        assertTrue(manager.posts.value.isEmpty())
+    }
+
+    @Test
+    fun liveReplyOrReactionForwardsCachedBackfillRootOnceWithinAgeAndExpiryBounds() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        val cachedRoot2h = NostrProtocol.createGeohashTextNote(
+            content = "Two-hour-old backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 2 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val cachedRoot30h = NostrProtocol.createGeohashTextNote(
+            content = "Too-old backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val expiringRoot = NostrProtocol.createGeohashTextNote(
+            content = "Expiring backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            expiresAtSeconds = harness.nowSec + 60L,
+            createdAtSeconds = (harness.nowSec - 2 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val reply1 = NostrProtocol.createGeohashTextNote(
+            content = "First live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot2h.id, replyAuthorPubkey = cachedRoot2h.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val reply2 = NostrProtocol.createGeohashTextNote(
+            content = "Second live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot2h.id, replyAuthorPubkey = cachedRoot2h.pubkey),
+            createdAtSeconds = (harness.nowSec + 1).toInt(),
+            powDifficulty = 0
+        )
+        val replyToTooOld = NostrProtocol.createGeohashTextNote(
+            content = "Live reply to 30h root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot30h.id, replyAuthorPubkey = cachedRoot30h.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+        val feedHandler = harness.lastEventHandler!!
+
+        // Backfill loads all three older roots without forwarding any of them.
+        feedHandler.invoke(cachedRoot2h)
+        feedHandler.invoke(cachedRoot30h)
+        feedHandler.invoke(expiringRoot)
+        assertTrue(harness.gatewayDownlinks.isEmpty())
+
+        // First live reply forwards cachedRoot2h BEFORE reply1; second live reply does NOT re-forward cachedRoot2h.
+        feedHandler.invoke(reply1)
+        feedHandler.invoke(reply2)
+        assertEquals(
+            listOf(cachedRoot2h.id, reply1.id, reply2.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
+
+        // Reply to a 30h-old cached root (>24h gateway bound) forwards only the reply, not the stale root.
+        feedHandler.invoke(replyToTooOld)
+        assertEquals(
+            listOf(cachedRoot2h.id, reply1.id, reply2.id, replyToTooOld.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
+
+        // Advance clock past expiringRoot's NIP-40 expiration (before prune timer): live reply must not forward expired root.
+        harness.nowSec += 120L
+        val replyToExpired = NostrProtocol.createGeohashTextNote(
+            content = "Reply to now-expired root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = expiringRoot.id, replyAuthorPubkey = expiringRoot.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        feedHandler.invoke(replyToExpired)
+        assertFalse(harness.gatewayDownlinks.any { it.first.id == expiringRoot.id })
+        assertEquals(replyToExpired.id, harness.gatewayDownlinks.last().first.id)
     }
 }

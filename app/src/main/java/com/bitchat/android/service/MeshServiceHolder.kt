@@ -53,6 +53,16 @@ object MeshServiceHolder {
         }
     }
 
+    /**
+     * Triggers an immediate archive persist on the active shared gossip manager (if any) without
+     * disposing the underlying mesh transport yet, so callers like `AppShutdownCoordinator` can
+     * await disk completion before process termination even while a leave packet is draining.
+     */
+    fun flushArchive() {
+        val current = synchronized(this) { sharedGossipSyncManager }
+        try { current?.stop() } catch (_: Exception) { }
+    }
+
     @Synchronized
     fun startSharedGossip(owner: String) {
         val wasIdle = activeGossipOwners.isEmpty()
@@ -105,10 +115,11 @@ object MeshServiceHolder {
                     existing
                 } else {
                     android.util.Log.w(TAG, "Existing BluetoothMeshService not reusable; replacing with a fresh instance")
-                    // Best-effort stop before replacing
+                    // Best-effort stop and unconditional dispose before replacing
                     try { existing.stopServices() } catch (e: Exception) {
                         android.util.Log.w(TAG, "Error while stopping non-reusable instance: ${e.message}")
                     }
+                    dispose(existing)
                     val created = BluetoothMeshService(context.applicationContext)
                     android.util.Log.i(TAG, "Created new BluetoothMeshService (replacement)")
                     meshService = created
@@ -117,6 +128,7 @@ object MeshServiceHolder {
                 }
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Error checking service reusability; creating new instance: ${e.message}")
+                dispose(existing)
                 val created = BluetoothMeshService(context.applicationContext)
                 meshService = created
                 unifiedMeshService = null
@@ -165,7 +177,16 @@ object MeshServiceHolder {
         }
         sharedGossipSyncManager = null
         activeGossipOwners.clear()
+        meshService?.let(::dispose)
         meshService = null
         unifiedMeshService = null
+    }
+
+    private fun dispose(mesh: BluetoothMeshService) {
+        try {
+            mesh.dispose()
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Error while disposing BluetoothMeshService: ${e.javaClass.simpleName}")
+        }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
@@ -50,6 +51,8 @@ internal const val MENTION_CHIP_ALPHA_SELF = ChatVisualTokens.HighlightAlpha
 internal val MENTION_TOKEN_REGEX = Regex("@([\\p{L}0-9_]+(?:#[a-fA-F0-9]{4})?)")
 
 private val HASHTAG_TOKEN_REGEX = Regex("#([a-zA-Z0-9_]+)")
+private const val EMAIL_LOCAL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_%+"
+private const val URL_TRAILING_PUNCTUATION = ".,;:!?'\""
 
 /**
  * Get RSSI-based color for signal strength visualization
@@ -622,9 +625,11 @@ private fun appendIOSFormattedContent(
         }
     }
     
-    // Add all mention matches
+    // Add mention matches that are not the domain half of an email address.
     for (match in mentionMatches) {
-        allMatches.add(match.range to "mention") 
+        val before = content.getOrNull(match.range.first - 1)
+        if (before != null && before in EMAIL_LOCAL_CHARS) continue
+        allMatches.add(match.range to "mention")
     }
 
     // Add standalone geohash matches (e.g., "#9q") that are not part of another word
@@ -709,43 +714,55 @@ private fun appendIOSFormattedContent(
                 val mentionWeight = if (isMentionToMe) FontWeight.Bold else FontWeight.SemiBold
 
                 // A single outer span carrying the background makes the chip render as one
-                // continuous rectangle. Pushing the background per-token would leave hairline
+                // continuous rectangle. Applying per-token backgrounds would leave hairline
                 // seams between "@", the name and the "#abcd" suffix.
-                builder.pushStyle(SpanStyle(background = mentionColor.copy(alpha = chipAlpha)))
+                val displayBase = "@${truncateNickname(mBase)}"
+                val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
+                val tokenStart = builder.length + 1
+                builder.append(isolated)
+                val tokenEnd = builder.length - 1
+                val baseEnd = tokenStart + displayBase.length
 
-                builder.pushStyle(SpanStyle(
-                    color = mentionColor,
-                    fontWeight = mentionWeight
-                ))
-                builder.append("@")
-                builder.append(truncateNickname(mBase))
-                builder.pop()
+                builder.addStyle(
+                    SpanStyle(background = mentionColor.copy(alpha = chipAlpha)),
+                    start = tokenStart,
+                    end = tokenEnd
+                )
+                builder.addStyle(
+                    SpanStyle(
+                        color = mentionColor,
+                        fontWeight = mentionWeight
+                    ),
+                    start = tokenStart,
+                    end = baseEnd
+                )
 
                 // Hashtag suffix in lighter color
                 if (mSuffix.isNotEmpty()) {
-                    builder.pushStyle(SpanStyle(
-                        color = mentionColor.copy(alpha = SUFFIX_ALPHA),
-                        fontWeight = mentionWeight
-                    ))
-                    builder.append(mSuffix)
-                    builder.pop()
+                    builder.addStyle(
+                        SpanStyle(
+                            color = mentionColor.copy(alpha = SUFFIX_ALPHA),
+                            fontWeight = mentionWeight
+                        ),
+                        start = baseEnd,
+                        end = tokenEnd
+                    )
                 }
-
-                builder.pop() // background chip
             }
             "hashtag" -> {
                 // Render general hashtags like normal content
                 builder.pushStyle(plainStyle)
-                builder.append(matchText)
+                builder.append(RtlBidiHelper.isolateLtr(matchText))
                 builder.pop()
             }
             else -> {
                 if (type == "geohash") {
                     // Style geohash as a link and add click annotation
                     builder.pushStyle(linkStyle)
-                    val start = builder.length
-                    builder.append(matchText)
-                    val end = builder.length
+                    val isolated = RtlBidiHelper.isolateLtr(matchText)
+                    val start = builder.length + 1
+                    builder.append(isolated)
+                    val end = builder.length - 1
                     val geohash = matchText.removePrefix("#").lowercase()
                     builder.addStringAnnotation(
                         tag = "geohash_click",
@@ -755,18 +772,32 @@ private fun appendIOSFormattedContent(
                     )
                     builder.pop()
                 } else if (type == "url") {
-                    // Style URL as a link and add click annotation with the raw text
-                    builder.pushStyle(linkStyle)
-                    val start = builder.length
-                    builder.append(matchText)
-                    val end = builder.length
-                    builder.addStringAnnotation(
-                        tag = "url_click",
-                        annotation = matchText,
-                        start = start,
-                        end = end
-                    )
-                    builder.pop()
+                    // Keep wrapping punctuation outside the LTR isolate and link style,
+                    // while preserving balanced delimiters inside URLs (e.g. Wikipedia paths).
+                    val (linkText, trailing) = splitTrailingUrlPunctuation(matchText)
+                    if (linkText.isEmpty()) {
+                        builder.pushStyle(plainStyle)
+                        builder.append(matchText)
+                        builder.pop()
+                    } else {
+                        builder.pushStyle(linkStyle)
+                        val isolated = RtlBidiHelper.isolateLtr(linkText)
+                        val start = builder.length + 1
+                        builder.append(isolated)
+                        val end = builder.length - 1
+                        builder.addStringAnnotation(
+                            tag = "url_click",
+                            annotation = linkText,
+                            start = start,
+                            end = end
+                        )
+                        builder.pop()
+                        if (trailing.isNotEmpty()) {
+                            builder.pushStyle(plainStyle)
+                            builder.append(trailing)
+                            builder.pop()
+                        }
+                    }
                 } else {
                     // Fallback: treat as normal text
                     builder.pushStyle(plainStyle)
@@ -786,4 +817,29 @@ private fun appendIOSFormattedContent(
         builder.append(remainingText)
         builder.pop()
     }
+}
+
+private fun splitTrailingUrlPunctuation(url: String): Pair<String, String> {
+    var end = url.length
+    while (end > 0) {
+        val last = url[end - 1]
+        val shouldTrim = when (last) {
+            in URL_TRAILING_PUNCTUATION -> true
+            ')' -> countChar(url, ')', end) > countChar(url, '(', end)
+            ']' -> countChar(url, ']', end) > countChar(url, '[', end)
+            '}' -> countChar(url, '}', end) > countChar(url, '{', end)
+            else -> false
+        }
+        if (!shouldTrim) break
+        end--
+    }
+    return url.substring(0, end) to url.substring(end)
+}
+
+private fun countChar(text: String, target: Char, endExclusive: Int): Int {
+    var count = 0
+    for (i in 0 until endExclusive) {
+        if (text[i] == target) count++
+    }
+    return count
 }
