@@ -1,0 +1,328 @@
+package com.bitchat.android.groups
+
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.NostrCrypto
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.util.dataFromHexString
+import com.bitchat.android.util.hexEncodedString
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
+
+/** Synthetic person with keys derived from a small number, the same way as in the iOS vectors. */
+internal class TestPerson(val number: Int) {
+    private val privateKey = Ed25519PrivateKeyParameters(ByteArray(32) { number.toByte() }, 0)
+    val signingKey: ByteArray = privateKey.generatePublicKey().encoded
+    val fingerprint: String = sha256(ByteArray(32) { (number + 0x80).toByte() }).hexEncodedString()
+    val nickname = "member-$number"
+    val nostr: NostrIdentity = ByteArray(32) { (number + 0x10).toByte() }.hexEncodedString().let {
+        NostrIdentity(it, NostrCrypto.derivePublicKey(it), "", 0)
+    }
+
+    fun member(withRoute: Boolean = false) = GroupMember(
+        fingerprint, signingKey, nickname, nostr.publicKeyHex.takeIf { withRoute }
+    )
+
+    fun sign(data: ByteArray): ByteArray = Ed25519Signer().run {
+        init(true, privateKey)
+        update(data, 0, data.size)
+        generateSignature()
+    }
+}
+
+internal fun iosVector(name: String): ByteArray = requireNotNull(
+    TestPerson::class.java.getResource("/groups/ios-$name.hex")
+).readText().trim().dataFromHexString()!!
+
+internal class MemoryVault : GroupVault {
+    var bytes: ByteArray? = null
+    var isAvailable = true
+    var failsWrites = false
+    var writes = 0
+
+    override fun load(): GroupVault.Contents = when {
+        !isAvailable -> GroupVault.Contents.Unavailable
+        else -> bytes?.let { GroupVault.Contents.Data(it) } ?: GroupVault.Contents.Empty
+    }
+
+    override fun save(bytes: ByteArray): Boolean {
+        if (!isAvailable || failsWrites) return false
+        this.bytes = bytes
+        writes += 1
+        return true
+    }
+
+    override fun wipe(): Boolean {
+        bytes = null
+        return true
+    }
+}
+
+/**
+ * Several phones with a shared clock. Mesh links and relay connections can be switched on and off.
+ * Nothing is delivered until [run], so that callbacks arrive later, as they do in the app.
+ */
+internal class TestNetwork {
+    var nowMs = 1_700_000_000_000L
+    private val queue = ArrayDeque<() -> Unit>()
+    private val timers = mutableListOf<Pair<Long, () -> Unit>>()
+    private val links = mutableSetOf<Set<TestPhone>>()
+    val phones = mutableListOf<TestPhone>()
+
+    /** Phones whose mesh session went stale: what is sent to them over it is lost. */
+    val staleSessions = mutableSetOf<TestPhone>()
+
+    /** Phones whose link drops whatever is broadcast to them. */
+    val lossyLinks = mutableSetOf<TestPhone>()
+
+    /** Whether relays accept events. A refused event is not delivered. */
+    var relaysAccept = true
+    /** Relays keep events for phones that are offline. */
+    private val mailbox = mutableListOf<Pair<String, (TestPhone) -> Unit>>()
+
+    fun phone(number: Int, onNostr: Boolean = false) =
+        TestPhone(this, TestPerson(number)).also {
+            it.isOnNostr = onNostr
+            phones += it
+        }
+
+    fun later(action: () -> Unit) = queue.addLast(action)
+
+    fun run() {
+        while (true) (queue.removeFirstOrNull() ?: break)()
+    }
+
+    fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable {
+        val timer = nowMs + delayMs to action
+        timers += timer
+        return GroupEnvironment.Cancellable { timers.removeAll { it === timer } }
+    }
+
+    fun advance(durationMs: Long) {
+        val endMs = nowMs + durationMs
+        while (true) {
+            val next = timers.filter { it.first <= endMs }.minByOrNull { it.first } ?: break
+            timers.remove(next)
+            nowMs = next.first
+            next.second()
+            run()
+        }
+        nowMs = endMs
+    }
+
+    fun link(a: TestPhone, b: TestPhone) {
+        links += setOf(a, b)
+        a.coordinator.onPeerConnected(b.person.fingerprint)
+        b.coordinator.onPeerConnected(a.person.fingerprint)
+        run()
+    }
+
+    fun unlink(a: TestPhone, b: TestPhone) {
+        links -= setOf(a, b)
+    }
+
+    fun isLinked(a: TestPhone, fingerprint: String) =
+        links.any { pair -> a in pair && pair.any { it !== a && it.person.fingerprint == fingerprint } }
+
+    fun neighbours(phone: TestPhone) = phones.filter { setOf(phone, it) in links }
+
+    fun publish(pubkeyHex: String, onResult: (Boolean) -> Unit, deliver: (TestPhone) -> Unit) {
+        val isAccepted = relaysAccept
+        if (isAccepted) {
+            val recipient = phones.firstOrNull {
+                it.person.nostr.publicKeyHex == pubkeyHex && it.isOnNostr
+            }
+            if (recipient != null) later { deliver(recipient) } else mailbox += pubkeyHex to deliver
+        }
+        later { onResult(isAccepted) }
+    }
+
+    fun connectRelays(phone: TestPhone) {
+        phone.isOnNostr = true
+        val mine = mailbox.filter { it.first == phone.person.nostr.publicKeyHex }
+        mailbox -= mine.toSet()
+        mine.forEach { later { it.second(phone) } }
+        phone.coordinator.flush()
+        run()
+    }
+
+    fun disconnectRelays(phone: TestPhone) {
+        phone.isOnNostr = false
+        phone.coordinator.onRelaysDisconnected()
+        run()
+    }
+}
+
+internal class TestPhone(private val network: TestNetwork, val person: TestPerson) {
+    val groupVault = MemoryVault()
+    val outboxVault = MemoryVault()
+    val environment = TestEnvironment(network, this)
+    var isOnNostr = false
+    lateinit var store: GroupStore
+        private set
+    lateinit var outbox: GroupOutbox
+        private set
+    lateinit var coordinator: GroupCoordinator
+        private set
+
+    init {
+        restart()
+    }
+
+    /** Drops everything that is only in memory. Messages are kept by another part of the app. */
+    fun restart() {
+        store = GroupStore(groupVault)
+        outbox = GroupOutbox(outboxVault)
+        coordinator = GroupCoordinator(store, outbox, environment)
+        coordinator.load()
+    }
+
+    val group: BitchatGroup get() = store.groups.value.single()
+    val record: GroupRecord get() = requireNotNull(store.record(group.peerID))
+
+    fun knows(vararg others: TestPhone) = apply {
+        others.forEach { other ->
+            environment.people[other.person.fingerprint] = other.person
+        }
+    }
+
+    fun texts(conversationID: String): List<String> = environment.messages[conversationID]
+        .orEmpty().filter { it.sender != "system" }.map { it.content }
+
+    fun status(content: String): DeliveryStatus? = environment.messages.values.flatten()
+        .first { it.content == content }
+        .let { environment.statuses[it.id] ?: it.deliveryStatus }
+}
+
+internal class SentState(val kind: PendingState, val payload: ByteArray, val to: String)
+
+internal class TestEnvironment(
+    private val network: TestNetwork,
+    private val phone: TestPhone
+) : GroupEnvironment {
+    val people = linkedMapOf<String, TestPerson>()
+    val groupSupport = mutableMapOf<String, GroupSupport>()
+    /** Fingerprints of favorites, whose Nostr key is known without any group. */
+    val favorites = mutableSetOf<String>()
+    val blocked = mutableSetOf<String>()
+    val messages = mutableMapOf<String, MutableList<BitchatMessage>>()
+    val statuses = mutableMapOf<String, DeliveryStatus>()
+    val systemMessages = mutableListOf<String>()
+    val notifications = mutableListOf<String>()
+    val sentStates = mutableListOf<SentState>()
+    val broadcasts = mutableListOf<ByteArray>()
+    val nostrMessages = mutableListOf<ByteArray>()
+    val requestedSessions = mutableListOf<String>()
+    var openConversation: String? = null
+    var hasIdentity = true
+    var signingWorks = true
+
+    override val nowMs get() = network.nowMs
+    override val nickname get() = phone.person.nickname
+    override val myPeerID get() = phone.person.fingerprint.take(16)
+    override fun myFingerprint() = phone.person.fingerprint.takeIf { hasIdentity }
+    override fun mySigningKey() = phone.person.signingKey.takeIf { hasIdentity }
+    override fun sign(data: ByteArray) = phone.person.sign(data).takeIf { signingWorks }
+    override fun myNostrIdentity() = phone.person.nostr
+
+    override fun contacts() = people.values.map {
+        GroupContact(
+            it.fingerprint,
+            it.signingKey,
+            it.nickname,
+            groupSupport[it.fingerprint] ?: GroupSupport.SUPPORTED,
+            network.isLinked(phone, it.fingerprint),
+            favoriteNostrPubkeyHex(it.fingerprint)
+        )
+    }
+
+    override fun connectedPeerID(fingerprint: String) =
+        fingerprint.take(16).takeIf { network.isLinked(phone, fingerprint) }
+
+    override fun requestSession(fingerprint: String) {
+        requestedSessions += fingerprint
+    }
+
+    override fun isBlocked(fingerprint: String) = fingerprint in blocked
+
+    override fun favoriteNostrPubkeyHex(fingerprint: String) =
+        people[fingerprint]?.nostr?.publicKeyHex?.takeIf { fingerprint in favorites }
+
+    override fun sendState(payload: ByteArray, kind: PendingState, peerID: String) {
+        sentStates += SentState(kind, payload, peerID)
+        val recipient = network.neighbours(phone).single { it.environment.myPeerID == peerID }
+        if (recipient in network.staleSessions) return
+        network.later {
+            recipient.coordinator.onState(
+                GroupStateSender(phone.person.fingerprint), kind, payload
+            )
+        }
+    }
+
+    override fun broadcastMessage(payload: ByteArray) {
+        broadcasts += payload
+        network.neighbours(phone).filterNot { it in network.lossyLinks }.forEach {
+            network.later { it.coordinator.onMessage(payload, viaNostr = false) }
+        }
+    }
+
+    override val isNostrConnected get() = phone.isOnNostr
+
+    override fun sendStateViaNostr(
+        payload: ByteArray,
+        kind: PendingState,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        sentStates += SentState(kind, payload, pubkeyHex)
+        network.publish(pubkeyHex, onResult) { recipient ->
+            val known = recipient.environment.favorites.firstOrNull {
+                it == phone.person.fingerprint
+            }
+            recipient.coordinator.onState(
+                GroupStateSender(known, phone.person.nostr.publicKeyHex), kind, payload
+            )
+        }
+    }
+
+    override fun sendMessageViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        nostrMessages += payload
+        network.publish(pubkeyHex, onResult) { it.coordinator.onMessage(payload, viaNostr = true) }
+    }
+
+    override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean {
+        val conversation = messages.getOrPut(conversationID) { mutableListOf() }
+        if (conversation.any { it.id == message.id }) return false
+        return conversation.add(message)
+    }
+
+    override fun conversation(conversationID: String): List<BitchatMessage> =
+        messages[conversationID].orEmpty().toList()
+
+    override fun setDeliveryStatus(messageID: String, status: DeliveryStatus) {
+        statuses[messageID] = status
+    }
+
+    override fun deleteConversation(conversationID: String) {
+        messages.remove(conversationID)
+    }
+
+    override fun addSystemMessage(text: String) {
+        systemMessages += text
+    }
+
+    override fun isViewing(conversationID: String) = openConversation == conversationID
+
+    override fun notify(conversationID: String, title: String, text: String) {
+        notifications += text
+    }
+
+    override fun text(id: Int, vararg arguments: Any) =
+        (listOf("text", id) + arguments).joinToString("|")
+
+    override fun schedule(delayMs: Long, action: () -> Unit) = network.schedule(delayMs, action)
+}

@@ -19,6 +19,80 @@
     <string name="back">Back</string>
     <string name="people">People</string>
     <string name="channels">Channels</string>
+    <string name="groups" tools:ignore="MissingTranslation">Groups</string>
+    <string name="private_group" tools:ignore="MissingTranslation">Private group</string>
+    <string name="cd_group_chat" tools:ignore="MissingTranslation">Private group chat</string>
+    <plurals name="group_member_count" tools:ignore="MissingTranslation">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <string name="cd_group_member_actions" tools:ignore="MissingTranslation">Actions for %1$s</string>
+    <string name="group_new" tools:ignore="MissingTranslation">New group</string>
+    <string name="group_create" tools:ignore="MissingTranslation">Create</string>
+    <string name="group_name_label" tools:ignore="MissingTranslation">Group name</string>
+    <string name="group_name_hint" tools:ignore="MissingTranslation">Group name (e.g. Weekend Trip)</string>
+    <string name="group_create_explanation" tools:ignore="MissingTranslation">Messages are end-to-end encrypted. They travel over the Bluetooth mesh nearby and over Nostr when members are online.</string>
+    <string name="group_add_members_optional" tools:ignore="MissingTranslation">Add members (optional)</string>
+    <string name="group_add_members" tools:ignore="MissingTranslation">Add members</string>
+    <string name="group_add_selected" tools:ignore="MissingTranslation">Add</string>
+    <string name="group_no_candidates_create" tools:ignore="MissingTranslation">No nearby peers or favorites can be added yet. You can create the group now and add people later.</string>
+    <string name="group_no_candidates" tools:ignore="MissingTranslation">No other nearby peers or favorites can be added yet.</string>
+    <string name="group_info" tools:ignore="MissingTranslation">Group info</string>
+    <string name="group_members" tools:ignore="MissingTranslation">Members</string>
+    <string name="group_members_summary" tools:ignore="MissingTranslation">%1$d of %2$d members · Encrypted</string>
+    <string name="group_creator" tools:ignore="MissingTranslation">Creator</string>
+    <string name="group_co_admin" tools:ignore="MissingTranslation">Co-admin</string>
+    <string name="group_you" tools:ignore="MissingTranslation">%1$s (you)</string>
+    <string name="group_route_mesh" tools:ignore="MissingTranslation">Bluetooth</string>
+    <string name="group_route_nostr" tools:ignore="MissingTranslation">Nostr</string>
+    <string name="group_make_admin" tools:ignore="MissingTranslation">Make admin</string>
+    <string name="group_demote" tools:ignore="MissingTranslation">Demote</string>
+    <string name="group_remove" tools:ignore="MissingTranslation">Remove</string>
+    <string name="group_remove_title" tools:ignore="MissingTranslation">Remove %1$s?</string>
+    <string name="group_remove_explanation" tools:ignore="MissingTranslation">They can no longer read new messages. Messages they already received stay on their device.</string>
+    <string name="group_leave" tools:ignore="MissingTranslation">Leave group</string>
+    <string name="group_leave_title" tools:ignore="MissingTranslation">Leave this group?</string>
+    <string name="group_leave_explanation" tools:ignore="MissingTranslation">This deletes the group and its messages from this device. An admin has to add you again if you want to return.</string>
+    <string name="group_notification_title" tools:ignore="MissingTranslation">%1$s @ %2$s</string>
+    <string name="group_usage" tools:ignore="MissingTranslation">usage: /group create &lt;name> · invite @name · remove @name · leave · list</string>
+    <string name="group_usage_create" tools:ignore="MissingTranslation">usage: /group create &lt;name></string>
+    <string name="group_usage_invite" tools:ignore="MissingTranslation">usage: /group invite @name</string>
+    <string name="group_usage_remove" tools:ignore="MissingTranslation">usage: /group remove @name</string>
+    <string name="group_commands_mesh_only" tools:ignore="MissingTranslation">group commands work only in the mesh chat and in private group chats</string>
+    <string name="group_created" tools:ignore="MissingTranslation">created private group #%1$s</string>
+    <string name="group_invited" tools:ignore="MissingTranslation">invited %1$s to #%2$s</string>
+    <string name="group_removed_member" tools:ignore="MissingTranslation">removed %1$s and changed the group key</string>
+    <string name="group_promoted" tools:ignore="MissingTranslation">%1$s is now an admin</string>
+    <string name="group_demoted" tools:ignore="MissingTranslation">%1$s is no longer an admin</string>
+    <string name="group_left" tools:ignore="MissingTranslation">left #%1$s</string>
+    <string name="group_joined" tools:ignore="MissingTranslation">you joined #%1$s, invited by %2$s</string>
+    <string name="group_removed_from" tools:ignore="MissingTranslation">you were removed from #%1$s</string>
+    <string name="group_none" tools:ignore="MissingTranslation">you are not in any private groups</string>
+    <string name="group_list_header" tools:ignore="MissingTranslation">private groups:</string>
+    <string name="group_list_line" tools:ignore="MissingTranslation">#%1$s — %2$d/%3$d</string>
+    <string name="group_list_own_line" tools:ignore="MissingTranslation">#%1$s (creator) — %2$d/%3$d</string>
+    <string name="group_still_loading" tools:ignore="MissingTranslation">private groups are still loading, try again in a moment</string>
+    <string name="group_identity_not_ready" tools:ignore="MissingTranslation">your cryptographic identity is not ready yet</string>
+    <string name="group_name_too_long" tools:ignore="MissingTranslation">group names can have at most 40 characters</string>
+    <string name="group_create_failed" tools:ignore="MissingTranslation">could not create the group</string>
+    <string name="group_rotate_failed" tools:ignore="MissingTranslation">could not change the group key</string>
+    <string name="group_leave_failed" tools:ignore="MissingTranslation">could not leave the group</string>
+    <string name="group_open_first" tools:ignore="MissingTranslation">open a private group first</string>
+    <string name="group_admins_only" tools:ignore="MissingTranslation">only group admins can do that</string>
+    <string name="group_full" tools:ignore="MissingTranslation">a group can have at most %1$d members</string>
+    <string name="group_contact_unavailable" tools:ignore="MissingTranslation">that person is no longer reachable</string>
+    <string name="group_user_not_found" tools:ignore="MissingTranslation">user \'%1$s\' was not found</string>
+    <string name="group_not_a_member" tools:ignore="MissingTranslation">%1$s is not in this group</string>
+    <string name="group_name_ambiguous" tools:ignore="MissingTranslation">more than one person is called \'%1$s\'; use one of: %2$s</string>
+    <string name="group_already_member" tools:ignore="MissingTranslation">%1$s is already a member</string>
+    <string name="group_not_supported" tools:ignore="MissingTranslation">%1$s uses an app version without private groups</string>
+    <string name="group_support_unknown" tools:ignore="MissingTranslation">%1$s has not confirmed support for private groups yet, try again in a moment</string>
+    <string name="group_not_reachable" tools:ignore="MissingTranslation">%1$s is neither nearby nor reachable over Nostr</string>
+    <string name="group_cannot_remove_creator" tools:ignore="MissingTranslation">the creator of a group cannot be removed</string>
+    <string name="group_cannot_demote_creator" tools:ignore="MissingTranslation">the creator of a group is always an admin</string>
+    <string name="group_unavailable" tools:ignore="MissingTranslation">this private group is not available</string>
+    <string name="group_send_failed" tools:ignore="MissingTranslation">the message could not be encrypted</string>
+    <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
     <string name="online_users">Online Users</string>
     <string name="no_one_connected">No one connected</string>
     <string name="emergency_clear_hint">Triple tap to clear all data</string>
@@ -121,7 +195,6 @@
   <string name="notification_channel_geohash">Geohash Chats</string>
   <string name="notification_channel_geohash_description">Notifications for mentions and messages in geohash location channels</string>
   <string name="you">You</string>
-  <string name="cd_location_notes">Location notes</string>
   <string name="cd_teleported">Teleported</string>
   <string name="cd_open_location_channels">Open location and channel settings</string>
   <string name="cd_connected_peers">Connected peers</string>
@@ -135,6 +208,13 @@
   <string name="private_media_legacy_title" tools:ignore="MissingTranslation">Send without end-to-end encryption?</string>
   <string name="private_media_legacy_body" tools:ignore="MissingTranslation">%1$s cannot be sent encrypted to %2$s because their client is older. %3$s</string>
   <string name="private_media_legacy_send_once" tools:ignore="MissingTranslation">Send this file once</string>
+
+  <!-- Panic wipe confirmation and outcome -->
+  <string name="panic_confirm_title" tools:ignore="MissingTranslation">Wipe all data?</string>
+  <string name="panic_confirm_body" tools:ignore="MissingTranslation">This permanently deletes your identity, keys, messages, and media on this device and creates a new identity. It can\'t be undone.</string>
+  <string name="panic_confirm_action" tools:ignore="MissingTranslation">Wipe</string>
+  <string name="system_panic_completed" tools:ignore="MissingTranslation">all data wiped — new identity created</string>
+  <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
 
   <!-- File viewer dialog -->
   <string name="file_viewer_title">📎 File Received</string>
@@ -202,6 +282,8 @@
   <string name="about_pow_off">PoW Off</string>
   <string name="about_pow_on">PoW On</string>
   <string name="about_pow_tip">Add proof of work to geohash messages for spam deterrence.</string>
+  <string name="about_spam_filter_title">Spam Filter</string>
+  <string name="about_spam_filter_desc">Hide public messages from people who post too fast, repeat themselves, or flood links.</string>
   <string name="about_pow_difficulty">Difficulty: %1$d bits (~%2$s)</string>
   <string name="about_pow_difficulty_attempts">Difficulty %1$d requires ~%2$s hash attempts</string>
   <string name="about_pow_desc_none">No proof of work required</string>
@@ -353,7 +435,6 @@
   <string name="cd_offline_favorite">Offline favorite</string>
   <string name="cd_decrease_precision">Decrease precision</string>
   <string name="cd_increase_precision">Increase precision</string>
-  <string name="cd_select_geohash">Select geohash</string>
   <string name="cd_scroll_to_bottom">Scroll to bottom</string>
   <string name="cd_file">File</string>
   <string name="cd_image">Image</string>
@@ -369,6 +450,22 @@
 
   <string name="image_page_of">Image %1$d of %2$d</string>
   <string name="image_unavailable">Image unavailable</string>
+  <string name="remote_media_photo">Photo</string>
+  <string name="remote_media_voice_note">Voice note</string>
+  <string name="remote_media_file">File</string>
+  <string name="remote_media_tap_to_load">Tap to load from the internet</string>
+  <string name="remote_media_loading">Loading…</string>
+  <string name="remote_media_tap_to_retry">%1$s Tap to retry.</string>
+  <string name="remote_media_not_sent">Private media was not sent: %1$s</string>
+  <string name="private_media_unsupported_standard_nostr">Private media can\'t be sent to this Nostr contact. Their app only receives text.</string>
+  <string name="remote_media_error_tor">Tor is not connected yet.</string>
+  <string name="remote_media_error_server">The media server could not be reached.</string>
+  <string name="remote_media_error_gone">The file is no longer available.</string>
+  <string name="remote_media_error_unsafe">The file failed a safety check.</string>
+  <string name="remote_media_error_too_large">The file is larger than 2 MB.</string>
+  <string name="remote_media_error_type">Only photos and voice notes can be sent over the internet.</string>
+  <string name="remote_media_error_recipient">This contact can no longer be reached over the internet.</string>
+  <string name="remote_media_error_storage">The file could not be read or saved.</string>
   <string name="image_saved_to_downloads">Image saved to Downloads</string>
   <string name="image_save_failed">Failed to save image</string>
   <string name="pick_file">Pick file</string>
@@ -378,12 +475,18 @@
   <!-- Chat user sheet actions -->
   <string name="choose_action_message_or_user">Choose an action for this message or user</string>
   <string name="choose_action_user">Choose an action for this user</string>
+  <string name="action_reply_title">Reply</string>
+  <string name="reply_banner_title">Replying to @%1$s</string>
+  <string name="cd_cancel_reply">Cancel reply</string>
+  <string name="cd_quoted_message">Reply to %1$s: %2$s</string>
+  <string name="reply_show_original">Show original message</string>
+  <string name="reply_original_not_loaded">The original message is not in this chat</string>
+  <!-- Quoted in replies in place of media, like iOS. Sent to other people. -->
+  <string name="reply_preview_photo">Photo</string>
+  <string name="reply_preview_voice">Voice message</string>
+  <string name="reply_preview_file">File</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
-  <string name="action_slap_title">Slap %1$s</string>
-  <string name="action_slap_subtitle">Send a playful slap message</string>
-  <string name="action_hug_title">Hug %1$s</string>
-  <string name="action_hug_subtitle">Send a friendly hug message</string>
   <string name="action_block_title">Block %1$s</string>
     <string name="action_block_subtitle">Block all messages from this user</string>
     <string name="action_private_message_title">Message %1$s</string>
@@ -429,24 +532,143 @@
   <string name="location_level_province">Province</string>
   <string name="location_level_region">Region</string>
 
-  <!-- Location notes sheet -->
-  <string name="nearby_notes_reveal">check for notes left here</string>
-  <string name="nearby_notes_one">1 note left here — tap to read</string>
-  <!-- Explicit one/many copy mirrors iOS across locales without CLDR quantity gaps. -->
-  <string name="nearby_notes_many" tools:ignore="PluralsCandidate">%d notes left here — tap to read</string>
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d note</item>
-    <item quantity="other">#%1$s ± 1 • %2$d notes</item>
-  </plurals>
-  <string name="location_notes_description">Add short permanent notes to this location for other visitors to find.</string>
-  <string name="location_notes_relays_unavailable">Geo relays unavailable; notes paused</string>
-  <string name="location_notes_no_relays_title">No geo relays nearby</string>
-  <string name="location_notes_no_relays_desc">Notes rely on geo relays. Check connection and try again.</string>
-  <string name="loading_location_notes">Loading notes…</string>
-  <string name="location_notes_empty_title">No notes yet</string>
-  <string name="location_notes_empty_desc">Be the first to add one for this spot.</string>
   <string name="dismiss">Dismiss</string>
-  <string name="location_notes_input_placeholder">Add a note for this place</string>
+  <string name="location_level_building">Building</string>
+
+  <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
+  <string name="cd_open_place_feed">Open Place Feed</string>
+  <string name="place_feed_title">Place Feed</string>
+  <string name="place_feed_switch_place">Switch place</string>
+  <string name="place_feed_choose_place">Choose a place</string>
+  <string name="place_feed_search">Search posts</string>
+  <string name="place_feed_search_placeholder">Search posts or @names</string>
+  <string name="place_feed_scope_live">nearby</string>
+  <string name="place_feed_scope_remote">teleported</string>
+  <string name="place_feed_sort_latest">Latest</string>
+  <string name="place_feed_sort_top">Top</string>
+  <string name="place_feed_filter_all">All</string>
+  <string name="place_feed_filter_on_site">On-site</string>
+  <string name="place_feed_filter_pow">PoW</string>
+  <string name="place_feed_filter_verified">Verified</string>
+  <string name="place_feed_loading">Loading posts…</string>
+  <string name="place_feed_empty_title">No posts yet</string>
+  <string name="place_feed_empty_body">Be the first to post here.</string>
+  <string name="place_feed_filtered_empty_title">No matching posts</string>
+  <string name="place_feed_clear_filters">Clear filters</string>
+  <string name="place_feed_no_relays_title">Can\'t reach relays</string>
+  <string name="place_feed_no_relays_body">Check your connection and try again.</string>
+  <string name="place_feed_connecting_title">Connecting…</string>
+  <string name="place_feed_sort_toggle">Sort: %s</string>
+  <string name="place_feed_retry">Retry</string>
+  <string name="place_feed_time_now">now</string>
+  <string name="place_feed_time_minutes">%dm</string>
+  <string name="place_feed_time_hours">%dh</string>
+  <string name="place_feed_time_days">%dd</string>
+  <string name="place_feed_tag_you">you</string>
+  <string name="place_feed_tag_urgent">urgent</string>
+  <string name="place_feed_tag_pow">PoW %d</string>
+  <string name="place_feed_tag_teleported">teleported</string>
+  <string name="place_feed_tag_fades">fades %s</string>
+  <string name="place_feed_replying_to_short">↳ %s</string>
+  <string name="place_feed_trust_verified">Verified in person</string>
+  <string name="place_feed_trust_favorite">Favorite</string>
+  <string name="place_feed_open_thread">Open thread</string>
+  <string name="place_feed_view_author">View author</string>
+  <string name="place_feed_more_actions">More actions</string>
+  <string name="place_feed_copy_npub">Copy npub</string>
+  <string name="place_feed_action_reply">Reply</string>
+  <string name="place_feed_action_react">Add reaction</string>
+  <string name="place_feed_action_delete">Delete</string>
+  <string name="place_feed_action_block">Block</string>
+  <string name="place_feed_photo">Photo</string>
+  <string name="place_feed_photo_n">Photo %d</string>
+  <string name="place_feed_photo_load">Load photo</string>
+  <string name="place_feed_photo_tap_to_load">Tap to load</string>
+  <string name="place_feed_photo_size_kb">%d KB</string>
+  <string name="place_feed_photo_failed">Couldn\'t load photo</string>
+  <string name="place_feed_photo_retry">Tap to retry</string>
+  <string name="place_feed_photo_remove">Remove photo</string>
+  <string name="place_feed_photo_uploading">Uploading…</string>
+  <string name="place_feed_photo_upload_failed">Photo upload failed</string>
+  <string name="place_feed_composer_placeholder">Post to this place</string>
+  <string name="place_feed_reply_placeholder">Write a reply</string>
+  <string name="place_feed_replying_to">Replying to %s</string>
+  <string name="place_feed_cancel_reply">Cancel reply</string>
+  <string name="place_feed_identity_persona_short">persona</string>
+  <string name="place_feed_identity_persona_suffix">persona #%s</string>
+  <string name="place_feed_identity_public_short">public</string>
+  <string name="place_feed_expiry_title">Post lifetime</string>
+  <string name="place_feed_expiry_permanent">∞</string>
+  <string name="place_feed_expiry_permanent_long">Never expires</string>
+  <string name="place_feed_expiry_fades_after">Expires after %s</string>
+  <string name="place_feed_send">Post</string>
+  <string name="place_feed_sending">Posting</string>
+  <string name="place_feed_mining">Mining proof of work</string>
+  <string name="place_feed_back">Back</string>
+  <string name="place_feed_back_to_feed">Back to feed</string>
+  <string name="place_feed_thread_title">Thread</string>
+  <string name="place_feed_thread_no_replies">No replies yet</string>
+  <string name="place_feed_thread_gone_title">Post unavailable</string>
+  <string name="place_feed_thread_gone_body">It was deleted, expired or blocked.</string>
+  <plurals name="place_feed_reply_count">
+    <item quantity="one">%d reply</item>
+    <item quantity="other">%d replies</item>
+  </plurals>
+  <string name="place_feed_author_title">Author</string>
+  <string name="place_feed_author_you">This is you</string>
+  <string name="place_feed_author_verified">Verified in person</string>
+  <string name="place_feed_author_favorite">In your favorites</string>
+  <string name="place_feed_author_unknown">Not in your contacts</string>
+  <string name="place_feed_author_npub">npub</string>
+  <string name="place_feed_author_posts_here">Posts in this place</string>
+  <string name="place_feed_copy">Copy</string>
+  <string name="place_feed_copied">Copied</string>
+  <string name="place_feed_block_author">Block author</string>
+  <string name="place_feed_unblock_author">Unblock author</string>
+  <string name="place_feed_unblock">Unblock</string>
+  <string name="place_feed_block_confirm_title">Block %s?</string>
+  <string name="place_feed_block_confirm_body">You won\'t see their posts here or in location channels. Unblock anytime in settings.</string>
+  <string name="place_feed_delete_post_title">Delete post?</string>
+  <string name="place_feed_delete_reply_title">Delete reply?</string>
+  <string name="place_feed_delete_body">Relays will be asked to delete it. Copies may remain.</string>
+  <string name="place_feed_picker_title">Choose place</string>
+  <string name="place_feed_picker_active">Current channel</string>
+  <string name="place_feed_picker_active_channel">Current location channel</string>
+  <string name="place_feed_picker_nearby">Nearby</string>
+  <string name="place_feed_picker_locating">Finding nearby cells…</string>
+  <string name="place_feed_picker_bookmarks">Bookmarked</string>
+  <string name="place_feed_picker_custom">Any geohash</string>
+  <string name="place_feed_picker_invalid">Not a valid geohash</string>
+  <string name="place_feed_picker_open">Open</string>
+  <string name="place_feed_enable_location">Use my location</string>
+  <string name="place_feed_enable_location_desc">Stays on this device</string>
+  <string name="place_feed_settings_title">Settings</string>
+  <string name="place_feed_settings_identity">Post as</string>
+  <string name="place_feed_identity_persona">Place persona</string>
+  <string name="place_feed_identity_persona_desc">Unlinkable key for each place</string>
+  <string name="place_feed_identity_public">Public key</string>
+  <string name="place_feed_identity_public_desc">Same key everywhere</string>
+  <string name="place_feed_settings_posting">Posting</string>
+  <string name="place_feed_settings_expiry">Post lifetime</string>
+  <string name="place_feed_settings_pow_toggle">Proof of work</string>
+  <string name="place_feed_settings_pow_desc">Slows down spam when posting</string>
+  <string name="place_feed_settings_pow_estimate">~%s per post</string>
+  <string name="place_feed_settings_scope">Feed</string>
+  <string name="place_feed_settings_neighbors">Nearby cells</string>
+  <string name="place_feed_settings_neighbors_desc">Include surrounding areas</string>
+  <string name="place_feed_settings_default_sort">Default sort</string>
+  <string name="place_feed_settings_default_filter">Default filter</string>
+  <string name="place_feed_settings_media">Privacy</string>
+  <string name="place_feed_settings_autoload">Auto-load photos</string>
+  <string name="place_feed_settings_autoload_desc">Otherwise tap to load</string>
+  <string name="place_feed_settings_tor">Tor</string>
+  <string name="place_feed_settings_tor_desc">Routes relays and photos</string>
+  <string name="place_feed_tor_connected">connected</string>
+  <string name="place_feed_tor_connecting">connecting %d%%</string>
+  <string name="place_feed_tor_starting">starting</string>
+  <string name="place_feed_tor_off">off</string>
+  <string name="place_feed_settings_blocked">Blocked</string>
+  <string name="place_feed_settings_blocked_empty">No one blocked</string>
 
   <!-- Debug / Diagnostics -->
   <string name="debug_tools">Debug Tools</string>
@@ -575,8 +797,6 @@
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">Nobody around…</string>
   <string name="you_suffix"> (you)</string>
-  <string name="pan_zoom_instruction">Drag to spin · Pinch to zoom · Tap to focus</string>
-  <string name="select">Select</string>
   <string name="type_a_message_placeholder">Type a message…</string>
   <string name="mention_suggestion_at">@%1$s</string>
   <string name="mention">Mention</string>
@@ -593,6 +813,24 @@
   <string name="media_type_file">File</string>
 
   <!-- Notification text helpers -->
+  <string name="reaction_preview">Reacted %1$s</string>
+  <string name="cd_react_with">React with %1$s</string>
+  <string name="cd_more_emoji">More emoji</string>
+  <string name="emoji_search_hint">Search emoji</string>
+  <string name="emoji_search_results">Results</string>
+  <string name="emoji_search_empty">No emoji for “%1$s”</string>
+  <string name="cd_clear_search">Clear search</string>
+  <string name="cd_emoji_variants">Skin tones</string>
+  <string name="emoji_category_recent">Recently used</string>
+  <string name="emoji_category_smileys">Smileys &amp; emotion</string>
+  <string name="emoji_category_people">People</string>
+  <string name="emoji_category_animals">Animals &amp; nature</string>
+  <string name="emoji_category_food">Food &amp; drink</string>
+  <string name="emoji_category_travel">Travel &amp; places</string>
+  <string name="emoji_category_activity">Activities</string>
+  <string name="emoji_category_objects">Objects</string>
+  <string name="emoji_category_symbols">Symbols</string>
+  <string name="emoji_category_flags">Flags</string>
   <string name="notification_sent_image">📷 sent an image</string>
   <string name="notification_sent_voice">🎤 sent a voice message</string>
   <string name="notification_sent_file">📎 sent a file</string>
@@ -654,4 +892,48 @@
   <string name="about_app_language">App language</string>
   <string name="about_system_default">System default</string>
   <string name="about_select_language">Select language</string>
+    <string name="globe_live">live</string>
+    <string name="globe_connecting">connecting</string>
+    <string name="globe_offline">offline</string>
+    <string name="globe_hint_drag">spin</string>
+    <string name="globe_hint_pinch">zoom</string>
+    <string name="globe_hint_tap">tap a dot</string>
+    <string name="globe_no_activity">no recent activity</string>
+    <string name="cd_show_whole_globe">Show the whole globe</string>
+    <string name="cd_globe_activity">%1$d active chats, %2$d people online</string>
+    <string name="cd_channel_activity">%1$d people, %2$d messages in the last hour</string>
+
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Open walkie-talkie</string>
+    <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d nearby</string>
+    <string name="walkie_encrypted">encrypted</string>
+    <string name="walkie_hold_to_talk">hold to talk</string>
+    <string name="walkie_on_air">on air</string>
+    <string name="walkie_recording">recording</string>
+    <string name="walkie_release_to_cancel">release to cancel</string>
+    <string name="walkie_sending">sending…</string>
+    <string name="walkie_sent">sent</string>
+    <string name="walkie_sent_at_limit">sent · 1 minute limit</string>
+    <string name="walkie_canceled">canceled</string>
+    <string name="walkie_too_short">hold a little longer</string>
+    <string name="walkie_failed">microphone unavailable</string>
+    <string name="walkie_talking">%1$s is talking</string>
+    <string name="walkie_playing_live">playing live</string>
+    <string name="walkie_ready_live">streams live as you speak</string>
+    <string name="walkie_ready_voice_note">no live link · sends a voice note</string>
+    <string name="walkie_ready_live_off">live voice is off · sends a voice note</string>
+    <string name="walkie_hint_slide_cancel">slide away to cancel</string>
+    <string name="walkie_a11y_talk">start talking</string>
+    <string name="walkie_a11y_send">send</string>
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">Mesh bridge</string>
+    <string name="about_mesh_bridge_desc">Joins nearby mesh islands over the internet and shares internet with offline peers for location channels</string>
+    <string name="about_mesh_bridge_cell">Rendezvous cell: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">No rendezvous cell yet — needs location access or a nearby bridge peer</string>
+    <string name="bridge_people_section_title">Across the bridge</string>
+    <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
+    <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
+    <string name="cd_bridged_message">Arrived across a mesh bridge</string>
+    <string name="cd_bridged_peers">%1$d people across the bridge</string>
 </resources>

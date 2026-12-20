@@ -18,6 +18,7 @@ object MeshServiceHolder {
         private set
 
     private val activeGossipOwners = mutableSetOf<String>()
+    private var retiringGossipManager: GossipSyncManager? = null
 
     @Synchronized
     fun setGossipManager(
@@ -25,13 +26,30 @@ object MeshServiceHolder {
         signer: (BitchatPacket) -> BitchatPacket
     ) {
         val previous = sharedGossipSyncManager
-        if (previous !== mgr) {
-            try { previous?.stop() } catch (_: Exception) { }
+        if (previous !== mgr && previous != null) {
+            try { previous.stop() } catch (_: Exception) { }
+            previous.delegate = null
+            retiringGossipManager = previous
+        }
+        val prerequisite = retiringGossipManager?.takeIf { it !== mgr }
+        if (prerequisite != null) {
+            mgr.setArchivePrerequisite { prerequisite.awaitArchiveIdle() }
+            retiringGossipManager = null
         }
         sharedGossipSyncManager = mgr
         mgr.delegate = TransportGossipDelegate(signer)
         if (activeGossipOwners.isNotEmpty()) {
             mgr.start()
+        }
+    }
+
+    suspend fun awaitArchiveIdle() {
+        val (retiring, current) = synchronized(this) {
+            retiringGossipManager to sharedGossipSyncManager
+        }
+        retiring?.awaitArchiveIdle()
+        if (current != null && current !== retiring) {
+            current.awaitArchiveIdle()
         }
     }
 
@@ -136,8 +154,15 @@ object MeshServiceHolder {
     @Synchronized
     fun clear() {
         android.util.Log.d(TAG, "Clearing BluetoothMeshService from holder")
-        try { sharedGossipSyncManager?.clear() } catch (_: Exception) { }
-        try { sharedGossipSyncManager?.stop() } catch (_: Exception) { }
+        // Stop first so any dirty public archive is persisted before in-memory teardown,
+        // and preserve the persisted archive across ordinary service stop/restarts.
+        val retiring = sharedGossipSyncManager
+        try { retiring?.stop() } catch (_: Exception) { }
+        try { retiring?.clear(wipeArchive = false) } catch (_: Exception) { }
+        if (retiring != null) {
+            retiring.delegate = null
+            retiringGossipManager = retiring
+        }
         sharedGossipSyncManager = null
         activeGossipOwners.clear()
         meshService = null

@@ -68,6 +68,52 @@ class NostrPendingEventQueueTest {
         )
     }
 
+    @Test
+    fun `removeByOwner cancels only targeted owner entries`() {
+        val queue = NostrPendingEventQueue(capacity = 4)
+        queue.enqueue(event("bridge-out"), listOf("relay"), liveLocationToken = null, owner = "mesh-bridge-outbound")
+        queue.enqueue(event("bridge-relay"), listOf("relay"), liveLocationToken = null, owner = "mesh-bridge")
+        queue.enqueue(event("unowned"), listOf("relay"), liveLocationToken = null)
+
+        queue.removeByOwner("mesh-bridge-outbound")
+
+        assertEquals(
+            listOf("bridge-relay", "unowned"),
+            queue.pendingForRelay("relay").map { it.event.content }
+        )
+    }
+
+    @Test
+    fun `remove drops specific queue entry and pendingForRelay preserves guard`() {
+        val queue = NostrPendingEventQueue(capacity = 4)
+        var allowed = true
+        val guard: () -> Boolean = { allowed }
+        val guardedId = requireNotNull(
+            queue.enqueue(
+                event("guarded"),
+                listOf("relay"),
+                liveLocationToken = null,
+                owner = "mesh-bridge-outbound",
+                deliveryGuard = guard
+            )
+        )
+        queue.enqueue(event("other"), listOf("relay"), liveLocationToken = null)
+
+        val pending = queue.pendingForRelay("relay")
+        val guardedDelivery = pending.first { it.queueId == guardedId }
+        assertEquals("mesh-bridge-outbound", guardedDelivery.owner)
+        assertEquals(true, guardedDelivery.deliveryGuard?.invoke())
+
+        allowed = false
+        assertEquals(false, guardedDelivery.deliveryGuard?.invoke())
+
+        queue.remove(guardedId)
+        assertEquals(
+            listOf("other"),
+            queue.pendingForRelay("relay").map { it.event.content }
+        )
+    }
+
     private fun event(content: String): NostrEvent {
         val privateKey = "0".repeat(63) + "1"
         return NostrEvent(

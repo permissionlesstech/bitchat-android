@@ -44,7 +44,9 @@ RESULTS_DIR = "cache/testhook/results"
 DEVICE_TMP_DIR = "/data/local/tmp/meshlab"
 APP_FIXTURE_DIR = f"/data/data/{APPLICATION_ID}/cache/fixtures"
 
-WATCH_APPLICATION_ID = "com.bitchat.watch"
+# The watch ships under the phone's application ID (one Play listing); its classes keep
+# the com.bitchat.watch namespace.
+WATCH_APPLICATION_ID = APPLICATION_ID
 WATCH_TEST_HOOK_ACTION = "com.bitchat.watch.TEST_HOOK"
 WATCH_TEST_HOOK_COMPONENT = f"{WATCH_APPLICATION_ID}/com.bitchat.watch.testhook.WearTestHookReceiver"
 
@@ -265,7 +267,7 @@ class Device:
 
 
 class WatchDevice(Device):
-    """Pixel Watch running the com.bitchat.watch debug build.
+    """Pixel Watch running the Wear OS debug build.
 
     Same test-hook protocol as the phone; different package/hook, a smaller permission
     set (Bluetooth + notifications only), and wake tweaks that skip phone-only keyguard
@@ -280,7 +282,7 @@ class WatchDevice(Device):
             hook_action=WATCH_TEST_HOOK_ACTION,
             hook_component=WATCH_TEST_HOOK_COMPONENT,
             permissions=WATCH_PERMISSIONS,
-            activity_component=f"{WATCH_APPLICATION_ID}/.MainActivity",
+            activity_component=f"{WATCH_APPLICATION_ID}/com.bitchat.watch.MainActivity",
         )
 
     def wake(self) -> None:
@@ -532,6 +534,30 @@ def scenario_broadcast(a: Device, b: Device) -> dict:
     return {"send": send_result, "recv": recv_result}
 
 
+def scenario_broadcast_spam(a: Device, b: Device) -> dict:
+    """Spam filter on B: two near-copies from A are shown, the third is hidden, and A's next
+    ordinary message is still shown. Needs B's spam filter on, default limits, bypass off."""
+    id_a = whoami(a)["peer_id"]
+    # A fresh 32-character body per run keeps earlier runs out of B's ten-minute repeat window.
+    token = uuid.uuid4().hex[:16]
+    copies = [f"{token}{token} copy {mark}" for mark in "ABC"]
+    control = f"control {token} with different words, still delivered"
+    expected = [True, True, False, True]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        recvs = [pool.submit(b.cmd, "msg_recv", 45_000, contains=text) for text in [*copies, control]]
+        time.sleep(2)
+        for text in [*copies, control]:
+            a.cmd_ok("broadcast_msg", 30_000, content=text)
+        results = [recv.result() for recv in recvs]
+    delivered = [result.get("status") == "ok" for result in results]
+    if delivered != expected:
+        raise MeshLabError(f"expected delivery {expected} for copies A-C and control, got {delivered}")
+    for result in results:
+        if result.get("status") == "ok":
+            assert result["from"] == id_a, result
+    return {"delivered": delivered}
+
+
 def _ptt_one_way(
     sender: Device,
     receiver: Device,
@@ -679,6 +705,89 @@ def scenario_raw(a: Device, b: Device) -> dict:
     payload = b"meshlab-raw-" + uuid.uuid4().hex[:8].encode()
     result = a.cmd_ok("raw_send", 30_000, type="05", payload_hex=payload.hex())
     return {"send": result}
+
+
+def _group(device: Device, group: str) -> dict | None:
+    groups = device.cmd_ok("group_state")["groups"]
+    return next((g for g in groups if g["group"] == group), None)
+
+
+def _group_wait(device: Device, group: str, timeout_s: int = 90, **condition: object) -> dict:
+    result = device.cmd("group_wait", timeout_s * 1000, group=group, **condition)
+    if not result.get("reached"):
+        raise MeshLabError(f"[{device.alias}] group did not reach {condition}")
+    return result
+
+
+def _group_message(sender: Device, receiver: Device, group: str, label: str) -> str:
+    token = f"{label}-{uuid.uuid4().hex[:8]}"
+    sender.cmd_ok("group_send", group=group, content=token)
+    _group_wait(receiver, group, contains=token)
+    return token
+
+
+def scenario_group(a: Device, b: Device) -> dict:
+    """Private group between two phones: invite, both directions, co-admin, restart, removal.
+
+    A founds the group and invites B in one step. B is then made co-admin and demoted
+    again, leaves range and comes back, restarts, and is finally removed. Each step checks
+    the epoch on both phones and that messages arrive.
+    """
+    id_a, id_b = whoami(a), whoami(b)
+    fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Mesh Lab", invitees=fp_b)
+    group = created["group"]
+    steps: dict[str, object] = {"created": created["message"]}
+
+    _group_wait(b, group, epoch=2)
+    steps["a_to_b"] = _group_message(a, b, group, "a")
+    steps["b_to_a"] = _group_message(b, a, group, "b")
+
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=True)
+    state_b = _group_wait(b, group, epoch=3)
+    assert fp_b in _group(b, group)["admins"], state_b
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=False)
+    _group_wait(b, group, epoch=4)
+    assert fp_b not in _group(b, group)["admins"]
+    assert _group(b, group)["creator"] == fp_a
+    steps["co_admin"] = "promoted and demoted"
+
+    # Out of range: the message waits on A and arrives once B is back.
+    b.cmd_ok("ble", enabled=False)
+    away = f"away-{uuid.uuid4().hex[:8]}"
+    a.cmd_ok("group_send", group=group, content=away)
+    time.sleep(5)
+    b.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    _group_wait(b, group, timeout_s=180, contains=away)
+    steps["delivered_after_return"] = away
+
+    # B restarts: group, key and history are read back from the sealed store.
+    b.force_stop()
+    b.launch()
+    b.cmd_ok("start")
+    after = _group(b, group)
+    assert after is not None and after["epoch"] == 4, after
+    assert any(m["content"] == away for m in after["messages"]), after
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    steps["after_restart"] = _group_message(b, a, group, "restart")
+
+    a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    # The notice can be lost on a session that went stale while B restarted. A message B
+    # cannot open then makes B ask for the key, and A answers with the notice again.
+    a.cmd_ok("group_send", group=group, content=f"after-{uuid.uuid4().hex[:8]}")
+    _group_wait(b, group, absent=True)
+    assert _group(a, group)["epoch"] == 5
+    steps["removed"] = True
+    return steps
 
 
 # MARK: - session / identity churn scenarios
@@ -851,34 +960,162 @@ def scenario_identity_reset(a: Device, b: Device) -> dict:
 
 
 def scenario_file_oversize(a: Device, b: Device, fixtures: dict[str, dict]) -> dict:
-    """Oversized broadcast file must be rejected sender-side (>256 fragments)."""
-    fixture = fixtures["medium_512k.bin"]
+    """Oversized broadcast file must be rejected sender-side (> framed-file ceiling)."""
+    fixture = fixtures["large_2m.bin"]
     remote = a.push_fixture(fixture["path"])
     send = a.cmd("file_send", timeout_ms=60_000, path=remote)
     rejected = send.get("status") == "error" and "rejected" in send.get("error", "")
     if not rejected:
         raise MeshLabError(f"expected sender-side rejection, got: {send}")
     # Receiver must not see any file appear.
-    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="medium_512k")
+    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="large_2m")
     if recv.get("status") == "ok":
         raise MeshLabError(f"receiver unexpectedly saved an oversized file: {recv}")
     return {"send": send, "receiver_saw_file": False}
+
+
+def scenario_bridge_gateway(a: Device, b: Device) -> dict:
+    """Validate Internet Gateway (0x01/0x02) and Mesh Bridge (0x03/0x04) over live BLE.
+
+    Uses strictly synthetic geohash cell `u4pruy` and synthetic Nostr keys — never reads GPS.
+    Phone A acts as the opted-in bridge/gateway; Phone B starts with bridge OFF (offline/passive
+    mesh peer), verifies capability/cell discovery, gateway uplink & downlink, passive bridge
+    downlink, peer-cell adoption, nearby-only protection, and clean disable teardown.
+    """
+    cell = "u4pruy"
+    token = uuid.uuid4().hex[:8]
+    a_id = a.cmd("whoami")["peer_id"]
+
+    # 1. Enable bridge on A with synthetic cell; keep B disabled and wait for BLE announce discovery.
+    b_off = b.cmd("bridge_set", enabled=False, cell="")
+    a_on = a.cmd("bridge_set", enabled=True, cell=cell)
+    if not a_on.get("enabled") or a_on.get("active_cell") != cell:
+        raise MeshLabError(f"A failed to activate bridge with cell {cell}: {a_on}")
+
+    a.cmd("announce")
+    wait_peer = b.cmd(
+        "bridge_wait_peer",
+        cell=cell,
+        require_gateway=True,
+        require_bridge=True,
+        timeout_ms=30_000,
+    )
+    if wait_peer.get("status") != "ok" or not wait_peer.get("matched"):
+        raise MeshLabError(f"B did not observe A's GATEWAY/BRIDGE capability and TLV 0x06 cell: {wait_peer}")
+
+    # 2. Gateway uplink (TO_GATEWAY 0x01): B (bridge OFF) -> A (gateway ON).
+    a.cmd("bridge_select_channel", geohash=cell)
+    b.cmd("bridge_select_channel", geohash=cell)
+    gw_up_text = f"gw-up-{token}"
+    a_before_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_a_fut = ex.submit(
+            a.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_up_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_up = b.cmd("gateway_uplink_send", peer=a_id, geohash=cell, content=gw_up_text)
+        recv_a = recv_a_fut.result()
+    if send_up.get("status") != "ok":
+        raise MeshLabError(f"B gateway_uplink_send failed: {send_up}")
+    if recv_a.get("status") != "ok":
+        raise MeshLabError(f"A did not receive gateway uplink in geo:{cell}: {recv_a}")
+    a_after_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    if a_after_up <= a_before_up:
+        raise MeshLabError(f"A gateway_uplinks_accepted did not increment: {a_before_up} -> {a_after_up}")
+
+    # 3. Gateway downlink (FROM_GATEWAY 0x02): A broadcasts -> B (bridge OFF, passive) receives.
+    gw_down_text = f"gw-down-{token}"
+    b_before_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_b_fut = ex.submit(
+            b.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_down_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_down = a.cmd("gateway_downlink_inject", geohash=cell, content=gw_down_text)
+        recv_b = recv_b_fut.result()
+    if send_down.get("status") != "ok":
+        raise MeshLabError(f"A gateway_downlink_inject failed: {send_down}")
+    if recv_b.get("status") != "ok":
+        raise MeshLabError(f"B (bridge OFF) did not passively receive gateway downlink: {recv_b}")
+    b_after_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    if b_after_down <= b_before_down:
+        raise MeshLabError(f"B gateway_downlinks_received did not increment: {b_before_down} -> {b_after_down}")
+
+    # 4. Bridge downlink (FROM_BRIDGE 0x04): A injects remote rendezvous -> B (bridge OFF) receives in #mesh.
+    a.cmd("bridge_select_channel", geohash="")
+    b.cmd("bridge_select_channel", geohash="")
+    br_down_text = f"br-down-{token}"
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_br_fut = ex.submit(
+            b.cmd, "public_recv", contains=br_down_text, bridged=True, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        inject_br = a.cmd(
+            "bridge_downlink_inject", cell=cell, content=br_down_text, nickname="remote_lab"
+        )
+        recv_br = recv_br_fut.result()
+    if inject_br.get("status") != "ok":
+        raise MeshLabError(f"A bridge_downlink_inject failed: {inject_br}")
+    if recv_br.get("status") != "ok" or not recv_br.get("is_bridged"):
+        raise MeshLabError(f"B (bridge OFF) did not passively receive bridged #mesh message: {recv_br}")
+    b_state_after_br = b.cmd("bridge_state")
+    if not b_state_after_br.get("bridged_participants"):
+        raise MeshLabError(f"B did not record bridged participant: {b_state_after_br}")
+
+    # 5. Peer-cell adoption + TO_BRIDGE uplink (0x03) + nearby_only guard.
+    b_adopt = b.cmd("bridge_set", enabled=True)
+    if b_adopt.get("active_cell") != cell:
+        raise MeshLabError(f"B did not adopt A's advertised TLV 0x06 cell {cell}: {b_adopt}")
+
+    a_before_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+    br_up_text = f"br-up-{token}"
+    send_br_up = b.cmd("bridge_uplink_send", peer=a_id, cell=cell, content=br_up_text)
+    if send_br_up.get("status") != "ok":
+        raise MeshLabError(f"B bridge_uplink_send failed: {send_br_up}")
+    deadline = time.time() + 15.0
+    a_after_br_up = a_before_br_up
+    while time.time() < deadline:
+        a_after_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+        if a_after_br_up > a_before_br_up:
+            break
+        time.sleep(0.5)
+    if a_after_br_up <= a_before_br_up:
+        raise MeshLabError(f"A did not accept B's TO_BRIDGE uplink: {a_before_br_up} -> {a_after_br_up}")
+
+    # 6. Clean teardown: disable bridge on both devices.
+    a_off = a.cmd("bridge_set", enabled=False, cell="")
+    b_off2 = b.cmd("bridge_set", enabled=False, cell="")
+    if a_off.get("enabled") or a_off.get("active_cell") is not None:
+        raise MeshLabError(f"A failed clean bridge disable: {a_off}")
+    if b_off2.get("enabled") or b_off2.get("active_cell") is not None:
+        raise MeshLabError(f"B failed clean bridge disable: {b_off2}")
+
+    return {
+        "cell": cell,
+        "peer_discovery": wait_peer.get("matched"),
+        "gateway_uplink_event_id": send_up.get("event_id"),
+        "gateway_downlink_event_id": send_down.get("event_id"),
+        "bridge_downlink_sender": recv_br.get("sender"),
+        "bridge_cell_adopted": b_adopt.get("active_cell"),
+        "bridge_uplink_accepted_delta": a_after_br_up - a_before_br_up,
+    }
 
 
 SCENARIOS = {
     "dm": scenario_dm,
     "favorite_verification": scenario_favorite_verification,
     "broadcast": scenario_broadcast,
+    "broadcast_spam": scenario_broadcast_spam,
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
-    # Broadcast transfers are receiver-capped at 256 fragments (~120 KB); only
-    # the small fixture is end-to-end receivable.
+    # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
+    # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(
         a, b,
         make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["small_1k.bin"]),
     ),
     "file_oversize": lambda a, b: scenario_file_oversize(
-        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")))
+        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["large_2m.bin"])
     ),
     # Private media is hard-capped at 256 fragments (PrivateMediaTransfer), so only
     # the small fixture fits; larger sizes are expected to be rejected by the sender.
@@ -891,6 +1128,8 @@ SCENARIOS = {
     "raw": scenario_raw,
     "session_recovery": scenario_session_recovery,
     "identity_reset": scenario_identity_reset,
+    "group": scenario_group,
+    "bridge_gateway": scenario_bridge_gateway,
 }
 
 # Scenarios supported when device B is a watch (file scenarios are receive-only: phone sends,
@@ -899,6 +1138,7 @@ WATCH_SCENARIOS = [
     "dm",
     "favorite_verification",
     "broadcast",
+    "broadcast_spam",
     "ptt_dm",
     "ptt_broadcast",
     "raw",

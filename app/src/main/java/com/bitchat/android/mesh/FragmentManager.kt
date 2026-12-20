@@ -3,9 +3,10 @@ package com.bitchat.android.mesh
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
-import com.bitchat.android.protocol.MessagePadding
+import com.bitchat.android.protocol.PacketPayloadLimits
 import com.bitchat.android.model.FragmentPayload
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -17,22 +18,33 @@ import java.util.concurrent.ConcurrentHashMap
  * - Same reassembly logic and timeout handling
  * - Uses new FragmentPayload model for type safety
  */
-class FragmentManager {
-    
+class FragmentManager internal constructor(
+    private val clockMs: () -> Long
+) {
+    constructor() : this({ System.nanoTime() / 1_000_000L })
+
+    private data class FragmentSetMetadata(
+        val originalType: UByte,
+        val totalFragments: Int,
+        val startedAtMs: Long,
+        val lastFragmentAtMs: Long
+    )
+
     companion object {
         private const val TAG = "FragmentManager"
         // iOS values: 512 MTU threshold, 469 max fragment size (512 MTU - headers)
         private const val FRAGMENT_SIZE_THRESHOLD = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_SIZE_THRESHOLD // Matches iOS: if data.count > 512
         private const val MAX_FRAGMENT_SIZE = com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENT_SIZE        // Matches iOS: maxFragmentSize = 469 
-        private const val FRAGMENT_TIMEOUT = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_TIMEOUT_MS     // Matches iOS: 30 seconds cleanup
+        private const val FRAGMENT_TIMEOUT = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_TIMEOUT_MS     // Matches iOS: 30 seconds inactivity cleanup
+        private const val MAX_ASSEMBLY_LIFETIME = com.bitchat.android.util.AppConstants.Fragmentation.MAX_ASSEMBLY_LIFETIME_MS // 5 minutes max total lifetime
         private const val CLEANUP_INTERVAL = com.bitchat.android.util.AppConstants.Fragmentation.CLEANUP_INTERVAL_MS     // 10 seconds cleanup check
     }
     
     // Fragment storage - iOS equivalent: incomingFragments: [String: [Int: Data]]
     private val incomingFragments = ConcurrentHashMap<String, MutableMap<Int, ByteArray>>()
-    // iOS equivalent: fragmentMetadata: [String: (type: UInt8, total: Int, timestamp: Date)]
-    private val fragmentMetadata = ConcurrentHashMap<String, Triple<UByte, Int, Long>>() // originalType, totalFragments, timestamp
+    private val fragmentMetadata = ConcurrentHashMap<String, FragmentSetMetadata>()
     private val fragmentCumulativeSize = ConcurrentHashMap<String, Int>()
+    private val fragmentEntryCount = ConcurrentHashMap<String, Int>()
 
     private val fragmentStateLock = Any()
     private var globalBufferedBytes: Long = 0L
@@ -42,6 +54,7 @@ class FragmentManager {
     
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
     
     init {
         startPeriodicCleanup()
@@ -53,30 +66,51 @@ class FragmentManager {
      */
     /** Generic/public packets retain the full UInt16 fragment-count range. */
     fun createFragments(packet: BitchatPacket): List<BitchatPacket> =
-        createFragments(packet, 0xFFFF)
+        createFragments(packet, 0xFFFF, null)
 
     /**
-     * Create a fragment plan with a caller-selected bound. Private media uses
-     * 256 for cross-platform admission; generic/public traffic retains the
-     * UInt16 wire limit.
+     * Create a fragment plan with a caller-selected count bound. Private media
+     * uses 256 for cross-platform admission.
      */
-    fun createFragments(packet: BitchatPacket, maxFragments: Int): List<BitchatPacket> {
+    fun createFragments(packet: BitchatPacket, maxFragments: Int): List<BitchatPacket> =
+        createFragments(packet, maxFragments, null)
+
+    /**
+     * Create a fragment plan with caller-selected count and serialized frame-byte
+     * bounds. Public transport sends bound both count and frame bytes to the
+     * receiver's per-type reassembly ceiling.
+     */
+    fun createFragments(
+        packet: BitchatPacket,
+        maxFragments: Int,
+        maxFrameBytes: Int?
+    ): List<BitchatPacket> {
         try {
             if (maxFragments !in 1..0xFFFF) {
                 Log.w(TAG, "Rejecting invalid outbound fragment limit: $maxFragments")
                 return emptyList()
             }
-            val encoded = packet.toBinaryData()
-            if (encoded == null) {
+            if (maxFrameBytes != null && maxFrameBytes <= 0) {
+                Log.w(TAG, "Rejecting invalid outbound frame byte limit: $maxFrameBytes")
+                return emptyList()
+            }
+            // Fragment the unpadded frame directly; each fragment is encoded/padded independently.
+            // Ask the encoder to skip padding rather than un-padding afterwards:
+            // pad() declines a request needing more than 255 bytes and
+            // optimalBlockSize() returns the input size above 2048, so frames of
+            // 513-768, 1009-1792 and >=2033 bytes are never padded. Those end
+            // with the last byte of the signature, and unpad() reads a value of
+            // 0x01 as a one-byte pad and strips a real signature byte.
+            val fullData = packet.toBinaryData(padding = false)
+            if (fullData == null) {
                 Log.e(TAG, "Failed to encode packet to binary data")
                 return emptyList()
             }
-
-            // Fragment the unpadded frame; each fragment will be encoded (and padded) independently - iOS fix
-            val fullData = try {
-                MessagePadding.unpad(encoded)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to unpad data: ${e.message}", e)
+            if (maxFrameBytes != null && fullData.size > maxFrameBytes) {
+                Log.w(
+                    TAG,
+                    "Rejecting outbound packet of ${fullData.size} bytes (frame cap: $maxFrameBytes)"
+                )
                 return emptyList()
             }
 
@@ -188,17 +222,32 @@ class FragmentManager {
             // iOS: let fragmentID = packet.payload[0..<8].map { String(format: "%02x", $0) }.joined()
             val fragmentIDString = fragmentPayload.getFragmentIDString()
 
-            val maxFragments = com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID
+            // Fragments are already MTU-sized and never carry another fragment; matches iOS.
+            if (fragmentPayload.originalType == MessageType.FRAGMENT.value) {
+                Log.w(TAG, "Rejecting nested fragment claiming originalType=FRAGMENT")
+                return null
+            }
+
+            // 256 is the private-media v1 send cap; receive-side reassembly matches iOS (10,000).
+            val maxFragments = com.bitchat.android.util.AppConstants.Fragmentation.MAX_REASSEMBLY_FRAGMENTS
             if (fragmentPayload.total > maxFragments) {
                 Log.w(TAG, "Rejecting fragment with excessive total count: ${fragmentPayload.total} > $maxFragments")
                 return null
             }
 
             synchronized(fragmentStateLock) {
-                fragmentMetadata[fragmentIDString]?.let { (expectedType, expectedTotal, _) ->
-                    if (expectedTotal != fragmentPayload.total || expectedType != fragmentPayload.originalType) {
+                val now = clockMs()
+                fragmentMetadata[fragmentIDString]?.let { existing ->
+                    if (existing.totalFragments != fragmentPayload.total || existing.originalType != fragmentPayload.originalType) {
+                        // Reject the fragment, keep the stream. Fragment packets
+                        // are unauthenticated and both halves of the key are
+                        // attacker-choosable, so discarding the set here let one
+                        // crafted packet destroy a legitimate in-flight
+                        // reassembly. Nothing from a conflicting header is ever
+                        // stored, so keeping the set stays inside the same
+                        // memory bound; a stream that genuinely stalls is reaped
+                        // by the timeout sweep.
                         Log.w(TAG, "Rejecting fragment for $fragmentIDString: inconsistent metadata")
-                        removeFragmentSetLocked(fragmentIDString)
                         return null
                     }
                 }
@@ -212,10 +261,11 @@ class FragmentManager {
                     }
 
                     incomingFragments[fragmentIDString] = mutableMapOf()
-                    fragmentMetadata[fragmentIDString] = Triple(
-                        fragmentPayload.originalType,
-                        fragmentPayload.total,
-                        System.currentTimeMillis()
+                    fragmentMetadata[fragmentIDString] = FragmentSetMetadata(
+                        originalType = fragmentPayload.originalType,
+                        totalFragments = fragmentPayload.total,
+                        startedAtMs = now,
+                        lastFragmentAtMs = now
                     )
                     fragmentCumulativeSize[fragmentIDString] = 0
                 }
@@ -234,16 +284,36 @@ class FragmentManager {
                     return null
                 }
 
-                val oldEntrySize = fragmentMap[fragmentPayload.index]?.size ?: 0
+                val heldEntry = fragmentMap[fragmentPayload.index]
+                if (heldEntry != null && !heldEntry.contentEquals(fragmentPayload.data)) {
+                    // Duplicate delivery is normal in a mesh, but one index of a
+                    // stream must always carry the same bytes. Overwriting
+                    // last-wins let a crafted duplicate replace bytes already
+                    // received from the real sender. This protects indices
+                    // already held; an index still empty when the injected
+                    // fragment arrives is filled by whichever copy wins the
+                    // race, and nothing here can tell them apart.
+                    Log.w(TAG, "Rejecting fragment for $fragmentIDString: index ${fragmentPayload.index} already holds different bytes")
+                    return null
+                }
+                val oldEntrySize = heldEntry?.size ?: 0
                 val newSize = currentSize - oldEntrySize + fragmentPayload.data.size
-                val maxTotalBytes = com.bitchat.android.util.AppConstants.Fragmentation.MAX_FRAGMENT_TOTAL_BYTES
+                val entryOverhead = com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES
+                val overheadDelta = if (heldEntry == null) entryOverhead else 0
+                val maxTotalBytes = PacketPayloadLimits.maxFrameBytes(fragmentPayload.originalType)
                 if (newSize > maxTotalBytes) {
-                    Log.w(TAG, "Rejecting fragment for $fragmentIDString: cumulative size $newSize exceeds cap $maxTotalBytes")
-                    removeFragmentSetLocked(fragmentIDString)
+                    Log.w(TAG, "Rejecting fragment for $fragmentIDString: cumulative size $newSize exceeds cap $maxTotalBytes for type ${fragmentPayload.originalType}")
+                    // Only a set this fragment itself created has nothing worth
+                    // preserving. An oversized fragment must not be able to
+                    // destroy an assembly it did not start — same reasoning the
+                    // global-cap branch below already applies.
+                    if (isNewSet) {
+                        removeFragmentSetLocked(fragmentIDString)
+                    }
                     return null
                 }
 
-                val delta = (fragmentPayload.data.size - oldEntrySize).toLong()
+                val delta = (fragmentPayload.data.size - oldEntrySize + overheadDelta).toLong()
                 val maxGlobalBytes = com.bitchat.android.util.AppConstants.Fragmentation.MAX_GLOBAL_FRAGMENT_TOTAL_BYTES
                 if (globalBufferedBytes + delta > maxGlobalBytes) {
                     Log.w(TAG, "Rejecting fragment for $fragmentIDString: global buffered bytes exceed cap $maxGlobalBytes")
@@ -255,27 +325,54 @@ class FragmentManager {
 
                 fragmentMap[fragmentPayload.index] = fragmentPayload.data
                 fragmentCumulativeSize[fragmentIDString] = newSize
+                if (heldEntry == null) {
+                    fragmentEntryCount[fragmentIDString] = (fragmentEntryCount[fragmentIDString] ?: 0) + 1
+                    // Refresh inactivity timeout only on new indices, matching iOS
+                    // BLEFragmentAssemblyBuffer: a 1 MiB transfer takes >30s from fragment 0,
+                    // while replaying duplicates cannot pin a stalled stream alive.
+                    fragmentMetadata[fragmentIDString]?.let { meta ->
+                        fragmentMetadata[fragmentIDString] = meta.copy(lastFragmentAtMs = now)
+                    }
+                }
                 globalBufferedBytes += delta
+                if (isNewSet) {
+                    cleanupWakeup.trySend(Unit)
+                }
 
-                val expectedTotal = fragmentMetadata[fragmentIDString]?.second ?: fragmentPayload.total
+                val metadata = fragmentMetadata[fragmentIDString]
+                val expectedOriginalType = metadata?.originalType ?: fragmentPayload.originalType
+                val expectedTotal = metadata?.totalFragments ?: fragmentPayload.total
                 if (fragmentMap.size == expectedTotal) {
-                    // iOS reassembly logic: for i in 0..<total { if let fragment = fragments[i] { reassembled.append(fragment) } }
-                    val reassembledData = mutableListOf<Byte>()
+                    // Reassemble directly into a single ByteArray without per-byte boxing
+                    var totalSize = 0
+                    for (i in 0 until expectedTotal) {
+                        fragmentMap[i]?.let { totalSize += it.size }
+                    }
+                    val reassembledData = ByteArray(totalSize)
+                    var offset = 0
                     for (i in 0 until expectedTotal) {
                         fragmentMap[i]?.let { data ->
-                            reassembledData.addAll(data.asIterable())
+                            System.arraycopy(data, 0, reassembledData, offset, data.size)
+                            offset += data.size
                         }
                     }
 
-                    val originalPacket = BitchatPacket.fromBinaryData(reassembledData.toByteArray())
-                    if (originalPacket != null) {
-                        removeFragmentSetLocked(fragmentIDString)
+                    // Release the completed set immediately whether decoding succeeds or fails.
+                    removeFragmentSetLocked(fragmentIDString)
 
+                    val originalPacket = BitchatPacket.fromBinaryData(reassembledData)
+                    if (originalPacket != null) {
+                        if (originalPacket.type != expectedOriginalType) {
+                            Log.w(
+                                TAG,
+                                "Rejecting reassembled packet for $fragmentIDString: decoded type ${originalPacket.type} does not match claimed $expectedOriginalType"
+                            )
+                            return null
+                        }
                         val suppressedTtlPacket = originalPacket.copy(ttl = 0u.toUByte())
                         return suppressedTtlPacket
                     } else {
-                        val metadata = fragmentMetadata[fragmentIDString]
-                        Log.e(TAG, "Failed to decode reassembled packet (type=${metadata?.first}, total=${metadata?.second})")
+                        Log.e(TAG, "Failed to decode reassembled packet (type=$expectedOriginalType, total=$expectedTotal)")
                     }
                 }
             }
@@ -291,8 +388,11 @@ class FragmentManager {
         incomingFragments.remove(fragmentIDString)
         fragmentMetadata.remove(fragmentIDString)
         val bytes = fragmentCumulativeSize.remove(fragmentIDString)?.toLong() ?: 0L
-        if (bytes != 0L) {
-            globalBufferedBytes = (globalBufferedBytes - bytes).coerceAtLeast(0L)
+        val entries = fragmentEntryCount.remove(fragmentIDString)?.toLong() ?: 0L
+        val overhead = entries * com.bitchat.android.util.AppConstants.Fragmentation.FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES
+        val charged = bytes + overhead
+        if (charged != 0L) {
+            globalBufferedBytes = (globalBufferedBytes - charged).coerceAtLeast(0L)
         }
     }
     
@@ -311,21 +411,26 @@ class FragmentManager {
     }
     
     /**
-     * iOS cleanup - exactly matching performCleanup() implementation
-     * Clean old fragments (> 30 seconds old)
+     * Clean fragment sets that have either been idle past [FRAGMENT_TIMEOUT] ms
+     * or exceeded [MAX_ASSEMBLY_LIFETIME] ms since their first fragment.
      */
-    private fun cleanupOldFragments() {
+    internal fun cleanupOldFragments() {
         synchronized(fragmentStateLock) {
-            val now = System.currentTimeMillis()
-            val cutoff = now - FRAGMENT_TIMEOUT
+            val now = clockMs()
 
-            // iOS: let oldFragments = fragmentMetadata.filter { $0.value.timestamp < cutoff }.map { $0.key }
-            val oldFragments = fragmentMetadata.filter { it.value.third < cutoff }.map { it.key }
+            val oldFragments = fragmentMetadata.filter { (_, meta) ->
+                (now - meta.lastFragmentAtMs) > FRAGMENT_TIMEOUT ||
+                    (now - meta.startedAtMs) > MAX_ASSEMBLY_LIFETIME
+            }.map { it.key }
 
             for (fragmentID in oldFragments) {
                 removeFragmentSetLocked(fragmentID)
             }
         }
+    }
+
+    internal fun globalBufferedBytesForTesting(): Long = synchronized(fragmentStateLock) {
+        globalBufferedBytes
     }
     
     /**
@@ -341,22 +446,25 @@ class FragmentManager {
                 appendLine("Global Buffered Bytes: $globalBufferedBytes")
 
                 fragmentMetadata.forEach { (fragmentID, metadata) ->
-                    val (originalType, totalFragments, timestamp) = metadata
                     val received = incomingFragments[fragmentID]?.size ?: 0
-                    val ageSeconds = (System.currentTimeMillis() - timestamp) / 1000
+                    val ageSeconds = (clockMs() - metadata.startedAtMs) / 1000
                     val bytes = fragmentCumulativeSize[fragmentID] ?: 0
-                    appendLine("  - $fragmentID: $received/$totalFragments fragments, bytes=$bytes, type: $originalType, age: ${ageSeconds}s")
+                    appendLine("  - $fragmentID: $received/${metadata.totalFragments} fragments, bytes=$bytes, type: ${metadata.originalType}, age: ${ageSeconds}s")
                 }
             }
         }
     }
     
     /**
-     * Start periodic cleanup of old fragments - matches iOS maintenance timer
+     * Demand-driven cleanup of old fragments: suspends with zero wakeups while idle.
      */
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
+                if (fragmentMetadata.isEmpty()) {
+                    cleanupWakeup.receive()
+                    continue
+                }
                 delay(CLEANUP_INTERVAL)
                 cleanupOldFragments()
             }
@@ -371,6 +479,7 @@ class FragmentManager {
             incomingFragments.clear()
             fragmentMetadata.clear()
             fragmentCumulativeSize.clear()
+            fragmentEntryCount.clear()
             globalBufferedBytes = 0L
         }
     }
