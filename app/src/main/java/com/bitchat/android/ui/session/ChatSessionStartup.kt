@@ -79,10 +79,12 @@ class ChatSessionStartup @Inject constructor(
         try {
             val router = MessageRouter.getInstance(application, meshAccess.unified)
             val expiredHandler: (String) -> Unit = { messageID ->
-                messageManager.updateMessageDeliveryStatus(
-                    messageID,
-                    DeliveryStatus.Failed("Message expired before delivery")
-                )
+                scope.launch {
+                    messageManager.updateMessageDeliveryStatus(
+                        messageID,
+                        DeliveryStatus.Failed(MessageRouter.EXPIRED_FAILURE_REASON)
+                    )
+                }
             }
             router.onMessageExpired = expiredHandler
             sessionScope.addOnCleared {

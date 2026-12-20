@@ -98,9 +98,19 @@ class MessageSender @Inject constructor(
         recipientNickname: String,
         messageId: String
     ) {
-        MessageRouter
+        val route = MessageRouter
             .getInstance(application, meshAccess.unified)
             .sendPrivate(content, peerID, recipientNickname, messageId)
+        when (route) {
+            MessageRouter.RouteResult.NOSTR ->
+                messageManager.updateMessageDeliveryStatus(messageId, DeliveryStatus.Sent)
+            MessageRouter.RouteResult.DROPPED ->
+                messageManager.updateMessageDeliveryStatus(
+                    messageId,
+                    DeliveryStatus.Failed("Message could not be sent")
+                )
+            else -> Unit
+        }
     }
 
     override fun onOpenPrivateChat(peerID: String) {

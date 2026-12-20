@@ -262,6 +262,9 @@ class CommandProcessor(
         when {
             peer != null -> {
                 messageManager.clearPrivateMessages(peer)
+                runCatching {
+                    com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peer)
+                }
                 // Clearing history keeps the conversation open for subsequent messages.
                 state.setSelectedPrivateChatPeer(peer)
             }

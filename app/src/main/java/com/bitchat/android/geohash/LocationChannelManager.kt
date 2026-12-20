@@ -130,7 +130,9 @@ class LocationChannelManager private constructor(private val context: Context) {
 
     init {
         // Choose the best location provider
-        val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+        val availability = runCatching {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+        }.getOrElse { ConnectionResult.SERVICE_MISSING }
         locationProvider = if (availability == ConnectionResult.SUCCESS) {
             Log.i(TAG, "Using FusedLocationProvider (Google Play Services)")
             FusedLocationProvider(context)
