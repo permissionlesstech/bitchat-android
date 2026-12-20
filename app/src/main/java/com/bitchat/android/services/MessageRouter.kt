@@ -77,12 +77,23 @@ class MessageRouter private constructor(
         val nextHandshakeAttemptAtMs: Long
     )
 
+    private data class DispatchGuard(
+        val persistenceGeneration: Long,
+        val cancellationRevision: Long,
+        val conversationID: String,
+        val scopes: Set<String>,
+        val blockCheckIds: Set<String>
+    )
+
     private sealed interface RouterSideEffect {
+        val guard: DispatchGuard
+
         data class SendGeohashNostr(
             val content: String,
             val recipientHex: String,
             val messageID: String,
-            val sourceGeohash: String
+            val sourceGeohash: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
         data class SendMesh(
@@ -90,37 +101,48 @@ class MessageRouter private constructor(
             val content: String,
             val target: String,
             val nickname: String,
-            val messageID: String
+            val messageID: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
         data class SendStandardNip17(
             val route: NostrRoute.StandardNip17Plaintext,
             val content: String,
             val nickname: String,
-            val messageID: String
+            val messageID: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
         data class SendBitChatNostr(
             val content: String,
             val target: String,
             val nickname: String,
-            val messageID: String
+            val messageID: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
         data class SendAccountNostr(
             val content: String,
             val accountPubkeyHex: String,
-            val messageID: String
+            val messageID: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
         data class KickHandshake(
             val service: MeshService,
-            val meshTarget: String
+            val meshTarget: String,
+            override val guard: DispatchGuard
         ) : RouterSideEffect
 
-        data class NotifySent(val messageID: String) : RouterSideEffect
+        data class NotifySent(
+            val messageID: String,
+            override val guard: DispatchGuard
+        ) : RouterSideEffect
 
-        data class NotifyExpired(val messageID: String) : RouterSideEffect
+        data class NotifyExpired(
+            val messageID: String,
+            override val guard: DispatchGuard
+        ) : RouterSideEffect
     }
 
     private sealed interface PersistenceOp {
@@ -142,6 +164,7 @@ class MessageRouter private constructor(
         private val OUTBOX_RETRY_BACKOFF_MS = AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS
         private val NOSTR_OUTBOX_RETRY_BACKOFF_MS = AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS
         private val HANDSHAKE_RETRY_BACKOFF_MS = AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS
+        private const val MAX_CANCELLED_SCOPE_REVISIONS = 256
         internal const val EXPIRED_FAILURE_REASON = "Message expired before delivery"
 
         @Volatile private var INSTANCE: MessageRouter? = null
@@ -309,6 +332,9 @@ class MessageRouter private constructor(
     private val persistenceScope = CoroutineScope(persistenceDispatcher + SupervisorJob())
     private val persistenceOps = Channel<PersistenceOp>(Channel.UNLIMITED)
     private var persistenceGeneration: Long = 0L
+    private var cancellationRevision: Long = 0L
+    private var evictedCancellationRevision: Long = 0L
+    private val cancelledScopeRevisions = ArrayDeque<Pair<Long, Set<String>>>()
     private var initialLoadCompleted: Boolean = false
     private var deferredRecoveryActive: Boolean = false
     private var stateRevision: Long = 0L
@@ -335,6 +361,9 @@ class MessageRouter private constructor(
         val deferred = CompletableDeferred<Boolean>()
         synchronized(this) {
             persistenceGeneration++
+            cancellationRevision++
+            evictedCancellationRevision = cancellationRevision
+            cancelledScopeRevisions.clear()
             initialLoadCompleted = true
             deferredRecoveryActive = false
             stateRevision = 0L
@@ -355,6 +384,9 @@ class MessageRouter private constructor(
         stopOutboxScheduler()
         synchronized(this) {
             persistenceGeneration++
+            cancellationRevision++
+            evictedCancellationRevision = cancellationRevision
+            cancelledScopeRevisions.clear()
             initialLoadCompleted = true
             deferredRecoveryActive = false
             stateRevision = 0L
@@ -439,7 +471,8 @@ class MessageRouter private constructor(
                     return@synchronized RouteResult.DROPPED
                 }
                 Log.d(TAG, "Routing PM via Nostr (geohash) to alias ${toPeerID.take(12)}… id=${messageID.take(8)}…")
-                effects.add(RouterSideEffect.SendGeohashNostr(content, recipientHex, messageID, sourceGeohash))
+                val guard = captureDispatchGuardLocked(toPeerID, recipientHex)
+                effects.add(RouterSideEffect.SendGeohashNostr(content, recipientHex, messageID, sourceGeohash, guard))
                 RouteResult.NOSTR
             } else {
                 val now = clock()
@@ -470,7 +503,8 @@ class MessageRouter private constructor(
                         ),
                         effects
                     )
-                    effects.add(RouterSideEffect.SendMesh(currentMesh, content, meshTarget, recipientNickname, messageID))
+                    val guard = captureDispatchGuardLocked(conversationID, toPeerID, meshTarget)
+                    effects.add(RouterSideEffect.SendMesh(currentMesh, content, meshTarget, recipientNickname, messageID, guard))
                     RouteResult.MESH
                 } else {
                     val nostrRoute = resolveNostrRoute(toPeerID, conversationID, nostrTarget)
@@ -483,7 +517,13 @@ class MessageRouter private constructor(
                                 RouteResult.DROPPED
                             } else if (isNostrReady()) {
                                 Log.d(TAG, "Routing plain NIP-17 PM via Nostr to ${conversationID.take(32)}… msg_id=${messageID.take(8)}…")
-                                effects.add(RouterSideEffect.SendStandardNip17(nostrRoute, content, recipientNickname, messageID))
+                                val guard = captureDispatchGuardLocked(
+                                    conversationID,
+                                    toPeerID,
+                                    nostrRoute.target,
+                                    nostrRoute.accountPubkeyHex.orEmpty()
+                                )
+                                effects.add(RouterSideEffect.SendStandardNip17(nostrRoute, content, recipientNickname, messageID, guard))
                                 RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued plain NIP-17 PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
@@ -522,7 +562,8 @@ class MessageRouter private constructor(
                                     ),
                                     effects
                                 )
-                                effects.add(RouterSideEffect.SendBitChatNostr(content, nostrRoute.target, recipientNickname, messageID))
+                                val guard = captureDispatchGuardLocked(conversationID, toPeerID, nostrRoute.target)
+                                effects.add(RouterSideEffect.SendBitChatNostr(content, nostrRoute.target, recipientNickname, messageID, guard))
                                 RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued mutual-favorite PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
@@ -548,7 +589,8 @@ class MessageRouter private constructor(
                         is NostrRoute.AccountBitChat -> {
                             if (isNostrReady()) {
                                 Log.d(TAG, "Routing account DM via Nostr to ${nostrRoute.accountPubkeyHex.take(16)}… msg_id=${messageID.take(8)}…")
-                                effects.add(RouterSideEffect.SendAccountNostr(content, nostrRoute.accountPubkeyHex, messageID))
+                                val guard = captureDispatchGuardLocked(conversationID, toPeerID, nostrRoute.accountPubkeyHex)
+                                effects.add(RouterSideEffect.SendAccountNostr(content, nostrRoute.accountPubkeyHex, messageID, guard))
                                 RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued account DM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
@@ -597,8 +639,8 @@ class MessageRouter private constructor(
             }
         }
 
-        executeSideEffects(effects)
-        return result
+        val suppressedMessageIDs = executeSideEffects(effects)
+        return if (messageID in suppressedMessageIDs) RouteResult.DROPPED else result
     }
 
     /**
@@ -612,6 +654,10 @@ class MessageRouter private constructor(
     private fun cancelOutboxForLocked(peerID: String): Int {
         val scopes = matchingPeerScopes(peerID)
         if (scopes.isEmpty()) return 0
+
+        // Advance the scoped cancellation revision even when outbox is already empty so any
+        // side effects collected before the monitor was released are invalidated before dispatch.
+        recordScopeCancellationLocked(scopes)
 
         if (!initialLoadCompleted || deferredRecoveryActive) {
             pendingPreLoadCancelledScopes.add(scopes)
@@ -808,6 +854,7 @@ class MessageRouter private constructor(
             val meshReady = meshTarget != null && isReady(currentMesh, meshTarget)
 
             if (meshReady && meshTarget != null) {
+                val guard = captureDispatchGuardLocked(bucketKey, meshTarget)
                 var sentCount = 0
                 for (i in queued.indices) {
                     val entry = queued[i]
@@ -823,7 +870,8 @@ class MessageRouter private constructor(
                             content = entry.content,
                             target = meshTarget,
                             nickname = entry.nickname,
-                            messageID = entry.messageID
+                            messageID = entry.messageID,
+                            guard = guard
                         )
                     )
                     sentCount++
@@ -840,6 +888,11 @@ class MessageRouter private constructor(
             when (nostrRoute) {
                 NostrRoute.None -> continue
                 is NostrRoute.StandardNip17Plaintext -> {
+                    val guard = captureDispatchGuardLocked(
+                        bucketKey,
+                        nostrRoute.target,
+                        nostrRoute.accountPubkeyHex.orEmpty()
+                    )
                     var sentCount = 0
                     val iterator = queued.iterator()
                     while (iterator.hasNext()) {
@@ -847,7 +900,7 @@ class MessageRouter private constructor(
                         if (!NostrProtocol.fitsStandardNip17Plaintext(entry.content)) {
                             Log.w(TAG, "Dropping oversized queued plain NIP-17 PM for ${bucketKey.take(16)}… msg_id=${entry.messageID.take(8)}…")
                             iterator.remove()
-                            effects.add(RouterSideEffect.NotifyExpired(entry.messageID))
+                            effects.add(RouterSideEffect.NotifyExpired(entry.messageID, guard))
                             mutated = true
                             continue
                         }
@@ -857,10 +910,11 @@ class MessageRouter private constructor(
                                 route = nostrRoute,
                                 content = entry.content,
                                 nickname = entry.nickname,
-                                messageID = entry.messageID
+                                messageID = entry.messageID,
+                                guard = guard
                             )
                         )
-                        effects.add(RouterSideEffect.NotifySent(entry.messageID))
+                        effects.add(RouterSideEffect.NotifySent(entry.messageID, guard))
                         iterator.remove()
                         sentCount++
                         mutated = true
@@ -874,6 +928,7 @@ class MessageRouter private constructor(
                     }
                 }
                 is NostrRoute.BitChatAcked -> {
+                    val guard = captureDispatchGuardLocked(bucketKey, nostrRoute.target)
                     var sentCount = 0
                     for (i in queued.indices) {
                         val entry = queued[i]
@@ -888,11 +943,12 @@ class MessageRouter private constructor(
                                 content = entry.content,
                                 target = nostrRoute.target,
                                 nickname = entry.nickname,
-                                messageID = entry.messageID
+                                messageID = entry.messageID,
+                                guard = guard
                             )
                         )
                         if (!entry.lastSentViaNostr) {
-                            effects.add(RouterSideEffect.NotifySent(entry.messageID))
+                            effects.add(RouterSideEffect.NotifySent(entry.messageID, guard))
                         }
                         sentCount++
                         mutated = true
@@ -902,6 +958,7 @@ class MessageRouter private constructor(
                     }
                 }
                 is NostrRoute.AccountBitChat -> {
+                    val guard = captureDispatchGuardLocked(bucketKey, nostrRoute.accountPubkeyHex)
                     var sentCount = 0
                     val iterator = queued.iterator()
                     while (iterator.hasNext()) {
@@ -911,10 +968,11 @@ class MessageRouter private constructor(
                             RouterSideEffect.SendAccountNostr(
                                 content = entry.content,
                                 accountPubkeyHex = nostrRoute.accountPubkeyHex,
-                                messageID = entry.messageID
+                                messageID = entry.messageID,
+                                guard = guard
                             )
                         )
-                        effects.add(RouterSideEffect.NotifySent(entry.messageID))
+                        effects.add(RouterSideEffect.NotifySent(entry.messageID, guard))
                         iterator.remove()
                         sentCount++
                         mutated = true
@@ -1154,7 +1212,12 @@ class MessageRouter private constructor(
             )
             if (isExpired(queued, nowMs)) {
                 Log.w(TAG, "Expiring persisted PM on startup for ${persisted.conversationID.take(16)}… msg_id=${persisted.messageID.take(8)}…")
-                effects.add(RouterSideEffect.NotifyExpired(persisted.messageID))
+                effects.add(
+                    RouterSideEffect.NotifyExpired(
+                        persisted.messageID,
+                        captureDispatchGuardLocked(persisted.conversationID)
+                    )
+                )
                 mutated = true
                 continue
             }
@@ -1189,10 +1252,11 @@ class MessageRouter private constructor(
         var evictedAny = false
         for (conversationID in outbox.keys.toList()) {
             val queue = outbox[conversationID] ?: continue
+            val guard = if (queue.size > OUTBOX_MAX_PER_PEER) captureDispatchGuardLocked(conversationID) else null
             while (queue.size > OUTBOX_MAX_PER_PEER) {
                 val evicted = queue.removeAt(0)
                 Log.w(TAG, "Outbox full for ${conversationID.take(16)}…; evicting oldest msg_id=${evicted.messageID.take(8)}…")
-                effects.add(RouterSideEffect.NotifyExpired(evicted.messageID))
+                effects.add(RouterSideEffect.NotifyExpired(evicted.messageID, guard!!))
                 evictedAny = true
             }
             if (queue.isEmpty()) {
@@ -1226,7 +1290,12 @@ class MessageRouter private constructor(
             total--
             evictedAny = true
             Log.w(TAG, "Global outbox cap ($OUTBOX_MAX_TOTAL) reached; evicting oldest msg_id=${evicted.messageID.take(8)}…")
-            effects.add(RouterSideEffect.NotifyExpired(evicted.messageID))
+            effects.add(
+                RouterSideEffect.NotifyExpired(
+                    evicted.messageID,
+                    captureDispatchGuardLocked(targetConv)
+                )
+            )
         }
         return evictedAny
     }
@@ -1269,53 +1338,155 @@ class MessageRouter private constructor(
         return list
     }
 
-    private fun executeSideEffects(effects: List<RouterSideEffect>) {
+    private fun captureDispatchGuardLocked(
+        conversationID: String,
+        vararg extraIds: String
+    ): DispatchGuard {
+        val scopes = linkedSetOf<String>()
+        val blockCheckIds = linkedSetOf<String>()
+        if (conversationID.isNotBlank()) {
+            scopes.addAll(matchingPeerScopes(conversationID))
+            blockCheckIds.add(conversationID)
+        }
+        for (extra in extraIds) {
+            if (extra.isNotBlank()) {
+                scopes.addAll(matchingPeerScopes(extra))
+                blockCheckIds.add(extra)
+            }
+        }
+        return DispatchGuard(
+            persistenceGeneration = persistenceGeneration,
+            cancellationRevision = cancellationRevision,
+            conversationID = conversationID,
+            scopes = scopes,
+            blockCheckIds = blockCheckIds
+        )
+    }
+
+    private fun recordScopeCancellationLocked(scopes: Set<String>) {
+        val rev = ++cancellationRevision
+        cancelledScopeRevisions.addLast(rev to scopes)
+        while (cancelledScopeRevisions.size > MAX_CANCELLED_SCOPE_REVISIONS) {
+            val (oldestRev, _) = cancelledScopeRevisions.removeFirst()
+            if (oldestRev > evictedCancellationRevision) {
+                evictedCancellationRevision = oldestRev
+            }
+        }
+    }
+
+    private fun isDispatchCancelledLocked(guard: DispatchGuard): Boolean {
+        if (guard.persistenceGeneration != persistenceGeneration) return true
+        if (guard.cancellationRevision < evictedCancellationRevision) return true
+        for ((rev, cancelledScopes) in cancelledScopeRevisions) {
+            if (rev <= guard.cancellationRevision) continue
+            if (cancelledScopes.any { it in guard.scopes } ||
+                (guard.conversationID.isNotEmpty() && bucketMatchesPeer(guard.conversationID, cancelledScopes))
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun shouldDispatchSendEffect(
+        guard: DispatchGuard,
+        requiredQueuedMessageID: String? = null
+    ): Boolean {
+        val (cancelledOrAbsent, currentMesh) = synchronized(this) {
+            val cancelled = isDispatchCancelledLocked(guard)
+            val missingFromOutbox = requiredQueuedMessageID != null &&
+                outbox[guard.conversationID]?.none { it.messageID == requiredQueuedMessageID } != false
+            (cancelled || missingFromOutbox) to mesh
+        }
+        if (cancelledOrAbsent) return false
+        return guard.blockCheckIds.none { isPeerBlocked(it, currentMesh) }
+    }
+
+    private fun executeSideEffects(effects: List<RouterSideEffect>): Set<String> {
+        if (effects.isEmpty()) return emptySet()
+        val suppressedMessageIDs = HashSet<String>()
         for (effect in effects) {
             when (effect) {
-                is RouterSideEffect.SendGeohashNostr ->
+                is RouterSideEffect.SendGeohashNostr -> {
+                    if (!shouldDispatchSendEffect(effect.guard)) {
+                        suppressedMessageIDs.add(effect.messageID)
+                        continue
+                    }
                     nostr.sendPrivateMessageGeohash(
                         effect.content,
                         effect.recipientHex,
                         effect.messageID,
                         effect.sourceGeohash
                     )
-                is RouterSideEffect.SendMesh ->
+                }
+                is RouterSideEffect.SendMesh -> {
+                    if (!shouldDispatchSendEffect(effect.guard, requiredQueuedMessageID = effect.messageID)) {
+                        suppressedMessageIDs.add(effect.messageID)
+                        continue
+                    }
                     effect.service.sendPrivateMessage(
                         effect.content,
                         effect.target,
                         effect.nickname,
                         effect.messageID
                     )
-                is RouterSideEffect.SendStandardNip17 ->
+                }
+                is RouterSideEffect.SendStandardNip17 -> {
+                    if (!shouldDispatchSendEffect(effect.guard)) {
+                        suppressedMessageIDs.add(effect.messageID)
+                        continue
+                    }
                     sendStandardNip17Once(
                         effect.route,
                         effect.content,
                         effect.nickname,
                         effect.messageID
                     )
-                is RouterSideEffect.SendBitChatNostr ->
+                }
+                is RouterSideEffect.SendBitChatNostr -> {
+                    if (!shouldDispatchSendEffect(effect.guard, requiredQueuedMessageID = effect.messageID)) {
+                        suppressedMessageIDs.add(effect.messageID)
+                        continue
+                    }
                     nostr.sendPrivateMessage(
                         effect.content,
                         effect.target,
                         effect.nickname,
                         effect.messageID
                     )
-                is RouterSideEffect.SendAccountNostr ->
+                }
+                is RouterSideEffect.SendAccountNostr -> {
+                    if (!shouldDispatchSendEffect(effect.guard)) {
+                        suppressedMessageIDs.add(effect.messageID)
+                        continue
+                    }
                     nostr.sendAccountDirectMessage(
                         effect.content,
                         effect.accountPubkeyHex,
                         effect.messageID
                     )
-                is RouterSideEffect.KickHandshake ->
+                }
+                is RouterSideEffect.KickHandshake -> {
+                    if (!shouldDispatchSendEffect(effect.guard)) continue
                     try {
                         effect.service.initiateNoiseHandshake(effect.meshTarget)
                     } catch (_: Exception) { }
-                is RouterSideEffect.NotifySent ->
+                }
+                is RouterSideEffect.NotifySent -> {
+                    if (effect.messageID in suppressedMessageIDs ||
+                        synchronized(this) { isDispatchCancelledLocked(effect.guard) }
+                    ) {
+                        continue
+                    }
                     notifySent(effect.messageID)
-                is RouterSideEffect.NotifyExpired ->
+                }
+                is RouterSideEffect.NotifyExpired -> {
+                    if (synchronized(this) { isDispatchCancelledLocked(effect.guard) }) continue
                     notifyExpired(effect.messageID)
+                }
             }
         }
+        return suppressedMessageIDs
     }
 
     private fun notifySent(messageID: String) {
@@ -1387,6 +1558,18 @@ class MessageRouter private constructor(
                 scopes.add(ContactIdentityResolver.peerIdForNoiseKey(key).lowercase())
             }
         }
+        runCatching {
+            GeohashAliasRegistry.get(trimmed)?.takeIf { it.isNotBlank() }?.let {
+                scopes.add(it.lowercase())
+            }
+            AccountNostrConversations.pubkeyHex(trimmed, trimmed)?.takeIf { it.isNotBlank() }?.let {
+                scopes.add(it.lowercase())
+            }
+            resolveFavoriteNostrPubkey(trimmed)
+                ?.let(ContactIdentityResolver::nostrPubkeyHex)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { scopes.add(it.lowercase()) }
+        }
         // Derive deterministic 16-hex mesh peer IDs for offline contact_<fp> and 64-hex noise key
         // scopes so cancellations and deferred tombstones match 16-hex mesh buckets.
         val derived = mutableListOf<String>()
@@ -1443,7 +1626,13 @@ class MessageRouter private constructor(
             handshakeAttempts = attempts + 1,
             nextHandshakeAttemptAtMs = nowMs + backoff
         )
-        effects.add(RouterSideEffect.KickHandshake(service, meshTarget))
+        effects.add(
+            RouterSideEffect.KickHandshake(
+                service = service,
+                meshTarget = meshTarget,
+                guard = captureDispatchGuardLocked(conversationID, meshTarget)
+            )
+        )
         Log.d(TAG, "Handshake attempt ${attempts + 1} for ${conversationID.take(16)}…, next retry in ${backoff}ms")
     }
 
@@ -1587,13 +1776,14 @@ class MessageRouter private constructor(
     ): Boolean {
         val queued = outbox[conversationID] ?: return false
         var expiredAny = false
+        val guard = captureDispatchGuardLocked(conversationID)
         val iterator = queued.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
             if (isExpired(entry, nowMs)) {
                 Log.w(TAG, "Expiring queued PM for ${conversationID.take(16)}… msg_id=${entry.messageID.take(8)}…")
                 iterator.remove()
-                effects.add(RouterSideEffect.NotifyExpired(entry.messageID))
+                effects.add(RouterSideEffect.NotifyExpired(entry.messageID, guard))
                 expiredAny = true
             }
         }

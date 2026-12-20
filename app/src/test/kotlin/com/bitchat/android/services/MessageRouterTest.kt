@@ -1445,6 +1445,199 @@ class MessageRouterTest {
         assertEquals(AppConstants.Router.OUTBOX_MAX_PER_PEER + 1, deferredRouter.pendingMessageCount())
     }
 
+    @Test
+    fun `cancelOutboxFor during multi-message Nostr flush invalidates remaining collected send effects`() {
+        val nostrTransport: NostrTransport = mock()
+        var nostrOnline = false
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        peerOffline()
+
+        val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
+        val sentIds = mutableListOf<String>()
+        whenever(nostrTransport.sendPrivateMessage(any(), any(), any(), any())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String>(3)
+            sentIds.add(msgId)
+            if (msgId == "msg-nostr-1") {
+                // User blocks the peer while the multi-message flush is already outside the monitor.
+                testRouter.cancelOutboxFor(peerID)
+            }
+            Unit
+        }
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("m1", peerID, "peer", "msg-nostr-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("m2", peerID, "peer", "msg-nostr-2"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("m3", peerID, "peer", "msg-nostr-3"))
+        assertEquals(3, testRouter.pendingMessageCount())
+
+        nostrOnline = true
+        testRouter.onNostrConnected()
+
+        assertEquals(
+            "Only the in-flight first message may be dispatched; remaining collected effects must be cancelled",
+            listOf("msg-nostr-1"),
+            sentIds
+        )
+        assertEquals(0, testRouter.pendingMessageCount())
+    }
+
+    @Test
+    fun `cancelOutboxFor during multi-message account DM flush invalidates remaining one-shot Nostr sends`() {
+        val nostrTransport: NostrTransport = mock()
+        var nostrOnline = false
+        val accountPubkey = "ab".repeat(32)
+        val accountConvID = "nostr_${accountPubkey.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(accountConvID, accountPubkey)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, accountPubkey)
+        val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
+        val sentIds = mutableListOf<String>()
+        whenever(nostrTransport.sendAccountDirectMessage(any(), any(), any())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String>(2)
+            sentIds.add(msgId)
+            if (msgId == "msg-acct-1") {
+                // Cancel by raw 64-hex pubkey (like blockBridgedUser / blockPlaceFeedAuthor) after
+                // flushOutboxForLocked already removed all one-shot entries from the outbox map.
+                testRouter.cancelOutboxFor(accountPubkey)
+            }
+            Unit
+        }
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("a1", accountConvID, "acct", "msg-acct-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("a2", accountConvID, "acct", "msg-acct-2"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("a3", accountConvID, "acct", "msg-acct-3"))
+
+        nostrOnline = true
+        testRouter.onNostrConnected()
+
+        assertEquals(
+            "One-shot account DM send effects must be invalidated by cancellation revision",
+            listOf("msg-acct-1"),
+            sentIds
+        )
+        assertEquals(0, testRouter.pendingMessageCount())
+    }
+
+    @Test
+    fun `cancelOutboxFor during multi-message mesh flush invalidates remaining collected sends`() {
+        peerOffline()
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("mesh-1", peerID, "peer", "msg-mesh-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("mesh-2", peerID, "peer", "msg-mesh-2"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("mesh-3", peerID, "peer", "msg-mesh-3"))
+
+        val sentIds = mutableListOf<String>()
+        whenever(mesh.sendPrivateMessage(any(), any(), any(), anyOrNull())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String?>(3)
+            if (msgId != null) sentIds.add(msgId)
+            if (msgId == "msg-mesh-1") {
+                router.cancelOutboxFor(peerID)
+            }
+            Unit
+        }
+
+        peerReady()
+        router.onSessionEstablished(peerID)
+
+        assertEquals(listOf("msg-mesh-1"), sentIds)
+        assertEquals(0, router.pendingMessageCount())
+    }
+
+    @Test
+    fun `concurrent blocklist update mid-flush stops remaining Nostr sends even before cancelOutboxFor`() {
+        val nostrTransport: NostrTransport = mock()
+        var nostrOnline = false
+        var peerBlocked = false
+        val accountPubkey = "cd".repeat(32)
+        val accountConvID = "nostr_${accountPubkey.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(accountConvID, accountPubkey)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, accountPubkey)
+        val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
+        MessageRouter.blockedPeerChecker = { _, target, _ ->
+            peerBlocked && (target.equals(accountConvID, ignoreCase = true) || target.equals(accountPubkey, ignoreCase = true))
+        }
+
+        val sentIds = mutableListOf<String>()
+        whenever(nostrTransport.sendAccountDirectMessage(any(), any(), any())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String>(2)
+            sentIds.add(msgId)
+            if (msgId == "msg-blk-1") {
+                peerBlocked = true
+            }
+            Unit
+        }
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("b1", accountConvID, "acct", "msg-blk-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("b2", accountConvID, "acct", "msg-blk-2"))
+
+        nostrOnline = true
+        testRouter.onNostrConnected()
+
+        assertEquals(listOf("msg-blk-1"), sentIds)
+    }
+
+    @Test
+    fun `cancelOutboxFor peer A mid-flush preserves peer B sends in same multi-peer batch`() {
+        val nostrTransport: NostrTransport = mock()
+        var nostrOnline = false
+        val pubA = "11".repeat(32)
+        val pubB = "22".repeat(32)
+        val convA = "nostr_${pubA.take(16)}"
+        val convB = "nostr_${pubB.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(convA, pubA)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubA)
+        NostrPeerInteropStore.shared.recordAccountDmAlias(convB, pubB)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, pubB)
+
+        val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
+        val sentIds = mutableListOf<String>()
+        whenever(nostrTransport.sendAccountDirectMessage(any(), any(), any())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String>(2)
+            sentIds.add(msgId)
+            if (msgId == "msg-a-1") {
+                testRouter.cancelOutboxFor(convA)
+            }
+            Unit
+        }
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("a1", convA, "a", "msg-a-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("a2", convA, "a", "msg-a-2"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("b1", convB, "b", "msg-b-1"))
+
+        nostrOnline = true
+        testRouter.onNostrConnected()
+
+        assertTrue("Peer A's first in-flight message ran", "msg-a-1" in sentIds)
+        assertFalse("Peer A's second message must be cancelled", "msg-a-2" in sentIds)
+        assertTrue("Peer B's unrelated message must still be dispatched", "msg-b-1" in sentIds)
+    }
+
+    @Test
+    fun `clearAllAndWipe mid-flush invalidates remaining collected send effects`() {
+        val nostrTransport: NostrTransport = mock()
+        var nostrOnline = false
+        val accountPubkey = "ef".repeat(32)
+        val accountConvID = "nostr_${accountPubkey.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(accountConvID, accountPubkey)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, accountPubkey)
+        val testRouter = createRouterWithMocks(nostrTransport) { nostrOnline }
+        val sentIds = mutableListOf<String>()
+        whenever(nostrTransport.sendAccountDirectMessage(any(), any(), any())).thenAnswer { inv ->
+            val msgId = inv.getArgument<String>(2)
+            sentIds.add(msgId)
+            if (msgId == "msg-wipe-1") {
+                testRouter.clearAllAndWipe()
+            }
+            Unit
+        }
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("w1", accountConvID, "acct", "msg-wipe-1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, testRouter.sendPrivate("w2", accountConvID, "acct", "msg-wipe-2"))
+
+        nostrOnline = true
+        testRouter.onNostrConnected()
+
+        assertEquals(listOf("msg-wipe-1"), sentIds)
+        assertEquals(0, testRouter.pendingMessageCount())
+    }
+
     private fun setupMutualFavoriteWithNostr(
         peerNoiseKey: ByteArray,
         meshPeerID: String,
