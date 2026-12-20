@@ -49,7 +49,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -87,12 +89,12 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -100,16 +102,23 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
@@ -119,6 +128,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -131,8 +141,11 @@ private val PadStage = 300.dp
 /** Size of the mic / speaker / check glyph on the pad. */
 private val PadGlyphSize = 56.dp
 
-/** Width of the rim that fills as a transmission approaches its cap. */
-private val ProgressRingWidth = 4.dp
+/** Width of the ring that fills as a transmission approaches its cap. */
+private val ProgressRingWidth = 3.dp
+
+/** Space between the pad's edge and its progress ring. */
+private val ProgressRingGap = 10.dp
 
 /** How long an outcome ("sent", "canceled") stays on screen before the status returns. */
 private const val OUTCOME_VISIBLE_MS = 1_400L
@@ -174,7 +187,6 @@ private fun WalkieTalkieContent(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
 
     val liveVoice = remember(context) { LiveVoiceManager.getInstance(context) }
@@ -304,46 +316,56 @@ private fun WalkieTalkieContent(
     val elapsedSeconds by remember { derivedStateOf { elapsedMs / 1_000L } }
     val pastWarning by remember { derivedStateOf { WalkieTalkieRules.isNearLimit(elapsedMs) } }
     val nearLimit = mode == PadMode.ON_AIR && pastWarning
+    val showSentGlyph = outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT
+    // Soft Paper: the pad is ink, and colour only says something. Red while a release would
+    // cancel, the talker's own hue while listening, orange as the cap approaches, green once sent.
     val accent = when (mode) {
-        PadMode.CANCEL_ARMED -> colorScheme.error
-        PadMode.RECEIVING -> talkerColor ?: colorScheme.primary
-        else -> if (nearLimit) palette.accentOrange else colorScheme.primary
+        PadMode.CANCEL_ARMED -> palette.accentRed
+        PadMode.RECEIVING -> talkerColor ?: palette.ink
+        PadMode.IDLE -> if (showSentGlyph) palette.accentGreen else palette.ink
+        else -> if (nearLimit) palette.accentOrange else palette.ink
+    }
+    // A white disc at rest that turns to solid ink while the voice goes out.
+    val padFill = when (mode) {
+        PadMode.ON_AIR, PadMode.SENDING -> palette.ink
+        PadMode.CANCEL_ARMED -> palette.accentRed
+        PadMode.RECEIVING, PadMode.IDLE -> palette.card
+    }
+    val glyphTint = when (mode) {
+        PadMode.ON_AIR, PadMode.SENDING -> palette.onInk
+        PadMode.CANCEL_ARMED -> palette.paper
+        PadMode.RECEIVING -> talkerColor ?: palette.ink
+        PadMode.IDLE -> if (showSentGlyph) palette.accentGreen else palette.ink
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ConversationHeader(
-            leadingIconRes = R.drawable.ic_spec_walkie_talkie,
-            leadingIconTint = colorScheme.primary,
-            title = stringResource(R.string.walkie_title)
-        ) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
+        WalkieHeader(onClose = onDismiss)
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = PaperSpacing.Screen),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(20.dp))
-            ChannelChip(target = target, readiness = readiness, nearbyCount = nearbyCount)
+            Spacer(Modifier.height(PaperSpacing.Label))
+            ChannelCard(target = target, readiness = readiness, nearbyCount = nearbyCount)
 
             // Weighted below the pad more than above, so it sits in the upper-middle of the sheet,
-            // close to the chip that names where the voice goes.
+            // close to the card that names where the voice goes.
             Spacer(Modifier.weight(0.55f))
 
             WalkiePad(
                 mode = mode,
                 accent = accent,
+                fill = padFill,
+                glyphTint = glyphTint,
                 micLevel = transmitter.micLevel,
                 playbackLevel = liveVoice.playbackLevel,
                 progress = { WalkieTalkieRules.progress(elapsedMs) },
                 sentPulse = { sentPulse.value },
                 shakeOffset = { shake.value },
-                showSentGlyph = outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT,
+                showSentGlyph = showSentGlyph,
                 onPress = {
                     if (micPermission.status !is PermissionStatus.Granted) {
                         micPermission.launchPermissionRequest()
@@ -361,7 +383,7 @@ private fun WalkieTalkieContent(
             )
 
             // The stage already leaves room for the ripples, so the status sits close under it.
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
 
             WalkieStatus(
                 mode = mode,
@@ -384,11 +406,10 @@ private fun WalkieTalkieContent(
                 animationSpec = tween(if (hintVisible) BitchatMotion.EMPHASIZED_MS else BitchatMotion.STANDARD_MS),
                 label = "walkieHintAlpha"
             )
-            Text(
+            MonoLabel(
                 text = stringResource(R.string.walkie_hint_slide_cancel),
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                color = palette.textTertiary,
+                style = PaperType.monoSection,
+                color = palette.inkFaint,
                 modifier = Modifier
                     .graphicsLayer {
                         alpha = hintAlpha
@@ -401,14 +422,49 @@ private fun WalkieTalkieContent(
     }
 }
 
-/** Where the voice goes, and whether it goes out live. */
+/** Sheet header: the walkie-talkie glyph in a soft well, a sans title and the close circle. */
 @Composable
-private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearbyCount: Int) {
-    val colorScheme = MaterialTheme.colorScheme
+private fun WalkieHeader(onClose: () -> Unit) {
+    val palette = LocalBitchatPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(start = PaperSpacing.Screen, end = PaperSpacing.Screen, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(palette.sunken, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_spec_walkie_talkie),
+                contentDescription = null,
+                tint = palette.ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Box(Modifier.weight(1f)) {
+            BitchatSheetTitle(text = stringResource(R.string.walkie_title))
+        }
+        val dismiss = LocalSheetDismiss.current
+        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
+    }
+}
+
+/**
+ * Where the voice goes, as one paper row: the channel or the person, what kind of link it is,
+ * and a status light that breathes green while a live route is up.
+ */
+@Composable
+private fun ChannelCard(target: WalkieTarget, readiness: WalkieReadiness, nearbyCount: Int) {
     val palette = LocalBitchatPalette.current
     val live = readiness == WalkieReadiness.LIVE
     val dotColor by animateColorAsState(
-        targetValue = if (live) colorScheme.primary else palette.textTertiary,
+        targetValue = if (live) palette.accentGreen else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkieLinkDot"
     )
@@ -420,54 +476,60 @@ private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearby
         label = "walkieLinkDotAlpha"
     )
 
-    val (name, nameColor) = when (target) {
-        WalkieTarget.PublicMesh -> "#mesh" to colorScheme.primary
-        is WalkieTarget.Direct -> "@${target.displayName}" to
-            colorForPeer(PeerIdentity.mesh(target.meshPeerID), palette)
+    val peerColor = (target as? WalkieTarget.Direct)?.let {
+        colorForPeer(PeerIdentity.mesh(it.meshPeerID), palette)
+    }
+    val name = when (target) {
+        WalkieTarget.PublicMesh -> "#mesh"
+        is WalkieTarget.Direct -> "@${target.displayName}"
     }
     val detail = when (target) {
         WalkieTarget.PublicMesh -> stringResource(R.string.walkie_nearby_count, nearbyCount)
         is WalkieTarget.Direct -> stringResource(R.string.walkie_encrypted)
     }
 
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(palette.inputButton)
-            .heightIn(min = 36.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor.copy(alpha = dotColor.alpha * dotAlpha))
-        )
-        Text(
-            text = name,
-            fontFamily = BitchatFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            color = nameColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        Text(text = "·", fontFamily = BitchatFontFamily, fontSize = 13.sp, color = palette.textTertiary)
-        Text(
-            text = detail,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
+    PaperCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            PaperRowIcon(
+                icon = when (target) {
+                    WalkieTarget.PublicMesh -> Icons.Outlined.Tag
+                    is WalkieTarget.Direct -> Icons.Outlined.Lock
+                }
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // The peer's identity hue as a dot, never as the whole name.
+                    if (peerColor != null) PaperDot(color = peerColor)
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                MonoLabel(text = detail)
+            }
+            PaperDot(color = dotColor.copy(alpha = dotColor.alpha * dotAlpha), size = 9.dp)
+        }
     }
 }
 
 /**
- * The talk pad: a tinted disc on a stage of rings.
+ * The talk pad: a paper disc on a stage of rings that turns to solid ink while on air.
  *
  * Everything that moves every frame (levels, waves, progress) is read inside draw lambdas, so a
  * live meter redraws the canvas without recomposing the screen.
@@ -476,6 +538,8 @@ private fun ChannelChip(target: WalkieTarget, readiness: WalkieReadiness, nearby
 private fun WalkiePad(
     mode: PadMode,
     accent: Color,
+    fill: Color,
+    glyphTint: Color,
     micLevel: StateFlow<Float>,
     playbackLevel: StateFlow<Float>,
     progress: () -> Float,
@@ -486,7 +550,7 @@ private fun WalkiePad(
     onCancelArmedChange: (Boolean) -> Unit,
     onRelease: (cancel: Boolean) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     val transmitting = mode == PadMode.ON_AIR || mode == PadMode.CANCEL_ARMED || mode == PadMode.SENDING
 
     val animatedAccent by animateColorAsState(
@@ -494,6 +558,17 @@ private fun WalkiePad(
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "walkieAccent"
     )
+    val animatedFill by animateColorAsState(
+        targetValue = fill,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "walkieFill"
+    )
+    val animatedGlyph by animateColorAsState(
+        targetValue = glyphTint,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "walkieGlyphTint"
+    )
+    val trackColor = palette.hairline
     val padScale by animateFloatAsState(
         targetValue = when (mode) {
             PadMode.ON_AIR -> 1.07f
@@ -504,21 +579,6 @@ private fun WalkiePad(
         },
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "walkiePadScale"
-    )
-    val fillAlpha by animateFloatAsState(
-        targetValue = when (mode) {
-            PadMode.IDLE -> 0.10f
-            PadMode.RECEIVING -> 0.16f
-            PadMode.ON_AIR, PadMode.SENDING -> 0.24f
-            PadMode.CANCEL_ARMED -> 0.16f
-        },
-        animationSpec = tween(BitchatMotion.EMPHASIZED_MS),
-        label = "walkieFill"
-    )
-    val borderWidth by animateFloatAsState(
-        targetValue = if (transmitting) 4f else 1.25f,
-        animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "walkieBorder"
     )
     val ringAlpha by animateFloatAsState(
         targetValue = if (mode == PadMode.ON_AIR || mode == PadMode.CANCEL_ARMED) 1f else 0f,
@@ -596,7 +656,7 @@ private fun WalkiePad(
             if (breathing > 0f) {
                 val p = breathPhase
                 drawCircle(
-                    color = animatedAccent.copy(alpha = 0.22f * (1f - p) * breathing),
+                    color = animatedAccent.copy(alpha = 0.16f * (1f - p) * breathing),
                     radius = padRadius * (1f + 0.22f * p),
                     center = center,
                     style = Stroke(width = 1.25.dp.toPx())
@@ -636,7 +696,7 @@ private fun WalkiePad(
             // A soft halo that swells with the voice.
             if (currentLevel > 0.001f) {
                 drawCircle(
-                    color = animatedAccent.copy(alpha = 0.16f),
+                    color = animatedAccent.copy(alpha = 0.10f),
                     radius = padRadius * (1.03f + 0.24f * currentLevel),
                     center = center
                 )
@@ -653,29 +713,39 @@ private fun WalkiePad(
                 )
             }
 
-            // The pad. While on air its rim becomes the clock: a faint track that fills toward the cap.
-            drawCircle(color = animatedAccent.copy(alpha = fillAlpha), radius = padRadius, center = center)
-            drawCircle(
-                color = animatedAccent.copy(
-                    alpha = lerpFloat(if (transmitting) 0.9f else 0.45f, 0.28f, ringAlpha)
-                ),
-                radius = padRadius,
-                center = center,
-                style = Stroke(width = borderWidth.dp.toPx())
-            )
+            // While on air a ring just outside the pad becomes the clock: a hairline track that
+            // fills toward the cap.
             if (ringAlpha > 0f) {
-                val topLeft = Offset(center.x - padRadius, center.y - padRadius)
+                val ringRadius = padRadius + ProgressRingGap.toPx()
+                val ringStroke = Stroke(width = ProgressRingWidth.toPx(), cap = StrokeCap.Round)
+                drawCircle(
+                    color = trackColor.copy(alpha = trackColor.alpha * ringAlpha),
+                    radius = ringRadius,
+                    center = center,
+                    style = Stroke(width = ProgressRingWidth.toPx())
+                )
                 drawArc(
                     color = animatedAccent.copy(alpha = ringAlpha),
                     startAngle = -90f,
                     sweepAngle = 360f * progress(),
                     useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(padRadius * 2f, padRadius * 2f),
-                    style = Stroke(width = ProgressRingWidth.toPx(), cap = StrokeCap.Round)
+                    topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                    size = Size(ringRadius * 2f, ringRadius * 2f),
+                    style = ringStroke
                 )
             }
         }
+
+        // The pad itself: a lifted paper disc, solid ink while the voice goes out.
+        Box(
+            modifier = Modifier
+                .size(PadDiameter)
+                .graphicsLayer {
+                    scaleX = padScale
+                    scaleY = padScale
+                }
+                .paperSurface(palette, CircleShape, animatedFill, PaperElevation.Floating)
+        )
 
         // Touch target: the disc only, so a press near the edge of the stage does nothing.
         Box(
@@ -740,7 +810,7 @@ private fun WalkiePad(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = animatedAccent,
+                    tint = animatedGlyph,
                     modifier = Modifier
                         .size(PadGlyphSize)
                         .scale(padScale)
@@ -761,31 +831,32 @@ private fun WalkieStatus(
     elapsedMs: Long,
     accent: Color
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
 
     // The headline changes rarely and animates; the clock ticks underneath it without animating.
+    // Sans and ink by default; a hue only when it means something (failure, success, a talker).
     val headline: Pair<String, Color> = when {
-        mode == PadMode.CANCEL_ARMED -> stringResource(R.string.walkie_release_to_cancel) to colorScheme.error
-        mode == PadMode.SENDING -> stringResource(R.string.walkie_sending) to colorScheme.primary
+        mode == PadMode.CANCEL_ARMED -> stringResource(R.string.walkie_release_to_cancel) to palette.accentRed
+        mode == PadMode.SENDING -> stringResource(R.string.walkie_sending) to palette.ink
         mode == PadMode.ON_AIR -> stringResource(
             if (isLive) R.string.walkie_on_air else R.string.walkie_recording
         ) to accent
         outcome != null -> when (outcome) {
-            WalkieOutcome.SENT -> stringResource(R.string.walkie_sent) to colorScheme.primary
-            WalkieOutcome.SENT_AT_LIMIT -> stringResource(R.string.walkie_sent_at_limit) to colorScheme.primary
-            WalkieOutcome.CANCELED -> stringResource(R.string.walkie_canceled) to colorScheme.onSurfaceVariant
+            WalkieOutcome.SENT -> stringResource(R.string.walkie_sent) to palette.accentGreen
+            WalkieOutcome.SENT_AT_LIMIT -> stringResource(R.string.walkie_sent_at_limit) to palette.accentGreen
+            WalkieOutcome.CANCELED -> stringResource(R.string.walkie_canceled) to palette.inkMuted
             WalkieOutcome.TOO_SHORT -> stringResource(R.string.walkie_too_short) to palette.accentOrange
-            WalkieOutcome.FAILED -> stringResource(R.string.walkie_failed) to colorScheme.error
+            WalkieOutcome.FAILED -> stringResource(R.string.walkie_failed) to palette.accentRed
         }
         mode == PadMode.RECEIVING && talkerName != null ->
-            stringResource(R.string.walkie_talking, talkerName) to (talkerColor ?: colorScheme.primary)
-        else -> stringResource(R.string.walkie_hold_to_talk) to colorScheme.onSurface
+            stringResource(R.string.walkie_talking, talkerName) to (talkerColor ?: palette.ink)
+        else -> stringResource(R.string.walkie_hold_to_talk) to palette.ink
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OnAirDot(visible = mode == PadMode.ON_AIR && isLive, color = accent)
+            // The live lamp is green: it says the voice is reaching people right now.
+            OnAirDot(visible = mode == PadMode.ON_AIR && isLive, color = palette.accentGreen)
             AnimatedContent(
                 targetState = headline,
                 contentAlignment = Alignment.Center,
@@ -799,10 +870,8 @@ private fun WalkieStatus(
                 label = "walkieHeadline"
             ) { (text, color) ->
                 Text(
-                    text = text,
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    text = text.replaceFirstChar { it.titlecase(Locale.getDefault()) },
+                    style = PaperType.title,
                     color = color,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -824,13 +893,18 @@ private fun WalkieStatus(
                 WalkieReadiness.LIVE_OFF -> stringResource(R.string.walkie_ready_live_off)
             }
         }
+        // The clock is a machine value and reads in mono; the readiness line is prose and reads
+        // in sans.
         Text(
             text = detail,
-            fontFamily = BitchatFontFamily,
-            fontSize = 13.sp,
-            color = if (transmitting) colorScheme.onSurface.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
+            style = if (transmitting) {
+                PaperType.monoValue.copy(fontSize = 13.sp, letterSpacing = 0.04.em)
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
+            color = if (transmitting) palette.ink else palette.inkMuted,
             textAlign = TextAlign.Center,
-            modifier = Modifier.heightIn(min = 18.dp)
+            modifier = Modifier.heightIn(min = 20.dp)
         )
     }
 }
@@ -880,6 +954,3 @@ private fun View.walkieHaptic(kind: WalkieHaptic) {
     }
     runCatching { performHapticFeedback(constant) }
 }
-
-private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction
