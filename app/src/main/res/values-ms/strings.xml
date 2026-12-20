@@ -74,7 +74,6 @@
   <!-- Chat header &amp; accessibility -->
   <string name="cd_nostr_reachable">Boleh dihubungi melalui Nostr</string>
   <string name="cd_unread_private_messages">Mesej peribadi belum dibaca</string>
-  <string name="cd_location_notes">Nota lokasi</string>
   <string name="cd_teleported">Diteleport</string>
   <string name="cd_open_location_channels">Buka tetapan lokasi dan saluran</string>
   <string name="cd_connected_peers">Rakan disambungkan</string>
@@ -158,7 +157,6 @@
   <string name="cd_offline_favorite">Kegemaran luar talian</string>
   <string name="cd_decrease_precision">Kurangkan ketepatan</string>
   <string name="cd_increase_precision">Tingkatkan ketepatan</string>
-  <string name="cd_select_geohash">Pilih geohash</string>
   <string name="cd_scroll_to_bottom">Tatal ke bawah</string>
   <string name="cd_file">Fail</string>
   <string name="cd_image">Imej</string>
@@ -182,12 +180,17 @@
   <!-- Chat user sheet actions -->
   <string name="choose_action_message_or_user">pilih tindakan untuk mesej atau pengguna ini</string>
   <string name="choose_action_user">pilih tindakan untuk pengguna ini</string>
+  <string name="action_reply_title">Balas</string>
+  <string name="reply_banner_title">Membalas kepada @%1$s</string>
+  <string name="cd_cancel_reply">Batal balasan</string>
+  <string name="cd_quoted_message">Balasan kepada %1$s: %2$s</string>
+  <string name="reply_show_original">Tunjukkan mesej asal</string>
+  <string name="reply_original_not_loaded">Mesej asal tiada dalam sembang ini</string>
+  <string name="reply_preview_photo">Foto</string>
+  <string name="reply_preview_voice">Mesej suara</string>
+  <string name="reply_preview_file">Fail</string>
   <string name="action_copy_message_title">salin mesej</string>
   <string name="action_copy_message_subtitle">salin mesej ini ke papan keratan</string>
-  <string name="action_slap_title">tampar %1$s</string>
-  <string name="action_slap_subtitle">hantar mesej tamparan bergurau</string>
-  <string name="action_hug_title">peluk %1$s</string>
-  <string name="action_hug_subtitle">hantar mesej pelukan mesra</string>
   <string name="action_block_title">sekat %1$s</string>
     <string name="action_block_subtitle">sekat semua mesej daripada pengguna ini</string>
     <string name="action_private_message_title">mesej %1$s</string>
@@ -216,19 +219,7 @@
   <string name="location_level_province">wilayah</string>
   <string name="location_level_region">rantau</string>
 
-  <!-- Location notes sheet -->
-  <plurals name="location_notes_title">
-    <item quantity="other">#%1$s ± 1 • %2$d nota</item>
-  </plurals>
-  <string name="location_notes_description">tambah nota kekal ringkas pada lokasi ini untuk pelawat lain temui.</string>
-  <string name="location_notes_relays_unavailable">geganti geo tidak tersedia; nota dijeda</string>
-  <string name="location_notes_no_relays_title">tiada geganti geo berdekatan</string>
-  <string name="location_notes_no_relays_desc">nota bergantung pada geganti geo. semak sambungan dan cuba lagi.</string>
-  <string name="loading_location_notes">memuatkan nota…</string>
-  <string name="location_notes_empty_title">belum ada nota</string>
-  <string name="location_notes_empty_desc">jadilah yang pertama menambah satu untuk tempat ini.</string>
   <string name="dismiss">tolak</string>
-  <string name="location_notes_input_placeholder">tambah nota untuk tempat ini</string>
 
   <!-- Debug / Diagnostics -->
   <string name="debug_tools">alat nyahpepijat</string>
@@ -356,8 +347,6 @@
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">tiada sesiapa berdekatan...</string>
   <string name="you_suffix"> (anda)</string>
-  <string name="pan_zoom_instruction">gerak dan zum untuk memilih geohash</string>
-  <string name="select">pilih</string>
   <string name="type_a_message_placeholder">taip mesej...</string>
   <string name="mention_suggestion_at">@%1$s</string>
   <string name="mention">sebutan</string>
@@ -376,6 +365,24 @@
   <!-- Message status icons -->
 
   <!-- Notification text helpers -->
+  <string name="reaction_preview">Reaksi: %1$s</string>
+  <string name="cd_react_with">Beri reaksi %1$s</string>
+  <string name="cd_more_emoji">Lagi emoji</string>
+  <string name="emoji_search_hint">Cari emoji</string>
+  <string name="emoji_search_results">Hasil</string>
+  <string name="emoji_search_empty">Tiada emoji untuk “%1$s”</string>
+  <string name="cd_clear_search">Kosongkan carian</string>
+  <string name="cd_emoji_variants">Warna kulit</string>
+  <string name="emoji_category_recent">Digunakan baru-baru ini</string>
+  <string name="emoji_category_smileys">Smiley dan emosi</string>
+  <string name="emoji_category_people">Orang</string>
+  <string name="emoji_category_animals">Haiwan dan alam semula jadi</string>
+  <string name="emoji_category_food">Makanan dan minuman</string>
+  <string name="emoji_category_travel">Perjalanan dan tempat</string>
+  <string name="emoji_category_activity">Aktiviti</string>
+  <string name="emoji_category_objects">Objek</string>
+  <string name="emoji_category_symbols">Simbol</string>
+  <string name="emoji_category_flags">Bendera</string>
   <string name="notification_sent_image">📷 menghantar imej</string>
   <string name="notification_sent_voice">🎤 menghantar mesej suara</string>
   <string name="notification_sent_file">📎 menghantar fail</string>
@@ -433,4 +440,39 @@
     <string name="about_app_language">Bahasa aplikasi</string>
     <string name="about_system_default">Lalai sistem</string>
     <string name="about_select_language">Pilih bahasa</string>
+    <string name="about_spam_filter_title">Penapis spam</string>
+    <string name="about_spam_filter_desc">Sembunyikan mesej awam daripada orang yang menghantar terlalu pantas, mengulang mesej atau membanjiri perbualan dengan pautan.</string>
+    <string name="globe_live">langsung</string>
+    <string name="globe_connecting">menyambung</string>
+    <string name="globe_offline">luar talian</string>
+    <string name="globe_hint_drag">putar</string>
+    <string name="globe_hint_pinch">zum</string>
+    <string name="globe_hint_tap">ketik satu titik</string>
+    <string name="globe_no_activity">tiada aktiviti terkini</string>
+    <string name="cd_show_whole_globe">Tunjukkan seluruh glob</string>
+    <string name="cd_globe_activity">%1$d sembang aktif, %2$d orang dalam talian</string>
+    <string name="cd_channel_activity">%1$d orang, %2$d mesej dalam sejam lepas</string>
+  <!-- Walkie-talkie -->
+  <string name="walkie_title">Walkie-talkie</string>
+  <string name="cd_open_walkie">Buka walkie-talkie</string>
+  <string name="walkie_nearby_count">%1$d berdekatan</string>
+  <string name="walkie_encrypted">disulitkan</string>
+  <string name="walkie_hold_to_talk">tahan untuk bercakap</string>
+  <string name="walkie_on_air">sedang bersiaran</string>
+  <string name="walkie_recording">merakam</string>
+  <string name="walkie_release_to_cancel">lepaskan untuk batal</string>
+  <string name="walkie_sending">menghantar…</string>
+  <string name="walkie_sent">dihantar</string>
+  <string name="walkie_sent_at_limit">dihantar · had 1 minit</string>
+  <string name="walkie_canceled">dibatalkan</string>
+  <string name="walkie_too_short">tahan lebih lama sedikit</string>
+  <string name="walkie_failed">mikrofon tidak tersedia</string>
+  <string name="walkie_talking">%1$s sedang bercakap</string>
+  <string name="walkie_playing_live">dimainkan secara langsung</string>
+  <string name="walkie_ready_live">disiarkan langsung semasa anda bercakap</string>
+  <string name="walkie_ready_voice_note">tiada pautan langsung · menghantar nota suara</string>
+  <string name="walkie_ready_live_off">suara langsung dimatikan · menghantar nota suara</string>
+  <string name="walkie_hint_slide_cancel">leret menjauh untuk batal</string>
+  <string name="walkie_a11y_talk">mula bercakap</string>
+  <string name="walkie_a11y_send">hantar</string>
 </resources>

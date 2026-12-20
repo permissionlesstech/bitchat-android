@@ -2,19 +2,7 @@
 <resources>
     <!-- TODO: Chinese (Traditional) translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review. Also corrected Simplified->Traditional script errors in verify_*/fingerprint_* strings. -->
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 則筆記</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 則筆記</item>
-  </plurals>
-  <string name="location_notes_description">為此位置新增簡短永久備註，供其他訪客查看。</string>
-  <string name="location_notes_relays_unavailable">地理中繼無法使用；筆記已暫停</string>
-  <string name="location_notes_no_relays_title">附近沒有地理中繼</string>
-  <string name="location_notes_no_relays_desc">筆記依賴地理中繼。請檢查連線後重試。</string>
-  <string name="loading_location_notes">正在載入筆記…</string>
-  <string name="location_notes_empty_title">尚無筆記</string>
-  <string name="location_notes_empty_desc">成為第一個為此地點新增筆記的人。</string>
   <string name="dismiss">關閉</string>
-  <string name="location_notes_input_placeholder">為此地點新增一則筆記</string>
     <string name="skip">跳過</string>
     <string name="bluetooth_recommended">建議開啟藍牙</string>
     <string name="mesh_service_notification_content">Mesh 運行中 — %1$d 個節點</string>
@@ -119,7 +107,6 @@
   <string name="cd_add_bookmark">新增書籤</string>
   <string name="cd_nostr_reachable">可透過 Nostr 連線</string>
   <string name="cd_unread_private_messages">未讀私訊</string>
-  <string name="cd_location_notes">位置筆記</string>
   <string name="cd_teleported">已傳送</string>
   <string name="cd_connected_peers">已連線的節點</string>
   <string name="cd_geohash_participants">地理雜湊參與者</string>
@@ -196,7 +183,6 @@
   <string name="cd_offline_favorite">離線最愛</string>
   <string name="cd_decrease_precision">降低精確度</string>
   <string name="cd_increase_precision">提高精確度</string>
-  <string name="cd_select_geohash">選擇地理雜湊</string>
   <string name="cd_scroll_to_bottom">捲動到底部</string>
   <string name="cd_file">檔案</string>
   <string name="cd_image">圖片</string>
@@ -217,12 +203,17 @@
   <string name="unknown">未知</string>
   <string name="choose_action_message_or_user">為此訊息或使用者選擇一項操作</string>
   <string name="choose_action_user">為此使用者選擇一項操作</string>
+  <string name="action_reply_title">回覆</string>
+  <string name="reply_banner_title">回覆 @%1$s</string>
+  <string name="cd_cancel_reply">取消回覆</string>
+  <string name="cd_quoted_message">回覆 %1$s：%2$s</string>
+  <string name="reply_show_original">顯示原始訊息</string>
+  <string name="reply_original_not_loaded">原始訊息不在此聊天中</string>
+  <string name="reply_preview_photo">照片</string>
+  <string name="reply_preview_voice">語音訊息</string>
+  <string name="reply_preview_file">檔案</string>
   <string name="action_copy_message_title">複製訊息</string>
   <string name="action_copy_message_subtitle">將此訊息複製到剪貼簿</string>
-  <string name="action_slap_title">拍打 %1$s</string>
-  <string name="action_slap_subtitle">傳送一則有趣的拍打訊息</string>
-  <string name="action_hug_title">擁抱 %1$s</string>
-  <string name="action_hug_subtitle">傳送一則友善的擁抱訊息</string>
   <string name="action_block_title">封鎖 %1$s</string>
   <string name="action_block_subtitle">封鎖來自此使用者的所有訊息</string>
   <string name="action_private_message_title">傳訊給 %1$s</string>
@@ -331,8 +322,6 @@
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">附近沒有人…</string>
   <string name="you_suffix"> （你）</string>
-  <string name="pan_zoom_instruction">平移並縮放以選擇地理雜湊</string>
-  <string name="select">選擇</string>
   <string name="type_a_message_placeholder">輸入訊息…</string>
   <string name="mention_suggestion_at">@%1$s</string>
   <string name="mention">提及</string>
@@ -347,6 +336,24 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">圖片</string>
   <string name="media_type_file">檔案</string>
+  <string name="reaction_preview">回應：%1$s</string>
+  <string name="cd_react_with">用 %1$s 回應</string>
+  <string name="cd_more_emoji">更多表情符號</string>
+  <string name="emoji_search_hint">搜尋表情符號</string>
+  <string name="emoji_search_results">結果</string>
+  <string name="emoji_search_empty">沒有符合「%1$s」的表情符號</string>
+  <string name="cd_clear_search">清除搜尋</string>
+  <string name="cd_emoji_variants">膚色</string>
+  <string name="emoji_category_recent">最近使用</string>
+  <string name="emoji_category_smileys">笑臉與情緒</string>
+  <string name="emoji_category_people">人物</string>
+  <string name="emoji_category_animals">動物與自然</string>
+  <string name="emoji_category_food">食物與飲料</string>
+  <string name="emoji_category_travel">旅遊與地點</string>
+  <string name="emoji_category_activity">活動</string>
+  <string name="emoji_category_objects">物品</string>
+  <string name="emoji_category_symbols">符號</string>
+  <string name="emoji_category_flags">旗幟</string>
   <string name="notification_sent_image">📷 傳送了一張圖片</string>
   <string name="notification_sent_voice">🎤 傳送了一則語音訊息</string>
   <string name="notification_sent_file">📎 傳送了一個檔案</string>
@@ -389,4 +396,39 @@
     <string name="about_app_language">應用程式語言</string>
     <string name="about_system_default">跟隨系統</string>
     <string name="about_select_language">選擇語言</string>
+    <string name="about_spam_filter_title">垃圾訊息篩選器</string>
+    <string name="about_spam_filter_desc">隱藏傳送過快、重複發言或傳送過多連結的使用者的公開訊息。</string>
+  <string name="globe_live">即時</string>
+  <string name="globe_connecting">連線中</string>
+  <string name="globe_offline">離線</string>
+  <string name="globe_hint_drag">旋轉</string>
+  <string name="globe_hint_pinch">縮放</string>
+  <string name="globe_hint_tap">點一下圓點</string>
+  <string name="globe_no_activity">最近沒有活動</string>
+  <string name="cd_show_whole_globe">顯示整個地球</string>
+  <string name="cd_globe_activity">%1$d 個活躍聊天，%2$d 人在線上</string>
+  <string name="cd_channel_activity">%1$d 人，過去一小時 %2$d 則訊息</string>
+  <!-- Walkie-talkie -->
+  <string name="walkie_title">對講機</string>
+  <string name="cd_open_walkie">開啟對講機</string>
+  <string name="walkie_nearby_count">附近 %1$d 人</string>
+  <string name="walkie_encrypted">已加密</string>
+  <string name="walkie_hold_to_talk">按住說話</string>
+  <string name="walkie_on_air">即時通話中</string>
+  <string name="walkie_recording">錄音中</string>
+  <string name="walkie_release_to_cancel">放開即取消</string>
+  <string name="walkie_sending">傳送中…</string>
+  <string name="walkie_sent">已傳送</string>
+  <string name="walkie_sent_at_limit">已傳送 · 1 分鐘上限</string>
+  <string name="walkie_canceled">已取消</string>
+  <string name="walkie_too_short">再多按一會兒</string>
+  <string name="walkie_failed">麥克風無法使用</string>
+  <string name="walkie_talking">%1$s 正在說話</string>
+  <string name="walkie_playing_live">即時播放中</string>
+  <string name="walkie_ready_live">邊說邊即時傳送</string>
+  <string name="walkie_ready_voice_note">無即時連線 · 將傳送語音訊息</string>
+  <string name="walkie_ready_live_off">即時語音已關閉 · 將傳送語音訊息</string>
+  <string name="walkie_hint_slide_cancel">滑開以取消</string>
+  <string name="walkie_a11y_talk">開始說話</string>
+  <string name="walkie_a11y_send">傳送</string>
 </resources>

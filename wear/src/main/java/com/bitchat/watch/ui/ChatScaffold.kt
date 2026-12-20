@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,10 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.model.OwnMessages
+import com.bitchat.android.model.ReactionAggregator
+import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
@@ -70,7 +75,8 @@ import kotlinx.coroutines.flow.first
  */
 @Composable
 fun ChatScaffold(
-    messages: List<BitchatMessage>,
+    /** The conversation as stored, reaction messages included. */
+    timeline: List<BitchatMessage>,
     myPeerID: String,
     emptyText: String,
     voice: VoiceNoteController,
@@ -78,6 +84,14 @@ fun ChatScaffold(
     header: @Composable (expanded: Boolean) -> Unit,
     actionBar: @Composable () -> Unit
 ) {
+    // Reactions travel as messages; only the messages people wrote are shown as rows.
+    val reactionAggregator = remember { ReactionAggregator() }
+    val nickname by AppStateStore.nickname.collectAsState()
+    val shown = remember(timeline, myPeerID, nickname) {
+        reactionAggregator.timeline(timeline, OwnMessages.matcher(myPeerID, nickname))
+    }
+    val messages = shown.messages
+    val reactions = shown.summary
     val columnState = rememberTransformingLazyColumnState()
 
     // Haptics on incoming messages.
@@ -160,6 +174,7 @@ fun ChatScaffold(
 
     ChatBody(
         messages = messages,
+        reactions = reactions.byMessageID,
         myPeerID = myPeerID,
         emptyText = emptyText,
         voice = voice,
@@ -230,6 +245,7 @@ internal suspend fun followNewestWhenIdle(
 @Composable
 private fun ChatBody(
     messages: List<BitchatMessage>,
+    reactions: Map<String, List<MessageReaction>>,
     myPeerID: String,
     emptyText: String,
     voice: VoiceNoteController,
@@ -274,6 +290,10 @@ private fun ChatBody(
         magnetPull = Offset.Zero
     }
 
+    // Only messages that arrive while the thread is open animate in. Rows scrolled back into
+    // view are recomposed from scratch by the lazy list and must not replay their entrance.
+    val knownMessageIDs = remember { messages.mapTo(HashSet()) { it.id } }
+
     // Tactile tick each time the finger enters or leaves the cancel target.
     var hoverHapticState by remember { mutableStateOf(false) }
     LaunchedEffect(hoveringCancel, voice.recording) {
@@ -317,7 +337,8 @@ private fun ChatBody(
                 }
             }
     ) {
-        ScreenScaffold(scrollState = columnState) { scaffoldPadding ->
+        // The chat header owns the top of the display, so the app-wide TimeText stays hidden.
+        ScreenScaffold(scrollState = columnState, timeText = {}) { scaffoldPadding ->
             val layoutDirection = LocalLayoutDirection.current
             TransformingLazyColumn(
                 state = columnState,
@@ -391,10 +412,13 @@ private fun ChatBody(
                     }
                 }
                 items(messages, key = { it.id }) { message ->
+                    val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
                     MessageItem(
                         message = message,
+                        reactions = reactions[message.id].orEmpty(),
                         myPeerID = myPeerID,
                         onOpenImage = onOpenImage,
+                        animateAppear = animateAppear,
                         modifier = Modifier
                             .transformedHeight(this, transformationSpec)
                             .graphicsLayer {
@@ -451,7 +475,7 @@ private const val CANCEL_HOVER_SLANT_PX = 56f
 private val CHAT_ACTION_BAR_CLEARANCE = 64.dp
 private val CHAT_HEADER_EDGE_FADE = 36.dp
 private val CHAT_ACTION_BAR_EDGE_FADE = 72.dp
-private const val CHAT_ROUND_EDGE_OPAQUE_STOP = 0.78f
+private const val CHAT_ROUND_EDGE_OPAQUE_STOP = 0.86f
 // Magnetic zone geometry (px at watch density): the button starts reacting at
 // MAGNET_OUTER_PX from its center and fully blushes at MAGNET_INNER_PX (~the activation
 // boundary); it leans toward the finger by up to MAGNET_PULL_PX.

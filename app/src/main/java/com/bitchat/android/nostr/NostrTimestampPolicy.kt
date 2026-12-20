@@ -19,10 +19,6 @@ object NostrTimestampPolicy {
         nowMillis - AppConstants.Nostr.DM_GIFT_WRAP_MAX_AGE_SECONDS * 1000L
 
     /**
-     * Accept an inner rumor `created_at` inside
-     * `[now − lookback − skew, now + skew]`.
-     */
-    /**
      * Gson `asInt` truncates and wraps. A rumor timestamp is only usable when
      * `created_at` is a JSON number that fits in an Int with no fractional part.
      */
@@ -36,6 +32,10 @@ object NostrTimestampPolicy {
         return value.toInt()
     }
 
+    /**
+     * Accept an inner rumor `created_at` inside
+     * `[now − lookback − skew, now + skew]`.
+     */
     fun isPlausibleRumorTimestamp(
         tsSeconds: Int,
         nowSeconds: Long = System.currentTimeMillis() / 1000L
