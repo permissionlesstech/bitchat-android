@@ -10,35 +10,58 @@ import androidx.compose.ui.graphics.Color
  * Standard backgrounds, surfaces, text, outlines, primary/secondary accents, and errors belong
  * to [androidx.compose.material3.MaterialTheme.colorScheme]. Keeping only the extra app semantics
  * here lets Material components inherit correct defaults without losing Bitchat's identity.
+ * See docs/ui-design-system.md for where each token is used.
  */
 @Immutable
 data class BitchatPalette(
     // MARK: - Form controls
-    /**
-     * Resting border for text inputs. Deliberately a neutral grey rather than the green-tinted
-     * Material outline: the composer is the one surface the user stares at while typing.
-     */
+    /** Resting border for text inputs that still draw one (most fields are borderless fills). */
     val inputOutline: Color,
-    /** Border for a focused text input. A step brighter, still neutral. */
+    /** Border for a focused text input. */
     val inputOutlineFocused: Color,
-    /**
-     * Fill for text inputs. Near-black / near-white and completely untinted, for the same reason
-     * as [inputOutline] — and because the composer sits on top of a green-tinted scrim, so any
-     * tint of its own compounds into something muddy.
-     */
+    /** Fill for text inputs: the composer pill and every sheet field. */
     val inputSurface: Color,
     /** Fill for a focused text input. A barely perceptible lift. */
     val inputSurfaceFocused: Color,
-    /** Resting disc behind the composer's action glyphs. Neutral grey. */
+    /** Resting disc behind circular icon buttons (composer attach, sheet close). */
     val inputButton: Color,
+
+    // MARK: - Grouped layouts
+    /** Background of sheets and settings pages, behind grouped cards. */
+    val groupedBackground: Color,
+    /** Grouped card fill. */
+    val card: Color,
+    /** Hairline between rows inside a grouped card. */
+    val cardDivider: Color,
+
+    // MARK: - Chat bubbles
+    /** Fill of the current user's bubbles. */
+    val bubbleOwn: Color,
+    /** Text and glyphs on [bubbleOwn]. */
+    val onBubbleOwn: Color,
+    /** Secondary text (time, receipts) on [bubbleOwn]. */
+    val onBubbleOwnMuted: Color,
+    /** Fill of everyone else's bubbles. */
+    val bubbleOther: Color,
+    /** Secondary text (time) on [bubbleOther]. */
+    val onBubbleOtherMuted: Color,
+    /** Fill of the frosted pill that carries a timestamp over photos. */
+    val mediaScrim: Color,
 
     // MARK: - Extra semantics
     /** Timestamps, placeholders, section labels, disabled states. */
     val textTertiary: Color,
+    /** URLs inside message text. */
+    val link: Color,
     /** Self, mentions targeting you, unread DMs. */
     val accentOrange: Color,
     /** Nostr reachability. */
     val accentPurple: Color,
+    /** Ecash card gradient, start to end. */
+    val ecashStart: Color,
+    val ecashEnd: Color,
+    /** Text on the ecash card. */
+    val onEcash: Color,
 
     // MARK: - Deterministic peer colors
     /**
@@ -49,26 +72,52 @@ data class BitchatPalette(
 )
 
 val DarkBitchatPalette = BitchatPalette(
-    inputOutline = Color(0xFF333635),
-    inputOutlineFocused = Color(0xFF5A605D),
-    inputSurface = Color(0xFF0B0B0B),
-    inputSurfaceFocused = Color(0xFF151515),
-    inputButton = Color(0xFF1E1E1E),
-    textTertiary = Color(0xFF6B776B),
+    inputOutline = Color(0xFF2E3431),
+    inputOutlineFocused = Color(0xFF4A524D),
+    inputSurface = Color(0xFF1C201E),
+    inputSurfaceFocused = Color(0xFF222725),
+    inputButton = Color(0xFF1C201E),
+    groupedBackground = Color(0xFF0B0D0C),
+    card = Color(0xFF161A18),
+    cardDivider = Color(0xFF242927),
+    bubbleOwn = Color(0xFF32D74B),
+    onBubbleOwn = Color(0xFF04140A),
+    onBubbleOwnMuted = Color(0x9904140A),
+    bubbleOther = Color(0xFF1C201E),
+    onBubbleOtherMuted = Color(0xFF8F9A93),
+    mediaScrim = Color(0x73000000),
+    textTertiary = Color(0xFF66716A),
+    link = Color(0xFF5AC8FA),
     accentOrange = Color(0xFFFF9F0A),
     accentPurple = Color(0xFFBF5AF2),
+    ecashStart = Color(0xFFFFE08A),
+    ecashEnd = Color(0xFFFF9F0A),
+    onEcash = Color(0xFF2A1A00),
     peerColors = PeerColorStyle.Dark,
 )
 
 val LightBitchatPalette = BitchatPalette(
-    inputOutline = Color(0xFFCFD3D1),
+    inputOutline = Color(0xFFD3D9D5),
     inputOutlineFocused = Color(0xFF8E9490),
-    inputSurface = Color(0xFFFAFAFA),
-    inputSurfaceFocused = Color(0xFFF2F2F2),
-    inputButton = Color(0xFFE8E8E8),
-    textTertiary = Color(0xFF757F75),
-    accentOrange = Color(0xFFFF9500),
+    inputSurface = Color(0xFFEEF1EF),
+    inputSurfaceFocused = Color(0xFFE6EAE8),
+    inputButton = Color(0xFFEEF1EF),
+    groupedBackground = Color(0xFFF2F4F3),
+    card = Color(0xFFFFFFFF),
+    cardDivider = Color(0xFFE6EAE8),
+    bubbleOwn = Color(0xFF34C759),
+    onBubbleOwn = Color(0xFF04140A),
+    onBubbleOwnMuted = Color(0x9904140A),
+    bubbleOther = Color(0xFFEEF1EF),
+    onBubbleOtherMuted = Color(0xFF66716A),
+    mediaScrim = Color(0x73000000),
+    textTertiary = Color(0xFF8A948E),
+    link = Color(0xFF0A66D6),
+    accentOrange = Color(0xFFE08600),
     accentPurple = Color(0xFFAF52DE),
+    ecashStart = Color(0xFFFFE08A),
+    ecashEnd = Color(0xFFFF9F0A),
+    onEcash = Color(0xFF2A1A00),
     peerColors = PeerColorStyle.Light,
 )
 

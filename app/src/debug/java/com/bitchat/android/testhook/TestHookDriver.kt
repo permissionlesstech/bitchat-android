@@ -92,6 +92,10 @@ object TestHookDriver {
             "raw_send" -> rawSend(context, intent)
             "ble" -> setBle(intent.getBooleanExtra("enabled", true))
             "inject_peers" -> injectPeers(intent.getStringExtra("peers"))
+            "demo_chat" -> ok(cmd).put(
+                "messages",
+                DemoChatSeeder.seed(context, intent.getBooleanExtra("private", true))
+            )
             "state" -> state(context)
             "clear_results" -> clearResults(context)
             else -> GroupTestHook.execute(context, cmd, intent)

@@ -1,5 +1,14 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -63,13 +72,34 @@ fun BitchatBottomSheet(
         modifier = modifier.statusBarsPadding(),
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        dragHandle = null,
+        dragHandle = { SheetGrabber() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = LocalBitchatPalette.current.groupedBackground,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f),
         contentWindowInsets = contentWindowInsets,
     ) {
         CompositionLocalProvider(LocalSheetDismiss provides animatedDismiss) {
             content()
         }
+    }
+}
+
+/** The small pill at the top of every sheet: shows it can be dragged away. */
+@Composable
+fun SheetGrabber(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 36.dp, height = 5.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+        )
     }
 }

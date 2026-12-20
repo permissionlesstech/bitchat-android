@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -34,12 +35,11 @@ fun BitchatSheetTopBar(
             val dismiss = LocalSheetDismiss.current
             CloseButton(
                 onClick = { dismiss?.invoke() ?: onClose() },
-                // 2.dp from any preceding action, matching the conversation header's action spacing.
-                modifier = Modifier.padding(start = 2.dp, end = 16.dp)
+                modifier = Modifier.padding(start = 2.dp, end = 8.dp)
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background.copy(alpha = backgroundAlpha),
+            containerColor = LocalBitchatPalette.current.groupedBackground.copy(alpha = backgroundAlpha),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             actionIconContentColor = MaterialTheme.colorScheme.onSurface
@@ -65,12 +65,11 @@ fun BitchatSheetCenterTopBar(
             val dismiss = LocalSheetDismiss.current
             CloseButton(
                 onClick = { dismiss?.invoke() ?: onClose() },
-                // 2.dp from any preceding action, matching the conversation header's action spacing.
-                modifier = Modifier.padding(start = 2.dp, end = 16.dp)
+                modifier = Modifier.padding(start = 2.dp, end = 8.dp)
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background.copy(alpha = backgroundAlpha),
+            containerColor = LocalBitchatPalette.current.groupedBackground.copy(alpha = backgroundAlpha),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             actionIconContentColor = MaterialTheme.colorScheme.onSurface
@@ -83,9 +82,8 @@ fun BitchatSheetCenterTopBar(
 fun BitchatSheetTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.Bold,
-            fontFamily = BitchatFontFamily
-        )
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
     )
 }

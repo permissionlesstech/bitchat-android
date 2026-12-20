@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.button
 
+import com.bitchat.android.core.ui.component.polished.CircleIconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
@@ -19,20 +20,13 @@ fun CloseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    IconButton(
+    CircleIconButton(
+        icon = Icons.Default.Close,
+        contentDescription = stringResource(R.string.close_plain),
         onClick = onClick,
-        // 44.dp to match every other tap target in the app's chrome.
-        modifier = modifier.size(44.dp),
-        colors = IconButtonDefaults.iconButtonColors(
-            contentColor = colorScheme.primary,
-            containerColor = Color.Transparent
-        )
-    ) {
-        Icon(
-            imageVector = Icons.Default.Close,
-            contentDescription = stringResource(R.string.close_plain),
-            modifier = Modifier.size(18.dp)
-        )
-    }
+        modifier = modifier,
+        size = 32.dp,
+        iconSize = 16.dp,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

@@ -16,7 +16,7 @@ import com.bitchat.android.ui.theme.ChatVisualTokens
 object MessageGrouping {
 
     /** Space above the first message of a group (i.e. one that renders its sender label). */
-    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.MessageItemSpacing
+    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.NewRunSpacing
 
     /** Space above a continuation message inside an existing group. */
     val GROUPED_SPACING: Dp = ChatVisualTokens.MessageItemSpacing

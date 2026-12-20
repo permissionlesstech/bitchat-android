@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.polished.BitchatAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -47,21 +48,12 @@ internal fun PeerAvatar(
         modifier = modifier.size(42.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .background(color.copy(alpha = 0.16f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = name.trim().firstOrNull()?.uppercase() ?: "#",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = color
-            )
-        }
+        BitchatAvatar(
+            name = name,
+            color = color,
+            size = 38.dp,
+            dimmed = isOffline,
+        )
 
         if (badge != null) {
             Surface(
@@ -69,8 +61,7 @@ internal fun PeerAvatar(
                     .size(PeerAvatarBadgeSize)
                     .align(Alignment.BottomEnd),
                 shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
+                color = LocalBitchatPalette.current.card
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     badge()
@@ -84,8 +75,7 @@ internal fun PeerAvatar(
                     .size(PeerAvatarStarSize)
                     .align(Alignment.TopEnd),
                 shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
+                color = LocalBitchatPalette.current.card
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -116,8 +106,7 @@ internal fun PeerAvatar(
                     .size(PeerAvatarVerifiedSize)
                     .align(Alignment.TopStart),
                 shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
+                color = LocalBitchatPalette.current.card
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

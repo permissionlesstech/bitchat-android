@@ -82,13 +82,8 @@ fun MediaBubbleShell(
     ) {
         Box(
             modifier = Modifier
-                .border(
-                    width = 1.dp,
-                    color = authorColor.copy(alpha = ChatVisualTokens.BubbleBorderAlpha),
-                    shape = bubbleShape
-                )
                 .background(
-                    color = authorColor.copy(alpha = ChatVisualTokens.BubbleBackgroundAlpha),
+                    color = if (isSelf) palette.bubbleOwn else palette.bubbleOther,
                     shape = bubbleShape
                 )
                 .combinedClickable(
