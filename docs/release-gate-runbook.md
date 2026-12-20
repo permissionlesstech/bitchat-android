@@ -252,6 +252,11 @@ public broadcast, live push-to-talk, announce, file send/receive, BLE toggle, st
 raw packet injection. Results are JSON files in the app sandbox polled by the
 host (`cache/testhook/results/<id>.json`, also logged under tag `TestHook`).
 
+Use Mesh Lab only for changes touching hardware-dependent features (mesh
+discovery/routing, Bluetooth/BLE, Wi-Fi Aware, foreground-service power, or
+audio/Wear hardware); for internet-only or UI changes (e.g., Nostr, geohash,
+Tor), use unit and emulator tests instead.
+
 ### Prerequisites
 
 - A JDK (e.g. the one bundled with Android Studio; set `JAVA_HOME`) and the
