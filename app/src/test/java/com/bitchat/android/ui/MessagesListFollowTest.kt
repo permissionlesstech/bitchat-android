@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.ui.reactions.ReactionPickerState
 import java.util.Date
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,7 +61,7 @@ class MessagesListFollowTest {
     private var messages by mutableStateOf(List(TimelineSize) { msg(it) })
     private var scrolledUp: Boolean? = null
 
-    private fun setContent() {
+    private fun setContent(reactionPicker: ReactionPickerState? = null) {
         compose.setContent {
             MessagesList(
                 timeline = messages,
@@ -68,16 +69,17 @@ class MessagesListFollowTest {
                 meshService = meshService,
                 modifier = Modifier.size(360.dp, 640.dp),
                 conversationKey = "geo:test",
-                onScrolledUpChanged = { scrolledUp = it }
+                onScrolledUpChanged = { scrolledUp = it },
+                reactionPicker = reactionPicker,
             )
         }
         compose.waitForIdle()
     }
 
     /** Mirrors the timeline retention cap: the oldest message makes room for the new one. */
-    private fun arriveAtCapacity(count: Int) {
+    private fun arriveAtCapacity(count: Int, startIndex: Int = TimelineSize) {
         repeat(count) {
-            messages = messages.drop(1) + msg(TimelineSize + it)
+            messages = messages.drop(1) + msg(startIndex + it)
             compose.waitForIdle()
         }
     }
@@ -101,6 +103,71 @@ class MessagesListFollowTest {
         arriveAtCapacity(3)
 
         assertTrue("reader was yanked back to the latest message", scrolledUp ?: false)
+    }
+
+    @Test
+    fun `a multi-message burst flood keeps following when the reader is at the latest message`() {
+        setContent()
+
+        // More than 3 messages arrive in a single state update, shifting the anchored item past
+        // the isAtLatest threshold before scrollToItem(0) catches up.
+        val burstSize = 6
+        messages = messages.drop(burstSize) + List(burstSize) { msg(TimelineSize + it) }
+        compose.waitForIdle()
+
+        assertFalse("burst flood cleared sticky follow", scrolledUp ?: false)
+        compose.onNodeWithText(body(TimelineSize + burstSize - 1), substring = true).assertIsDisplayed()
+
+        // Follow must remain armed for subsequent arrivals too.
+        arriveAtCapacity(2, startIndex = TimelineSize + burstSize)
+        assertFalse("follow did not stay armed after burst", scrolledUp ?: false)
+        compose.onNodeWithText(body(TimelineSize + burstSize + 1), substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a multi-message burst flood keeps following when layout precedes scroll catch-up`() {
+        val reactionPicker = ReactionPickerState()
+        setContent(reactionPicker = reactionPicker)
+
+        // Hold scrollToItem(0) while the burst lays out so firstVisibleIndex deterministically
+        // shifts past the isAtLatest <= 2 threshold before the auto-scroll catches up.
+        reactionPicker.open(messages.last(), alignEnd = false)
+        compose.waitForIdle()
+
+        val burstSize = 6
+        messages = messages.drop(burstSize) + List(burstSize) { msg(TimelineSize + it) }
+        compose.waitForIdle()
+
+        assertFalse("data prepend falsely flagged the reader as scrolled up", scrolledUp ?: false)
+
+        reactionPicker.dismiss()
+        compose.waitForIdle()
+
+        assertFalse("burst flood cleared sticky follow", scrolledUp ?: false)
+        compose.onNodeWithText(body(TimelineSize + burstSize - 1), substring = true).assertIsDisplayed()
+
+        // Follow must remain armed for subsequent arrivals too.
+        arriveAtCapacity(2, startIndex = TimelineSize + burstSize)
+        assertFalse("follow did not stay armed after burst", scrolledUp ?: false)
+        compose.onNodeWithText(body(TimelineSize + burstSize + 1), substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `scrolling away after a multi-message burst still pauses following`() {
+        setContent()
+
+        val burstSize = 6
+        messages = messages + List(burstSize) { msg(TimelineSize + it) }
+        compose.waitForIdle()
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(messages.lastIndex)
+        compose.waitForIdle()
+
+        val secondBurst = 5
+        messages = messages + List(secondBurst) { msg(TimelineSize + burstSize + it) }
+        compose.waitForIdle()
+
+        assertTrue("reader was pulled back down after scrolling away", scrolledUp ?: false)
     }
 
     private fun msg(index: Int) = BitchatMessage(

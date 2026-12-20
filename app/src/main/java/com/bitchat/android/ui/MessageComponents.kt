@@ -358,25 +358,44 @@ fun MessagesList(
         }
     }
     
-    // Track whether user has scrolled away from the latest messages
+    // Track whether the viewport is near the latest messages and which message anchors it.
+    // LazyColumn preserves the anchor key when new items are prepended at index 0, so a burst of
+    // >3 messages can shift firstVisibleIndex past 2 before scrollToItem(0) runs without the
+    // anchor key changing. Distinguishing that data-prepend shift from any user scroll away
+    // (touch drag, fling, mouse wheel, keyboard, or semantics scrollToIndex) keeps follow sticky
+    // through message floods without breaking non-touch scroll-away (#568).
     val isAtLatest by remember(listState) {
         derivedStateOf {
             val firstVisibleIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: -1
             firstVisibleIndex <= 2
         }
     }
-    // Sticky follow: arriving bursts can briefly leave firstVisibleIndex > 2
-    // while scrollToItem(0) is still catching up. Syncing follow to isAtLatest
-    // on every layout pass cleared sticky follow mid-flood and the FAB quit
-    // tracking (#568). Only a user-driven scroll away from latest clears it;
-    // settling back on latest re-arms it.
-    LaunchedEffect(isAtLatest, listState.isScrollInProgress) {
+    val firstVisibleAnchorKey by remember(listState) {
+        derivedStateOf {
+            val visibleItems = listState.layoutInfo.visibleItemsInfo
+            val firstIndex = listState.firstVisibleItemIndex
+            visibleItems.firstOrNull { it.index == firstIndex }?.key
+                ?: visibleItems.firstOrNull()?.key
+        }
+    }
+    var lastAtLatestAnchorKey by remember(conversationKey) { mutableStateOf<Any?>(null) }
+    LaunchedEffect(conversationKey, isAtLatest, firstVisibleAnchorKey, listState.isScrollInProgress) {
         if (isAtLatest) {
             followIncomingMessages = true
-        } else if (listState.isScrollInProgress) {
-            followIncomingMessages = false
+            if (firstVisibleAnchorKey != null) {
+                lastAtLatestAnchorKey = firstVisibleAnchorKey
+            }
+            onScrolledUpChanged?.invoke(false)
+        } else {
+            val shiftedByPrepend = followIncomingMessages &&
+                !listState.isScrollInProgress &&
+                firstVisibleAnchorKey != null &&
+                firstVisibleAnchorKey == lastAtLatestAnchorKey
+            if (!shiftedByPrepend) {
+                followIncomingMessages = false
+                onScrolledUpChanged?.invoke(true)
+            }
         }
-        onScrolledUpChanged?.invoke(!isAtLatest)
     }
     
     // Force scroll to bottom when requested (e.g., when user sends a message)
