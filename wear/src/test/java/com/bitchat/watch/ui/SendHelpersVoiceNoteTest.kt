@@ -1,54 +1,48 @@
 package com.bitchat.watch.ui
 
+import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.DeliveryStatus
-import com.bitchat.android.services.AppStateStore
-import com.bitchat.watch.mesh.WearMeshService
-import org.junit.After
+import com.bitchat.android.services.TestMeshStores
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class SendHelpersVoiceNoteTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val mesh = mock<WearMeshService> {
-        on { nickname } doReturn "synthetic-self"
-        on { myPeerID } doReturn "aaaaaaaaaaaaaaaa"
-    }
-    private val packet = argumentCaptor<BitchatFilePacket>()
-    private val onSent = argumentCaptor<(String?) -> Unit>()
-    private val onFailed = argumentCaptor<() -> Unit>()
+    private val store = TestMeshStores(ApplicationProvider.getApplicationContext()).appStateStore
+    private val mesh = FakeWearMesh(myPeerID = "aaaaaaaaaaaaaaaa")
 
-    @Before
-    fun setUp() {
-        AppStateStore.resumePrivateConversationsAfterPanic()
-        AppStateStore.clear()
-    }
+    /** What the helper handed the watch's private sender, in order. */
+    private class PrivateSend(
+        val peerID: String,
+        val packet: BitchatFilePacket,
+        val onSent: (String?) -> Unit,
+        val onFailed: () -> Unit
+    )
 
-    @After
-    fun tearDown() {
-        AppStateStore.clear()
+    private val privateSends = mutableListOf<PrivateSend>()
+
+    private fun send(path: String) = sendVoiceNote(store, mesh, "synthetic-self", PEER_ID, path) {
+            peerID, packet, onSent, onFailed ->
+        privateSends += PrivateSend(peerID, packet, onSent, onFailed)
     }
 
     @Test
     fun `a dm voice note shows at once and takes the shared ID once sent`() {
-        sendVoiceNote(mesh, PEER_ID, recording("voice_note.m4a"))
-        verify(mesh).sendFilePrivateEncrypted(eq(PEER_ID), packet.capture(), onSent.capture(), onFailed.capture())
+        send(recording("voice_note.m4a"))
+        assertEquals(PEER_ID, privateSends.single().peerID)
 
         assertEquals(DeliveryStatus.Sending, onlyEcho().deliveryStatus)
 
-        onSent.firstValue(SHARED_ID)
+        privateSends.single().onSent(SHARED_ID)
 
         assertEquals(SHARED_ID, onlyEcho().id)
         assertEquals(DeliveryStatus.Sent, onlyEcho().deliveryStatus)
@@ -56,32 +50,30 @@ class SendHelpersVoiceNoteTest {
 
     @Test
     fun `a dm voice note that never goes out is marked failed`() {
-        sendVoiceNote(mesh, PEER_ID, recording("voice_note.m4a"))
-        verify(mesh).sendFilePrivateEncrypted(eq(PEER_ID), any(), onSent.capture(), onFailed.capture())
+        send(recording("voice_note.m4a"))
 
-        onFailed.firstValue()
+        privateSends.single().onFailed()
 
         assertTrue(onlyEcho().deliveryStatus is DeliveryStatus.Failed)
     }
 
     @Test
     fun `a live burst keeps its name and other notes get a unique one`() {
-        sendVoiceNote(mesh, PEER_ID, recording("voice_0011223344556677.m4a"))
-        sendVoiceNote(mesh, PEER_ID, recording("recording.m4a"))
-        verify(mesh, org.mockito.kotlin.times(2))
-            .sendFilePrivateEncrypted(eq(PEER_ID), packet.capture(), any(), any())
+        send(recording("voice_0011223344556677.m4a"))
+        send(recording("recording.m4a"))
 
-        assertEquals("voice_0011223344556677.m4a", packet.firstValue.fileName)
+        assertEquals(2, privateSends.size)
+        assertEquals("voice_0011223344556677.m4a", privateSends[0].packet.fileName)
         assertTrue(
-            packet.secondValue.fileName,
-            Regex("voice_\\d{8}_\\d{6}_[0-9A-F-]{36}\\.m4a").matches(packet.secondValue.fileName)
+            privateSends[1].packet.fileName,
+            Regex("voice_\\d{8}_\\d{6}_[0-9A-F-]{36}\\.m4a").matches(privateSends[1].packet.fileName)
         )
     }
 
     private fun recording(name: String): String =
         folder.newFile(name).apply { writeBytes(byteArrayOf(1, 2, 3)) }.absolutePath
 
-    private fun onlyEcho() = AppStateStore.privateMessages.value.getValue(PEER_ID).single()
+    private fun onlyEcho() = store.privateMessages.value.getValue(PEER_ID).single()
 
     private companion object {
         const val PEER_ID = "bbbbbbbbbbbbbbbb"

@@ -6,6 +6,7 @@ import com.bitchat.android.groups.GroupCommandResult
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.services.AppStateStore
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -20,7 +21,13 @@ internal object GroupTestHook {
     private const val DEFAULT_TIMEOUT_MS = 60_000L
 
     suspend fun execute(context: Context, cmd: String, intent: Intent): JSONObject? {
-        val groups = GroupRuntime.getInstance(context)
+        // Looked up by each command from the application, so the objects are the graph's.
+        val graph = EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            TestHookDependencies::class.java
+        )
+        val groups = graph.groupRuntime()
+        val store = graph.appStateStore()
         return when (cmd) {
             "group_create" -> result(
                 groups.create(intent.required("name"), intent.list("invitees"))
@@ -44,8 +51,8 @@ internal object GroupTestHook {
                 if (groups.send(intent.required("content"), intent.required("group"))) "ok"
                 else "error"
             )
-            "group_state" -> state(groups)
-            "group_wait" -> waitFor(groups, intent)
+            "group_state" -> state(groups, store)
+            "group_wait" -> waitFor(groups, store, intent)
             "group_candidates" -> JSONObject().put("status", "ok").put(
                 "candidates",
                 JSONArray(groups.inviteCandidates().map { it.fingerprint })
@@ -59,11 +66,11 @@ internal object GroupTestHook {
         .put("message", result.message)
         .put("group", result.conversationID)
 
-    private fun state(groups: GroupRuntime) = JSONObject().put("status", "ok").put(
+    private fun state(groups: GroupRuntime, store: AppStateStore) = JSONObject().put("status", "ok").put(
         "groups",
         JSONArray(
             groups.groups.value.map { group ->
-                val messages = AppStateStore.privateMessages.value[group.peerID].orEmpty()
+                val messages = store.privateMessages.value[group.peerID].orEmpty()
                 JSONObject()
                     .put("group", group.peerID)
                     .put("name", group.name)
@@ -97,7 +104,7 @@ internal object GroupTestHook {
     )
 
     /** Waits until a group reaches an epoch, contains a message, or is gone. */
-    private suspend fun waitFor(groups: GroupRuntime, intent: Intent): JSONObject {
+    private suspend fun waitFor(groups: GroupRuntime, store: AppStateStore, intent: Intent): JSONObject {
         val group = intent.required("group")
         val epoch = intent.getIntExtra("epoch", -1).toLong()
         val contains = intent.getStringExtra("contains")
@@ -107,15 +114,15 @@ internal object GroupTestHook {
             val current = groups.groups.value.firstOrNull { it.peerID == group }
             if (absent) return current == null
             if (current == null || current.epoch < epoch) return false
-            return contains == null || AppStateStore.privateMessages.value[group].orEmpty()
+            return contains == null || store.privateMessages.value[group].orEmpty()
                 .any { it.sender != "system" && it.content.contains(contains) }
         }
         val timeoutMs = intent.getLongExtra("timeout_ms", DEFAULT_TIMEOUT_MS)
         val done = withTimeoutOrNull(timeoutMs) {
-            combine(groups.groups, AppStateStore.privateMessages) { _, _ -> reached() }
+            combine(groups.groups, store.privateMessages) { _, _ -> reached() }
                 .first { it }
         } != null
-        return state(groups).put("status", if (done) "ok" else "error")
+        return state(groups, store).put("status", if (done) "ok" else "error")
             .put("reached", done)
     }
 
