@@ -8,15 +8,15 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.view.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import com.bitchat.android.groups.CrewLocationBeacon
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Compass math for the crew radar, kept free of Android so that it can be tested. */
 internal object CrewHeading {
@@ -51,28 +51,42 @@ internal fun hasCompass(context: Context): Boolean =
 
 /**
  * The true heading the top of the phone points to, in degrees from north, or null when the
- * compass is off, missing or not yet read. Listens only while shown and [enabled].
+ * compass is off, missing, backgrounded or not yet read. Listens only while started and [enabled].
  *
- * [reference] corrects magnetic to true north for where we are; it is used on the device only.
+ * [referenceLatitude] and [referenceLongitude] correct magnetic to true north for where the radar
+ * is centered; computed on the device only and memoized so clock ticks do not recompute the model.
  */
 @Composable
-internal fun rememberDeviceHeading(enabled: Boolean, reference: CrewLocationBeacon?): State<Float?> {
+internal fun rememberDeviceHeading(
+    enabled: Boolean,
+    referenceLatitude: Double?,
+    referenceLongitude: Double?
+): State<Float?> {
     val context = LocalContext.current
     val view = LocalView.current
     val heading = remember { mutableStateOf<Float?>(null) }
-    val declination = rememberUpdatedState(
-        reference?.let {
+    // Quantize to ~0.01° (~1 km) so tiny GPS drift does not rebuild GeomagneticField on each fix.
+    val latBucket = referenceLatitude?.let { (it * 100.0).roundToInt() }
+    val lonBucket = referenceLongitude?.let { (it * 100.0).roundToInt() }
+    val cachedDeclination = remember(latBucket, lonBucket) {
+        if (referenceLatitude != null && referenceLongitude != null) {
             GeomagneticField(
-                it.latitude.toFloat(), it.longitude.toFloat(), 0f, System.currentTimeMillis()
+                referenceLatitude.toFloat(),
+                referenceLongitude.toFloat(),
+                0f,
+                System.currentTimeMillis()
             ).declination
-        } ?: 0f
-    )
-    DisposableEffect(enabled, context) {
+        } else {
+            0f
+        }
+    }
+    val declination = rememberUpdatedState(cachedDeclination)
+    LifecycleStartEffect(enabled, context) {
         val sensors = context.getSystemService(SensorManager::class.java)
         val rotationSensor = sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (!enabled || sensors == null || rotationSensor == null) {
             heading.value = null
-            return@DisposableEffect onDispose { }
+            return@LifecycleStartEffect onStopOrDispose { }
         }
         val rotation = FloatArray(9)
         val remapped = FloatArray(9)
@@ -102,7 +116,7 @@ internal fun rememberDeviceHeading(enabled: Boolean, reference: CrewLocationBeac
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
         }
         sensors.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
-        onDispose {
+        onStopOrDispose {
             sensors.unregisterListener(listener)
             heading.value = null
         }

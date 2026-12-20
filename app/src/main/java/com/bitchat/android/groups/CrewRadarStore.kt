@@ -98,14 +98,21 @@ class CrewRadarStore(
             _pins.update { all ->
                 val group = all[conversationID].orEmpty()
                 val existing = group[fingerprint]?.pruned(nowMs)
-                if (existing != null && existing.updatedAtMs > timestampMs) return@update all
-                // What this update does not carry stays as it was.
+                val updatedLocation = newLocation?.takeIf {
+                    existing?.location == null || timestampMs >= existing.location.sentAtMs
+                }
+                val updatedCheckIn = newCheckIn?.takeIf {
+                    existing?.checkIn == null || timestampMs >= existing.checkIn.sentAtMs
+                }
+                if (updatedLocation == null && updatedCheckIn == null) return@update all
+                val isNewest = existing == null || timestampMs >= existing.updatedAtMs
+                // Location and check-in merge independently so a live pin cannot hide an earlier check-in.
                 val pin = CrewMemberPin(
                     fingerprint = fingerprint,
-                    nickname = nickname,
-                    location = newLocation ?: existing?.location,
-                    checkIn = newCheckIn ?: existing?.checkIn,
-                    updatedAtMs = timestampMs
+                    nickname = if (isNewest) nickname else existing.nickname,
+                    location = updatedLocation ?: existing?.location,
+                    checkIn = updatedCheckIn ?: existing?.checkIn,
+                    updatedAtMs = if (isNewest) timestampMs else existing.updatedAtMs
                 )
                 all + (conversationID to group + (fingerprint to pin))
             }

@@ -22,12 +22,16 @@ internal class CrewLocationConsent(
     private val isSharing: () -> Boolean,
     /** The app's location setting. */
     private val appLocationOn: () -> Boolean,
-    private val isSuspended: () -> Boolean
+    private val isSuspended: () -> Boolean,
+    /** Whether runtime permission and device location are both currently enabled. */
+    private val canUseDeviceLocation: () -> Boolean = { true }
 ) {
     private val viewers = AtomicInteger(0)
 
     val allowsReading: Boolean
-        get() = !isSuspended() && (isSharing() || (viewers.get() > 0 && appLocationOn()))
+        get() = !isSuspended() &&
+            canUseDeviceLocation() &&
+            (isSharing() || (viewers.get() > 0 && appLocationOn()))
 
     /** Allows or revokes reading to match the consent. */
     fun sync() {
@@ -36,11 +40,11 @@ internal class CrewLocationConsent(
 
     /**
      * The app's location setting changed, or its access was cut because the permission or
-     * device location went away. Forgets what was read for the radar at once; a share has its
-     * own consent and goes on.
+     * device location went away. Forgets what was read for the radar at once, and also
+     * revokes a share when hardware access itself was lost.
      */
     fun onAppLocationChanged() {
-        if (!isSharing()) locator()?.setAllowed(false)
+        if (!isSharing() || !canUseDeviceLocation()) locator()?.setAllowed(false)
         sync()
     }
 
@@ -53,8 +57,8 @@ internal class CrewLocationConsent(
         val current = create()
         viewers.incrementAndGet()
         try {
-            sync()
             while (true) {
+                sync()
                 if (allowsReading) current.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
                 emit(current.recentFix(MAX_FIX_AGE_MS))
                 delay(POLL_MS)

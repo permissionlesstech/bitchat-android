@@ -62,6 +62,7 @@ internal fun rememberCrewLocationAccess(locationManager: LocationChannelManager)
     }
 
     LifecycleResumeEffect(Unit) {
+        locationManager.syncSystemLocationState()
         if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
             permissionBlocked = false
         }

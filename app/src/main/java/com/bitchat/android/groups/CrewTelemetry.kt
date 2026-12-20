@@ -88,8 +88,8 @@ data class CrewLocationBeacon(
             fun i32(index: Int) = (u16(index) shl 16) or u16(index + 2)
             val latitude = i32(0)
             val longitude = i32(4)
-            if (abs(latitude) > MAX_LATITUDE_MICRODEGREES ||
-                abs(longitude) > MAX_LONGITUDE_MICRODEGREES
+            if (latitude !in -MAX_LATITUDE_MICRODEGREES..MAX_LATITUDE_MICRODEGREES ||
+                longitude !in -MAX_LONGITUDE_MICRODEGREES..MAX_LONGITUDE_MICRODEGREES
             ) {
                 return null
             }

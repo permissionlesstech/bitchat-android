@@ -52,7 +52,8 @@ class GroupRuntime private constructor(private val context: Context) {
         locator = { if (crewLocatorDelegate.isInitialized()) crewLocator else null },
         isSharing = { crewRadar.sharing.value.isNotEmpty() },
         appLocationOn = { LiveLocationPrivacyGate.isEnabled },
-        isSuspended = { isSuspended }
+        isSuspended = { isSuspended },
+        canUseDeviceLocation = { hasLocationPermission(context) && isSystemLocationEnabled(context) }
     )
     private val crewSharer: CrewPinSharer
 

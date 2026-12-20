@@ -26,6 +26,7 @@ class CrewLocationConsentTest {
     private var appLocationOn = false
     private var isSharing = false
     private var isSuspended = false
+    private var canUseDeviceLocation = true
     private var locator: CrewPinLocator? = null
 
     private fun TestScope.consent(): CrewLocationConsent {
@@ -33,14 +34,16 @@ class CrewLocationConsentTest {
             ApplicationProvider.getApplicationContext(),
             providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
             elapsedRealtimeMs = { testScheduler.currentTime },
-            hasPermission = { true }
+            hasPermission = { canUseDeviceLocation },
+            isSystemLocationOn = { canUseDeviceLocation }
         )
         locator = created
         return CrewLocationConsent(
             locator = { locator },
             isSharing = { isSharing },
             appLocationOn = { appLocationOn },
-            isSuspended = { isSuspended }
+            isSuspended = { isSuspended },
+            canUseDeviceLocation = { canUseDeviceLocation }
         )
     }
 
@@ -109,18 +112,50 @@ class CrewLocationConsentTest {
     }
 
     @Test
-    fun `losing the permission or device location resets what viewing read`() = runTest {
+    fun `losing the permission or device location revokes reading even while app setting stays on`() = runTest {
         advanceTimeBy(1_000_000)
         appLocationOn = true
         val consent = consent()
         val viewing = launch { consent.ownPosition { locator!! }.collect { } }
         runCurrent()
         provider.update(fix())
+        assertTrue(locator!!.recentFix() != null)
+        val requestsBefore = provider.updateRequests
 
-        // The setting stays on, but its access was cut.
+        // The app setting stays on, but permission or system location was turned off.
+        canUseDeviceLocation = false
         consent.onAppLocationChanged()
+        assertFalse(consent.allowsReading)
+        assertFalse(locator!!.isAllowed)
         assertNull(locator!!.recentFix())
+
+        // The viewer poll does not restart updates while hardware access is missing.
+        advanceTimeBy(6_000)
+        assertEquals(requestsBefore, provider.updateRequests)
+        assertFalse(locator!!.isAllowed)
+
+        // Turning device location back on resumes reading automatically.
+        canUseDeviceLocation = true
+        advanceTimeBy(2_001)
+        assertTrue(locator!!.isAllowed)
+        assertEquals(requestsBefore + 1, provider.updateRequests)
         viewing.cancel()
+    }
+
+    @Test
+    fun `losing device location while sharing revokes and forgets the cached fix`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        val consent = consent()
+        consent.sync()
+        locator!!.startUpdates(10_000)
+        provider.update(fix())
+        assertTrue(locator!!.recentFix() != null)
+
+        canUseDeviceLocation = false
+        consent.onAppLocationChanged()
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
     }
 
     @Test

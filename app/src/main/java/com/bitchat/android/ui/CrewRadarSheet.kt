@@ -215,7 +215,7 @@ internal fun CrewRadarSheet(
         share = share,
         shareHealth = shareHealth,
         duration = share?.duration ?: pickedDuration,
-        lastCheckIn = lastCheckIn,
+        lastCheckIn = lastCheckIn?.takeIf { it.isLiveAt(nowMs) },
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
         hasCompass = hasCompass,
         followsPhone = followsPhone,
@@ -245,13 +245,10 @@ internal fun CrewRadarSheet(
         onFollowsPhoneChange = { followsPhone = it }
     )
     val heading = rememberDeviceHeading(
-        enabled = hasCompass && followsPhone,
+        enabled = hasCompass && followsPhone && center != null,
         // Only for the declination, computed on the device.
-        reference = when (center) {
-            is CrewRadarCenter.Self -> center.location
-            is CrewRadarCenter.Member -> center.location
-            else -> null
-        }
+        referenceLatitude = center?.latitude,
+        referenceLongitude = center?.longitude
     )
 
     BitchatBottomSheet(onDismissRequest = onDismiss) {
@@ -719,25 +716,31 @@ private fun FollowPhoneChip(isOn: Boolean, onChange: (Boolean) -> Unit) {
     val palette = LocalBitchatPalette.current
     val tint = if (isOn) colors.primary else palette.textTertiary
     val description = stringResource(R.string.cd_crew_follow_phone)
-    Row(
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (isOn) colors.primary.copy(alpha = 0.12f) else palette.inputButton)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
-            .clearAndSetSemantics { contentDescription = description }
-            .defaultMinSize(minHeight = 32.dp)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Outlined.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = stringResource(R.string.crew_follow_phone),
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = tint
-        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (isOn) colors.primary.copy(alpha = 0.12f) else palette.inputButton)
+                .defaultMinSize(minHeight = 32.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.crew_follow_phone),
+                fontFamily = BitchatFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = tint
+            )
+        }
     }
 }
 
@@ -1246,33 +1249,39 @@ private fun DurationChip(share: CrewShare, nowMs: Long, onSelect: (CrewShareDura
     var isOpen by remember { mutableStateOf(false) }
     val left = timeLeft(share, nowMs)
     val description = stringResource(R.string.cd_crew_share_duration, left)
-    Box {
-        Row(
+    Box(contentAlignment = Alignment.Center) {
+        Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(colors.surface)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .clickable { isOpen = true }
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.DropdownList
                     onClick { isOpen = true; true }
-                }
-                .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                },
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = left,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                color = colors.onSurface,
-                maxLines = 1
-            )
-            Icon(
-                Icons.Filled.ArrowDropDown,
-                contentDescription = null,
-                tint = palette.textTertiary,
-                modifier = Modifier.size(18.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.surface)
+                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = left,
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 12.sp,
+                    color = colors.onSurface,
+                    maxLines = 1
+                )
+                Icon(
+                    Icons.Filled.ArrowDropDown,
+                    contentDescription = null,
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             TertiaryText(

@@ -416,6 +416,17 @@ class LocationChannelManager private constructor(private val context: Context) {
             ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun syncSystemLocationState(): Boolean {
+        val isEnabled = checkSystemLocationEnabled()
+        if (_systemLocationEnabled.value != isEnabled) {
+            _systemLocationEnabled.value = isEnabled
+        }
+        if (!isEnabled) {
+            clearLiveLocationState()
+        }
+        return isEnabled
+    }
+
     fun syncPermissionState(): PermissionState {
         val newState = if (hasRuntimeLocationPermission()) {
             PermissionState.AUTHORIZED

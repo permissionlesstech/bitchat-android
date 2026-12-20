@@ -37,7 +37,8 @@ class CrewPinSharerTest {
             ApplicationProvider.getApplicationContext(),
             providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
             elapsedRealtimeMs = clock,
-            hasPermission = { hasPermission }
+            hasPermission = { hasPermission },
+            isSystemLocationOn = { true }
         )
         val sharer = CrewPinSharer(
             scope = backgroundScope,
@@ -180,6 +181,21 @@ class CrewPinSharerTest {
         val crew = crew()
         start(crew, group, duration = CrewShareDuration.ONE_HOUR)
         assertEquals(CrewShareHealth.NOT_SENT, crew.sharer.health.value)
+    }
+
+    @Test
+    fun `starting a share reuses a fresh fix already on the locator without waiting`() = runTest {
+        val crew = crew()
+        crew.locator.setAllowed(true)
+        crew.locator.startUpdates(CrewPinSharer.UPDATE_INTERVAL_MS)
+        provider.update(fixNow())
+        assertEquals(0, provider.requests)
+
+        crew.radar.startSharing(group, CrewShareDuration.ONE_HOUR)
+        runCurrent()
+        assertEquals(0, provider.requests)
+        assertEquals(1, sent.size)
+        assertEquals(CrewShareHealth.LIVE, crew.sharer.health.value)
     }
 
     @Test

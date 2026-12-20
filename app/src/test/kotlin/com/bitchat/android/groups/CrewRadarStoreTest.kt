@@ -51,6 +51,30 @@ class CrewRadarStoreTest {
     }
 
     @Test
+    fun `an out-of-order check-in is not dropped by a newer live pin, and an older pin does not overwrite a newer one`() = runTest {
+        val store = store()
+        advanceTimeBy(20_000)
+        // Live pin arrives first at t = 20s.
+        store.record(group, "a", "member-a-new", CrewTelemetry(movedPin, null), 20_000)
+        // Earlier SOS check-in (with an older pin) arrives late at t = 15s.
+        store.record(group, "a", "member-a-old", CrewTelemetry(pin, sos), 15_000)
+
+        val merged = store.activePins(group).single()
+        assertEquals(movedPin, merged.location?.value)
+        assertEquals(20_000L, merged.location?.sentAtMs)
+        assertEquals(sos, merged.checkIn?.value)
+        assertEquals(15_000L, merged.checkIn?.sentAtMs)
+        assertEquals("member-a-new", merged.nickname)
+        assertEquals(20_000L, merged.updatedAtMs)
+
+        // A newer Safe check-in replaces SOS; an older replayed SOS is then ignored.
+        store.record(group, "a", "member-a-new", CrewTelemetry(null, safe), 18_000)
+        assertEquals(safe, store.activePins(group).single().checkIn?.value)
+        store.record(group, "a", "member-a-old", CrewTelemetry(null, sos), 16_000)
+        assertEquals(safe, store.activePins(group).single().checkIn?.value)
+    }
+
+    @Test
     fun `a pin expires after its lifetime and a check-in after 30 minutes, without being read`() = runTest {
         val store = store()
         store.record(group, "a", "member-a", CrewTelemetry(pin, sos), now())

@@ -179,7 +179,9 @@ If the signature is missing or invalid, both fields are dropped and the message 
 still shown.
 
 - **Pin.** A pin alone has empty text and is not shown in the chat or notified; the
-  envelope says so with `0x05` so that a receiver need not decrypt to decide.
+  envelope says so with `0x05` so that a receiver need not decrypt to decide. Relays
+  and mesh devices do not cache `0x05` silent-telemetry packets in the 6-hour gossip
+  store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
   turns sharing on per group for 10 minutes, 1 hour (the default), 8 hours or until
   they stop. While a share lasts, the device asks for a location update every 10
@@ -313,3 +315,5 @@ supports groups. Invites are offered only to people with that bit.
 - `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and
   their end, pin lifetimes, and what the user is told without a fix or permission.
 - `CrewHeadingTest`: compass smoothing across north and turning the radar.
+- `CrewRadarLayoutTest`: member names and ring distances keep clear of markers, the
+  center, compass letters and each other.

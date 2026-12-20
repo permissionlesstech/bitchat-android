@@ -22,8 +22,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The outcome of the last check-in, shown until the next one. */
-data class CrewCheckInOutcome(val status: CrewCheckInStatus, val isSent: Boolean)
+/** The outcome of the last check-in, shown while it is still relevant. */
+data class CrewCheckInOutcome(
+    val status: CrewCheckInStatus,
+    val isSent: Boolean,
+    val atMs: Long = System.currentTimeMillis()
+) {
+    fun isLiveAt(nowMs: Long): Boolean {
+        val ttlMs = if (isSent) CrewRadarStore.CHECK_IN_TTL_MS else FAILED_OUTCOME_TTL_MS
+        return nowMs - atMs < ttlMs
+    }
+
+    companion object {
+        private const val FAILED_OUTCOME_TTL_MS = 60_000L
+    }
+}
 
 /**
  * Crew Mode for one group: what the radar sheet shows and the actions it offers.

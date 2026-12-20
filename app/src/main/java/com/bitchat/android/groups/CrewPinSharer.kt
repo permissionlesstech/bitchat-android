@@ -65,8 +65,8 @@ internal class CrewPinSharer(
         val lastRelayMs = HashMap<String, Long>()
         _health.value = CrewShareHealth.LOCATING
         try {
-            // The first pin goes out as soon as there is a fix, not at the first update.
-            locator.freshFix()
+            // The first pin goes out as soon as there is a fix, reusing one already fresh.
+            if (locator.recentFix(MAX_PIN_FIX_AGE_MS) == null) locator.freshFix()
             while (true) {
                 radar.endExpiredShares()
                 val shares = radar.sharing.value
@@ -83,7 +83,8 @@ internal class CrewPinSharer(
                 delay(nextTickDelay(shares))
             }
         } finally {
-            locator.stopUpdates()
+            prepareAccess()
+            if (!locator.isAllowed) locator.stopUpdates()
         }
     }
 

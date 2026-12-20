@@ -71,9 +71,11 @@ class CrewModeProtocolTest {
         assertNull(CrewLocationBeacon.decode(valid.copyOf(14)))
         assertNull(CrewLocationBeacon.decode(valid + 0))
         assertNull(CrewLocationBeacon.decode(ByteArray(0)))
-        // 90.000001° north and 180.000001° west.
+        // 90.000001° north, 180.000001° west, and Int.MIN_VALUE (0x80000000) in either field.
         assertNull(CrewLocationBeacon.decode("055d4a81000000000000ffffff0708".dataFromHexString()!!))
         assertNull(CrewLocationBeacon.decode("00000000f5456aff0000ffffff0708".dataFromHexString()!!))
+        assertNull(CrewLocationBeacon.decode("80000000000000000000ffffff0708".dataFromHexString()!!))
+        assertNull(CrewLocationBeacon.decode("00000000800000000000ffffff0708".dataFromHexString()!!))
         // Heading 400°, battery 200 % and lifetime 0 s are brought into range, not refused.
         val odd = CrewLocationBeacon.decode("000000000000000000000190c80000".dataFromHexString()!!)!!
         assertEquals(40, odd.headingDegrees)

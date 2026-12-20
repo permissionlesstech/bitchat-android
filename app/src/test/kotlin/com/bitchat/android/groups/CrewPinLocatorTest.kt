@@ -25,12 +25,14 @@ import org.robolectric.RobolectricTestRunner
 class CrewPinLocatorTest {
     private val provider = FakeLocationProvider()
     private var hasPermission = true
+    private var isSystemLocationOn = true
 
     private fun TestScope.locator() = CrewPinLocator(
         ApplicationProvider.getApplicationContext(),
         providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
         elapsedRealtimeMs = { testScheduler.currentTime },
-        hasPermission = { hasPermission }
+        hasPermission = { hasPermission },
+        isSystemLocationOn = { isSystemLocationOn }
     )
 
     private fun TestScope.fixTakenAgo(ageMs: Long) = Location("synthetic").apply {
@@ -168,6 +170,29 @@ class CrewPinLocatorTest {
         // A late update after revoking is not kept.
         provider.update(fixTakenAgo(0), force = true)
         locator.setAllowed(true)
+        assertNull(locator.recentFix())
+    }
+
+    @Test
+    fun `revoking permission or system location hides and forgets the cached fix at once`() = runTest {
+        advanceTimeBy(1_000_000)
+        val locator = locator().apply { setAllowed(true) }
+        locator.startUpdates(10_000)
+        provider.update(fixTakenAgo(0))
+        assertTrue(locator.recentFix() != null)
+
+        hasPermission = false
+        assertNull(locator.recentFix())
+        // Re-granting permission does not resurrect the forgotten fix.
+        hasPermission = true
+        assertNull(locator.recentFix())
+
+        provider.update(fixTakenAgo(0))
+        assertTrue(locator.recentFix() != null)
+        isSystemLocationOn = false
+        assertNull(locator.recentFix())
+        provider.update(fixTakenAgo(0))
+        isSystemLocationOn = true
         assertNull(locator.recentFix())
     }
 
