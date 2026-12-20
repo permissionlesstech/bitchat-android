@@ -49,8 +49,9 @@ private const val WALKIE_PAGE = 2
  * edge falls through to the system swipe-to-dismiss, so leaving the app still works as
  * everywhere else on the watch. Swiping the chat to the left turns the watch into a radio.
  *
- * [swipeEnabled] is false while a page owns a horizontal gesture (push-to-talk drag,
- * full-screen image, a walkie-talkie hold), so the pager never steals the pointer mid-gesture.
+ * [swipeEnabled] is false while the chat owns a horizontal gesture (push-to-talk drag,
+ * full-screen image), so the pager never steals the pointer mid-gesture. A walkie-talkie hold
+ * needs no switch: its pad consumes the whole gesture.
  * [walkie] is told whether it is the settled page, so it only holds the screen awake there.
  */
 @Composable

@@ -136,12 +136,14 @@ private enum class WalkieMode { IDLE, RECEIVING, ON_AIR, CANCEL_ARMED, SENDING }
  *
  * [active] is false while the page is off screen or only revealed behind a swipe: the screen
  * then never holds the microphone or keeps the display awake.
+ *
+ * The pad consumes every pointer event of a hold, so neither the home pager nor swipe-back can
+ * start a drag under the finger.
  */
 @Composable
 fun WalkieTalkieScreen(
     target: WalkieTarget,
     active: Boolean,
-    onGestureOwned: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -229,8 +231,10 @@ fun WalkieTalkieScreen(
         }
     }
 
+    // No "gesture owned" signal to the pager or swipe-back: the pad consumes its whole hold, so
+    // neither can start a drag under it, and flipping their swipe switch mid-hold would reset
+    // the pointer stream and end the hold early.
     val isTransmitting = transmitState != WalkieTransmitState.Idle
-    LaunchedEffect(isTransmitting) { onGestureOwned(isTransmitting) }
 
     val sentPulse = remember { Animatable(1f) }
     val shake = remember { Animatable(0f) }

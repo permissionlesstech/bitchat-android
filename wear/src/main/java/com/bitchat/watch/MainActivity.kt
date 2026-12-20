@@ -554,7 +554,6 @@ private fun WearScreenContent(
     when (screen) {
         is WearScreen.Chat -> {
             var chatOwnsGesture by remember { mutableStateOf(false) }
-            var walkieOwnsGesture by remember { mutableStateOf(false) }
             // The whole home screen is #mesh: chat and its walkie-talkie both auto-play its live
             // voice. Claimed here, not per page, so paging between them never drops the claim.
             // A copy revealed behind a swipe stays passive, so a cancelled swipe changes nothing.
@@ -567,7 +566,7 @@ private fun WearScreenContent(
                 }
             }
             ChatHomePager(
-                swipeEnabled = !chatOwnsGesture && !walkieOwnsGesture,
+                swipeEnabled = !chatOwnsGesture,
                 menu = { ChatMenuScreen(onQuit = onQuit) },
                 chat = {
                     ChatScreen(
@@ -579,8 +578,7 @@ private fun WearScreenContent(
                 walkie = { isCurrentPage ->
                     com.bitchat.watch.ui.WalkieTalkieScreen(
                         target = com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh,
-                        active = active && isCurrentPage,
-                        onGestureOwned = { walkieOwnsGesture = it }
+                        active = active && isCurrentPage
                     )
                 }
             )
@@ -623,8 +621,7 @@ private fun WearScreenContent(
                     meshPeerID = screen.peerID,
                     displayName = mesh?.getPeerNickname(screen.peerID) ?: screen.peerID.take(8)
                 ),
-                active = active,
-                onGestureOwned = onGestureOwned
+                active = active
             )
         }
         is WearScreen.Verification -> VerificationCodeScreen(peerID = screen.peerID)
