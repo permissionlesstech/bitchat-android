@@ -8,6 +8,8 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrPeerInteropStore
 import com.bitchat.android.nostr.NostrPeerWireMode
@@ -104,6 +106,8 @@ class MessageRouterTest {
         ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
         runCatching { FavoritesPersistenceService.resetForTesting() }
         NostrPeerInteropStore.shared.resetForTesting()
+        GeohashConversationRegistry.clear()
+        GeohashAliasRegistry.clear()
         DataManager(context).clearAllData()
         AppStateStore.clear()
     }
@@ -903,6 +907,281 @@ class MessageRouterTest {
         router.flushPersistenceForTesting()
         val persisted = MessageOutboxStore(outboxFile, cipher).load() as MessageOutboxStore.LoadResult.Data
         assertTrue(persisted.entries.isEmpty())
+    }
+
+    @Test
+    fun `geohash DM to blocked Nostr pubkey is dropped before NostrTransport dispatch`() {
+        val nostrTransport = mock<NostrTransport>()
+        val nostrRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
+        val blockedPubkey = "a1b2c3d4e5f60718".repeat(4)
+        val alias = "nostr_${blockedPubkey.take(16)}"
+        GeohashConversationRegistry.set(alias, "s000")
+        GeohashAliasRegistry.put(alias, blockedPubkey)
+
+        // Unblocked geohash DM routes normally via Nostr.
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            nostrRouter.sendPrivate("hello geo", alias, "geo-peer", "msg-geo-ok")
+        )
+        verify(nostrTransport, times(1))
+            .sendPrivateMessageGeohash("hello geo", blockedPubkey, "msg-geo-ok", "s000")
+        clearInvocations(nostrTransport)
+
+        // Block the Nostr pubkey: subsequent geohash DM MUST be dropped and never sent.
+        DataManager(context).addGeohashBlockedUser(blockedPubkey)
+        assertEquals(
+            MessageRouter.RouteResult.DROPPED,
+            nostrRouter.sendPrivate("blocked geo", alias, "geo-peer", "msg-geo-blocked")
+        )
+        verify(nostrTransport, never()).sendPrivateMessageGeohash(any(), any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun `fast synchronous and concurrent ACKs during mesh sendPrivate remove outbox entry cleanly`() {
+        peerReady()
+        whenever(mesh.sendPrivateMessage(eq("fast-sync"), eq(peerID), eq("peer"), eq("msg-fast-sync")))
+            .thenAnswer {
+                router.onMessageAcknowledged("msg-fast-sync", peerID)
+            }
+        assertEquals(
+            MessageRouter.RouteResult.MESH,
+            router.sendPrivate("fast-sync", peerID, "peer", "msg-fast-sync")
+        )
+        assertEquals(0, router.pendingMessageCount())
+
+        whenever(mesh.sendPrivateMessage(eq("fast-async"), eq(peerID), eq("peer"), eq("msg-fast-async")))
+            .thenAnswer {
+                val ackDone = CountDownLatch(1)
+                Thread {
+                    router.onMessageAcknowledged("msg-fast-async", peerID)
+                    ackDone.countDown()
+                }.start()
+                assertTrue("Cross-thread ACK must not deadlock on MessageRouter monitor", ackDone.await(3, TimeUnit.SECONDS))
+            }
+        assertEquals(
+            MessageRouter.RouteResult.MESH,
+            router.sendPrivate("fast-async", peerID, "peer", "msg-fast-async")
+        )
+        assertEquals(0, router.pendingMessageCount())
+    }
+
+    @Test
+    fun `fast ACK during online Nostr BitChatAcked sendPrivate removes outbox entry cleanly`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val nostrRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
+        peerOffline()
+
+        whenever(nostrTransport.sendPrivateMessage(eq("fast-nostr"), any(), eq("peer"), eq("msg-fast-nostr")))
+            .thenAnswer {
+                val ackDone = CountDownLatch(1)
+                Thread {
+                    nostrRouter.onMessageAcknowledged("msg-fast-nostr", peerID)
+                    ackDone.countDown()
+                }.start()
+                assertTrue("Cross-thread Nostr ACK must not deadlock", ackDone.await(3, TimeUnit.SECONDS))
+            }
+
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            nostrRouter.sendPrivate("fast-nostr", peerID, "peer", "msg-fast-nostr")
+        )
+        assertEquals(0, nostrRouter.pendingMessageCount())
+    }
+
+    @Test
+    fun `concurrent cancelOutboxFor and clearAllAndWipe during sendPrivate are not resurrected`() {
+        peerReady()
+        whenever(mesh.sendPrivateMessage(eq("race-cancel"), eq(peerID), eq("peer"), eq("msg-race-cancel")))
+            .thenAnswer {
+                val cancelDone = CountDownLatch(1)
+                Thread {
+                    router.cancelOutboxFor(peerID)
+                    cancelDone.countDown()
+                }.start()
+                assertTrue(cancelDone.await(3, TimeUnit.SECONDS))
+            }
+        assertEquals(
+            MessageRouter.RouteResult.MESH,
+            router.sendPrivate("race-cancel", peerID, "peer", "msg-race-cancel")
+        )
+        assertEquals(0, router.pendingMessageCount())
+
+        whenever(mesh.sendPrivateMessage(eq("race-wipe"), eq(peerID), eq("peer"), eq("msg-race-wipe")))
+            .thenAnswer {
+                val wipeDone = CountDownLatch(1)
+                Thread {
+                    router.clearAllAndWipe()
+                    wipeDone.countDown()
+                }.start()
+                assertTrue(wipeDone.await(3, TimeUnit.SECONDS))
+            }
+        assertEquals(
+            MessageRouter.RouteResult.MESH,
+            router.sendPrivate("race-wipe", peerID, "peer", "msg-race-wipe")
+        )
+        assertEquals(0, router.pendingMessageCount())
+    }
+
+    @Test
+    fun `offline contact conversation cancellation matches deterministic 16-hex mesh bucket live and deferred`() {
+        val offlineKey = ByteArray(32) { 0x55 }
+        val offlineMeshPeerID = ContactIdentityResolver.peerIdForNoiseKey(offlineKey)
+        val offlineContactID = ContactIdentityResolver.contactConversationIdForNoiseKey(offlineKey)
+
+        // Peer is completely offline and unknown to mesh/ContactDirectory; message is queued under 16-hex peer ID.
+        whenever(mesh.getPeerInfo(offlineMeshPeerID)).thenReturn(null)
+        whenever(mesh.hasEstablishedSession(offlineMeshPeerID)).thenReturn(false)
+
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            router.sendPrivate("queued-mesh", offlineMeshPeerID, "offline", "msg-offline-1")
+        )
+        assertEquals(1, router.pendingMessageCount())
+
+        // Cancelling via offline contact_<fp> MUST match and remove the 16-hex mesh bucket.
+        assertEquals(1, router.cancelOutboxFor(offlineContactID))
+        assertEquals(0, router.pendingMessageCount())
+
+        // Now verify deferred Keystore recovery: 16-hex bucket persisted on disk, cancelled via contact_<fp> while locked.
+        val backingCipher = InMemoryConversationStorageCipher()
+        var locked = false
+        val lockableCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+        val deferredFile = File(tempFolder.root, "message_outbox/outbox-offline-16hex.sealed")
+        assertTrue(
+            MessageOutboxStore(deferredFile, lockableCipher).save(
+                listOf(PersistedOutboxEntry(offlineMeshPeerID, "persisted-16hex", "offline", "msg-def-1", fakeTime))
+            )
+        )
+
+        locked = true
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(deferredFile, lockableCipher) }
+        val deferredRouter = MessageRouter.getInstance(context, mesh)
+        deferredRouter.clock = { fakeTime }
+        deferredRouter.flushPersistenceForTesting()
+
+        deferredRouter.cancelOutboxFor(offlineContactID)
+
+        locked = false
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS[0]
+        deferredRouter.tickOutbox(fakeTime)
+        deferredRouter.flushPersistenceForTesting()
+
+        assertEquals(0, deferredRouter.pendingMessageCount())
+        val reloaded = MessageOutboxStore(deferredFile, lockableCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertTrue(reloaded.entries.isEmpty())
+    }
+
+    @Test
+    fun `mesh to Nostr failover updates delivery status from Sending to Sent`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val failoverRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
+
+        val msg = BitchatMessage(
+            id = "msg-failover",
+            sender = "me",
+            content = "mesh then nostr",
+            timestamp = Date(fakeTime),
+            isPrivate = true,
+            senderPeerID = myPeerID,
+            deliveryStatus = DeliveryStatus.Sending
+        )
+        AppStateStore.addPrivateMessage(peerID, msg, forceRead = true)
+
+        // First attempt goes over mesh -> status stays Sending until ACK or Nostr failover.
+        peerReady()
+        assertEquals(
+            MessageRouter.RouteResult.MESH,
+            failoverRouter.sendPrivate("mesh then nostr", peerID, "peer", "msg-failover")
+        )
+        verify(mesh, times(1)).sendPrivateMessage("mesh then nostr", peerID, "peer", "msg-failover")
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        assertEquals(
+            DeliveryStatus.Sending,
+            AppStateStore.privateMessages.value.values.flatten().first { it.id == "msg-failover" }.deliveryStatus
+        )
+
+        // Mesh drops; once mesh backoff elapses, tickOutbox fails over to Nostr and marks Sent.
+        peerOffline()
+        fakeTime += AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS[0]
+        failoverRouter.tickOutbox(fakeTime)
+
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("mesh then nostr"),
+            any(),
+            eq("peer"),
+            eq("msg-failover")
+        )
+        assertEquals(
+            DeliveryStatus.Sent,
+            AppStateStore.privateMessages.value.values.flatten().first { it.id == "msg-failover" }.deliveryStatus
+        )
+    }
+
+    @Test
+    fun `BLE handshake retries proceed during Nostr backoff when peer is connected without session`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val dualRouter = createRouterWithMocks(nostrTransport = nostrTransport, nostrReady = { true })
+
+        // Initially offline on mesh -> sends over Nostr (attempt 1, long 120s Nostr backoff).
+        peerOffline()
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            dualRouter.sendPrivate("hello dual", peerID, "peer", "msg-dual")
+        )
+        verify(nostrTransport, times(1)).sendPrivateMessage(eq("hello dual"), any(), eq("peer"), eq("msg-dual"))
+
+        // 10 seconds later: past 5s mesh retry backoff, still well inside 120s Nostr backoff.
+        // Peer appears over BLE without an established Noise session: tickOutbox MUST kick handshake!
+        peerConnectedNoSession()
+        fakeTime += AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS[0] + 1_000L
+        dualRouter.tickOutbox(fakeTime)
+
+        verify(mesh, times(1)).initiateNoiseHandshake(peerID)
+        // Still only 1 Nostr attempt since Nostr backoff has not elapsed.
+        verify(nostrTransport, times(1)).sendPrivateMessage(eq("hello dual"), any(), eq("peer"), eq("msg-dual"))
+    }
+
+    @Test
+    fun `resetForTesting unregisters favoriteListener from FavoritesPersistenceService`() {
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val firstMesh = mock<MeshService>()
+        whenever(firstMesh.myPeerID).thenReturn(myPeerID)
+        whenever(firstMesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer"))
+        whenever(firstMesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = false, key = noiseKey))
+        whenever(firstMesh.hasEstablishedSession(peerID)).thenReturn(false)
+
+        MessageRouter.resetForTesting()
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        val firstRouter = MessageRouter.getInstance(context, firstMesh)
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            firstRouter.sendPrivate("queued-before-reset", peerID, "peer", "msg-reset")
+        )
+
+        // Reset router and make firstMesh ready: if favoriteListener leaked, updating favorite would flush firstRouter!
+        MessageRouter.resetForTesting()
+        whenever(firstMesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = true, key = noiseKey))
+        whenever(firstMesh.hasEstablishedSession(peerID)).thenReturn(true)
+
+        FavoritesPersistenceService.shared.updateFavoriteStatus(noiseKey, "peer", true)
+        verify(firstMesh, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
     }
 
     private fun setupMutualFavoriteWithNostr(

@@ -5,17 +5,20 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.MessageOutboxStore
 import com.bitchat.android.services.MessageRouter
+import com.bitchat.android.sync.GossipSyncManager
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,16 +37,18 @@ import java.util.Date
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatManagerTest {
     private lateinit var state: ChatState
+    private lateinit var dataManager: DataManager
     private lateinit var manager: PrivateChatManager
 
     @Before
     fun setUp() {
         AppStateStore.clear()
         state = ChatState(TestScope())
+        dataManager = DataManager(RuntimeEnvironment.getApplication())
         manager = PrivateChatManager(
             state = state,
             messageManager = MessageManager(state),
-            dataManager = DataManager(RuntimeEnvironment.getApplication()),
+            dataManager = dataManager,
             noiseSessionDelegate = mock()
         )
     }
@@ -302,6 +307,35 @@ class PrivateChatManagerTest {
         } finally {
             outboxFile.delete()
             File(outboxFile.path + ".tmp").delete()
+        }
+    }
+
+    @Test
+    fun `blockPeer and unblockPeer resolve offline contact conversation ID symmetrically and purge 16-hex gossip`() {
+        val offlineKey = ByteArray(32) { 0x44 }
+        val fingerprint = ContactIdentityResolver.fingerprintHex(offlineKey)
+        val deterministicPeerID = ContactIdentityResolver.peerIdForNoiseKey(offlineKey)
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(offlineKey)
+
+        val meshService = mock<MeshService>()
+        whenever(meshService.myPeerID).thenReturn("1111222233334444")
+        whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+        whenever(meshService.getPeerInfo(contactID)).thenReturn(null)
+
+        val gossip = mock<GossipSyncManager>()
+        MeshServiceHolder.setGossipManager(gossip) { it }
+        try {
+            // Peer is offline (no entry in PeerFingerprintManager or live mesh).
+            assertTrue(manager.blockPeer(contactID, meshService))
+            assertTrue(dataManager.isUserBlocked(fingerprint))
+            verify(gossip).removePublicMessagesFrom(contactID)
+            verify(gossip).removePublicMessagesFrom(deterministicPeerID)
+
+            // Unblocking the same offline contact_<fp> MUST resolve the fingerprint symmetrically.
+            assertTrue(manager.unblockPeer(contactID, meshService))
+            assertFalse(dataManager.isUserBlocked(fingerprint))
+        } finally {
+            MeshServiceHolder.clear()
         }
     }
 }

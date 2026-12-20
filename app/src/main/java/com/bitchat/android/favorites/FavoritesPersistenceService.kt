@@ -2,6 +2,7 @@ package com.bitchat.android.favorites
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.services.ContactIdentityResolver
@@ -106,12 +107,14 @@ class FavoritesPersistenceService private constructor(
             }
         }
 
+        @VisibleForTesting
         internal fun initializeForTesting(stateManager: SecureIdentityStateManager) {
             synchronized(this) {
                 INSTANCE = FavoritesPersistenceService(stateManager)
             }
         }
 
+        @VisibleForTesting
         internal fun resetForTesting() {
             synchronized(this) {
                 INSTANCE = null

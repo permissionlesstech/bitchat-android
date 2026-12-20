@@ -65,13 +65,26 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             forceRead = true
                         )
                         if (persisted) {
-                            MessageRouter.getInstance(context.applicationContext, mesh)
+                            val route = MessageRouter.getInstance(context.applicationContext, mesh)
                                 .sendPrivate(
                                     content = reply,
                                     toPeerID = conversationID,
                                     recipientNickname = message.recipientNickname.orEmpty(),
                                     messageID = message.id
                                 )
+                            when (route) {
+                                MessageRouter.RouteResult.NOSTR ->
+                                    AppStateStore.updatePrivateMessageStatus(
+                                        message.id,
+                                        DeliveryStatus.Sent
+                                    )
+                                MessageRouter.RouteResult.DROPPED ->
+                                    AppStateStore.updatePrivateMessageStatus(
+                                        message.id,
+                                        DeliveryStatus.Failed("Message could not be sent")
+                                    )
+                                else -> Unit
+                            }
                             acknowledged =
                                 AppStateStore.setPrivateConversationRead(conversationID, true)
                         }

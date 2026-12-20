@@ -266,14 +266,18 @@ class PrivateChatManager(
 
     // MARK: - Block/Unblock Operations
 
-    fun blockPeer(peerID: String, meshService: MeshService): Boolean {
-        val fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
+    private fun resolvePeerFingerprint(peerID: String): String? {
+        return fingerprintManager.getFingerprintForPeer(peerID)
             ?: ContactIdentityResolver.fingerprintFromContactConversationId(
                 ContactDirectory.canonicalConversationId(peerID)
             )
             ?: ContactDirectory.resolve(peerID).noisePublicKey?.let {
                 ContactIdentityResolver.fingerprintHex(it)
             }
+    }
+
+    fun blockPeer(peerID: String, meshService: MeshService): Boolean {
+        val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
             runCatching {
@@ -285,6 +289,14 @@ class PrivateChatManager(
                 val resolvedMeshPeerID = ContactDirectory.resolve(peerID).meshPeerID
                 if (resolvedMeshPeerID != null && !resolvedMeshPeerID.equals(peerID, ignoreCase = true)) {
                     gossip?.removePublicMessagesFrom(resolvedMeshPeerID)
+                }
+                if (fingerprint.length >= 16) {
+                    val deterministicPeerID = fingerprint.take(16).lowercase()
+                    if (!deterministicPeerID.equals(peerID, ignoreCase = true) &&
+                        !deterministicPeerID.equals(resolvedMeshPeerID, ignoreCase = true)
+                    ) {
+                        gossip?.removePublicMessagesFrom(deterministicPeerID)
+                    }
                 }
             }
 
@@ -312,7 +324,7 @@ class PrivateChatManager(
     }
 
     fun unblockPeer(peerID: String, meshService: MeshService): Boolean {
-        val fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
+        val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
             dataManager.removeBlockedUser(fingerprint)
 
