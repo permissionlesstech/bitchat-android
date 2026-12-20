@@ -26,7 +26,8 @@ class BridgeEngineTest {
         var publishSucceeds: Boolean = true,
         var signatureValid: (NostrEvent) -> Boolean = { true },
         var livePolicyOverride: BridgeOutboundPolicy? = null,
-        var liveConsentActive: Boolean = true
+        var liveConsentActive: Boolean = true,
+        var spamPredicate: (InboundBridgeMessage) -> Boolean = { false }
     ) {
         val ownIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-own-test-seed")
         val remoteIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-remote-test-seed")
@@ -41,6 +42,7 @@ class BridgeEngineTest {
         val removedIds = mutableListOf<String>()
         val radioMessages = mutableSetOf<String>()
         val activeCellChanges = mutableListOf<String?>()
+        val derivedCells = mutableListOf<String>()
         val scheduledTimers = mutableListOf<Pair<Long, () -> Unit>>()
         var latestState: BridgeUiState = BridgeUiState()
 
@@ -79,8 +81,10 @@ class BridgeEngineTest {
                 override fun broadcastCarrierToMesh(payload: ByteArray) {
                     broadcasts += payload
                 }
-                override fun injectInboundBridgeMessage(message: InboundBridgeMessage) {
+                override fun injectInboundBridgeMessage(message: InboundBridgeMessage): Boolean {
+                    if (spamPredicate(message)) return false
                     timeline += message
+                    return true
                 }
                 override fun removeInjectedBridgeMessage(eventId: String) {
                     removedIds += eventId
@@ -90,7 +94,10 @@ class BridgeEngineTest {
                     timeline.any { it.messageID == eventId }
                 override fun isRadioMessagePresent(stableMessageId: String): Boolean =
                     stableMessageId in radioMessages
-                override fun deriveBridgeIdentity(cell: String): NostrIdentity = ownIdentity
+                override fun deriveBridgeIdentity(cell: String): NostrIdentity {
+                    derivedCells += cell
+                    return ownIdentity
+                }
                 override fun onStateChanged(state: BridgeUiState) {
                     latestState = state
                 }
@@ -438,5 +445,87 @@ class BridgeEngineTest {
         h.engine.onRelayDirectoryRefreshed()
         assertTrue(h.published.any { it.first.id == deposit.id })
         assertEquals(0, h.engine.queuedUplinkCount)
+    }
+
+    @Test
+    fun passiveFromBridgeCarriersNeverTriggerColdIdentityDerivationForUntrustedCells() {
+        val h = Harness(relaysConnected = false, ownLocation = "u4pruy" to 42L)
+        assertFalse(h.engine.isEnabled)
+
+        // 1. Forged FROM_BRIDGE packet while disabled never derives identity.
+        h.signatureValid = { false }
+        val forgedDisabled = h.remoteMeshEvent(content = "forged while disabled", cell = "u4pruy")
+        val forgedDisabledCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", forgedDisabled)
+        )
+        assertFalse(h.engine.handleMeshCarrier(forgedDisabledCarrier, "gw-peer", directedToUs = false))
+        assertTrue(h.derivedCells.isEmpty())
+
+        // 2. Valid passive FROM_BRIDGE packet while disabled never derives identity.
+        h.signatureValid = { true }
+        val validPassive = h.remoteMeshEvent(content = "valid passive downlink", cell = "u4pruy")
+        val validPassiveCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", validPassive)
+        )
+        assertTrue(h.engine.handleMeshCarrier(validPassiveCarrier, "gw-peer", directedToUs = false))
+        assertEquals(1, h.timeline.size)
+        assertTrue(h.derivedCells.isEmpty())
+
+        // 3. While enabled, forged FROM_BRIDGE and forged rendezvous events never derive identity.
+        h.relaysConnected = true
+        h.engine.setEnabled(true)
+        h.derivedCells.clear()
+
+        h.signatureValid = { false }
+        val forgedEnabled = h.remoteMeshEvent(content = "forged while enabled", cell = "u4pruy")
+        val forgedEnabledCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", forgedEnabled)
+        )
+        assertFalse(h.engine.handleMeshCarrier(forgedEnabledCarrier, "gw-peer", directedToUs = false))
+        h.engine.handleRendezvousEvent(forgedEnabled)
+        assertTrue(h.derivedCells.isEmpty())
+
+        // 4. While enabled, valid FROM_BRIDGE packets naming unrelated cells never derive identity.
+        h.signatureValid = { true }
+        val unrelatedCell = "ezs42e"
+        assertFalse(unrelatedCell in h.engine.activeSubscribedCells)
+        val unrelatedEvent = h.remoteMeshEvent(content = "unrelated cell carrier", cell = unrelatedCell)
+        val unrelatedCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, unrelatedCell, unrelatedEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(unrelatedCarrier, "gw-peer", directedToUs = false))
+        assertTrue(h.derivedCells.isEmpty())
+    }
+
+    @Test
+    fun spamFilteredBridgedMessagesAreNotAdmittedOrRecordedAsParticipants() {
+        val h = Harness(
+            spamPredicate = { it.content.contains("spam-drop") }
+        )
+        h.engine.setEnabled(true)
+
+        // Rendezvous path: spam-filtered message is neither injected, counted, nor recorded.
+        val spamRendezvous = h.remoteMeshEvent(content = "spam-drop via rendezvous", nickname = "spammer1")
+        h.engine.handleRendezvousEvent(spamRendezvous)
+        assertTrue(h.timeline.isEmpty())
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(0L, h.engine.rendezvousInjected)
+
+        // FROM_BRIDGE path: spam-filtered message is neither injected nor recorded.
+        val spamDownlink = h.remoteMeshEvent(content = "spam-drop via carrier", nickname = "spammer2")
+        val spamCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", spamDownlink)
+        )
+        assertTrue(h.engine.handleMeshCarrier(spamCarrier, "gw-peer", directedToUs = false))
+        assertTrue(h.timeline.isEmpty())
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(0L, h.engine.rendezvousInjected)
+
+        // Non-spam message on rendezvous path is still admitted, counted, and recorded.
+        val legitRendezvous = h.remoteMeshEvent(content = "legit bridge message", nickname = "alice")
+        h.engine.handleRendezvousEvent(legitRendezvous)
+        assertEquals(1, h.timeline.size)
+        assertEquals(1, h.latestState.participants.size)
+        assertEquals(1L, h.engine.rendezvousInjected)
     }
 }

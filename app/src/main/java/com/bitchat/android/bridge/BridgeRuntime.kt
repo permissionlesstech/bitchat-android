@@ -26,6 +26,7 @@ import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.spam.SpamFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -239,19 +240,22 @@ class BridgeRuntime private constructor(
                 currentMesh()?.sendNostrCarrier(payload, recipientPeerID = null)
             }
 
-            override fun injectInboundBridgeMessage(message: InboundBridgeMessage) {
-                AppStateStore.addPublicMessage(
-                    BitchatMessage(
-                        id = message.messageID,
-                        sender = message.senderNickname,
-                        content = message.content,
-                        timestamp = Date(message.timestampMs),
-                        senderPeerID = "bridge:${message.senderPubkey.take(16)}",
-                        senderNostrPubkey = message.senderPubkey,
-                        isBridged = true,
-                        bridgeRadioMessageIdHint = message.radioMessageIdHint
-                    )
+            override fun injectInboundBridgeMessage(message: InboundBridgeMessage): Boolean {
+                val chatMessage = BitchatMessage(
+                    id = message.messageID,
+                    sender = message.senderNickname,
+                    content = message.content,
+                    timestamp = Date(message.timestampMs),
+                    senderPeerID = "bridge:${message.senderPubkey.take(16)}",
+                    senderNostrPubkey = message.senderPubkey,
+                    isBridged = true,
+                    bridgeRadioMessageIdHint = message.radioMessageIdHint
                 )
+                if (SpamFilter.shared.shouldHide(chatMessage, SpamFilter.nostrSenderKey(message.senderPubkey))) {
+                    return false
+                }
+                AppStateStore.addPublicMessage(chatMessage)
+                return true
             }
 
             override fun removeInjectedBridgeMessage(eventId: String) {

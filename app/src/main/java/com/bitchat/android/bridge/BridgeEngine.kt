@@ -45,7 +45,7 @@ internal class BridgeEngine(
         fun availableBridgePeers(): List<String>
         fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean
         fun broadcastCarrierToMesh(payload: ByteArray)
-        fun injectInboundBridgeMessage(message: InboundBridgeMessage)
+        fun injectInboundBridgeMessage(message: InboundBridgeMessage): Boolean
         fun removeInjectedBridgeMessage(eventId: String)
         fun isInjectedBridgeMessagePresent(eventId: String): Boolean
         fun isRadioMessagePresent(stableMessageId: String): Boolean
@@ -345,12 +345,12 @@ internal class BridgeEngine(
         if (!isEnabled) return
         val cell = event.tagValue("r") ?: return
         if (cell !in subscribedCells || relay.publishedEventIds.contains(event.id)) return
+        val classified = classify(event, cell) ?: return
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
         if (isOwnRendezvousEvent(event, cell)) {
             relay.publishedEventIds.add(event.id)
             return
         }
-        val classified = classify(event, cell) ?: return
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return
         if (!receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) return
 
         when (classified) {
@@ -479,13 +479,17 @@ internal class BridgeEngine(
     private fun handleDownlinkBroadcast(carrier: NostrCarrierPacket): Boolean {
         // Passive radio reception: deliberately NOT gated on isEnabled.
         val (cell, event) = structurallyValidEvent(carrier) ?: return false
-        if (relay.publishedEventIds.contains(event.id) || isOwnRendezvousEvent(event, cell)) {
+        if (relay.publishedEventIds.contains(event.id)) {
             return true
         }
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         // Mark AFTER signature verification so forged copies never poison loop suppression.
         val firstMeshArrival = relay.meshBroadcastEventIds.add(event.id)
         if (!firstMeshArrival || !receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) {
+            return true
+        }
+        if (isOwnRendezvousEvent(event, cell)) {
+            relay.publishedEventIds.add(event.id)
             return true
         }
         val classified = classify(event, cell) as? ClassifiedEvent.Message ?: return true
@@ -516,7 +520,7 @@ internal class BridgeEngine(
     private fun inject(message: InboundBridgeMessage): Boolean {
         if (!injectedEventIds.add(message.messageID)) return false
         if (message.radioMessageIdHint?.let(::radioCopyAlreadyPresent) == true) return false
-        deps.injectInboundBridgeMessage(message)
+        if (!deps.injectInboundBridgeMessage(message)) return false
         message.radioMessageIdHint?.let { recordRadioAlias(message.messageID, it) }
         return true
     }
@@ -607,6 +611,7 @@ internal class BridgeEngine(
     }
 
     private fun isOwnRendezvousEvent(event: NostrEvent, cell: String): Boolean {
+        if (cell != activeCell && cell !in subscribedCells) return false
         val own = deps.deriveBridgeIdentity(cell) ?: return false
         return own.publicKeyHex.equals(event.pubkey, ignoreCase = true)
     }
