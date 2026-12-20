@@ -115,6 +115,16 @@ object AppConstants {
 
         // Relay subscription validation
         const val SUBSCRIPTION_VALIDATION_INTERVAL_MS: Long = 30_000L
+
+        // Preserve Android's two-day offline delivery window for inbound DMs.
+        // Inner rumor created_at is the sender's true send time; outer gift-wrap
+        // created_at is NIP-17-randomized into the past and may be older.
+        const val DM_SUBSCRIBE_LOOKBACK_SECONDS: Long = 172_800L // 48h
+        const val DM_MAX_CLOCK_SKEW_SECONDS: Long = 900L // 15min
+        // Outer age includes delivery delay as well as NIP-17 randomization.
+        const val DM_GIFT_WRAP_RANDOMIZATION_SECONDS: Long = 172_800L // 48h
+        const val DM_GIFT_WRAP_MAX_AGE_SECONDS: Long =
+            DM_GIFT_WRAP_RANDOMIZATION_SECONDS + DM_SUBSCRIBE_LOOKBACK_SECONDS + DM_MAX_CLOCK_SKEW_SECONDS
     }
 
     object Tor {
@@ -123,6 +133,14 @@ object AppConstants {
         const val INACTIVITY_TIMEOUT_MS: Long = 5_000L
         const val MAX_RETRY_ATTEMPTS: Int = 5
         const val STOP_TIMEOUT_MS: Long = 7_000L
+
+        // Post-bootstrap circuit health. A Tor session that has bootstrapped can still lose every
+        // exit circuit — the guard stays usable, so nothing in the bootstrap path notices.
+        // Individual circuit failures are normal and must not move the indicator, so a downgrade
+        // needs both enough failures and enough elapsed time to rule out a momentary blip.
+        const val CIRCUIT_FAILURE_THRESHOLD: Int = 4
+        const val CIRCUIT_FAILURE_MIN_SPAN_MS: Long = 20_000L
+        const val CIRCUIT_FAILURE_WINDOW_MS: Long = 120_000L
     }
 
     object UI {

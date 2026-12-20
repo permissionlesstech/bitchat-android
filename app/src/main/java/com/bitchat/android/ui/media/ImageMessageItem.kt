@@ -10,8 +10,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import com.bitchat.android.features.media.ImageUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,7 +32,10 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.platform.LocalDensity
 import java.text.SimpleDateFormat
+
+private val CHAT_IMAGE_CARD_WIDTH = 300.dp
 
 @Composable
 fun ImageMessageItem(
@@ -42,18 +49,40 @@ fun ImageMessageItem(
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
+    galleryPaths: List<String>? = null,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
     bubbles: Boolean = false
 ) {
     val path = message.content.trim()
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-    val bmp = remember(path) { try { android.graphics.BitmapFactory.decodeFile(path) } catch (_: Exception) { null } }
+    val cardWidthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
+    val cachedBmp = remember(path, cardWidthPx) {
+        ImageUtils.getCachedChatThumbnail(path, cardWidthPx)
+    }
+    var bmp by remember(path, cardWidthPx) { mutableStateOf(cachedBmp) }
+    var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(cachedBmp != null) }
+    LaunchedEffect(path, cardWidthPx) {
+        if (bmp != null) {
+            decodeSettled = true
+            return@LaunchedEffect
+        }
+        decodeSettled = false
+        val decoded = withContext(Dispatchers.IO) {
+            ImageUtils.decodeChatThumbnail(path, cardWidthPx)
+        }
+        bmp = decoded
+        decodeSettled = true
+    }
 
-    // Collect all image paths from messages for swipe navigation, except images not loaded yet
-    val imagePaths = remember(messages) {
-        messages.filter { it.type == BitchatMessageType.Image && it.remoteMedia == null }
-            .map { it.content.trim() }
+    val imagePaths = galleryPaths ?: remember(messages) {
+        messages.mapNotNull { candidate ->
+            if (candidate.type == BitchatMessageType.Image && candidate.remoteMedia == null) {
+                candidate.content.trim().takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        }
     }
     val haptic = LocalHapticFeedback.current
 
@@ -74,6 +103,7 @@ fun ImageMessageItem(
             currentUserNickname = currentUserNickname,
             path = path,
             bmp = bmp,
+            decodeSettled = decodeSettled,
             imagePaths = imagePaths,
             imageShape = imageShape,
             onImageClick = onImageClick,
@@ -93,6 +123,7 @@ private fun ImageMessageCard(
     currentUserNickname: String,
     path: String,
     bmp: android.graphics.Bitmap?,
+    decodeSettled: Boolean,
     imagePaths: List<String>,
     imageShape: androidx.compose.foundation.shape.RoundedCornerShape,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
@@ -100,7 +131,17 @@ private fun ImageMessageCard(
     onLongPress: (() -> Unit)?,
 ) {
     if (bmp == null) {
-        Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
+        if (!decodeSettled) {
+            Box(
+                modifier = Modifier
+                    .width(220.dp)
+                    .height(160.dp)
+                    .clip(imageShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        } else {
+            Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
+        }
         return
     }
     val img = bmp.asImageBitmap()

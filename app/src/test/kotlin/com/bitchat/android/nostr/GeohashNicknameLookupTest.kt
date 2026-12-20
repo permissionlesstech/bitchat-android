@@ -65,6 +65,26 @@ class GeohashNicknameLookupTest {
     }
 
     @Test
+    fun `shared pubkey prefix does not pick a dm target`() {
+        val one = "abcdef01" + "a".repeat(56)
+        val two = "abcdef01" + "b".repeat(56)
+        store.cacheNickname(one, "prefix-one")
+        store.cacheNickname(two, "prefix-two")
+        assertNull(repo.findPubkeyByShortId("abcdef01"))
+        assertNull(repo.findPubkeyByShortId("   "))
+        assertEquals(one, repo.findPubkeyByShortId(one))
+    }
+
+    @Test
+    fun `same pubkey with mixed hex case across maps deduplicates cleanly`() {
+        val lower = "1234abcd" + "e".repeat(56)
+        val upper = lower.uppercase()
+        store.cacheNickname(upper, "mixed-case-user")
+        store.updateParticipant("0000", lower, 0)
+        assertEquals(lower, repo.findPubkeyByShortId("1234ABCD"))
+    }
+
+    @Test
     fun `mismatched suffix or unknown nickname resolves to nothing`() {
         assertNull(repo.findPubkeyByNickname("fixture-alice#3333"))
         assertNull(repo.findPubkeyByNickname("anon"))

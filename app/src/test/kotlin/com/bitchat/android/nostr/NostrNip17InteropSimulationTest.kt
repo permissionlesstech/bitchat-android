@@ -489,7 +489,7 @@ class NostrNip17InteropSimulationTest {
         val app = RuntimeEnvironment.getApplication()
         val recipient = NostrIdentity.generate()
         val sender = NostrIdentity.generate()
-        val nowSec = 1_750_000_000L
+        val nowSec = System.currentTimeMillis() / 1000L
 
         val state = ChatState(scope).apply { setNickname("AndroidUser") }
         val dataManager = DataManager(app)
@@ -526,12 +526,12 @@ class NostrNip17InteropSimulationTest {
             handler.onGiftWrap(wrap, geohash = "", identity = recipient)
         }
 
-        // Implausible future (> 10m ahead) and stale (> 48h + 15m old) rumor timestamps
+        // Implausible future (> 15m ahead) and stale (> 48h + 15m old) rumor timestamps
         val futureWrap = NostrProtocol.createNip17PrivateMessage(
             content = "from the future",
             recipientPubkey = recipient.publicKeyHex,
             senderIdentity = sender,
-            rumorCreatedAt = (nowSec + 601).toInt()
+            rumorCreatedAt = (nowSec + 901).toInt()
         )
         val staleWrap = NostrProtocol.createNip17PrivateMessage(
             content = "too old",

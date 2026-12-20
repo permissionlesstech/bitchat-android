@@ -31,7 +31,10 @@ class VerificationHandler(
     private val identityManager: SecureIdentityStateManager,
     private val state: ChatState,
     private val notificationManager: NotificationManager,
-    private val messageManager: MessageManager
+    private val messageManager: MessageManager,
+    private val findNoiseKeyByNostrPubkey: (String) -> ByteArray? = {
+        FavoritesPersistenceService.shared.findNoiseKey(it)
+    }
 ) {
     // Helper to get current mesh service (may change after panic clear)
     private val meshService: MeshService
@@ -228,14 +231,17 @@ class VerificationHandler(
                     }
                 }
                 peerID.startsWith("nostr:") -> {
-                    val prefix = peerID.removePrefix("nostr:").lowercase()
+                    val prefix = peerID.removePrefix("nostr:").trim().lowercase()
+                    if (prefix.isEmpty()) return null
                     val pubHex = GeohashAliasRegistry
                         .snapshot()
                         .values
-                        .firstOrNull { it.lowercase().startsWith(prefix) }
-                    val noiseKey = pubHex?.let {
-                        FavoritesPersistenceService.shared.findNoiseKey(it)
-                    }
+                        .asSequence()
+                        .map { it.lowercase() }
+                        .filter { it.startsWith(prefix) }
+                        .distinct()
+                        .singleOrNull()
+                    val noiseKey = pubHex?.let(findNoiseKeyByNostrPubkey)
                     noiseKey?.let {
                         val noiseHex = it.hexEncodedString()
                         identityManager.getCachedNoiseFingerprint(noiseHex) ?: fingerprintFromNoiseBytes(it)
