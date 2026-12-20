@@ -122,6 +122,7 @@ class PlaceFeedManager internal constructor(
         private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
         private const val GATEWAY_BACKFILL_WINDOW_SECONDS = 15L * 60L
+        private const val GATEWAY_CACHED_ROOT_MAX_AGE_SECONDS = 24L * 60L * 60L
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
         private const val EXPIRY_PRUNE_INTERVAL_MS = 60_000L
@@ -151,6 +152,13 @@ class PlaceFeedManager internal constructor(
     private data class GatewaySessionSnapshot(
         val cells: Set<String> = emptySet(),
         val liveLocationToken: Long? = null
+    )
+
+    /** Signed top-level root event retained in-session so live replies/reactions can forward it to offline peers. */
+    private data class CachedRootEvent(
+        val event: NostrEvent,
+        val geohash: String,
+        val expiresAtSeconds: Long?
     )
 
     private var dependencies: PlaceFeedDependencies? = initialDependencies
@@ -229,6 +237,8 @@ class PlaceFeedManager internal constructor(
     private val noteIds = mutableSetOf<String>()
     private val liveRootIds = mutableSetOf<String>()
     private val liveNoteIds = mutableSetOf<String>()
+    private val cachedRootEventsById = createBoundedMap<String, CachedRootEvent>(MAX_POSTS_IN_MEMORY)
+    private val forwardedGatewayRootIds = mutableSetOf<String>()
 
     private val reactionEventIds = mutableSetOf<String>()
     private val reactionActorsByTarget = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
@@ -705,6 +715,11 @@ class PlaceFeedManager internal constructor(
                     if (echo.rootEventId != null) {
                         insertReplySorted(echo, echo.rootEventId)
                     } else {
+                        cachedRootEventsById[normalizedId] = CachedRootEvent(
+                            event = event,
+                            geohash = postGeohash,
+                            expiresAtSeconds = expiresAtSeconds
+                        )
                         insertPostSorted(echo)
                         enforceMemoryCap()
                     }
@@ -1053,8 +1068,7 @@ class PlaceFeedManager internal constructor(
         ) {
             val currentToken = activeLiveLocationToken
             if (currentToken == null || deps.acceptsLiveLocationToken(currentToken)) {
-                runCatching { deps.onRelayEventForGateway(event, matchedCell, currentToken) }
-                    .onFailure { deps.logWarn("Failed to forward Place Feed event to gateway: ${it.message}") }
+                forwardToGatewayWithCachedRoot(deps, event, matchedCell, currentToken)
             }
         }
     }
@@ -1066,6 +1080,47 @@ class PlaceFeedManager internal constructor(
     ): Boolean {
         if (allowHistoricalGatewayForward) return true
         return abs(nowSeconds - event.createdAt.toLong()) <= GATEWAY_BACKFILL_WINDOW_SECONDS
+    }
+
+    /**
+     * Forwards [event] to the Internet Gateway and, when [event] is a live reply or reaction
+     * pointing at a cached top-level root post that was skipped during backfill (> 15 min old),
+     * forwards that cached root once first (within the 24h gateway downlink window and NIP-40
+     * expiration bounds) so offline peers do not receive orphan replies or reactions.
+     */
+    private fun forwardToGatewayWithCachedRoot(
+        deps: PlaceFeedDependencies,
+        event: NostrEvent,
+        matchedCell: String,
+        token: Long?
+    ) {
+        val nowSeconds = deps.nowSeconds()
+        val referencedRootId = when (event.kind) {
+            NostrKind.TEXT_NOTE -> NostrProtocol.parseThreadReference(event.tags)?.rootEventID?.lowercase()
+            NostrKind.REACTION -> NostrProtocol.parseReactionTarget(event)?.targetEventID?.lowercase()
+            else -> null
+        }
+        if (referencedRootId != null && referencedRootId !in forwardedGatewayRootIds) {
+            val cached = cachedRootEventsById[referencedRootId]
+            if (cached != null && referencedRootId !in deletedEventIds) {
+                val notExpired = cached.expiresAtSeconds == null || cached.expiresAtSeconds > nowSeconds
+                val ageDeltaSec = nowSeconds - cached.event.createdAt.toLong()
+                val withinGatewayWindow = ageDeltaSec <= GATEWAY_CACHED_ROOT_MAX_AGE_SECONDS &&
+                    ageDeltaSec >= -GATEWAY_BACKFILL_WINDOW_SECONDS
+                if (notExpired && withinGatewayWindow && (token == null || deps.acceptsLiveLocationToken(token))) {
+                    forwardedGatewayRootIds.add(referencedRootId)
+                    runCatching { deps.onRelayEventForGateway(cached.event, cached.geohash, token) }
+                        .onFailure { deps.logWarn("Failed to forward cached Place Feed root to gateway: ${it.message}") }
+                }
+            }
+        }
+        if (event.kind == NostrKind.TEXT_NOTE && referencedRootId == null) {
+            forwardedGatewayRootIds.add(event.id.lowercase())
+        }
+        if (token == null || deps.acceptsLiveLocationToken(token)) {
+            runCatching { deps.onRelayEventForGateway(event, matchedCell, token) }
+                .onFailure { deps.logWarn("Failed to forward Place Feed event to gateway: ${it.message}") }
+        }
     }
 
     private fun ingestTextNote(event: NostrEvent, deps: PlaceFeedDependencies): String? {
@@ -1140,6 +1195,11 @@ class PlaceFeedManager internal constructor(
         if (post.rootEventId != null) {
             insertReplySorted(post, post.rootEventId)
         } else {
+            cachedRootEventsById[normalizedId] = CachedRootEvent(
+                event = event,
+                geohash = cell,
+                expiresAtSeconds = expiresAtSeconds
+            )
             insertPostSorted(post)
             enforceMemoryCap()
         }
@@ -1279,6 +1339,7 @@ class PlaceFeedManager internal constructor(
                     evictedTargetIds.add(post.id.lowercase())
                     liveRootIds.remove(post.id)
                     liveNoteIds.remove(post.id)
+                    cachedRootEventsById.remove(post.id.lowercase())
                 } else {
                     kept.add(post)
                 }
@@ -1689,8 +1750,7 @@ class PlaceFeedManager internal constructor(
         if (token == null || deps.acceptsLiveLocationToken(token)) {
             // Our optimistic local echo records our own event ID before relays echo it back;
             // forward to the gateway so nearby offline peers in this place also receive it.
-            runCatching { deps.onRelayEventForGateway(event, cell, token) }
-                .onFailure { deps.logWarn("Failed to rebroadcast local Place Feed event via gateway: ${it.message}") }
+            forwardToGatewayWithCachedRoot(deps, event, cell, token)
         }
         return true
     }
@@ -1840,6 +1900,7 @@ class PlaceFeedManager internal constructor(
             _posts.value = currentPosts.filterNot { it.id == targetId }
             liveRootIds.remove(targetId)
             liveNoteIds.remove(targetId)
+            cachedRootEventsById.remove(targetId)
             return
         }
 
@@ -1967,6 +2028,7 @@ class PlaceFeedManager internal constructor(
             evictedTargetIds.add(id)
             liveRootIds.remove(post.id)
             liveNoteIds.remove(post.id)
+            cachedRootEventsById.remove(id)
             updatedReplies.remove(id)?.forEach { reply ->
                 evictedTargetIds.add(reply.id.lowercase())
                 liveNoteIds.remove(reply.id)
@@ -2132,6 +2194,8 @@ class PlaceFeedManager internal constructor(
         noteIds.clear()
         liveRootIds.clear()
         liveNoteIds.clear()
+        cachedRootEventsById.clear()
+        forwardedGatewayRootIds.clear()
         reactionEventIds.clear()
         reactionActorsByTarget.clear()
         reactionEmojiOrderByTarget.clear()

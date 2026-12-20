@@ -1350,4 +1350,96 @@ class PlaceFeedManagerTest {
         assertNull(manager.target.value)
         assertTrue(manager.posts.value.isEmpty())
     }
+
+    @Test
+    fun liveReplyOrReactionForwardsCachedBackfillRootOnceWithinAgeAndExpiryBounds() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        val cachedRoot2h = NostrProtocol.createGeohashTextNote(
+            content = "Two-hour-old backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 2 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val cachedRoot30h = NostrProtocol.createGeohashTextNote(
+            content = "Too-old backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val expiringRoot = NostrProtocol.createGeohashTextNote(
+            content = "Expiring backfill root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            expiresAtSeconds = harness.nowSec + 60L,
+            createdAtSeconds = (harness.nowSec - 2 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val reply1 = NostrProtocol.createGeohashTextNote(
+            content = "First live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot2h.id, replyAuthorPubkey = cachedRoot2h.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val reply2 = NostrProtocol.createGeohashTextNote(
+            content = "Second live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot2h.id, replyAuthorPubkey = cachedRoot2h.pubkey),
+            createdAtSeconds = (harness.nowSec + 1).toInt(),
+            powDifficulty = 0
+        )
+        val replyToTooOld = NostrProtocol.createGeohashTextNote(
+            content = "Live reply to 30h root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = cachedRoot30h.id, replyAuthorPubkey = cachedRoot30h.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+        val feedHandler = harness.lastEventHandler!!
+
+        // Backfill loads all three older roots without forwarding any of them.
+        feedHandler.invoke(cachedRoot2h)
+        feedHandler.invoke(cachedRoot30h)
+        feedHandler.invoke(expiringRoot)
+        assertTrue(harness.gatewayDownlinks.isEmpty())
+
+        // First live reply forwards cachedRoot2h BEFORE reply1; second live reply does NOT re-forward cachedRoot2h.
+        feedHandler.invoke(reply1)
+        feedHandler.invoke(reply2)
+        assertEquals(
+            listOf(cachedRoot2h.id, reply1.id, reply2.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
+
+        // Reply to a 30h-old cached root (>24h gateway bound) forwards only the reply, not the stale root.
+        feedHandler.invoke(replyToTooOld)
+        assertEquals(
+            listOf(cachedRoot2h.id, reply1.id, reply2.id, replyToTooOld.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
+
+        // Advance clock past expiringRoot's NIP-40 expiration (before prune timer): live reply must not forward expired root.
+        harness.nowSec += 120L
+        val replyToExpired = NostrProtocol.createGeohashTextNote(
+            content = "Reply to now-expired root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = expiringRoot.id, replyAuthorPubkey = expiringRoot.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        feedHandler.invoke(replyToExpired)
+        assertFalse(harness.gatewayDownlinks.any { it.first.id == expiringRoot.id })
+        assertEquals(replyToExpired.id, harness.gatewayDownlinks.last().first.id)
+    }
 }

@@ -56,9 +56,10 @@ bytes, and no expired NIP-40 `["expiration", <epoch-seconds>]` tag:
 
 On gateways with Place Feed open, feed/engagement relay events older than 15 minutes are not
 rebroadcast (preventing slow-relay historical backfill from flooding BLE airtime even after a faster
-relay's EOSE), while fresh events (`<= 15m`) and live missing-target root fetches (within `24h`)
-rebroadcast within the shared 30/min downlink budget. All other event kinds (DMs, metadata,
-presence, Blossom auth, etc.) fail closed.
+relay's EOSE), while fresh events (`<= 15m`), live missing-target root fetches (within `24h`), and
+cached top-level thread roots referenced by a live reply or reaction (forwarded once within `24h`
+and NIP-40 expiry bounds) rebroadcast within the shared 30/min downlink budget. All other event
+kinds (DMs, metadata, presence, Blossom auth, etc.) fail closed.
 
 ### Announcement TLV `0x06`
 
