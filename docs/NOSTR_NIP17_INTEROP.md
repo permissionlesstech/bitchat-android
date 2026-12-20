@@ -50,6 +50,9 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
   - Never treated as a DM from a peer, and never records a mode for our own pubkey. Geohash self-copies are dropped.
   - Plain-text copies are stored as outgoing history (`Sent`, never unread, no receipts) in the conversation with the first `p`-tag recipient that is not us. `bitchat1:` copies are dropped.
   - Records the recipient's account DM alias and, if the recipient has no mode and is not a BitChat favorite, `STANDARD_NIP17_PLAINTEXT`, so a reply from Android reaches them the way the other client did.
+- **Outgoing self-copies:** every plain-text message to a `STANDARD_NIP17_PLAINTEXT` peer is sent with a copy of the same rumor gift-wrapped to our own account and published to our own inbox (the default relays our kind-`10050` list advertises), so other clients on this account show it as sent.
+  - The rumor ID is recorded in `NostrPeerInteropStore` before publishing. When the relays echo that copy back to this device, it is ignored, because the message is already in the conversation; the record survives restarts, so the 48-hour history replay does not duplicate it either.
+  - BitChat-framed (`bitchat1:`) traffic gets no self-copy.
 
 ## 3. Account vs. Geohash Identity Isolation
 
@@ -77,7 +80,8 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 
 ## 5. Encrypted Persistence & Panic Wipe
 
-- `NostrPeerInteropStore` persists account-level peer modes, account DM aliases, and kind-`10050` relay hints encrypted at rest in `noBackupFilesDir/nostr_interop/peer_interop.bin` using AES-256-GCM via Android Keystore (`AndroidConversationStorageCipher("bitchat_nostr_interop_v1")`) with atomic file replacement.
+- `NostrPeerInteropStore` persists account-level peer modes, account DM aliases, kind-`10050` relay hints, and the rumor IDs of the last `512` standard NIP-17 messages this device sent, encrypted at rest in `noBackupFilesDir/nostr_interop/peer_interop.bin` using AES-256-GCM via Android Keystore (`AndroidConversationStorageCipher("bitchat_nostr_interop_v1")`) with atomic file replacement.
+- `initialize` returns at once and reads the sealed file on an I/O thread, keeping the Keystore decrypt off app startup's main thread. Every accessor, including `resetForPanic`, waits until that read has finished, so nothing observes a half-loaded store and no write can replace entries that were not yet read.
 - During panic wipe (`ChatViewModel.performPanicClearAllData` and `GeohashViewModel.panicReset`):
   - `NostrPeerInteropStore.shared.resetForPanic()` clears in-memory state, destroys the Android Keystore alias, deletes the sealed file and any temporary file, and reports wipe confirmation into `wipeComplete`.
   - `DmRelayListPublisher.clear()` clears the confirmed digest and in-flight state.

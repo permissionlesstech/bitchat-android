@@ -209,10 +209,15 @@ class NostrNip17InteropSimulationTest {
             recipientPubkeyHex = damusClient.publicKeyHex,
             messageID = "local-reply-1"
         )
-        assertEquals(1, accountOutbound.size)
+        // Each reply goes to the peer, plus a NIP-17 self-copy to our own account.
+        fun toDamus() = accountOutbound.filter { (event, _) ->
+            NostrProtocol.isGiftWrapAddressed(event, damusClient.publicKeyHex)
+        }
+        assertEquals(2, accountOutbound.size)
+        assertEquals(1, toDamus().size)
         assertTrue(geohashOutbound.isEmpty())
 
-        val (replyWrap, firstExtraRelays) = accountOutbound.single()
+        val (replyWrap, firstExtraRelays) = toDamus().single()
         // Resolver ran on first send; kind-10050 relay is now cached for fan-out.
         assertEquals(
             listOf("wss://damus-inbox.example.org"),
@@ -240,8 +245,8 @@ class NostrNip17InteropSimulationTest {
             recipientPubkeyHex = damusClient.publicKeyHex,
             messageID = "local-reply-2"
         )
-        assertEquals(2, accountOutbound.size)
-        assertEquals(listOf("wss://damus-inbox.example.org"), accountOutbound[1].second)
+        assertEquals(4, accountOutbound.size)
+        assertEquals(listOf("wss://damus-inbox.example.org"), toDamus()[1].second)
         // Its relay was already known, so nothing needed a follow-up send.
         assertEquals(1, inboxOutbound.size)
 
@@ -249,7 +254,7 @@ class NostrNip17InteropSimulationTest {
         transport.sendDeliveryAckAccount("msg-1", damusClient.publicKeyHex, androidAccount)
         transport.sendReadReceiptAccount("msg-1", damusClient.publicKeyHex, androidAccount)
         transport.sendReadReceipt(ReadReceipt("msg-1", "1122334455667788"), expectedConvKey)
-        assertEquals(2, accountOutbound.size)
+        assertEquals(4, accountOutbound.size)
 
         val mesh = mock<MeshService>()
         whenever(mesh.myPeerID).thenReturn("1122334455667788")
@@ -639,5 +644,69 @@ class NostrNip17InteropSimulationTest {
             NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
             NostrPeerInteropStore.shared.mode(externalPeer.publicKeyHex)
         )
+    }
+
+    @Test
+    fun `reply to a plain NIP-17 contact publishes a self-copy that is not stored twice`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val externalPeer = NostrIdentity.generate()
+        val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { androidAccount },
+            accountEventSender = { event, extra -> accountOutbound += event to extra },
+            accountInboxEventSender = { _, _ -> },
+            dispatcher = Dispatchers.Unconfined
+        )
+        val state = ChatState(scope).apply { setNickname("AndroidUser") }
+        val dataManager = DataManager(app)
+        val seenStore = mock<SeenMessageStore>()
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+        val handler = NostrDirectMessageHandler(
+            application = app,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(app, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore },
+            peerInteropStore = NostrPeerInteropStore.shared,
+            nostrTransportProvider = { transport }
+        )
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            externalPeer.publicKeyHex
+        )
+
+        transport.sendAccountDirectMessage("Reply from Android", externalPeer.publicKeyHex, "msg-1")
+
+        assertEquals(2, accountOutbound.size)
+        val toPeer = accountOutbound.single { (event, _) ->
+            NostrProtocol.isGiftWrapAddressed(event, externalPeer.publicKeyHex)
+        }.first
+        val (selfCopy, selfCopyRelays) = accountOutbound.single { (event, _) ->
+            NostrProtocol.isGiftWrapAddressed(event, androidAccount.publicKeyHex)
+        }
+        assertTrue(selfCopyRelays.isEmpty())
+        val received = NostrProtocol.decryptPrivateMessageDetailed(toPeer, externalPeer)!!
+        val ownCopy = NostrProtocol.decryptPrivateMessageDetailed(selfCopy, androidAccount)!!
+        assertEquals("Reply from Android", ownCopy.content)
+        assertEquals(received.rumorId, ownCopy.rumorId)
+        assertEquals(androidAccount.publicKeyHex, ownCopy.senderPubkey)
+        assertEquals(externalPeer.publicKeyHex, ownCopy.firstPeerRecipientPubkey(androidAccount.publicKeyHex))
+
+        // The relays echo our own copy back to this device; the sent message is already shown.
+        handler.onGiftWrap(selfCopy, geohash = "", identity = androidAccount)
+        assertNull(state.getPrivateChatsValue()["nostr_${externalPeer.publicKeyHex.take(16)}"])
+        assertEquals(2, accountOutbound.size)
     }
 }

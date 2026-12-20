@@ -14,7 +14,12 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
+import java.util.concurrent.CountDownLatch
 import javax.crypto.AEADBadTagException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Detected or preferred wire mode for a remote account-level Nostr public key.
@@ -44,8 +49,11 @@ enum class NostrPeerWireMode(val wireValue: String) {
 
 /**
  * Thread-safe, bounded, Keystore-encrypted registry of account-level Nostr peer wire modes,
- * account-DM virtual conversation aliases (`nostr_<16hex>` -> 64-hex pubkey), and kind-10050
- * DM relay hints.
+ * account-DM virtual conversation aliases (`nostr_<16hex>` -> 64-hex pubkey), kind-10050
+ * DM relay hints, and the rumor IDs of standard NIP-17 messages this device sent.
+ *
+ * The sealed file is read off the main thread. Every accessor waits until that load has
+ * finished, so no reader sees a half-loaded store and no write can overwrite unread data.
  *
  * Geohash conversations are NEVER stored here.
  */
@@ -57,6 +65,7 @@ class NostrPeerInteropStore internal constructor(
         private const val TAG = "NostrPeerInteropStore"
         const val MAX_TRACKED_PEERS = 1024
         const val MAX_RELAYS_PER_PEER = 8
+        const val MAX_OWN_OUTGOING_RUMORS = 512
 
         private const val KEY_ALIAS = "bitchat_nostr_interop_v1"
         private const val STORAGE_DIR = "nostr_interop"
@@ -77,6 +86,11 @@ class NostrPeerInteropStore internal constructor(
     private val modesByPubkey = LinkedHashMap<String, NostrPeerWireMode>()
     private val dmRelaysByPubkey = LinkedHashMap<String, List<String>>()
     private val accountAliases = LinkedHashMap<String, String>()
+    private val ownOutgoingRumors = LinkedHashSet<String>()
+
+    /** Open while the sealed file is still being read; accessors wait on it. */
+    @Volatile
+    private var loadGate: CountDownLatch? = null
 
     init {
         if (file != null && cipher != null) {
@@ -86,22 +100,45 @@ class NostrPeerInteropStore internal constructor(
 
     /**
      * Configures encrypted at-rest storage under `noBackupFilesDir/nostr_interop/peer_interop.bin`
-     * and loads any previously persisted entries.
+     * and starts loading previously persisted entries on an I/O thread. Returns immediately.
      */
     fun initialize(context: Context) {
         val dir = File(context.applicationContext.noBackupFilesDir, STORAGE_DIR)
-        val file = File(dir, STORAGE_FILE)
-        val cipher = AndroidConversationStorageCipher(KEY_ALIAS)
+        startLoading(File(dir, STORAGE_FILE), AndroidConversationStorageCipher(KEY_ALIAS))
+        ContactDirectory.accountDmPubkeyProvider = this::accountDmPubkey
+    }
+
+    /** Points the store at [file] and reads it through [runInBackground]. */
+    internal fun startLoading(
+        file: File,
+        cipher: ConversationStorageCipher,
+        runInBackground: (() -> Unit) -> Unit = { task ->
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { task() }
+        }
+    ) {
+        val gate = CountDownLatch(1)
         synchronized(lock) {
             storageFile = file
             storageCipher = cipher
-            loadLocked()
+            loadGate = gate
         }
-        ContactDirectory.accountDmPubkeyProvider = this::accountDmPubkey
+        runInBackground {
+            try {
+                synchronized(lock) { loadLocked() }
+            } finally {
+                gate.countDown()
+            }
+        }
+    }
+
+    private fun awaitLoaded() {
+        val gate = loadGate ?: return
+        if (gate.count > 0L) gate.await()
     }
 
     fun recordMode(mode: NostrPeerWireMode, pubkeyHex: String) {
         val normalized = normalizePubkey(pubkeyHex) ?: return
+        awaitLoaded()
         synchronized(lock) {
             if (modesByPubkey[normalized] == mode) return
             putBounded(modesByPubkey, normalized, mode)
@@ -111,13 +148,34 @@ class NostrPeerInteropStore internal constructor(
 
     fun mode(pubkeyHex: String): NostrPeerWireMode? {
         val normalized = normalizePubkey(pubkeyHex) ?: return null
+        awaitLoaded()
         synchronized(lock) {
             return modesByPubkey[normalized]
         }
     }
 
-    fun allModes(): Map<String, NostrPeerWireMode> = synchronized(lock) {
-        LinkedHashMap(modesByPubkey)
+    fun allModes(): Map<String, NostrPeerWireMode> {
+        awaitLoaded()
+        return synchronized(lock) { LinkedHashMap(modesByPubkey) }
+    }
+
+    /** Remembers a standard NIP-17 rumor this device sent, so its echoed self-copy is ignored. */
+    fun recordOwnOutgoingRumor(rumorId: String) {
+        val normalized = normalizePubkey(rumorId) ?: return
+        awaitLoaded()
+        synchronized(lock) {
+            if (!ownOutgoingRumors.add(normalized)) return
+            while (ownOutgoingRumors.size > MAX_OWN_OUTGOING_RUMORS) {
+                ownOutgoingRumors.remove(ownOutgoingRumors.first())
+            }
+            persistLocked()
+        }
+    }
+
+    fun isOwnOutgoingRumor(rumorId: String): Boolean {
+        val normalized = normalizePubkey(rumorId) ?: return false
+        awaitLoaded()
+        return synchronized(lock) { normalized in ownOutgoingRumors }
     }
 
     /**
@@ -128,6 +186,7 @@ class NostrPeerInteropStore internal constructor(
         val normalized = normalizePubkey(pubkeyHex) ?: return
         val expectedConvKey = "nostr_${normalized.take(16)}"
         if (convKey != expectedConvKey) return
+        awaitLoaded()
         synchronized(lock) {
             if (accountAliases[expectedConvKey] == normalized) return
             putBounded(accountAliases, expectedConvKey, normalized)
@@ -145,6 +204,7 @@ class NostrPeerInteropStore internal constructor(
         val prefix = trimmed.removePrefix("nostr_").lowercase()
         if (prefix.length != 16) return null
         val normalizedKey = "nostr_$prefix"
+        awaitLoaded()
         synchronized(lock) {
             accountAliases[normalizedKey]?.let { return it }
             return modesByPubkey.keys.firstOrNull { it.startsWith(prefix) }
@@ -157,6 +217,7 @@ class NostrPeerInteropStore internal constructor(
             .mapNotNull(NostrProtocol::normalizeRelayUrl)
             .distinct()
             .take(MAX_RELAYS_PER_PEER)
+        awaitLoaded()
         synchronized(lock) {
             val previous = dmRelaysByPubkey[normalized]
             if (sanitized.isEmpty()) {
@@ -172,6 +233,7 @@ class NostrPeerInteropStore internal constructor(
 
     fun dmRelays(pubkeyHex: String): List<String> {
         val normalized = normalizePubkey(pubkeyHex) ?: return emptyList()
+        awaitLoaded()
         synchronized(lock) {
             return dmRelaysByPubkey[normalized].orEmpty()
         }
@@ -181,10 +243,17 @@ class NostrPeerInteropStore internal constructor(
      * Panic wipe: clears in-memory state, destroys the Android Keystore key, and deletes the
      * sealed file on disk. Returns `true` only when both key destruction and file removal succeed.
      */
-    fun resetForPanic(): Boolean = synchronized(lock) {
+    fun resetForPanic(): Boolean {
+        // A load still in flight would otherwise restore the wiped entries afterwards.
+        awaitLoaded()
+        return synchronized(lock) { wipeLocked() }
+    }
+
+    private fun wipeLocked(): Boolean {
         modesByPubkey.clear()
         dmRelaysByPubkey.clear()
         accountAliases.clear()
+        ownOutgoingRumors.clear()
 
         val cipher = storageCipher
         val file = storageFile
@@ -198,7 +267,7 @@ class NostrPeerInteropStore internal constructor(
         } else {
             true
         }
-        keyDestroyed && filesDeleted
+        return keyDestroyed && filesDeleted
     }
 
     internal fun resetForTesting(
@@ -208,6 +277,8 @@ class NostrPeerInteropStore internal constructor(
         modesByPubkey.clear()
         dmRelaysByPubkey.clear()
         accountAliases.clear()
+        ownOutgoingRumors.clear()
+        loadGate = null
         storageFile = file
         storageCipher = cipher
         if (file != null && cipher != null) {
@@ -227,6 +298,7 @@ class NostrPeerInteropStore internal constructor(
         map[key] = value
     }
 
+    /** Lowercases a 64-hex pubkey or event ID, or returns null. */
     private fun normalizePubkey(pubkeyHex: String): String? {
         val normalized = pubkeyHex.trim().lowercase()
         return normalized.takeIf { HEX_64_REGEX.matches(it) }
@@ -266,6 +338,7 @@ class NostrPeerInteropStore internal constructor(
             modesByPubkey.clear()
             dmRelaysByPubkey.clear()
             accountAliases.clear()
+            ownOutgoingRumors.clear()
 
             obj.getAsJsonObject("modes")?.entrySet()?.forEach { (key, value) ->
                 val pub = normalizePubkey(key) ?: return@forEach
@@ -297,6 +370,13 @@ class NostrPeerInteropStore internal constructor(
                     putBounded(accountAliases, expectedKey, pub)
                 }
             }
+
+            // Absent in files written before this field existed.
+            obj.getAsJsonArray("ownOutgoingRumors")?.forEach { element ->
+                val id = element.takeIf { it.isJsonPrimitive }?.asString?.let(::normalizePubkey)
+                    ?: return@forEach
+                if (ownOutgoingRumors.size < MAX_OWN_OUTGOING_RUMORS) ownOutgoingRumors.add(id)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to parse interop store payload: ${e.message}")
         } finally {
@@ -320,6 +400,7 @@ class NostrPeerInteropStore internal constructor(
             add("accountAliases", JsonObject().apply {
                 accountAliases.forEach { (alias, pub) -> addProperty(alias, pub) }
             })
+            add("ownOutgoingRumors", gson.toJsonTree(ownOutgoingRumors.toList()))
         }
         val plaintext = gson.toJson(payload).toByteArray(Charsets.UTF_8)
         return try {

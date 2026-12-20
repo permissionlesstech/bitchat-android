@@ -566,12 +566,17 @@ class NostrTransport internal constructor(
         recipientHex: String,
         senderIdentity: NostrIdentity
     ) {
-        val giftWrap = NostrProtocol.createNip17PrivateMessage(
+        val outgoing = NostrProtocol.createNip17PrivateMessageWithSelfCopy(
             content = content,
             recipientPubkey = recipientHex,
             senderIdentity = senderIdentity
         )
-        dispatchAccountEvents(listOf(giftWrap), recipientHex, lookupRelays = true)
+        // Remember the rumor first, so the self-copy the relays echo back to our own inbox is
+        // never stored as a second outgoing message.
+        peerInteropStore.recordOwnOutgoingRumor(outgoing.rumorId)
+        dispatchAccountEvents(listOf(outgoing.toRecipient), recipientHex, lookupRelays = true)
+        // Our own inbox is the default relay set our kind-10050 list advertises.
+        accountEventSender(outgoing.selfCopy, emptyList())
     }
 
     private fun dispatchAccountEvents(

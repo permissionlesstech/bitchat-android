@@ -164,6 +164,8 @@ class NostrDirectMessageHandler(
         messageTimestamp: Date
     ) {
         if (!isAcceptablePlainNip17Content(content)) return
+        // Our own copy of a message sent from this device is already in the conversation.
+        if (peerInteropStore.isOwnOutgoingRumor(decrypted.rumorId)) return
         val peerPubkey = decrypted.firstPeerRecipientPubkey(localPubkey) ?: return
         if (dataManager.isGeohashUserBlocked(peerPubkey)) return
 

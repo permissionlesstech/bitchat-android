@@ -207,36 +207,72 @@ object NostrProtocol {
         wrapRecipientPubkey: String? = null,
         rumorCreatedAt: Int = (System.currentTimeMillis() / 1000).toInt()
     ): NostrEvent {
-        val normalizedRecipient = normalizeHexPubkey(recipientPubkey)
-        val normalizedWrapTarget = normalizeHexPubkey(wrapRecipientPubkey ?: recipientPubkey)
-        val normalizedSender = normalizeHexPubkey(senderIdentity.publicKeyHex)
+        val rumor = createNip17Rumor(content, recipientPubkey, senderIdentity, extraRumorTags, rumorCreatedAt)
+        return wrapNip17Rumor(rumor, normalizeHexPubkey(wrapRecipientPubkey ?: recipientPubkey), senderIdentity)
+    }
 
+    /** A standard NIP-17 DM: the recipient's gift wrap and the sender's own copy of the same rumor. */
+    data class Nip17Outgoing(
+        val rumorId: String,
+        val toRecipient: NostrEvent,
+        val selfCopy: NostrEvent
+    )
+
+    /**
+     * Creates a standard NIP-17 DM and, as NIP-17 asks of senders, a copy of the same rumor
+     * gift-wrapped to [senderIdentity], so other clients on this account can show it as sent.
+     */
+    fun createNip17PrivateMessageWithSelfCopy(
+        content: String,
+        recipientPubkey: String,
+        senderIdentity: NostrIdentity,
+        rumorCreatedAt: Int = (System.currentTimeMillis() / 1000).toInt()
+    ): Nip17Outgoing {
+        val rumor = createNip17Rumor(content, recipientPubkey, senderIdentity, emptyList(), rumorCreatedAt)
+        return Nip17Outgoing(
+            rumorId = rumor.id,
+            toRecipient = wrapNip17Rumor(rumor, normalizeHexPubkey(recipientPubkey), senderIdentity),
+            selfCopy = wrapNip17Rumor(rumor, normalizeHexPubkey(senderIdentity.publicKeyHex), senderIdentity)
+        )
+    }
+
+    private fun createNip17Rumor(
+        content: String,
+        recipientPubkey: String,
+        senderIdentity: NostrIdentity,
+        extraRumorTags: List<List<String>>,
+        rumorCreatedAt: Int
+    ): NostrEvent {
         val rumorTags = buildList(1 + extraRumorTags.size) {
-            add(listOf("p", normalizedRecipient))
+            add(listOf("p", normalizeHexPubkey(recipientPubkey)))
             addAll(extraRumorTags)
         }
-
         val rumorBase = NostrEvent(
-            pubkey = normalizedSender,
+            pubkey = normalizeHexPubkey(senderIdentity.publicKeyHex),
             createdAt = rumorCreatedAt,
             kind = NostrKind.DIRECT_MESSAGE,
             tags = rumorTags,
             content = content,
             sig = null
         )
-        val rumor = rumorBase.copy(id = rumorBase.computeEventIdHex())
+        return rumorBase.copy(id = rumorBase.computeEventIdHex())
+    }
 
+    private fun wrapNip17Rumor(
+        rumor: NostrEvent,
+        wrapTarget: String,
+        senderIdentity: NostrIdentity
+    ): NostrEvent {
         val seal = createSeal(
             rumor = rumor,
-            recipientPubkey = normalizedWrapTarget,
+            recipientPubkey = wrapTarget,
             senderPrivateKey = senderIdentity.privateKeyHex,
-            senderPublicKey = normalizedSender,
+            senderPublicKey = normalizeHexPubkey(senderIdentity.publicKeyHex),
             format = EnvelopeFormat.NIP44_V2
         )
-
         return createGiftWrap(
             seal = seal,
-            recipientPubkey = normalizedWrapTarget,
+            recipientPubkey = wrapTarget,
             format = EnvelopeFormat.NIP44_V2
         )
     }
