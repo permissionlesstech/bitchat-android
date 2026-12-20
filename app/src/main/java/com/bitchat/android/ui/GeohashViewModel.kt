@@ -378,6 +378,9 @@ class GeohashViewModel(
                     switchLocationChannel(com.bitchat.android.geohash.ChannelID.Mesh)
                     return
                 }
+                if (state.getCurrentChannelValue() != null) {
+                    state.setCurrentChannel(null)
+                }
                 Log.d(TAG, "📍 Switching to geohash channel")
                 activeChannelGeohash = channel.channel.geohash
                 repo.setCurrentGeohash(channel.channel.geohash)

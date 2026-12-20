@@ -2043,7 +2043,9 @@ class ChatViewModel(
     }
 
     fun selectLocationChannel(channel: com.bitchat.android.geohash.ChannelID) {
-        if (state.getCurrentChannelValue() != null) {
+        if (channel is com.bitchat.android.geohash.ChannelID.Location &&
+            state.getCurrentChannelValue() != null
+        ) {
             state.setCurrentChannel(null)
         }
         geohashViewModel.selectLocationChannel(channel)
