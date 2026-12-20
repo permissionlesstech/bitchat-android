@@ -47,7 +47,8 @@ import kotlin.math.min
  *
  * [shade] and [shadeStrength] set the sphere's limb darkening and night side: a full black shade
  * reads as depth on charcoal, but on warm paper the same shading turns muddy, so the day variant
- * uses a faint ink shade instead.
+ * uses a faint ink shade instead. [atmosphereStrength] scales the halo around the sphere the
+ * same way.
  */
 data class GlobeColors(
     val accent: Color,
