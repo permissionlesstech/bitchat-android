@@ -1,0 +1,276 @@
+package com.bitchat.android.groups
+
+import android.content.Context
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.bitchat.android.favorites.FavoriteRelationship
+import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.nostr.NostrEmbeddedBitChat
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.ConversationListPreferences
+import com.bitchat.android.ui.DataManager
+import com.bitchat.android.ui.NotificationManager
+import java.util.Date
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Connects the group logic to this app. [post] runs an action on the thread that owns the group
+ * state, where every method here is called too.
+ */
+internal class AndroidGroupEnvironment(
+    private val context: Context,
+    private val post: (() -> Unit) -> Unit
+) : GroupEnvironment {
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val relays by lazy { NostrRelayManager.getInstance(context) }
+    private val notifications by lazy {
+        NotificationManager(context, NotificationManagerCompat.from(context))
+    }
+    private val preferences by lazy { DataManager(context) }
+    private var blockListGeneration: Long? = null
+    private var identities: SecureIdentityStateManager? = null
+    private val fingerprints = mutableMapOf<String, String>()
+
+    private val mesh: MeshService
+        get() = MeshServiceHolder.unifiedMeshService
+            ?: MeshServiceHolder.getUnifiedOrCreate(context)
+
+    override val nowMs: Long get() = System.currentTimeMillis()
+
+    override val nickname: String
+        get() = AppStateStore.nickname.value.ifBlank { preferences.loadNickname() }
+
+    override val myPeerID: String get() = mesh.myPeerID
+
+    override fun myFingerprint(): String? =
+        mesh.getIdentityFingerprint().lowercase().takeIf(BitchatGroup.FINGERPRINT::matches)
+
+    override fun mySigningKey(): ByteArray? = mesh.getSigningPublicKey()?.takeIf { it.size == 32 }
+
+    override fun sign(data: ByteArray): ByteArray? = mesh.signData(data)
+
+    override fun myNostrIdentity(): NostrIdentity? =
+        NostrIdentityBridge.getCurrentNostrIdentity(context)
+
+    /** Drops everything that belongs to the identity a panic wipe is about to erase. */
+    fun forget() {
+        identities = null
+        blockListGeneration = null
+        fingerprints.clear()
+        notifications.clearAllNotifications(removeConversationShortcuts = true)
+    }
+
+    // People
+
+    override fun contacts(): List<GroupContact> {
+        val ownFingerprint = myFingerprint()
+        val contacts = LinkedHashMap<String, GroupContact>()
+        val transport = mesh
+        transport.getPeerNicknames().forEach { (peerID, nickname) ->
+            val fingerprint = fingerprintOf(peerID) ?: return@forEach
+            val peer = transport.getPeerInfo(peerID) ?: return@forEach
+            val proven = identities().getAuthenticatedPeerState(fingerprint)
+            contacts[fingerprint] = GroupContact(
+                fingerprint,
+                proven?.signingPublicKey ?: peer.signingPublicKey?.takeIf { it.size == 32 },
+                nickname,
+                GroupSupport.from(
+                    peer.capabilities ?: proven?.capabilities, peer.hasVerifiedAnnouncement
+                ),
+                isOnMesh = true,
+                nostrPubkeyHex = favoriteNostrPubkeyHex(fingerprint)
+            )
+        }
+        favorites().filter { it.isFavorite }.forEach { favorite ->
+            val fingerprint = fingerprintOf(favorite)
+            val pubkeyHex = nostrPubkeyHex(favorite) ?: return@forEach
+            if (fingerprint in contacts) return@forEach
+            val proven = identities().getAuthenticatedPeerState(fingerprint)
+            contacts[fingerprint] = GroupContact(
+                fingerprint,
+                proven?.signingPublicKey,
+                favorite.peerNickname,
+                GroupSupport.from(proven?.capabilities, hasVerifiedAnnouncement = false),
+                isOnMesh = false,
+                nostrPubkeyHex = pubkeyHex
+            )
+        }
+        return contacts.values.filter { it.fingerprint != ownFingerprint && !isBlocked(it.fingerprint) }
+    }
+
+    /** Fingerprint proven by the peer's current Noise session. */
+    fun fingerprintOf(peerID: String): String? {
+        val transport = mesh
+        if (!transport.hasEstablishedSession(peerID)) return null
+        return transport.getPeerFingerprint(peerID)?.lowercase()
+            ?.takeIf(BitchatGroup.FINGERPRINT::matches)
+    }
+
+    override fun connectedPeerID(fingerprint: String): String? {
+        val peerID = peerID(fingerprint)
+        return peerID.takeIf { isInRange(it) && fingerprintOf(it) == fingerprint }
+    }
+
+    override fun requestSession(fingerprint: String) = requestSessionWithPeer(peerID(fingerprint))
+
+    fun requestSessionsWithNearbyPeers() {
+        mesh.getPeerNicknames().keys.filter { it != myPeerID }.forEach(::requestSessionWithPeer)
+    }
+
+    private fun requestSessionWithPeer(peerID: String) {
+        val transport = mesh
+        if (!isInRange(peerID) || transport.hasEstablishedSession(peerID)) return
+        if (transport.getSessionState(peerID) is NoiseSession.NoiseSessionState.Handshaking) return
+        transport.initiateNoiseHandshake(peerID)
+    }
+
+    private fun isInRange(peerID: String): Boolean = mesh.getPeerInfo(peerID)?.isConnected == true
+
+    /** Mesh peer IDs are the first 16 characters of the fingerprint. */
+    private fun peerID(fingerprint: String): String = fingerprint.take(16)
+
+    override fun isBlocked(fingerprint: String): Boolean {
+        val generation = DataManager.blockListGeneration()
+        if (blockListGeneration != generation) {
+            preferences.loadBlockedUsers()
+            blockListGeneration = generation
+        }
+        return preferences.isUserBlocked(fingerprint)
+    }
+
+    override fun favoriteNostrPubkeyHex(fingerprint: String): String? =
+        favorites().firstOrNull { fingerprintOf(it) == fingerprint }?.let(::nostrPubkeyHex)
+
+    private fun favorites(): List<FavoriteRelationship> =
+        runCatching { FavoritesPersistenceService.shared.getAllRelationships() }
+            .getOrDefault(emptyList())
+
+    private fun fingerprintOf(favorite: FavoriteRelationship): String =
+        fingerprints.getOrPut(ContactIdentityResolver.noiseKeyHex(favorite.peerNoisePublicKey)) {
+            ContactIdentityResolver.fingerprintHex(favorite.peerNoisePublicKey)
+        }
+
+    private fun nostrPubkeyHex(favorite: FavoriteRelationship): String? =
+        favorite.peerNostrPublicKey
+            ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?.lowercase()
+            ?.takeIf { fixedHex(it) != null }
+
+    private fun identities(): SecureIdentityStateManager =
+        identities ?: SecureIdentityStateManager(context).also { identities = it }
+
+    // Transports
+
+    override fun sendState(payload: ByteArray, kind: PendingState, peerID: String) = when (kind) {
+        PendingState.INVITE -> mesh.sendGroupInvite(payload, peerID)
+        PendingState.KEY_UPDATE -> mesh.sendGroupKeyUpdate(payload, peerID)
+    }
+
+    override fun broadcastMessage(payload: ByteArray) = mesh.broadcastGroupMessage(payload)
+
+    override val isNostrConnected: Boolean get() = relays.isDirectMessageRelayConnected
+
+    override fun sendStateViaNostr(
+        payload: ByteArray,
+        kind: PendingState,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        val type = when (kind) {
+            PendingState.INVITE -> NoisePayloadType.GROUP_INVITE
+            PendingState.KEY_UPDATE -> NoisePayloadType.GROUP_KEY_UPDATE
+        }
+        publish(
+            NostrEmbeddedBitChat.encodeGroupStateForNostr(type, payload, pubkeyHex, myPeerID),
+            pubkeyHex,
+            onResult
+        )
+    }
+
+    override fun sendMessageViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) = publish(
+        NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
+        pubkeyHex,
+        onResult
+    )
+
+    private fun publish(content: String?, pubkeyHex: String, onResult: (Boolean) -> Unit) {
+        val identity = myNostrIdentity()
+        if (content == null || identity == null) return post { onResult(false) }
+        background.launch {
+            val event = runCatching {
+                NostrProtocol.createPrivateMessage(content, pubkeyHex, identity).single()
+            }.getOrNull()
+            if (event == null) {
+                post { onResult(false) }
+            } else {
+                NostrRelayManager.registerPendingGiftWrap(event.id)
+                relays.sendEventConfirmed(event) { accepted -> post { onResult(accepted) } }
+            }
+        }
+    }
+
+    // Conversations
+
+    override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =
+        AppStateStore.addPrivateMessage(conversationID, message)
+
+    override fun conversation(conversationID: String): List<BitchatMessage> =
+        AppStateStore.privateMessages.value[conversationID].orEmpty()
+
+    override fun setDeliveryStatus(messageID: String, status: DeliveryStatus) =
+        AppStateStore.updatePrivateMessageStatus(messageID, status)
+
+    override fun deleteConversation(conversationID: String) {
+        AppStateStore.deletePrivateConversation(conversationID)
+        ConversationListPreferences.getInstance(context).removeConversation(conversationID)
+        NotificationManager.acknowledgeConversation(context, conversationID)
+        notifications.removeConversationShortcut(conversationID)
+    }
+
+    override fun addSystemMessage(text: String) = AppStateStore.addPublicMessage(
+        BitchatMessage(sender = "system", content = text, timestamp = Date(), isRelay = false)
+    )
+
+    override fun isViewing(conversationID: String): Boolean =
+        isInForeground() && AppStateStore.selectedPrivateChatPeer.value == conversationID
+
+    override fun notify(conversationID: String, title: String, text: String) {
+        notifications.setAppBackgroundState(!isInForeground())
+        notifications.setCurrentPrivateChatPeer(AppStateStore.selectedPrivateChatPeer.value)
+        notifications.showPrivateMessageNotification(conversationID, title, text)
+    }
+
+    private fun isInForeground(): Boolean =
+        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    override fun text(id: Int, vararg arguments: Any): String = context.getString(id, *arguments)
+
+    override fun schedule(delayMs: Long, action: () -> Unit): GroupEnvironment.Cancellable {
+        val job = background.launch {
+            delay(delayMs)
+            post(action)
+        }
+        return GroupEnvironment.Cancellable(job::cancel)
+    }
+}

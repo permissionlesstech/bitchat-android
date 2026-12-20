@@ -50,6 +50,28 @@ sealed class DeliveryStatus : Parcelable {
 }
 
 /**
+ * The one rule for updating a message's status. Updates arrive out of order from several
+ * transports, so a status only moves forward: a failure may end any unconfirmed send, a failed
+ * message may recover, and nothing undoes a delivery or read confirmation.
+ */
+fun DeliveryStatus?.canBecome(next: DeliveryStatus): Boolean = when {
+    next is DeliveryStatus.Failed ->
+        this !is DeliveryStatus.Delivered && this !is DeliveryStatus.Read
+    this is DeliveryStatus.Failed -> true
+    else -> next.rank >= rank
+}
+
+private val DeliveryStatus?.rank: Int
+    get() = when (this) {
+        null, is DeliveryStatus.Failed -> 0
+        is DeliveryStatus.Sending -> 1
+        is DeliveryStatus.PartiallyDelivered -> 2 // Transfer progress, still on its way out
+        is DeliveryStatus.Sent -> 3
+        is DeliveryStatus.Delivered -> 4
+        is DeliveryStatus.Read -> 5
+    }
+
+/**
  * BitchatMessage - 100% compatible with iOS version
  */
 @Parcelize
@@ -77,7 +99,14 @@ data class BitchatMessage(
      * surfaces color the sender by the same stable key while [senderPeerID] remains available for
      * mesh IDs and private-chat routing aliases.
      */
-    val senderNostrPubkey: String? = null
+    val senderNostrPubkey: String? = null,
+    /**
+     * The ID other devices know this message by, when the message itself does not show it: the
+     * Nostr event ID of an own location-channel message, learned after [id] was assigned, or the
+     * private message ID of a photo or voice note sent over the internet, which outlives the
+     * reference that [content] holds until the file is downloaded. Local metadata, never sent.
+     */
+    val wireMessageID: String? = null
 ) : Parcelable {
 
     /**
@@ -339,6 +368,7 @@ data class BitchatMessage(
         } else if (other.encryptedContent != null) return false
         if (isEncrypted != other.isEncrypted) return false
         if (deliveryStatus != other.deliveryStatus) return false
+        if (wireMessageID != other.wireMessageID) return false
 
         return true
     }
@@ -359,6 +389,7 @@ data class BitchatMessage(
         result = 31 * result + (encryptedContent?.contentHashCode() ?: 0)
         result = 31 * result + isEncrypted.hashCode()
         result = 31 * result + (deliveryStatus?.hashCode() ?: 0)
+        result = 31 * result + (wireMessageID?.hashCode() ?: 0)
         return result
     }
 }

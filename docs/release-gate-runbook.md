@@ -252,6 +252,11 @@ public broadcast, live push-to-talk, announce, file send/receive, BLE toggle, st
 raw packet injection. Results are JSON files in the app sandbox polled by the
 host (`cache/testhook/results/<id>.json`, also logged under tag `TestHook`).
 
+Use Mesh Lab only for changes touching hardware-dependent features (mesh
+discovery/routing, Bluetooth/BLE, Wi-Fi Aware, foreground-service power, or
+audio/Wear hardware); for internet-only or UI changes (e.g., Nostr, geohash,
+Tor), use unit and emulator tests instead.
+
 ### Prerequisites
 
 - A JDK (e.g. the one bundled with Android Studio; set `JAVA_HOME`) and the
@@ -298,10 +303,11 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `dm` | Noise handshake both ways, encrypted DM round trips with content match |
 | `favorite_verification` | favorite signal, orange-outline/filled mutual state, and peer fingerprint verification |
 | `broadcast` | public mesh message A→B |
+| `broadcast_spam` | spam filter on B: two near-copies from A shown, the third hidden, A's next ordinary message shown (B needs the filter on, default limits, debug bypass off) |
 | `ptt_dm` | Noise-encrypted 440 Hz PTT in both directions; asserts real-time capture, zero sequence gaps, decoded PCM duration/energy/continuity, and finalized-note absorption |
 | `ptt_broadcast` | signed public 440 Hz PTT with the same bidirectional packet and decoded-audio quality assertions |
 | `file` | 1 KB broadcast file, receiver SHA-256 matches fixture |
-| `file_oversize` | >256-fragment broadcast file is rejected sender-side, receiver sees nothing |
+| `file_oversize` | broadcast file past the framed-file ceiling (`large_2m.bin`) is rejected sender-side, receiver sees nothing |
 | `file_private` | Noise-encrypted private file, digest match |
 | `media_private` | private-chat contact ID resolves to the live mesh peer; voice, image, and generic-file digests match |
 | `raw` | raw packet injection is accepted by the mesh |
