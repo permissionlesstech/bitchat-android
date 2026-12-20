@@ -663,6 +663,12 @@ class NostrTransport internal constructor(
         }
     }
 
+    /** Clears queued receipts and pre-panic peer identity during panic wipe. */
+    fun clearForPanic() {
+        readQueue.clear()
+        senderPeerID = ""
+    }
+
     fun cleanup() {
         transportScope.cancel()
     }

@@ -50,10 +50,14 @@ object WifiAwareController {
      * accidentally consume another session's hold.
      */
     private val hotspotHolds = AtomicInteger(0)
+    private val panicSuspended = AtomicBoolean(false)
 
     /** True while any hotspot session still needs the radio. */
     @VisibleForTesting
     internal fun isHeldForHotspot(): Boolean = hotspotHolds.get() > 0
+
+    @VisibleForTesting
+    internal fun isSuspendedForPanic(): Boolean = panicSuspended.get()
 
     private fun heldForHotspot(): Boolean = isHeldForHotspot()
 
@@ -173,6 +177,10 @@ object WifiAwareController {
     fun startIfPossible() {
         val reusableService = synchronized(lifecycleLock) {
             if (!_enabled.value) return
+            if (panicSuspended.get()) {
+                Log.d(TAG, "Not starting Wi-Fi Aware: suspended for panic wipe")
+                return
+            }
             if (heldForHotspot()) {
                 Log.d(TAG, "Not starting Wi-Fi Aware: held down for the hotspot")
                 return
@@ -236,7 +244,7 @@ object WifiAwareController {
                 return
             }
         }
-        if (!_enabled.value || heldForHotspot()) {
+        if (!_enabled.value || heldForHotspot() || panicSuspended.get()) {
             synchronized(lifecycleLock) { starting = false }
             return
         }
@@ -259,16 +267,17 @@ object WifiAwareController {
             var retainedForRetry = false
             val published = synchronized(lifecycleLock) {
                 val withdrawn = reusableService != null && service !== reusableService
-                val canPublish = !heldForHotspot() && !withdrawn && startedService.isRunning()
+                val blockedForPanic = panicSuspended.get()
+                val canPublish = !heldForHotspot() && !blockedForPanic && !withdrawn && startedService.isRunning()
                 if (canPublish) {
                     service = startedService
                     _running.value = true
                 } else {
-                    if (heldForHotspot() && service === startedService) service = null
+                    if ((heldForHotspot() || blockedForPanic) && service === startedService) service = null
                     // A reused instance can defer its start while recovery cleanup finishes.
                     // Keep it for the next attempt: it was never shut down, so replacing it
                     // would orphan it next to a second instance.
-                    retainedForRetry = service === startedService
+                    retainedForRetry = !blockedForPanic && service === startedService
                     _running.value = false
                 }
                 canPublish
@@ -281,8 +290,11 @@ object WifiAwareController {
             } else {
                 // stopServices() can block, so keep it out of the lock.
                 val heldForHotspot = heldForHotspot()
+                val blockedForPanic = panicSuspended.get()
                 if (!retainedForRetry) {
-                    try { startedService.stopServices() } catch (_: Exception) { }
+                    try {
+                        if (blockedForPanic) startedService.stopForPanic() else startedService.stopServices()
+                    } catch (_: Exception) { }
                 }
                 if (heldForHotspot) {
                     Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
@@ -311,6 +323,32 @@ object WifiAwareController {
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
         try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
+    }
+
+    /**
+     * Panic teardown: prevents any concurrent or scheduled restart from reviving Wi-Fi Aware
+     * with pre-panic keys, withdraws the active service, and tears it down synchronously
+     * without a leave-announcement delay.
+     */
+    fun stopForPanic() {
+        panicSuspended.set(true)
+        restartRequested.set(false)
+        val stopped = synchronized(lifecycleLock) {
+            val current = service
+            service = null
+            starting = false
+            _running.value = false
+            current
+        }
+        try { stopped?.stopForPanic() } catch (_: Exception) { }
+        try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
+        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        clearDebugSnapshot()
+    }
+
+    /** Allows Wi-Fi Aware to start fresh with post-panic keys after a confirmed panic wipe. */
+    fun resumeAfterPanic() {
+        panicSuspended.set(false)
     }
 
     internal fun onServiceStopped(stoppedService: WifiAwareMeshService) {
@@ -345,6 +383,7 @@ object WifiAwareController {
      * startServices() defers and we must try again rather than give up.
      */
     internal fun restartIfStillEnabled(delayMs: Long = 0L) {
+        if (panicSuspended.get()) return
         // Record the request before coalescing. A request that arrives while a loop is
         // already running — the final lease closing during a loop that has been
         // burning attempts against the hold — would otherwise be dropped, and the old
@@ -367,18 +406,18 @@ object WifiAwareController {
                     // the attempts below schedules another pass.
                     restartRequested.set(false)
                     var attempt = 0
-                    while (_enabled.value && !_running.value && attempt < MAX_RESTART_ATTEMPTS) {
+                    while (_enabled.value && !_running.value && !panicSuspended.get() && attempt < MAX_RESTART_ATTEMPTS) {
                         // A failure answered during the previous attempt may have moved this.
                         awaitRestartDeadline()
-                        if (!_enabled.value || _running.value) break
+                        if (!_enabled.value || _running.value || panicSuspended.get()) break
                         val ctx = appContext
                         if (ctx != null && !refreshSupportStatus(ctx).supported) break
                         startIfPossible()
-                        if (_running.value) break
+                        if (_running.value || panicSuspended.get()) break
                         attempt++
                         delay(RESTART_RETRY_DELAY_MS)
                     }
-                } while (restartRequested.get() && _enabled.value && !_running.value)
+                } while (restartRequested.get() && _enabled.value && !_running.value && !panicSuspended.get())
             } finally {
                 restartInFlight.set(false)
             }
@@ -386,7 +425,7 @@ object WifiAwareController {
             // A request landing between the loop exiting and the flag clearing finds
             // restartInFlight still set and returns; pick it up here. Terminates because
             // each pass consumes the flag before doing any work.
-            if (restartRequested.get() && _enabled.value && !_running.value) {
+            if (restartRequested.get() && _enabled.value && !_running.value && !panicSuspended.get()) {
                 restartIfStillEnabled()
             }
         }
@@ -423,7 +462,7 @@ object WifiAwareController {
                     val status = refreshSupportStatus(ctx)
                     Log.i(TAG, "Wi-Fi Aware availability changed: supported=${status.supported} available=${status.available} enabled=${_enabled.value} running=${_running.value}")
                     if (status.available) {
-                        if (_enabled.value) restartIfStillEnabled(500)
+                        if (_enabled.value && !panicSuspended.get()) restartIfStillEnabled(500)
                     } else if (_running.value) {
                         // Aware went away; tear down cleanly so we can re-attach when it returns.
                         // Note: this does not change the enabled preference.

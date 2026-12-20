@@ -194,6 +194,7 @@ class MessageRouter private constructor(
 
     internal fun clearAllAndWipe(): Boolean {
         val deferred = CompletableDeferred<Boolean>()
+        stopOutboxScheduler()
         synchronized(this) {
             persistenceGeneration++
             initialLoadCompleted = true
@@ -205,6 +206,7 @@ class MessageRouter private constructor(
             pendingPreLoadAcks.clear()
             outbox.clear()
             retryState.clear()
+            nostr.clearForPanic()
         }
         if (!persistenceOps.trySend(PersistenceOp.Wipe(deferred)).isSuccess) {
             return runCatching { outboxStore.wipe() }.getOrDefault(false)

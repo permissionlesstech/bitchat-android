@@ -1737,8 +1737,9 @@ class ChatViewModel(
                 .disableLocationServices()
         } catch (_: Exception) { }
 
-        // Reject group traffic already in flight before its keys are wiped.
+        // Reject group and bridge traffic already in flight before keys and timelines are wiped.
         groupRuntime.suspendForPanic()
+        bridgeRuntime.suspendForPanic()
 
         // A pending one-shot downgrade confirmation must not survive panic or
         // become actionable against the fresh post-wipe identity.
@@ -1877,6 +1878,7 @@ class ChatViewModel(
         com.bitchat.android.services.AppStateStore
             .resumePrivateConversationsAfterPanic()
         groupRuntime.resumeAfterPanic()
+        bridgeRuntime.resumeAfterPanic()
         recreateMeshServiceAfterPanic()
 
         // In a duress scenario "did it work?" must not be a guess: the natural
@@ -1902,6 +1904,7 @@ class ChatViewModel(
 
         // Clear the holder so getOrCreate() returns a fresh instance
         MeshServiceHolder.clear()
+        com.bitchat.android.wifiaware.WifiAwareController.resumeAfterPanic()
 
         // Create fresh mesh service with new identity (keys were regenerated in clearAllCryptographicData)
         val freshMeshService = MeshServiceHolder.getOrCreate(getApplication())
@@ -1912,6 +1915,10 @@ class ChatViewModel(
         unifiedMeshService = freshUnifiedMeshService
         mesh.delegate = this
 
+        // Rebind MessageRouter (and NostrTransport.senderPeerID) to the fresh post-panic
+        // identity and re-attach expiration delivery callbacks before restarting transports.
+        rebindMessageRouterAfterPanic()
+
         // Restart mesh operations with new identity
         mesh.startServices()
         mesh.sendBroadcastAnnounce()
@@ -1921,15 +1928,30 @@ class ChatViewModel(
             "✅ Mesh service recreated. Old peerID: $oldPeerID, New peerID: ${mesh.myPeerID}"
         )
     }
+
+    private fun rebindMessageRouterAfterPanic() {
+        try {
+            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh).onMessageExpired = { messageID ->
+                messageManager.updateMessageDeliveryStatus(
+                    messageID,
+                    com.bitchat.android.model.DeliveryStatus.Failed("Message expired before delivery")
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to rebind MessageRouter after panic: ${e.message}")
+        }
+    }
     
     /**
-     * Clear all mesh service related data
+     * Clear all mesh service related data and immediately stop all transports without
+     * a leave-announcement delay so no post-wipe packets can re-populate storage.
      */
-    private fun clearAllMeshServiceData() {
+    private suspend fun clearAllMeshServiceData() {
         try {
-            // Request mesh service to clear all its internal data
-            mesh.clearAllInternalData()
-            
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                mesh.clearAllInternalData()
+                MeshServiceHolder.clearForPanic()
+            }
             Log.d(TAG, "✅ Cleared all mesh service data")
         } catch (e: Exception) {
             Log.e(TAG, "❌ Error clearing mesh service data: ${e.message}")
