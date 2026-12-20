@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">প্রিয় (অফলাইন)</string>
     <string name="cd_decrease_precision">নির্ভুলতা কমান</string>
     <string name="cd_increase_precision">নির্ভুলতা বাড়ান</string>
-    <string name="cd_select_geohash">জিওহ্যাশ নির্বাচন করুন</string>
     <string name="cd_scroll_to_bottom">নিচে স্ক্রল করুন</string>
     <string name="cd_file">ফাইল</string>
     <string name="cd_image">ছবি</string>
@@ -176,12 +175,17 @@
     <!-- ব্যবহারকারী অ্যাকশন শিট -->
     <string name="choose_action_message_or_user">এই বার্তা বা ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
     <string name="choose_action_user">এই ব্যবহারকারীর জন্য অ্যাকশন নির্বাচন করুন</string>
+    <string name="action_reply_title">উত্তর দিন</string>
+    <string name="reply_banner_title">\@%1$s-এর উত্তর দেওয়া হচ্ছে</string>
+    <string name="cd_cancel_reply">উত্তর বাতিল করুন</string>
+    <string name="cd_quoted_message">%1$s-কে উত্তর: %2$s</string>
+    <string name="reply_show_original">মূল বার্তা দেখান</string>
+    <string name="reply_original_not_loaded">মূল বার্তাটি এই চ্যাটে নেই</string>
+    <string name="reply_preview_photo">ছবি</string>
+    <string name="reply_preview_voice">ভয়েস বার্তা</string>
+    <string name="reply_preview_file">ফাইল</string>
     <string name="action_copy_message_title">বার্তা কপি করুন</string>
     <string name="action_copy_message_subtitle">এই বার্তাটি ক্লিপবোর্ডে কপি করুন</string>
-    <string name="action_slap_title">%1$s কে চড় দিন</string>
-    <string name="action_slap_subtitle">একটি কৌতুকপূর্ণ চড় পাঠান</string>
-    <string name="action_hug_title">%1$s কে আলিঙ্গন করুন</string>
-    <string name="action_hug_subtitle">একটি বন্ধুত্বপূর্ণ আলিঙ্গন পাঠান</string>
     <string name="action_block_title">%1$s কে ব্লক করুন</string>
     <string name="action_block_subtitle">এই ব্যবহারকারীর সমস্ত বার্তা ব্লক করুন</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat আপনার অবস্থান ট্র্যাক করে না</string>
     <string name="nobody_around">কেউ আশেপাশে নেই …</string>
     <string name="you_suffix"> (আপনি)</string>
-    <string name="pan_zoom_instruction">জিওহ্যাশ নির্বাচন করতে প্যান এবং জুম করুন</string>
-    <string name="select">নির্বাচন করুন</string>
     <string name="type_a_message_placeholder">বার্তা টাইপ করুন …</string>
     <string name="mention">উল্লেখ</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">ফাইল</string>
 
     <!-- বিজ্ঞপ্তি টেক্সট সহায়ক -->
+    <string name="reaction_preview">প্রতিক্রিয়া: %1$s</string>
+    <string name="cd_react_with">%1$s দিয়ে প্রতিক্রিয়া জানান</string>
+    <string name="cd_more_emoji">আরও ইমোজি</string>
+    <string name="emoji_search_hint">ইমোজি খুঁজুন</string>
+    <string name="emoji_search_results">ফলাফল</string>
+    <string name="emoji_search_empty">“%1$s”-এর জন্য কোনো ইমোজি নেই</string>
+    <string name="cd_clear_search">খোঁজা মুছুন</string>
+    <string name="cd_emoji_variants">ত্বকের রং</string>
+    <string name="emoji_category_recent">সম্প্রতি ব্যবহৃত</string>
+    <string name="emoji_category_smileys">স্মাইলি ও আবেগ</string>
+    <string name="emoji_category_people">মানুষ</string>
+    <string name="emoji_category_animals">প্রাণী ও প্রকৃতি</string>
+    <string name="emoji_category_food">খাদ্য ও পানীয়</string>
+    <string name="emoji_category_travel">ভ্রমণ ও স্থান</string>
+    <string name="emoji_category_activity">কার্যকলাপ</string>
+    <string name="emoji_category_objects">বস্তু</string>
+    <string name="emoji_category_symbols">প্রতীক</string>
+    <string name="emoji_category_flags">পতাকা</string>
     <string name="notification_sent_image">📷 একটি ছবি পাঠিয়েছে</string>
     <string name="notification_sent_voice">🎤 একটি ভয়েস বার্তা পাঠিয়েছে</string>
     <string name="notification_sent_file">📎 একটি ফাইল পাঠিয়েছে</string>
@@ -373,11 +393,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">পরিচিতি খুলুন</string>
-  <string name="nearby_notes_reveal">এখানে রাখা নোট আছে কি না দেখুন</string>
-  <string name="nearby_notes_one">এখানে 1টি নোট রাখা আছে — পড়তে ট্যাপ করুন</string>
-  <string name="nearby_notes_many">এখানে %dটি নোট রাখা আছে — পড়তে ট্যাপ করুন</string>
     <string name="about_language">ভাষা</string>
     <string name="about_app_language">অ্যাপের ভাষা</string>
     <string name="about_system_default">সিস্টেম ডিফল্ট</string>
     <string name="about_select_language">ভাষা নির্বাচন করুন</string>
+    <string name="about_spam_filter_title">স্প্যাম ফিল্টার</string>
+    <string name="about_spam_filter_desc">যারা খুব দ্রুত বার্তা পাঠান, একই কথা বারবার বলেন বা অতিরিক্ত লিঙ্ক পাঠান, তাঁদের প্রকাশ্য বার্তা লুকান।</string>
+    <string name="globe_live">লাইভ</string>
+    <string name="globe_connecting">সংযুক্ত হচ্ছে</string>
+    <string name="globe_offline">অফলাইন</string>
+    <string name="globe_hint_drag">ঘোরান</string>
+    <string name="globe_hint_pinch">জুম</string>
+    <string name="globe_hint_tap">একটি বিন্দুতে ট্যাপ করুন</string>
+    <string name="globe_no_activity">সাম্প্রতিক কোনো কার্যকলাপ নেই</string>
+    <string name="cd_show_whole_globe">পুরো গ্লোব দেখান</string>
+    <string name="cd_globe_activity">%1$dটি সক্রিয় চ্যাট, %2$d জন অনলাইনে</string>
+    <string name="cd_channel_activity">%1$d জন, গত এক ঘণ্টায় %2$dটি বার্তা</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">ওয়াকি-টকি</string>
+    <string name="cd_open_walkie">ওয়াকি-টকি খুলুন</string>
+    <string name="walkie_nearby_count">কাছাকাছি %1$d জন</string>
+    <string name="walkie_encrypted">এনক্রিপ্টেড</string>
+    <string name="walkie_hold_to_talk">কথা বলতে চেপে ধরে রাখুন</string>
+    <string name="walkie_on_air">অন এয়ার</string>
+    <string name="walkie_recording">রেকর্ড হচ্ছে</string>
+    <string name="walkie_release_to_cancel">বাতিল করতে ছেড়ে দিন</string>
+    <string name="walkie_sending">পাঠানো হচ্ছে…</string>
+    <string name="walkie_sent">পাঠানো হয়েছে</string>
+    <string name="walkie_sent_at_limit">পাঠানো হয়েছে · 1 মিনিটের সীমা</string>
+    <string name="walkie_canceled">বাতিল হয়েছে</string>
+    <string name="walkie_too_short">আরেকটু বেশি ধরে রাখুন</string>
+    <string name="walkie_failed">মাইক্রোফোন উপলব্ধ নেই</string>
+    <string name="walkie_talking">%1$s কথা বলছেন</string>
+    <string name="walkie_playing_live">লাইভ চলছে</string>
+    <string name="walkie_ready_live">কথা বলার সাথে সাথে লাইভ যায়</string>
+    <string name="walkie_ready_voice_note">লাইভ সংযোগ নেই · ভয়েস বার্তা পাঠাবে</string>
+    <string name="walkie_ready_live_off">লাইভ ভয়েস বন্ধ · ভয়েস বার্তা পাঠাবে</string>
+    <string name="walkie_hint_slide_cancel">বাতিল করতে সরিয়ে স্লাইড করুন</string>
+    <string name="walkie_a11y_talk">কথা বলা শুরু করুন</string>
+    <string name="walkie_a11y_send">পাঠান</string>
 </resources>

@@ -1,5 +1,11 @@
 package com.bitchat.android.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -12,7 +18,10 @@ import com.bitchat.android.ui.theme.BitchatPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
+import java.text.Normalizer
 import java.util.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Utility functions for ChatScreen UI components
@@ -39,6 +48,8 @@ internal const val MENTION_CHIP_ALPHA_SELF = ChatVisualTokens.HighlightAlpha
  * rendered transcript styles the complete token.
  */
 internal val MENTION_TOKEN_REGEX = Regex("@([\\p{L}0-9_]+(?:#[a-fA-F0-9]{4})?)")
+
+private val HASHTAG_TOKEN_REGEX = Regex("#([a-zA-Z0-9_]+)")
 
 /**
  * Get RSSI-based color for signal strength visualization
@@ -343,6 +354,97 @@ fun splitSuffix(name: String): Pair<String, String> {
 }
 
 /**
+ * Resolve a typed nickname to a mesh peer ID.
+ *
+ * An unsuffixed name is accepted only when it identifies exactly one peer.
+ * Colliding nicknames must be disambiguated with the `#xxxx` people-list suffix
+ * (first four hex characters of the peer ID), matching mention coloring.
+ */
+internal sealed class NicknameResolution {
+    data class Unique(val peerID: String) : NicknameResolution()
+    data object None : NicknameResolution()
+    data object Ambiguous : NicknameResolution()
+}
+
+private fun canonicalNickname(name: String): String = Normalizer.normalize(
+    Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT),
+    Normalizer.Form.NFC
+)
+
+internal fun resolvePeerIDForNickname(
+    query: String,
+    nicknames: Map<String, String>,
+    suffixOf: (String) -> String = { "#${it.take(4)}" },
+): NicknameResolution {
+    val target = query.trim().removePrefix("@")
+    if (target.isEmpty()) return NicknameResolution.None
+
+    val (base, suffix) = splitSuffix(target)
+    val matches = linkedSetOf<String>()
+    for ((peerID, nickname) in nicknames) {
+        // A claimed suffix is display text, never proof of the peer's identity.
+        val nick = splitSuffix(nickname.trim()).first
+        if (suffix.isEmpty() && canonicalNickname(nick) == canonicalNickname(base)) {
+            matches.add(peerID)
+            continue
+        }
+        if (suffix.isNotEmpty() && canonicalNickname(nick) == canonicalNickname(base)) {
+            if (suffixOf(peerID).equals(suffix, ignoreCase = true)) {
+                matches.add(peerID)
+            }
+        }
+    }
+    return when (matches.size) {
+        0 -> NicknameResolution.None
+        1 -> NicknameResolution.Unique(matches.first())
+        else -> NicknameResolution.Ambiguous
+    }
+}
+
+internal fun uniquePeerIDForNickname(
+    query: String,
+    nicknames: Map<String, String>,
+    suffixOf: (String) -> String = { "#${it.take(4)}" },
+): String? = (resolvePeerIDForNickname(query, nicknames, suffixOf) as? NicknameResolution.Unique)?.peerID
+
+/** First four hex characters of a mesh peer ID, matching mention coloring. */
+internal fun meshPeerSuffix(peerID: String): String = "#${peerID.take(4)}"
+
+internal fun canonicalNicknameBase(name: String): String = canonicalNickname(splitSuffix(name.trim()).first)
+
+internal fun duplicateMeshBaseNames(nicknames: Map<String, String>): Set<String> =
+    nicknames.values
+        .groupingBy { canonicalNicknameBase(it) }
+        .eachCount()
+        .filterValues { it > 1 }
+        .keys
+
+/**
+ * People-list / autocomplete suffix for a mesh peer.
+ *
+ * Mesh nicknames are stored unsuffixed, unlike some geohash announcements, so a collision
+ * has to derive `#xxxx` from the peer ID, never from self-claimed nickname text.
+ */
+internal fun meshIdentitySuffix(
+    peerID: String,
+    displayName: String,
+    showHashSuffix: Boolean,
+): String {
+    if (!showHashSuffix) return ""
+    return meshPeerSuffix(peerID)
+}
+
+internal fun disambiguatedMeshDisplayName(
+    peerID: String,
+    displayName: String,
+    duplicateBaseNames: Set<String>,
+): String {
+    val baseName = splitSuffix(displayName.trim()).first
+    val showSuffix = canonicalNickname(baseName) in duplicateBaseNames
+    return baseName + meshIdentitySuffix(peerID, displayName, showSuffix)
+}
+
+/**
  * Build a case-insensitive mention-token lookup from canonical peer identities.
  *
  * Suffixed names such as `alice#04af` resolve exactly. Their unsuffixed base is only retained when
@@ -352,7 +454,14 @@ fun splitSuffix(name: String): Pair<String, String> {
 internal fun buildMentionPeerIdentityMap(
     messages: List<BitchatMessage>,
     knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
-): Map<String, PeerIdentity> {
+): Map<String, PeerIdentity> = resolveMentionCandidates(
+    buildMentionCandidates(messages, knownPeers)
+)
+
+internal fun buildMentionCandidates(
+    messages: List<BitchatMessage>,
+    knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
+): Map<String, Set<PeerIdentity>> {
     val candidates = linkedMapOf<String, MutableSet<PeerIdentity>>()
 
     fun add(displayName: String, identity: PeerIdentity) {
@@ -375,9 +484,37 @@ internal fun buildMentionPeerIdentityMap(
         .forEach { add(it.sender, peerIdentityForMessage(it)) }
     knownPeers.forEach { (displayName, identity) -> add(displayName, identity) }
 
+    return candidates
+}
+
+internal fun resolveMentionCandidates(
+    history: Map<String, Set<PeerIdentity>>,
+    participants: Map<String, Set<PeerIdentity>> = emptyMap(),
+): Map<String, PeerIdentity> {
+    val candidates = history.toMutableMap()
+    participants.forEach { (token, identities) ->
+        candidates[token] = candidates[token].orEmpty() + identities
+    }
     return candidates.mapNotNull { (token, identities) ->
         identities.singleOrNull()?.let { token to it }
     }.toMap()
+}
+
+/** History scanning never runs during composition or because presence alone changed. */
+@Composable
+internal fun rememberMentionPeerIdentities(
+    messages: List<BitchatMessage>,
+    knownPeers: List<Pair<String, PeerIdentity>> = emptyList(),
+    conversationKey: Any? = null,
+): Map<String, PeerIdentity> {
+    var history by remember(conversationKey) {
+        mutableStateOf<Map<String, Set<PeerIdentity>>>(emptyMap())
+    }
+    LaunchedEffect(conversationKey, messages) {
+        history = withContext(Dispatchers.Default) { buildMentionCandidates(messages) }
+    }
+    val participants = remember(knownPeers) { buildMentionCandidates(emptyList(), knownPeers) }
+    return remember(history, participants) { resolveMentionCandidates(history, participants) }
 }
 
 internal fun resolveMentionPeerIdentity(
@@ -439,9 +576,25 @@ private fun appendIOSFormattedContent(
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity>,
 ) {
-    val hashtagPattern = "#([a-zA-Z0-9_]+)".toRegex()
-    
-    val hashtagMatches = hashtagPattern.findAll(content).toList()
+    val plainStyle = SpanStyle(
+        color = contentColor,
+        fontSize = BASE_FONT_SIZE.sp,
+        fontWeight = FontWeight.Normal
+    )
+    // Plain sentences are the common case. Compiling a hashtag pattern and
+    // running the URL detector on them dominated row formatting.
+    if (content.indexOf('@') < 0 && content.indexOf('#') < 0 &&
+        content.indexOf('.') < 0 && content.indexOf(':') < 0
+    ) {
+        if (content.isNotEmpty()) {
+            builder.pushStyle(plainStyle)
+            builder.append(content)
+            builder.pop()
+        }
+        return
+    }
+
+    val hashtagMatches = HASHTAG_TOKEN_REGEX.findAll(content).toList()
     val mentionMatches = MENTION_TOKEN_REGEX.findAll(content).toList()
     
     // Combine and sort matches, but exclude hashtags that overlap with mentions
@@ -504,11 +657,6 @@ private fun appendIOSFormattedContent(
     
     allMatches.sortBy { it.first.first }
 
-    val plainStyle = SpanStyle(
-        color = contentColor,
-        fontSize = BASE_FONT_SIZE.sp,
-        fontWeight = FontWeight.Normal
-    )
     val linkStyle = SpanStyle(
         color = linkColor,
         fontSize = BASE_FONT_SIZE.sp,

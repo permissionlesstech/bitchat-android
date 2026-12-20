@@ -134,7 +134,6 @@
     <string name="cd_offline_favorite">Favori (çevrimdışı)</string>
     <string name="cd_decrease_precision">Hassasiyeti azalt</string>
     <string name="cd_increase_precision">Hassasiyeti artır</string>
-    <string name="cd_select_geohash">Geohash seç</string>
     <string name="cd_scroll_to_bottom">Alta kaydır</string>
     <string name="cd_file">Dosya</string>
     <string name="cd_image">Görsel</string>
@@ -156,12 +155,17 @@
 
     <string name="choose_action_message_or_user">bu mesaj veya kullanıcı için bir işlem seç</string>
     <string name="choose_action_user">bu kullanıcı için bir işlem seç</string>
+    <string name="action_reply_title">Yanıtla</string>
+    <string name="reply_banner_title">\@%1$s kullanıcısına yanıt</string>
+    <string name="cd_cancel_reply">Yanıtı iptal et</string>
+    <string name="cd_quoted_message">%1$s kişisine yanıt: %2$s</string>
+    <string name="reply_show_original">Orijinal mesajı göster</string>
+    <string name="reply_original_not_loaded">Orijinal mesaj bu sohbette değil</string>
+    <string name="reply_preview_photo">Fotoğraf</string>
+    <string name="reply_preview_voice">Sesli mesaj</string>
+    <string name="reply_preview_file">Dosya</string>
     <string name="action_copy_message_title">mesajı kopyala</string>
     <string name="action_copy_message_subtitle">mesajı panoya kopyala</string>
-    <string name="action_slap_title">%1$s kişisine şaplak</string>
-    <string name="action_slap_subtitle">şakacı bir şaplak gönder</string>
-    <string name="action_hug_title">%1$s kişisine sarıl</string>
-    <string name="action_hug_subtitle">samimi bir sarılma gönder</string>
     <string name="action_block_title">%1$s kişisini engelle</string>
     <string name="action_block_subtitle">bu kullanıcıdan gelen tüm mesajları engelle</string>
 
@@ -259,8 +263,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">yakında kimse yok…</string>
     <string name="you_suffix"> (sen)</string>
-    <string name="pan_zoom_instruction">geohash seçmek için kaydır/zoom yap</string>
-    <string name="select">seç</string>
     <string name="type_a_message_placeholder">mesaj yaz…</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">bahset</string>
@@ -276,6 +278,24 @@
     <string name="media_type_image">Görsel</string>
     <string name="media_type_file">Dosya</string>
 
+    <string name="reaction_preview">Tepki: %1$s</string>
+    <string name="cd_react_with">%1$s ile tepki ver</string>
+    <string name="cd_more_emoji">Daha fazla emoji</string>
+    <string name="emoji_search_hint">Emoji ara</string>
+    <string name="emoji_search_results">Sonuçlar</string>
+    <string name="emoji_search_empty">“%1$s” için emoji yok</string>
+    <string name="cd_clear_search">Aramayı temizle</string>
+    <string name="cd_emoji_variants">Ten renkleri</string>
+    <string name="emoji_category_recent">Son kullanılanlar</string>
+    <string name="emoji_category_smileys">Yüzler ve duygular</string>
+    <string name="emoji_category_people">İnsanlar</string>
+    <string name="emoji_category_animals">Hayvanlar ve doğa</string>
+    <string name="emoji_category_food">Yiyecek ve içecek</string>
+    <string name="emoji_category_travel">Seyahat ve yerler</string>
+    <string name="emoji_category_activity">Etkinlikler</string>
+    <string name="emoji_category_objects">Nesneler</string>
+    <string name="emoji_category_symbols">Semboller</string>
+    <string name="emoji_category_flags">Bayraklar</string>
     <string name="notification_sent_image">📷 görsel gönderdi</string>
     <string name="notification_sent_voice">🎤 sesli mesaj gönderdi</string>
     <string name="notification_sent_file">📎 dosya gönderdi</string>
@@ -319,19 +339,7 @@
         <item quantity="one">1 kişi</item>
         <item quantity="other">%d kişi</item>
     </plurals>
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d not</item>
-    <item quantity="other">#%1$s ± 1 • %2$d not</item>
-  </plurals>
-  <string name="location_notes_description">Diğer ziyaretçilerin bulabilmesi için bu konuma kısa kalıcı notlar ekleyin.</string>
-  <string name="location_notes_relays_unavailable">coğrafi röleler kullanılamıyor; notlar duraklatıldı</string>
-  <string name="location_notes_no_relays_title">yakınlarda coğrafi röle yok</string>
-  <string name="location_notes_no_relays_desc">notlar coğrafi rölelere bağlıdır. bağlantıyı kontrol edip tekrar deneyin.</string>
-  <string name="loading_location_notes">notlar yükleniyor…</string>
-  <string name="location_notes_empty_title">henüz not yok</string>
-  <string name="location_notes_empty_desc">bu yer için ilk notu ekleyen siz olun.</string>
   <string name="dismiss">kapat</string>
-  <string name="location_notes_input_placeholder">bu yer için bir not ekleyin</string>
     <string name="bluetooth_recommended">Bluetooth Önerilir</string>
     <string name="mesh_service_notification_content">Mesh çalışıyor — %1$d eş</string>
 
@@ -371,11 +379,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Hakkında’yı aç</string>
-  <string name="nearby_notes_reveal">buraya bırakılan notlara bak</string>
-  <string name="nearby_notes_one">buraya 1 not bırakıldı — okumak için dokun</string>
-  <string name="nearby_notes_many">buraya %d not bırakıldı — okumak için dokun</string>
     <string name="about_language">Dil</string>
     <string name="about_app_language">Uygulama dili</string>
     <string name="about_system_default">Sistem varsayılanı</string>
     <string name="about_select_language">Dil seçin</string>
+    <string name="about_spam_filter_title">Spam filtresi</string>
+    <string name="about_spam_filter_desc">Çok hızlı mesaj gönderen, kendini tekrarlayan veya çok fazla bağlantı paylaşan kişilerin herkese açık mesajlarını gizle.</string>
+    <string name="globe_live">canlı</string>
+    <string name="globe_connecting">bağlanıyor</string>
+    <string name="globe_offline">çevrimdışı</string>
+    <string name="globe_hint_drag">döndür</string>
+    <string name="globe_hint_pinch">yakınlaştır</string>
+    <string name="globe_hint_tap">bir noktaya dokun</string>
+    <string name="globe_no_activity">yakın zamanda etkinlik yok</string>
+    <string name="cd_show_whole_globe">Tüm küreyi göster</string>
+    <string name="cd_globe_activity">%1$d etkin sohbet, %2$d kişi çevrimiçi</string>
+    <string name="cd_channel_activity">%1$d kişi, son bir saatte %2$d mesaj</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Telsiz</string>
+    <string name="cd_open_walkie">Telsizi aç</string>
+    <string name="walkie_nearby_count">yakında %1$d kişi</string>
+    <string name="walkie_encrypted">şifreli</string>
+    <string name="walkie_hold_to_talk">konuşmak için basılı tut</string>
+    <string name="walkie_on_air">yayında</string>
+    <string name="walkie_recording">kaydediliyor</string>
+    <string name="walkie_release_to_cancel">iptal için bırak</string>
+    <string name="walkie_sending">gönderiliyor…</string>
+    <string name="walkie_sent">gönderildi</string>
+    <string name="walkie_sent_at_limit">gönderildi · 1 dakika sınırı</string>
+    <string name="walkie_canceled">iptal edildi</string>
+    <string name="walkie_too_short">biraz daha uzun basılı tut</string>
+    <string name="walkie_failed">mikrofon kullanılamıyor</string>
+    <string name="walkie_talking">%1$s konuşuyor</string>
+    <string name="walkie_playing_live">canlı çalınıyor</string>
+    <string name="walkie_ready_live">konuştukça canlı iletilir</string>
+    <string name="walkie_ready_voice_note">canlı bağlantı yok · sesli not gönderir</string>
+    <string name="walkie_ready_live_off">canlı ses kapalı · sesli not gönderir</string>
+    <string name="walkie_hint_slide_cancel">iptal için kaydır</string>
+    <string name="walkie_a11y_talk">konuşmaya başla</string>
+    <string name="walkie_a11y_send">gönder</string>
 </resources>

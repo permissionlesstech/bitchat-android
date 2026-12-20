@@ -77,6 +77,26 @@ class WearNavigationStateTest {
     }
 
     @Test
+    fun `dm walkie-talkie returns through details and dm and survives recreation`() {
+        val navigation = WearNavigationState()
+        navigation.openDmFromNotification("peer-a")
+        navigation.navigate(WearScreen.UserDetail("peer-a"))
+        navigation.navigate(WearScreen.Walkie("peer-a"))
+        assertEquals(WearScreen.UserDetail("peer-a"), navigation.previousScreen)
+
+        val restored = requireNotNull(WearNavigationState.restore(navigation.toSavedStateValues()))
+        assertEquals(WearScreen.Walkie("peer-a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.UserDetail("peer-a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.Dm("peer-a"), restored.screen)
+        assertTrue(
+            WearNavigationState.keyOf(WearScreen.Walkie("peer-a")) !=
+                WearNavigationState.keyOf(WearScreen.Dm("peer-a"))
+        )
+    }
+
+    @Test
     fun `navigation state survives activity recreation`() {
         val navigation = WearNavigationState()
         navigation.openDmFromNotification("peer-a")
@@ -105,5 +125,39 @@ class WearNavigationStateTest {
         val restored = restoreWearLaunchRequest(request.toSavedStateValues())
 
         assertEquals(request, restored)
+    }
+
+    @Test
+    fun `swipe reveals the screen that back lands on`() {
+        val navigation = WearNavigationState()
+        assertEquals(null, navigation.previousScreen)
+
+        navigation.navigate(WearScreen.People)
+        assertEquals(WearScreen.Chat, navigation.previousScreen)
+
+        navigation.navigate(WearScreen.Dm("peer-a"))
+        // A DM always goes back to the main chat, so that is what a swipe must reveal.
+        assertEquals(WearScreen.Chat, navigation.previousScreen)
+
+        navigation.navigate(WearScreen.UserDetail("peer-a"))
+        assertEquals(WearScreen.Dm("peer-a"), navigation.previousScreen)
+        navigation.goBack()
+        assertEquals(WearScreen.Dm("peer-a"), navigation.screen)
+    }
+
+    @Test
+    fun `screen keys are distinct per peer and stable`() {
+        assertEquals(
+            WearNavigationState.keyOf(WearScreen.Dm("peer-a")),
+            WearNavigationState.keyOf(WearScreen.Dm("peer-a"))
+        )
+        assertTrue(
+            WearNavigationState.keyOf(WearScreen.Dm("peer-a")) !=
+                WearNavigationState.keyOf(WearScreen.UserDetail("peer-a"))
+        )
+        assertTrue(
+            WearNavigationState.keyOf(WearScreen.TextInput(null)) !=
+                WearNavigationState.keyOf(WearScreen.TextInput("peer-a"))
+        )
     }
 }

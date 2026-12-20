@@ -3,19 +3,7 @@
     <!-- TODO: Polish translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review -->
     
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d notatka</item>
-    <item quantity="other">#%1$s ± 1 • %2$d notatek</item>
-  </plurals>
-  <string name="location_notes_description">dodaj krótkie stałe notatki do tej lokalizacji, aby inni odwiedzający mogli je znaleźć.</string>
-  <string name="location_notes_relays_unavailable">przekaźniki geo niedostępne; notatki wstrzymane</string>
-  <string name="location_notes_no_relays_title">brak przekaźników geo w pobliżu</string>
-  <string name="location_notes_no_relays_desc">notatki zależą od przekaźników geo. sprawdź połączenie i spróbuj ponownie.</string>
-  <string name="loading_location_notes">ładowanie notatek…</string>
-  <string name="location_notes_empty_title">brak notatek</string>
-  <string name="location_notes_empty_desc">bądź pierwszy, który doda notatkę dla tego miejsca.</string>
   <string name="dismiss">zamknij</string>
-  <string name="location_notes_input_placeholder">dodaj notatkę dla tego miejsca</string>
     <string name="skip">Pomiń</string>
     <string name="bluetooth_recommended">Bluetooth zalecany</string>
     <string name="mesh_service_notification_content">Mesh działa — %1$d peerów</string>
@@ -118,7 +106,6 @@
     <string name="cd_add_bookmark">Dodaj zakładkę</string>
     <string name="cd_nostr_reachable">Dostępny przez Nostr</string>
     <string name="cd_unread_private_messages">Nieprzeczytane wiadomości prywatne</string>
-    <string name="cd_location_notes">Notatki lokalizacji</string>
     <string name="cd_teleported">Teleportowany</string>
     <string name="cd_open_location_channels">Otwórz ustawienia lokalizacji i kanałów</string>
     <string name="cd_connected_peers">Połączeni użytkownicy</string>
@@ -196,7 +183,6 @@
     <string name="cd_offline_favorite">Ulubiony offline</string>
     <string name="cd_decrease_precision">Zmniejsz precyzję</string>
     <string name="cd_increase_precision">Zwiększ precyzję</string>
-    <string name="cd_select_geohash">Wybierz geohash</string>
     <string name="cd_scroll_to_bottom">Przewiń na dół</string>
     <string name="cd_file">Plik</string>
     <string name="cd_image">Obraz</string>
@@ -217,12 +203,17 @@
     <string name="unknown">nieznany</string>
     <string name="choose_action_message_or_user">wybierz działanie dla tej wiadomości lub użytkownika</string>
     <string name="choose_action_user">wybierz działanie dla tego użytkownika</string>
+    <string name="action_reply_title">Odpowiedz</string>
+    <string name="reply_banner_title">Odpowiedź do @%1$s</string>
+    <string name="cd_cancel_reply">Anuluj odpowiedź</string>
+    <string name="cd_quoted_message">Odpowiedź do %1$s: %2$s</string>
+    <string name="reply_show_original">Pokaż oryginalną wiadomość</string>
+    <string name="reply_original_not_loaded">Oryginalnej wiadomości nie ma w tym czacie</string>
+    <string name="reply_preview_photo">Zdjęcie</string>
+    <string name="reply_preview_voice">Wiadomość głosowa</string>
+    <string name="reply_preview_file">Plik</string>
     <string name="action_copy_message_title">kopiuj wiadomość</string>
     <string name="action_copy_message_subtitle">skopiuj tę wiadomość do schowka</string>
-    <string name="action_slap_title">spoliczkuj %1$s</string>
-    <string name="action_slap_subtitle">wyślij żartobliwą wiadomość o spoliczkowaniu</string>
-    <string name="action_hug_title">przytul %1$s</string>
-    <string name="action_hug_subtitle">wyślij przyjazną wiadomość z przytuleniem</string>
     <string name="action_block_title">zablokuj %1$s</string>
     <string name="action_block_subtitle">zablokuj wszystkie wiadomości od tego użytkownika</string>
     <string name="action_private_message_title">napisz do %1$s</string>
@@ -331,8 +322,6 @@
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">nikogo w pobliżu...</string>
     <string name="you_suffix"> (ty)</string>
-    <string name="pan_zoom_instruction">przesuwaj i powiększaj, aby wybrać geohash</string>
-    <string name="select">wybierz</string>
     <string name="type_a_message_placeholder">napisz wiadomość...</string>
     <string name="mention_suggestion_at">@%1$s</string>
     <string name="mention">wzmianka</string>
@@ -347,6 +336,24 @@
     <string name="image_star">image/*</string>
     <string name="media_type_image">Obraz</string>
     <string name="media_type_file">Plik</string>
+    <string name="reaction_preview">Reakcja: %1$s</string>
+    <string name="cd_react_with">Zareaguj: %1$s</string>
+    <string name="cd_more_emoji">Więcej emoji</string>
+    <string name="emoji_search_hint">Szukaj emoji</string>
+    <string name="emoji_search_results">Wyniki</string>
+    <string name="emoji_search_empty">Brak emoji dla „%1$s”</string>
+    <string name="cd_clear_search">Wyczyść wyszukiwanie</string>
+    <string name="cd_emoji_variants">Odcienie skóry</string>
+    <string name="emoji_category_recent">Ostatnio używane</string>
+    <string name="emoji_category_smileys">Buźki i emocje</string>
+    <string name="emoji_category_people">Ludzie</string>
+    <string name="emoji_category_animals">Zwierzęta i przyroda</string>
+    <string name="emoji_category_food">Jedzenie i picie</string>
+    <string name="emoji_category_travel">Podróże i miejsca</string>
+    <string name="emoji_category_activity">Aktywności</string>
+    <string name="emoji_category_objects">Przedmioty</string>
+    <string name="emoji_category_symbols">Symbole</string>
+    <string name="emoji_category_flags">Flagi</string>
     <string name="notification_sent_image">📷 wysłał(a) obraz</string>
     <string name="notification_sent_voice">🎤 wysłał(a) wiadomość głosową</string>
     <string name="notification_sent_file">📎 wysłał(a) plik</string>
@@ -398,4 +405,39 @@
     <string name="about_app_language">Język aplikacji</string>
     <string name="about_system_default">Domyślny systemu</string>
     <string name="about_select_language">Wybierz język</string>
+    <string name="about_spam_filter_title">Filtr spamu</string>
+    <string name="about_spam_filter_desc">Ukrywaj publiczne wiadomości od osób, które piszą zbyt szybko, powtarzają się lub wysyłają zbyt wiele linków.</string>
+  <string name="globe_live">na żywo</string>
+  <string name="globe_connecting">łączenie</string>
+  <string name="globe_offline">offline</string>
+  <string name="globe_hint_drag">obracaj</string>
+  <string name="globe_hint_pinch">przybliż</string>
+  <string name="globe_hint_tap">dotknij kropki</string>
+  <string name="globe_no_activity">brak ostatniej aktywności</string>
+  <string name="cd_show_whole_globe">Pokaż cały glob</string>
+  <string name="cd_globe_activity">Aktywne czaty: %1$d, osoby online: %2$d</string>
+  <string name="cd_channel_activity">Osoby: %1$d, wiadomości w ostatniej godzinie: %2$d</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Krótkofalówka</string>
+    <string name="cd_open_walkie">Otwórz krótkofalówkę</string>
+    <string name="walkie_nearby_count">%1$d w pobliżu</string>
+    <string name="walkie_encrypted">zaszyfrowane</string>
+    <string name="walkie_hold_to_talk">przytrzymaj, aby mówić</string>
+    <string name="walkie_on_air">na antenie</string>
+    <string name="walkie_recording">nagrywanie</string>
+    <string name="walkie_release_to_cancel">puść, aby anulować</string>
+    <string name="walkie_sending">wysyłanie…</string>
+    <string name="walkie_sent">wysłano</string>
+    <string name="walkie_sent_at_limit">wysłano · limit 1 minuty</string>
+    <string name="walkie_canceled">anulowano</string>
+    <string name="walkie_too_short">przytrzymaj trochę dłużej</string>
+    <string name="walkie_failed">mikrofon niedostępny</string>
+    <string name="walkie_talking">%1$s mówi</string>
+    <string name="walkie_playing_live">odtwarzanie na żywo</string>
+    <string name="walkie_ready_live">transmisja na żywo podczas mówienia</string>
+    <string name="walkie_ready_voice_note">brak połączenia na żywo · wyśle notatkę głosową</string>
+    <string name="walkie_ready_live_off">głos na żywo wyłączony · wyśle notatkę głosową</string>
+    <string name="walkie_hint_slide_cancel">przesuń w bok, aby anulować</string>
+    <string name="walkie_a11y_talk">zacznij mówić</string>
+    <string name="walkie_a11y_send">wyślij</string>
 </resources>

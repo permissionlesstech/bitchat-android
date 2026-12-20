@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">რჩეული (ოფლაინ)</string>
     <string name="cd_decrease_precision">სიზუსტის შემცირება</string>
     <string name="cd_increase_precision">სიზუსტის გაზრდა</string>
-    <string name="cd_select_geohash">აირჩიეთ geohash</string>
     <string name="cd_scroll_to_bottom">ქვემოთ გადახვევა</string>
     <string name="cd_file">ფაილი</string>
     <string name="cd_image">სურათი</string>
@@ -176,12 +175,17 @@
     <!-- მომხმარებლის ქმედებების შიტი -->
     <string name="choose_action_message_or_user">აირჩიეთ ქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
     <string name="choose_action_user">აირჩიეთ ქმედება ამ მომხმარებლისთვის</string>
+    <string name="action_reply_title">პასუხი</string>
+    <string name="reply_banner_title">პასუხი @%1$s</string>
+    <string name="cd_cancel_reply">პასუხის გაუქმება</string>
+    <string name="cd_quoted_message">პასუხი %1$s-ს: %2$s</string>
+    <string name="reply_show_original">ორიგინალი შეტყობინების ჩვენება</string>
+    <string name="reply_original_not_loaded">ორიგინალი შეტყობინება ამ ჩატში არ არის</string>
+    <string name="reply_preview_photo">ფოტო</string>
+    <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
+    <string name="reply_preview_file">ფაილი</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
     <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
-    <string name="action_slap_title">%1$s-ის ლ®აპით დარტყმა</string>
-    <string name="action_slap_subtitle">გაგზავნეთ ხუმრობით ლ®აპი</string>
-    <string name="action_hug_title">%1$s-ის ჩახუტება</string>
-    <string name="action_hug_subtitle">გაგზავნეთ მეგობრული ჩახუტება</string>
     <string name="action_block_title">%1$s-ის დაბლოკვა</string>
     <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat არ აკონტროლებს თქვენს მდებარეობას</string>
     <string name="nobody_around">არავინ არის ახლოს…</string>
     <string name="you_suffix"> (თქვენ)</string>
-    <string name="pan_zoom_instruction">პანორამირება/ზუმი geohash-ის ასარჩევად</string>
-    <string name="select">არჩევა</string>
     <string name="type_a_message_placeholder">შეიყვანეთ შეტყობინება…</string>
     <string name="mention">ხსენება</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">ფაილი</string>
 
     <!-- შეტყობინებების ტექსტის დამხმარეები -->
+    <string name="reaction_preview">რეაქცია: %1$s</string>
+    <string name="cd_react_with">რეაგირება: %1$s</string>
+    <string name="cd_more_emoji">მეტი ემოჯი</string>
+    <string name="emoji_search_hint">ემოჯის ძებნა</string>
+    <string name="emoji_search_results">შედეგები</string>
+    <string name="emoji_search_empty">„%1$s“-ისთვის ემოჯი არ არის</string>
+    <string name="cd_clear_search">ძებნის გასუფთავება</string>
+    <string name="cd_emoji_variants">კანის ფერები</string>
+    <string name="emoji_category_recent">ბოლოს გამოყენებული</string>
+    <string name="emoji_category_smileys">სმაილები და ემოციები</string>
+    <string name="emoji_category_people">ადამიანები</string>
+    <string name="emoji_category_animals">ცხოველები და ბუნება</string>
+    <string name="emoji_category_food">საჭმელი და სასმელი</string>
+    <string name="emoji_category_travel">მოგზაურობა და ადგილები</string>
+    <string name="emoji_category_activity">აქტივობები</string>
+    <string name="emoji_category_objects">საგნები</string>
+    <string name="emoji_category_symbols">სიმბოლოები</string>
+    <string name="emoji_category_flags">დროშები</string>
     <string name="notification_sent_image">📷 გაგზავნა სურათი</string>
     <string name="notification_sent_voice">🎤 გაგზავნა ხმოვანი შენიშვნა</string>
     <string name="notification_sent_file">📎 გაგზავნა ფაილი</string>
@@ -373,11 +393,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">აპის შესახებ გახსნა</string>
-  <string name="nearby_notes_reveal">აქ დატოვებული ჩანაწერების შემოწმება</string>
-  <string name="nearby_notes_one">აქ 1 ჩანაწერია დატოვებული — წასაკითხად შეეხეთ</string>
-  <string name="nearby_notes_many">აქ %d ჩანაწერია დატოვებული — წასაკითხად შეეხეთ</string>
     <string name="about_language">ენა</string>
     <string name="about_app_language">აპის ენა</string>
     <string name="about_system_default">სისტემის ნაგულისხმევი</string>
     <string name="about_select_language">ენის არჩევა</string>
+    <string name="about_spam_filter_title">სპამის ფილტრი</string>
+    <string name="about_spam_filter_desc">დამალე იმ ადამიანების საჯარო შეტყობინებები, რომლებიც ზედმეტად სწრაფად წერენ, იმეორებენ შეტყობინებებს ან აგზავნიან ზედმეტად ბევრ ბმულს.</string>
+    <string name="globe_live">ლაივი</string>
+    <string name="globe_connecting">უკავშირდება</string>
+    <string name="globe_offline">ხაზგარეშე</string>
+    <string name="globe_hint_drag">ტრიალი</string>
+    <string name="globe_hint_pinch">მასშტაბი</string>
+    <string name="globe_hint_tap">შეეხეთ წერტილს</string>
+    <string name="globe_no_activity">ბოლო აქტივობა არ არის</string>
+    <string name="cd_show_whole_globe">მთელი გლობუსის ჩვენება</string>
+    <string name="cd_globe_activity">%1$d აქტიური ჩატი, %2$d ადამიანი ონლაინ</string>
+    <string name="cd_channel_activity">%1$d ადამიანი, %2$d შეტყობინება ბოლო საათში</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">რაცია</string>
+    <string name="cd_open_walkie">რაციის გახსნა</string>
+    <string name="walkie_nearby_count">%1$d ახლოს</string>
+    <string name="walkie_encrypted">დაშიფრული</string>
+    <string name="walkie_hold_to_talk">დააჭირეთ და ისაუბრეთ</string>
+    <string name="walkie_on_air">ეთერში</string>
+    <string name="walkie_recording">იწერება</string>
+    <string name="walkie_release_to_cancel">გაუშვით გასაუქმებლად</string>
+    <string name="walkie_sending">იგზავნება…</string>
+    <string name="walkie_sent">გაიგზავნა</string>
+    <string name="walkie_sent_at_limit">გაიგზავნა · 1 წუთის ლიმიტი</string>
+    <string name="walkie_canceled">გაუქმდა</string>
+    <string name="walkie_too_short">ცოტა დიდხანს დააჭირეთ</string>
+    <string name="walkie_failed">მიკროფონი მიუწვდომელია</string>
+    <string name="walkie_talking">%1$s საუბრობს</string>
+    <string name="walkie_playing_live">პირდაპირ უკრავს</string>
+    <string name="walkie_ready_live">საუბრისას პირდაპირ გადაიცემა</string>
+    <string name="walkie_ready_voice_note">პირდაპირი კავშირი არ არის · გაიგზავნება ხმოვანი ჩანაწერი</string>
+    <string name="walkie_ready_live_off">პირდაპირი ხმა გამორთულია · გაიგზავნება ხმოვანი ჩანაწერი</string>
+    <string name="walkie_hint_slide_cancel">გასაუქმებლად გაასრიალეთ გვერდზე</string>
+    <string name="walkie_a11y_talk">საუბრის დაწყება</string>
+    <string name="walkie_a11y_send">გაგზავნა</string>
 </resources>

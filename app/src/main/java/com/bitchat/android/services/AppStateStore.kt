@@ -3,6 +3,8 @@ package com.bitchat.android.services
 import android.content.Context
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReactionCodec
+import com.bitchat.android.model.canBecome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,10 +14,16 @@ import kotlinx.coroutines.flow.asStateFlow
  * The foreground Mesh service updates this store; UI subscribes/hydrates from it.
  */
 object AppStateStore {
+    const val MAX_PUBLIC_TIMELINE_MESSAGES = 1_000
+    const val MAX_RETAINED_CHANNEL_TIMELINES = 20
+    private const val MAX_RECENT_PUBLIC_MESSAGE_IDS = 10_000
     // Global de-dup set by message id to avoid duplicate keys in Compose lists
     private val seenMessageIds = mutableSetOf<String>()
     private val reservedPrivateMessageIds = mutableSetOf<String>()
     private val seenPublicMessageKeys = mutableSetOf<String>()
+    private val retainedPublicMessageIds = mutableSetOf<String>()
+    private val recentPublicMessageIds = linkedSetOf<String>()
+    private val recentPublicMessageKeys = ArrayDeque<String>()
     private val peerIdsByTransport = mutableMapOf<String, Set<String>>()
     private var privateWritesSinceGlobalPrune = 0
     // Direct (single-hop) peer IDs per transport, used to gossip a unified neighbor set.
@@ -188,11 +196,58 @@ object AppStateStore {
 
     fun addPublicMessage(msg: BitchatMessage) {
         synchronized(this) {
-            val publicKey = publicMessageKey(msg)
-            if (seenMessageIds.contains(msg.id) || seenPublicMessageKeys.contains(publicKey)) return
-            seenMessageIds.add(msg.id)
-            seenPublicMessageKeys.add(publicKey)
-            _publicMessages.value = _publicMessages.value + msg
+            if (!msg.isBridged) {
+                val radioStableId = msg.senderPeerID?.let { sender ->
+                    if (sender.length == 16) {
+                        com.bitchat.android.model.MeshMessageIdentity.stableID(
+                            sender,
+                            msg.timestamp.time,
+                            msg.content
+                        )
+                    } else {
+                        null
+                    }
+                }
+                if (radioStableId != null) {
+                    removeBridgedAliasesLocked(radioStableId)
+                }
+            }
+            if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id)) return
+            val publicKey = if (msg.isBridged) null else publicMessageKey(msg)
+            if (publicKey != null && seenPublicMessageKeys.contains(publicKey)) return
+            rememberPublicMessageID(msg.id)
+            if (publicKey != null) {
+                rememberPublicMessageKey(publicKey)
+            }
+            appendToPublicTimeline(msg)
+        }
+    }
+
+    fun hasPublicMessageById(messageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { it.id == messageID }
+    }
+
+    fun hasPublicRadioMessage(stableMessageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { existing ->
+            !existing.isBridged &&
+                existing.senderPeerID?.length == 16 &&
+                com.bitchat.android.model.MeshMessageIdentity.stableID(
+                    existing.senderPeerID,
+                    existing.timestamp.time,
+                    existing.content
+                ) == stableMessageID
+        }
+    }
+
+    private fun removeBridgedAliasesLocked(radioStableId: String) {
+        val current = _publicMessages.value
+        val toRemove = current.filter { it.isBridged && it.bridgeRadioMessageIdHint == radioStableId }
+        if (toRemove.isEmpty()) return
+        val removedIds = toRemove.mapTo(HashSet()) { it.id }
+        _publicMessages.value = current.filterNot { it.id in removedIds }
+        toRemove.forEach { alias ->
+            seenMessageIds.remove(alias.id)
+            retainedPublicMessageIds.remove(alias.id)
         }
     }
 
@@ -203,9 +258,11 @@ object AppStateStore {
             if (index >= 0) {
                 _publicMessages.value = _publicMessages.value.toMutableList().also { it[index] = msg }
             } else {
-                seenMessageIds.add(msg.id)
-                seenPublicMessageKeys.add(publicMessageKey(msg))
-                _publicMessages.value = _publicMessages.value + msg
+                rememberPublicMessageID(msg.id)
+                if (!msg.isBridged) {
+                    rememberPublicMessageKey(publicMessageKey(msg))
+                }
+                appendToPublicTimeline(msg)
             }
         }
     }
@@ -215,7 +272,10 @@ object AppStateStore {
             val existing = _publicMessages.value.firstOrNull { it.id == messageID } ?: return
             _publicMessages.value = _publicMessages.value.filterNot { it.id == messageID }
             seenMessageIds.remove(messageID)
-            seenPublicMessageKeys.remove(publicMessageKey(existing))
+            retainedPublicMessageIds.remove(messageID)
+            if (!existing.isBridged) {
+                seenPublicMessageKeys.remove(publicMessageKey(existing))
+            }
         }
     }
 
@@ -255,6 +315,49 @@ object AppStateStore {
                 displayName = ContactDirectory.resolve(canonicalID).displayName,
                 message = msg,
                 isRead = forceRead
+            )
+        }
+    }
+
+    /**
+     * Puts [replacement] where the message [oldID] was, so a message that learns its shared ID
+     * keeps its place: a live voice note once the recording is final, or a sent photo once its
+     * transfer has an ID. The read state carries over. Appends when [oldID] is not there.
+     */
+    fun replacePrivateMessage(
+        peerID: String,
+        oldID: String,
+        replacement: BitchatMessage,
+        forceRead: Boolean = false
+    ) {
+        if (oldID == replacement.id) return upsertPrivateMessage(peerID, replacement, forceRead)
+        synchronized(this) {
+            if (privateConversationWritesSuspended) return
+            val canonicalID = ContactDirectory.canonicalConversationId(peerID)
+            val map = _privateMessages.value.toMutableMap()
+            val matchingKey = map.keys.firstOrNull {
+                ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
+            } ?: canonicalID
+            val messages = map[matchingKey].orEmpty()
+                .filterNot { it.id == replacement.id }
+                .toMutableList()
+            val index = messages.indexOfFirst { it.id == oldID }
+            if (index >= 0) messages[index] = replacement else messages += replacement
+            seenMessageIds.add(replacement.id)
+            PrivateMessageArrivalOrder.transfer(oldID, replacement.id)
+            map[matchingKey] = messages
+            _privateMessages.value = ContactDirectory.canonicalizePrivateChats(map)
+            val isRead = forceRead || oldID in _readPrivateMessageIDs.value
+            _readPrivateMessageIDs.value = (_readPrivateMessageIDs.value - oldID).let {
+                if (isRead) it + replacement.id else it
+            }
+            conversationRepository?.replaceMessage(
+                oldMessageID = oldID,
+                conversationID = canonicalID,
+                aliases = privateConversationAliases(peerID, canonicalID),
+                displayName = ContactDirectory.resolve(canonicalID).displayName,
+                message = replacement,
+                isRead = isRead
             )
         }
     }
@@ -325,6 +428,7 @@ object AppStateStore {
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -368,6 +472,7 @@ object AppStateStore {
         val isRead = forceRead ||
             msg.sender == "system" ||
             msg.sender == _nickname.value ||
+            MessageReactionCodec.isReaction(msg) ||
             _selectedPrivateChatPeer.value
                 ?.let(ContactDirectory::canonicalConversationId)
                 ?.equals(conversationID, ignoreCase = true) == true
@@ -408,16 +513,6 @@ object AppStateStore {
         messageID in seenMessageIds
     }
 
-    private fun statusPriority(status: DeliveryStatus?): Int = when (status) {
-        null -> 0
-        is DeliveryStatus.Sending -> 1
-        is DeliveryStatus.Sent -> 2
-        is DeliveryStatus.PartiallyDelivered -> 3
-        is DeliveryStatus.Delivered -> 4
-        is DeliveryStatus.Read -> 5
-        is DeliveryStatus.Failed -> 0
-    }
-
     fun updatePrivateMessageStatus(messageID: String, status: DeliveryStatus) {
         synchronized(this) {
             if (privateConversationWritesSuspended) return
@@ -427,16 +522,7 @@ object AppStateStore {
                 val list = map[peer]?.toMutableList() ?: mutableListOf()
                 val idx = list.indexOfFirst { it.id == messageID }
                 if (idx >= 0) {
-                    val current = list[idx].deliveryStatus
-                    // Do not downgrade (e.g., Read -> Delivered)
-                    val mayReplace = when {
-                        status is DeliveryStatus.Failed ->
-                            current !is DeliveryStatus.Delivered &&
-                                current !is DeliveryStatus.Read
-                        current is DeliveryStatus.Failed -> true
-                        else -> statusPriority(status) >= statusPriority(current)
-                    }
-                    if (mayReplace) {
+                    if (list[idx].deliveryStatus.canBecome(status)) {
                         list[idx] = list[idx].copy(deliveryStatus = status)
                         map[peer] = list
                         changed = true
@@ -453,7 +539,35 @@ object AppStateStore {
         }
     }
 
-    fun unifyPrivateChatsIntoPeer(targetPeerID: String, keysToMerge: List<String>) {
+    /**
+     * Points a received media message at its downloaded file. Returns false if the change could not
+     * be stored or the message no longer exists; the caller then still owns the file. Once stored,
+     * the file belongs to the message even if this process's view of it was cleared meanwhile.
+     */
+    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+        val (repository, generation) = synchronized(this) {
+            if (privateConversationWritesSuspended) return false
+            conversationRepository to privateConversationGeneration
+        }
+        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        synchronized(this) {
+            if (generation != privateConversationGeneration) return true
+            _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
+                if (messages.none { it.id == messageID }) {
+                    messages
+                } else {
+                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                }
+            }
+        }
+        return true
+    }
+
+    fun unifyPrivateChatsIntoPeer(
+        targetPeerID: String,
+        keysToMerge: List<String>,
+        canonicalizeAfterMerge: Boolean = true
+    ) {
         if (keysToMerge.isEmpty()) return
         synchronized(this) {
             if (privateConversationWritesSuspended) return
@@ -500,6 +614,15 @@ object AppStateStore {
                     map[targetConversationID] = targetList
                 }
                 _privateMessages.value = map
+            }
+            if (canonicalizeAfterMerge) canonicalizePrivateConversationStateLocked()
+        }
+    }
+
+    internal fun reconcilePeerConversations(peers: List<PeerConversationReconciler.PeerAliases>) {
+        synchronized(this) {
+            peers.forEach { peer ->
+                unifyPrivateChatsIntoPeer(peer.conversationID, peer.aliases.toList(), canonicalizeAfterMerge = false)
             }
             canonicalizePrivateConversationStateLocked()
         }
@@ -825,12 +948,112 @@ object AppStateStore {
 
     fun addChannelMessage(channel: String, msg: BitchatMessage) {
         synchronized(this) {
-            if (seenMessageIds.contains(msg.id)) return
-            seenMessageIds.add(msg.id)
+            if (seenMessageIds.contains(msg.id) ||
+                _channelMessages.value[channel].orEmpty().any { it.id == msg.id }
+            ) return
+            rememberPublicMessageID(msg.id)
             val map = _channelMessages.value.toMutableMap()
-            val list = (map[channel] ?: emptyList()) + msg
+            val list = appendPublicMessage(map.remove(channel).orEmpty(), msg)
             map[channel] = list
+            while (map.size > MAX_RETAINED_CHANNEL_TIMELINES) map.remove(map.keys.first())
             _channelMessages.value = map
+        }
+    }
+
+    /** Records the ID a published location-channel message is known by on other devices. */
+    fun setChannelMessageWireID(channel: String, messageID: String, wireMessageID: String) {
+        synchronized(this) {
+            val messages = _channelMessages.value[channel] ?: return
+            if (messages.none { it.id == messageID }) return
+            _channelMessages.value = _channelMessages.value + (
+                channel to messages.map {
+                    if (it.id == messageID) it.copy(wireMessageID = wireMessageID) else it
+                }
+            )
+        }
+    }
+
+    private fun appendPublicMessage(messages: List<BitchatMessage>, message: BitchatMessage) =
+        buildList(minOf(MAX_PUBLIC_TIMELINE_MESSAGES, messages.size + 1)) {
+            val start = (messages.size - MAX_PUBLIC_TIMELINE_MESSAGES + 1).coerceAtLeast(0)
+            for (index in start until messages.size) add(messages[index])
+            add(message)
+        }
+
+    private fun appendToPublicTimeline(message: BitchatMessage) {
+        val messages = _publicMessages.value
+        if (messages.size >= MAX_PUBLIC_TIMELINE_MESSAGES) {
+            retainedPublicMessageIds.remove(messages.first().id)
+        }
+        retainedPublicMessageIds.add(message.id)
+        _publicMessages.value = appendPublicMessage(messages, message)
+    }
+
+    private fun rememberPublicMessageID(id: String) {
+        seenMessageIds.add(id)
+        recentPublicMessageIds.add(id)
+        if (recentPublicMessageIds.size > MAX_RECENT_PUBLIC_MESSAGE_IDS) {
+            val oldest = recentPublicMessageIds.first()
+            recentPublicMessageIds.remove(oldest)
+            seenMessageIds.remove(oldest)
+        }
+    }
+
+    private fun rememberPublicMessageKey(key: String) {
+        if (!seenPublicMessageKeys.add(key)) return
+        recentPublicMessageKeys.addLast(key)
+        if (recentPublicMessageKeys.size > MAX_RECENT_PUBLIC_MESSAGE_IDS) {
+            seenPublicMessageKeys.remove(recentPublicMessageKeys.removeFirst())
+        }
+    }
+
+    /** Clear the mesh timeline only. Joined channels stay, and replay dedup records stay. */
+    fun clearPublicMessages() {
+        synchronized(this) {
+            _publicMessages.value = emptyList()
+        }
+    }
+
+    /** Clear visible ephemeral history while retaining the bounded recent replay window. */
+    fun clearPublicTimelines() {
+        synchronized(this) {
+            _publicMessages.value = emptyList()
+            _channelMessages.value = emptyMap()
+            retainedPublicMessageIds.clear()
+        }
+    }
+
+    fun clearChannelMessages(channel: String, remove: Boolean = false) {
+        synchronized(this) {
+            val messages = _channelMessages.value.toMutableMap()
+            if (remove) messages.remove(channel) else if (channel in messages) messages[channel] = emptyList()
+            _channelMessages.value = messages
+        }
+    }
+
+    fun removeGeohashMessagesFromSender(pubkeyHex: String) {
+        synchronized(this) {
+            val messages = _channelMessages.value.mapValues { (channel, list) ->
+                if (!channel.startsWith("geo:")) list
+                else list.filterNot { it.senderNostrPubkey.equals(pubkeyHex, ignoreCase = true) }
+            }
+            _channelMessages.value = messages
+        }
+    }
+
+    fun removeBridgedMessagesFromSender(pubkeyHex: String) {
+        synchronized(this) {
+            val current = _publicMessages.value
+            val toRemove = current.filter {
+                it.isBridged && it.senderNostrPubkey.equals(pubkeyHex, ignoreCase = true)
+            }
+            if (toRemove.isEmpty()) return
+            val removedIds = toRemove.mapTo(HashSet()) { it.id }
+            _publicMessages.value = current.filterNot { it.id in removedIds }
+            toRemove.forEach { msg ->
+                seenMessageIds.remove(msg.id)
+                retainedPublicMessageIds.remove(msg.id)
+            }
         }
     }
 
@@ -841,6 +1064,9 @@ object AppStateStore {
             reservedPrivateMessageIds.clear()
             privateConversationGeneration += 1
             seenPublicMessageKeys.clear()
+            retainedPublicMessageIds.clear()
+            recentPublicMessageIds.clear()
+            recentPublicMessageKeys.clear()
             PrivateMessageArrivalOrder.clear()
             privateWritesSinceGlobalPrune = 0
             peerIdsByTransport.clear()

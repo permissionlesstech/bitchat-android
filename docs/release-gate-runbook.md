@@ -252,6 +252,11 @@ public broadcast, live push-to-talk, announce, file send/receive, BLE toggle, st
 raw packet injection. Results are JSON files in the app sandbox polled by the
 host (`cache/testhook/results/<id>.json`, also logged under tag `TestHook`).
 
+Use Mesh Lab only for changes touching hardware-dependent features (mesh
+discovery/routing, Bluetooth/BLE, Wi-Fi Aware, foreground-service power, or
+audio/Wear hardware); for internet-only or UI changes (e.g., Nostr, geohash,
+Tor), use unit and emulator tests instead.
+
 ### Prerequisites
 
 - A JDK (e.g. the one bundled with Android Studio; set `JAVA_HOME`) and the
@@ -298,21 +303,31 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `dm` | Noise handshake both ways, encrypted DM round trips with content match |
 | `favorite_verification` | favorite signal, orange-outline/filled mutual state, and peer fingerprint verification |
 | `broadcast` | public mesh message A→B |
+| `broadcast_spam` | spam filter on B: two near-copies from A shown, the third hidden, A's next ordinary message shown (B needs the filter on, default limits, debug bypass off) |
 | `ptt_dm` | Noise-encrypted 440 Hz PTT in both directions; asserts real-time capture, zero sequence gaps, decoded PCM duration/energy/continuity, and finalized-note absorption |
 | `ptt_broadcast` | signed public 440 Hz PTT with the same bidirectional packet and decoded-audio quality assertions |
 | `file` | 1 KB broadcast file, receiver SHA-256 matches fixture |
-| `file_oversize` | >256-fragment broadcast file is rejected sender-side, receiver sees nothing |
+| `file_oversize` | broadcast file past the framed-file ceiling (`large_2m.bin`) is rejected sender-side, receiver sees nothing |
 | `file_private` | Noise-encrypted private file, digest match |
 | `media_private` | private-chat contact ID resolves to the live mesh peer; voice, image, and generic-file digests match |
 | `raw` | raw packet injection is accepted by the mesh |
 | `session_recovery` | force-stop B mid-session: identity persists, re-handshake, DMs flow again |
 | `identity_reset` | pm clear B mid-session: new identity, rediscovery, handshake, DMs |
+| `bridge_gateway` | live BLE GATEWAY/BRIDGE capabilities & TLV `0x06` discovery, `TO_GATEWAY`/`FROM_GATEWAY` channel delivery, passive `FROM_BRIDGE` `#mesh` delivery, peer-cell adoption, `TO_BRIDGE` uplink, and disable teardown (synthetic geohash only) |
 | `all` | every scenario above in sequence |
 
 Each run writes `<scenario>-evidence.json` to `--out` (digests, timings,
 session states, logcat excerpts on failure) and exits non-zero on failure.
 Evidence is a local diagnostic artifact; it may contain lab peer IDs and is
 not privacy-checked like release-gate bundles — do not publish it.
+
+### Phone and watch
+
+Pass `--serial-watch <watch-serial>` instead of `--serial-b` to make device B a
+Wear OS watch, and `--watch-apk wear/build/outputs/apk/debug/wear-debug.apk` to
+`setup`. Keep the watch awake on its charger. `scenario all` then runs only the
+scenarios the watch supports (see `WATCH_SCENARIOS` in `mesh_lab.py`), including
+`ptt_dm` and `ptt_broadcast`.
 
 ### Ad-hoc commands
 
