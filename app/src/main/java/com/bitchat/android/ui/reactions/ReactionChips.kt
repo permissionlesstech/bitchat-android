@@ -22,6 +22,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -61,49 +62,53 @@ fun ReactionChips(
                 .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 12.dp) else Modifier.padding(top = 4.dp)),
         ) {
             reactions.forEach { reaction ->
-                val bg by animateColorAsState(
-                    if (reaction.isMine) palette.ink else palette.card,
-                    tween(BitchatMotion.QUICK_MS),
-                    label = "reactionBg",
-                )
-                val fg = if (reaction.isMine) palette.onInk else palette.inkMuted
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier
-                        .paperSurface(
-                            palette = palette,
-                            shape = PaperShapes.Pill,
-                            color = bg,
-                            elevation = if (reaction.isMine) PaperElevation.Flat else PaperElevation.Raised,
-                        )
-                        .toggleable(
-                            value = reaction.isMine,
-                            role = Role.Checkbox,
-                            onValueChange = {
-                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                onToggle(reaction.emoji)
-                            },
-                        )
-                        .height(26.dp)
-                        .widthIn(min = 36.dp, max = 120.dp)
-                        .padding(horizontal = 9.dp),
-                ) {
-                    Text(
-                        text = reaction.emoji,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                // Keyed, so when an earlier chip goes away its colour animation does not pass to
+                // the chip that slides into its place.
+                key(reaction.emoji) {
+                    val bg by animateColorAsState(
+                        if (reaction.isMine) palette.ink else palette.card,
+                        tween(BitchatMotion.QUICK_MS),
+                        label = "reactionBg",
                     )
-                    if (reaction.count > 1) {
+                    val fg = if (reaction.isMine) palette.onInk else palette.inkMuted
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier
+                            .paperSurface(
+                                palette = palette,
+                                shape = PaperShapes.Pill,
+                                color = bg,
+                                elevation = if (reaction.isMine) PaperElevation.Flat else PaperElevation.Raised,
+                            )
+                            .toggleable(
+                                value = reaction.isMine,
+                                role = Role.Checkbox,
+                                onValueChange = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    onToggle(reaction.emoji)
+                                },
+                            )
+                            .height(26.dp)
+                            .widthIn(min = 36.dp, max = 120.dp)
+                            .padding(horizontal = 9.dp),
+                    ) {
                         Text(
-                            text = reaction.count.toString(),
-                            style = PaperType.monoValue,
-                            fontWeight = FontWeight.Medium,
-                            color = fg,
+                            text = reaction.emoji,
+                            fontSize = 13.sp,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        if (reaction.count > 1) {
+                            Text(
+                                text = reaction.count.toString(),
+                                style = PaperType.monoValue,
+                                fontWeight = FontWeight.Medium,
+                                color = fg,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }

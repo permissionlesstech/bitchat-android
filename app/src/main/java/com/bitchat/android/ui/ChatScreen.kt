@@ -26,13 +26,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -221,9 +225,20 @@ fun ChatScreen(
 
         // Both bars are translucent and the conversation scrolls underneath them, so their
         // heights are reserved as list padding instead of as layout space. The composer's height
-        // varies (suggestion rows, wrapped lines), so it is measured rather than assumed.
-        var composerHeight by remember { mutableStateOf(0.dp) }
+        // varies (suggestion rows, wrapped lines, a reply banner), so it is measured rather than
+        // assumed: before the list, in the same layout pass, and read by the list only when it
+        // measures. The list never draws a frame against a stale height (on opening, or coming
+        // back from a page), and a growing composer re-measures the list without recomposing
+        // this screen.
+        val composerHeightPx = remember { mutableIntStateOf(0) }
         val density = LocalDensity.current
+        val listPadding = remember(statusBarHeight, headerHeight, density) {
+            composerAwarePadding(
+                top = statusBarHeight + headerHeight,
+                bottomPx = composerHeightPx,
+                density = density,
+            )
+        }
 
         // Main content area that responds to keyboard/window insets
         Column(
@@ -243,7 +258,7 @@ fun ChatScreen(
                     }
                 )
         ) {
-          Box(modifier = Modifier.weight(1f)) {
+          ComposerOverListLayout(composerHeightPx = composerHeightPx, modifier = Modifier.weight(1f)) {
             // Messages area - takes up available space, will compress when keyboard appears
             MessagesList(
                 timeline = displayMessages,
@@ -253,10 +268,7 @@ fun ChatScreen(
                 modifier = Modifier.fillMaxSize(),
                 conversationKey = conversationKey,
                 replyLabels = replyLabels,
-                contentPadding = PaddingValues(
-                    top = statusBarHeight + headerHeight,
-                    bottom = composerHeight
-                ),
+                contentPadding = listPadding,
                 forceScrollToBottom = forceScrollToBottom,
                 onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                 onNicknameClick = { fullSenderName ->
@@ -316,11 +328,7 @@ fun ChatScreen(
     }
 
     ChatInputSection(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .onSizeChanged { size ->
-                composerHeight = with(density) { size.height.toDp() }
-            },
+        modifier = Modifier.layoutId(ComposerLayoutId),
         messageText = messageText,
         onMessageTextChange = { newText: TextFieldValue ->
             messageText = newText
@@ -445,7 +453,9 @@ fun ChatScreen(
             ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = composerHeight + 8.dp)
+                // Placement only: follows the composer without recomposing the screen.
+                .offset { IntOffset(0, -composerHeightPx.intValue) }
+                .padding(end = 16.dp, bottom = 8.dp)
                 .zIndex(1.5f)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .windowInsetsPadding(WindowInsets.ime)
@@ -535,11 +545,33 @@ fun ChatInputSection(
             )
     ) {
 
-        // Command suggestions box
-        if (showCommandSuggestions && commandSuggestions.isNotEmpty()) {
+        // Command suggestions box. Opens and closes like the mention picker below, rather than
+        // popping in at full height and moving the whole conversation in one frame.
+        var retainedCommandSuggestions by remember { mutableStateOf(emptyList<CommandSuggestion>()) }
+        LaunchedEffect(commandSuggestions) {
+            if (commandSuggestions.isNotEmpty()) {
+                retainedCommandSuggestions = commandSuggestions
+            }
+        }
+        val commandPanelVisible = showCommandSuggestions && commandSuggestions.isNotEmpty()
+        AnimatedVisibility(
+            visible = commandPanelVisible,
+            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                expandVertically(
+                    animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Bottom
+                ),
+            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                shrinkVertically(
+                    animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Bottom
+                )
+        ) {
             CommandSuggestionsBox(
-                suggestions = commandSuggestions,
-                onSuggestionClick = onCommandSuggestionClick,
+                suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
+                onSuggestionClick = { suggestion ->
+                    if (commandPanelVisible) onCommandSuggestionClick(suggestion)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp)
@@ -756,3 +788,43 @@ internal fun ChannelPasswordPrompt(
         onDismiss
     )
 }
+
+private const val ComposerLayoutId = "composer"
+
+/**
+ * The conversation with the composer floating over its bottom edge. The composer (tagged with
+ * [ComposerLayoutId]) is measured first and its height published to [composerHeightPx], which the
+ * list reads through its padding when it is measured next, in the same pass. Everything else is
+ * laid out as a Box would, at the top start, in the order given.
+ */
+@Composable
+private fun ComposerOverListLayout(
+    composerHeightPx: MutableIntState,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val composerIndex = measurables.indexOfFirst { it.layoutId == ComposerLayoutId }
+        val composer = measurables.getOrNull(composerIndex)?.measure(loose)
+        composerHeightPx.intValue = composer?.height ?: 0
+        val others = measurables.mapIndexed { index, measurable ->
+            if (index == composerIndex) null else measurable.measure(loose)
+        }
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        layout(width, height) {
+            others.forEach { it?.place(0, 0) }
+            composer?.place((width - composer.width) / 2, height - composer.height)
+        }
+    }
+}
+
+/** Padding under the translucent header, and over the composer, at its latest measured height. */
+private fun composerAwarePadding(top: Dp, bottomPx: IntState, density: Density): PaddingValues =
+    object : PaddingValues {
+        override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+        override fun calculateTopPadding(): Dp = top
+        override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+        override fun calculateBottomPadding(): Dp = with(density) { bottomPx.intValue.toDp() }
+    }

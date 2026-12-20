@@ -58,6 +58,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -79,7 +80,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,6 +90,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -466,13 +467,16 @@ fun MessagesList(
     // briefly around a genuine change to the list, and is otherwise off, letting items track the
     // viewport exactly.
     var placementArmed by remember(conversationKey) { mutableStateOf(false) }
-    var previousMessageCount by remember(conversationKey) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(conversationKey, messages.size) {
-        val previous = previousMessageCount
-        previousMessageCount = messages.size
+    // Keyed on the newest message as well as the count: at the retention cap every arrival evicts
+    // the oldest message, so the count alone stops changing.
+    var previousListShape by remember(conversationKey) { mutableStateOf<Pair<Int, String?>?>(null) }
+    LaunchedEffect(conversationKey, messages.size, messages.lastOrNull()?.id) {
+        val previous = previousListShape
+        val current = messages.size to messages.lastOrNull()?.id
+        previousListShape = current
         // Skip the first composition: the list settling into its initial padding is not a change
         // worth animating.
-        if (previous == null || previous == messages.size) return@LaunchedEffect
+        if (previous == null || previous == current) return@LaunchedEffect
         placementArmed = true
         delay(PlacementArmWindowMs)
         placementArmed = false
@@ -513,17 +517,12 @@ fun MessagesList(
     val imageGallery = remember(messages) {
         buildImageGalleryPaths(messages)
     }
-    val layoutDirection = LocalLayoutDirection.current
+    // Resolved when the list measures, so a change in the caller's padding (the composer above
+    // the main chat growing) re-measures the list without recomposing it.
+    val transcriptPadding = remember(contentPadding) { transcriptPadding(contentPadding) }
     LazyColumn(
         state = listState,
-        // Wider side gutters than the old 12.dp: the redesign trades a little line length for
-        // a much calmer edge, and long monospace lines were running into the screen bezel.
-        contentPadding = PaddingValues(
-            start = ChatVisualTokens.TranscriptHorizontalPadding + contentPadding.calculateStartPadding(layoutDirection),
-            end = ChatVisualTokens.TranscriptHorizontalPadding + contentPadding.calculateEndPadding(layoutDirection),
-            top = 8.dp + contentPadding.calculateTopPadding(),
-            bottom = 12.dp + contentPadding.calculateBottomPadding()
-        ),
+        contentPadding = transcriptPadding,
         // Spacing is owned by each item. The exported transcript uses a consistent 8.dp rhythm;
         // a new speaker gets additional separation from the visible sender row's top inset.
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -533,7 +532,9 @@ fun MessagesList(
         val reversed = messages.asReversed()
         itemsIndexed(
             items = reversed,
-            key = { _, message -> message.id }
+            key = { _, message -> message.id },
+            // Lets a scrolled-off photo row be reused for the next photo, not for a line of text.
+            contentType = { _, message -> messageRowContentType(message) }
         ) { reversedIndex, message ->
             // reverseLayout renders index 0 at the bottom, so the chronological predecessor of
             // this row lives at a *higher* original index offset. Resolve against the original
@@ -770,13 +771,21 @@ fun MessageItem(
             }
         }
 
-        if (!bubbles && reactions.isNotEmpty()) {
-            ReactionChips(
-                reactions = reactions,
-                onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
-                overlapBubble = false,
-                alignEnd = false,
-                modifier = Modifier.fillMaxWidth()
+        if (!bubbles) {
+            AnimatedRowSlot(
+                if (reactions.isNotEmpty()) {
+                    {
+                        ReactionChips(
+                            reactions = reactions,
+                            onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
+                            overlapBubble = false,
+                            alignEnd = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    null
+                }
             )
         }
 
@@ -947,19 +956,22 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             )
 
             // Name and size only. The bytes are read when the viewer opens, not while this
-            // row is composed during a scroll.
-            val packet = try {
-                val file = java.io.File(path)
-                if (file.isFile) {
-                    com.bitchat.android.model.BitchatFilePacket(
-                        fileName = file.name,
-                        fileSize = file.length(),
-                        mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
-                        content = ByteArray(0)
-                    )
-                } else null
-            } catch (e: Exception) {
-                null
+            // row is composed during a scroll; the file is looked up once per row, not on every
+            // recomposition.
+            val packet = remember(path) {
+                try {
+                    val file = java.io.File(path)
+                    if (file.isFile) {
+                        com.bitchat.android.model.BitchatFilePacket(
+                            fileName = file.name,
+                            fileSize = file.length(),
+                            mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
+                            content = ByteArray(0)
+                        )
+                    } else null
+                } catch (e: Exception) {
+                    null
+                }
             }
 
             Row(
@@ -1018,6 +1030,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             bubbles = bubbles,
+            showSender = showSender,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
             modifier = modifier
@@ -1306,7 +1319,8 @@ private fun PaperTextMessage(
         card = hasBody || quoteBlock != null,
         below = below,
     ) {
-        Column(
+        // A payment with no words has no card: an empty padded column would push its ticket down.
+        if (hasBody || quoteBlock != null) Column(
             modifier = Modifier.padding(
                 horizontal = ChatVisualTokens.BubblePaddingHorizontal,
                 vertical = ChatVisualTokens.BubblePaddingVertical,
@@ -1357,6 +1371,7 @@ private fun CashuMessageContent(
     colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     bubbles: Boolean = false,
+    showSender: Boolean = true,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier
@@ -1379,7 +1394,7 @@ private fun CashuMessageContent(
             mentionPeerIdentities = emptyMap(),
             quoteBlock = null,
             isSelf = isSelf,
-            showSender = true,
+            showSender = showSender,
             timeFormatter = timeFormatter,
             onNicknameClick = onNicknameClick,
             onLongPress = {
@@ -1720,35 +1735,50 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
         label = "secondCheckColor",
     )
 
-    // Snappy micro pop when the state advances to (more) acknowledged. Keyed on the rank, not
-    // the instance, because Delivered/Read carry timestamps that would retrigger it otherwise.
+    // Snappy micro pop when the state advances to (more) acknowledged while on screen. Keyed on
+    // the rank, not the instance, because Delivered/Read carry timestamps that would retrigger it.
+    // A row that scrolls into view already delivered must not pop: only a rise from the rank this
+    // icon was first shown with does.
+    val rank = deliveryCheckRank(status)
+    var shownRank by remember { mutableIntStateOf(rank) }
     val scale = remember { Animatable(1f) }
-    LaunchedEffect(deliveryCheckRank(status)) {
-        if (deliveryCheckRank(status) >= 2) {
+    LaunchedEffect(rank) {
+        val previous = shownRank
+        shownRank = rank
+        if (rank > previous && rank >= 2) {
             scale.snapTo(1.3f)
             scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 900f))
         }
     }
 
-    val text = remember(first, second) {
-        androidx.compose.ui.text.buildAnnotatedString {
-            pushStyle(androidx.compose.ui.text.SpanStyle(color = first))
-            append("✓")
-            pop()
-            pushStyle(androidx.compose.ui.text.SpanStyle(color = second))
-            append("✓")
-            pop()
-        }
-    }
-    Text(
-        text = text,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Normal,
+    // Two glyphs, so a colour change only redraws them instead of laying out new text each frame.
+    Row(
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = statusDescription }
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
             },
-    )
+    ) {
+        Text(text = "✓", fontSize = 10.sp, fontWeight = FontWeight.Normal, color = first)
+        Text(text = "✓", fontSize = 10.sp, fontWeight = FontWeight.Normal, color = second)
+    }
+}
+
+/** Rows of one kind share a layout, so the list can reuse a scrolled-off row for the next. */
+private fun messageRowContentType(message: BitchatMessage): Any =
+    if (message.sender == "system") "system" else message.type
+
+/**
+ * The caller's padding plus the transcript's own. Wider side gutters than the old 12.dp: the
+ * redesign trades a little line length for a much calmer edge, and long monospace lines were
+ * running into the screen bezel.
+ */
+private fun transcriptPadding(outer: PaddingValues): PaddingValues = object : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+        ChatVisualTokens.TranscriptHorizontalPadding + outer.calculateLeftPadding(layoutDirection)
+    override fun calculateTopPadding(): Dp = 8.dp + outer.calculateTopPadding()
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+        ChatVisualTokens.TranscriptHorizontalPadding + outer.calculateRightPadding(layoutDirection)
+    override fun calculateBottomPadding(): Dp = 12.dp + outer.calculateBottomPadding()
 }

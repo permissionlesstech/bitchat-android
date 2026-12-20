@@ -1,12 +1,19 @@
 package com.bitchat.android.ui
 
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Hub
@@ -27,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -34,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -51,6 +59,7 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -60,6 +69,7 @@ import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.roundToInt
 
 /*
  * The Soft Paper transcript.
@@ -125,11 +135,16 @@ fun paperBubbleStyle(palette: BitchatPalette, isSelf: Boolean): PaperBubbleStyle
  * Card shape for one message: full corners, except where it meets the previous or next card of
  * the same run, on the speaker's side.
  */
-fun paperBubbleShape(isSelf: Boolean, startsRun: Boolean, endsRun: Boolean): Shape {
+fun paperBubbleShape(isSelf: Boolean, startsRun: Boolean, endsRun: Boolean): Shape =
+    paperBubbleShape(isSelf, top = paperRunCorner(startsRun), bottom = paperRunCorner(endsRun))
+
+/** The speaker-side corner of a card: fully round where a run starts or ends, tight inside it. */
+fun paperRunCorner(open: Boolean): Dp =
+    if (open) ChatVisualTokens.BubbleCornerRadius else ChatVisualTokens.BubbleTailRadius
+
+/** [top] and [bottom] are the speaker-side corners; the far side is always fully round. */
+fun paperBubbleShape(isSelf: Boolean, top: Dp, bottom: Dp): Shape {
     val full = ChatVisualTokens.BubbleCornerRadius
-    val joined = ChatVisualTokens.BubbleTailRadius
-    val top = if (startsRun) full else joined
-    val bottom = if (endsRun) full else joined
     return if (isSelf) {
         RoundedCornerShape(topStart = full, topEnd = top, bottomEnd = bottom, bottomStart = full)
     } else {
@@ -276,7 +291,11 @@ fun PaperMessageFrame(
     // A failed send drops out of ink onto a plain card, so it reads as "not sent" at a glance;
     // its content colours must follow the card, not the ink.
     val style = remember(palette, isSelf, failed) { paperBubbleStyle(palette, isSelf && !failed) }
-    val shape = remember(isSelf, showSender, endsRun) { paperBubbleShape(isSelf, showSender, endsRun) }
+    // Animated: a same-sender arrival ends the run one card later, and the previous card's corner
+    // should tighten with the list's glide rather than snap in a single frame.
+    val topCorner by animateDpAsState(paperRunCorner(showSender), RunChangeSpec, label = "runTopCorner")
+    val bottomCorner by animateDpAsState(paperRunCorner(endsRun), RunChangeSpec, label = "runBottomCorner")
+    val shape = remember(isSelf, topCorner, bottomCorner) { paperBubbleShape(isSelf, topCorner, bottomCorner) }
     val longPress: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         onLongPress?.invoke()
@@ -295,50 +314,101 @@ fun PaperMessageFrame(
                 onLongPress = longPress,
             )
         }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val maxCard = maxWidth * ChatVisualTokens.BubbleMaxWidthFraction
-            Column(
-                modifier = Modifier.align(if (isSelf) Alignment.CenterEnd else Alignment.CenterStart),
-                horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start,
+        Column(horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start) {
+            CompositionLocalProvider(
+                LocalPaperBubbleStyle provides style,
+                LocalContentColor provides style.content,
             ) {
-                CompositionLocalProvider(
-                    LocalPaperBubbleStyle provides style,
-                    LocalContentColor provides style.content,
-                ) {
-                    if (card) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = maxCard)
-                                .paperSurface(
-                                    palette = palette,
-                                    shape = shape,
-                                    color = style.container,
-                                    elevation = if (style.isInk) PaperElevation.Flat else PaperElevation.Raised,
-                                ).then(
-                                    if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
-                                )
-                                .combinedClickable(
-                                    interactionSource = null,
-                                    indication = null,
-                                    enabled = onLongPress != null,
-                                    onClick = {},
-                                    onLongClick = longPress,
-                                )
-                                .padding(contentPadding),
-                            content = content,
-                        )
-                    } else {
-                        Column(modifier = Modifier.widthIn(max = maxCard), content = content)
-                    }
-                    below?.invoke(this)
+                if (card) {
+                    Column(
+                        modifier = Modifier
+                            .maxWidthFraction(ChatVisualTokens.BubbleMaxWidthFraction)
+                            .paperSurface(
+                                palette = palette,
+                                shape = shape,
+                                color = style.container,
+                                elevation = if (style.isInk) PaperElevation.Flat else PaperElevation.Raised,
+                            ).then(
+                                if (failed) Modifier.border(1.dp, palette.accentRed.copy(alpha = 0.45f), shape) else Modifier
+                            )
+                            .combinedClickable(
+                                interactionSource = null,
+                                indication = null,
+                                enabled = onLongPress != null,
+                                onClick = {},
+                                onLongClick = longPress,
+                            )
+                            .padding(contentPadding),
+                        content = content,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.maxWidthFraction(ChatVisualTokens.BubbleMaxWidthFraction),
+                        content = content,
+                    )
                 }
+                below?.invoke(this)
             }
         }
-        row.reactions?.invoke()
-        if (endsRun || failed) {
-            PaperMessageMeta(message = message, isSelf = isSelf, timeFormatter = timeFormatter)
-        }
+        AnimatedRowSlot(row.reactions)
+        AnimatedRowSlot(
+            if (endsRun || failed) {
+                { PaperMessageMeta(message = message, isSelf = isSelf, timeFormatter = timeFormatter) }
+            } else {
+                null
+            }
+        )
     }
+}
+
+private val RunChangeSpec = tween<Dp>(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+
+private class HeldSlot { var content: (@Composable () -> Unit)? = null }
+
+/**
+ * A part of a message row that comes and goes after the row is on screen: its reactions, or the
+ * time label that moves to the next card when the same sender writes again. The row grows and
+ * shrinks with it instead of moving every message above it in one frame. A row composed with the
+ * slot already present (scrolled into view, or just arrived) shows it without animating.
+ *
+ * Unclipped, so reaction chips tucked onto the card keep their overlap and shadow. The last
+ * content is held through the exit, which otherwise would have nothing left to show.
+ */
+@Composable
+internal fun ColumnScope.AnimatedRowSlot(content: (@Composable () -> Unit)?) {
+    val held = remember { HeldSlot() }
+    if (content != null) held.content = content
+    AnimatedVisibility(
+        visible = content != null,
+        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            expandFrom = Alignment.Top,
+            clip = false,
+        ),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            shrinkTowards = Alignment.Top,
+            clip = false,
+        ),
+    ) {
+        held.content?.invoke()
+    }
+}
+
+/**
+ * Caps the width at [fraction] of the width on offer. Does what a BoxWithConstraints would,
+ * without a subcomposition for every row of the transcript.
+ */
+internal fun Modifier.maxWidthFraction(fraction: Float): Modifier = layout { measurable, constraints ->
+    val cap = if (constraints.hasBoundedWidth) {
+        (constraints.maxWidth * fraction).roundToInt()
+    } else {
+        constraints.maxWidth
+    }
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = minOf(constraints.minWidth, cap), maxWidth = cap)
+    )
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** Background narration ("Tor started"), centred and quiet. */

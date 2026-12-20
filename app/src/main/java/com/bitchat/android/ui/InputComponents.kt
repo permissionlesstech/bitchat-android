@@ -435,7 +435,25 @@ fun MessageInput(
                 ),
             verticalAlignment = Alignment.Bottom
         ) {
-            if (showBridgeScopeToggle && !isRecording) {
+            // Slides away while recording rather than vanishing, so the field and its waveform
+            // do not jump sideways under the user's thumb.
+            val showBridgeToggle = showBridgeScopeToggle && !isRecording
+            val fieldStartPadding by animateDpAsState(
+                targetValue = if (showBridgeToggle) 6.dp else 18.dp,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                label = "composerFieldStart",
+            )
+            AnimatedVisibility(
+                visible = showBridgeToggle,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandHorizontally(
+                    tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Start,
+                ),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkHorizontally(
+                    tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Start,
+                ),
+            ) {
                 val bridgeCyan = palette.accentPurple
                 val scopeDescription = stringResource(
                     if (bridgeNearbyOnly) R.string.cd_bridge_scope_nearby_only
@@ -464,7 +482,7 @@ fun MessageInput(
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        start = if (showBridgeScopeToggle && !isRecording) 6.dp else 18.dp,
+                        start = fieldStartPadding,
                         end = 4.dp,
                         top = 15.dp,
                         bottom = 15.dp
@@ -857,7 +875,13 @@ fun CommandSuggestionsBox(
 
     Column(
         modifier = modifier
+            // As tall as the mention picker at most: the full command list is taller than the
+            // space above the keyboard, and every change of this panel's height moves the
+            // conversation behind it.
+            .heightIn(max = MentionSuggestionsMaxHeight)
             .paperSurface(LocalBitchatPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
+            // Narrowing the list as the user types eases the panel shorter instead of snapping.
+            .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
             .verticalScroll(rememberScrollState())
             .padding(vertical = 6.dp)
     ) {
@@ -934,13 +958,15 @@ fun MentionSuggestionsBox(
     LazyColumn(
         modifier = modifier
             .heightIn(max = MentionSuggestionsMaxHeight)
+            // The surface sits outside the size animation: animateContentSize clips to its
+            // bounds, which would cut the floating shadow off.
+            .paperSurface(palette, MentionSuggestionsShape, elevation = PaperElevation.Floating)
             .animateContentSize(
                 animationSpec = tween(
                     BitchatMotion.STANDARD_MS,
                     easing = FastOutSlowInEasing
                 )
-            )
-            .paperSurface(palette, MentionSuggestionsShape, elevation = PaperElevation.Floating),
+            ),
         contentPadding = PaddingValues(vertical = MentionSuggestionsVerticalPadding)
     ) {
         items(
