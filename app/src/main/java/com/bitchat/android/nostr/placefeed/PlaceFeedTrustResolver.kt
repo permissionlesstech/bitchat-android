@@ -38,10 +38,12 @@ object PlaceFeedTrustResolver {
 
             val manager = identityManager(context)
             val fingerprint = manager.generateFingerprint(noiseKey)
-            if (manager.isVerifiedFingerprint(fingerprint)) {
-                PlaceFeedAuthorTrust.VERIFIED
-            } else {
-                PlaceFeedAuthorTrust.FAVORITE
+            when {
+                manager.isVerifiedFingerprint(fingerprint) -> PlaceFeedAuthorTrust.VERIFIED
+                // A stored Nostr association alone is not a favorite: relationships are also
+                // created (and kept after unfavoriting) with isFavorite = false.
+                favorites.getFavoriteStatus(noiseKey)?.isFavorite == true -> PlaceFeedAuthorTrust.FAVORITE
+                else -> PlaceFeedAuthorTrust.NONE
             }
         } catch (_: Exception) {
             PlaceFeedAuthorTrust.NONE

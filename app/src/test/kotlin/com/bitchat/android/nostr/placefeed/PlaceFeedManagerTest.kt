@@ -396,6 +396,33 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun reactionToANeighborCellPostIsScopedToThatCell() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = true)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val neighbor = com.bitchat.android.geohash.Geohash
+            .neighborsSamePrecision(syntheticGeohash).first().lowercase()
+        val neighborPost = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic post from the next cell over",
+            geohash = neighbor,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(neighborPost)
+        val post = manager.posts.value.single()
+        assertEquals(neighbor, post.geohash)
+
+        manager.toggleReaction("🔥", post)
+        awaitCondition { harness.sentEvents.any { it.first.kind == NostrKind.REACTION } }
+        val reaction = harness.sentEvents.first { it.first.kind == NostrKind.REACTION }.first
+        val gTags = reaction.tags.filter { it.firstOrNull() == "g" }.map { it[1] }
+        assertEquals(listOf(neighbor), gTags)
+    }
+
+    @Test
     fun reopeningAPlaceAcceptsEventsTheRelaysReplay() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher)

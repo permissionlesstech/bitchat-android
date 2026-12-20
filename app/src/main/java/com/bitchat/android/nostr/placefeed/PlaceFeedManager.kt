@@ -579,7 +579,10 @@ class PlaceFeedManager internal constructor(
             null
         }
 
-        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        // Scope the reaction (and its retraction) to the post's own cell, not the viewer's
+        // center: a neighbor-cell post's readers subscribe by that cell's `g` tag.
+        val targetGeohash = post.geohash.ifEmpty { current.geohash }
+        val relays = relaysForTarget(deps, current.geohash, targetGeohash)
         if (relays.isEmpty()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
@@ -636,7 +639,7 @@ class PlaceFeedManager internal constructor(
                         val deletion = NostrProtocol.createDeleteEvent(
                             eventID = reactionEventId,
                             senderIdentity = signer,
-                            geohash = current.geohash,
+                            geohash = targetGeohash,
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
                         if (generation != sessionGeneration) return@launchTracked
@@ -652,7 +655,7 @@ class PlaceFeedManager internal constructor(
                         emoji = normalizedEmoji,
                         targetEventID = targetId,
                         targetAuthorPubkey = post.pubkey,
-                        geohash = current.geohash,
+                        geohash = targetGeohash,
                         senderIdentity = placeIdentity,
                         createdAtSeconds = deps.nowSeconds().toInt()
                     )
@@ -695,7 +698,7 @@ class PlaceFeedManager internal constructor(
             null
         }
 
-        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        val relays = relaysForTarget(deps, current.geohash, post.geohash.ifEmpty { current.geohash })
         if (relays.isEmpty()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
@@ -1115,6 +1118,21 @@ class PlaceFeedManager internal constructor(
         inboundChannel = null
         inboundJob?.cancel()
         inboundJob = null
+    }
+
+    /**
+     * Relays for an event about a post in [targetGeohash]: that cell's closest relays (where its
+     * own readers look) plus the viewer's [centerGeohash] relays (where this feed subscribes).
+     */
+    private fun relaysForTarget(
+        deps: PlaceFeedDependencies,
+        centerGeohash: String,
+        targetGeohash: String
+    ): List<String> {
+        val center = runCatching { deps.relayLookup(centerGeohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        if (targetGeohash == centerGeohash) return center
+        val target = runCatching { deps.relayLookup(targetGeohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        return (target + center).distinct()
     }
 
     /** Launches publishing work that panic wipe can cancel. */
