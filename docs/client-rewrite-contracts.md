@@ -100,3 +100,12 @@ names and values; this exception must not change recipient or address-tag
 matching. Relay-side filtering is unchanged, so this only covers events delivered
 to the client. `LocationNotesCaseAndExpiryTest` covers these boundaries with
 synthetic fixtures.
+
+### Embedded Nostr frame bound
+
+The embedded Base64 decoder bounds the complete wire frame before allocation,
+including v2 headers, identifiers, route hops, signature and padding. The
+binary parser separately enforces the unchanged 10 MiB payload cap. Framing
+allowance must not cause a valid maximum payload to be rejected, or let an
+oversized declared payload through. `NostrEmbeddedPacketDecoderTest` covers
+both cases with synthetic frames.

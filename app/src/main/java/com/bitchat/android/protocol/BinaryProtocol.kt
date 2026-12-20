@@ -223,6 +223,12 @@ object BinaryProtocol {
     private const val SENDER_ID_SIZE = 8
     private const val RECIPIENT_ID_SIZE = 8
     private const val SIGNATURE_SIZE = 64
+
+    // The payload cap excludes framing. Reuse PacketPayloadLimits' overhead
+    // bound (v2 header, IDs, route hops, compressed-size prefix, signature, padding).
+    const val MAX_WIRE_FRAME_LENGTH =
+        com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH +
+            PacketPayloadLimits.MAX_FRAME_OVERHEAD_BYTES
     object Flags {
         const val HAS_RECIPIENT: UByte = 0x01u
         const val HAS_SIGNATURE: UByte = 0x02u
