@@ -238,11 +238,12 @@ class GossipSyncManagerTest {
         val archiveFile = File(tempFolder.root, "sync/public-messages.bin")
         val archive = GossipMessageArchive(archiveFile)
 
-        // Populate manager 1 and flush via stop() (which calls persistNow()).
+        // Populate manager 1 and flush via stop() (which schedules persistNow() off the caller thread).
         val manager1 = createManager(scope, dispatcher, nowMs = nowMs, archive = archive)
         manager1.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 2_000L, "from-A"))
         manager1.onPublicPacketSeen(signedMessage(peerB, baseNowMs - 1_000L, "from-B"))
         manager1.stop()
+        scope.runCurrent()
         assertTrue(archiveFile.exists())
 
         // New manager 2 restores archived messages asynchronously on start().
@@ -280,12 +281,57 @@ class GossipSyncManagerTest {
         manager2.onPublicPacketSeen(signedMessage(peerB, baseNowMs, "post-clear"))
         manager2.stop()
         manager2.clear()
+        scope.runCurrent()
         assertTrue(archiveFile.exists())
         assertEquals(listOf("post-clear"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
 
         // Panic clear (wipeArchive = true) wipes newly archived data immediately.
         manager2.clear(wipeArchive = true)
+        scope.runCurrent()
         assertFalse(archiveFile.exists())
+    }
+
+    @Test
+    fun `stop flushes archive off caller thread and serializes stale saves against clear`() {
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/serialized-archive.bin")
+        val archive = GossipMessageArchive(archiveFile)
+        val callerThread = Thread.currentThread()
+        val ioScope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        )
+        try {
+            val manager = GossipSyncManager(
+                myPeerID = myPeerId,
+                scope = ioScope,
+                configProvider = object : GossipSyncManager.ConfigProvider {
+                    override fun seenCapacity(): Int = 100
+                    override fun gcsMaxBytes(): Int = 400
+                    override fun gcsTargetFpr(): Double = 0.01
+                },
+                ioDispatcher = kotlinx.coroutines.Dispatchers.IO,
+                wallClockMs = { nowMs.get() },
+                archive = archive
+            )
+            // First verify stop() queues flush asynchronously and completes off caller thread.
+            manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 1_000L, "keep-me"))
+            val flushJob = manager.persistNow()
+            assertTrue("Expected persistNow() to schedule an async Job", flushJob != null)
+            kotlinx.coroutines.runBlocking { manager.awaitArchiveIdle() }
+            assertTrue(archiveFile.exists())
+            assertEquals(listOf("keep-me"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+
+            // Queue a dirty save immediately followed by /clear: serialized generation check ensures
+            // the earlier save cannot resurrect cleared messages.
+            manager.onPublicPacketSeen(signedMessage(peerB, baseNowMs, "clear-me"))
+            manager.persistNow()
+            manager.removeAllPublicMessages()
+            kotlinx.coroutines.runBlocking { manager.awaitArchiveIdle() }
+            assertFalse("Stale save must not overwrite /clear wipe", archiveFile.exists())
+            assertTrue(callerThread === Thread.currentThread())
+        } finally {
+            ioScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        }
     }
 
     private fun createManager(

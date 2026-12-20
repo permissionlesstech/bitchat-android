@@ -120,10 +120,15 @@ class GossipSyncManager(
     // Per-requesting-peer response timestamps for rate limiting (max 8 per 30s)
     private val peerResponseTimestamps = ConcurrentHashMap<String, ArrayDeque<Long>>()
 
-    // Archive coordination
+    // Archive coordination: all file I/O runs serialized off the caller/main thread on a
+    // SupervisorJob-backed single-threaded IO dispatcher so stop() flushes survive serviceScope
+    // teardown, and every generation check + save/wipe executes atomically under archiveIoLock.
     private val archiveRestored = AtomicBoolean(false)
     private val archiveGeneration = AtomicLong(0L)
     @Volatile private var archiveDirty = false
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val archiveIoScope = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(1))
+    private val archiveIoLock = Any()
 
     // Snapshot & GCS payload cache per SyncTypeFlags, invalidated on any packet/config change
     private data class CachedSnapshot(
@@ -237,8 +242,9 @@ class GossipSyncManager(
 
     @Synchronized
     fun clear(wipeArchive: Boolean = false) {
+        var wipeGeneration: Long? = null
         if (wipeArchive) {
-            archiveGeneration.incrementAndGet()
+            wipeGeneration = archiveGeneration.incrementAndGet()
             archiveRestored.set(true)
             archiveDirty = false
         }
@@ -251,23 +257,37 @@ class GossipSyncManager(
         latestAnnouncementByPeer.clear()
         peerResponseTimestamps.clear()
         invalidateSnapshotCache(clearReferences = true)
-        if (wipeArchive) {
-            runCatching { archive?.wipe() }
+        if (wipeArchive && archive != null && wipeGeneration != null) {
+            val expectedGen = wipeGeneration
+            archiveIoScope.launch {
+                wipeArchiveIfCurrent(expectedGen)
+            }
         }
         Log.d(TAG, "Cleared gossip sync caches (wipeArchive=$wipeArchive)")
     }
 
-    /** Persists dirty public message archive immediately (e.g. on stop/background). */
-    fun persistNow() {
-        if (archive == null || !archiveDirty) return
+    /** Schedules an off-main-thread flush of the dirty public message archive (e.g. on stop/background). */
+    fun persistNow(): Job? {
+        if (archive == null || !archiveDirty) return null
         val gen = archiveGeneration.get()
         val snapshot = snapshotPublicMessagesForArchive()
         archiveDirty = false
-        if (!persistArchiveSnapshotIfCurrent(gen, snapshot)) {
-            if (archiveGeneration.get() == gen) {
-                archiveDirty = true
+        return archiveIoScope.launch {
+            if (!persistArchiveSnapshotIfCurrent(gen, snapshot)) {
+                synchronized(archiveIoLock) {
+                    if (archiveGeneration.get() == gen) {
+                        archiveDirty = true
+                    }
+                }
             }
         }
+    }
+
+    /** Suspends until all previously queued archive save/wipe tasks have completed on [archiveIoScope]. */
+    suspend fun awaitArchiveIdle() {
+        val done = CompletableDeferred<Unit>()
+        archiveIoScope.launch { done.complete(Unit) }
+        done.await()
     }
 
     fun scheduleInitialSync(delayMs: Long = 5_000L) {
@@ -685,18 +705,21 @@ class GossipSyncManager(
         if (!archiveRestored.compareAndSet(false, true)) return
         val gen = archiveGeneration.get()
         restoreJob?.cancel()
-        restoreJob = scope.launch(ioDispatcher) {
+        restoreJob = archiveIoScope.launch {
             restoreFromArchive(store, gen)
         }
     }
 
     private fun restoreFromArchive(store: GossipMessageArchive, expectedGeneration: Long) {
         val now = wallClockMs()
-        val restored = store.load(
-            nowMs = now,
-            maxAgeMs = PUBLIC_MESSAGE_MAX_AGE_MS,
-            maxFutureSkewMs = PUBLIC_PACKET_FUTURE_SKEW_MS
-        )
+        val restored = synchronized(archiveIoLock) {
+            if (archiveGeneration.get() != expectedGeneration) return
+            store.load(
+                nowMs = now,
+                maxAgeMs = PUBLIC_MESSAGE_MAX_AGE_MS,
+                maxFutureSkewMs = PUBLIC_PACKET_FUTURE_SKEW_MS
+            )
+        }
         if (restored.isEmpty()) return
         val cap = configProvider.seenCapacity().coerceAtLeast(1)
         var added = 0
@@ -746,8 +769,18 @@ class GossipSyncManager(
         packets: List<BitchatPacket>
     ): Boolean {
         val store = archive ?: return true
-        if (archiveGeneration.get() != expectedGeneration) return true
-        return store.save(packets)
+        return synchronized(archiveIoLock) {
+            if (archiveGeneration.get() != expectedGeneration) return@synchronized true
+            store.save(packets)
+        }
+    }
+
+    private fun wipeArchiveIfCurrent(expectedGeneration: Long): Boolean {
+        val store = archive ?: return true
+        return synchronized(archiveIoLock) {
+            if (archiveGeneration.get() != expectedGeneration) return@synchronized true
+            store.wipe()
+        }
     }
 
     // Periodically remove stale announcements ONLY; 6-hour public messages remain until expiry,
@@ -851,14 +884,14 @@ class GossipSyncManager(
         if (archive != null) {
             val snapshot = snapshotPublicMessagesForArchive()
             archiveDirty = false
-            if (scope.isActive) {
-                scope.launch(ioDispatcher) {
-                    if (!persistArchiveSnapshotIfCurrent(gen, snapshot) && archiveGeneration.get() == gen) {
-                        archiveDirty = true
+            archiveIoScope.launch {
+                if (!persistArchiveSnapshotIfCurrent(gen, snapshot)) {
+                    synchronized(archiveIoLock) {
+                        if (archiveGeneration.get() == gen) {
+                            archiveDirty = true
+                        }
                     }
                 }
-            } else {
-                persistArchiveSnapshotIfCurrent(gen, snapshot)
             }
         }
     }
@@ -878,15 +911,9 @@ class GossipSyncManager(
         if (changed) {
             invalidateSnapshotCache(clearReferences = true)
         }
-        val store = archive ?: return
-        if (scope.isActive) {
-            scope.launch(ioDispatcher) {
-                if (archiveGeneration.get() == gen) {
-                    store.wipe()
-                }
-            }
-        } else {
-            store.wipe()
+        if (archive == null) return
+        archiveIoScope.launch {
+            wipeArchiveIfCurrent(gen)
         }
     }
 
