@@ -844,8 +844,10 @@ class NostrRelayManager internal constructor(
 
     /**
      * Publishes [event] to the connected default DM relays (plus any validated [extraRelayUrls])
-     * and reports whether at least one accepted it via NIP-01 `OK`.
-     * Unlike [sendEvent], nothing is queued for later. The caller keeps the message and retries.
+     * and reports whether at least one connected relay accepted it via NIP-01 `OK`.
+     * Unlike [sendEvent], nothing is queued for the default relays: the caller keeps the message
+     * and retries. Requested inbox relays that are still connecting get the event queued, since
+     * the caller stops retrying once a default relay accepts it.
      */
     fun sendEventConfirmed(
         event: NostrEvent,
@@ -862,7 +864,12 @@ class NostrRelayManager internal constructor(
             .filter { it.isConnected && it.url in targetSet }
             .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
         if (sockets.isEmpty()) return onResult(false)
-        publishConfirmations.expect(event.id, sockets.mapTo(HashSet()) { it.first }, onResult)
+        val connectedUrls = sockets.mapTo(HashSet()) { it.first }
+        // An inbox relay requested just now is still connecting, and a default relay's OK ends the
+        // caller's retries, so the event waits in the queue for that inbox to connect.
+        val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in DEFAULT_RELAYS }
+        if (connectingInboxes.isNotEmpty()) sendEvent(event, relayUrls = connectingInboxes)
+        publishConfirmations.expect(event.id, connectedUrls, onResult)
         scope.launch {
             sockets.forEach { (relayUrl, webSocket) ->
                 if (!sendToRelay(event, webSocket, relayUrl)) {

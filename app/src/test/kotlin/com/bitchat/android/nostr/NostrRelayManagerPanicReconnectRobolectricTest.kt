@@ -427,6 +427,46 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
         assertEquals(listOf(true, false, false), results)
     }
 
+    @Test
+    fun `confirmed publish queues the event for an inbox relay that is still connecting`() {
+        val (privateKey, publicKey) = NostrCrypto.generateKeyPair()
+        val event = NostrEvent(
+            pubkey = publicKey,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP,
+            tags = emptyList(),
+            content = "group delivery"
+        ).sign(privateKey)
+        val results = mutableListOf<Boolean>()
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (defaultSocket, defaultListener) = factory.openedWithListeners.first()
+        defaultListener.onOpen(defaultSocket, switchingProtocols(defaultSocket))
+
+        val inbox = "wss://member-inbox.example.org"
+        manager.sendEventConfirmed(event, extraRelayUrls = listOf(inbox)) { results += it }
+        dispatcher.scheduler.runCurrent()
+        defaultListener.onMessage(defaultSocket, """["OK","${event.id}",true,""]""")
+        dispatcher.scheduler.runCurrent()
+        // The default relay's answer completes the send before the inbox has connected.
+        assertEquals(listOf(true), results)
+        val (inboxSocket, inboxListener) = factory.openedWithListeners.single { it.first.url == inbox }
+        assertFalse(inboxSocket.sent.any { event.id in it })
+
+        inboxListener.onOpen(inboxSocket, switchingProtocols(inboxSocket))
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(inboxSocket.sent.any { event.id in it })
+    }
+
+    private fun switchingProtocols(socket: WebSocket): okhttp3.Response =
+        okhttp3.Response.Builder()
+            .request(socket.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(101)
+            .message("Switching Protocols")
+            .build()
+
     private fun connectAndForgetInitialSockets(): List<FakeWebSocket> {
         manager.connect()
         dispatcher.scheduler.runCurrent()
