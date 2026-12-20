@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.core.ui.component.button.CloseButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,10 +41,11 @@ fun BitchatSheetTopBar(
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background.copy(alpha = backgroundAlpha),
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-            actionIconContentColor = MaterialTheme.colorScheme.onSurface
+            containerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
+            scrolledContainerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
+            titleContentColor = LocalBitchatPalette.current.ink,
+            navigationIconContentColor = LocalBitchatPalette.current.ink,
+            actionIconContentColor = LocalBitchatPalette.current.ink
         ),
         modifier = modifier
     )
@@ -70,22 +73,31 @@ fun BitchatSheetCenterTopBar(
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background.copy(alpha = backgroundAlpha),
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-            actionIconContentColor = MaterialTheme.colorScheme.onSurface
+            containerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
+            scrolledContainerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
+            titleContentColor = LocalBitchatPalette.current.ink,
+            navigationIconContentColor = LocalBitchatPalette.current.ink,
+            actionIconContentColor = LocalBitchatPalette.current.ink
         ),
         modifier = modifier
     )
 }
 
+/**
+ * Sheet title: sans, semibold, with an optional mono caption underneath (`4 PEERS · ENCRYPTED`).
+ */
 @Composable
-fun BitchatSheetTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.Bold,
-            fontFamily = BitchatFontFamily
+fun BitchatSheetTitle(text: String, subtitle: String? = null) {
+    androidx.compose.foundation.layout.Column {
+        Text(
+            text = text,
+            style = PaperType.title,
+            color = LocalBitchatPalette.current.ink,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-    )
+        if (subtitle != null) {
+            MonoLabel(text = subtitle)
+        }
+    }
 }

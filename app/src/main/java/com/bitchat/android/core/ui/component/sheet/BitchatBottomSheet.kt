@@ -1,6 +1,11 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +20,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -59,17 +67,36 @@ fun BitchatBottomSheet(
         }
     }
 
+    val palette = LocalBitchatPalette.current
+    // Soft Paper: the sheet is a fresh sheet of the same paper, laid over a warm ink scrim, with a
+    // short hairline grip so it reads as something you can pull down.
     ModalBottomSheet(
         modifier = modifier.statusBarsPadding(),
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        dragHandle = null,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        dragHandle = { PaperSheetGrip() },
+        shape = PaperShapes.Sheet,
+        containerColor = palette.paper,
+        contentColor = palette.ink,
+        scrimColor = palette.shadow.copy(alpha = if (palette.isDark) 0.6f else 0.32f),
+        tonalElevation = 0.dp,
         contentWindowInsets = contentWindowInsets,
     ) {
         CompositionLocalProvider(LocalSheetDismiss provides animatedDismiss) {
             content()
         }
+    }
+}
+
+/** The grip at the top of every sheet. */
+@Composable
+fun PaperSheetGrip(modifier: Modifier = Modifier) {
+    val palette = LocalBitchatPalette.current
+    Box(modifier = modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(width = 36.dp, height = 4.dp)
+                .background(if (palette.isDark) palette.hairline else palette.inkFaint.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
+        )
     }
 }

@@ -25,29 +25,39 @@ internal val BitchatFontFamily = FontFamily(
 
 /** Exact typography, spacing, and opacity values exported for the chat transcript. */
 internal object ChatVisualTokens {
-    val MessageBodyFontSize: TextUnit = 14.sp
-    val MessageBodyLineHeight: TextUnit = 20.sp
-    val SenderFontSize: TextUnit = 14.sp
+    val MessageBodyFontSize: TextUnit = 15.sp
+    val MessageBodyLineHeight: TextUnit = 21.sp
+    val SenderFontSize: TextUnit = 13.sp
     val SenderLineHeight: TextUnit = 16.sp
+
+    /** The Matrix (text-only) transcript keeps the original mono metrics. */
+    val MatrixBodyFontSize: TextUnit = 14.sp
+    val MatrixBodyLineHeight: TextUnit = 20.sp
     val SystemActionFontSize: TextUnit = 12.sp
     val SystemActionLineHeight: TextUnit = 16.sp
     val SystemTimeFontSize: TextUnit = 10.sp
 
-    val MessageItemSpacing: Dp = 8.dp
-    val SenderTopPadding: Dp = 8.dp
-    val SenderToBodySpacing: Dp = 4.dp
+    val MessageItemSpacing: Dp = 4.dp
+    val SenderTopPadding: Dp = 12.dp
+    val SenderToBodySpacing: Dp = 5.dp
 
-    // MARK: - Bubble geometry (ChatUiMode.Bubbles)
+    // MARK: - Bubble geometry (ChatUiMode.Bubbles, the Soft Paper transcript)
 
-    /** Rounded corner on the three "free" corners of a message bubble. */
-    val BubbleCornerRadius: Dp = 16.dp
+    /** Corner on every free corner of a message card. */
+    val BubbleCornerRadius: Dp = 22.dp
 
-    /** Tightened corner on the speaker's own side, giving the bubble a subtle tail. */
-    val BubbleTailRadius: Dp = 4.dp
+    /**
+     * Corner on the speaker's side where two cards of one run meet, so a run reads as one
+     * stacked paper object instead of separate tails.
+     */
+    val BubbleTailRadius: Dp = 8.dp
 
     /** Padding inside a bubble, around the text. */
-    val BubblePaddingHorizontal: Dp = 12.dp
-    val BubblePaddingVertical: Dp = 8.dp
+    val BubblePaddingHorizontal: Dp = 15.dp
+    val BubblePaddingVertical: Dp = 10.dp
+
+    /** Horizontal inset of the whole transcript from the screen edges. */
+    val TranscriptHorizontalPadding: Dp = 14.dp
 
     /** A bubble never grows past this fraction of the list width, so long lines still wrap. */
     const val BubbleMaxWidthFraction: Float = 0.80f
@@ -66,14 +76,22 @@ internal object ChatVisualTokens {
     const val MutedTextAlpha: Float = 0.50f
 
     val MessageBodyStyle = TextStyle(
-        fontFamily = BitchatFontFamily,
+        fontFamily = PaperSansFamily,
         fontWeight = FontWeight.Normal,
         fontSize = MessageBodyFontSize,
         lineHeight = MessageBodyLineHeight,
     )
 
-    val SenderStyle = TextStyle(
+    /** Body of the Matrix transcript: the original terminal look. */
+    val MatrixBodyStyle = TextStyle(
         fontFamily = BitchatFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = MatrixBodyFontSize,
+        lineHeight = MatrixBodyLineHeight,
+    )
+
+    val SenderStyle = TextStyle(
+        fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = SenderFontSize,
         lineHeight = SenderLineHeight,

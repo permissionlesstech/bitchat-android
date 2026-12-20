@@ -5,40 +5,63 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Bitchat-specific color tokens that do not have a faithful Material 3 semantic role.
+ * Soft Paper colour tokens that have no faithful Material 3 semantic role.
  *
- * Standard backgrounds, surfaces, text, outlines, primary/secondary accents, and errors belong
- * to [androidx.compose.material3.MaterialTheme.colorScheme]. Keeping only the extra app semantics
- * here lets Material components inherit correct defaults without losing Bitchat's identity.
+ * The design language is two tones and very little noise: warm paper behind everything, white
+ * cards (or lifted charcoal at night) for other people's content and grouped settings, and solid
+ * ink for the user's own voice. Colour is spent only where it carries meaning: a peer's identity
+ * dot, mentions, a reply rail, the green "it worked" accent and the warm red of a failure.
+ *
+ * Standard backgrounds, surfaces, text, outlines and errors stay in
+ * [androidx.compose.material3.MaterialTheme.colorScheme] so stock Material components inherit
+ * the right defaults.
  */
 @Immutable
 data class BitchatPalette(
-    // MARK: - Form controls
-    /**
-     * Resting border for text inputs. Deliberately a neutral grey rather than the green-tinted
-     * Material outline: the composer is the one surface the user stares at while typing.
-     */
-    val inputOutline: Color,
-    /** Border for a focused text input. A step brighter, still neutral. */
-    val inputOutlineFocused: Color,
-    /**
-     * Fill for text inputs. Near-black / near-white and completely untinted, for the same reason
-     * as [inputOutline] — and because the composer sits on top of a green-tinted scrim, so any
-     * tint of its own compounds into something muddy.
-     */
-    val inputSurface: Color,
-    /** Fill for a focused text input. A barely perceptible lift. */
-    val inputSurfaceFocused: Color,
-    /** Resting disc behind the composer's action glyphs. Neutral grey. */
-    val inputButton: Color,
+    /** True for the night variant; used where the two variants differ in technique (shadow vs hairline). */
+    val isDark: Boolean,
 
-    // MARK: - Extra semantics
-    /** Timestamps, placeholders, section labels, disabled states. */
-    val textTertiary: Color,
+    // MARK: - Paper surfaces
+    /** The page itself: warm off-white by day, warm charcoal at night. */
+    val paper: Color,
+    /** A card sitting on the paper: other people's bubbles, grouped rows, sheets' content blocks. */
+    val card: Color,
+    /** A recessed well inside a card: inline chips, input wells, quoted blocks, file glyphs. */
+    val sunken: Color,
+    /** One-pixel rules and card outlines. */
+    val hairline: Color,
+
+    // MARK: - Ink
+    /** Primary text and the fill of the user's own bubbles and primary buttons. */
+    val ink: Color,
+    /** Text and glyphs drawn on [ink]. */
+    val onInk: Color,
+    /** Secondary text: subtitles, quotes, body copy in explanations. */
+    val inkMuted: Color,
+    /** Tertiary text: mono labels, timestamps, placeholders. */
+    val inkFaint: Color,
+
+    // MARK: - Accents
+    /** The single positive accent: links, "connected", success, the live dot. */
+    val accentGreen: Color,
     /** Self, mentions targeting you, unread DMs. */
     val accentOrange: Color,
     /** Nostr reachability. */
     val accentPurple: Color,
+    /** Failures and destructive actions. Warm, never pure red. */
+    val accentRed: Color,
+    /** Shadow tint for elevated cards in the day variant. */
+    val shadow: Color,
+
+    // MARK: - Form controls (kept for existing call sites)
+    val inputOutline: Color,
+    val inputOutlineFocused: Color,
+    val inputSurface: Color,
+    val inputSurfaceFocused: Color,
+    val inputButton: Color,
+
+    /** Timestamps, placeholders, section labels, disabled states. Alias of [inkFaint]. */
+    val textTertiary: Color,
 
     // MARK: - Deterministic peer colors
     /**
@@ -48,35 +71,61 @@ data class BitchatPalette(
     val peerColors: PeerColorStyle,
 )
 
-val DarkBitchatPalette = BitchatPalette(
-    inputOutline = Color(0xFF333635),
-    inputOutlineFocused = Color(0xFF5A605D),
-    inputSurface = Color(0xFF0B0B0B),
-    inputSurfaceFocused = Color(0xFF151515),
-    inputButton = Color(0xFF1E1E1E),
-    textTertiary = Color(0xFF6B776B),
-    accentOrange = Color(0xFFFF9F0A),
-    accentPurple = Color(0xFFBF5AF2),
-    peerColors = PeerColorStyle.Dark,
-)
+private val DayInk = Color(0xFF141414)
+private val NightInk = Color(0xFFF2EFEA)
 
 val LightBitchatPalette = BitchatPalette(
-    inputOutline = Color(0xFFCFD3D1),
-    inputOutlineFocused = Color(0xFF8E9490),
-    inputSurface = Color(0xFFFAFAFA),
-    inputSurfaceFocused = Color(0xFFF2F2F2),
-    inputButton = Color(0xFFE8E8E8),
-    textTertiary = Color(0xFF757F75),
-    accentOrange = Color(0xFFFF9500),
-    accentPurple = Color(0xFFAF52DE),
+    isDark = false,
+    paper = Color(0xFFF4F2EE),
+    card = Color(0xFFFFFFFF),
+    sunken = Color(0xFFEBE7DF),
+    hairline = Color(0xFFE2DED6),
+    ink = DayInk,
+    onInk = Color(0xFFF4F2EE),
+    inkMuted = Color(0xFF5C5850),
+    inkFaint = Color(0xFF8A867E),
+    accentGreen = Color(0xFF1F8A3D),
+    accentOrange = Color(0xFFC2570C),
+    accentPurple = Color(0xFF8A4FC4),
+    accentRed = Color(0xFFD4380D),
+    shadow = Color(0xFF141414),
+    inputOutline = Color(0xFFE2DED6),
+    inputOutlineFocused = Color(0xFFC9C4BA),
+    inputSurface = Color(0xFFFFFFFF),
+    inputSurfaceFocused = Color(0xFFFFFFFF),
+    inputButton = Color(0xFFEBE7DF),
+    textTertiary = Color(0xFF8A867E),
     peerColors = PeerColorStyle.Light,
+)
+
+val DarkBitchatPalette = BitchatPalette(
+    isDark = true,
+    paper = Color(0xFF121110),
+    card = Color(0xFF1D1C1A),
+    sunken = Color(0xFF282623),
+    hairline = Color(0xFF2E2B28),
+    ink = NightInk,
+    onInk = Color(0xFF141414),
+    inkMuted = Color(0xFFB5B0A8),
+    inkFaint = Color(0xFF8A857D),
+    accentGreen = Color(0xFF5BC97A),
+    accentOrange = Color(0xFFFF9F43),
+    accentPurple = Color(0xFFC08CF2),
+    accentRed = Color(0xFFFF7A59),
+    shadow = Color(0xFF000000),
+    inputOutline = Color(0xFF2E2B28),
+    inputOutlineFocused = Color(0xFF44403B),
+    inputSurface = Color(0xFF1D1C1A),
+    inputSurfaceFocused = Color(0xFF22211E),
+    inputButton = Color(0xFF282623),
+    textTertiary = Color(0xFF8A857D),
+    peerColors = PeerColorStyle.Dark,
 )
 
 val LocalBitchatPalette = staticCompositionLocalOf { DarkBitchatPalette }
 
 /**
- * Motion tokens. The redesign leans on short, snappy transitions: long durations read as
- * sluggish on a chat surface where the user is scanning quickly.
+ * Motion tokens. Short and soft: paper does not bounce, it settles.
  */
 object BitchatMotion {
     /** Icon tints, text colors, small fills. */

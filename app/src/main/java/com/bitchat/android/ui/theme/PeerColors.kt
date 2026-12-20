@@ -23,11 +23,11 @@ data class PeerColorStyle(
     val value: Float,
 ) {
     companion object {
-        /** Soft pastels that stay bright enough on near-black chat surfaces. */
-        val Dark = PeerColorStyle(saturation = 0.55f, value = 0.82f)
+        /** Soft pastels that stay bright enough on warm charcoal paper. */
+        val Dark = PeerColorStyle(saturation = 0.45f, value = 0.85f)
 
-        /** Deeper, less saturated tones that stay readable on near-white surfaces. */
-        val Light = PeerColorStyle(saturation = 0.70f, value = 0.42f)
+        /** Inky mid-tones that stay readable on warm off-white paper and white cards. */
+        val Light = PeerColorStyle(saturation = 0.62f, value = 0.55f)
     }
 }
 
