@@ -40,6 +40,22 @@ import kotlinx.coroutines.launch
  */
 val LocalSheetDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** How a destination is presented, which decides how its header offers the way out. */
+enum class Presentation {
+    /** Slides up over what is beneath it: a close (X) at the end of its header. */
+    Sheet,
+
+    /** Pushed full screen and slid in from the side: a back arrow at the start of its header. */
+    Page,
+}
+
+/**
+ * The presentation of the nearest enclosing container. [BitchatBottomSheet] provides
+ * [Presentation.Sheet] and the full-screen page container provides [Presentation.Page], so a
+ * sheet opened from inside a page still gets its close button.
+ */
+val LocalPresentation = staticCompositionLocalOf { Presentation.Sheet }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitchatBottomSheet(
@@ -82,7 +98,10 @@ fun BitchatBottomSheet(
         tonalElevation = 0.dp,
         contentWindowInsets = contentWindowInsets,
     ) {
-        CompositionLocalProvider(LocalSheetDismiss provides animatedDismiss) {
+        CompositionLocalProvider(
+            LocalSheetDismiss provides animatedDismiss,
+            LocalPresentation provides Presentation.Sheet,
+        ) {
             content()
         }
     }

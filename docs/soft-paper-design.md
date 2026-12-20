@@ -58,10 +58,16 @@ roles.
 - `PaperGroup` + `PaperRow` + `PaperRowIcon` + `PaperDivider`: settings-style grouped lists.
 - `PaperSectionHeader`, `MonoLabel`, `PaperRuleLabel`, `PaperBadge`: labels.
 - `PaperButton` (`Primary`, `Secondary`, `Tonal`, `Destructive`, `Text`), `PaperIconButton`.
+  `Destructive` carries white text on the day red and dark ink on the lighter night coral.
 - `PaperChip`, `PaperSegmented`, `PaperSwitch`, `paperTextFieldColors()`.
 - `PaperProgressBar`, `PaperEmptyState`, `PaperDot`.
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
+- Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: network, private
+  chat, about, channels, Place Feed, verification, debug) slide in from the side, so their header
+  offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
+  sheets) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers which one
+  they are in; a sheet opened from inside a page still gets its close button.
 
 ## Chat transcript
 

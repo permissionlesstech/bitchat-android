@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import com.bitchat.android.core.ui.component.sheet.LocalPresentation
+import com.bitchat.android.core.ui.component.sheet.Presentation
 
 /**
  * Full-screen edge-to-edge container for Navigation 3 destinations that were previously
- * hosted in stacked modal bottom sheets.
+ * hosted in stacked modal bottom sheets. Headers inside it show a back arrow rather than the
+ * sheet's close button (see [LocalPresentation]).
  */
 @Composable
 fun BitchatScreenContainer(
@@ -38,7 +42,10 @@ fun BitchatScreenContainer(
                         Modifier
                     }
                 ),
-            content = content
-        )
+        ) {
+            CompositionLocalProvider(LocalPresentation provides Presentation.Page) {
+                content()
+            }
+        }
     }
 }

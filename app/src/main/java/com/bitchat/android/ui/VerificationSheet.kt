@@ -62,7 +62,10 @@ import androidx.core.graphics.set
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.sheet.LocalPresentation
+import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -126,7 +129,12 @@ fun VerificationSheet(
             VerificationHeader(
                 onClose = onDismiss,
                 modifier = Modifier.padding(
-                    start = PaperSpacing.Screen + 4.dp,
+                    // A title alone sits optically in by 4.dp; a back button sits on the margin.
+                    start = if (LocalPresentation.current == Presentation.Page) {
+                        PaperSpacing.Screen
+                    } else {
+                        PaperSpacing.Screen + 4.dp
+                    },
                     end = PaperSpacing.Screen,
                     top = 8.dp,
                     bottom = 12.dp
@@ -193,15 +201,21 @@ private fun VerificationHeader(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isPage = LocalPresentation.current == Presentation.Page
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (isPage) {
+            BackButton(onClick = onClose, modifier = Modifier.padding(end = 12.dp))
+        }
         Box(modifier = Modifier.weight(1f)) {
             BitchatSheetTitle(text = stringResource(R.string.verify_title))
         }
-        val dismiss = LocalSheetDismiss.current
-        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
+        if (!isPage) {
+            val dismiss = LocalSheetDismiss.current
+            CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
+        }
     }
 }
 

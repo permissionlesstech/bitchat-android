@@ -456,6 +456,8 @@ fun ConversationHeader(
     onTitleClick: (() -> Unit)? = null,
     leadingContentDescription: String? = null,
     titleTrailing: (@Composable () -> Unit)? = null,
+    /** A back control placed before the leading glyph, for a conversation shown as a page. */
+    navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -471,6 +473,8 @@ fun ConversationHeader(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            navigation?.invoke()
+
             Box(
                 modifier = Modifier.size(HeaderTapTarget),
                 contentAlignment = Alignment.Center

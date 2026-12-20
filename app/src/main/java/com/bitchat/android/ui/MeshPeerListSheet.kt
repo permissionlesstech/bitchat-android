@@ -54,7 +54,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.sheet.LocalPresentation
+import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -2167,7 +2170,14 @@ fun PrivateChatSheet(
                     modifier = Modifier.align(Alignment.TopCenter),
                     color = palette.paper
                 ) {
+                    val isPage = LocalPresentation.current == Presentation.Page
+                    val dismiss = LocalSheetDismiss.current
                     ConversationHeader(
+                        navigation = if (isPage) {
+                            { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
+                        } else {
+                            null
+                        },
                         leadingIconRes = if (isGroupConversation) {
                             R.drawable.ic_spec_people
                         } else {
@@ -2262,8 +2272,8 @@ fun PrivateChatSheet(
                                 }
                             }
 
-                            // Keep the lock nearest the close action: from right to left the security
-                            // cluster reads close, encryption, verification, then favorite.
+                            // Keep the lock outermost: from the trailing edge inward the security
+                            // cluster reads (close, as a sheet) encryption, verification, favorite.
                             if (!isNostrPeer && !isNostrReachableFavorite) {
                                 ConversationHeaderAction(
                                     onClick = { onShowSecurityVerification(peerID) },
@@ -2279,8 +2289,9 @@ fun PrivateChatSheet(
                             }
                         }
 
-                        val dismiss = LocalSheetDismiss.current
-                        CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
+                        if (!isPage) {
+                            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
+                        }
                     }
                 }
 

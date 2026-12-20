@@ -87,7 +87,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.sheet.LocalPresentation
+import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -408,8 +411,8 @@ fun AboutSheet(
                     }
                 }
 
-                // Top bar: only a close control; it gains a paper backing once content scrolls
-                // beneath it.
+                // Top bar: only the way out (back as a page, close as a sheet); it gains a paper
+                // backing once content scrolls beneath it.
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -417,13 +420,22 @@ fun AboutSheet(
                         .height(56.dp)
                         .background(palette.paper.copy(alpha = topBarAlpha))
                 ) {
-                    val dismiss = LocalSheetDismiss.current
-                    CloseButton(
-                        onClick = { dismiss?.invoke() ?: onDismiss() },
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(horizontal = AboutHorizontalPadding),
-                    )
+                    if (LocalPresentation.current == Presentation.Page) {
+                        BackButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(horizontal = AboutHorizontalPadding),
+                        )
+                    } else {
+                        val dismiss = LocalSheetDismiss.current
+                        CloseButton(
+                            onClick = { dismiss?.invoke() ?: onDismiss() },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(horizontal = AboutHorizontalPadding),
+                        )
+                    }
                 }
             }
         }
