@@ -162,7 +162,9 @@ internal class CarrierRelayEngine(
     private val config: Config,
     private val nowMs: () -> Long,
     private val scheduleTimer: (delayMs: Long, action: () -> Unit) -> Unit,
-    private val jitterDelayMs: () -> Long = { 0L }
+    private val jitterDelayMs: () -> Long = { 0L },
+    private val isUplinkFresh: ((NostrEvent, Long) -> Boolean)? = null,
+    private val isDownlinkFresh: ((NostrEvent, Long) -> Boolean)? = null
 ) {
     data class Config(
         val maxQueuedUplinks: Int = 20,
@@ -184,12 +186,14 @@ internal class CarrierRelayEngine(
     data class PendingDownlink(
         val scope: String,
         val event: NostrEvent,
-        val allowPublishedEvent: Boolean = false
+        val allowPublishedEvent: Boolean = false,
+        val liveLocationToken: Long? = null
     )
 
     val meshBroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val publishedEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val rebroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
+    val relayedDirectedEventIds = BoundedIdSet(config.maxTrackedEventIds)
 
     private val uplinkRate = BoundedRateTracker(
         maxEventsPerWindow = config.uplinkEventsPerMinutePerDepositor,
@@ -205,11 +209,18 @@ internal class CarrierRelayEngine(
 
     private val downlinkSendTimes = ArrayDeque<Long>()
     private var downlinkDrainScheduled = false
+    private var downlinkDrainGeneration = 0L
 
     fun isFresh(event: NostrEvent): Boolean {
         val eventMs = event.createdAt.toLong() * 1000L
         return abs(nowMs() - eventMs) <= config.maxEventAgeMs
     }
+
+    fun isFreshForUplink(event: NostrEvent): Boolean =
+        isUplinkFresh?.invoke(event, nowMs()) ?: isFresh(event)
+
+    fun isFreshForDownlink(event: NostrEvent): Boolean =
+        isDownlinkFresh?.invoke(event, nowMs()) ?: isFresh(event)
 
     fun isAlreadyHandledForUplink(eventId: String): Boolean =
         meshBroadcastEventIds.contains(eventId) ||
@@ -246,7 +257,7 @@ internal class CarrierRelayEngine(
         for (item in snapshot) {
             if (publishedEventIds.contains(item.event.id) ||
                 meshBroadcastEventIds.contains(item.event.id) ||
-                !isFresh(item.event)
+                !isFreshForUplink(item.event)
             ) {
                 continue
             }
@@ -261,11 +272,19 @@ internal class CarrierRelayEngine(
         event: NostrEvent,
         useJitter: Boolean,
         allowPublishedEvent: Boolean = false,
+        liveLocationToken: Long? = null,
         shouldSuppressAtSend: (PendingDownlink) -> Boolean = { false },
         emitBroadcast: (PendingDownlink) -> Boolean
     ) {
         if (isAlreadyHandledForDownlink(event.id, allowPublishedEvent = allowPublishedEvent)) return
-        _pendingDownlinks.add(PendingDownlink(scope, event, allowPublishedEvent = allowPublishedEvent))
+        _pendingDownlinks.add(
+            PendingDownlink(
+                scope = scope,
+                event = event,
+                allowPublishedEvent = allowPublishedEvent,
+                liveLocationToken = liveLocationToken
+            )
+        )
         while (_pendingDownlinks.size > config.maxPendingDownlinks) {
             // Drop-oldest: fresher chat is worth more. Dropped items are NOT in
             // rebroadcastEventIds, so a later relay redelivery stays retryable.
@@ -295,7 +314,7 @@ internal class CarrierRelayEngine(
             downlinkSendTimes.size < config.downlinkEventsPerMinute
         ) {
             val item = _pendingDownlinks.removeAt(0)
-            if (!isFresh(item.event)) continue
+            if (!isFreshForDownlink(item.event)) continue
             if (meshBroadcastEventIds.contains(item.event.id) ||
                 (!item.allowPublishedEvent && publishedEventIds.contains(item.event.id)) ||
                 rebroadcastEventIds.contains(item.event.id)
@@ -324,15 +343,23 @@ internal class CarrierRelayEngine(
             (60_000L - (nowMs() - oldest)).coerceAtLeast(50L)
         }
         downlinkDrainScheduled = true
+        val gen = ++downlinkDrainGeneration
         scheduleTimer(delayMs) {
+            if (gen != downlinkDrainGeneration) return@scheduleTimer
             downlinkDrainScheduled = false
             drainPendingDownlinks(shouldSuppressAtSend, emitBroadcast)
         }
     }
 
+    fun clearPendingDownlinks() {
+        _pendingDownlinks.clear()
+        downlinkDrainScheduled = false
+        downlinkDrainGeneration++
+    }
+
     fun clearQueuesAndRateState() {
         _queuedUplinks.clear()
-        _pendingDownlinks.clear()
+        clearPendingDownlinks()
         uplinkRate.clear()
     }
 
@@ -341,8 +368,8 @@ internal class CarrierRelayEngine(
         meshBroadcastEventIds.clear()
         publishedEventIds.clear()
         rebroadcastEventIds.clear()
+        relayedDirectedEventIds.clear()
         downlinkSendTimes.clear()
-        downlinkDrainScheduled = false
         signatureRate.reset()
     }
 }
@@ -355,7 +382,8 @@ internal class CarrierRelayEngine(
  */
 internal class BoundedCarrierQueue<T>(
     private val maxPackets: Int = 64,
-    private val maxBytes: Int = 256 * 1024
+    private val maxBytes: Int = 256 * 1024,
+    private val onDrop: ((T) -> Unit)? = null
 ) {
     init {
         require(maxPackets > 0) { "maxPackets must be positive" }
@@ -391,6 +419,7 @@ internal class BoundedCarrierQueue<T>(
         while (true) {
             val dropped = channel.tryReceive().getOrNull() ?: break
             pendingBytes.addAndGet(-dropped.bytes)
+            onDrop?.invoke(dropped.item)
         }
     }
 

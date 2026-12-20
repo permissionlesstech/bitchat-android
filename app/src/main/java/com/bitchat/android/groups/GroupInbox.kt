@@ -4,7 +4,7 @@ import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionHistory
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import java.util.Date
 
 /**

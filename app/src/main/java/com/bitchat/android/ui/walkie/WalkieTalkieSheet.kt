@@ -155,7 +155,7 @@ private enum class LinkLamp { LIVE, NOTE, SEARCHING }
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun WalkieTalkieContent(
+fun WalkieTalkieContent(
     initialTarget: WalkieTarget,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit

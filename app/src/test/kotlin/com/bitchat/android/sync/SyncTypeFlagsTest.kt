@@ -36,4 +36,22 @@ class SyncTypeFlagsTest {
         assertFalse(decoded.contains(MessageType.ANNOUNCE))
         assertFalse(decoded.contains(MessageType.GROUP_MESSAGE))
     }
+
+    @Test
+    fun `isSyncableFragmentOriginalType allows only public syncable types and rejects ephemeral carriers`() {
+        assertTrue(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.ANNOUNCE))
+        assertTrue(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.MESSAGE))
+        assertTrue(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.FILE_TRANSFER))
+        assertTrue(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.GROUP_MESSAGE))
+
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.NOSTR_CARRIER))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.VOICE_FRAME))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.FRAGMENT))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.LEAVE))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.REQUEST_SYNC))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.NOISE_HANDSHAKE))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(MessageType.NOISE_ENCRYPTED))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(0xFFu))
+        assertFalse(SyncTypeFlags.isSyncableFragmentOriginalType(0x00u))
+    }
 }

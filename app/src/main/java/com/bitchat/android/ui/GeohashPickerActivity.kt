@@ -102,16 +102,26 @@ class GeohashPickerActivity : OrientationAwareActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
         activityMonitor.start()
     }
 
     override fun onStop() {
-        activityMonitor.stop()
+        if (!com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            activityMonitor.stop()
+        }
         super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
 
         val initialGeohash = intent.getStringExtra(EXTRA_INITIAL_GEOHASH)?.trim()?.lowercase()
         var initLat = 20.0
@@ -364,8 +374,11 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                 } else {
                                     SelectionSummary(
                                         geohash = globeState.selectedGeohash,
-                                        level = levelForLength(globeState.precision),
-                                        coverage = coverageString(globeState.precision),
+                                        level = geohashLevelForLength(globeState.precision),
+                                        coverage = formatGeohashCoverage(
+                                            globeState.precision,
+                                            preferMetersBelowKm = true
+                                        ),
                                         channel = activity.channel(globeState.selectedGeohash),
                                         busiestInside = busiestInside(activity, globeState.selectedGeohash),
                                         colors = activityColors,
@@ -378,38 +391,6 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     }
                 }
             }
-        }
-    }
-
-    private fun levelForLength(length: Int): GeohashChannelLevel {
-        return when (length) {
-            in 0..2 -> GeohashChannelLevel.REGION
-            in 3..4 -> GeohashChannelLevel.PROVINCE
-            5 -> GeohashChannelLevel.CITY
-            6 -> GeohashChannelLevel.NEIGHBORHOOD
-            7 -> GeohashChannelLevel.BLOCK
-            else -> GeohashChannelLevel.BUILDING
-        }
-    }
-
-    private fun coverageString(precision: Int): String {
-        val maxMeters = when (precision) {
-            2 -> 1_250_000.0
-            3 -> 156_000.0
-            4 -> 39_100.0
-            5 -> 4_890.0
-            6 -> 1_220.0
-            7 -> 153.0
-            8 -> 38.2
-            9 -> 4.77
-            10 -> 1.19
-            else -> if (precision <= 1) 5_000_000.0 else 1.19 * Math.pow(0.25, (precision - 10).toDouble())
-        }
-        val km = maxMeters / 1000.0
-        return when {
-            km >= 100 -> "~${String.format(java.util.Locale.US, "%.0f", km)} km"
-            km >= 1 -> "~${String.format(java.util.Locale.US, "%.1f", km)} km"
-            else -> "~${String.format(java.util.Locale.US, "%.0f", maxMeters)} m"
         }
     }
 }

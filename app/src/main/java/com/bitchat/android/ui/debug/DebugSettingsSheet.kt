@@ -45,12 +45,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.util.DistributionInfoProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugMessage
+import com.bitchat.android.diagnostics.ConnectionType
 
 @Composable
 fun MeshTopologySection(
@@ -291,7 +295,7 @@ fun DebugSettingsSheet(
                 val directMap = peers.associateWith { pid -> meshService.getPeerInfo(pid)?.isDirectConnection == true }
                 val devices = entries.map { (address, isClient, rssi) ->
                     val pid = mapping[address]
-                    com.bitchat.android.ui.debug.ConnectedDevice(
+                    com.bitchat.android.diagnostics.ConnectedDevice(
                         deviceAddress = address,
                         peerID = pid,
                         nickname = pid?.let { nicknames[it] },
@@ -327,9 +331,7 @@ fun DebugSettingsSheet(
 
     if (!isPresented) return
 
-    BitchatBottomSheet(
-        onDismissRequest = onDismiss,
-    ) {
+    BitchatScreenContainer {
         // Mark debug sheet visible/invisible to gate heavy work
         LaunchedEffect(Unit) { DebugSettingsManager.getInstance().setDebugSheetVisible(true) }
         DisposableEffect(Unit) {

@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
 
 /**
@@ -46,6 +48,15 @@ object NostrBackgroundRuntime {
     private lateinit var locationChannels: LocationChannelManager
     private lateinit var eventProcessor: NostrBackgroundEventProcessor
     private val dmRelayListRetry = DmRelayListRetry(scope, attempt = { publishDmRelayListIfConnected() })
+    private val geohashEventListeners = CopyOnWriteArraySet<(NostrEvent, String, Long?) -> Unit>()
+
+    fun addGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.add(listener)
+    }
+
+    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.remove(listener)
+    }
 
     fun initialize(app: Application) {
         synchronized(lock) {
@@ -76,11 +87,29 @@ object NostrBackgroundRuntime {
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
             delay(100)
+            if (!initialized) return@launch
             subscribeAccountDm()
             activeGeohash?.let { geohash ->
                 subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
             }
         }
+    }
+
+    /**
+     * Permanently silences all background Nostr subscriptions, retry timers, and presence
+     * heartbeats during panic teardown without scheduling a re-subscribe.
+     */
+    fun stopForPanic() {
+        synchronized(lock) {
+            if (!initialized) return
+            initialized = false
+        }
+        dmRelayListRetry.cancel()
+        scope.coroutineContext.cancelChildren()
+        activeGeohash = null
+        activeGeohashLiveToken = null
+        conversationGeohash = null
+        runCatching { subscriptions.unsubscribeAllOwned() }
     }
 
     fun ensureConversationDm(geohash: String) {
@@ -104,7 +133,7 @@ object NostrBackgroundRuntime {
         val identity = NostrIdentityBridge.getCurrentNostrIdentity(application) ?: return
         subscriptions.subscribeGiftWraps(
             pubkey = identity.publicKeyHex,
-            sinceMs = System.currentTimeMillis() - 172_800_000L,
+            sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
             id = "chat-messages",
             handler = { event ->
                 eventProcessor.onAccountDm(event, identity)
@@ -197,8 +226,9 @@ object NostrBackgroundRuntime {
             id = "geohash-$geohash",
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
-                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.onRelayGeohashEvent(event, geohash)
+                geohashEventListeners.forEach { listener ->
+                    runCatching { listener(event, geohash, liveLocationToken) }
+                }
             },
             liveLocationToken = liveLocationToken
         )
@@ -215,7 +245,7 @@ object NostrBackgroundRuntime {
                 val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
                 subscriptions.subscribeGiftWraps(
                     pubkey = identity.publicKeyHex,
-                    sinceMs = System.currentTimeMillis() - 172_800_000L,
+                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
                     id = subscriptionId,
                     handler = { event ->
                         eventProcessor.onGeohashDm(event, geohash, identity)

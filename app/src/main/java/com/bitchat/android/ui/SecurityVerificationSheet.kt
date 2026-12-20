@@ -62,11 +62,13 @@ fun SecurityVerificationSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    peerIDOverride: String? = null
 ) {
     if (!isPresented) return
 
-    val peerID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val selectedPeer by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val peerID = peerIDOverride ?: selectedPeer
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
 
@@ -75,16 +77,12 @@ fun SecurityVerificationSheet(
     val boxColor = colorScheme.surfaceVariant
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
-    BitchatBottomSheet(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
             SecurityVerificationHeader(
                 accent = accent,
                 onClose = onDismiss
@@ -146,7 +144,6 @@ fun SecurityVerificationSheet(
                 )
             }
         }
-    }
 }
 
 @Composable

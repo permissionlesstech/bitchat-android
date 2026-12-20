@@ -34,7 +34,7 @@ class NostrDirectMessageHandler(
     private val updateDeliveryStatus: (String, DeliveryStatus) -> Unit,
     private val scope: CoroutineScope,
     private val repo: GeohashRepository,
-    private val dataManager: com.bitchat.android.ui.DataManager,
+    private val dataManager: com.bitchat.android.services.DataManager,
     private val seenStoreProvider: () -> SeenMessageStore = {
         SeenMessageStore.getInstance(application)
     },
@@ -57,14 +57,7 @@ class NostrDirectMessageHandler(
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
-        private const val MAX_RUMOR_FUTURE_SKEW_SECONDS = 600L // 10 minutes
-        private const val MAX_RUMOR_PAST_AGE_SECONDS = 173_700L // 48 hours + 15 minutes
         private val HEX_64_REGEX = Regex("^[0-9a-f]{64}$")
-
-        internal fun isPlausibleRumorTimestamp(rumorTimestampSec: Int, nowSec: Long): Boolean {
-            val age = nowSec - rumorTimestampSec.toLong()
-            return age >= -MAX_RUMOR_FUTURE_SKEW_SECONDS && age <= MAX_RUMOR_PAST_AGE_SECONDS
-        }
     }
 
     private val seenStore by lazy(seenStoreProvider)
@@ -94,13 +87,19 @@ class NostrDirectMessageHandler(
                 }
                 if (dedupe(giftWrap.id)) return@launch
 
+                val nowSec = clockSeconds()
+                if (!NostrTimestampPolicy.isAcceptableGiftWrapTimestamp(giftWrap.createdAt, nowSec)) {
+                    Log.v(TAG, "Ignoring gift wrap with implausible created_at")
+                    return@launch
+                }
+
                 val decrypted = NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
                 if (decrypted == null) {
                     Log.w(TAG, "Failed to decrypt Nostr message")
                     return@launch
                 }
 
-                if (!isPlausibleRumorTimestamp(decrypted.timestamp, clockSeconds())) {
+                if (!NostrTimestampPolicy.isPlausibleRumorTimestamp(decrypted.timestamp, nowSec)) {
                     Log.w(TAG, "Dropping Nostr DM with implausible rumor timestamp")
                     return@launch
                 }
