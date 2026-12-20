@@ -47,6 +47,14 @@ class NostrDirectMessageHandler(
         conversationID
             .takeIf(ContactDirectory::isContactConversationID)
             ?.let { ContactDirectory.resolve(it).displayName }
+    },
+    private val sendDeliveryAck: (
+        messageID: String,
+        senderPubkey: String,
+        recipientIdentity: NostrIdentity
+    ) -> Unit = { messageID, senderPubkey, recipientIdentity ->
+        NostrTransport.getInstance(application)
+            .sendDeliveryAckGeohash(messageID, senderPubkey, recipientIdentity)
     }
 ) {
     companion object { private const val TAG = "NostrDirectMessageHandler" }
@@ -167,8 +175,6 @@ class NostrDirectMessageHandler(
         when (payload.type) {
             NoisePayloadType.PRIVATE_MESSAGE -> {
                 val pm = PrivateMessagePacket.decode(payload.data) ?: return
-                val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
-                if (existingMessages.any { it.id == pm.messageID }) return
 
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
@@ -180,9 +186,17 @@ class NostrDirectMessageHandler(
                         senderPubkey
                     )
                     if (!admitted) return
-                    if (!seenStore.hasDelivered(pm.messageID)) {
-                        val nostrTransport = NostrTransport.getInstance(application)
-                        nostrTransport.sendDeliveryAckGeohash(pm.messageID, senderPubkey, recipientIdentity)
+                    sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity)
+                    seenStore.markDelivered(pm.messageID)
+                    return
+                }
+
+                val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
+                if (existingMessages.any { it.id == pm.messageID }) {
+                    // Duplicate retry after a lost ACK: keep UI/storage idempotent while
+                    // re-acknowledging so the sender's persistent outbox can settle.
+                    if (!privateChatManager.isPeerBlocked(conversationID)) {
+                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity)
                         seenStore.markDelivered(pm.messageID)
                     }
                     return
@@ -215,13 +229,21 @@ class NostrDirectMessageHandler(
                         origin = PrivateMessageOrigin.NOSTR
                     )
                 }
-                if (!admitted) return
-
-                if (!seenStore.hasDelivered(pm.messageID)) {
-                    val nostrTransport = NostrTransport.getInstance(application)
-                    nostrTransport.sendDeliveryAckGeohash(pm.messageID, senderPubkey, recipientIdentity)
-                    seenStore.markDelivered(pm.messageID)
+                if (!admitted) {
+                    // If the message was already delivered previously (e.g. AppStateStore
+                    // deduplicated a retry after UI history was unloaded), still re-ACK unless
+                    // the peer is blocked. A genuine persistence failure on a new message has
+                    // not been marked delivered yet and must not be acknowledged.
+                    if (seenStore.hasDelivered(pm.messageID) && !privateChatManager.isPeerBlocked(conversationID)) {
+                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity)
+                    }
+                    return
                 }
+
+                // Always emit a delivery ACK once admitted, including when seenStore already
+                // recorded an earlier delivery (e.g., retry after history unload and lost ACK).
+                sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity)
+                seenStore.markDelivered(pm.messageID)
 
                 if (isViewing && !suppressUnread) {
                     val nostrTransport = NostrTransport.getInstance(application)

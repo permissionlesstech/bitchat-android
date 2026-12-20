@@ -218,6 +218,7 @@ class MessageRouterTest {
     fun `persisted queued and unacknowledged messages survive restart and flush on reconnect`() {
         peerOffline()
         assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("queued-dm", peerID, "peer", "msg-q1"))
+        router.flushPersistenceForTesting()
         assertTrue(outboxFile.exists())
 
         // Simulate process death & restart with a new MessageRouter instance reading the same store.
@@ -226,6 +227,7 @@ class MessageRouterTest {
         MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
         val restarted = MessageRouter.getInstance(context, mesh)
         restarted.clock = { fakeTime }
+        restarted.flushPersistenceForTesting()
 
         assertEquals(1, restarted.pendingMessageCount())
 
@@ -260,6 +262,7 @@ class MessageRouterTest {
         // ACK from peerB clears the remaining entry on disk too.
         router.onMessageAcknowledged("shared-msg", peerB)
         assertEquals(0, router.pendingMessageCount())
+        router.flushPersistenceForTesting()
 
         val reloaded = MessageOutboxStore(outboxFile, cipher).load()
         assertEquals(MessageOutboxStore.LoadResult.Data(emptyList()), reloaded)
@@ -342,6 +345,7 @@ class MessageRouterTest {
 
         peerOffline()
         router.sendPrivate("offline", peerID, "peer", "msg-headless")
+        router.flushPersistenceForTesting()
 
         // Simulate restart 25 hours later with NO onMessageExpired UI callback attached.
         fakeTime += AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 1_000L
@@ -350,6 +354,7 @@ class MessageRouterTest {
         MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
 
         val restarted = MessageRouter.getInstance(context, mesh)
+        restarted.flushPersistenceForTesting()
         assertEquals(0, restarted.pendingMessageCount())
 
         val storedMsg = AppStateStore.privateMessages.value.values.flatten().first { it.id == "msg-headless" }
@@ -360,6 +365,7 @@ class MessageRouterTest {
     fun `panicClear wipes live router and also wipes uninstantiated store on disk`() {
         peerOffline()
         router.sendPrivate("secret", peerID, "peer", "msg-secret")
+        router.flushPersistenceForTesting()
         assertTrue(outboxFile.exists())
 
         // Case 1: live router present
@@ -382,6 +388,47 @@ class MessageRouterTest {
         assertTrue(MessageRouter.panicClear(context))
         assertFalse(outboxFile.exists())
         assertEquals(MessageOutboxStore.LoadResult.Empty, MessageOutboxStore(outboxFile, cipher).load())
+    }
+
+    @Test
+    fun `outbox persistence runs off the calling thread and preserves mutation order`() {
+        val callerThread = Thread.currentThread()
+        val encryptThreads = java.util.Collections.synchronizedList(mutableListOf<Thread>())
+        val trackingCipher = object : ConversationStorageCipher {
+            private val delegate = InMemoryConversationStorageCipher()
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                encryptThreads.add(Thread.currentThread())
+                return delegate.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                delegate.decrypt(envelope, associatedData)
+
+            override fun destroyKey() = delegate.destroyKey()
+        }
+
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, trackingCipher) }
+        val asyncRouter = MessageRouter.getInstance(context, mesh)
+        asyncRouter.clock = { fakeTime }
+
+        peerOffline()
+        asyncRouter.sendPrivate("msg-1", peerID, "peer", "m1")
+        asyncRouter.sendPrivate("msg-2", peerID, "peer", "m2")
+        asyncRouter.onMessageAcknowledged("m1", peerID)
+        asyncRouter.flushPersistenceForTesting()
+
+        assertTrue("Expected at least one encrypted outbox write", encryptThreads.isNotEmpty())
+        assertTrue(
+            "Outbox encryption/write must never run on the caller thread",
+            encryptThreads.none { it === callerThread }
+        )
+
+        val reloaded = MessageOutboxStore(outboxFile, trackingCipher).load()
+        assertTrue(reloaded is MessageOutboxStore.LoadResult.Data)
+        val entries = (reloaded as MessageOutboxStore.LoadResult.Data).entries
+        assertEquals(listOf("m2"), entries.map { it.messageID })
     }
 
     private fun peerOffline() {

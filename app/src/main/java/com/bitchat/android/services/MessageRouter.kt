@@ -8,13 +8,17 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.util.AppConstants
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -49,6 +53,15 @@ class MessageRouter private constructor(
         val nextHandshakeAttemptAtMs: Long
     )
 
+    private sealed interface PersistenceOp {
+        data class Load(val generation: Long) : PersistenceOp
+        data class Save(val generation: Long) : PersistenceOp
+        data class ReconcileDeferred(val generation: Long, val nowMs: Long) : PersistenceOp
+        data class Wipe(val result: CompletableDeferred<Boolean>) : PersistenceOp
+        data class Barrier(val done: CompletableDeferred<Unit>) : PersistenceOp
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     companion object {
         private const val TAG = "MessageRouter"
         private const val OUTBOX_TICK_MS = AppConstants.Router.OUTBOX_TICK_MS
@@ -64,6 +77,9 @@ class MessageRouter private constructor(
         internal var disableSchedulerForTesting = false
         internal var outboxStoreFactory: (Context) -> MessageOutboxStore = { MessageOutboxStore(it) }
         internal var defaultClock: () -> Long = { System.currentTimeMillis() }
+        internal var persistenceDispatcherFactory: () -> CoroutineDispatcher = {
+            Dispatchers.IO.limitedParallelism(1)
+        }
 
         fun tryGetInstance(): MessageRouter? = INSTANCE
 
@@ -110,9 +126,11 @@ class MessageRouter private constructor(
 
         internal fun resetForTesting() {
             INSTANCE?.schedulerScope?.cancel()
+            INSTANCE?.persistenceScope?.cancel()
             INSTANCE = null
             outboxStoreFactory = { MessageOutboxStore(it) }
             defaultClock = { System.currentTimeMillis() }
+            persistenceDispatcherFactory = { Dispatchers.IO.limitedParallelism(1) }
         }
     }
 
@@ -126,6 +144,15 @@ class MessageRouter private constructor(
     private var schedulerJob: kotlinx.coroutines.Job? = null
     private val outboxWakeup = Channel<Unit>(Channel.CONFLATED)
 
+    // All outbox Keystore/file I/O runs strictly serialized off the caller/main thread.
+    private val persistenceDispatcher = persistenceDispatcherFactory()
+    private val persistenceScope = CoroutineScope(persistenceDispatcher + SupervisorJob())
+    private val persistenceOps = Channel<PersistenceOp>(Channel.UNLIMITED)
+    private var persistenceGeneration: Long = 0L
+    private var initialLoadCompleted: Boolean = false
+    private var deferredRecoveryActive: Boolean = false
+    private val pendingPreLoadAcks = mutableListOf<Pair<String, Set<String>>>()
+
     // Injectable clock for tests
     internal var clock: () -> Long = defaultClock
 
@@ -133,25 +160,66 @@ class MessageRouter private constructor(
     var onMessageExpired: ((String) -> Unit)? = null
 
     init {
-        loadPersistedOutbox()
+        startPersistenceWorker()
+        persistenceOps.trySend(PersistenceOp.Load(persistenceGeneration))
         startOutboxScheduler()
     }
 
-    @Synchronized
     fun clearAll() {
-        outbox.clear()
-        retryState.clear()
-        runCatching { outboxStore.wipe() }
+        val deferred = CompletableDeferred<Boolean>()
+        synchronized(this) {
+            persistenceGeneration++
+            initialLoadCompleted = true
+            deferredRecoveryActive = false
+            pendingPreLoadAcks.clear()
+            outbox.clear()
+            retryState.clear()
+        }
+        persistenceOps.trySend(PersistenceOp.Wipe(deferred))
         Log.d(TAG, "Cleared all MessageRouter outbox messages and retry state")
     }
 
-    @Synchronized
     internal fun clearAllAndWipe(): Boolean {
-        outbox.clear()
-        retryState.clear()
-        val wiped = runCatching { outboxStore.wipe() }.getOrDefault(false)
+        val deferred = CompletableDeferred<Boolean>()
+        synchronized(this) {
+            persistenceGeneration++
+            initialLoadCompleted = true
+            deferredRecoveryActive = false
+            pendingPreLoadAcks.clear()
+            outbox.clear()
+            retryState.clear()
+        }
+        if (!persistenceOps.trySend(PersistenceOp.Wipe(deferred)).isSuccess) {
+            return runCatching { outboxStore.wipe() }.getOrDefault(false)
+        }
+        val wiped = runCatching { runBlocking { deferred.await() } }.getOrDefault(false)
         Log.d(TAG, "Panic-cleared MessageRouter outbox (wiped=$wiped)")
         return wiped
+    }
+
+    /** Waits until all previously queued persistence operations have finished on the I/O worker. */
+    internal fun flushPersistenceForTesting() {
+        val done = CompletableDeferred<Unit>()
+        if (persistenceOps.trySend(PersistenceOp.Barrier(done)).isSuccess) {
+            runBlocking { done.await() }
+        }
+    }
+
+    private fun startPersistenceWorker() {
+        persistenceScope.launch {
+            for (op in persistenceOps) {
+                when (op) {
+                    is PersistenceOp.Load -> handleLoadOp(op.generation)
+                    is PersistenceOp.Save -> handleSaveOp(op.generation)
+                    is PersistenceOp.ReconcileDeferred -> handleReconcileDeferredOp(op.generation, op.nowMs)
+                    is PersistenceOp.Wipe -> {
+                        val wiped = runCatching { outboxStore.wipe() }.getOrDefault(false)
+                        op.result.complete(wiped)
+                    }
+                    is PersistenceOp.Barrier -> op.done.complete(Unit)
+                }
+            }
+        }
     }
 
     // Listener for favorites changes to flush outbox when npub mapping appears/changes
@@ -243,7 +311,12 @@ class MessageRouter private constructor(
         val scopes = matchingPeerScopes(peerID)
         if (scopes.isEmpty()) return
 
-        if (outboxStore.isLoadDeferred) {
+        if (!initialLoadCompleted || deferredRecoveryActive) {
+            pendingPreLoadAcks.add(messageID to scopes)
+            if (outboxStore.isLoadDeferred) {
+                outboxStore.recordAcknowledgment(messageID, scopes)
+            }
+        } else if (outboxStore.isLoadDeferred) {
             outboxStore.recordAcknowledgment(messageID, scopes)
         }
 
@@ -393,29 +466,117 @@ class MessageRouter private constructor(
     @Synchronized
     internal fun pendingMessageCount(): Int = outbox.values.sumOf { it.size }
 
-    @Synchronized
-    private fun loadPersistedOutbox() {
-        val now = clock()
-        when (val loaded = outboxStore.load()) {
-            is MessageOutboxStore.LoadResult.Data -> {
-                if (loaded.entries.isEmpty()) return
-                adoptPersistedEntriesLocked(loaded.entries, now)
+    private fun handleLoadOp(generation: Long) {
+        if (synchronized(this) { generation != persistenceGeneration }) return
+        val loaded = outboxStore.load()
+        var shouldSave = false
+        synchronized(this) {
+            if (generation != persistenceGeneration) return
+            initialLoadCompleted = true
+            when (loaded) {
+                is MessageOutboxStore.LoadResult.Data -> {
+                    val hadPreLoadInMemory = outbox.isNotEmpty()
+                    val acks = pendingPreLoadAcks.toList()
+                    pendingPreLoadAcks.clear()
+                    val changed = mergeDurableEntriesLocked(loaded.entries, clock(), acks)
+                    if (changed || hadPreLoadInMemory) {
+                        shouldSave = true
+                    }
+                    if (outbox.isNotEmpty()) {
+                        outboxWakeup.trySend(Unit)
+                    }
+                }
+                MessageOutboxStore.LoadResult.Empty -> {
+                    pendingPreLoadAcks.clear()
+                    if (outbox.isNotEmpty()) {
+                        shouldSave = true
+                    }
+                }
+                MessageOutboxStore.LoadResult.Unavailable -> {
+                    Log.w(TAG, "Outbox store unavailable at startup; deferring load until Keystore recovers")
+                    deferredRecoveryActive = true
+                    pendingPreLoadAcks.forEach { (messageID, scopes) ->
+                        outboxStore.recordAcknowledgment(messageID, scopes)
+                    }
+                    outboxWakeup.trySend(Unit)
+                }
+            }
+        }
+        if (shouldSave) {
+            handleSaveOp(generation)
+        }
+    }
+
+    private fun handleSaveOp(generation: Long) {
+        val snapshot = synchronized(this) {
+            if (generation != persistenceGeneration) return
+            snapshotEntriesLocked()
+        }
+        val wasDeferred = outboxStore.isLoadDeferred
+        val result = outboxStore.saveAndReconcile(snapshot)
+        val merged = result.mergedEntries
+        if (wasDeferred && result.saved && merged != null) {
+            var needsResave = false
+            synchronized(this) {
+                if (generation != persistenceGeneration) return
+                val acks = pendingPreLoadAcks.toList()
+                pendingPreLoadAcks.clear()
+                deferredRecoveryActive = false
+                if (mergeDurableEntriesLocked(merged, clock(), acks)) {
+                    needsResave = true
+                }
                 if (outbox.isNotEmpty()) {
                     outboxWakeup.trySend(Unit)
                 }
             }
-            MessageOutboxStore.LoadResult.Empty -> Unit
-            MessageOutboxStore.LoadResult.Unavailable -> {
-                Log.w(TAG, "Outbox store unavailable at startup; deferring load until Keystore recovers")
-                outboxWakeup.trySend(Unit)
+            if (needsResave) {
+                persistenceOps.trySend(PersistenceOp.Save(generation))
             }
         }
     }
 
-    private fun adoptPersistedEntriesLocked(entries: List<PersistedOutboxEntry>, nowMs: Long) {
-        outbox.clear()
+    private fun handleReconcileDeferredOp(generation: Long, nowMs: Long) {
+        val snapshot = synchronized(this) {
+            if (generation != persistenceGeneration) return
+            if (!outboxStore.isLoadDeferred) return
+            snapshotEntriesLocked()
+        }
+        val reconciled = outboxStore.saveAndReconcile(snapshot)
+        val merged = reconciled.mergedEntries
+        if (reconciled.saved && merged != null) {
+            var needsResave = false
+            synchronized(this) {
+                if (generation != persistenceGeneration) return
+                val acks = pendingPreLoadAcks.toList()
+                pendingPreLoadAcks.clear()
+                deferredRecoveryActive = false
+                if (mergeDurableEntriesLocked(merged, nowMs, acks)) {
+                    needsResave = true
+                }
+                if (outbox.isNotEmpty()) {
+                    outboxWakeup.trySend(Unit)
+                }
+            }
+            if (needsResave) {
+                persistenceOps.trySend(PersistenceOp.Save(generation))
+            }
+        }
+    }
+
+    private fun mergeDurableEntriesLocked(
+        entries: List<PersistedOutboxEntry>,
+        nowMs: Long,
+        preLoadAcks: List<Pair<String, Set<String>>>
+    ): Boolean {
         var mutated = false
         for (persisted in entries) {
+            if (preLoadAcks.any { (ackId, scopes) ->
+                    ackId == persisted.messageID && bucketMatchesPeer(persisted.conversationID, scopes)
+                }
+            ) {
+                mutated = true
+                continue
+            }
             val queued = QueuedMessage(
                 content = persisted.content,
                 nickname = persisted.nickname,
@@ -431,19 +592,15 @@ class MessageRouter private constructor(
                 continue
             }
             val queue = outbox.getOrPut(persisted.conversationID) { mutableListOf() }
-            val existingIndex = queue.indexOfFirst { it.messageID == queued.messageID }
-            if (existingIndex >= 0) {
-                queue[existingIndex] = queued
-            } else {
+            if (queue.none { it.messageID == queued.messageID }) {
                 queue.add(queued)
+                queue.sortBy { it.enqueuedAtMs }
             }
         }
         if (enforceCapsLocked()) {
             mutated = true
         }
-        if (mutated) {
-            persistOutboxLocked()
-        }
+        return mutated
     }
 
     @Synchronized
@@ -507,14 +664,7 @@ class MessageRouter private constructor(
     }
 
     private fun persistOutboxLocked() {
-        val wasDeferred = outboxStore.isLoadDeferred
-        val snapshot = snapshotEntriesLocked()
-        val result = outboxStore.saveAndReconcile(snapshot)
-        // If we just recovered from deferred load, adopt any durable entries merged from disk.
-        val merged = result.mergedEntries
-        if (wasDeferred && result.saved && merged != null) {
-            adoptPersistedEntriesLocked(merged, clock())
-        }
+        persistenceOps.trySend(PersistenceOp.Save(persistenceGeneration))
     }
 
     private fun snapshotEntriesLocked(): List<PersistedOutboxEntry> {
@@ -664,10 +814,7 @@ class MessageRouter private constructor(
     @Synchronized
     internal fun tickOutbox(nowMs: Long = clock()) {
         if (outboxStore.isLoadDeferred) {
-            val reconciled = outboxStore.saveAndReconcile(snapshotEntriesLocked())
-            if (reconciled.saved && reconciled.mergedEntries != null) {
-                adoptPersistedEntriesLocked(reconciled.mergedEntries, nowMs)
-            }
+            persistenceOps.trySend(PersistenceOp.ReconcileDeferred(persistenceGeneration, nowMs))
         }
 
         var anyExpired = false

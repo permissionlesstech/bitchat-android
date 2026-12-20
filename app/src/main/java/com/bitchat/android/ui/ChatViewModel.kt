@@ -1751,11 +1751,17 @@ class ChatViewModel(
         } catch (_: Exception) {
             wipeComplete = false
         }
-        if (!com.bitchat.android.services.MessageRouter.panicClear(getApplication())) {
+        val outboxWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.services.MessageRouter.panicClear(getApplication())
+        }
+        if (!outboxWiped) {
             Log.e(TAG, "Message outbox panic wipe could not be completed")
             wipeComplete = false
         }
-        if (!com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())) {
+        val archiveWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())
+        }
+        if (!archiveWiped) {
             Log.e(TAG, "Gossip public message archive panic wipe could not be completed")
             wipeComplete = false
         }
