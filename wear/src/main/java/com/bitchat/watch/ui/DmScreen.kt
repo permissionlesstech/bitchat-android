@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -116,6 +117,8 @@ fun DmScreen(
         timeline = messages,
         myPeerID = myPeerID,
         emptyText = if (sessionEstablished) "Encrypted\nSay hi" else "Securing…",
+        emptyIcon = Icons.Filled.Lock,
+        showSenders = false,
         voice = voice,
         onOpenImage = { viewerPath = it },
         header = { expanded ->
@@ -159,7 +162,7 @@ private fun DmHeader(
         )
     val headerIconSize by
         androidx.compose.animation.core.animateDpAsState(
-            targetValue = if (expanded) 14.dp else 12.dp,
+            targetValue = if (expanded) 13.dp else 11.dp,
             animationSpec = spec,
             label = "dmHdrIcon",
         )
@@ -175,13 +178,20 @@ private fun DmHeader(
         onClickLabel = "Open user details",
         onClick = onClick,
     ) {
+        // The peer's colour lives in their avatar; the name reads in the title colour.
+        PeerAvatar(
+            name = nickname,
+            color = colorForPeer(nickname + peerID, palette),
+            size = headerIconSize + 5.dp,
+            modifier = Modifier.padding(end = 5.dp),
+        )
         Text(
             text = nickname,
             style = MaterialTheme.typography.titleSmall,
             fontSize = headerTitleSize.sp,
             lineHeight = (headerTitleSize * 1.3f).sp,
-            fontWeight = FontWeight.Bold,
-            color = colorForPeer(nickname + peerID, palette),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

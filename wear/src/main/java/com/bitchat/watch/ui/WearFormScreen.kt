@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +20,6 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -68,7 +66,10 @@ internal fun FormEdgeButton(
     }
 }
 
-/** Icon, title and one short line: the shared head of every setup prompt. */
+/**
+ * Icon tile, title and one short line: the shared head of every setup prompt. The title is
+ * sans on the text colour; the tile carries the prompt's semantic colour.
+ */
 internal fun TransformingLazyColumnScope.formHeader(
     title: String,
     body: String? = null,
@@ -81,18 +82,18 @@ internal fun TransformingLazyColumnScope.formHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
+                IconTile(
+                    icon = icon,
                     tint = iconTint ?: MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 6.dp).size(26.dp),
+                    size = 40.dp,
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             if (body != null) {

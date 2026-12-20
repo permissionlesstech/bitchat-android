@@ -1,5 +1,6 @@
 package com.bitchat.watch.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +14,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -29,6 +29,7 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
+import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
 import com.bitchat.watch.ui.theme.colorForPeer
 
@@ -46,30 +47,26 @@ fun PeerDebugScreen() {
     val rssi = mesh?.getPeerRSSI() ?: emptyMap()
     val identityRevision by WearPeerIdentityState.revision.collectAsState()
 
-    ScreenScaffold(scrollState = listState) {
+    ScreenScaffold(scrollState = listState) { scaffoldPadding ->
         ScalingLazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = scaffoldPadding
         ) {
             item {
                 ListHeader {
                     Text(
                         text = "Peers (${peers.size})",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
             if (peers.isEmpty()) {
                 item {
-                    Text(
+                    WearEmptyState(
                         text = "Scanning for bitchat devices…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textTertiary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
+                        modifier = Modifier.padding(vertical = 12.dp)
                     )
                 }
             }
@@ -82,14 +79,22 @@ fun PeerDebugScreen() {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    PeerAvatar(
+                        name = nick,
+                        color = colorForPeer(nick + peerID, palette),
+                        size = 20.dp,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
                     Text(
                         text = nick,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorForPeer(nick + peerID, palette),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -124,7 +129,7 @@ fun PeerDebugScreen() {
                     rssi[peerID]?.let {
                         Text(
                             text = "${it}dBm",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = ChatVisualTokens.TimestampStyle,
                             color = palette.textTertiary,
                             modifier = Modifier.padding(start = 6.dp)
                         )

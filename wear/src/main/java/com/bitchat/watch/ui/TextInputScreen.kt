@@ -8,7 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -94,6 +94,13 @@ fun TextInputScreen(
     LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
 
     val canSend = text.isNotBlank()
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val fieldFill by animateColorAsState(
+        targetValue = if (focused) palette.inputSurfaceFocused else palette.inputSurface,
+        animationSpec = tween(BitchatMotion.STANDARD_MS),
+        label = "messageFill",
+    )
     val sendContainer by animateColorAsState(
         targetValue = if (canSend) MaterialTheme.colorScheme.primary else palette.inputButton,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
@@ -114,8 +121,8 @@ fun TextInputScreen(
     ) {
         Text(
             text = recipient?.let { "To $it" } ?: "To #mesh",
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -132,13 +139,13 @@ fun TextInputScreen(
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
+                interactionSource = interactionSource,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .clip(FieldShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(1.dp, palette.inputOutline, FieldShape)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .background(fieldFill)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 decorationBox = { innerTextField ->
                     Box {
                         if (text.isEmpty()) {
@@ -177,7 +184,7 @@ fun TextInputScreen(
                 Icon(
                     imageVector = Icons.Filled.Mic,
                     contentDescription = "Dictate",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(ActionIconSize)
                 )
             }
@@ -196,5 +203,3 @@ fun TextInputScreen(
         }
     }
 }
-
-private val FieldShape = RoundedCornerShape(18.dp)

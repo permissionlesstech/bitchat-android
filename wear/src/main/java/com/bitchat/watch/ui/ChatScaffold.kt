@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -47,7 +47,6 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.bitchat.android.model.BitchatMessage
@@ -56,8 +55,6 @@ import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.BitchatMotion
-import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -82,7 +79,11 @@ fun ChatScaffold(
     voice: VoiceNoteController,
     onOpenImage: (String) -> Unit,
     header: @Composable (expanded: Boolean) -> Unit,
-    actionBar: @Composable () -> Unit
+    actionBar: @Composable () -> Unit,
+    /** Glyph above the empty-thread copy. */
+    emptyIcon: ImageVector? = null,
+    /** Author names head incoming runs in group chat; a 1:1 thread's header already says who. */
+    showSenders: Boolean = true,
 ) {
     // Reactions travel as messages; only the messages people wrote are shown as rows.
     val reactionAggregator = remember { ReactionAggregator() }
@@ -177,6 +178,8 @@ fun ChatScaffold(
         reactions = reactions.byMessageID,
         myPeerID = myPeerID,
         emptyText = emptyText,
+        emptyIcon = emptyIcon,
+        showSenders = showSenders,
         voice = voice,
         onOpenImage = onOpenImage,
         columnState = columnState,
@@ -248,6 +251,8 @@ private fun ChatBody(
     reactions: Map<String, List<MessageReaction>>,
     myPeerID: String,
     emptyText: String,
+    emptyIcon: ImageVector?,
+    showSenders: Boolean,
     voice: VoiceNoteController,
     onOpenImage: (String) -> Unit,
     columnState: TransformingLazyColumnState,
@@ -256,8 +261,8 @@ private fun ChatBody(
     actionBar: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
     val context = LocalContext.current
+    val runs = remember(messages) { runPositions(messages) }
     val transformationSpec = rememberTransformationSpec()
     val isScreenRound = LocalConfiguration.current.isScreenRound
     val headerClearance = with(LocalDensity.current) {
@@ -400,25 +405,25 @@ private fun ChatBody(
             ) {
                 if (messages.isEmpty()) {
                     item {
-                        Text(
+                        WearEmptyState(
                             text = emptyText,
-                            style = ChatVisualTokens.SystemActionStyle,
-                            color = palette.textTertiary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 48.dp)
+                            icon = emptyIcon,
+                            modifier = Modifier.padding(bottom = 40.dp)
                         )
                     }
                 }
                 items(messages, key = { it.id }) { message ->
                     val animateAppear = remember(message.id) { knownMessageIDs.add(message.id) }
+                    val run = runs[message.id]
                     MessageItem(
                         message = message,
                         reactions = reactions[message.id].orEmpty(),
                         myPeerID = myPeerID,
                         onOpenImage = onOpenImage,
                         animateAppear = animateAppear,
+                        showSender = showSenders,
+                        firstInRun = run?.first ?: true,
+                        lastInRun = run?.last ?: true,
                         modifier = Modifier
                             .transformedHeight(this, transformationSpec)
                             .graphicsLayer {

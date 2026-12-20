@@ -1,10 +1,12 @@
 package com.bitchat.watch.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -13,10 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -35,8 +36,6 @@ import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
 
 private const val MENU_PAGE = 0
 private const val CHAT_PAGE = 1
@@ -81,7 +80,6 @@ fun ChatHomePager(
 @Composable
 fun ChatMenuScreen(onQuit: () -> Unit) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
     val peers by AppStateStore.peers.collectAsState()
     val listState = rememberScalingLazyListState()
     var confirmQuit by rememberSaveable { mutableStateOf(false) }
@@ -97,19 +95,22 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                 ListHeader {
                     Text(
                         text = "bitchat",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
             item {
-                Text(
-                    text = meshStatusText(peers.size),
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                )
+                // The mesh is always on while the app runs; the dot is its live signal.
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StatusPill(
+                        text = meshStatusText(peers.size),
+                        dotColor = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             item {
                 SwitchButton(
@@ -119,6 +120,9 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                         LiveVoicePreferences.setEnabled(context, enabled)
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    icon = {
+                        IconTile(icon = Icons.Filled.Mic, tint = MaterialTheme.colorScheme.primary)
+                    },
                     secondaryLabel = {
                         Text("Real-time", maxLines = 1)
                     },
@@ -131,21 +135,21 @@ fun ChatMenuScreen(onQuit: () -> Unit) {
                     onClick = { confirmQuit = true },
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
-                        Icon(
-                            imageVector = Icons.Filled.PowerSettingsNew,
-                            contentDescription = null,
+                        IconTile(
+                            icon = Icons.Filled.PowerSettingsNew,
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
                     secondaryLabel = {
                         Text(
                             text = "Ends mesh",
-                            color = palette.textTertiary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
                     },
                 ) {
-                    Text("Quit", maxLines = 1)
+                    // Destructive: the label carries the error colour, the tile echoes it.
+                    Text("Quit", color = MaterialTheme.colorScheme.error, maxLines = 1)
                 }
             }
         }

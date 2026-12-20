@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,13 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -36,7 +33,6 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.R
 import com.bitchat.watch.mesh.WearMeshService
-import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
 import com.bitchat.watch.ui.theme.colorForPeer
 
@@ -74,14 +70,19 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "People",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (peers.isNotEmpty()) {
                             Text(
-                                text = " ${peers.size}",
-                                color = palette.textTertiary,
-                                fontWeight = FontWeight.Bold
+                                text = "${peers.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(horizontal = 7.dp, vertical = 1.dp)
                             )
                         }
                     }
@@ -95,14 +96,10 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
             }
             if (peers.isEmpty()) {
                 item {
-                    Text(
+                    WearEmptyState(
                         text = "No one nearby yet\nScanning…",
-                        style = ChatVisualTokens.SystemActionStyle,
-                        color = palette.textTertiary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
+                        icon = Icons.Filled.Radar,
+                        modifier = Modifier.padding(vertical = 12.dp)
                     )
                 }
             }
@@ -123,6 +120,7 @@ fun PeopleScreen(onOpenDm: (String) -> Unit, onEditNickname: () -> Unit) {
     }
 }
 
+/** You, first: an orange avatar (orange always means "you") and a rename affordance. */
 @Composable
 private fun SelfRow(nickname: String, onClick: () -> Unit) {
     val palette = LocalBitchatPalette.current
@@ -132,32 +130,38 @@ private fun SelfRow(nickname: String, onClick: () -> Unit) {
         secondaryLabel = {
             Text(
                 text = "You · rename",
-                style = ChatVisualTokens.SystemActionStyle,
-                color = palette.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         },
         icon = {
+            PeerAvatar(name = nickname, color = palette.accentOrange, size = AvatarSize)
+        }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = nickname,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
             Icon(
                 imageVector = Icons.Filled.Edit,
                 contentDescription = null,
-                tint = palette.accentOrange,
-                modifier = Modifier.size(18.dp)
+                tint = palette.textTertiary,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(12.dp)
             )
         }
-    ) {
-        Text(
-            text = nickname,
-            style = ChatVisualTokens.SenderStyle,
-            color = palette.accentOrange,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
 /**
- * One line per person: name in their stable color, trust marks right after it, and unread
+ * One row per person: their gradient avatar, the name, trust marks right after it, and unread
  * messages as an orange count pill at the end. Every row has the same height, so the list
  * reads as a list instead of a stack of differently sized cards.
  */
@@ -174,7 +178,14 @@ private fun PersonRow(
     val palette = LocalBitchatPalette.current
     FilledTonalButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        icon = {
+            PeerAvatar(
+                name = nickname,
+                color = colorForPeer(nickname + peerID, palette),
+                size = AvatarSize
+            )
+        }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -187,8 +198,9 @@ private fun PersonRow(
             ) {
                 Text(
                     text = nickname,
-                    style = ChatVisualTokens.SenderStyle,
-                    color = colorForPeer(nickname + peerID, palette),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (unreadCount > 0) FontWeight.Bold else null,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -228,18 +240,4 @@ private fun PersonRow(
     }
 }
 
-@Composable
-internal fun UnreadPill(count: Int, modifier: Modifier = Modifier) {
-    val description = unreadDescription(count)
-    Text(
-        text = if (count > 99) "99+" else "$count",
-        style = ChatVisualTokens.SenderStyle.copy(fontSize = 11.sp, lineHeight = 13.sp),
-        color = MaterialTheme.colorScheme.onTertiary,
-        maxLines = 1,
-        modifier = modifier
-            .semantics { contentDescription = description }
-            .clip(CircleShape)
-            .background(LocalBitchatPalette.current.accentOrange)
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    )
-}
+private val AvatarSize = 28.dp

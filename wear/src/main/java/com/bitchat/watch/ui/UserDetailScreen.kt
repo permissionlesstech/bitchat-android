@@ -3,7 +3,7 @@ package com.bitchat.watch.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
@@ -17,11 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -53,26 +52,33 @@ fun UserDetailScreen(
             contentPadding = scaffoldPadding
         ) {
             item {
-                ListHeader {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = nickname,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colorForPeer(nickname + peerID, palette),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = peerID.take(8),
-                            style = ChatVisualTokens.TimestampStyle,
-                            color = palette.textTertiary
-                        )
-                    }
+                // Profile head: gradient avatar, name, and the short peer ID as data (mono).
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                ) {
+                    PeerAvatar(
+                        name = nickname,
+                        color = colorForPeer(nickname + peerID, palette),
+                        size = 44.dp,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Text(
+                        text = nickname,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = peerID.take(8),
+                        style = ChatVisualTokens.TimestampStyle.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                        color = palette.textTertiary
+                    )
                 }
             }
 
@@ -89,7 +95,7 @@ fun UserDetailScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
-                        Icon(
+                        IconTile(
                             painter = painterResource(
                                 if (identity.isFavorite) {
                                     R.drawable.ic_spec_star_filled
@@ -97,16 +103,18 @@ fun UserDetailScreen(
                                     R.drawable.ic_spec_star
                                 }
                             ),
-                            contentDescription = null,
-                            tint = if (favoriteLit) palette.accentOrange else palette.textTertiary,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (favoriteLit) {
+                                palette.accentOrange
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     },
                     secondaryLabel = favoriteSubtitle(identity)?.let { subtitle ->
                         {
                             Text(
                                 text = subtitle,
-                                style = ChatVisualTokens.SystemActionStyle,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = palette.accentOrange,
                                 maxLines = 1
                             )
@@ -125,27 +133,25 @@ fun UserDetailScreen(
                     onClick = onOpenVerification,
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
-                        Icon(
-                            imageVector = if (identity.isVerified) {
+                        IconTile(
+                            icon = if (identity.isVerified) {
                                 Icons.Filled.Verified
                             } else {
                                 Icons.Filled.Shield
                             },
-                            contentDescription = null,
                             tint = if (identity.isVerified) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                palette.textTertiary
-                            },
-                            modifier = Modifier.size(20.dp)
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     },
                     secondaryLabel = if (identity.isVerified) null else {
                         {
                             Text(
                                 text = "Compare codes",
-                                style = ChatVisualTokens.SystemActionStyle,
-                                color = palette.textTertiary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }

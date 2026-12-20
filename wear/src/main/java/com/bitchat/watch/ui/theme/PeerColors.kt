@@ -10,7 +10,7 @@ data class PeerColorStyle(
     val value: Float,
 ) {
     companion object {
-        val Dark = PeerColorStyle(saturation = 0.55f, value = 0.82f)
+        val Dark = PeerColorStyle(saturation = 0.55f, value = 0.85f)
     }
 }
 

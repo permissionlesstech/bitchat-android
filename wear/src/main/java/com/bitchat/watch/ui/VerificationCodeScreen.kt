@@ -21,14 +21,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.bitchat.watch.mesh.WearMeshService
 import com.bitchat.watch.ui.theme.BitchatFontFamily
-import com.bitchat.watch.ui.theme.ChatVisualTokens
+import com.bitchat.watch.ui.theme.BitchatMonoFontFamily
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
 
 @Composable
@@ -74,35 +72,34 @@ fun VerificationCodeScreen(peerID: String) {
                 )
         ) {
             item {
-                ListHeader {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = if (identity.isVerified) {
-                                Icons.Filled.Verified
-                            } else {
-                                Icons.Outlined.Warning
-                            },
-                            contentDescription = null,
-                            tint = statusColor
-                        )
-                        Text(
-                            text = if (identity.isVerified) "Verified" else "Unverified",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = statusColor
-                        )
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    IconTile(
+                        icon = if (identity.isVerified) {
+                            Icons.Filled.Verified
+                        } else {
+                            Icons.Outlined.Warning
+                        },
+                        tint = statusColor,
+                        size = 36.dp,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Text(
+                        text = if (identity.isVerified) "Verified" else "Unverified",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor
+                    )
                 }
             }
 
             item {
                 Text(
                     text = "Match codes in person",
-                    style = ChatVisualTokens.SystemActionStyle,
-                    color = palette.textTertiary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -143,16 +140,17 @@ private fun FingerprintCard(
     ) {
         Text(
             text = title,
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = fingerprint?.let(::formatVerificationCode) ?: "Pending…",
+            // The code is data: mono, so matching groups line up column for column.
             style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = BitchatFontFamily,
+                fontFamily = if (fingerprint == null) BitchatFontFamily else BitchatMonoFontFamily,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
-                lineHeight = 16.sp
+                lineHeight = 17.sp
             ),
             color = if (fingerprint == null) {
                 palette.accentOrange

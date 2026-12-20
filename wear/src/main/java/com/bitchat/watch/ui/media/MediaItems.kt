@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.core.Animatable
@@ -50,7 +51,9 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,28 +70,51 @@ import kotlinx.coroutines.delay
 import java.io.File
 
 /**
- * Compact inline image thumbnail; tap opens the full-screen viewer.
+ * Frameless inline photo with rounded corners and its time in a dark pill; tap opens the
+ * full-screen viewer. An undecodable file falls back to a file card.
  */
 @Composable
-fun ImageMessageItem(path: String, onOpen: (String) -> Unit) {
+fun ImageMessageItem(
+    path: String,
+    onOpen: (String) -> Unit,
+    time: String? = null,
+    isOwn: Boolean = false,
+) {
     val bitmap = remember(path) { BitmapFactory.decodeFile(path) }
     if (bitmap == null) {
-        FileMessageChip(name = File(path).name, sizeBytes = File(path).length())
+        FileMessageChip(name = File(path).name, sizeBytes = File(path).length(), isOwn = isOwn)
         return
     }
-    Image(
-        painter = BitmapPainter(bitmap.asImageBitmap()),
-        contentDescription = "image",
-        contentScale = ContentScale.Crop,
+    Box(
         modifier = Modifier
-            .padding(top = 2.dp)
-            .widthIn(max = 120.dp)
+            .widthIn(max = 132.dp)
             .aspectRatio(
                 (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.6f, 1.8f)
             )
-            .clip(RoundedCornerShape(10.dp))
-            .clickable { onOpen(path) }
-    )
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClickLabel = "Open image") { onOpen(path) }
+    ) {
+        Image(
+            painter = BitmapPainter(bitmap.asImageBitmap()),
+            contentDescription = "image",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (time != null) {
+            Text(
+                text = time,
+                style = ChatVisualTokens.TimestampStyle,
+                color = Color.White,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(horizontal = 6.dp, vertical = 1.dp)
+            )
+        }
+    }
 }
 
 /**
@@ -138,26 +164,37 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
                         .clip(RoundedCornerShape(8.dp))
                 )
             }
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 10.dp)
-                    .size(18.dp)
-            )
+                    .padding(top = 8.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
 
 /**
- * Voice-note bubble: play/pause + waveform (120 bins, extracted locally like the phone) +
- * duration/progress. Playback via MediaPlayer.
+ * Voice note inside a bubble: round play/pause + waveform (120 bins, extracted locally like
+ * the phone) + mono duration/progress. [isOwn] picks colours that read on the green bubble.
+ * Playback via MediaPlayer.
  */
 @Composable
-fun VoiceNoteItem(path: String, messageID: String? = null) {
+fun VoiceNoteItem(path: String, messageID: String? = null, isOwn: Boolean = false) {
     val palette = LocalBitchatPalette.current
+    val accent = if (isOwn) palette.onBubbleOwn else MaterialTheme.colorScheme.primary
+    val onAccent = if (isOwn) palette.bubbleOwn else MaterialTheme.colorScheme.onPrimary
+    val muted = if (isOwn) palette.onBubbleOwn.copy(alpha = 0.6f) else palette.textTertiary
     val context = LocalContext.current
     val liveIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
@@ -204,27 +241,23 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
     }
 
     Row(
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier = Modifier.padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isLive) {
             Text(
                 text = "LIVE",
-                color = palette.accentOrange,
-                style = ChatVisualTokens.SystemActionStyle,
+                color = if (isOwn) palette.onBubbleOwn else palette.accentOrange,
+                style = ChatVisualTokens.SenderStyle,
                 modifier = Modifier.padding(end = 4.dp)
             )
         }
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(30.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable {
+                .background(accent)
+                .clickable(role = Role.Button) {
                     if (playing) {
                         player.pause()
                         playing = false
@@ -238,8 +271,8 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
             Icon(
                 imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = if (playing) "Pause" else "Play",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp)
+                tint = onAccent,
+                modifier = Modifier.size(18.dp)
             )
         }
         WaveformBars(
@@ -249,13 +282,13 @@ fun VoiceNoteItem(path: String, messageID: String? = null) {
                 .padding(start = 6.dp)
                 .weight(1f)
                 .height(22.dp),
-            activeColor = MaterialTheme.colorScheme.primary,
-            inactiveColor = palette.textTertiary.copy(alpha = 0.5f)
+            activeColor = accent,
+            inactiveColor = muted.copy(alpha = if (isOwn) 0.35f else 0.5f)
         )
         Text(
             text = formatDuration(if (playing) (durationMs * progress).toInt() else durationMs),
-            style = ChatVisualTokens.SystemActionStyle,
-            color = palette.textTertiary,
+            style = ChatVisualTokens.TimestampStyle.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            color = muted,
             modifier = Modifier.padding(start = 6.dp)
         )
     }
@@ -290,31 +323,60 @@ fun WaveformBars(
 }
 
 /**
- * Compact chip for non-media files.
+ * A file: type tile, name and mono size. Inside a bubble it is unframed and takes the
+ * bubble's colours; on its own (an undecodable photo) it draws its own graphite card.
  */
 @Composable
-fun FileMessageChip(name: String, sizeBytes: Long) {
+fun FileMessageChip(
+    name: String,
+    sizeBytes: Long,
+    isOwn: Boolean = false,
+    framed: Boolean = true,
+) {
     val palette = LocalBitchatPalette.current
+    val content = if (isOwn) palette.onBubbleOwn else MaterialTheme.colorScheme.onSurface
+    val muted = if (isOwn) palette.onBubbleOwn.copy(alpha = 0.6f) else palette.textTertiary
+    val frame = if (framed) {
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isOwn) palette.bubbleOwn else palette.bubbleOther)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    } else {
+        Modifier.padding(vertical = 2.dp)
+    }
     Row(
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.inputSurface)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = frame,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    if (isOwn) palette.onBubbleOwn.copy(alpha = 0.14f)
+                    else palette.link.copy(alpha = 0.18f)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Description,
+                contentDescription = null,
+                tint = if (isOwn) palette.onBubbleOwn else palette.link,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Column(modifier = Modifier.padding(start = 8.dp)) {
             Text(
                 text = name,
                 style = ChatVisualTokens.SystemActionStyle,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = formatSize(sizeBytes),
-                style = ChatVisualTokens.SystemActionStyle,
-                color = palette.textTertiary
+                style = ChatVisualTokens.TimestampStyle,
+                color = muted
             )
         }
     }

@@ -4,73 +4,68 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.material3.Typography
 import com.bitchat.watch.R
 
-val BitchatFontFamily = FontFamily(
+/**
+ * The watch reads in Wear Material's own sans (the device flex face), like the phone reads in
+ * the platform sans: titles, buttons, labels and message bodies all use the stock type scale.
+ */
+val BitchatWearTypography: Typography = Typography()
+
+/** The sans UI family: the same face Wear Material's type scale names. */
+val BitchatFontFamily: FontFamily = BitchatWearTypography.bodyMedium.fontFamily ?: FontFamily.Default
+
+/**
+ * Geist Mono, bundled so its metrics never depend on the device. Only for text that is data:
+ * in-bubble times, peer IDs, verification codes, durations, sizes and debug values.
+ */
+val BitchatMonoFontFamily = FontFamily(
     Font(R.font.geist_mono_regular, FontWeight.Normal),
     Font(R.font.geist_mono_medium, FontWeight.Medium),
     Font(R.font.geist_mono_semibold, FontWeight.SemiBold),
     Font(R.font.geist_mono_bold, FontWeight.Bold),
 )
 
-/**
- * Wear Material's tokens name the device's flex font explicitly, so `defaultFontFamily` alone
- * leaves titles, buttons and dialogs in the system face. Set the family on every role, as the
- * phone theme does, so the whole watch app speaks in the same monospaced voice.
- */
-val BitchatWearTypography: Typography = Typography().let { base ->
-    fun TextStyle.mono() = copy(fontFamily = BitchatFontFamily)
-    fun CurvedTextStyle.mono() = merge(CurvedTextStyle(fontFamily = BitchatFontFamily))
-    Typography(
-        arcLarge = base.arcLarge.mono(),
-        arcMedium = base.arcMedium.mono(),
-        arcSmall = base.arcSmall.mono(),
-        displayLarge = base.displayLarge.mono(),
-        displayMedium = base.displayMedium.mono(),
-        displaySmall = base.displaySmall.mono(),
-        titleLarge = base.titleLarge.mono(),
-        titleMedium = base.titleMedium.mono(),
-        titleSmall = base.titleSmall.mono(),
-        // Monospace glyphs run wider than the flex face; one step down keeps labels on a line.
-        labelLarge = base.labelLarge.mono(),
-        labelMedium = base.labelMedium.mono().copy(fontSize = 14.sp),
-        labelSmall = base.labelSmall.mono(),
-        bodyLarge = base.bodyLarge.mono(),
-        bodyMedium = base.bodyMedium.mono(),
-        bodySmall = base.bodySmall.mono(),
-        bodyExtraSmall = base.bodyExtraSmall.mono(),
-        numeralExtraLarge = base.numeralExtraLarge.mono(),
-        numeralLarge = base.numeralLarge.mono(),
-        numeralMedium = base.numeralMedium.mono(),
-        numeralSmall = base.numeralSmall.mono(),
-        numeralExtraSmall = base.numeralExtraSmall.mono(),
-    )
-}
-
+/** Exact type for the chat transcript, sized for a ~1.4" round display. */
 object ChatVisualTokens {
-    val MessageBodyStyle = TextStyle(
-        fontFamily = BitchatFontFamily,
+    private val base = BitchatWearTypography
+
+    val MessageBodyStyle: TextStyle = base.bodyMedium.copy(
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
     )
 
-    val SenderStyle = TextStyle(
-        fontFamily = BitchatFontFamily,
+    val SenderStyle: TextStyle = base.labelSmall.copy(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         lineHeight = 15.sp,
     )
 
-    val SystemActionStyle = TextStyle(
-        fontFamily = BitchatFontFamily,
+    val SystemActionStyle: TextStyle = base.bodySmall.copy(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 15.sp,
     )
 
-    val TimestampStyle = SystemActionStyle.copy(fontSize = 10.sp, lineHeight = 12.sp)
+    /** In-bubble time and other compact data: mono, never prose. */
+    val TimestampStyle = TextStyle(
+        fontFamily = BitchatMonoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.sp,
+        lineHeight = 12.sp,
+    )
+
+    /** Corner on the free corners of a bubble, on the joined side of a run, and at its tail. */
+    val BubbleCornerRadius: Dp = 16.dp
+    val BubbleJoinedRadius: Dp = 6.dp
+    val BubbleTailRadius: Dp = 4.dp
+
+    /** A bubble never grows past this fraction of the row, so the author side stays legible. */
+    const val BubbleMaxWidthFraction = 0.86f
+    const val SenderSuffixAlpha = 0.55f
 }

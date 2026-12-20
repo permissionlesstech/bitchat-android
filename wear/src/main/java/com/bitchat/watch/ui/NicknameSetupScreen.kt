@@ -3,7 +3,6 @@ package com.bitchat.watch.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -76,11 +75,11 @@ fun NicknameSetupScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    val outline by animateColorAsState(
-        targetValue =
-            if (focused) MaterialTheme.colorScheme.primary else palette.inputOutlineFocused,
+    // Filled and borderless: focus is told by the fill brightening, not by an outline.
+    val fieldFill by animateColorAsState(
+        targetValue = if (focused) palette.inputSurfaceFocused else palette.inputSurface,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "nicknameOutline",
+        label = "nicknameFill",
     )
 
     LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
@@ -126,9 +125,8 @@ fun NicknameSetupScreen(
                             .padding(top = 6.dp)
                             .focusRequester(focusRequester)
                             .clip(FieldShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .border(1.dp, outline, FieldShape)
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                            .background(fieldFill)
+                            .padding(horizontal = 12.dp, vertical = 13.dp),
                     decorationBox = { innerTextField ->
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (name.text.isEmpty()) {
@@ -144,7 +142,7 @@ fun NicknameSetupScreen(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = null,
                                 tint = palette.textTertiary,
-                                modifier = Modifier.align(Alignment.CenterEnd).size(12.dp),
+                                modifier = Modifier.align(Alignment.CenterEnd).size(14.dp),
                             )
                         }
                     },
@@ -159,4 +157,5 @@ internal val HiddenHandleSelectionColors = TextSelectionColors(
     backgroundColor = Color(0x6632D74B),
 )
 
-private val FieldShape = RoundedCornerShape(18.dp)
+/** Watch fields are pills, matching the buttons around them. */
+internal val FieldShape = RoundedCornerShape(percent = 50)

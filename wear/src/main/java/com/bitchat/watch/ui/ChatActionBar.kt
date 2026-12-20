@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -91,12 +92,13 @@ fun ChatActionBar(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) voice.start() }
 
-    // Someone else holding the public channel tints the mic amber; recording fills it green.
+    // The mic is the bar's primary action, solid green; someone else holding the public
+    // channel turns it amber so a push-to-talk never collides unannounced.
     val micContainer by animateColorAsState(
         targetValue = when {
             voice.recording -> MaterialTheme.colorScheme.primary
             busyTalker != null -> palette.accentOrange.copy(alpha = 0.28f)
-            else -> palette.inputButton
+            else -> MaterialTheme.colorScheme.primary
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "micContainer"
@@ -105,7 +107,7 @@ fun ChatActionBar(
         targetValue = when {
             voice.recording -> MaterialTheme.colorScheme.onPrimary
             busyTalker != null -> palette.accentOrange
-            else -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onPrimary
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "micTint"
@@ -121,7 +123,7 @@ fun ChatActionBar(
             Icon(
                 imageVector = Icons.Filled.Keyboard,
                 contentDescription = "Type message",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(ActionIconSize)
             )
         }
@@ -172,7 +174,7 @@ private const val AMPLITUDE_POLL_EASE_MS = 100
 internal val ActionButtonSize = 48.dp
 internal val ActionIconSize = 22.dp
 
-/** Round 48dp action in the chat's visual language, with a soft press-down. */
+/** Round 48dp action in the chat's visual language (filled, no outline), with a soft press-down. */
 @Composable
 internal fun RoundActionButton(
     onClick: () -> Unit,
@@ -299,7 +301,7 @@ fun VoiceRecordOverlay(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
         ) {
-            val trackColor = palette.inputButton
+            val trackColor = palette.surfaceHighest
             Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                 val stroke = 5.dp.toPx()
                 val inset = stroke / 2
@@ -401,7 +403,8 @@ fun VoiceRecordOverlay(
                                 voice.elapsedMs / 1000 / 60,
                                 voice.elapsedMs / 1000 % 60,
                             ),
-                    style = ChatVisualTokens.SenderStyle,
+                    // Elapsed time is data: mono, so the digits never jitter as they tick.
+                    style = ChatVisualTokens.TimestampStyle.copy(fontSize = 15.sp, lineHeight = 18.sp),
                     textAlign = TextAlign.Center,
                     color =
                         if (showLive) palette.accentOrange
@@ -410,7 +413,7 @@ fun VoiceRecordOverlay(
                 )
                 Text(
                     text = if (hoveringCancel) "Lift to cancel" else "Lift to send",
-                    style = ChatVisualTokens.SystemActionStyle,
+                    style = MaterialTheme.typography.labelMedium,
                     color =
                         if (hoveringCancel) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -421,7 +424,7 @@ fun VoiceRecordOverlay(
                 // Without this line the cancel gesture is invisible until discovered by luck.
                 Text(
                     text = "Slide up to cancel",
-                    style = ChatVisualTokens.TimestampStyle,
+                    style = MaterialTheme.typography.bodyExtraSmall,
                     color = palette.textTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
