@@ -72,6 +72,9 @@ class BitchatApplication : Application() {
         // Private groups must be listening before any transport delivers keys or messages
         try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
 
+        // Mesh bridge & internet gateway listen for verified announces and 0x28 carriers
+        try { com.bitchat.android.bridge.BridgeRuntime.getInstance(this).start() } catch (_: Exception) { }
+
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
         try { com.bitchat.android.nostr.NostrBackgroundRuntime.initialize(this) } catch (_: Exception) { }

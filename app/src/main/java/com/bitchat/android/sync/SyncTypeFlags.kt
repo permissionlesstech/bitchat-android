@@ -77,8 +77,8 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
             MessageType.REQUEST_SYNC -> 6
             MessageType.FILE_TRANSFER -> 7
             MessageType.GROUP_MESSAGE -> 10
-            // Live voice is never replayed through sync.
-            MessageType.VOICE_FRAME -> null
+            // Ephemeral gateway/bridge carriers and live voice are never replayed through sync.
+            MessageType.NOSTR_CARRIER, MessageType.VOICE_FRAME -> null
         }
     }
 }

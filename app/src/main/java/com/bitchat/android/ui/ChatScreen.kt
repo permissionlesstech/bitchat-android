@@ -98,6 +98,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val reactionPicker = rememberReactionPickerState()
     val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
     val replyLabels = com.bitchat.android.ui.replies.rememberReplyPreviewLabels()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedPrivatePeer) {
         messageText = TextFieldValue(
@@ -399,6 +400,13 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 nickname = nickname,
                 colorScheme = colorScheme,
                 showMediaButtons = showMediaButtons,
+                showBridgeScopeToggle = bridgeUiState.enabled &&
+                    currentChannel == null &&
+                    selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
+                bridgeNearbyOnly = bridgeUiState.nearbyOnly,
+                onToggleBridgeNearbyOnly = {
+                    viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
+                },
                 replyTarget = replyTarget,
                 replyAccent = replyAccent,
                 onCancelReply = { viewModel.cancelReply(composerKey) }
@@ -585,6 +593,9 @@ fun ChatInputSection(
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
+    showBridgeScopeToggle: Boolean = false,
+    bridgeNearbyOnly: Boolean = false,
+    onToggleBridgeNearbyOnly: () -> Unit = {},
     /** The message being replied to, shown above the field until it is sent or cancelled. */
     replyTarget: com.bitchat.android.model.ReplyTarget? = null,
     replyAccent: androidx.compose.ui.graphics.Color = colorScheme.primary,
@@ -701,6 +712,9 @@ fun ChatInputSection(
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
             activePublicTalker = activePublicTalker,
+            showBridgeScopeToggle = showBridgeScopeToggle,
+            bridgeNearbyOnly = bridgeNearbyOnly,
+            onToggleBridgeNearbyOnly = onToggleBridgeNearbyOnly,
             modifier = Modifier.fillMaxWidth()
         )
     }

@@ -75,6 +75,23 @@ data class NostrFilter(
         }
         
         /**
+         * Create filter for mesh-bridge rendezvous messages (kind 20000) and presence
+         * heartbeats (kind 20001) across a cell and its neighbor ring (`#r` tag).
+         */
+        fun bridgeRendezvous(
+            cells: Collection<String>,
+            since: Long? = null,
+            limit: Int = 200
+        ): NostrFilter {
+            return NostrFilter(
+                kinds = listOf(NostrKind.EPHEMERAL_EVENT, NostrKind.GEOHASH_PRESENCE),
+                since = since?.let { (it / 1000).toInt() },
+                tagFilters = mapOf("r" to cells.sorted()),
+                limit = limit
+            )
+        }
+
+        /**
          * Create filter for text notes from specific authors
          */
         fun textNotesFrom(authors: List<String>, since: Long? = null, limit: Int = 50): NostrFilter {
@@ -232,24 +249,20 @@ data class NostrFilter(
             return false
         }
         
-        // Check tag filters
+        // Nearby-note geohashes tolerate case for cross-client compatibility.
+        // Other Nostr tags retain exact names and values (for example p/P and
+        // case-sensitive address identifiers are not interchangeable).
         if (tagFilters != null) {
             for ((tagName, requiredValues) in tagFilters) {
-                val eventTags = event.tags.filter { it.isNotEmpty() && it[0] == tagName }
-                val eventValues = eventTags.mapNotNull { tag ->
-                    if (tag.size > 1) tag[1] else null
+                val geohashTag = tagName.equals("g", ignoreCase = true)
+                val hasMatch = event.tags.any { tag ->
+                    tag.size > 1 && tag[0].equals(tagName, ignoreCase = geohashTag) &&
+                        requiredValues.any { it.equals(tag[1], ignoreCase = geohashTag) }
                 }
-                
-                val hasMatch = requiredValues.any { requiredValue ->
-                    eventValues.contains(requiredValue)
-                }
-                
-                if (!hasMatch) {
-                    return false
-                }
+                if (!hasMatch) return false
             }
         }
-        
+
         return true
     }
     

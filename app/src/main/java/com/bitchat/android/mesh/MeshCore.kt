@@ -338,7 +338,8 @@ class MeshCore(
                 noisePublicKey: ByteArray,
                 signingPublicKey: ByteArray,
                 isVerified: Boolean,
-                capabilities: com.bitchat.android.model.PeerCapabilities?
+                capabilities: com.bitchat.android.model.PeerCapabilities?,
+                bridgeGeohash: String?
             ): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(
                     peerID,
@@ -346,7 +347,8 @@ class MeshCore(
                     noisePublicKey,
                     signingPublicKey,
                     isVerified,
-                    capabilities
+                    capabilities,
+                    bridgeGeohash
                 )
             }
 
@@ -542,6 +544,11 @@ class MeshCore(
                 return true
             }
 
+            override suspend fun handleNostrCarrier(
+                routed: RoutedPacket,
+                directedToUs: Boolean
+            ): Boolean = messageHandler.handleNostrCarrier(routed, directedToUs)
+
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
 
@@ -590,6 +597,11 @@ class MeshCore(
         timestampMs: Long = System.currentTimeMillis()
     ) {
         if (content.isEmpty()) return
+        val policyAtSend = if (channel == null) {
+            MeshBridgeTraffic.handler?.captureOutboundPolicy() ?: BridgeOutboundPolicy.DENIED
+        } else {
+            BridgeOutboundPolicy.DENIED
+        }
         scope.launch {
             val packet = BitchatPacket(
                 version = 1u,
@@ -604,6 +616,17 @@ class MeshCore(
             val signedPacket = signPacketBeforeBroadcast(packet)
             dispatchGlobal(RoutedPacket(signedPacket))
             try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
+            if (channel == null && policyAtSend == BridgeOutboundPolicy.ALLOWED) {
+                val nickname = hooks.announcementNicknameProvider?.invoke()
+                    ?: delegate?.getNickname()
+                MeshBridgeTraffic.handler?.onOutgoingPublicMeshMessage(
+                    content = content,
+                    senderPeerID = myPeerID,
+                    timestampMs = timestampMs,
+                    nickname = nickname,
+                    policyAtSend = policyAtSend
+                )
+            }
         }
     }
 
@@ -888,6 +911,30 @@ class MeshCore(
         }
     }
 
+    fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean {
+        if (payload.isEmpty()) return false
+        val recipientBytes = if (recipientPeerID != null) {
+            runCatching { MeshPacketUtils.hexStringToByteArray(recipientPeerID) }.getOrNull()
+                ?: return false
+        } else {
+            SpecialRecipients.BROADCAST
+        }
+        scope.launch {
+            val packet = BitchatPacket(
+                version = if (payload.size > 0xffff) 2u else 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = MeshPacketUtils.hexStringToByteArray(myPeerID),
+                recipientID = recipientBytes,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = maxTtl
+            )
+            dispatchGlobal(RoutedPacket(packet))
+        }
+        return true
+    }
+
     private fun sendNoisePayloadToPeer(payload: NoisePayload, recipientPeerID: String) {
         scope.launch {
             try {
@@ -923,10 +970,11 @@ class MeshCore(
                 return@launch
             }
             val announcement = IdentityAnnouncement.forLocalPeer(
-                nickname,
-                staticKey,
-                signingKey,
-                localCapabilities
+                nickname = nickname,
+                noisePublicKey = staticKey,
+                signingPublicKey = signingKey,
+                capabilities = MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
+                bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
             )
             val tlvPayload = buildAnnouncementPayload(announcement, nickname) ?: return@launch
             val announcePacket = BitchatPacket(
@@ -949,11 +997,12 @@ class MeshCore(
         val staticKey = encryptionService.getStaticPublicKey() ?: return
         val signingKey = encryptionService.getSigningPublicKey() ?: return
         val announcement = IdentityAnnouncement.forLocalPeer(
-                nickname,
-                staticKey,
-                signingKey,
-                localCapabilities
-            )
+            nickname = nickname,
+            noisePublicKey = staticKey,
+            signingPublicKey = signingKey,
+            capabilities = MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
+            bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
+        )
         val tlvPayload = buildAnnouncementPayload(announcement, nickname) ?: return
         val packet = BitchatPacket(
             type = MessageType.ANNOUNCE.value,

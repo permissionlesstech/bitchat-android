@@ -160,6 +160,18 @@ class PacketProcessor(
                 }
             }
             MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
+            MessageType.NOSTR_CARRIER -> {
+                val broadcastRecipient = delegate?.getBroadcastRecipient()
+                val isBroadcast = packet.recipientID == null ||
+                    (broadcastRecipient != null && packet.recipientID.contentEquals(broadcastRecipient))
+                validPacket = when {
+                    packetRelayManager.isPacketAddressedToMe(packet) ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = true) ?: false
+                    isBroadcast ->
+                        delegate?.handleNostrCarrier(routed, directedToUs = false) ?: false
+                    else -> true // Directed to another peer: let PacketRelayManager forward it.
+                }
+            }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> {
@@ -321,6 +333,7 @@ interface PacketProcessorDelegate {
     suspend fun handleAnnounce(routed: RoutedPacket): Boolean
     suspend fun handleMessage(routed: RoutedPacket)
     suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
+    suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)
     fun handleFragment(packet: BitchatPacket): BitchatPacket?

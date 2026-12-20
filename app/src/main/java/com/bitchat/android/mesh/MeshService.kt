@@ -31,6 +31,7 @@ interface MeshService {
     fun sendGroupInvite(payload: ByteArray, recipientPeerID: String)
     fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String)
     fun broadcastGroupMessage(payload: ByteArray)
+    fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean = false
     fun sendFileBroadcast(file: BitchatFilePacket)
     fun sendFilePrivate(recipientPeerID: String, file: BitchatFilePacket)
     fun sendVoiceFrame(recipientPeerID: String?, payload: ByteArray)

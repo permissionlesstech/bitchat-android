@@ -196,13 +196,58 @@ object AppStateStore {
 
     fun addPublicMessage(msg: BitchatMessage) {
         synchronized(this) {
-            val publicKey = publicMessageKey(msg)
-            if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id) ||
-                seenPublicMessageKeys.contains(publicKey)
-            ) return
+            if (!msg.isBridged) {
+                val radioStableId = msg.senderPeerID?.let { sender ->
+                    if (sender.length == 16) {
+                        com.bitchat.android.model.MeshMessageIdentity.stableID(
+                            sender,
+                            msg.timestamp.time,
+                            msg.content
+                        )
+                    } else {
+                        null
+                    }
+                }
+                if (radioStableId != null) {
+                    removeBridgedAliasesLocked(radioStableId)
+                }
+            }
+            if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id)) return
+            val publicKey = if (msg.isBridged) null else publicMessageKey(msg)
+            if (publicKey != null && seenPublicMessageKeys.contains(publicKey)) return
             rememberPublicMessageID(msg.id)
-            rememberPublicMessageKey(publicKey)
+            if (publicKey != null) {
+                rememberPublicMessageKey(publicKey)
+            }
             appendToPublicTimeline(msg)
+        }
+    }
+
+    fun hasPublicMessageById(messageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { it.id == messageID }
+    }
+
+    fun hasPublicRadioMessage(stableMessageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { existing ->
+            !existing.isBridged &&
+                existing.senderPeerID?.length == 16 &&
+                com.bitchat.android.model.MeshMessageIdentity.stableID(
+                    existing.senderPeerID,
+                    existing.timestamp.time,
+                    existing.content
+                ) == stableMessageID
+        }
+    }
+
+    private fun removeBridgedAliasesLocked(radioStableId: String) {
+        val current = _publicMessages.value
+        val toRemove = current.filter { it.isBridged && it.bridgeRadioMessageIdHint == radioStableId }
+        if (toRemove.isEmpty()) return
+        val removedIds = toRemove.mapTo(HashSet()) { it.id }
+        _publicMessages.value = current.filterNot { it.id in removedIds }
+        toRemove.forEach { alias ->
+            seenMessageIds.remove(alias.id)
+            retainedPublicMessageIds.remove(alias.id)
         }
     }
 
@@ -214,7 +259,9 @@ object AppStateStore {
                 _publicMessages.value = _publicMessages.value.toMutableList().also { it[index] = msg }
             } else {
                 rememberPublicMessageID(msg.id)
-                rememberPublicMessageKey(publicMessageKey(msg))
+                if (!msg.isBridged) {
+                    rememberPublicMessageKey(publicMessageKey(msg))
+                }
                 appendToPublicTimeline(msg)
             }
         }
@@ -226,7 +273,9 @@ object AppStateStore {
             _publicMessages.value = _publicMessages.value.filterNot { it.id == messageID }
             seenMessageIds.remove(messageID)
             retainedPublicMessageIds.remove(messageID)
-            seenPublicMessageKeys.remove(publicMessageKey(existing))
+            if (!existing.isBridged) {
+                seenPublicMessageKeys.remove(publicMessageKey(existing))
+            }
         }
     }
 
@@ -989,6 +1038,22 @@ object AppStateStore {
                 else list.filterNot { it.senderNostrPubkey.equals(pubkeyHex, ignoreCase = true) }
             }
             _channelMessages.value = messages
+        }
+    }
+
+    fun removeBridgedMessagesFromSender(pubkeyHex: String) {
+        synchronized(this) {
+            val current = _publicMessages.value
+            val toRemove = current.filter {
+                it.isBridged && it.senderNostrPubkey.equals(pubkeyHex, ignoreCase = true)
+            }
+            if (toRemove.isEmpty()) return
+            val removedIds = toRemove.mapTo(HashSet()) { it.id }
+            _publicMessages.value = current.filterNot { it.id in removedIds }
+            toRemove.forEach { msg ->
+                seenMessageIds.remove(msg.id)
+                retainedPublicMessageIds.remove(msg.id)
+            }
         }
     }
 

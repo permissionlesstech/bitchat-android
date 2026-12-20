@@ -79,3 +79,12 @@ shipping a rewrite, run the following on at least two physical devices:
 
 Those scenarios belong in instrumented tests or a two-device interoperability
 harness; they must not be represented as passing JVM mocks.
+
+### Geohash subscription tag matching
+
+Geohash `g` tag names and values in `NostrFilter.matches` tolerate case to match
+iOS and `PlaceFeedManager` tag handling. Other Nostr tag filters retain exact
+names and values; this exception must not change recipient or address-tag
+matching. Relay-side filtering is unchanged, so this only covers events delivered
+to the client. `LocationNotesCaseAndExpiryTest` covers these boundaries with
+synthetic fixtures.

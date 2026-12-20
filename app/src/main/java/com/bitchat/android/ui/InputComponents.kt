@@ -322,6 +322,9 @@ fun MessageInput(
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
+    showBridgeScopeToggle: Boolean = false,
+    bridgeNearbyOnly: Boolean = false,
+    onToggleBridgeNearbyOnly: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
@@ -428,10 +431,40 @@ fun MessageInput(
                 .border(borderWidth, borderColor, ComposerShape),
             verticalAlignment = Alignment.Bottom
         ) {
+            if (showBridgeScopeToggle && !isRecording) {
+                val bridgeCyan = Color(0xFF00BCD4)
+                val scopeDescription = stringResource(
+                    if (bridgeNearbyOnly) R.string.cd_bridge_scope_nearby_only
+                    else R.string.cd_bridge_scope_bridged
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(start = 6.dp, bottom = 6.dp)
+                        .clickable(onClick = onToggleBridgeNearbyOnly)
+                ) {
+                    ComposerActionSurface(
+                        isActive = !bridgeNearbyOnly,
+                        activeColor = bridgeCyan,
+                        contentDescription = scopeDescription
+                    ) { tint ->
+                        Icon(
+                            imageVector = if (bridgeNearbyOnly) Icons.Filled.Sensors else Icons.Filled.Hub,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 18.dp, end = 4.dp, top = 15.dp, bottom = 15.dp)
+                    .padding(
+                        start = if (showBridgeScopeToggle && !isRecording) 6.dp else 18.dp,
+                        end = 4.dp,
+                        top = 15.dp,
+                        bottom = 15.dp
+                    )
             ) {
                 // Always keep the text field mounted to retain focus and avoid IME collapse
                 BasicTextField(
