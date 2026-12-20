@@ -480,7 +480,7 @@ fun MessageInput(
                         color = if (cashuToken == null) palette.ink else Color.Transparent,
                     ),
                     cursorBrush = SolidColor(
-                        if (isRecording || cashuToken != null) Color.Transparent else palette.accentGreen
+                        if (isRecording || cashuToken != null) Color.Transparent else palette.ink
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
@@ -519,17 +519,18 @@ fun MessageInput(
                         token = token,
                         onClick = { focusRequester.requestFocus() },
                         showActions = false,
+                        onClear = { onValueChange(TextFieldValue("")) },
                     )
                 }
 
-                // Placeholder fades rather than blinking, which matters because it reappears
-                // every time a message is sent.
+                // Placeholder fades in when returning to empty (e.g. after sending), but hides
+                // immediately as soon as text is present so it never overlaps typed characters.
                 val placeholderAlpha by animateFloatAsState(
                     targetValue = if (value.text.isEmpty() && !isRecording) 1f else 0f,
                     animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                     label = "placeholderAlpha"
                 )
-                if (placeholderAlpha > 0f) {
+                if (value.text.isEmpty() && placeholderAlpha > 0f) {
                     Text(
                         text = if (
                             selectedPrivatePeer == null && currentChannel == null && activePublicTalker != null
@@ -549,7 +550,7 @@ fun MessageInput(
                     animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                     label = "waveformAlpha"
                 )
-                if (isRecording) {
+                if (waveformAlpha > 0f) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -590,6 +591,7 @@ fun MessageInput(
 
             AnimatedContent(
                 targetState = hasText,
+                contentAlignment = Alignment.CenterEnd,
                 transitionSpec = {
                     (
                         fadeIn(tween(BitchatMotion.STANDARD_MS)) +

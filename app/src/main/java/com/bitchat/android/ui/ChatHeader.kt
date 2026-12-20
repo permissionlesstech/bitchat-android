@@ -752,7 +752,7 @@ private fun ChannelHeader(
         leadingIconRes = R.drawable.ic_spec_chat_bubbles,
         leadingIconTint = colorScheme.primary,
         leadingContentDescription = null,
-        title = "#$channel",
+        title = "#${channel.removePrefix("#")}",
         onTitleClick = onSidebarClick
     )
 }

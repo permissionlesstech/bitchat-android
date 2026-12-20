@@ -74,9 +74,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -237,13 +239,13 @@ fun AboutSheet(
         }
     }
     val topBarAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 0.98f else 0f,
+        targetValue = if (isScrolled) 1f else 0f,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "topBarAlpha"
     )
 
     val palette = LocalPaperPalette.current
-    var selectedTab by remember { mutableStateOf(AboutTab.Info) }
+    var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Info) }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -337,32 +339,38 @@ fun AboutSheet(
                     }
                 }
 
-                // Top bar: only the way out (back as a page, close as a sheet); it gains a paper
-                // backing once content scrolls beneath it.
-                Box(
+                // Top bar: only the way out (back as a page, close as a sheet); it gains an opaque
+                // paper backing and a soft bottom fade skirt once content scrolls beneath it.
+                Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .background(palette.paper.copy(alpha = topBarAlpha))
                 ) {
-                    if (LocalPresentation.current == Presentation.Page) {
-                        BackButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                // 4.dp touch-target inset on the 40.dp disc -> 12.dp lands at 16.dp.
-                                .padding(horizontal = AboutHorizontalPadding - 4.dp),
-                        )
-                    } else {
-                        val dismiss = LocalSheetDismiss.current
-                        CloseButton(
-                            onClick = { dismiss?.invoke() ?: onDismiss() },
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(horizontal = AboutHorizontalPadding - 4.dp),
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .background(palette.paper.copy(alpha = topBarAlpha))
+                    ) {
+                        if (LocalPresentation.current == Presentation.Page) {
+                            BackButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    // 4.dp touch-target inset on the 40.dp disc -> 12.dp lands at 16.dp.
+                                    .padding(horizontal = AboutHorizontalPadding - 4.dp),
+                            )
+                        } else {
+                            val dismiss = LocalSheetDismiss.current
+                            CloseButton(
+                                onClick = { dismiss?.invoke() ?: onDismiss() },
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(horizontal = AboutHorizontalPadding - 4.dp),
+                            )
+                        }
                     }
+                    ConversationHeaderFade(modifier = Modifier.alpha(topBarAlpha))
                 }
             }
         }

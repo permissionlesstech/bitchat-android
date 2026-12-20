@@ -711,11 +711,11 @@ private fun appendIOSFormattedContent(
                     )
                 }
                 val chipAlpha = if (isMentionToMe) MENTION_CHIP_ALPHA_SELF else MENTION_CHIP_ALPHA
-                val mentionWeight = if (isMentionToMe) FontWeight.Bold else FontWeight.SemiBold
+                val mentionWeight = if (isMentionToMe || onInk) FontWeight.Bold else FontWeight.SemiBold
 
                 // A single outer span carrying the background makes the chip render as one
-                // continuous rectangle. Applying per-token backgrounds would leave hairline
-                // seams between "@", the name and the "#abcd" suffix.
+                // continuous rectangle. On solid ink bubbles skip the rectangular highlight so
+                // mentions don't show a harsh unpadded grey box inside rounded bubbles.
                 val displayBase = "@${truncateNickname(mBase)}"
                 val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
                 val tokenStart = builder.length + 1
@@ -723,11 +723,13 @@ private fun appendIOSFormattedContent(
                 val tokenEnd = builder.length - 1
                 val baseEnd = tokenStart + displayBase.length
 
-                builder.addStyle(
-                    SpanStyle(background = mentionColor.copy(alpha = chipAlpha)),
-                    start = tokenStart,
-                    end = tokenEnd
-                )
+                if (!onInk) {
+                    builder.addStyle(
+                        SpanStyle(background = mentionColor.copy(alpha = chipAlpha)),
+                        start = tokenStart,
+                        end = tokenEnd
+                    )
+                }
                 builder.addStyle(
                     SpanStyle(
                         color = mentionColor,

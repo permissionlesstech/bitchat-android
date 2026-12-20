@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -1436,21 +1437,51 @@ private fun CashuMessageContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        TextMessageLayout(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            meshService = meshService,
-            mentionPeerIdentities = mentionPeerIdentities,
-            colorScheme = colorScheme,
-            timeFormatter = timeFormatter,
-            showSender = showSender,
-            bubbles = bubbles,
-            onNicknameClick = onNicknameClick,
-            onMessageLongPress = onMessageLongPress,
-            shownQuote = shownQuote,
-            onQuoteClick = onQuoteClick,
-            bodyContent = remainingText,
-        )
+        if (remainingText.isBlank() && shownQuote == null) {
+            val palette = LocalPaperPalette.current
+            val headerText = formatMessageHeaderAnnotatedString(
+                message = message,
+                currentUserNickname = currentUserNickname,
+                myPeerID = meshService.myPeerID,
+                palette = palette,
+                contentColor = colorScheme.onSurface,
+                timeFormatter = timeFormatter,
+                includeSender = showSender
+            )
+            val haptic = LocalHapticFeedback.current
+            AnnotatedClickableText(
+                text = headerText,
+                annotationTags = listOf("nickname_click"),
+                onAnnotationClick = { tag, item ->
+                    if (tag == "nickname_click" && onNicknameClick != null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onNicknameClick.invoke(item)
+                        true
+                    } else {
+                        false
+                    }
+                },
+                onLongPress = { onMessageLongPress?.invoke(message) },
+                fontFamily = BitchatFontFamily,
+                color = colorScheme.onSurface,
+            )
+        } else {
+            TextMessageLayout(
+                message = message,
+                currentUserNickname = currentUserNickname,
+                meshService = meshService,
+                mentionPeerIdentities = mentionPeerIdentities,
+                colorScheme = colorScheme,
+                timeFormatter = timeFormatter,
+                showSender = showSender,
+                bubbles = bubbles,
+                onNicknameClick = onNicknameClick,
+                onMessageLongPress = onMessageLongPress,
+                shownQuote = shownQuote,
+                onQuoteClick = onQuoteClick,
+                bodyContent = remainingText,
+            )
+        }
         tokens.forEach { token -> CashuPaymentChip(token) }
     }
 }
@@ -1462,6 +1493,7 @@ internal fun CashuPaymentChip(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     showActions: Boolean = true,
+    onClear: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val info = remember(token) { CashuTokenDecoder.decode(token) }
@@ -1480,7 +1512,7 @@ internal fun CashuPaymentChip(
             modifier = modifier
                 .paperSurface(palette = palette, shape = PaperShapes.Chip, color = palette.sunken, elevation = PaperElevation.Flat)
                 .clickable(onClick = onClick ?: {})
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(start = 12.dp, end = if (onClear != null) 6.dp else 12.dp, top = 6.dp, bottom = 6.dp)
                 .semantics {
                     contentDescription = "$paymentDescription: $primaryLabel"
                 },
@@ -1494,7 +1526,27 @@ internal fun CashuPaymentChip(
                 color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (onClear != null) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = androidx.compose.ui.semantics.Role.Button,
+                            onClick = onClear,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.clear),
+                        tint = palette.inkMuted,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
         }
         return
     }

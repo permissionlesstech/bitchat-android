@@ -2,6 +2,7 @@ package com.bitchat.android.ui.reactions
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.Role
@@ -59,7 +60,13 @@ fun ReactionChips(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = modifier
-                .then(if (overlapBubble) Modifier.tuckUnder().padding(horizontal = 12.dp) else Modifier.padding(top = 4.dp)),
+                .then(
+                    if (overlapBubble) {
+                        Modifier.tuckUnder().padding(start = 12.dp, end = 12.dp, bottom = 4.dp)
+                    } else {
+                        Modifier.padding(top = 4.dp)
+                    }
+                ),
         ) {
             reactions.forEach { reaction ->
                 // Keyed, so when an earlier chip goes away its colour animation does not pass to
@@ -80,6 +87,13 @@ fun ReactionChips(
                                 shape = PaperShapes.Pill,
                                 color = bg,
                                 elevation = if (reaction.isMine) PaperElevation.Flat else PaperElevation.Raised,
+                            )
+                            .then(
+                                if (overlapBubble) {
+                                    Modifier.border(1.5.dp, palette.paper, PaperShapes.Pill)
+                                } else {
+                                    Modifier
+                                }
                             )
                             .toggleable(
                                 value = reaction.isMine,

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -98,11 +99,18 @@ fun <T> PaperSegmented(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
+    // In dark mode `sunken` is lighter than `card`, so a `card` thumb would look recessed.
+    // Use a recessed dark track with a hairline outline and a distinctly lifted thumb instead.
+    val trackColor = if (palette.isDark) Color(0xFF171614) else palette.sunken
+    val selectedColor = if (palette.isDark) Color(0xFF34312D) else palette.card
     Row(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup()
-            .background(palette.sunken, PaperShapes.Pill)
+            .background(trackColor, PaperShapes.Pill)
+            .then(
+                if (palette.isDark) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
+            )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -119,7 +127,7 @@ fun <T> PaperSegmented(
                     .height(40.dp)
                     .then(
                         if (isSelected) {
-                            Modifier.paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Raised)
+                            Modifier.paperSurface(palette, PaperShapes.Pill, selectedColor, PaperElevation.Raised)
                         } else {
                             Modifier.clip(PaperShapes.Pill)
                         },
