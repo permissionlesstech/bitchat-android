@@ -321,6 +321,14 @@ session states, logcat excerpts on failure) and exits non-zero on failure.
 Evidence is a local diagnostic artifact; it may contain lab peer IDs and is
 not privacy-checked like release-gate bundles — do not publish it.
 
+### Phone and watch
+
+Pass `--serial-watch <watch-serial>` instead of `--serial-b` to make device B a
+Wear OS watch, and `--watch-apk wear/build/outputs/apk/debug/wear-debug.apk` to
+`setup`. Keep the watch awake on its charger. `scenario all` then runs only the
+scenarios the watch supports (see `WATCH_SCENARIOS` in `mesh_lab.py`), including
+`ptt_dm` and `ptt_broadcast`.
+
 ### Ad-hoc commands
 
 Any hook command can be sent to one device directly:
