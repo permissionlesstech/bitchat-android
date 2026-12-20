@@ -1,0 +1,228 @@
+package com.bitchat.android.groups
+
+import com.bitchat.android.R
+import com.bitchat.android.model.DeliveryStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Crew Mode pins and check-ins between simulated phones running the real group logic.
+ * Every coordinate is synthetic, near 0°/0°.
+ */
+class CrewModeDeliveryTest {
+    private val network = TestNetwork()
+    private val alice = network.phone(1)
+    private val bob = network.phone(2)
+    private val carol = network.phone(3)
+    private val dave = network.phone(4)
+    private val pin = CrewLocationBeacon.of(0.0001, -0.0002, accuracyMeters = 8, batteryPercent = 70)!!
+
+    init {
+        listOf(alice, bob, carol, dave).forEach { it.knows(alice, bob, carol, dave) }
+    }
+
+    @Test
+    fun `a pin reaches each member's radar without a chat message`() {
+        val group = trip(bob, carol)
+        val writes = alice.outboxVault.writes
+        val notifications = bob.environment.notifications.size
+
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        network.run()
+
+        listOf(bob, carol).forEach { member ->
+            val received = member.crewRadar.activePins(group).single()
+            assertEquals(alice.fingerprint, received.fingerprint)
+            assertEquals(alice.person.nickname, received.nickname)
+            assertEquals(pin, received.location)
+            assertNull(received.checkIn)
+            assertTrue(member.texts(group).isEmpty())
+        }
+        assertEquals(notifications, bob.environment.notifications.size)
+        // Our own radar shows what we sent.
+        assertEquals(pin, alice.crewRadar.activePins(group).single().location)
+        assertTrue(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
+        assertTrue(alice.texts(group).isEmpty())
+        assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a pin is sent once and never offered again`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        val writes = alice.outboxVault.writes
+
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        network.run()
+        network.link(alice, bob)
+        alice.coordinator.flush()
+        network.run()
+        network.advance(60 * 60 * 1000L)
+
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+        assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a pin goes to each relay route once, without retries`() {
+        listOf(alice, bob).forEach(network::connectRelays)
+        alice.environment.favorites += bob.fingerprint
+        bob.environment.favorites += alice.fingerprint
+        val group = requireNotNull(alice.coordinator.createGroup("Trip").conversationID)
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint)).success)
+        network.run()
+        val sent = alice.environment.nostrMessages.size
+        val writes = alice.outboxVault.writes
+
+        network.relaysAccept = false
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        network.run()
+        network.advance(60 * 60 * 1000L)
+        assertEquals(sent + 1, alice.environment.nostrMessages.size)
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+
+        network.relaysAccept = true
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        network.run()
+        assertEquals(pin, bob.crewRadar.activePins(group).single().location)
+        assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a check-in without a pin is queued like a message`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
+        network.run()
+        assertEquals(DeliveryStatus.Sending, alice.status("✅ Safe"))
+        assertEquals(1, alice.outbox.messages.size)
+
+        network.link(alice, bob)
+        assertEquals(listOf("✅ Safe"), bob.texts(group))
+        val received = bob.crewRadar.activePins(group).single()
+        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), received.checkIn)
+        assertNull(received.location)
+        assertEquals(DeliveryStatus.Sent, alice.status("✅ Safe"))
+    }
+
+    @Test
+    fun `a check-in with a pin shows its text and is never queued`() {
+        val group = trip(bob)
+        val writes = alice.outboxVault.writes
+        val text = "🆘 SOS — Need immediate assistance · 70%"
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, pin))
+        network.run()
+
+        assertEquals(listOf(text), alice.texts(group))
+        assertEquals(DeliveryStatus.Sent, alice.status(text))
+        assertEquals(listOf(text), bob.texts(group))
+        assertEquals(text, bob.environment.notifications.last())
+        val received = bob.crewRadar.activePins(group).single()
+        assertEquals(pin, received.location)
+        assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn)
+        assertFalse(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
+        assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a check-in with a pin that reaches nobody is marked as not delivered`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+        val text = "⚠️ Need help · 70%"
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, pin))
+        network.run()
+
+        assertEquals(
+            DeliveryStatus.Failed(alice.environment.text(R.string.group_message_not_delivered)),
+            alice.status(text)
+        )
+        assertTrue(alice.outbox.messages.isEmpty())
+    }
+
+    @Test
+    fun `only members count, and not when blocked, from the future or echoed back`() {
+        val group = trip(bob)
+        val record = bob.record
+        fun receive(author: TestPerson, timestampMs: Long = network.nowMs) {
+            bob.coordinator.onMessage(
+                GroupCrypto.sealMessage(
+                    "", "pin-${author.number}-$timestampMs", author.nickname, author.signingKey,
+                    null, timestampMs, record.group.groupID, record.group.epoch, record.key.bytes,
+                    crewLocation = pin, sign = author::sign
+                ),
+                viaNostr = false
+            )
+        }
+        receive(dave.person)
+        receive(bob.person)
+        receive(alice.person, network.nowMs + 120_001)
+        bob.environment.blocked += alice.fingerprint
+        receive(alice.person)
+        assertTrue(bob.crewRadar.pins.value.isEmpty())
+
+        bob.environment.blocked -= alice.fingerprint
+        receive(alice.person)
+        assertEquals(alice.fingerprint, bob.crewRadar.activePins(group).single().fingerprint)
+    }
+
+    @Test
+    fun `pins expire on the receiving phone`() {
+        val group = trip(bob)
+        alice.coordinator.sendCrewLocation(group, pin)
+        network.run()
+        network.nowMs += pin.ttlSeconds * 1000L
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+    }
+
+    @Test
+    fun `removed members, left groups and a panic wipe take their pins along`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        carol.coordinator.sendCrewLocation(group, pin)
+        alice.coordinator.sendCrewLocation(group, pin)
+        network.run()
+        assertEquals(setOf(alice.fingerprint, carol.fingerprint), bob.crewRadar.pins.value[group]?.keys)
+        bob.crewRadar.setSharing(group, true)
+
+        // Alice removes Carol: everyone else drops Carol's pin, and Carol loses the group.
+        carol.crewRadar.setSharing(group, true)
+        assertTrue(alice.coordinator.remove(group, carol.fingerprint).success)
+        network.run()
+        assertEquals(setOf(alice.fingerprint), bob.crewRadar.pins.value[group]?.keys)
+        assertEquals(setOf(alice.fingerprint), alice.crewRadar.pins.value[group]?.keys)
+        assertNull(carol.crewRadar.pins.value[group])
+        assertFalse(carol.crewRadar.isSharing(group))
+
+        assertTrue(bob.coordinator.leave(group).success)
+        assertNull(bob.crewRadar.pins.value[group])
+        assertFalse(bob.crewRadar.isSharing(group))
+
+        alice.crewRadar.setSharing(group, true)
+        assertTrue(alice.coordinator.wipe())
+        assertTrue(alice.crewRadar.pins.value.isEmpty())
+        assertTrue(alice.crewRadar.sharing.value.isEmpty())
+    }
+
+    private val TestPhone.fingerprint get() = person.fingerprint
+
+    /** Nothing was written to the outbox, in memory or on disk. */
+    private fun assertNothingStored(writesBefore: Int) {
+        assertTrue(alice.outbox.messages.isEmpty())
+        assertEquals(writesBefore, alice.outboxVault.writes)
+    }
+
+    /** A group founded by Alice with everyone in range of her. */
+    private fun trip(vararg members: TestPhone): String {
+        members.forEach { network.link(alice, it) }
+        val group = alice.coordinator.createGroup("Trip", members.map { it.fingerprint })
+        network.run()
+        members.forEach { assertEquals(alice.group.peerID, it.group.peerID) }
+        return requireNotNull(group.conversationID)
+    }
+}

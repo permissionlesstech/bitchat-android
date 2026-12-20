@@ -6,13 +6,30 @@ import com.bitchat.android.model.DeliveryStatus
 import java.util.Date
 import java.util.UUID
 
-/** Seals outgoing messages and keeps offering them until every member could have them. */
+/**
+ * Seals outgoing messages and keeps offering them until every member could have them.
+ *
+ * Crew Mode pins are the exception. A message with our coordinates goes out once, over the mesh
+ * and to each member's relay, and is never written to the outbox: a location that arrives hours
+ * late is wrong, and one kept on disk outlives its purpose.
+ */
 internal class GroupMessageDelivery(
     private val store: GroupStore,
     private val outbox: GroupOutbox,
-    private val environment: GroupEnvironment
+    private val environment: GroupEnvironment,
+    private val crewRadar: CrewRadarStore
 ) {
     private data class Delivery(val messageID: String, val fingerprint: String)
+
+    private class Sealed(
+        val record: GroupRecord,
+        val messageID: String,
+        val timestampMs: Long,
+        val payload: ByteArray,
+        /** Fingerprints of the other members. */
+        val others: List<String>,
+        val isOnMesh: Boolean
+    )
 
     private val inFlight = mutableSetOf<Delivery>()
     /** When each queued message was last repeated on the mesh, by conversation and message ID. */
@@ -28,73 +45,57 @@ internal class GroupMessageDelivery(
         ) {
             return false
         }
-        val record = store.record(conversationID)
-        val ownFingerprint = environment.myFingerprint()
-        val signingKey = environment.mySigningKey()
-        if (record == null || ownFingerprint == null || signingKey == null) {
-            environment.addGroupSystemMessage(
-                conversationID, environment.text(R.string.group_unavailable)
-            )
-            return false
-        }
-        val group = record.group
-        val messageID = UUID.randomUUID().toString().uppercase()
-        val nowMs = environment.nowMs
-        val payload = try {
-            GroupCrypto.sealMessage(
-                content = content,
-                messageID = messageID,
-                senderNickname = environment.nickname,
-                senderSigningKey = signingKey,
-                senderNostrBinding = nostrBinding(signingKey),
-                timestampMs = nowMs,
-                groupID = group.groupID,
-                epoch = group.epoch,
-                key = record.key.bytes,
-                sign = environment::sign
-            )
-        } catch (_: GroupCryptoException) {
-            environment.addGroupSystemMessage(
-                conversationID, environment.text(R.string.group_send_failed)
-            )
-            return false
-        }
+        val sealed = seal(conversationID, content, location = null, checkIn = null) ?: return false
+        appendOwn(sealed, content, initialStatus(sealed))
+        environment.broadcastMessage(sealed.payload)
+        enqueue(sealed)
+        return true
+    }
 
-        val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
-        val isOnMesh = others.any { environment.connectedPeerID(it) != null }
-        store.update(conversationID) { it.copy(isUnsolicited = false) }
-        environment.appendMessage(
-            conversationID,
-            BitchatMessage(
-                id = messageID,
-                sender = environment.nickname,
-                content = content,
-                timestamp = Date(nowMs),
-                isPrivate = true,
-                recipientNickname = group.name,
-                senderPeerID = environment.myPeerID,
-                deliveryStatus = if (isOnMesh || others.isEmpty()) DeliveryStatus.Sent
-                else DeliveryStatus.Sending
-            )
-        )
-        environment.broadcastMessage(payload)
-        if (others.isNotEmpty()) {
-            reportDropped(
-                outbox.add(
-                    OutboxMessage(
-                        conversationID,
-                        messageID,
-                        group.epoch,
-                        SealedPayload(payload),
-                        waiting = others.associateWith { 0 },
-                        sentOverMesh = isOnMesh,
-                        confirmedByRelay = false,
-                        createdAtMs = nowMs
-                    )
-                )
-            )
-            flush()
+    /** Sends our pin without text. It updates the radar of each member and shows no message. */
+    fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean {
+        val sealed = seal(conversationID, "", location, checkIn = null, reportsFailure = false)
+            ?: return false
+        recordOwn(sealed, location, checkIn = null)
+        environment.broadcastMessage(sealed.payload)
+        sendOnceOverNostr(sealed, messageHasText = false)
+        return true
+    }
+
+    /**
+     * Sends a check-in. Its text is what clients without Crew Mode show. A check-in that carries
+     * our pin is sent once, like a pin; one without is queued like any message.
+     */
+    fun sendCrewCheckIn(
+        conversationID: String,
+        status: CrewCheckInStatus,
+        location: CrewLocationBeacon?
+    ): Boolean {
+        // As on iOS, the battery level travels only alongside a pin.
+        val checkIn = CrewCheckInPayload(status, location?.batteryPercent)
+        val text = status.fallbackText(checkIn.batteryPercent)
+        val sealed = seal(conversationID, text, location, checkIn) ?: return false
+        recordOwn(sealed, location, checkIn)
+        if (location == null) {
+            appendOwn(sealed, text, initialStatus(sealed))
+            environment.broadcastMessage(sealed.payload)
+            enqueue(sealed)
+            return true
         }
+        val canUseRelays = environment.isNostrConnected && sealed.others.any { fingerprint ->
+            sealed.record.group.member(fingerprint)?.let(environment::nostrPubkeyHex) != null
+        }
+        appendOwn(
+            sealed,
+            text,
+            when {
+                sealed.isOnMesh || sealed.others.isEmpty() -> DeliveryStatus.Sent
+                canUseRelays -> DeliveryStatus.Sending
+                else -> notDelivered()
+            }
+        )
+        environment.broadcastMessage(sealed.payload)
+        sendOnceOverNostr(sealed, messageHasText = true)
         return true
     }
 
@@ -211,12 +212,152 @@ internal class GroupMessageDelivery(
 
     private fun reportDropped(messages: List<OutboxMessage>) {
         messages.filter { it.isUndelivered }.forEach {
-            environment.setDeliveryStatus(
-                it.messageID,
-                DeliveryStatus.Failed(environment.text(R.string.group_message_not_delivered))
-            )
+            environment.setDeliveryStatus(it.messageID, notDelivered())
         }
     }
+
+    private fun seal(
+        conversationID: String,
+        content: String,
+        location: CrewLocationBeacon?,
+        checkIn: CrewCheckInPayload?,
+        reportsFailure: Boolean = true
+    ): Sealed? {
+        val record = store.record(conversationID)
+        val ownFingerprint = environment.myFingerprint()
+        val signingKey = environment.mySigningKey()
+        if (record == null || ownFingerprint == null || signingKey == null) {
+            if (reportsFailure) {
+                environment.addGroupSystemMessage(
+                    conversationID, environment.text(R.string.group_unavailable)
+                )
+            }
+            return null
+        }
+        val group = record.group
+        val messageID = UUID.randomUUID().toString().uppercase()
+        val nowMs = environment.nowMs
+        val payload = try {
+            GroupCrypto.sealMessage(
+                content = content,
+                messageID = messageID,
+                senderNickname = environment.nickname,
+                senderSigningKey = signingKey,
+                senderNostrBinding = nostrBinding(signingKey),
+                timestampMs = nowMs,
+                groupID = group.groupID,
+                epoch = group.epoch,
+                key = record.key.bytes,
+                crewLocation = location,
+                crewCheckIn = checkIn,
+                sign = environment::sign
+            )
+        } catch (_: GroupCryptoException) {
+            if (reportsFailure) {
+                environment.addGroupSystemMessage(
+                    conversationID, environment.text(R.string.group_send_failed)
+                )
+            }
+            return null
+        }
+        val others = group.members.map { it.fingerprint }.filter { it != ownFingerprint }
+        store.update(conversationID) { it.copy(isUnsolicited = false) }
+        return Sealed(
+            record,
+            messageID,
+            nowMs,
+            payload,
+            others,
+            isOnMesh = others.any { environment.connectedPeerID(it) != null }
+        )
+    }
+
+    private fun initialStatus(sealed: Sealed): DeliveryStatus =
+        if (sealed.isOnMesh || sealed.others.isEmpty()) DeliveryStatus.Sent
+        else DeliveryStatus.Sending
+
+    private fun appendOwn(sealed: Sealed, content: String, status: DeliveryStatus) {
+        environment.appendMessage(
+            sealed.record.group.peerID,
+            BitchatMessage(
+                id = sealed.messageID,
+                sender = environment.nickname,
+                content = content,
+                timestamp = Date(sealed.timestampMs),
+                isPrivate = true,
+                recipientNickname = sealed.record.group.name,
+                senderPeerID = environment.myPeerID,
+                deliveryStatus = status
+            )
+        )
+    }
+
+    /** Our own radar shows what we sent, as the other members see it. */
+    private fun recordOwn(
+        sealed: Sealed,
+        location: CrewLocationBeacon?,
+        checkIn: CrewCheckInPayload?
+    ) {
+        val ownFingerprint = environment.myFingerprint() ?: return
+        crewRadar.record(
+            sealed.record.group.peerID,
+            ownFingerprint,
+            environment.nickname,
+            location,
+            checkIn,
+            sealed.timestampMs
+        )
+    }
+
+    private fun enqueue(sealed: Sealed) {
+        if (sealed.others.isEmpty()) return
+        reportDropped(
+            outbox.add(
+                OutboxMessage(
+                    sealed.record.group.peerID,
+                    sealed.messageID,
+                    sealed.record.group.epoch,
+                    SealedPayload(sealed.payload),
+                    waiting = sealed.others.associateWith { 0 },
+                    sentOverMesh = sealed.isOnMesh,
+                    confirmedByRelay = false,
+                    createdAtMs = sealed.timestampMs
+                )
+            )
+        )
+        flush()
+    }
+
+    /**
+     * Offers a message with our coordinates to every relay route once, without retries. A shown
+     * message counts as sent once one relay accepted it, and as failed if none did and nobody
+     * was on the mesh.
+     */
+    private fun sendOnceOverNostr(sealed: Sealed, messageHasText: Boolean) {
+        if (!environment.isNostrConnected) return
+        val pubkeys = sealed.others.mapNotNull { fingerprint ->
+            sealed.record.group.member(fingerprint)?.let(environment::nostrPubkeyHex)
+        }.distinct()
+        val sentOn = connection
+        var remaining = pubkeys.size
+        var accepted = false
+        pubkeys.forEach { pubkeyHex ->
+            environment.sendMessageViaNostr(sealed.payload, pubkeyHex) { isAccepted ->
+                if (sentOn != connection) return@sendMessageViaNostr
+                remaining -= 1
+                if (!messageHasText || sealed.isOnMesh) return@sendMessageViaNostr
+                if (isAccepted && !accepted) {
+                    accepted = true
+                    environment.setDeliveryStatus(sealed.messageID, DeliveryStatus.Sent)
+                } else if (remaining == 0 && !accepted) {
+                    environment.setDeliveryStatus(sealed.messageID, notDelivered())
+                }
+            }
+        }
+    }
+
+    private fun notDelivered() =
+        DeliveryStatus.Failed(environment.text(R.string.group_message_not_delivered))
 
     private fun nostrBinding(signingKey: ByteArray): SignedNostrBinding? {
         val identity = environment.myNostrIdentity() ?: return null

@@ -36,6 +36,7 @@ class GroupRuntime private constructor(private val context: Context) {
     private val store: GroupStore
     private val environment: AndroidGroupEnvironment
     private val coordinator: GroupCoordinator
+    private val crewRadar = CrewRadarStore(scope)
 
     /** Work queued before a panic wipe must not run after it. */
     @Volatile
@@ -48,11 +49,17 @@ class GroupRuntime private constructor(private val context: Context) {
         val (groupVault, outboxVault) = SealedFileVault.open(context, "groups", "outbox")
         store = GroupStore(groupVault)
         environment = AndroidGroupEnvironment(context, ::post)
-        coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment)
+        coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
+
+    /** Crew Mode pins and check-ins by conversation ID and member fingerprint. Memory only. */
+    val crewPins: StateFlow<Map<String, Map<String, CrewMemberPin>>> get() = crewRadar.pins
+
+    /** Groups in which this device shares its pin when the user updates it. Memory only. */
+    val crewSharing: StateFlow<Set<String>> get() = crewRadar.sharing
 
     @Synchronized
     fun start() {
@@ -97,6 +104,32 @@ class GroupRuntime private constructor(private val context: Context) {
     suspend fun send(content: String, conversationID: String): Boolean =
         withContext(dispatcher) { !isSuspended && coordinator.send(content, conversationID) }
 
+    fun setCrewSharing(conversationID: String, enabled: Boolean) {
+        if (enabled && (isSuspended || !GroupIds.isGroup(conversationID))) return
+        crewRadar.setSharing(conversationID, enabled)
+    }
+
+    /**
+     * Sends our pin to the group. Refused unless sharing is on for it, so that a stale screen
+     * cannot send coordinates after the user turned sharing off.
+     */
+    suspend fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean =
+        withContext(dispatcher) {
+            !isSuspended && crewRadar.isSharing(conversationID) &&
+                coordinator.sendCrewLocation(conversationID, location)
+        }
+
+    /** Sends a check-in. A [location] is dropped unless sharing is on for the group. */
+    suspend fun sendCrewCheckIn(
+        conversationID: String,
+        status: CrewCheckInStatus,
+        location: CrewLocationBeacon?
+    ): Boolean = withContext(dispatcher) {
+        !isSuspended && coordinator.sendCrewCheckIn(
+            conversationID, status, location?.takeIf { crewRadar.isSharing(conversationID) }
+        )
+    }
+
     /** People who can be added to a group. Opens sessions to find out about new ones nearby. */
     suspend fun inviteCandidates(): List<GroupContact> = withContext(dispatcher) {
         if (isSuspended) return@withContext emptyList()
@@ -127,6 +160,8 @@ class GroupRuntime private constructor(private val context: Context) {
     fun suspendForPanic() {
         isSuspended = true
         session += 1
+        // Coordinates leave memory at once, before anything else of the wipe runs.
+        crewRadar.wipe()
     }
 
     suspend fun wipe(): Boolean = withContext(dispatcher) {
