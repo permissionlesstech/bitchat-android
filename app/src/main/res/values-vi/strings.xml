@@ -432,4 +432,10 @@
     <string name="walkie_hint_slide_cancel">trượt ra để hủy</string>
     <string name="walkie_a11y_talk">bắt đầu nói</string>
     <string name="walkie_a11y_send">gửi</string>
+    <string name="walkie_you">bạn</string>
+    <string name="walkie_now">bây giờ</string>
+    <string name="walkie_channel_number">KN %1$s</string>
+    <string name="walkie_a11y_channel">Kênh %1$s, %2$d trên %3$d</string>
+    <string name="walkie_a11y_next_channel">Kênh tiếp theo</string>
+    <string name="walkie_a11y_previous_channel">Kênh trước</string>
 </resources>

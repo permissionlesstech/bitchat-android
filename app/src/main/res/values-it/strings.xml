@@ -460,4 +460,10 @@
     <string name="walkie_hint_slide_cancel">scorri via per annullare</string>
     <string name="walkie_a11y_talk">inizia a parlare</string>
     <string name="walkie_a11y_send">invia</string>
+    <string name="walkie_you">tu</string>
+    <string name="walkie_now">ora</string>
+    <string name="walkie_channel_number">CN %1$s</string>
+    <string name="walkie_a11y_channel">Canale %1$s, %2$d di %3$d</string>
+    <string name="walkie_a11y_next_channel">Canale successivo</string>
+    <string name="walkie_a11y_previous_channel">Canale precedente</string>
 </resources>

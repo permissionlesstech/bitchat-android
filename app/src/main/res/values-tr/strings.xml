@@ -418,4 +418,10 @@
     <string name="walkie_hint_slide_cancel">iptal için kaydır</string>
     <string name="walkie_a11y_talk">konuşmaya başla</string>
     <string name="walkie_a11y_send">gönder</string>
+    <string name="walkie_you">sen</string>
+    <string name="walkie_now">şimdi</string>
+    <string name="walkie_channel_number">KN %1$s</string>
+    <string name="walkie_a11y_channel">Kanal %1$s, %2$d / %3$d</string>
+    <string name="walkie_a11y_next_channel">Sonraki kanal</string>
+    <string name="walkie_a11y_previous_channel">Önceki kanal</string>
 </resources>

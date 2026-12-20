@@ -432,4 +432,10 @@
     <string name="walkie_hint_slide_cancel">বাতিল করতে সরিয়ে স্লাইড করুন</string>
     <string name="walkie_a11y_talk">কথা বলা শুরু করুন</string>
     <string name="walkie_a11y_send">পাঠান</string>
+    <string name="walkie_you">আপনি</string>
+    <string name="walkie_now">এখন</string>
+    <string name="walkie_channel_number">চ্যানেল %1$s</string>
+    <string name="walkie_a11y_channel">চ্যানেল %1$s, %3$d-এর মধ্যে %2$d</string>
+    <string name="walkie_a11y_next_channel">পরের চ্যানেল</string>
+    <string name="walkie_a11y_previous_channel">আগের চ্যানেল</string>
 </resources>

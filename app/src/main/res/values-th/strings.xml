@@ -432,4 +432,10 @@
     <string name="walkie_hint_slide_cancel">เลื่อนออกเพื่อยกเลิก</string>
     <string name="walkie_a11y_talk">เริ่มพูด</string>
     <string name="walkie_a11y_send">ส่ง</string>
+    <string name="walkie_you">คุณ</string>
+    <string name="walkie_now">ตอนนี้</string>
+    <string name="walkie_channel_number">ช่อง %1$s</string>
+    <string name="walkie_a11y_channel">ช่อง %1$s, %2$d จาก %3$d</string>
+    <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
+    <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
 </resources>

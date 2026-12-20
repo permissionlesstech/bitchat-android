@@ -433,4 +433,10 @@
     <string name="walkie_hint_slide_cancel">スライドしてキャンセル</string>
     <string name="walkie_a11y_talk">話し始める</string>
     <string name="walkie_a11y_send">送信</string>
+    <string name="walkie_you">あなた</string>
+    <string name="walkie_now">今</string>
+    <string name="walkie_channel_number">CH %1$s</string>
+    <string name="walkie_a11y_channel">チャンネル %1$s、%3$d 件中 %2$d 件目</string>
+    <string name="walkie_a11y_next_channel">次のチャンネル</string>
+    <string name="walkie_a11y_previous_channel">前のチャンネル</string>
 </resources>

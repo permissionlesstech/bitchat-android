@@ -430,4 +430,10 @@
   <string name="walkie_hint_slide_cancel">滑开以取消</string>
   <string name="walkie_a11y_talk">开始讲话</string>
   <string name="walkie_a11y_send">发送</string>
+  <string name="walkie_you">你</string>
+  <string name="walkie_now">现在</string>
+  <string name="walkie_channel_number">频道 %1$s</string>
+  <string name="walkie_a11y_channel">频道 %1$s，第 %2$d 个，共 %3$d 个</string>
+  <string name="walkie_a11y_next_channel">下一个频道</string>
+  <string name="walkie_a11y_previous_channel">上一个频道</string>
 </resources>

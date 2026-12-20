@@ -433,4 +433,10 @@
     <string name="walkie_hint_slide_cancel">रद्द करने के लिए दूर स्लाइड करें</string>
     <string name="walkie_a11y_talk">बोलना शुरू करें</string>
     <string name="walkie_a11y_send">भेजें</string>
+    <string name="walkie_you">आप</string>
+    <string name="walkie_now">अभी</string>
+    <string name="walkie_channel_number">चैनल %1$s</string>
+    <string name="walkie_a11y_channel">चैनल %1$s, %3$d में से %2$d</string>
+    <string name="walkie_a11y_next_channel">अगला चैनल</string>
+    <string name="walkie_a11y_previous_channel">पिछला चैनल</string>
 </resources>

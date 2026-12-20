@@ -443,4 +443,10 @@
     <string name="walkie_hint_slide_cancel">i-slide palayo para kanselahin</string>
     <string name="walkie_a11y_talk">magsimulang magsalita</string>
     <string name="walkie_a11y_send">ipadala</string>
+    <string name="walkie_you">ikaw</string>
+    <string name="walkie_now">ngayon</string>
+    <string name="walkie_channel_number">CH %1$s</string>
+    <string name="walkie_a11y_channel">Channel %1$s, %2$d sa %3$d</string>
+    <string name="walkie_a11y_next_channel">Susunod na channel</string>
+    <string name="walkie_a11y_previous_channel">Nakaraang channel</string>
 </resources>

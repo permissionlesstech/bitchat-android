@@ -418,4 +418,10 @@
     <string name="walkie_hint_slide_cancel">dra bort för att avbryta</string>
     <string name="walkie_a11y_talk">börja prata</string>
     <string name="walkie_a11y_send">skicka</string>
+    <string name="walkie_you">du</string>
+    <string name="walkie_now">nu</string>
+    <string name="walkie_channel_number">KN %1$s</string>
+    <string name="walkie_a11y_channel">Kanal %1$s, %2$d av %3$d</string>
+    <string name="walkie_a11y_next_channel">Nästa kanal</string>
+    <string name="walkie_a11y_previous_channel">Föregående kanal</string>
 </resources>

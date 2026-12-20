@@ -420,4 +420,10 @@
     <string name="walkie_hint_slide_cancel">сдвиньте в сторону для отмены</string>
     <string name="walkie_a11y_talk">начать говорить</string>
     <string name="walkie_a11y_send">отправить</string>
+    <string name="walkie_you">вы</string>
+    <string name="walkie_now">сейчас</string>
+    <string name="walkie_channel_number">КН %1$s</string>
+    <string name="walkie_a11y_channel">Канал %1$s, %2$d из %3$d</string>
+    <string name="walkie_a11y_next_channel">Следующий канал</string>
+    <string name="walkie_a11y_previous_channel">Предыдущий канал</string>
 </resources>

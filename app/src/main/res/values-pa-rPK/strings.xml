@@ -432,4 +432,10 @@
     <string name="walkie_hint_slide_cancel">منسوخ کرن لئی پرے سلائیڈ کرو</string>
     <string name="walkie_a11y_talk">گل شروع کرو</string>
     <string name="walkie_a11y_send">بھیجو</string>
+    <string name="walkie_you">تُسی</string>
+    <string name="walkie_now">ہُݨ</string>
+    <string name="walkie_channel_number">چینل %1$s</string>
+    <string name="walkie_a11y_channel">چینل %1$s، %3$d وچوں %2$d</string>
+    <string name="walkie_a11y_next_channel">اگلا چینل</string>
+    <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
 </resources>
