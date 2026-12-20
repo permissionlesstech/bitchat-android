@@ -8,6 +8,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,7 @@ import com.bitchat.android.onboarding.PermissionManager
 import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.OrientationAwareActivity
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.wifiaware.WifiAwareController
 import com.bitchat.android.nostr.PoWPreferenceManager
@@ -237,127 +240,139 @@ class MainActivity : OrientationAwareActivity() {
             }
         }
 
-        when (onboardingState) {
-            OnboardingState.PERMISSION_REQUESTING -> {
-                InitializingScreen(modifier)
-            }
-            
-            OnboardingState.BLUETOOTH_CHECK -> {
-                BluetoothCheckScreen(
-                    modifier = modifier,
-                    status = bluetoothStatus,
-                    onEnableBluetooth = {
-                        mainViewModel.updateBluetoothLoading(true)
-                        bluetoothStatusManager.requestEnableBluetooth()
-                    },
-                    onRetry = {
-                        checkBluetoothAndProceed()
-                    },
-                    onSkip = {
-                        mainViewModel.skipBluetoothCheck()
-                        checkLocationAndProceed()
-                    },
-                    isLoading = isBluetoothLoading
-                )
-            }
-            
-            OnboardingState.LOCATION_CHECK -> {
-                LocationCheckScreen(
-                    modifier = modifier,
-                    status = locationStatus,
-                    onEnableLocation = {
-                        mainViewModel.updateLocationLoading(true)
-                        locationStatusManager.requestEnableLocation()
-                    },
-                    onRetry = {
-                        checkLocationAndProceed()
-                    },
-                    isLoading = isLocationLoading
-                )
-            }
-            
-            OnboardingState.BATTERY_OPTIMIZATION_CHECK -> {
-                BatteryOptimizationScreen(
-                    modifier = modifier,
-                    status = batteryOptimizationStatus,
-                    onDisableBatteryOptimization = {
-                        mainViewModel.updateBatteryOptimizationLoading(true)
-                        batteryOptimizationManager.requestDisableBatteryOptimization()
-                    },
-                    onRetry = {
-                        checkBatteryOptimizationAndProceed()
-                    },
-                    onSkip = {
-                        // Skip battery optimization and proceed
-                        proceedWithPermissionCheck()
-                    },
-                    isLoading = isBatteryOptimizationLoading
-                )
-            }
-            
-            OnboardingState.PERMISSION_EXPLANATION -> {
-                PermissionExplanationScreen(
-                    modifier = modifier,
-                    permissionCategories = permissionManager.getCategorizedPermissions(),
-                    onContinue = {
-                        mainViewModel.updateOnboardingState(OnboardingState.PERMISSION_REQUESTING)
-                        onboardingCoordinator.requestPermissions()
-                    }
-                )
-            }
+        val showsChat = onboardingState == OnboardingState.CHECKING ||
+            onboardingState == OnboardingState.INITIALIZING ||
+            onboardingState == OnboardingState.COMPLETE
 
-            OnboardingState.BACKGROUND_LOCATION_EXPLANATION -> {
-                BackgroundLocationPermissionScreen(
-                    modifier = modifier,
-                    onContinue = {
-                        onboardingCoordinator.requestBackgroundLocation()
-                    },
-                    onRetry = {
-                        onboardingCoordinator.checkBackgroundLocationAndProceed()
-                    },
-                    onSkip = {
-                        onboardingCoordinator.skipBackgroundLocation()
-                    }
-                )
-            }
-
-            OnboardingState.CHECKING, OnboardingState.INITIALIZING, OnboardingState.COMPLETE -> {
-                // Set up back navigation handling for the chat screen
-                val backCallback = object : OnBackPressedCallback(true) {
-                    override fun handleOnBackPressed() {
-                        // Let ChatViewModel handle navigation state
-                        val handled = chatViewModel.handleBackPressed()
-                        if (!handled) {
-                            // If ChatViewModel doesn't handle it, disable this callback
-                            // and let the system handle it (which will exit the app)
-                            this.isEnabled = false
-                            onBackPressedDispatcher.onBackPressed()
-                            this.isEnabled = true
-                        }
+        if (showsChat) {
+            // Set up back navigation handling for the chat screen
+            val backCallback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    // Let ChatViewModel handle navigation state
+                    val handled = chatViewModel.handleBackPressed()
+                    if (!handled) {
+                        // If ChatViewModel doesn't handle it, disable this callback
+                        // and let the system handle it (which will exit the app)
+                        this.isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        this.isEnabled = true
                     }
                 }
-
-                // Add the callback - this will be automatically removed when the activity is destroyed
-                onBackPressedDispatcher.addCallback(this, backCallback)
-                ChatScreen(viewModel = chatViewModel)
             }
-            
-            OnboardingState.ERROR -> {
-                InitializationErrorScreen(
-                    modifier = modifier,
-                    errorMessage = errorMessage,
-                    onRetry = {
-                        mainViewModel.updateOnboardingState(OnboardingState.CHECKING)
-                        checkOnboardingStatus()
-                    },
-                    onOpenSettings = {
-                        onboardingCoordinator.openAppSettings()
+
+            // Add the callback - this will be automatically removed when the activity is destroyed
+            onBackPressedDispatcher.addCallback(this, backCallback)
+            ChatScreen(viewModel = chatViewModel)
+        } else {
+            // Onboarding steps settle into one another instead of cutting.
+            Crossfade(
+                targetState = onboardingState,
+                animationSpec = tween(BitchatMotion.EMPHASIZED_MS),
+                label = "onboardingStep"
+            ) { state ->
+                when (state) {
+                    OnboardingState.PERMISSION_REQUESTING -> {
+                        InitializingScreen(modifier)
                     }
-                )
+
+                    OnboardingState.BLUETOOTH_CHECK -> {
+                        BluetoothCheckScreen(
+                            modifier = modifier,
+                            status = bluetoothStatus,
+                            onEnableBluetooth = {
+                                mainViewModel.updateBluetoothLoading(true)
+                                bluetoothStatusManager.requestEnableBluetooth()
+                            },
+                            onRetry = {
+                                checkBluetoothAndProceed()
+                            },
+                            onSkip = {
+                                mainViewModel.skipBluetoothCheck()
+                                checkLocationAndProceed()
+                            },
+                            isLoading = isBluetoothLoading
+                        )
+                    }
+
+                    OnboardingState.LOCATION_CHECK -> {
+                        LocationCheckScreen(
+                            modifier = modifier,
+                            status = locationStatus,
+                            onEnableLocation = {
+                                mainViewModel.updateLocationLoading(true)
+                                locationStatusManager.requestEnableLocation()
+                            },
+                            onRetry = {
+                                checkLocationAndProceed()
+                            },
+                            isLoading = isLocationLoading
+                        )
+                    }
+
+                    OnboardingState.BATTERY_OPTIMIZATION_CHECK -> {
+                        BatteryOptimizationScreen(
+                            modifier = modifier,
+                            status = batteryOptimizationStatus,
+                            onDisableBatteryOptimization = {
+                                mainViewModel.updateBatteryOptimizationLoading(true)
+                                batteryOptimizationManager.requestDisableBatteryOptimization()
+                            },
+                            onRetry = {
+                                checkBatteryOptimizationAndProceed()
+                            },
+                            onSkip = {
+                                // Skip battery optimization and proceed
+                                proceedWithPermissionCheck()
+                            },
+                            isLoading = isBatteryOptimizationLoading
+                        )
+                    }
+
+                    OnboardingState.PERMISSION_EXPLANATION -> {
+                        PermissionExplanationScreen(
+                            modifier = modifier,
+                            permissionCategories = permissionManager.getCategorizedPermissions(),
+                            onContinue = {
+                                mainViewModel.updateOnboardingState(OnboardingState.PERMISSION_REQUESTING)
+                                onboardingCoordinator.requestPermissions()
+                            }
+                        )
+                    }
+
+                    OnboardingState.BACKGROUND_LOCATION_EXPLANATION -> {
+                        BackgroundLocationPermissionScreen(
+                            modifier = modifier,
+                            onContinue = {
+                                onboardingCoordinator.requestBackgroundLocation()
+                            },
+                            onRetry = {
+                                onboardingCoordinator.checkBackgroundLocationAndProceed()
+                            },
+                            onSkip = {
+                                onboardingCoordinator.skipBackgroundLocation()
+                            }
+                        )
+                    }
+
+                    OnboardingState.ERROR -> {
+                        InitializationErrorScreen(
+                            modifier = modifier,
+                            errorMessage = errorMessage,
+                            onRetry = {
+                                mainViewModel.updateOnboardingState(OnboardingState.CHECKING)
+                                checkOnboardingStatus()
+                            },
+                            onOpenSettings = {
+                                onboardingCoordinator.openAppSettings()
+                            }
+                        )
+                    }
+                    else -> Unit
+                }
             }
         }
     }
-    
+
     private fun handleOnboardingStateChange(state: OnboardingState) {
 
         when (state) {
