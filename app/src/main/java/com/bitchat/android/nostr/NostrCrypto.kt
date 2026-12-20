@@ -21,7 +21,9 @@ import java.math.BigInteger
  * Includes secp256k1 operations, ECDH, and NIP-44 encryption
  */
 object NostrCrypto {
-    
+
+    internal const val NIP17_DEFAULT_MAX_PAST_SECONDS = 79_200
+
     private val secureRandom = SecureRandom()
     // NIP-44 v2 only
     
@@ -236,10 +238,14 @@ object NostrCrypto {
     }
 
     /**
-     * NIP-44 v2 encryption using XChaCha20-Poly1305
-     * Output format: "v2:" + base64url(nonce24 || ciphertext || tag)
+     * BitChat legacy `v2:` envelope encryption using XChaCha20-Poly1305.
+     *
+     * Note: This is NOT standard NIP-44 v2 (which lives in [Nip44v2]). The `v2:` prefix,
+     * base64url(nonce24 || ciphertext || tag) framing, XChaCha20-Poly1305 cipher, and
+     * compressed-point HKDF schedule are BitChat-specific and retained solely for backward
+     * compatibility with deployed BitChat clients.
      */
-    fun encryptNIP44(
+    fun encryptLegacyBitChatEnvelope(
         plaintext: String,
         recipientPublicKeyHex: String,
         senderPrivateKeyHex: String
@@ -252,21 +258,26 @@ object NostrCrypto {
             val aead = XChaCha20Poly1305(encryptionKey)
             val combined = aead.encrypt(plaintext.toByteArray(Charsets.UTF_8), null) // nonce||ct||tag
             val b64 = base64UrlNoPad(combined)
-            android.util.Log.d("NostrCrypto", "NIP44 v2 encrypt: len=${b64.length}")
+            android.util.Log.d("NostrCrypto", "Legacy v2 envelope encrypt: len=${b64.length}")
             return "v2:$b64"
         } catch (e: Exception) {
-            throw RuntimeException("NIP-44 v2 encryption failed: ${e.message}", e)
+            throw RuntimeException("Legacy BitChat v2 envelope encryption failed: ${e.message}", e)
         }
     }
 
     /**
-     * NIP-44 v2 decryption using XChaCha20-Poly1305
-     * Only accepts the exact "v2:" base64url format.
-     * Tries both even/odd Y parities for x-only pubkeys.
+     * BitChat legacy `v2:` envelope decryption using XChaCha20-Poly1305.
+     *
+     * Note: This is NOT standard NIP-44 v2 (see [Nip44v2]). Only accepts the exact `"v2:"`
+     * base64url format and tries both even/odd Y parities for x-only pubkeys.
      */
-    fun decryptNIP44(ciphertext: String, senderPublicKeyHex: String, recipientPrivateKeyHex: String): String {
+    fun decryptLegacyBitChatEnvelope(
+        ciphertext: String,
+        senderPublicKeyHex: String,
+        recipientPrivateKeyHex: String
+    ): String {
         try {
-            require(ciphertext.startsWith("v2:")) { "Invalid NIP-44 version prefix" }
+            require(ciphertext.startsWith("v2:")) { "Invalid legacy BitChat v2 prefix" }
             val encoded = ciphertext.substring(3)
             val encryptedData = base64UrlDecode(encoded)
                 ?: throw IllegalArgumentException("Invalid base64url payload")
@@ -286,11 +297,31 @@ object NostrCrypto {
                     lastError = e
                 }
             }
-            throw lastError ?: RuntimeException("NIP-44 v2 decryption failed")
+            throw lastError ?: RuntimeException("Legacy BitChat v2 envelope decryption failed")
         } catch (e: Exception) {
-            throw RuntimeException("NIP-44 v2 decryption failed: ${e.message}", e)
+            throw RuntimeException("Legacy BitChat v2 envelope decryption failed: ${e.message}", e)
         }
     }
+
+    /**
+     * Compatibility alias for [encryptLegacyBitChatEnvelope].
+     * Does NOT implement standard NIP-44 v2; use [Nip44v2] for standard NIP-44 v2 encryption.
+     */
+    fun encryptNIP44(
+        plaintext: String,
+        recipientPublicKeyHex: String,
+        senderPrivateKeyHex: String
+    ): String = encryptLegacyBitChatEnvelope(plaintext, recipientPublicKeyHex, senderPrivateKeyHex)
+
+    /**
+     * Compatibility alias for [decryptLegacyBitChatEnvelope].
+     * Does NOT implement standard NIP-44 v2; use [Nip44v2] for standard NIP-44 v2 decryption.
+     */
+    fun decryptNIP44(
+        ciphertext: String,
+        senderPublicKeyHex: String,
+        recipientPrivateKeyHex: String
+    ): String = decryptLegacyBitChatEnvelope(ciphertext, senderPublicKeyHex, recipientPrivateKeyHex)
 
     private fun base64UrlNoPad(data: ByteArray): String {
         val b64 = android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP)
@@ -317,9 +348,9 @@ object NostrCrypto {
     }
     
     /**
-     * Random timestamp up to maxPastSeconds in the past (default 2 days)
+     * Random timestamp in the past, defaulting to 22 hours to leave 2 hours of slack inside iOS's 24-hour lookback.
      */
-    fun randomizeTimestampUpToPast(maxPastSeconds: Int = 172800): Int {
+    fun randomizeTimestampUpToPast(maxPastSeconds: Int = NIP17_DEFAULT_MAX_PAST_SECONDS): Int {
         val now = (System.currentTimeMillis() / 1000).toInt()
         val offset = if (maxPastSeconds > 0) secureRandom.nextInt(maxPastSeconds + 1) else 0
         return now - offset
@@ -362,14 +393,20 @@ object NostrCrypto {
     // BIP-340 Schnorr Signatures Implementation
     // ==============================================================================
     
+    private val sha256ThreadLocal = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+    private val tagHashCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+
     /**
      * Tagged hash function for BIP-340
      */
     private fun taggedHash(tag: String, data: ByteArray): ByteArray {
-        val tagBytes = tag.toByteArray(Charsets.UTF_8)
-        val tagHash = MessageDigest.getInstance("SHA-256").digest(tagBytes)
-        
-        val digest = MessageDigest.getInstance("SHA-256")
+        val tagHash = tagHashCache.computeIfAbsent(tag) { key ->
+            val md = sha256ThreadLocal.get()!!
+            md.reset()
+            md.digest(key.toByteArray(Charsets.UTF_8))
+        }
+        val digest = sha256ThreadLocal.get()!!
+        digest.reset()
         digest.update(tagHash)
         digest.update(tagHash)
         digest.update(data)

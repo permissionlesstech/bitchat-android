@@ -23,6 +23,7 @@ class NoiseSessionManagerIdentityBindingTest {
     )
 
     private val managers = mutableListOf<NoiseSessionManager>()
+    private var nowMs = 1_000_000L
 
     @After
     fun tearDown() {
@@ -410,7 +411,8 @@ class NoiseSessionManagerIdentityBindingTest {
     private fun manager(identity: TestIdentity): NoiseSessionManager = NoiseSessionManager(
         localStaticPrivateKey = identity.privateKey,
         localStaticPublicKey = identity.publicKey,
-        localPeerID = identity.peerID
+        localPeerID = identity.peerID,
+        clock = { nowMs }
     ).also { managers += it }
 
     private fun identity(): TestIdentity {

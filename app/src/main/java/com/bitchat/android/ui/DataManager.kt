@@ -5,15 +5,29 @@ import android.content.SharedPreferences
 import android.util.Log
 import com.bitchat.android.geohash.DEFAULT_LIVE_LOCATION_ENABLED
 import com.google.gson.Gson
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
 /**
  * Handles data persistence operations for the chat system
  */
 class DataManager(private val context: Context) {
-    
+
     companion object {
         private const val TAG = "DataManager"
+        private val blockListVersion = AtomicLong(0L)
+        private val _blockListVersionFlow = MutableStateFlow(0L)
+        val blockListVersionFlow: StateFlow<Long> = _blockListVersionFlow.asStateFlow()
+
+        fun blockListGeneration(): Long = blockListVersion.get()
+
+        internal fun notifyBlockListChanged() {
+            val next = blockListVersion.incrementAndGet()
+            _blockListVersionFlow.value = next
+        }
     }
     
     private val prefs: SharedPreferences = context.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
@@ -207,6 +221,7 @@ class DataManager(private val context: Context) {
     
     fun saveBlockedUsers() {
         prefs.edit().putStringSet("blocked_users", _blockedUsers).apply()
+        notifyBlockListChanged()
     }
     
     fun addBlockedUser(fingerprint: String) {
@@ -233,26 +248,33 @@ class DataManager(private val context: Context) {
     fun loadGeohashBlockedUsers() {
         val savedGeohashBlockedUsers = prefs.getStringSet("geohash_blocked_users", emptySet()) ?: emptySet()
         _geohashBlockedUsers.clear()
-        _geohashBlockedUsers.addAll(savedGeohashBlockedUsers)
+        _geohashBlockedUsers.addAll(savedGeohashBlockedUsers.map { it.lowercase() })
     }
     
     fun saveGeohashBlockedUsers() {
-        prefs.edit().putStringSet("geohash_blocked_users", _geohashBlockedUsers).apply()
+        // Copy first. putStringSet keeps the set instance, so later adds would
+        // mutate the stored set and SharedPreferences would skip the write.
+        prefs.edit().putStringSet("geohash_blocked_users", HashSet(_geohashBlockedUsers)).apply()
+        notifyBlockListChanged()
     }
     
+    @Synchronized
     fun addGeohashBlockedUser(pubkeyHex: String) {
-        _geohashBlockedUsers.add(pubkeyHex)
+        _geohashBlockedUsers.add(pubkeyHex.lowercase())
         saveGeohashBlockedUsers()
     }
     
+    @Synchronized
     fun removeGeohashBlockedUser(pubkeyHex: String) {
+        val lower = pubkeyHex.lowercase()
         _geohashBlockedUsers.remove(pubkeyHex)
+        _geohashBlockedUsers.remove(lower)
         saveGeohashBlockedUsers()
     }
     
     @Synchronized
     fun isGeohashUserBlocked(pubkeyHex: String): Boolean {
-        return _geohashBlockedUsers.contains(pubkeyHex)
+        return _geohashBlockedUsers.contains(pubkeyHex) || _geohashBlockedUsers.contains(pubkeyHex.lowercase())
     }
     
     // MARK: - Emergency Clear
@@ -264,5 +286,6 @@ class DataManager(private val context: Context) {
         _geohashBlockedUsers.clear()
         _channelMembers.clear()
         prefs.edit().clear().apply()
+        notifyBlockListChanged()
     }
 }

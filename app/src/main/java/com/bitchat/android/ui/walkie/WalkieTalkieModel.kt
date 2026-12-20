@@ -1,0 +1,99 @@
+package com.bitchat.android.ui.walkie
+
+import com.bitchat.android.features.voice.LiveTalker
+import com.bitchat.android.features.voice.LiveVoiceScope
+import kotlin.math.log10
+
+/** The conversation a walkie-talkie session talks into. It never changes while the screen is open. */
+sealed interface WalkieTarget {
+    /** Mesh peer ID for a direct message, or null for the public `#mesh` channel. */
+    val peerIDOrNull: String?
+
+    data object PublicMesh : WalkieTarget {
+        override val peerIDOrNull: String? = null
+    }
+
+    data class Direct(
+        /** The conversation ID the voice note is sent to. */
+        val peerID: String,
+        /** The mesh peer ID live bursts from this person arrive under. */
+        val meshPeerID: String,
+        val displayName: String
+    ) : WalkieTarget {
+        override val peerIDOrNull: String = peerID
+    }
+}
+
+/** What a hold on the pad will do right now, before anyone presses it. */
+enum class WalkieReadiness {
+    /** Audio streams to listeners as it is spoken; a voice note follows on release. */
+    LIVE,
+
+    /** Live voice is unavailable on this route, so a hold records a voice note. */
+    VOICE_NOTE,
+
+    /** The user switched live push-to-talk off in settings; a hold records a voice note. */
+    LIVE_OFF
+}
+
+/** Pure rules behind the walkie-talkie screen, kept apart from Compose so they can be tested. */
+object WalkieTalkieRules {
+    /** Longest single transmission. Matches a radio's "keep it short" etiquette, well under iOS's cap. */
+    const val MAX_TRANSMISSION_MS = 60_000L
+
+    /** Shorter holds are discarded rather than sent; the live capture applies the same floor. */
+    const val MIN_TRANSMISSION_MS = 600L
+
+    /** Audio kept after release so the last syllable is not clipped. */
+    const val RELEASE_TAIL_MS = 300L
+
+    /** The final stretch in which the progress ring warns that the cap is near. */
+    const val WARNING_WINDOW_MS = 10_000L
+
+    fun readiness(liveVoiceEnabled: Boolean, canStreamLive: Boolean): WalkieReadiness = when {
+        !liveVoiceEnabled -> WalkieReadiness.LIVE_OFF
+        canStreamLive -> WalkieReadiness.LIVE
+        else -> WalkieReadiness.VOICE_NOTE
+    }
+
+    /** The person currently talking into [target], if any. The newest talker wins. */
+    fun talkerFor(target: WalkieTarget, talkers: List<LiveTalker>): LiveTalker? = when (target) {
+        WalkieTarget.PublicMesh -> talkers.lastOrNull { it.scope == LiveVoiceScope.PUBLIC_MESH }
+        is WalkieTarget.Direct -> talkers.lastOrNull {
+            it.scope == LiveVoiceScope.DIRECT_MESSAGE &&
+                (it.peerID.equals(target.meshPeerID, ignoreCase = true) ||
+                    it.peerID.equals(target.peerID, ignoreCase = true))
+        }
+    }
+
+    /**
+     * Maps a raw 16-bit peak amplitude to 0..1 on a log scale, so quiet speech still moves the
+     * meter while shouting does not pin it.
+     */
+    fun micLevel(peakAmplitude: Int): Float {
+        if (peakAmplitude <= 0) return 0f
+        val db = log10(peakAmplitude.toDouble())
+        // ~200 (room noise) reads as silence, ~20 000 (loud speech) as full scale.
+        return ((db - 2.3) / 2.0).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    /** True once the finger has travelled far enough from the pad's centre to mean "cancel". */
+    fun isCancelGesture(distanceFromCenterPx: Float, padRadiusPx: Float): Boolean =
+        distanceFromCenterPx > padRadiusPx * CANCEL_DISTANCE_FACTOR
+
+    /** Fraction of the transmission budget used, for the progress ring. */
+    fun progress(elapsedMs: Long): Float =
+        (elapsedMs.toFloat() / MAX_TRANSMISSION_MS).coerceIn(0f, 1f)
+
+    fun isNearLimit(elapsedMs: Long): Boolean =
+        elapsedMs >= MAX_TRANSMISSION_MS - WARNING_WINDOW_MS
+
+    /** `m:ss`, the way a radio's display would show it. */
+    fun clockLabel(elapsedMs: Long): String {
+        val totalSeconds = (elapsedMs.coerceAtLeast(0L) / 1_000L)
+        return String.format(java.util.Locale.ROOT, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    /** Slide this many pad radii from the centre to arm cancel. */
+    private const val CANCEL_DISTANCE_FACTOR = 1.6f
+}

@@ -12,13 +12,26 @@ The remaining implementation work and milestone progress are tracked in
 
 | Layer | Compatibility promise | Primary tests |
 |---|---|---|
-| Outer mesh packet | v1/v2 header widths, big-endian fields, flags, section order, route placement, signature placement, padding, compression, signing bytes | `BinaryProtocolTest`, `ClientRewriteWireContractTest` |
+| Outer mesh packet | v1/v2 header widths, big-endian fields, flags, section order, route placement, signature placement, padding, compression, signing bytes, per-type payload caps ([PACKET_PAYLOAD_LIMITS.md](PACKET_PAYLOAD_LIMITS.md)) | `BinaryProtocolTest`, `ClientRewriteWireContractTest`, `PacketPayloadLimitsWireContractTest` |
 | Chat payload | Flag bits, millisecond timestamp, UTF-8 byte lengths, encrypted-content substitution, optional-field order | `ClientRewriteWireContractTest` |
 | Inner payloads | Noise type bytes, private-message TLVs, peer-state TLVs, file-transfer TLVs, live-voice bursts, fragment header, sync request TLVs | `ClientRewriteWireContractTest`, `AuthenticatedPeerStateTest`, `PrivateMediaTransferPreparerTest`, `VoiceBurstPacketTest`, `FragmentManagerTest` |
 | Identity/security | Announcement extensions, capability bitfield endianness, Noise static-key binding, handshake identity binding, signatures | `IdentityAnnouncementTest`, `NoiseSessionManagerIdentityBindingTest`, `ClientRewritePrimitiveContractTest` |
 | Sync/routing | Stable packet IDs, GCS bitstream, replay collapse, TTL handling, relay choice, confirmed graph edges | `ClientRewritePrimitiveContractTest`, `GCSFilterTest`, `PacketRelayManagerTest`, `MeshGraphServiceTest`, `TransportBridgeServiceTest` |
-| Nostr | Bech32, secp256k1 key derivation, NIP-01 event IDs/signatures, NIP-44 authenticated encryption, NIP-13 PoW, authenticated NIP-17 seals | `ClientRewriteNostrContractTest`, `NostrProtocolTest` |
+| Nostr | Bech32, secp256k1 key derivation, NIP-01 event IDs/signatures, NIP-44 authenticated encryption, NIP-13 PoW, authenticated NIP-17 seals, 22h outbound envelope randomization | `ClientRewriteNostrContractTest`, `NostrProtocolTest` |
+| Remote media | Reference format, AES-256-GCM file layout, private-message TLV `0x02`, download address rules ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) | `RemoteMediaReferenceTest`, `RemoteMediaCipherTest`, `BlossomClientTest`, `PublicInternetTest` |
 | Application state | Peer unions, canonical private conversations, chronological history, delivery/read behavior, media migration policy | `AppStateStoreTest`, `PrivateChatManagerTest`, `MediaSendingManagerMigrationTest` |
+
+## Nickname resolution
+
+Nickname commands resolve only a unique identity. Case and NFC-normalized
+base names use the same collision policy in command resolution, autocomplete,
+and the people list. An abbreviated identity that still matches multiple
+peers remains ambiguous and cannot select the first match.
+
+A displayed or typed `#xxxx` suffix is derived from the actual mesh peer ID
+(first four hex characters) or Nostr public key (last four). A suffix inside
+an announced nickname is untrusted decoration. It cannot override the identity
+suffix or grant self styling to a remote peer named `You`.
 
 ## Golden-vector policy
 
@@ -30,6 +43,23 @@ together.
 Round-trip tests remain useful but are not sufficient on their own: an encoder
 and decoder can share the same defect. Each critical wire format therefore has
 at least one literal vector.
+
+NIP-17 receivers should reserve safety slack beyond the maximum timestamp
+randomization used by senders. Android caps outbound seal and gift-wrap
+randomization at 22h, leaving 2 hours of slack inside iOS's 24-hour
+subscription window, while retaining its 48-hour receive lookback.
+
+Geohash (recipient-less) `bitchat1:` envelopes and their acks carry 8 fresh
+random bytes in the embedded packet's sender field, never the mesh peer ID,
+which would link a geohash identity to the device. Receivers key these
+conversations on the Nostr sender pubkey and must not read the field
+(`NostrEmbeddedBitChatTest`).
+
+Bech32 byte decoding must reject nonzero discarded bits and a residual whole
+five-bit symbol. A valid checksum alone does not make byte padding canonical.
+Human-readable prefixes contain 1–83 characters; Nostr's extended data payloads
+are not subject to Bitcoin address length limits. `Bech32PaddingTest` pins these
+rules with literal checksum-valid positive and negative vectors.
 
 ## Rewrite acceptance gate
 
@@ -61,3 +91,21 @@ shipping a rewrite, run the following on at least two physical devices:
 
 Those scenarios belong in instrumented tests or a two-device interoperability
 harness; they must not be represented as passing JVM mocks.
+
+### Geohash subscription tag matching
+
+Geohash `g` tag names and values in `NostrFilter.matches` tolerate case to match
+iOS and `PlaceFeedManager` tag handling. Other Nostr tag filters retain exact
+names and values; this exception must not change recipient or address-tag
+matching. Relay-side filtering is unchanged, so this only covers events delivered
+to the client. `LocationNotesCaseAndExpiryTest` covers these boundaries with
+synthetic fixtures.
+
+### Embedded Nostr frame bound
+
+The embedded Base64 decoder bounds the complete wire frame before allocation,
+including v2 headers, identifiers, route hops, signature and padding. The
+binary parser separately enforces the unchanged 10 MiB payload cap. Framing
+allowance must not cause a valid maximum payload to be rejected, or let an
+oversized declared payload through. `NostrEmbeddedPacketDecoderTest` covers
+both cases with synthetic frames.
