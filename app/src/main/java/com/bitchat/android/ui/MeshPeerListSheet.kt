@@ -1762,6 +1762,7 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
+    var showWalkieTalkie by remember(peerID) { mutableStateOf(false) }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -1904,6 +1905,26 @@ fun PrivateChatSheet(
         skipPartiallyExpanded = true
     )
 
+    // Live voice runs over a Noise session on the Bluetooth mesh: one person, reached by mesh.
+    val walkieTarget = if (!isGroupConversation && !isNostrPeer && !isNostrReachableFavorite) {
+        com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+            peerID = peerID,
+            meshPeerID = activeMeshPeerID ?: peerID,
+            displayName = displayName
+        )
+    } else null
+    val context = LocalContext.current
+    val liveTalkers by remember(context) {
+        com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
+    }.collectAsStateWithLifecycle()
+    if (isPresented && showWalkieTalkie && walkieTarget != null) {
+        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
+            target = walkieTarget,
+            viewModel = viewModel,
+            onDismiss = { showWalkieTalkie = false }
+        )
+    }
+
     if (isPresented) {
         BitchatBottomSheet(
             onDismissRequest = onDismiss,
@@ -2036,7 +2057,18 @@ fun PrivateChatSheet(
                                 stringResource(R.string.cd_nostr_reachable)
                             else -> null
                         },
-                        title = titleText
+                        title = titleText,
+                        // Talking to this person, so it sits with their name rather than among
+                        // the favorite/verification/session controls on the right.
+                        titleTrailing = walkieTarget?.let { target ->
+                            {
+                                WalkieTalkieHeaderButton(
+                                    onClick = { showWalkieTalkie = true },
+                                    isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                        .talkerFor(target, liveTalkers) != null
+                                )
+                            }
+                        }
                     ) {
                         if (group != null) {
                             ConversationHeaderAction(

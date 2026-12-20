@@ -84,6 +84,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
     var showLocationChannelsSheet by remember { mutableStateOf(false) }
     var showPlaceFeedSheet by remember { mutableStateOf(false) }
+    var showWalkieTalkie by remember { mutableStateOf(false) }
     // Triple-tapping the logo asks first: the same logo opens App Info on a
     // single tap, so a fumbled tap must never be able to wipe the device.
     var showPanicConfirmation by remember { mutableStateOf(false) }
@@ -442,6 +443,10 @@ fun ChatScreen(viewModel: ChatViewModel) {
             onPlaceFeedClick = {
                 focusManager.clearFocus()
                 showPlaceFeedSheet = true
+            },
+            onWalkieTalkieClick = {
+                focusManager.clearFocus()
+                showWalkieTalkie = true
             }
         )
 
@@ -532,6 +537,17 @@ fun ChatScreen(viewModel: ChatViewModel) {
         showMeshPeerListSheet = showMeshPeerListSheet,
         onMeshPeerListDismiss = viewModel::hideMeshPeerList,
     )
+
+    // Only while the mesh timeline is the conversation behind it: that is where its voices go.
+    if (showWalkieTalkie && isMeshTimeline) {
+        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
+            target = com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh,
+            viewModel = viewModel,
+            onDismiss = { showWalkieTalkie = false }
+        )
+    } else if (showWalkieTalkie) {
+        LaunchedEffect(Unit) { showWalkieTalkie = false }
+    }
 
     if (showPanicConfirmation) {
         AlertDialog(
@@ -764,7 +780,8 @@ private fun ChatFloatingHeader(
     onShowAppInfo: () -> Unit,
     onPanicClear: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit
+    onPlaceFeedClick: () -> Unit,
+    onWalkieTalkieClick: () -> Unit
 ) {
 
     Box(
@@ -803,7 +820,8 @@ private fun ChatFloatingHeader(
             onTripleClick = onPanicClear,
             onShowAppInfo = onShowAppInfo,
             onLocationChannelsClick = onLocationChannelsClick,
-            onPlaceFeedClick = onPlaceFeedClick
+            onPlaceFeedClick = onPlaceFeedClick,
+            onWalkieTalkieClick = onWalkieTalkieClick
         )
     }
 }

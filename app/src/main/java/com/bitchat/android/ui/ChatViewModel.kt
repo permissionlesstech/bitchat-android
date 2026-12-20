@@ -91,18 +91,29 @@ class ChatViewModel(
 
     fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
         val context = getApplication<Application>().applicationContext
-        if (!LiveVoicePreferences.isEnabled(context)) return VoiceRecorder(context)
+        return VoiceRecorder(context, liveVoiceTarget(toPeerIDOrNull, channelOrNull))
+    }
+
+    /**
+     * Whether a hold to [toPeerIDOrNull] (or the public mesh, when null) would stream live right
+     * now, rather than only sending a voice note on release.
+     */
+    fun canStreamLiveVoice(toPeerIDOrNull: String?): Boolean =
+        liveVoiceTarget(toPeerIDOrNull, channelOrNull = null) != null
+
+    private fun liveVoiceTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVoiceTarget? {
+        val context = getApplication<Application>().applicationContext
+        if (!LiveVoicePreferences.isEnabled(context)) return null
         val recipientPeerID = toPeerIDOrNull?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
         }
-        val liveTarget = when {
+        return when {
             toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
                 LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipientPeerID, payload) }
             toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
                 LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
             else -> null
         }
-        return VoiceRecorder(context, liveTarget)
     }
 
     fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
@@ -1781,15 +1792,25 @@ class ChatViewModel(
             wipeComplete = false
         }
 
-        // Clear seen message store and MessageRouter outbox
+        // Clear seen message store, persistent MessageRouter outbox, and gossip public message archive
         try {
             com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
         } catch (_: Exception) {
             wipeComplete = false
         }
-        try {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.clearAll()
-        } catch (_: Exception) {
+        val outboxWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.services.MessageRouter.panicClear(getApplication())
+        }
+        if (!outboxWiped) {
+            Log.e(TAG, "Message outbox panic wipe could not be completed")
+            wipeComplete = false
+        }
+        val archiveWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.service.MeshServiceHolder.awaitArchiveIdle()
+            com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())
+        }
+        if (!archiveWiped) {
+            Log.e(TAG, "Gossip public message archive panic wipe could not be completed")
             wipeComplete = false
         }
 

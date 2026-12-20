@@ -648,4 +648,58 @@ class MessageHandlerTest {
         assertTrue(handler.handleGroupMessage(routed(nowMs), nowMs))
         verify(delegate).onGroupMessageReceived(eq(envelope), eq(nowMs))
     }
+
+    @Test
+    fun `broadcast messages and file transfers enforce 6h and 15m age limits with 2m future skew`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+
+        fun broadcastMessage(timestampMs: Long) = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.MESSAGE.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = timestampMs.toULong(),
+                payload = "hello".toByteArray(),
+                signature = signature,
+                ttl = 7u
+            ),
+            peerID
+        )
+
+        // > 6h old and > 2m future broadcast MESSAGE rejected
+        assertFalse(handler.handleMessage(broadcastMessage(nowMs - BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS - 1L)))
+        assertFalse(handler.handleMessage(broadcastMessage(nowMs + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS + 1L)))
+        verify(delegate, never()).onMessageReceived(any())
+
+        // Within 6h and within +2m skew accepted
+        assertTrue(handler.handleMessage(broadcastMessage(nowMs + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS)))
+        verify(delegate).onMessageReceived(any())
+
+        // Broadcast FILE_TRANSFER older than 15m rejected
+        val file = BitchatFilePacket(
+            fileName = "clip.txt",
+            fileSize = 3,
+            mimeType = "text/plain",
+            content = byteArrayOf(1, 2, 3)
+        )
+        val staleFile = RoutedPacket(
+            BitchatPacket(
+                version = 2u,
+                type = MessageType.FILE_TRANSFER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = (nowMs - BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS - 1L).toULong(),
+                payload = file.encode()!!,
+                signature = signature,
+                ttl = 7u
+            ),
+            peerID
+        )
+        assertFalse(handler.handleMessage(staleFile))
+    }
 }

@@ -903,6 +903,29 @@
     <string name="cd_globe_activity">%1$d active chats, %2$d people online</string>
     <string name="cd_channel_activity">%1$d people, %2$d messages in the last hour</string>
 
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Open walkie-talkie</string>
+    <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d nearby</string>
+    <string name="walkie_encrypted">encrypted</string>
+    <string name="walkie_hold_to_talk">hold to talk</string>
+    <string name="walkie_on_air">on air</string>
+    <string name="walkie_recording">recording</string>
+    <string name="walkie_release_to_cancel">release to cancel</string>
+    <string name="walkie_sending">sending…</string>
+    <string name="walkie_sent">sent</string>
+    <string name="walkie_sent_at_limit">sent · 1 minute limit</string>
+    <string name="walkie_canceled">canceled</string>
+    <string name="walkie_too_short">hold a little longer</string>
+    <string name="walkie_failed">microphone unavailable</string>
+    <string name="walkie_talking">%1$s is talking</string>
+    <string name="walkie_playing_live">playing live</string>
+    <string name="walkie_ready_live">streams live as you speak</string>
+    <string name="walkie_ready_voice_note">no live link · sends a voice note</string>
+    <string name="walkie_ready_live_off">live voice is off · sends a voice note</string>
+    <string name="walkie_hint_slide_cancel">slide away to cancel</string>
+    <string name="walkie_a11y_talk">start talking</string>
+    <string name="walkie_a11y_send">send</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh bridge</string>
     <string name="about_mesh_bridge_desc">Joins nearby mesh islands over the internet and shares internet with offline peers for location channels</string>

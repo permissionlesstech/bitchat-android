@@ -638,4 +638,27 @@
     <string name="cd_show_whole_globe">Erakutsi globo osoa</string>
     <string name="cd_globe_activity">%1$d txat aktibo, %2$d pertsona konektatuta</string>
     <string name="cd_channel_activity">%1$d pertsona, %2$d mezu azken orduan</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Ireki walkie-talkie-a</string>
+    <string name="walkie_nearby_count">%1$d inguruan</string>
+    <string name="walkie_encrypted">zifratua</string>
+    <string name="walkie_hold_to_talk">eutsi hitz egiteko</string>
+    <string name="walkie_on_air">airean</string>
+    <string name="walkie_recording">grabatzen</string>
+    <string name="walkie_release_to_cancel">askatu bertan behera uzteko</string>
+    <string name="walkie_sending">bidaltzen…</string>
+    <string name="walkie_sent">bidalita</string>
+    <string name="walkie_sent_at_limit">bidalita · minutu 1eko muga</string>
+    <string name="walkie_canceled">bertan behera utzita</string>
+    <string name="walkie_too_short">eutsi pixka bat gehiago</string>
+    <string name="walkie_failed">mikrofonoa ez dago erabilgarri</string>
+    <string name="walkie_talking">%1$s hizketan ari da</string>
+    <string name="walkie_playing_live">zuzenean erreproduzitzen</string>
+    <string name="walkie_ready_live">hitz egin ahala zuzenean igortzen da</string>
+    <string name="walkie_ready_voice_note">zuzeneko loturarik ez · ahots-oharra bidaltzen du</string>
+    <string name="walkie_ready_live_off">zuzeneko ahotsa desaktibatuta · ahots-oharra bidaltzen du</string>
+    <string name="walkie_hint_slide_cancel">irristatu bertan behera uzteko</string>
+    <string name="walkie_a11y_talk">hasi hitz egiten</string>
+    <string name="walkie_a11y_send">bidali</string>
 </resources>
