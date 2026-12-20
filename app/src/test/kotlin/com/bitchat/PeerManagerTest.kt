@@ -346,4 +346,61 @@ class PeerManagerTest {
 
         assertEquals(expectedLine2, actualLine2)
     }
+
+    @Test
+    fun historical_peer_identity_is_offline_non_replacing_and_expires_after_6h() {
+        var nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            var listUpdates = 0
+            pm.delegate = object : PeerManagerDelegate {
+                override fun onPeerListUpdated(peerIDs: List<String>) { listUpdates++ }
+                override fun onPeerRemoved(peerID: String) = Unit
+            }
+            val noiseKey = ByteArray(32) { 0x1A }
+            val signingKey = ByteArray(32) { 0x2B }
+            val peerID = "deadbeef01020304"
+
+            assertEquals(
+                true,
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "departed",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = signingKey,
+                    announcedAtMs = nowMs - 2 * 60 * 60 * 1_000L
+                )
+            )
+            // Must NOT mark peer online or notify active peer list.
+            assertEquals(0, listUpdates)
+            assertEquals(0, pm.getActivePeerCount())
+            assertEquals(emptyList<String>(), pm.getActivePeerIDs())
+            assertEquals(emptyMap<String, String>(), pm.getAllPeerNicknames())
+            assertEquals(null, pm.getPeerInfo(peerID))
+
+            val historical = pm.getHistoricalPeerInfo(peerID)!!
+            assertEquals("departed", historical.nickname)
+            assertEquals(false, historical.isConnected)
+            assertEquals(true, historical.isVerifiedNickname)
+            assertEquals(true, historical.signingPublicKey!!.contentEquals(signingKey))
+
+            // Rejects signing key replacement on existing historical identity.
+            assertEquals(
+                false,
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoof",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = ByteArray(32) { 0x7F },
+                    announcedAtMs = nowMs
+                )
+            )
+
+            // Expires after historical window (6h + 3m grace).
+            nowMs += PeerManager.HISTORICAL_PEER_MAX_AGE_MS + 1_000L
+            assertEquals(null, pm.getHistoricalPeerInfo(peerID))
+        } finally {
+            pm.shutdown()
+        }
+    }
 }
