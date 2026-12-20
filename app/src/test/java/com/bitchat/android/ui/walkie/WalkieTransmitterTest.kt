@@ -119,6 +119,24 @@ class WalkieTransmitterTest {
     }
 
     @Test
+    fun theReleaseTailDoesNotLiftAShortHoldOverTheMinimum() = runTest {
+        val file = note()
+        val h = Harness(this, FakeRecorder(file))
+        h.transmitter.press()
+        runCurrent()
+        // Held for less than the minimum, but hold + tail would pass it.
+        advanceTimeBy(WalkieTalkieRules.MIN_TRANSMISSION_MS - WalkieTalkieRules.RELEASE_TAIL_MS + 100)
+        h.transmitter.release(cancel = false)
+        advanceTimeBy(WalkieTalkieRules.RELEASE_TAIL_MS + 1)
+        runCurrent()
+
+        assertTrue(h.sent.isEmpty())
+        assertFalse(file.exists())
+        assertEquals("a short hold closes as canceled so live listeners drop it", listOf(true), h.recorder.stops)
+        assertEquals(listOf(WalkieOutcome.TOO_SHORT), h.outcomes)
+    }
+
+    @Test
     fun aHoldThatReachesTheCapIsSentOnItsOwn() = runTest {
         val h = Harness(this, FakeRecorder(note()))
         h.transmitter.press()

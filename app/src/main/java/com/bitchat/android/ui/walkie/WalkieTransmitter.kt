@@ -127,21 +127,24 @@ class WalkieTransmitter(
             }
             // null: the hold ran into the cap and is sent as it stands.
             val cancel = withTimeoutOrNull(WalkieTalkieRules.MAX_TRANSMISSION_MS) { signal.await() }
-            if (cancel != true) {
+            // Judge the hold itself, before the tail: the tail must not lift a tap over the minimum.
+            val tooShort = cancel == false && clock() - startedAt < WalkieTalkieRules.MIN_TRANSMISSION_MS
+            val discard = cancel == true || tooShort
+            if (!discard) {
                 _state.value = WalkieTransmitState.Sending(isLive)
                 delay(WalkieTalkieRules.RELEASE_TAIL_MS)
             }
             meter.cancel()
             _micLevel.value = 0f
 
-            val elapsed = clock() - startedAt
             stopped = true
+            // Discarded holds stop as canceled, so live listeners get the cancel and no note follows.
             val result = withContext(NonCancellable + ioDispatcher) {
-                runCatching { recorder.stop(canceled = cancel == true) }.getOrNull()
+                runCatching { recorder.stop(canceled = discard) }.getOrNull()
             }
             val outcome = when {
                 cancel == true -> WalkieOutcome.CANCELED
-                result == null || elapsed < WalkieTalkieRules.MIN_TRANSMISSION_MS -> WalkieOutcome.TOO_SHORT
+                tooShort || result == null -> WalkieOutcome.TOO_SHORT
                 cancel == null -> WalkieOutcome.SENT_AT_LIMIT
                 else -> WalkieOutcome.SENT
             }

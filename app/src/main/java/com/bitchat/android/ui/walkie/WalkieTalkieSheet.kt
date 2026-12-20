@@ -94,6 +94,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.CloseButton
@@ -209,6 +212,17 @@ private fun WalkieTalkieContent(
     // Never leave the microphone open behind a closed sheet.
     DisposableEffect(transmitter) {
         onDispose { transmitter.release(cancel = true) }
+    }
+
+    // Nor behind a backgrounded app or a locked screen: the sheet stays composed there, and a
+    // screen-reader (tap-to-start) hold would otherwise keep recording until the cap sends it.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, transmitter) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) transmitter.release(cancel = true)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // A radio you are holding should not go dark mid-sentence.

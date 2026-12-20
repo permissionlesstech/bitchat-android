@@ -28,7 +28,9 @@ live in that conversation.
 - **Slide away to cancel.** Moving the finger more than 1.6 pad radii from the
   pad's centre arms cancel (the pad turns red); releasing there discards the
   audio and sends the live cancel packet.
-- **Limits.** Holds under 600 ms are discarded ("hold a little longer"). A hold
+- **Limits.** Holds under 600 ms (measured before the release tail) are
+  discarded as a cancel, so live listeners drop them too ("hold a little
+  longer"). A hold
   is sent automatically at 60 s; the pad's rim fills as a clock and turns orange
   for the final 10 s.
 - **Listening.** Incoming live bursts in the open conversation auto-play, as they
@@ -39,8 +41,9 @@ live in that conversation.
   slide-to-cancel hint only fades in, so the pad never moves under the finger.
 - **Fallbacks.** With no live route, or with "Live push-to-talk" switched off in
   settings, a hold records an ordinary voice note and the screen says so.
-- **Safety.** Closing the screen, or the screen leaving composition mid-hold,
-  always closes the microphone and drops the audio. The screen stays awake while
+- **Safety.** Closing the screen, the screen leaving composition, or the app
+  going to the background (including locking the phone) mid-hold always closes
+  the microphone and drops the audio. The screen stays awake while
   open. Screen readers get a tap-to-start, tap-to-send action because they cannot
   hold.
 
