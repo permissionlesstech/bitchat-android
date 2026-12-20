@@ -541,6 +541,38 @@ class GossipSyncManagerTest {
         }
     }
 
+    @Test
+    fun `blocking a peer while startup restore is queued preserves unrelated archived messages`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/block-during-restore.bin")
+        val archive = GossipMessageArchive(archiveFile)
+        assertTrue(
+            archive.save(
+                listOf(
+                    signedMessage(peerA, baseNowMs - 2_000L, "from-A"),
+                    signedMessage(peerB, baseNowMs - 1_000L, "from-B")
+                )
+            )
+        )
+
+        val sent = mutableListOf<BitchatPacket>()
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, sent = sent, archive = archive)
+        manager.start()
+
+        // Block peerA before startup restore has run on archiveIoScope.
+        manager.removePublicMessagesFrom(peerA)
+        scope.runCurrent()
+
+        assertEquals(listOf("from-B"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+        manager.handleRequestSync(requesterA, RequestSyncPacket(8, 1, ByteArray(0), SyncTypeFlags.MESSAGE))
+        scope.advanceTimeBy(1_000L)
+        scope.runCurrent()
+        assertEquals(listOf("from-B"), sent.map { String(it.payload) })
+        manager.stop()
+    }
+
     private fun createManager(
         scope: TestScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,

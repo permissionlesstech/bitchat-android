@@ -140,6 +140,8 @@ class GossipSyncManager(
     private enum class ArchiveWriteOutcome { WRITTEN, STALE, FAILED }
 
     private val archiveRestored = AtomicBoolean(false)
+    private var archiveRestoredComplete: Boolean = (archive == null)
+    private val excludedRestoreSenders = HashSet<String>()
     private val archiveGeneration = AtomicLong(0L)
     private var inMemoryClearEpoch: Long = 0L
     private var archiveRevision: Long = 0L
@@ -287,6 +289,8 @@ class GossipSyncManager(
             if (wipeArchive) {
                 val wipeGen = archiveGeneration.incrementAndGet()
                 archiveRestored.set(true)
+                archiveRestoredComplete = true
+                excludedRestoreSenders.clear()
                 val nextRev = ++archiveRevision
                 if (archive != null) {
                     archiveScheduledRevision = nextRev
@@ -305,7 +309,9 @@ class GossipSyncManager(
                     it is ArchiveOp.Save && it.generation == currentGen
                 }
                 if (!hasPendingSaveForCurrentGen) {
-                    archiveOpQueue.removeAll { it is ArchiveOp.Restore }
+                    if (archiveOpQueue.removeAll { it is ArchiveOp.Restore }) {
+                        archiveRestored.set(false)
+                    }
                 }
                 if (!archivePendingWipe) {
                     val nextRev = ++archiveRevision
@@ -850,15 +856,22 @@ class GossipSyncManager(
                 maxFutureSkewMs = PUBLIC_PACKET_FUTURE_SKEW_MS
             )
         }
-        if (restored.isEmpty()) return
         val cap = configProvider.seenCapacity().coerceAtLeast(1)
         var addedToMemory = 0
         synchronized(messages) {
             if (archiveGeneration.get() != op.generation) return
+            archiveRestoredComplete = true
+            val filtered = if (excludedRestoreSenders.isEmpty()) {
+                restored
+            } else {
+                restored.filter { it.senderID.toHexString() !in excludedRestoreSenders }
+            }
+            excludedRestoreSenders.clear()
+            if (filtered.isEmpty()) return
             if (inMemoryClearEpoch == op.clearEpoch) {
                 val existing = LinkedHashMap(messages)
                 messages.clear()
-                for (packet in restored) {
+                for (packet in filtered) {
                     val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                     if (id !in existing) {
                         messages[id] = packet
@@ -868,7 +881,7 @@ class GossipSyncManager(
                 messages.putAll(existing)
                 trimMapByCountLocked(messages, cap)
                 if (addedToMemory > 0) {
-                    mergeRestoredIntoQueuedSaveLocked(op.generation, restored, cap)
+                    mergeRestoredIntoQueuedSaveLocked(op.generation, filtered, cap)
                     if (archivePersistedRevision > 0L) {
                         archiveRevision++
                     }
@@ -876,7 +889,7 @@ class GossipSyncManager(
             } else {
                 // Manager was torn down via clear(wipeArchive = false) after stop() queued a Save:
                 // keep in-memory messages empty while preserving restored history in that queued Save.
-                mergeRestoredIntoQueuedSaveLocked(op.generation, restored, cap)
+                mergeRestoredIntoQueuedSaveLocked(op.generation, filtered, cap)
             }
         }
         if (addedToMemory > 0) {
@@ -1177,20 +1190,36 @@ class GossipSyncManager(
         val key = peerID.lowercase()
         val removedAnnouncement = latestAnnouncementByPeer.remove(key) != null
         val (removedMessages, archiveJob) = synchronized(messages) {
-            val nextGen = archiveGeneration.incrementAndGet()
             val removed = messages.values.removeAll { it.senderID.toHexString() == key }
-            val nextRev = ++archiveRevision
             val job = if (archive != null) {
-                archiveScheduledRevision = nextRev
-                val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
-                archivePendingWipe = snap.isEmpty()
-                val op = if (snap.isEmpty()) {
-                    ArchiveOp.Wipe(nextGen, nextRev)
+                if (!archiveRestoredComplete) {
+                    // Restore is still queued or in flight: keep unrelated archived history by
+                    // filtering this sender during restore and persisting the pruned result after.
+                    val currentGen = archiveGeneration.get()
+                    excludedRestoreSenders.add(key)
+                    if (archiveRestored.compareAndSet(false, true)) {
+                        scheduleArchiveOpLocked(ArchiveOp.Restore(currentGen, inMemoryClearEpoch))
+                    }
+                    val nextRev = ++archiveRevision
+                    archiveScheduledRevision = nextRev
+                    archivePendingWipe = false
+                    val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
+                    scheduleArchiveOpLocked(ArchiveOp.Save(currentGen, nextRev, snap))
                 } else {
-                    ArchiveOp.Save(nextGen, nextRev, snap)
+                    val nextGen = archiveGeneration.incrementAndGet()
+                    val nextRev = ++archiveRevision
+                    archiveScheduledRevision = nextRev
+                    val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
+                    archivePendingWipe = snap.isEmpty()
+                    val op = if (snap.isEmpty()) {
+                        ArchiveOp.Wipe(nextGen, nextRev)
+                    } else {
+                        ArchiveOp.Save(nextGen, nextRev, snap)
+                    }
+                    scheduleArchiveOpLocked(op)
                 }
-                scheduleArchiveOpLocked(op)
             } else {
+                val nextRev = ++archiveRevision
                 archiveScheduledRevision = nextRev
                 archivePersistedRevision = nextRev
                 archivePendingWipe = false
@@ -1221,6 +1250,8 @@ class GossipSyncManager(
         val (changed, wipeJob) = synchronized(messages) {
             val nextGen = archiveGeneration.incrementAndGet()
             archiveRestored.set(true)
+            archiveRestoredComplete = true
+            excludedRestoreSenders.clear()
             val hadAny = messages.isNotEmpty()
             messages.clear()
             val nextRev = ++archiveRevision
