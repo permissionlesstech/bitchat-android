@@ -39,7 +39,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.reactions.MessageMenuAction
 import com.bitchat.android.ui.replies.QuotedReplies
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -59,7 +59,7 @@ fun ChatUserSheet(
     modifier: Modifier = Modifier
 ) {
     val clipboardManager = LocalClipboardManager.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val userActions = MessageUserActions(viewModel, targetNickname, selectedMessage)
 
     if (isPresented) {
@@ -335,7 +335,7 @@ private fun UserActionRow(
     onClick: () -> Unit,
     destructive: Boolean = false
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val tint = if (destructive) palette.accentRed else palette.ink
     PaperRow(
         title = title,

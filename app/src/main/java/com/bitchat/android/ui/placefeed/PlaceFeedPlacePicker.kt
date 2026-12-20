@@ -73,7 +73,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
 import com.bitchat.android.ui.GeohashPickerActivity
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -272,7 +272,7 @@ internal fun PlaceFeedPlacePicker(
                     Text(
                         text = stringResource(R.string.place_feed_picker_invalid),
                         style = MaterialTheme.typography.bodySmall,
-                        color = LocalBitchatPalette.current.accentRed,
+                        color = LocalPaperPalette.current.accentRed,
                         modifier = Modifier.padding(start = PaperSpacing.Screen + 6.dp, end = PaperSpacing.Screen, top = 8.dp)
                     )
                 }
@@ -304,7 +304,7 @@ private fun PlaceRow(
     onClick: () -> Unit,
     caption: String? = null
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -314,7 +314,7 @@ private fun PlaceRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PlaceFeedRowIcon(
+        PaperRowIcon(
             iconRes = iconRes,
             tint = if (selected) palette.onInk else palette.ink,
             container = if (selected) palette.ink else palette.sunken
@@ -349,11 +349,11 @@ private fun PlaceRow(
 /** "Use my location": an action row, so it ends in a chevron rather than a selection mark. */
 @Composable
 private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     PaperRow(
         title = title,
         subtitle = subtitle,
-        leading = { PlaceFeedRowIcon(R.drawable.ic_spec_on_location_person) },
+        leading = { PaperRowIcon(iconRes = R.drawable.ic_spec_on_location_person) },
         trailing = {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -369,7 +369,7 @@ private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Un
 /** The location sheet's "finding nearby channels" row. */
 @Composable
 private fun LoadingRow(text: String, spinning: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -410,7 +410,7 @@ private fun GeohashRow(
     onSubmit: () -> Unit,
     onOpenMap: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val isValid = PlaceFeedValidation.isValidGeohash(value.trim().lowercase())
 
     Row(

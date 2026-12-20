@@ -31,7 +31,7 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -49,7 +49,7 @@ fun FileViewerDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     PaperAlertDialog(
         onDismissRequest = onDismiss,

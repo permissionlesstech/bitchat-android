@@ -78,7 +78,7 @@ import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -177,7 +177,7 @@ internal fun PlaceFeedComposer(
     replyingTo: String? = null,
     onCancelReply: (() -> Unit)? = null
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -446,7 +446,7 @@ private fun IdentityChip(draft: PlaceFeedDraft, personaSuffix: String?) {
         },
         selected = !isPersona,
         iconRes = if (isPersona) R.drawable.ic_spec_shuffle else R.drawable.ic_spec_person,
-        restingColor = LocalBitchatPalette.current.sunken,
+        restingColor = LocalPaperPalette.current.sunken,
         role = Role.Switch,
         onClick = {
             draft.identityMode = if (isPersona) {
@@ -460,7 +460,7 @@ private fun IdentityChip(draft: PlaceFeedDraft, personaSuffix: String?) {
 
 @Composable
 private fun ExpiryChip(draft: PlaceFeedDraft) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         PlaceFeedChip(
@@ -535,7 +535,7 @@ private fun PendingAttachmentPill(
     removeEnabled: Boolean,
     onRemove: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .height(PlaceFeedChipHeight)
@@ -583,7 +583,7 @@ private fun SendButton(
     isMining: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val label = when {
         isMining -> stringResource(R.string.place_feed_mining)
         isSending -> stringResource(R.string.place_feed_sending)

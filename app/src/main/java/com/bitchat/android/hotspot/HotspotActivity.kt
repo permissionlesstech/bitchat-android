@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
@@ -60,10 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperCallout
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
@@ -75,7 +78,7 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.ui.theme.BitchatTheme
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.util.UniversalApkManager
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -97,6 +100,7 @@ class HotspotActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         // Get APK path from intent
         val apkPath = intent.getStringExtra(EXTRA_APK_PATH)
@@ -138,7 +142,6 @@ class HotspotActivity : ComponentActivity() {
 /** Side QR size, shared by both QR codes so they render at the same scale. */
 private val QrSize = 260.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HotspotScreen(
     viewModel: HotspotViewModel,
@@ -146,7 +149,7 @@ fun HotspotScreen(
     onClose: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     Scaffold(
         containerColor = palette.paper,
@@ -188,25 +191,21 @@ fun HotspotScreen(
     }
 }
 
-/** Paper top bar: a lifted close button and the screen title in sans. */
+/** Paper top bar: a lifted back arrow and the screen title in sans. */
 @Composable
 private fun HotspotTopBar(onClose: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(palette.paper)
             .statusBarsPadding()
             .heightIn(min = 64.dp)
-            .padding(horizontal = PaperSpacing.Screen),
+            .padding(start = 12.dp, end = PaperSpacing.Screen),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PaperIconButton(
-            icon = Icons.Default.Close,
-            contentDescription = "Close",
-            onClick = onClose
-        )
+        BackButton(onClick = onClose)
         Text(
             text = "Share BitChat",
             style = PaperType.title,
@@ -241,8 +240,8 @@ private fun ExistingGroupConfirmation(
 @Composable
 private fun HeroGlyph(
     icon: ImageVector,
-    tint: Color = LocalBitchatPalette.current.ink,
-    container: Color = LocalBitchatPalette.current.sunken,
+    tint: Color = LocalPaperPalette.current.ink,
+    container: Color = LocalPaperPalette.current.sunken,
 ) {
     Box(
         modifier = Modifier
@@ -257,7 +256,7 @@ private fun HeroGlyph(
 /** One numbered step: the number in a small mono disc, the instruction in sans. */
 @Composable
 private fun StepRow(number: Int, text: String) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,30 +293,10 @@ private fun StepsGroup(title: String, steps: List<String>) {
     }
 }
 
-/** An icon beside a short title and body inside a sunken well: notes and rationale. */
-@Composable
-private fun NoteWell(icon: ImageVector, title: String, body: String, iconTint: Color = LocalBitchatPalette.current.ink) {
-    val palette = LocalBitchatPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.sunken, PaperShapes.CardSmall)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall, color = palette.ink)
-            Text(text = body, style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
-        }
-    }
-}
-
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun IntroScreen(onStartHotspot: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val requiredPermissions = remember { HotspotPermissions.requiredForSdk() }
     val permissionState = rememberMultiplePermissionsState(requiredPermissions) { results ->
         if (requiredPermissions.all { results[it] == true }) {
@@ -357,9 +336,10 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
 
             // Permission rationale (if needed)
             if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
-                NoteWell(
+                PaperCallout(
                     icon = Icons.Outlined.Info,
                     title = "Permission required",
+                    iconTint = palette.ink,
                     body = when {
                         Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
                             "BitChat needs nearby devices and local network access to create a Wi-Fi hotspot and serve the app to connected devices."
@@ -371,7 +351,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                 )
             }
 
-            NoteWell(
+            PaperCallout(
                 icon = Icons.Outlined.ErrorOutline,
                 title = "Note",
                 body = "This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.",
@@ -404,24 +384,8 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
 }
 
 @Composable
-fun InfoItem(text: String) {
-    val palette = LocalBitchatPalette.current
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        PaperDot(color = palette.inkFaint, size = 5.dp, modifier = Modifier.padding(top = 8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.inkMuted
-        )
-    }
-}
-
-@Composable
 fun LoadingScreen() {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -447,7 +411,7 @@ fun LoadingScreen() {
 
 @Composable
 fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Wi-Fi", "Website")
 
@@ -524,7 +488,7 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
 /** Step heading and one line of guidance above a QR code. */
 @Composable
 private fun StepHeading(title: String, body: String) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -670,7 +634,7 @@ private fun CredentialRow(
     value: String,
     onCopy: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -702,23 +666,12 @@ private fun CredentialRow(
 }
 
 @Composable
-fun CredentialCard(
-    label: String,
-    value: String,
-    onCopy: () -> Unit
-) {
-    PaperCard(modifier = Modifier.fillMaxWidth()) {
-        CredentialRow(label = label, value = value, onCopy = onCopy)
-    }
-}
-
-@Composable
 fun ErrorScreen(
     message: String,
     onRetry: () -> Unit,
     onClose: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -26,7 +26,7 @@ import com.bitchat.android.services.meshgraph.MeshGraphService
 import kotlin.math.*
 import kotlin.random.Random
 import com.bitchat.android.ui.PeerIdentity
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import androidx.compose.material3.MaterialTheme
 import com.bitchat.android.diagnostics.DebugSettingsManager.MeshVisualEvent
@@ -269,7 +269,7 @@ fun ForceDirectedMeshGraph(
     val simulation = remember { Simulation() }
     // Soft Paper: edges are ink lines on paper, each node wears its peer's identity hue (the
     // local node is solid ink), and live activity is the green "it worked" accent.
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val nodeColors = remember(palette) { mutableMapOf<String, Color>() }
     fun nodeColor(id: String): Color = if (id == localPeerID) {
         palette.ink

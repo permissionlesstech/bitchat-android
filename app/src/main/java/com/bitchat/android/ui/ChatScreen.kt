@@ -223,25 +223,16 @@ fun ChatScreen(
         val headerHeight = ChatHeaderHeight
         val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-        // Both bars are translucent and the conversation scrolls underneath them, so their
-        // heights are reserved as list padding instead of as layout space. The composer's height
-        // varies (suggestion rows, wrapped lines, a reply banner), so it is measured rather than
-        // assumed: before the list, in the same layout pass, and read by the list only when it
-        // measures. The list never draws a frame against a stale height (on opening, or coming
-        // back from a page), and a growing composer re-measures the list without recomposing
-        // this screen.
-        val composerHeightPx = remember { mutableIntStateOf(0) }
-        val density = LocalDensity.current
-        val listPadding = remember(statusBarHeight, headerHeight, density) {
-            composerAwarePadding(
-                top = statusBarHeight + headerHeight,
-                bottomPx = composerHeightPx,
-                density = density,
-            )
+        // Bridge file share from lower-level input to ViewModel
+        LaunchedEffect(Unit) {
+            com.bitchat.android.ui.events.FileShareDispatcher.setHandler { peer, channel, path ->
+                viewModel.sendFileNote(peer, channel, path)
+            }
         }
 
         // Main content area that responds to keyboard/window insets
-        Column(
+        ConversationScaffold(
+            topContentPadding = statusBarHeight + headerHeight + ConversationHeaderFadeHeight,
             modifier = Modifier
                 .fillMaxSize()
                 .then(
@@ -251,157 +242,169 @@ fun ChatScreen(
                             WindowInsets.ime.union(WindowInsets.navigationBars)
                         )
                     } else {
-
                         // Android 10 and below: Window is resized by the system (adjustResize),
                         // so only account for the navigation bar.
                         Modifier.windowInsetsPadding(WindowInsets.navigationBars)
                     }
-                )
-        ) {
-          ComposerOverListLayout(composerHeightPx = composerHeightPx, modifier = Modifier.weight(1f)) {
-            // Messages area - takes up available space, will compress when keyboard appears
-            MessagesList(
-                timeline = displayMessages,
-                currentUserNickname = nickname,
-                meshService = viewModel.meshServiceFacade,
-                mentionPeerIdentities = mentionPeerIdentities,
-                modifier = Modifier.fillMaxSize(),
-                conversationKey = conversationKey,
-                replyLabels = replyLabels,
-                contentPadding = listPadding,
-                forceScrollToBottom = forceScrollToBottom,
-                onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                onNicknameClick = { fullSenderName ->
-                    // Single click - mention user in text input
-                    val currentText = messageText.text
-
-                    // Extract base nickname and hash suffix from full sender name
-                    val (baseName, hashSuffix) = splitSuffix(fullSenderName)
-
-                    // Check if we're in a geohash channel to include hash suffix
-                    val selectedLocationChannel = viewModel.selectedLocationChannel.value
-                    val mentionText = if (
-                        selectedLocationChannel is ChannelID.Location &&
-                        hashSuffix.isNotEmpty()
-                    ) {
-                        // In geohash chat - include the hash suffix from the full display name
-                        "@$baseName$hashSuffix"
-                    } else {
-                        // Regular chat - just the base nickname
-                        "@$baseName"
-                    }
-
-                    val newText = when {
-                        currentText.isEmpty() -> "$mentionText "
-                        currentText.endsWith(" ") -> "$currentText$mentionText "
-                        else -> "$currentText $mentionText "
-                    }
-
-                    messageText = TextFieldValue(
-                        text = newText,
-                        selection = TextRange(newText.length)
-                    )
-                },
-                reactionPicker = reactionPicker,
-                onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
-                onMessageLongPress = { message ->
-                    // Only system lines get here; people's messages open the reaction picker.
-                    val (baseName, _) = splitSuffix(message.sender)
-                    onOpenChatUser(baseName, message.id)
-                },
-                onCancelTransfer = { msg ->
-                    viewModel.cancelMediaSend(msg.id)
-                },
-                onImageClick = { currentPath, allImagePaths, initialIndex ->
-                    viewerImagePaths = allImagePaths
-                    initialViewerIndex = initialIndex
-                    showFullScreenImageViewer = true
-                }
-            )
-
-            // Input area - overlays the bottom of the conversation
-        // Bridge file share from lower-level input to ViewModel
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        com.bitchat.android.ui.events.FileShareDispatcher.setHandler { peer, channel, path ->
-            viewModel.sendFileNote(peer, channel, path)
-        }
-    }
-
-    ChatInputSection(
-        modifier = Modifier.layoutId(ComposerLayoutId),
-        messageText = messageText,
-        onMessageTextChange = { newText: TextFieldValue ->
-            messageText = newText
-            viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
-            viewModel.updateCommandSuggestions(newText.text)
-            viewModel.updateMentionSuggestions(newText.text)
-        },
-        onSend = {
-            if (messageText.text.trim().isNotEmpty()) {
-                viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
-                    if (accepted) {
-                        messageText = TextFieldValue("")
-                        viewModel.setConversationDraft(selectedPrivatePeer, "")
-                        // Clearing the field in code does not run onMessageTextChange,
-                        // so the popups have to be dismissed here.
-                        viewModel.clearSuggestions()
-                        forceScrollToBottom = !forceScrollToBottom
-                    }
-                }
-            }
-        },
-        onSendVoiceNote = { peer, onionOrChannel, path ->
-            viewModel.sendVoiceNote(peer, onionOrChannel, path)
-        },
-        onSendImageNote = { peer, onionOrChannel, path ->
-            viewModel.sendImageNote(peer, onionOrChannel, path)
-        },
-        onSendFileNote = { peer, onionOrChannel, path ->
-            viewModel.sendFileNote(peer, onionOrChannel, path)
-        },
-        recorderFactory = viewModel::createVoiceRecorder,
-        
-        showCommandSuggestions = showCommandSuggestions,
-        commandSuggestions = commandSuggestions,
-        showMentionSuggestions = showMentionSuggestions,
-        mentionSuggestions = mentionSuggestions,
-        mentionPeerIdentities = mentionPeerIdentities,
-        onCommandSuggestionClick = { suggestion: CommandSuggestion ->
-                    val commandText = viewModel.selectCommandSuggestion(suggestion)
-                    messageText = TextFieldValue(
-                        text = commandText,
-                        selection = TextRange(commandText.length)
-                    )
-                },
-                onMentionSuggestionClick = { mention: String ->
-                    // A retained callback may run before visibility has recomposed.
-                    if (viewModel.showMentionSuggestions.value &&
-                        mention in viewModel.mentionSuggestions.value) {
-                        val mentionText = viewModel.selectMentionSuggestion(mention, messageText.text)
+                ),
+            composer = {
+                ChatInputSection(
+                    messageText = messageText,
+                    onMessageTextChange = { newText: TextFieldValue ->
+                        messageText = newText
+                        viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
+                        viewModel.updateCommandSuggestions(newText.text)
+                        viewModel.updateMentionSuggestions(newText.text)
+                    },
+                    onSend = {
+                        if (messageText.text.trim().isNotEmpty()) {
+                            viewModel.sendComposerMessage(composerKey, messageText.text.trim()) { accepted ->
+                                if (accepted) {
+                                    messageText = TextFieldValue("")
+                                    viewModel.setConversationDraft(selectedPrivatePeer, "")
+                                    // Clearing the field in code does not run onMessageTextChange,
+                                    // so the popups have to be dismissed here.
+                                    viewModel.clearSuggestions()
+                                    forceScrollToBottom = !forceScrollToBottom
+                                }
+                            }
+                        }
+                    },
+                    onSendVoiceNote = { peer, onionOrChannel, path ->
+                        viewModel.sendVoiceNote(peer, onionOrChannel, path)
+                    },
+                    onSendImageNote = { peer, onionOrChannel, path ->
+                        viewModel.sendImageNote(peer, onionOrChannel, path)
+                    },
+                    onSendFileNote = { peer, onionOrChannel, path ->
+                        viewModel.sendFileNote(peer, onionOrChannel, path)
+                    },
+                    recorderFactory = viewModel::createVoiceRecorder,
+                    showCommandSuggestions = showCommandSuggestions,
+                    commandSuggestions = commandSuggestions,
+                    showMentionSuggestions = showMentionSuggestions,
+                    mentionSuggestions = mentionSuggestions,
+                    mentionPeerIdentities = mentionPeerIdentities,
+                    onCommandSuggestionClick = { suggestion: CommandSuggestion ->
+                        val commandText = viewModel.selectCommandSuggestion(suggestion)
                         messageText = TextFieldValue(
-                            text = mentionText,
-                            selection = TextRange(mentionText.length)
+                            text = commandText,
+                            selection = TextRange(commandText.length)
                         )
+                    },
+                    onMentionSuggestionClick = { mention: String ->
+                        // A retained callback may run before visibility has recomposed.
+                        if (viewModel.showMentionSuggestions.value &&
+                            mention in viewModel.mentionSuggestions.value) {
+                            val mentionText = viewModel.selectMentionSuggestion(mention, messageText.text)
+                            messageText = TextFieldValue(
+                                text = mentionText,
+                                selection = TextRange(mentionText.length)
+                            )
+                        }
+                    },
+                    selectedPrivatePeer = null,
+                    currentChannel = currentChannel,
+                    nickname = nickname,
+                    colorScheme = colorScheme,
+                    showMediaButtons = showMediaButtons,
+                    showBridgeScopeToggle = bridgeUiState.enabled &&
+                        currentChannel == null &&
+                        selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
+                    bridgeNearbyOnly = bridgeUiState.nearbyOnly,
+                    onToggleBridgeNearbyOnly = {
+                        viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
+                    },
+                    replyTarget = replyTarget,
+                    replyAccent = replyAccent,
+                    onCancelReply = { viewModel.cancelReply(composerKey) }
+                )
+            },
+            messages = { listPadding ->
+                MessagesList(
+                    timeline = displayMessages,
+                    currentUserNickname = nickname,
+                    meshService = viewModel.meshServiceFacade,
+                    mentionPeerIdentities = mentionPeerIdentities,
+                    modifier = Modifier.fillMaxSize(),
+                    conversationKey = conversationKey,
+                    replyLabels = replyLabels,
+                    contentPadding = listPadding,
+                    forceScrollToBottom = forceScrollToBottom,
+                    onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                    onNicknameClick = { fullSenderName ->
+                        // Single click - mention user in text input
+                        val currentText = messageText.text
+
+                        // Extract base nickname and hash suffix from full sender name
+                        val (baseName, hashSuffix) = splitSuffix(fullSenderName)
+
+                        // Check if we're in a geohash channel to include hash suffix
+                        val selectedLocationChannel = viewModel.selectedLocationChannel.value
+                        val mentionText = if (
+                            selectedLocationChannel is ChannelID.Location &&
+                            hashSuffix.isNotEmpty()
+                        ) {
+                            // In geohash chat - include the hash suffix from the full display name
+                            "@$baseName$hashSuffix"
+                        } else {
+                            // Regular chat - just the base nickname
+                            "@$baseName"
+                        }
+
+                        val newText = when {
+                            currentText.isEmpty() -> "$mentionText "
+                            currentText.endsWith(" ") -> "$currentText$mentionText "
+                            else -> "$currentText $mentionText "
+                        }
+
+                        messageText = TextFieldValue(
+                            text = newText,
+                            selection = TextRange(newText.length)
+                        )
+                    },
+                    reactionPicker = reactionPicker,
+                    onToggleReaction = { message, emoji -> viewModel.toggleReaction(message, emoji) },
+                    onMessageLongPress = { message ->
+                        // Only system lines get here; people's messages open the reaction picker.
+                        val (baseName, _) = splitSuffix(message.sender)
+                        onOpenChatUser(baseName, message.id)
+                    },
+                    onCancelTransfer = { msg ->
+                        viewModel.cancelMediaSend(msg.id)
+                    },
+                    onImageClick = { currentPath, allImagePaths, initialIndex ->
+                        viewerImagePaths = allImagePaths
+                        initialViewerIndex = initialIndex
+                        showFullScreenImageViewer = true
                     }
-                },
-                selectedPrivatePeer = null,
-                currentChannel = currentChannel,
-                nickname = nickname,
-                colorScheme = colorScheme,
-                showMediaButtons = showMediaButtons,
-                showBridgeScopeToggle = bridgeUiState.enabled &&
-                    currentChannel == null &&
-                    selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location,
-                bridgeNearbyOnly = bridgeUiState.nearbyOnly,
-                onToggleBridgeNearbyOnly = {
-                    viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
-                },
-                replyTarget = replyTarget,
-                replyAccent = replyAccent,
-                onCancelReply = { viewModel.cancelReply(composerKey) }
-            )
-          }
-        }
+                )
+            },
+            scrollToBottom = {
+                AnimatedVisibility(
+                    visible = isScrolledUp,
+                    // Short and eased: the button appears mid-scroll, so a slow entrance draws the eye
+                    // away from the messages the user is actually reading.
+                    enter = slideInVertically(
+                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                        initialOffsetY = { it / 2 }
+                    ) + fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                        targetOffsetY = { it / 2 }
+                    ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
+                ) {
+                    // A floating paper disc, lifted above the transcript by its shadow.
+                    com.bitchat.android.core.ui.component.paper.PaperIconButton(
+                        icon = Icons.Filled.ArrowDownward,
+                        contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
+                        onClick = { forceScrollToBottom = !forceScrollToBottom },
+                        size = 44.dp,
+                        iconSize = 20.dp,
+                    )
+                }
+            },
+        )
 
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
@@ -437,38 +440,6 @@ fun ChatScreen(
                 onOpenWalkieTalkie()
             }
         )
-
-        // Scroll-to-bottom floating button
-        AnimatedVisibility(
-            visible = isScrolledUp,
-            // Short and eased: the button appears mid-scroll, so a slow entrance draws the eye
-            // away from the messages the user is actually reading.
-            enter = slideInVertically(
-                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                initialOffsetY = { it / 2 }
-            ) + fadeIn(tween(BitchatMotion.STANDARD_MS)),
-            exit = slideOutVertically(
-                animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                targetOffsetY = { it / 2 }
-            ) + fadeOut(tween(BitchatMotion.QUICK_MS)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                // Placement only: follows the composer without recomposing the screen.
-                .offset { IntOffset(0, -composerHeightPx.intValue) }
-                .padding(end = 16.dp, bottom = 8.dp)
-                .zIndex(1.5f)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .windowInsetsPadding(WindowInsets.ime)
-        ) {
-            // A floating paper disc, lifted above the transcript by its shadow.
-            com.bitchat.android.core.ui.component.paper.PaperIconButton(
-                icon = Icons.Filled.ArrowDownward,
-                contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
-                onClick = { forceScrollToBottom = !forceScrollToBottom },
-                size = 44.dp,
-                iconSize = 20.dp,
-            )
-        }
 
         ReactionPickerHost(
             state = reactionPicker,
@@ -735,17 +706,7 @@ private fun ChatFloatingHeader(
                 onWalkieTalkieClick = onWalkieTalkieClick
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(HeaderFadeHeight)
-                .background(
-                    Brush.verticalGradient(
-                        0f to colorScheme.background,
-                        1f to colorScheme.background.copy(alpha = 0f),
-                    )
-                )
-        )
+        ConversationHeaderFade()
     }
 }
 
@@ -788,43 +749,3 @@ internal fun ChannelPasswordPrompt(
         onDismiss
     )
 }
-
-private const val ComposerLayoutId = "composer"
-
-/**
- * The conversation with the composer floating over its bottom edge. The composer (tagged with
- * [ComposerLayoutId]) is measured first and its height published to [composerHeightPx], which the
- * list reads through its padding when it is measured next, in the same pass. Everything else is
- * laid out as a Box would, at the top start, in the order given.
- */
-@Composable
-private fun ComposerOverListLayout(
-    composerHeightPx: MutableIntState,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Layout(content = content, modifier = modifier) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val composerIndex = measurables.indexOfFirst { it.layoutId == ComposerLayoutId }
-        val composer = measurables.getOrNull(composerIndex)?.measure(loose)
-        composerHeightPx.intValue = composer?.height ?: 0
-        val others = measurables.mapIndexed { index, measurable ->
-            if (index == composerIndex) null else measurable.measure(loose)
-        }
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        layout(width, height) {
-            others.forEach { it?.place(0, 0) }
-            composer?.place((width - composer.width) / 2, height - composer.height)
-        }
-    }
-}
-
-/** Padding under the translucent header, and over the composer, at its latest measured height. */
-private fun composerAwarePadding(top: Dp, bottomPx: IntState, density: Density): PaddingValues =
-    object : PaddingValues {
-        override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
-        override fun calculateTopPadding(): Dp = top
-        override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
-        override fun calculateBottomPadding(): Dp = with(density) { bottomPx.intValue.toDp() }
-    }

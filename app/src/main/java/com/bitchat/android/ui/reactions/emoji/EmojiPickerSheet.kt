@@ -130,7 +130,7 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -328,7 +328,7 @@ private fun EmojiSearchField(
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     // A white pill lifted off the paper; focus draws a fine ink rim around it.
@@ -424,7 +424,7 @@ private fun CategoryTabs(
     gridState: LazyGridState,
     onSelect: () -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val scope = rememberCoroutineScope()
     var tapped by remember(content) { mutableStateOf<Int?>(null) }
     val scrolled by remember(content, gridState) {
@@ -583,8 +583,8 @@ private fun EmojiGrid(
                 .height(bottomInset + 20.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to LocalBitchatPalette.current.paper.copy(alpha = 0f),
-                        1f to LocalBitchatPalette.current.paper,
+                        0f to LocalPaperPalette.current.paper.copy(alpha = 0f),
+                        1f to LocalPaperPalette.current.paper,
                     )
                 )
         )
@@ -600,7 +600,7 @@ private fun PickerItem.Cell.isIn(reactions: Set<String>): Boolean =
 
 @Composable
 private fun SectionLabel(label: PickerItem.Label, isSearch: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val title = if (label.category == null) stringResource(R.string.emoji_search_results)
     else stringResource(label.category.title)
     Text(
@@ -628,7 +628,7 @@ private fun EmojiCell(
     tones: SkinTonePopupState,
     onPick: (String) -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
@@ -742,7 +742,7 @@ private fun EmojiGlyph(emoji: String, modifier: Modifier = Modifier, size: Dp = 
 private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
     val choice = state.choice ?: return
     val layout = state.layout ?: return
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val density = LocalDensity.current
     val appear = remember(choice) { Animatable(0f) }
     LaunchedEffect(choice) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 900f)) }

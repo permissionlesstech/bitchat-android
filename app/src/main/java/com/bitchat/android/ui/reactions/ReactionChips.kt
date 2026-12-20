@@ -9,7 +9,7 @@ import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -47,7 +47,7 @@ fun ReactionChips(
     overlapBubble: Boolean = false,
     alignEnd: Boolean = false,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     // Material would pad each chip to 48dp and push the messages apart. Compose still extends the
     // touch area past the visible chip.

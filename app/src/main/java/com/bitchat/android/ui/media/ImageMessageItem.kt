@@ -32,7 +32,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
@@ -152,7 +152,7 @@ private fun ImageMessageCard(
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     onLongPress: (() -> Unit)?,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     if (bmp == null && decodeSettled) {
         Text(
             text = stringResource(com.bitchat.android.R.string.image_unavailable),
@@ -249,13 +249,22 @@ private fun ImageMessageCard(
         caption = if (paper) {
             {
                 val style = LocalPaperBubbleStyle.current
-                // The photo's own dimensions (the bubble shows a downsampled copy), and its size.
-                val sizeLabel = remember(path) {
-                    val kb = runCatching { java.io.File(path).length() / 1024 }.getOrDefault(0L)
-                    if (kb >= 1024) String.format(java.util.Locale.ROOT, "%.1f MB", kb / 1024f) else "$kb KB"
+                val prefix = stringResource(com.bitchat.android.R.string.image_caption_prefix)
+                // Read file size off the main thread to avoid stat() calls during scroll.
+                val fileSizeBytes by produceState<Long?>(initialValue = null, key1 = path) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching { java.io.File(path).length().takeIf { it > 0L } }.getOrNull()
+                    }
+                }
+                val sizeLabel = fileSizeBytes?.let {
+                    com.bitchat.android.features.file.FileUtils.formatFileSize(it)
                 }
                 val dims = bounds ?: bmp?.let { ImageUtils.ImageBounds(it.width, it.height) }
-                val caption = if (dims != null) "IMG · ${dims.width}×${dims.height} · $sizeLabel" else "IMG · $sizeLabel"
+                val caption = listOfNotNull(
+                    prefix,
+                    dims?.let { "${it.width}×${it.height}" },
+                    sizeLabel,
+                ).joinToString(" · ")
                 com.bitchat.android.core.ui.component.paper.MonoLabel(
                     text = caption,
                     color = style?.faint ?: palette.inkFaint,

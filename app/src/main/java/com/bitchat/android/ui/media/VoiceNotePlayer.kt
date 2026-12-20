@@ -2,7 +2,7 @@ package com.bitchat.android.ui.media
 
 import com.bitchat.android.R
 import com.bitchat.android.ui.LocalPaperBubbleStyle
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -16,6 +16,7 @@ import android.media.MediaPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,7 +70,10 @@ fun VoiceNotePlayer(
             player = null
             try { previous.release() } catch (_: Exception) {}
         }
-        // Not cancellable, so a player made just as the row leaves is released below, not leaked.
+        // Create on IO and check the parent job *inside* NonCancellable: if the effect is
+        // cancelled mid-setDataSource, withContext would otherwise throw CancellationException
+        // before returning [created] and leak the native MediaPlayer + FD.
+        val parentJob = coroutineContext.job
         val created = withContext(NonCancellable + Dispatchers.IO) {
             runCatching {
                 MediaPlayer().apply {
@@ -80,14 +84,15 @@ fun VoiceNotePlayer(
                         throw error
                     }
                 }
-            }.getOrNull()
+            }.getOrNull()?.also { mp ->
+                if (!parentJob.isActive) {
+                    try { mp.release() } catch (_: Exception) {}
+                }
+            }?.takeIf { parentJob.isActive }
         }
+        if (!isActive) return@LaunchedEffect
         if (created == null) {
             isError = true
-            return@LaunchedEffect
-        }
-        if (!isActive) {
-            try { created.release() } catch (_: Exception) {}
             return@LaunchedEffect
         }
         // Made off a looper thread, the player reports back on the main one.
@@ -108,6 +113,8 @@ fun VoiceNotePlayer(
             player = created
             created.prepareAsync()
         } catch (_: Exception) {
+            if (player === created) player = null
+            try { created.release() } catch (_: Exception) {}
             isError = true
         }
     }
@@ -127,10 +134,16 @@ fun VoiceNotePlayer(
             kotlinx.coroutines.delay(100)
         }
     }
-    DisposableEffect(Unit) { onDispose { try { player?.release() } catch (_: Exception) {} } }
+    DisposableEffect(Unit) {
+        onDispose {
+            val current = player
+            player = null
+            try { current?.release() } catch (_: Exception) {}
+        }
+    }
 
     val paper = LocalPaperBubbleStyle.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val content = paper?.content ?: palette.ink
     val buttonFill = content
     val buttonIcon = paper?.container ?: palette.paper

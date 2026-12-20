@@ -63,6 +63,7 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -80,7 +81,7 @@ import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 
@@ -126,7 +127,7 @@ private fun GroupRow(
     hasUnread: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val memberCountLabel = pluralStringResource(
         R.plurals.group_member_count, group.members.size, group.members.size
     )
@@ -178,7 +179,7 @@ private fun GroupRow(
  */
 @Composable
 private fun GroupGlyph(hasUnread: Boolean, size: androidx.compose.ui.unit.Dp = GroupGlyphSize) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(modifier = Modifier.size(size)) {
         Box(
             modifier = Modifier
@@ -213,7 +214,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     val candidates = inviteCandidates(viewModel)
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     GroupSheet(title = R.string.group_new, onDismiss = onDismiss) {
         item {
@@ -285,7 +286,7 @@ internal fun GroupInfoSheet(
     viewModel: ChatViewModel,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
     val canManage = group.isAdmin(myFingerprint)
     val routes = memberRoutes(group, viewModel)
@@ -463,7 +464,7 @@ private fun MemberRow(
     onSetAdmin: (Boolean) -> Unit,
     onRemove: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var isMenuOpen by remember { mutableStateOf(false) }
     val routeLabel = when (route) {
         MemberRoute.MESH -> R.string.group_route_mesh
@@ -478,6 +479,7 @@ private fun MemberRow(
     val details = listOfNotNull(role, routeLabel).map { stringResource(it) }
     PersonRow(
         name = if (isSelf) stringResource(R.string.group_you, member.nickname) else member.nickname,
+        avatarName = member.nickname,
         details = details.joinToString(" · "),
         detailDot = routeColor,
         isSelf = isSelf
@@ -536,7 +538,7 @@ private fun CandidateList(
     @StringRes emptyText: Int,
     onToggle: (String) -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     if (candidates == null) {
         PaperCard(modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -596,7 +598,7 @@ private fun CandidateList(
  */
 @Composable
 private fun PaperCheckMark(checked: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = Modifier
             .padding(end = 4.dp)
@@ -630,11 +632,12 @@ private fun PersonRow(
     name: String,
     details: String,
     modifier: Modifier = Modifier,
+    avatarName: String = name,
     detailDot: Color? = null,
     isSelf: Boolean = false,
     trailing: @Composable () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -644,7 +647,7 @@ private fun PersonRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PeerAvatar(
-            name = name,
+            name = avatarName,
             color = if (isSelf) palette.accentOrange else palette.inkMuted
         )
         Column(
@@ -747,7 +750,7 @@ private fun SecondaryText(text: String, modifier: Modifier = Modifier) {
         text = text,
         modifier = modifier,
         style = MaterialTheme.typography.bodyMedium,
-        color = LocalBitchatPalette.current.inkMuted
+        color = LocalPaperPalette.current.inkMuted
     )
 }
 

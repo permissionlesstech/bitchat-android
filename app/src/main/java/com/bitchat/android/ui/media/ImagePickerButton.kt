@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -26,9 +27,18 @@ import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * Process-scoped IO executor for image downscaling after picker/camera return. Keeping this work
+ * off the button's transient composition scope ensures typing, recording, or leaving the composer
+ * mid-downscale never silently drops the selected photo or leaks raw camera JPEGs.
+ */
+private val ImageProcessingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -37,37 +47,39 @@ fun ImagePickerButton(
     onImageReady: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var capturedImagePath by remember { mutableStateOf<String?>(null) }
-    // Decoding, rotating and re-encoding a full-size camera photo takes long enough to freeze the
-    // chat for a visible beat, right as the send animation should start: do it off the main thread.
-    val scope = rememberCoroutineScope()
+    val appContext = context.applicationContext
+    var capturedImagePath by rememberSaveable { mutableStateOf<String?>(null) }
     val latestOnImageReady by rememberUpdatedState(onImageReady)
-    
+
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            scope.launch {
-                val outPath = withContext(Dispatchers.IO) {
-                    ImageUtils.downscaleAndSaveToAppFiles(context, uri)
+            val callback = latestOnImageReady
+            ImageProcessingScope.launch {
+                val outPath = ImageUtils.downscaleAndSaveToAppFiles(appContext, uri)
+                if (!outPath.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) { callback(outPath) }
                 }
-                if (!outPath.isNullOrBlank()) latestOnImageReady(outPath)
             }
         }
     }
-    
+
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         val path = capturedImagePath
         if (success && !path.isNullOrBlank()) {
-            // Downscale + correct orientation, then send; delete original
-            scope.launch {
-                val outPath = withContext(Dispatchers.IO) {
-                    ImageUtils.downscalePathAndSaveToAppFiles(context, path)
-                        .also { runCatching { File(path).delete() } }
+            val callback = latestOnImageReady
+            ImageProcessingScope.launch {
+                val outPath = try {
+                    ImageUtils.downscalePathAndSaveToAppFiles(appContext, path)
+                } finally {
+                    runCatching { File(path).delete() }
                 }
-                if (!outPath.isNullOrBlank()) latestOnImageReady(outPath)
+                if (!outPath.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) { callback(outPath) }
+                }
             }
         } else {
             // Cleanup on cancel/failure

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -98,6 +99,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -105,8 +107,8 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.hotspot.HotspotActivity
 import com.bitchat.android.net.ArtiTorManager
@@ -118,89 +120,13 @@ import com.bitchat.android.spam.SpamFilterPreferences
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatUiMode
 import com.bitchat.android.ui.theme.ChatUiModeManager
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.ThemePreference
 import com.bitchat.android.ui.theme.ThemePreferenceManager
 import com.bitchat.android.util.ShareableApkVariant
 import com.bitchat.android.util.UniversalApkManager
 import com.bitchat.android.util.downloadPhaseLabel
-
-/**
- * One settings toggle: glyph tile, title over subtitle, ink switch.
- *
- * The whole row is the toggle (one accessibility node with the Switch role), so the 56dp row is
- * the touch target rather than the small switch beside it.
- */
-@Composable
-private fun SettingsToggleRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-    statusIndicator: (@Composable () -> Unit)? = null
-) {
-    val palette = LocalBitchatPalette.current
-
-    // Colours cross-fade so a row becoming available (Tor finishing bootstrap) eases in rather
-    // than popping.
-    val iconTint by animateColorAsState(
-        targetValue = if (enabled) palette.ink else palette.inkFaint,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "settingsRowIcon"
-    )
-    val titleColor by animateColorAsState(
-        targetValue = if (enabled) palette.ink else palette.inkFaint,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "settingsRowTitle"
-    )
-    val subtitleColor by animateColorAsState(
-        targetValue = if (enabled) palette.inkMuted else palette.inkFaint,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "settingsRowSubtitle"
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onCheckedChange
-            )
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        PaperRowIcon(icon = icon, tint = iconTint)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = titleColor
-                )
-                statusIndicator?.invoke()
-            }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = subtitleColor
-            )
-        }
-        PaperSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
 
 /** Detail block revealed under a row inside a group, aligned with the row's text column. */
 @Composable
@@ -245,7 +171,7 @@ private fun <T> AppearanceChoiceRow(
             options = options,
             selected = selected,
             onSelect = onSelect,
-            label = label,
+            label = { label(it) },
             modifier = Modifier.weight(1f)
         )
     }
@@ -257,7 +183,7 @@ private fun LanguageMenuItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     DropdownMenuItem(
         text = {
             Text(
@@ -316,7 +242,7 @@ fun AboutSheet(
         label = "topBarAlpha"
     )
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var selectedTab by remember { mutableStateOf(AboutTab.Info) }
 
     if (isPresented) {
@@ -425,7 +351,8 @@ fun AboutSheet(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .padding(horizontal = AboutHorizontalPadding),
+                                // 4.dp touch-target inset on the 40.dp disc -> 12.dp lands at 16.dp.
+                                .padding(horizontal = AboutHorizontalPadding - 4.dp),
                         )
                     } else {
                         val dismiss = LocalSheetDismiss.current
@@ -433,7 +360,7 @@ fun AboutSheet(
                             onClick = { dismiss?.invoke() ?: onDismiss() },
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .padding(horizontal = AboutHorizontalPadding),
+                                .padding(horizontal = AboutHorizontalPadding - 4.dp),
                         )
                     }
                 }
@@ -494,7 +421,7 @@ private fun AppearanceGroup() {
 @Composable
 private fun LanguageGroup() {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val supportedLanguages = remember(context) {
         LanguagePreferenceManager.supportedLanguages(context)
     }
@@ -523,7 +450,7 @@ private fun LanguageGroup() {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.width(rowWidth * 0.45f)
+                            modifier = Modifier.widthIn(max = rowWidth * 0.45f)
                         ) {
                             Text(
                                 text = selectedLanguageName,
@@ -532,7 +459,7 @@ private fun LanguageGroup() {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Icon(
                                 imageVector = Icons.Filled.UnfoldMore,
@@ -545,13 +472,10 @@ private fun LanguageGroup() {
                     onClick = { showLanguagePicker = true }
                 )
             }
-            DropdownMenu(
+            PaperDropdownMenu(
                 expanded = showLanguagePicker,
                 onDismissRequest = { showLanguagePicker = false },
                 modifier = Modifier.width(rowWidth),
-                shape = PaperShapes.CardSmall,
-                containerColor = palette.card,
-                tonalElevation = 0.dp,
             ) {
                 LanguageMenuItem(
                     label = stringResource(R.string.about_system_default),
@@ -587,7 +511,7 @@ private fun LanguageGroup() {
 @Composable
 private fun GeneralSettingsGroup() {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     LaunchedEffect(Unit) { PoWPreferenceManager.init(context) }
     val powEnabled by PoWPreferenceManager.powEnabled.collectAsState()
@@ -605,7 +529,7 @@ private fun GeneralSettingsGroup() {
         title = stringResource(R.string.about_section_settings)
     ) {
         // Background Mode Toggle
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.Bluetooth,
             title = stringResource(R.string.about_background_title),
             subtitle = stringResource(R.string.about_background_desc),
@@ -623,7 +547,7 @@ private fun GeneralSettingsGroup() {
 
         PaperDivider(startInset = PaperRowDividerInset)
 
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.Mic,
             title = "Live push-to-talk",
             subtitle = "Play voice bursts live on the mesh; voice notes are always sent on release",
@@ -637,7 +561,7 @@ private fun GeneralSettingsGroup() {
         PaperDivider(startInset = PaperRowDividerInset)
 
         // Proof of Work Toggle, with its difficulty revealed underneath while it is on.
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.Speed,
             title = stringResource(R.string.about_pow),
             subtitle = stringResource(R.string.about_pow_tip),
@@ -702,7 +626,7 @@ private fun GeneralSettingsGroup() {
         PaperDivider(startInset = PaperRowDividerInset)
 
         // Spam Filter Toggle
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.FilterAlt,
             title = stringResource(R.string.about_spam_filter_title),
             subtitle = stringResource(R.string.about_spam_filter_desc),
@@ -716,7 +640,7 @@ private fun GeneralSettingsGroup() {
 @Composable
 private fun NetworkGroup() {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val torMode = remember { mutableStateOf(TorPreferenceManager.get(context)) }
     val torProvider = remember { ArtiTorManager.getInstance() }
@@ -741,7 +665,7 @@ private fun NetworkGroup() {
         footer = if (!torAvailable) stringResource(R.string.tor_not_available_in_this_build) else null
     ) {
         // Tor Toggle
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.Security,
             title = stringResource(R.string.about_tor_title),
             subtitle = stringResource(R.string.about_tor_route),
@@ -795,7 +719,7 @@ private fun NetworkGroup() {
         PaperDivider(startInset = PaperRowDividerInset)
 
         // Mesh Bridge & Internet Gateway Toggle (unified, off by default)
-        SettingsToggleRow(
+        PaperToggleRow(
             icon = Icons.Filled.Hub,
             title = stringResource(R.string.about_mesh_bridge_title),
             subtitle = stringResource(R.string.about_mesh_bridge_desc),
@@ -828,7 +752,7 @@ private fun NetworkGroup() {
 @Composable
 private fun ShareAppGroup() {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val apkViewModel: ApkDownloadViewModel = viewModel()
     val apkUiState by apkViewModel.state.collectAsStateWithLifecycle()
@@ -1195,7 +1119,7 @@ private fun RowChevron() {
     Icon(
         imageVector = Icons.Default.ChevronRight,
         contentDescription = null,
-        tint = LocalBitchatPalette.current.inkFaint,
+        tint = LocalPaperPalette.current.inkFaint,
         modifier = Modifier.size(20.dp)
     )
 }
@@ -1214,7 +1138,7 @@ fun PasswordPromptDialog(
     onDismiss: () -> Unit
 ) {
     if (show && channelName != null) {
-        val palette = LocalBitchatPalette.current
+        val palette = LocalPaperPalette.current
 
         PaperAlertDialog(
             onDismissRequest = onDismiss,
@@ -1260,7 +1184,7 @@ private fun ApkShareExplanationDialog(
     onDismiss: () -> Unit
 ) {
     if (show) {
-        val palette = LocalBitchatPalette.current
+        val palette = LocalPaperPalette.current
 
         PaperAlertDialog(
             onDismissRequest = onDismiss,

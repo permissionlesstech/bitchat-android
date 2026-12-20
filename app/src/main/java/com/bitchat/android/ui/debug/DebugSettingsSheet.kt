@@ -93,7 +93,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.onboarding.PermissionManager
 import com.bitchat.android.ui.BitchatScreenContainer
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.mesh.BluetoothMeshService
@@ -101,7 +100,7 @@ import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.paperSliderColors
 import com.bitchat.android.ui.rememberPressScale
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.util.DistributionInfoProvider
@@ -126,7 +125,7 @@ internal fun DebugCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     PaperCard(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(PaperSpacing.Card)
@@ -164,7 +163,7 @@ internal fun DebugToggleLine(
     leadingIcon: ImageVector? = null,
     meta: String? = null,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -200,7 +199,7 @@ internal fun DebugHint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = LocalBitchatPalette.current.inkMuted,
+        color = LocalPaperPalette.current.inkMuted,
         modifier = modifier
     )
 }
@@ -210,7 +209,7 @@ internal fun DebugHint(text: String, modifier: Modifier = Modifier) {
 internal fun DebugValue(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = LocalBitchatPalette.current.ink,
+    color: Color = LocalPaperPalette.current.ink,
     maxLines: Int = Int.MAX_VALUE,
 ) {
     Text(
@@ -233,7 +232,7 @@ internal fun DebugSliderLine(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -261,7 +260,7 @@ internal fun DebugPillAction(
     onClick: () -> Unit,
     destructive: Boolean = false,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, pressedScale = 0.95f)
     val color = if (destructive) palette.accentRed else palette.ink
@@ -291,7 +290,7 @@ private fun DebugWellRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(LocalBitchatPalette.current.sunken, PaperShapes.Well)
+            .background(LocalPaperPalette.current.sunken, PaperShapes.Well)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -307,7 +306,7 @@ fun MeshTopologySection(
     localPeerID: String? = null,
     blePeerIDs: Set<String> = emptySet(),
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val graphService = remember { MeshGraphService.getInstance() }
     val snapshot by graphService.graphState.collectAsState()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsState()
@@ -355,7 +354,13 @@ fun MeshTopologySection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PaperDot(color = colorForPeer(PeerIdentity.mesh(node.peerID), palette))
+                        PaperDot(
+                            color = if (node.peerID == localPeerID) {
+                                palette.ink
+                            } else {
+                                colorForPeer(PeerIdentity.mesh(node.peerID), palette)
+                            }
+                        )
                         Text(
                             text = node.nickname ?: "Unknown",
                             style = MaterialTheme.typography.bodySmall,
@@ -373,7 +378,7 @@ fun MeshTopologySection(
 @Composable
 private fun DistributionInfoSection(info: DistributionInfoProvider.DistributionInfo?) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     DebugCard(title = "Distribution info", icon = Icons.Filled.Devices) {
         if (info == null) {
@@ -443,7 +448,7 @@ fun DebugSettingsSheet(
     onDismiss: () -> Unit,
     meshService: BluetoothMeshService
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val manager = remember { DebugSettingsManager.getInstance() }
 
     val verboseLogging by manager.verboseLoggingEnabled.collectAsState()
@@ -744,7 +749,10 @@ fun DebugSettingsSheet(
                         }
 
                         // Mode selector
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             PaperChip(
                                 text = "Overall",
                                 selected = graphMode == GraphMode.OVERALL,
@@ -994,7 +1002,7 @@ fun DebugSettingsSheet(
 
                 // Sync settings
                 item {
-                    DebugCard(title = "Sync settings", icon = Icons.Filled.Sync) {
+                    DebugCard(title = stringResource(R.string.debug_sync_settings), icon = Icons.Filled.Sync) {
                         DebugSliderLine(
                             label = stringResource(R.string.debug_max_packets_per_sync_fmt, seenCapacity),
                             valueText = null,
@@ -1035,7 +1043,7 @@ fun DebugSettingsSheet(
                         val localAddr = remember { meshService.connectionManager.getLocalAdapterAddress() }
                         DebugValue(stringResource(R.string.debug_our_device_id_fmt, localAddr ?: stringResource(R.string.unknown)), color = palette.inkMuted)
                         if (connectedDevices.isEmpty()) {
-                            DebugHint("None")
+                            DebugHint(stringResource(R.string.debug_none))
                         } else {
                             connectedDevices.forEach { dev ->
                                 DebugWellRow {
@@ -1155,7 +1163,7 @@ fun DebugSettingsSheet(
 /** `INCOMING` label with its live counters beside it. */
 @Composable
 private fun GraphHeading(title: String, stats: String) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         MonoLabel(text = title, style = PaperType.monoSection, color = palette.inkMuted)
         Text(stats, style = PaperType.monoLabel, color = palette.inkFaint)
@@ -1175,7 +1183,7 @@ private fun DrawGraphBlock(
     legendTitleFor: (String) -> String,
     legendMetricsFor: (String) -> String
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val leftGutter = 40.dp
     val axisColor = palette.hairline
     val overallColor = palette.ink

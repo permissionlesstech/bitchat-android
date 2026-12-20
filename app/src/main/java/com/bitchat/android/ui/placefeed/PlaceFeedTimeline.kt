@@ -80,6 +80,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -91,7 +92,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlinx.coroutines.delay
 
 /**
@@ -160,7 +161,7 @@ internal fun PlaceFeedTimeline(
     onClose: () -> Unit,
     noPlaceContent: @Composable () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var searchOpen by rememberSaveable { mutableStateOf(query.text.isNotEmpty()) }
     // Focus (and the keyboard) only follows a tap on the search icon, never a return to the feed.
     var focusSearch by remember { mutableStateOf(false) }
@@ -181,7 +182,9 @@ internal fun PlaceFeedTimeline(
                 if (showFeed) {
                     PlaceFeedTopBarAction(
                         imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                        description = stringResource(R.string.place_feed_search),
+                        description = stringResource(
+                            if (searchOpen) R.string.close_plain else R.string.place_feed_search
+                        ),
                         // Ink while a search is open or still narrowing the feed.
                         active = searchOpen || query.text.isNotEmpty(),
                         onClick = {
@@ -304,27 +307,26 @@ internal fun PlaceFeedTimeline(
                 // reaches them too; the list scrolls on its own.
                 PullableBody(scrollable = shown != FeedBody.POSTS) {
                     when (shown) {
-                        FeedBody.LOADING -> PlaceFeedNotice(
+                        FeedBody.LOADING -> PaperEmptyState(
+                            iconRes = R.drawable.ic_spec_place_feed,
                             title = stringResource(R.string.place_feed_loading),
-                            body = null,
                             loading = true
                         )
-                        FeedBody.CONNECTING -> PlaceFeedNotice(
+                        FeedBody.CONNECTING -> PaperEmptyState(
+                            iconRes = R.drawable.ic_spec_place_feed,
                             title = stringResource(R.string.place_feed_connecting_title),
-                            body = null,
                             loading = true,
                             action = { TextAction(stringResource(R.string.place_feed_retry), onRetry) }
                         )
-                        FeedBody.NO_RELAYS -> PlaceFeedNotice(
+                        FeedBody.NO_RELAYS -> PaperEmptyState(
+                            iconRes = R.drawable.ic_spec_wifi_off,
                             title = stringResource(R.string.place_feed_no_relays_title),
                             body = stringResource(R.string.place_feed_no_relays_body),
-                            iconRes = R.drawable.ic_spec_wifi_off,
                             action = { TextAction(stringResource(R.string.place_feed_retry), onRetry) }
                         )
-                        FeedBody.FILTERED_EMPTY -> PlaceFeedNotice(
-                            title = stringResource(R.string.place_feed_filtered_empty_title),
-                            body = null,
+                        FeedBody.FILTERED_EMPTY -> PaperEmptyState(
                             iconRes = R.drawable.ic_spec_eye_off,
+                            title = stringResource(R.string.place_feed_filtered_empty_title),
                             action = {
                                 TextAction(stringResource(R.string.place_feed_clear_filters)) {
                                     query.onFilterChange(PlaceFeedFilter.ALL)
@@ -333,7 +335,8 @@ internal fun PlaceFeedTimeline(
                                 }
                             }
                         )
-                        FeedBody.EMPTY -> PlaceFeedNotice(
+                        FeedBody.EMPTY -> PaperEmptyState(
+                            iconRes = R.drawable.ic_spec_place_feed,
                             title = stringResource(R.string.place_feed_empty_title),
                             body = stringResource(R.string.place_feed_empty_body)
                         )
@@ -427,7 +430,7 @@ private fun PlaceTitle(
     locating: Boolean,
     onClick: (() -> Unit)?
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .offset(x = -TitlePillBleed)
@@ -553,7 +556,7 @@ private fun FeedRail(query: PlaceFeedQuery) {
             text = query.sort.label(),
             selected = false,
             icon = Icons.Filled.SwapVert,
-            restingColor = LocalBitchatPalette.current.sunken,
+            restingColor = LocalPaperPalette.current.sunken,
             role = Role.Button,
             onClickLabel = stringResource(R.string.place_feed_sort_toggle, next.label()),
             onClick = { query.onSortChange(next) },
@@ -572,7 +575,7 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
         exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
         modifier = Modifier.align(if (alignStart) Alignment.CenterStart else Alignment.CenterEnd)
     ) {
-        val paper = LocalBitchatPalette.current.paper
+        val paper = LocalPaperPalette.current.paper
         val colors = if (alignStart) {
             listOf(paper, paper.copy(alpha = 0f))
         } else {
@@ -590,7 +593,7 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
 /** Search as a white pill lifted off the paper, matching the composer field. */
 @Composable
 private fun SearchField(value: String, onValueChange: (String) -> Unit, requestFocus: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val focusRequester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(requestFocus) { if (requestFocus) focusRequester.requestFocus() }
@@ -639,7 +642,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
 /** A failure over a visible list: a small white card with a red dot, never a red slab. */
 @Composable
 private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()

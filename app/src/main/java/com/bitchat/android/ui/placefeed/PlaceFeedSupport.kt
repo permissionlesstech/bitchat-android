@@ -67,7 +67,7 @@ import com.bitchat.android.nostr.placefeed.PostExpiry
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
@@ -161,12 +161,12 @@ internal fun copyToClipboard(context: Context, label: String, text: String) {
 /** Stable author hue, shared with geohash chat so the same key keeps the same colour everywhere. */
 @Composable
 internal fun authorColor(pubkeyHex: String): Color =
-    colorForPeer(PeerIdentity.nostr(pubkeyHex), LocalBitchatPalette.current)
+    colorForPeer(PeerIdentity.nostr(pubkeyHex), LocalPaperPalette.current)
 
 /** Orange is reserved for the current user across the app; everyone else gets their hue. */
 @Composable
 internal fun authorTint(post: PlaceFeedPost, isOwn: Boolean): Color =
-    if (isOwn) LocalBitchatPalette.current.accentOrange else authorColor(post.pubkey)
+    if (isOwn) LocalPaperPalette.current.accentOrange else authorColor(post.pubkey)
 
 
 /** Initial-letter disc in the author's hue: the identity colour is the only colour on it. */
@@ -195,7 +195,7 @@ internal fun PlaceFeedAvatar(
 /** Trust mark shown after an author's name. Nothing at all for unknown authors. */
 @Composable
 internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     when (trust) {
         // Verified is a positive, earned state: the one green on the author line.
         PlaceFeedAuthorTrust.VERIFIED -> Icon(
@@ -224,7 +224,7 @@ internal class PlaceFeedMetaItem(val text: String, val color: Color? = null)
 @Composable
 internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val text = buildAnnotatedString {
         items.forEachIndexed { index, item ->
             if (index > 0) {
@@ -260,7 +260,7 @@ internal fun PlaceFeedChip(
     role: Role = Role.Tab,
     onClickLabel: String? = null
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val resting = restingColor ?: palette.card
     val container by animateColorAsState(
         targetValue = if (selected) palette.ink else resting,
@@ -332,130 +332,6 @@ internal val PlaceFeedChipHeight = 34.dp
  * One-of-N choice: the Soft Paper segmented track (a sunken pill with the chosen option lifted as
  * a white card), with real radio semantics on each option.
  */
-@Composable
-internal fun <T> PlaceFeedChoiceBar(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalBitchatPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .background(palette.sunken, PaperShapes.Pill)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val content by animateColorAsState(
-                targetValue = if (isSelected) palette.ink else palette.inkMuted,
-                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                label = "placeFeedChoiceLabel"
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier.paperSurface(palette, PaperShapes.Pill, palette.card, PaperElevation.Raised)
-                        } else {
-                            Modifier.clip(PaperShapes.Pill)
-                        }
-                    )
-                    .selectable(
-                        selected = isSelected,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(option) }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Calm centred state for loading, empty and error bodies: a glyph in a sunken well, a sans title
- * and one muted line, as [com.bitchat.android.core.ui.component.paper.PaperEmptyState].
- *
- * Every variant shares the same well, so swapping one state for another (loading to empty, say)
- * cross-fades in place instead of shifting the column.
- */
-@Composable
-internal fun PlaceFeedNotice(
-    title: String,
-    body: String?,
-    modifier: Modifier = Modifier,
-    @DrawableRes iconRes: Int = R.drawable.ic_spec_place_feed,
-    loading: Boolean = false,
-    action: (@Composable () -> Unit)? = null
-) {
-    val palette = LocalBitchatPalette.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .background(palette.sunken, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.ink,
-                    trackColor = Color.Transparent
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = palette.inkMuted,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (loading) palette.inkMuted else palette.ink,
-            textAlign = TextAlign.Center
-        )
-        if (!body.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.inkMuted,
-                textAlign = TextAlign.Center
-            )
-        }
-        if (action != null) {
-            Spacer(Modifier.height(18.dp))
-            action()
-        }
-    }
-}
-
 /**
  * Settings-style group: a mono section label over a white card, on the 16.dp screen margin with
  * 20.dp between groups. Shared by settings and the place picker.
@@ -475,29 +351,6 @@ internal fun PlaceFeedSection(
         title = label
     ) {
         content()
-    }
-}
-
-/** Leading glyph tile for a Place Feed row: [com.bitchat.android.core.ui.component.paper.PaperRowIcon] for drawables. */
-@Composable
-internal fun PlaceFeedRowIcon(
-    @DrawableRes iconRes: Int,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalBitchatPalette.current.ink,
-    container: Color = LocalBitchatPalette.current.sunken
-) {
-    Box(
-        modifier = modifier
-            .size(PlaceFeedRowIconSize)
-            .background(container, RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(19.dp)
-        )
     }
 }
 

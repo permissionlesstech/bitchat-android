@@ -34,7 +34,7 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import java.util.*
@@ -63,7 +63,7 @@ fun GeohashPeopleList(
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val unreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val currentGeohash = (selectedLocationChannel as? com.bitchat.android.geohash.ChannelID.Location)
         ?.channel?.geohash
     val derivedSelfIdentity by produceState<Pair<String, String?>?>(
@@ -303,7 +303,7 @@ private fun GeohashPersonItem(
     showHashSuffix: Boolean,
     onTap: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val statusIconRes =
         if (isTeleported) R.drawable.ic_spec_teleport

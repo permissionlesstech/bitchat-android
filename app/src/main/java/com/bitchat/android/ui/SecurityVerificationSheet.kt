@@ -55,15 +55,15 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.services.ContactDirectory
-import com.bitchat.android.ui.theme.BitchatPalette
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 private data class SecurityStatusInfo(
@@ -90,7 +90,7 @@ fun SecurityVerificationSheet(
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val peerSessionStates by viewModel.peerSessionStates.collectAsStateWithLifecycle()
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -181,7 +181,7 @@ private fun SecurityVerificationHeader(
 private fun buildStatusInfo(
     isVerified: Boolean,
     sessionState: String?,
-    palette: BitchatPalette
+    palette: PaperPalette
 ): SecurityStatusInfo {
     val text = when {
         isVerified -> stringResource(R.string.fingerprint_status_verified)
@@ -215,7 +215,7 @@ private fun SecurityStatusCard(
     displayName: String,
     statusInfo: SecurityStatusInfo
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     PaperCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -271,7 +271,7 @@ private fun SecurityVerificationActions(
     onVerify: (String) -> Unit,
     onUnverify: (String) -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -371,7 +371,7 @@ private fun FingerprintBlock(
     title: String,
     fingerprint: String?
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val clipboardManager = LocalClipboardManager.current
     var showMenu by remember(fingerprint) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -405,11 +405,9 @@ private fun FingerprintBlock(
                         )
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
-                DropdownMenu(
+                PaperDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                    containerColor = palette.card,
-                    shape = PaperShapes.CardSmall
                 ) {
                     DropdownMenuItem(
                         text = {

@@ -6,17 +6,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
 import com.bitchat.android.core.ui.component.paper.MonoLabel
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
@@ -35,8 +32,8 @@ private fun SheetTopBarNavigation(
         navigationIcon != null -> navigationIcon()
         LocalPresentation.current == Presentation.Page -> BackButton(
             onClick = onClose,
-            // Lands on the same 20.dp screen margin the close button keeps at the other edge.
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp)
+            // TopAppBar adds 4.dp + 4.dp touch-target inset on the 40.dp disc -> 8.dp lands at 16.dp.
+            modifier = Modifier.padding(start = 8.dp, end = 2.dp)
         )
     }
 }
@@ -48,15 +45,15 @@ private fun RowScope.SheetTopBarActions(
 ) {
     actions()
     if (LocalPresentation.current == Presentation.Page) {
-        // Keep trailing actions on the screen margin now that no close button sits after them.
-        Spacer(Modifier.width(14.dp))
+        // Keep trailing actions aligned with the 16.dp screen margin.
+        Spacer(Modifier.width(8.dp))
         return
     }
     val dismiss = LocalSheetDismiss.current
     CloseButton(
         onClick = { dismiss?.invoke() ?: onClose() },
-        // 2.dp from any preceding action, matching the conversation header's action spacing.
-        modifier = Modifier.padding(start = 2.dp, end = 16.dp)
+        // TopAppBar adds 4.dp + 4.dp touch-target inset on the 40.dp disc -> 8.dp lands at 16.dp.
+        modifier = Modifier.padding(start = 2.dp, end = 8.dp)
     )
 }
 
@@ -75,11 +72,11 @@ fun BitchatSheetTopBar(
         navigationIcon = { SheetTopBarNavigation(onClose, navigationIcon) },
         actions = { SheetTopBarActions(onClose, actions) },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
-            scrolledContainerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
-            titleContentColor = LocalBitchatPalette.current.ink,
-            navigationIconContentColor = LocalBitchatPalette.current.ink,
-            actionIconContentColor = LocalBitchatPalette.current.ink
+            containerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
+            scrolledContainerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
+            titleContentColor = LocalPaperPalette.current.ink,
+            navigationIconContentColor = LocalPaperPalette.current.ink,
+            actionIconContentColor = LocalPaperPalette.current.ink
         ),
         modifier = modifier
     )
@@ -99,11 +96,11 @@ fun BitchatSheetCenterTopBar(
         navigationIcon = { SheetTopBarNavigation(onClose, navigationIcon) },
         actions = { SheetTopBarActions(onClose, actions) },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
-            scrolledContainerColor = LocalBitchatPalette.current.paper.copy(alpha = backgroundAlpha),
-            titleContentColor = LocalBitchatPalette.current.ink,
-            navigationIconContentColor = LocalBitchatPalette.current.ink,
-            actionIconContentColor = LocalBitchatPalette.current.ink
+            containerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
+            scrolledContainerColor = LocalPaperPalette.current.paper.copy(alpha = backgroundAlpha),
+            titleContentColor = LocalPaperPalette.current.ink,
+            navigationIconContentColor = LocalPaperPalette.current.ink,
+            actionIconContentColor = LocalPaperPalette.current.ink
         ),
         modifier = modifier
     )
@@ -118,7 +115,7 @@ fun BitchatSheetTitle(text: String, subtitle: String? = null) {
         Text(
             text = text,
             style = PaperType.title,
-            color = LocalBitchatPalette.current.ink,
+            color = LocalPaperPalette.current.ink,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )

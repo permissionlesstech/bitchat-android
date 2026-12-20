@@ -70,7 +70,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedReaction
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.rememberPressScale
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -171,7 +171,7 @@ internal fun PlaceFeedAuthorLine(
     nowSeconds: Long,
     avatarSize: Int
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val tint = authorTint(post, meta.isOwn)
     val dotSize = if (avatarSize >= 30) 9.dp else 8.dp
 
@@ -227,7 +227,7 @@ private fun postMetaItems(
     meta: PlaceFeedPostMeta,
     nowSeconds: Long
 ): List<PlaceFeedMetaItem> {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     return buildList {
         meta.parentAuthor?.let { parent ->
             add(PlaceFeedMetaItem(stringResource(R.string.place_feed_replying_to_short, parent), palette.inkMuted))
@@ -248,7 +248,7 @@ private fun postMetaItems(
 
 @Composable
 private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPostActions) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         Box(
@@ -312,7 +312,7 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
 
 @Composable
 private fun PlaceFeedMenuItem(text: String, destructive: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     DropdownMenuItem(
         text = {
             Text(
@@ -337,7 +337,7 @@ internal fun PlaceFeedPostBody(
             Text(
                 text = post.content,
                 style = ChatVisualTokens.MessageBodyStyle,
-                color = LocalBitchatPalette.current.ink
+                color = LocalPaperPalette.current.ink
             )
         }
         post.attachments.forEach { attachment ->
@@ -354,7 +354,7 @@ internal fun PlaceFeedPostFooter(
     actions: PlaceFeedPostActions,
     showReplyCount: Boolean = true
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -432,7 +432,7 @@ internal fun PlaceFeedPostFooter(
  */
 @Composable
 private fun PlaceFeedReactionChip(reaction: PlaceFeedReaction, onClick: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val mine = reaction.includesCurrentUser
     Row(
         modifier = Modifier
@@ -464,7 +464,7 @@ private val ReactionChipShape = PaperShapes.Pill
 
 @Composable
 private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         Box(
@@ -528,7 +528,7 @@ private fun PlaceFeedAttachment(
     attachment: NostrProtocol.MediaAttachment,
     autoLoad: Boolean
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val aspect = remember(attachment.dimensions) { aspectRatioOf(attachment.dimensions) }
     var requested by remember(attachment.id) {
         mutableStateOf(autoLoad || PlaceFeedMediaService.getCachedBytes(attachment.sha256Hex) != null)
@@ -601,7 +601,7 @@ private fun PlaceFeedAttachment(
 /** Placeholder inside an unloaded photo well: glyph, sans title, and its size as a mono label. */
 @Composable
 private fun PhotoPlaceholderLabel(title: String, subtitle: String?, tint: Color, monoSubtitle: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier

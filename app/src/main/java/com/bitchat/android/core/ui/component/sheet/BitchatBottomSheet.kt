@@ -23,7 +23,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -83,7 +83,7 @@ fun BitchatBottomSheet(
         }
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Soft Paper: the sheet is a fresh sheet of the same paper, laid over a warm ink scrim, with a
     // short hairline grip so it reads as something you can pull down.
     ModalBottomSheet(
@@ -110,7 +110,7 @@ fun BitchatBottomSheet(
 /** The grip at the top of every sheet. */
 @Composable
 fun PaperSheetGrip(modifier: Modifier = Modifier) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(modifier = modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier

@@ -10,9 +10,9 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.DarkBitchatColorScheme
-import com.bitchat.android.ui.theme.DarkBitchatPalette
+import com.bitchat.android.ui.theme.DarkPaperPalette
 import com.bitchat.android.ui.theme.LightBitchatColorScheme
-import com.bitchat.android.ui.theme.LightBitchatPalette
+import com.bitchat.android.ui.theme.LightPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.PeerColorStyle
@@ -39,7 +39,7 @@ class ChatUIUtilsTest {
         timeZone = java.util.TimeZone.getTimeZone("UTC")
     }
 
-    private val palette = DarkBitchatPalette
+    private val palette = DarkPaperPalette
     private val colorScheme = DarkBitchatColorScheme
 
     private fun message(
@@ -90,7 +90,7 @@ class ChatUIUtilsTest {
         }.item
         assertEquals(10.sp, timestamp.fontSize)
         assertEquals(FontWeight.Normal, timestamp.fontWeight)
-        assertEquals(palette.textTertiary, timestamp.color)
+        assertEquals(palette.inkFaint, timestamp.color)
     }
 
     @Test
@@ -109,7 +109,7 @@ class ChatUIUtilsTest {
             body.text.substring(it.start, it.end) == "  00:00 ⛨8b"
         }.item
         assertEquals(10.sp, timestampAndPow.fontSize)
-        assertEquals(palette.textTertiary, timestampAndPow.color)
+        assertEquals(palette.inkFaint, timestampAndPow.color)
     }
 
     @Test
@@ -604,8 +604,8 @@ class ChatUIUtilsTest {
         // Hue derivation must stay byte-identical to iOS; only saturation/value are tuned per
         // theme so dark mode stays muted-but-bright and light mode stays deep-but-readable.
         val identity = PeerIdentity.mesh("abc")
-        val dark = colorForPeer(identity, DarkBitchatPalette)
-        val light = colorForPeer(identity, LightBitchatPalette)
+        val dark = colorForPeer(identity, DarkPaperPalette)
+        val light = colorForPeer(identity, LightPaperPalette)
 
         val darkHsv = FloatArray(3)
         val lightHsv = FloatArray(3)
@@ -613,10 +613,10 @@ class ChatUIUtilsTest {
         rgbToHsv(light.red, light.green, light.blue, lightHsv)
 
         assertEquals(darkHsv[0].toDouble(), lightHsv[0].toDouble(), 1.0)
-        assertEquals(PeerColorStyle.Dark.saturation.toDouble(), darkHsv[1].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Dark.value.toDouble(), darkHsv[2].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Light.saturation.toDouble(), lightHsv[1].toDouble(), 0.01)
-        assertEquals(PeerColorStyle.Light.value.toDouble(), lightHsv[2].toDouble(), 0.01)
+        assertEquals(DarkPaperPalette.peerColors.saturation.toDouble(), darkHsv[1].toDouble(), 0.01)
+        assertEquals(DarkPaperPalette.peerColors.value.toDouble(), darkHsv[2].toDouble(), 0.01)
+        assertEquals(LightPaperPalette.peerColors.saturation.toDouble(), lightHsv[1].toDouble(), 0.01)
+        assertEquals(LightPaperPalette.peerColors.value.toDouble(), lightHsv[2].toDouble(), 0.01)
         // Dark theme: muted chroma, never dark (readable on near-black).
         assertTrue(darkHsv[1] < 0.75f)
         assertTrue(darkHsv[2] >= 0.75f)
@@ -631,7 +631,7 @@ class ChatUIUtilsTest {
         repeat(500) { i ->
             val color = colorForPeer(
                 PeerIdentity.mesh("seed$i"),
-                DarkBitchatPalette
+                DarkPaperPalette
             )
             val hsv = FloatArray(3)
             rgbToHsv(color.red, color.green, color.blue, hsv)
@@ -646,11 +646,11 @@ class ChatUIUtilsTest {
     @Test
     fun `material owns standard text while Bitchat palette owns peer chroma`() {
         // Soft Paper: standard text is the palette's ink in each theme.
-        assertEquals(DarkBitchatPalette.ink, DarkBitchatColorScheme.onSurface)
-        assertEquals(LightBitchatPalette.ink, LightBitchatColorScheme.onSurface)
+        assertEquals(DarkPaperPalette.ink, DarkBitchatColorScheme.onSurface)
+        assertEquals(LightPaperPalette.ink, LightBitchatColorScheme.onSurface)
         assertTrue(LightBitchatColorScheme.onSurface != DarkBitchatColorScheme.onSurface)
         assertTrue(
-            LightBitchatPalette.peerColors != DarkBitchatPalette.peerColors
+            LightPaperPalette.peerColors != DarkPaperPalette.peerColors
         )
     }
 

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -86,7 +87,7 @@ import com.bitchat.android.ui.globe.compactCount
 import com.bitchat.android.ui.globe.markerColor
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.BitchatTheme
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -121,6 +122,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
             finish()
             return
@@ -201,7 +203,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     }
                 }
 
-                val palette = LocalBitchatPalette.current
+                val palette = LocalPaperPalette.current
                 // Soft Paper globe: a white (or lifted charcoal) sphere on the paper, land as a
                 // warm ink wash, coastlines and the selection drawn in ink. Green and orange stay
                 // reserved for live activity markers.
@@ -457,7 +459,7 @@ private fun LiveActivityChip(
     status: GeohashActivityMonitor.Status,
     snapshot: GeohashActivitySnapshot
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val live = status == GeohashActivityMonitor.Status.LIVE
     // Green only when connected; a failure is red; connecting is a breathing neutral.
     val dotColor = when (status) {
@@ -465,12 +467,16 @@ private fun LiveActivityChip(
         GeohashActivityMonitor.Status.CONNECTING -> palette.inkFaint
         GeohashActivityMonitor.Status.OFFLINE -> palette.accentRed
     }
-    val breathe by rememberInfiniteTransition(label = "liveDot").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "liveDotAlpha"
-    )
+    val breathe = if (status != GeohashActivityMonitor.Status.OFFLINE) {
+        rememberInfiniteTransition(label = "liveDot").animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "liveDotAlpha"
+        ).value
+    } else {
+        1f
+    }
     val description = stringResource(R.string.cd_globe_activity, snapshot.activeChats, snapshot.totalOnline)
     ChromeSurface(
         shape = PaperShapes.Pill,
@@ -513,8 +519,8 @@ private fun LiveActivityChip(
 private fun StatValue(
     icon: ImageVector,
     value: String,
-    tint: Color = LocalBitchatPalette.current.inkFaint,
-    textColor: Color = LocalBitchatPalette.current.ink
+    tint: Color = LocalPaperPalette.current.inkFaint,
+    textColor: Color = LocalPaperPalette.current.ink
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
@@ -537,7 +543,7 @@ private fun ZoomRail(
     onWholeGlobe: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -604,7 +610,7 @@ private fun ZoomRail(
 /** An explicit tint overrides IconButton's disabled colour, so dim it here. */
 @Composable
 private fun railIconTint(enabled: Boolean): Color =
-    LocalBitchatPalette.current.ink.copy(alpha = if (enabled) 1f else DISABLED_ICON_ALPHA)
+    LocalPaperPalette.current.ink.copy(alpha = if (enabled) 1f else DISABLED_ICON_ALPHA)
 
 /** First-run gesture coaching; fades for good once the globe is touched. */
 @Composable
@@ -643,7 +649,7 @@ private const val DISABLED_ICON_ALPHA = 0.38f
 
 @Composable
 private fun GestureHint(icon: ImageVector, label: String) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, contentDescription = null, tint = palette.ink, modifier = Modifier.size(15.dp))
         Text(
@@ -677,7 +683,7 @@ private fun SelectionSummary(
     onJoin: () -> Unit,
     onFocus: (String) -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -770,7 +776,7 @@ private fun ClusterList(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val channels = remember(geohashes, snapshot) {
         geohashes.mapNotNull(snapshot::channel).sortedByDescending { it.people }
     }
@@ -811,7 +817,7 @@ private fun ChannelRow(
     leadingIcon: ImageVector? = null,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()

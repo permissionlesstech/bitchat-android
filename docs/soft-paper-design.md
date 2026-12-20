@@ -24,8 +24,10 @@ voice of the machine: small uppercase labels for times, states and identifiers.
 
 ## Tokens
 
-All tokens live in `ui/theme/BitchatPalette.kt` (`LocalBitchatPalette`) and the Material colour
-schemes in `ui/theme/Theme.kt`.
+All Soft Paper tokens live in `app/src/main/java/com/bitchat/android/ui/theme/PaperPalette.kt`
+(`LocalPaperPalette`), kept separate from `:core:designsystem`'s cross-platform `BitchatPalette`
+so Wear OS stays on its own true-black OLED theme. Material colour schemes live in
+`ui/theme/Theme.kt`.
 
 | Token | Day | Night | Use |
 | --- | --- | --- | --- |
@@ -36,15 +38,16 @@ schemes in `ui/theme/Theme.kt`.
 | `ink` | `#141414` | `#F2EFEA` | Text, own bubbles, primary buttons (`colorScheme.primary`) |
 | `onInk` | `#F4F2EE` | `#141414` | Content on ink |
 | `inkMuted` | `#5C5850` | `#B5B0A8` | Secondary text |
-| `inkFaint` | `#8A867E` | `#8A857D` | Mono labels, placeholders |
-| `accentGreen` | `#1F8A3D` | `#5BC97A` | Links, connected, success (`colorScheme.secondary`) |
-| `accentRed` | `#D4380D` | `#FF7A59` | Failures, destructive (`colorScheme.error`) |
-| `accentOrange` | `#C2570C` | `#FF9F43` | Self in mentions, unread DMs |
-| `accentPurple` | `#8A4FC4` | `#C08CF2` | Nostr reachability |
+| `inkFaint` | `#6B6760` | `#969188` | Mono labels, placeholders (WCAG AA across paper, card, sunken) |
+| `accentGreen` | `#1B7E36` | `#5BC97A` | Links, connected, success (`colorScheme.secondary`) |
+| `accentRed` | `#C7320A` | `#FF7A59` | Failures, destructive (`colorScheme.error`) |
+| `accentOrange` | `#B54E08` | `#FF9F43` | Self in mentions, unread DMs |
+| `accentPurple` | `#7B42B5` | `#C08CF2` | Nostr reachability |
 
-`colorScheme.primary` is **ink**, not a hue: Material switches, progress indicators and cursors
-therefore draw in ink. Use `palette.accentGreen` (or `colorScheme.secondary`) when something
-must read as positive.
+Each accent is paired with an explicit `onAccent*` foreground token (verified by
+`PaperPaletteContrastTest`). `colorScheme.primary` is **ink**, not a hue: Material switches,
+progress indicators and cursors therefore draw in ink. Use `palette.accentGreen` (or
+`colorScheme.secondary`) when something must read as positive.
 
 Type roles are in `ui/theme/Typography.kt`: the Material scale is sans; `PaperType.monoLabel`,
 `monoSection` and `monoValue` are Geist Mono; `PaperType.title` and `display` are the headline
@@ -52,15 +55,21 @@ roles.
 
 ## Components
 
-`core/ui/component/paper/Paper.kt` holds the kit. Prefer these over raw Material components:
+`core/ui/component/paper/` holds the modular kit (`PaperSurface.kt`, `PaperButtons.kt`,
+`PaperLists.kt`, `PaperControls.kt`, `PaperOverlays.kt`). Prefer these over raw Material
+components:
 
-- `Modifier.paperCard()` / `paperSurface()` and `PaperCard`: the only way to lift a surface.
-- `PaperGroup` + `PaperRow` + `PaperRowIcon` + `PaperDivider`: settings-style grouped lists.
+- `Modifier.paperCard()` / `paperSurface()`, `PaperCard`, `PaperCardSlice`, `PaperCallout`: lifted
+  surfaces and sunken callouts.
+- `PaperGroup` + `PaperRow` + `PaperToggleRow` + `PaperRowIcon` + `PaperDivider`: settings-style
+  grouped lists.
 - `PaperSectionHeader`, `MonoLabel`, `PaperRuleLabel`, `PaperBadge`: labels.
-- `PaperButton` (`Primary`, `Secondary`, `Tonal`, `Destructive`, `Text`), `PaperIconButton`.
-  `Destructive` carries white text on the day red and dark ink on the lighter night coral.
-- `PaperChip`, `PaperSegmented`, `PaperSwitch`, `paperTextFieldColors()`.
-- `PaperProgressBar`, `PaperEmptyState`, `PaperDot`.
+- `PaperButton` (`Primary`, `Secondary`, `Tonal`, `Destructive`, `Text`, with `loading`),
+  `PaperIconButton` (40dp circle centered in a 48dp touch target).
+- `PaperChip`, `PaperSegmented` (with `selectableGroup`/`selectable`), `PaperSwitch`,
+  `paperTextFieldColors()`.
+- `PaperProgressBar` (determinate or indeterminate), `PaperEmptyState` (with `loading`),
+  `PaperDot`, `PaperDropdownMenu`, `PaperAlertDialog`.
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: network, private

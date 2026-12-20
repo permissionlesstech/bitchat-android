@@ -98,10 +98,9 @@ import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
@@ -111,21 +110,13 @@ import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-
-/**
- * Pause between applying a channel selection and dismissing the sheet.
- *
- * Just enough for the active dot to land on the chosen row, so the tap is acknowledged rather than
- * answered by the sheet simply disappearing.
- */
-private const val SelectionConfirmDelayMs = 180L
 
 /**
  * Location Channels sheet, in Soft Paper: two chapters (the offline mesh, then location channels)
@@ -155,7 +146,11 @@ fun LocationChannelsSheet(
     val bookmarks by bookmarksStore.bookmarks.collectAsStateWithLifecycle()
     val bookmarkNames by bookmarksStore.bookmarkNames.collectAsStateWithLifecycle()
     val geohashParticipantCounts by viewModel.geohashParticipantCounts.collectAsStateWithLifecycle()
+    val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val wifiAwareEnabled by WifiAwareController.enabled.collectAsStateWithLifecycle()
+    val activeMeshCount = remember(connectedPeers, viewModel.myPeerID) {
+        connectedPeers.count { it != viewModel.myPeerID }
+    }
 
     var customGeohash by remember { mutableStateOf("") }
     var customError by remember { mutableStateOf<String?>(null) }
@@ -171,9 +166,6 @@ fun LocationChannelsSheet(
             customError = context.getString(R.string.invalid_geohash)
         }
     }
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -198,7 +190,7 @@ fun LocationChannelsSheet(
         }
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val nearbyChannels = remember(availableChannels) {
         availableChannels.filter { it.level != GeohashChannelLevel.BUILDING }
@@ -214,17 +206,6 @@ fun LocationChannelsSheet(
         BitchatScreenContainer(
             modifier = modifier
         ) {
-            // Selection is applied immediately so the active dot snaps to the new row, then the
-            // sheet slides away after a beat. Long enough to register the change, short enough
-            // that it never feels like waiting.
-            val animatedDismiss = LocalSheetDismiss.current
-            val confirmSelectionThenDismiss: () -> Unit = {
-                coroutineScope.launch {
-                    delay(SelectionConfirmDelayMs)
-                    animatedDismiss?.invoke() ?: onDismiss()
-                }
-            }
-
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
@@ -248,7 +229,7 @@ fun LocationChannelsSheet(
                             )
                             PaperCard(modifier = Modifier.fillMaxWidth()) {
                                 ChannelOptionRow(
-                                    title = meshTitleWithCount(viewModel),
+                                    title = meshTitleWithCount(activeMeshCount),
                                     subtitle = stringResource(
                                         if (wifiAwareEnabled) {
                                             R.string.location_bluetooth_wifi_subtitle
@@ -259,8 +240,8 @@ fun LocationChannelsSheet(
                                     ),
                                     subtitleIsMachineValue = false,
                                     isSelected = selectedChannel is ChannelID.Mesh,
-                                    participantCount = meshCount(viewModel),
-                                    titleBold = meshCount(viewModel) > 0,
+                                    participantCount = activeMeshCount,
+                                    titleBold = activeMeshCount > 0,
                                     onClick = {
                                         locationManager.select(ChannelID.Mesh)
                                         onDismiss()
@@ -496,9 +477,7 @@ fun LocationChannelsSheet(
                                             .take(12)
                                         customError = null
                                     },
-                                    onFocusGained = {
-                                        coroutineScope.launch { sheetState.expand() }
-                                    },
+                                    onFocusGained = {},
                                     onOpenMap = {
                                         val normalized = customGeohash.trim().lowercase().replace("#", "")
                                         val initial = when {
@@ -560,7 +539,7 @@ fun LocationChannelsSheet(
                                 null
                             }
                         ) {
-                            ChannelSettingsToggleRow(
+                            PaperToggleRow(
                                 icon = Icons.Filled.Security,
                                 title = stringResource(R.string.location_tor_routing_title),
                                 subtitle = stringResource(R.string.location_tor_routing_desc),
@@ -610,7 +589,8 @@ fun LocationChannelsSheet(
 
                 BitchatSheetTopBar(
                     onClose = onDismiss,
-                    modifier = modifier.align(Alignment.TopCenter),
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    backgroundAlpha = topBarAlpha,
                     title = {
                         BitchatSheetTitle(
                             text = stringResource(R.string.location_channels_title)
@@ -692,7 +672,7 @@ private fun ChapterHeader(
     subtitle: String?,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -746,7 +726,7 @@ private fun ChannelOptionRow(
     trailingContent: (@Composable (() -> Unit))? = null,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val (baseTitle, countSuffix) = splitTitleAndCount(title)
 
     Row(
@@ -817,7 +797,7 @@ private fun ChannelOptionRow(
 /** Radio mark for a channel row: a hairline ring, or solid ink with a paper centre when active. */
 @Composable
 private fun ChannelRadio(selected: Boolean) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val fill by animateColorAsState(
         targetValue = if (selected) palette.ink else Color.Transparent,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
@@ -850,7 +830,7 @@ private fun ChannelBookmarkButton(
     bookmarked: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -877,7 +857,7 @@ private fun ChannelBookmarkButton(
 
 @Composable
 private fun ChannelLoadingRow() {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -917,7 +897,7 @@ private fun CustomGeohashRow(
     onOpenMap: () -> Unit,
     onTeleport: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
     val coroutineScope = rememberCoroutineScope()
@@ -1006,67 +986,6 @@ private fun CustomGeohashRow(
     }
 }
 
-/** A settings toggle row: the whole row toggles; the ink switch only shows the state. */
-@Composable
-private fun ChannelSettingsToggleRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-    statusIndicator: (@Composable () -> Unit)? = null
-) {
-    val palette = LocalBitchatPalette.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = { if (enabled) onCheckedChange(it) }
-            )
-            .padding(horizontal = PaperSpacing.Card, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        PaperRowIcon(
-            icon = icon,
-            tint = if (enabled) palette.ink else palette.inkFaint
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) palette.ink else palette.inkFaint,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                statusIndicator?.invoke()
-            }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (enabled) palette.inkMuted else palette.inkFaint
-            )
-        }
-        PaperSwitch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled
-        )
-    }
-}
-
 // MARK: - Helper Functions
 
 /** Separates the channel name from the animated people-count label in composed titles. */
@@ -1088,17 +1007,11 @@ private fun splitTitleAndCount(title: String): Pair<String, String?> {
 }
 
 @Composable
-private fun meshTitleWithCount(viewModel: ChatViewModel): String {
-    val meshCount = meshCount(viewModel)
+private fun meshTitleWithCount(meshCount: Int): String {
     val ctx = LocalContext.current
     val peopleText = ctx.resources.getQuantityString(R.plurals.people_count, meshCount, meshCount)
     val meshLabel = stringResource(R.string.mesh_title)
     return "$meshLabel$TITLE_COUNT_SEP$peopleText"
-}
-
-private fun meshCount(viewModel: ChatViewModel): Int {
-    val myID = viewModel.myPeerID
-    return viewModel.connectedPeers.value.count { it != myID }
 }
 
 @Composable
@@ -1111,7 +1024,7 @@ private fun geohashTitleWithCount(channel: GeohashChannel, participantCount: Int
         ctx.resources.getQuantityString(R.plurals.people_count, participantCount, participantCount)
     }
     val levelName = when (channel.level) {
-        GeohashChannelLevel.BUILDING -> "Building"
+        GeohashChannelLevel.BUILDING -> stringResource(R.string.location_level_building)
         GeohashChannelLevel.BLOCK -> stringResource(R.string.location_level_block)
         GeohashChannelLevel.NEIGHBORHOOD -> stringResource(R.string.location_level_neighborhood)
         GeohashChannelLevel.CITY -> stringResource(R.string.location_level_city)

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
-import com.bitchat.android.ui.theme.BitchatPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
@@ -80,7 +80,7 @@ fun formatTextMessageSender(
     message: BitchatMessage,
     currentUserNickname: String,
     myPeerID: String,
-    palette: BitchatPalette
+    palette: PaperPalette
 ): AnnotatedString {
     val builder = AnnotatedString.Builder()
     val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
@@ -176,12 +176,12 @@ private fun appendTimestampText(
 private fun appendBodyTimestamp(
     builder: AnnotatedString.Builder,
     message: BitchatMessage,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     timeFormatter: SimpleDateFormat,
 ) {
     builder.pushStyle(
         SpanStyle(
-            color = palette.textTertiary,
+            color = palette.inkFaint,
             fontSize = ChatVisualTokens.SystemTimeFontSize,
             fontWeight = FontWeight.Normal,
         )
@@ -217,7 +217,7 @@ private fun appendMutedTimestamp(
 fun formatTextMessageBody(
     message: BitchatMessage,
     currentUserNickname: String,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
@@ -286,7 +286,7 @@ fun formatMessageHeaderAnnotatedString(
     message: BitchatMessage,
     currentUserNickname: String,
     myPeerID: String,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     contentColor: Color,
     timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
     includeSender: Boolean = true
@@ -545,7 +545,7 @@ internal fun resolveMentionPeerIdentity(
 internal fun colorForMention(
     mention: String,
     mentionPeerIdentities: Map<String, PeerIdentity>,
-    palette: BitchatPalette,
+    palette: PaperPalette,
 ): Color {
     val mentionWithoutAt = mention.trim().removePrefix("@")
     val identity = resolveMentionPeerIdentity(mentionWithoutAt, mentionPeerIdentities)
@@ -580,7 +580,7 @@ private fun appendIOSFormattedContent(
     builder: AnnotatedString.Builder,
     content: String,
     currentUserNickname: String,
-    palette: BitchatPalette,
+    palette: PaperPalette,
     contentColor: Color,
     linkColor: Color,
     mentionPeerIdentities: Map<String, PeerIdentity>,

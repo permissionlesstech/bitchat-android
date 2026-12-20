@@ -37,8 +37,6 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
@@ -55,7 +53,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedTrustResolver
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.services.DataManager
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

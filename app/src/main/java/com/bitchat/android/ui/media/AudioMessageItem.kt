@@ -70,13 +70,13 @@ fun AudioMessageItem(
         ) {
             if (isLive) {
                 com.bitchat.android.core.ui.component.paper.PaperDot(
-                    color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
+                    color = com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed,
                     size = 7.dp,
                 )
                 Spacer(Modifier.width(5.dp))
                 com.bitchat.android.core.ui.component.paper.MonoLabel(
                     text = "live",
-                    color = com.bitchat.android.ui.theme.LocalBitchatPalette.current.accentRed,
+                    color = com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed,
                     modifier = Modifier.padding(end = 10.dp)
                 )
             }

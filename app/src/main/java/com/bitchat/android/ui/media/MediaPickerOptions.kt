@@ -38,7 +38,7 @@ import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /** Size of the paper circle that opens the picker. */
 private val TriggerSize = 40.dp
@@ -123,7 +123,7 @@ private fun AttachmentTile(
     label: String,
     onClick: () -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .widthIn(min = 72.dp)

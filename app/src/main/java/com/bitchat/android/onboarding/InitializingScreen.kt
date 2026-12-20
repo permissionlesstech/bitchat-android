@@ -22,14 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Loading screen shown during app initialization after permissions are granted
  */
 @Composable
 fun InitializingScreen(modifier: Modifier) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     OnboardingCenteredFrame(modifier = modifier) {
         OnboardingLoadingMark()
@@ -80,7 +80,7 @@ fun InitializationErrorScreen(
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     OnboardingCenteredFrame(
         modifier = modifier,

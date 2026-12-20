@@ -23,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Permission explanation screen shown before requesting permissions
@@ -35,7 +35,7 @@ fun PermissionExplanationScreen(
     permissionCategories: List<PermissionCategory>,
     onContinue: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     OnboardingScaffold(
         modifier = modifier,

@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,10 +56,11 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /*
@@ -84,10 +87,16 @@ internal val OnboardingRowDividerInset: Dp = PaperSpacing.Card + 36.dp + 14.dp
 internal fun OnboardingScaffold(
     modifier: Modifier,
     centered: Boolean = false,
+    applyTopInset: Boolean = true,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.background(LocalBitchatPalette.current.paper)) {
+    Column(
+        modifier = modifier
+            .background(LocalPaperPalette.current.paper)
+            .then(if (applyTopInset) Modifier.statusBarsPadding() else Modifier)
+            .navigationBarsPadding(),
+    ) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -121,7 +130,7 @@ internal fun OnboardingScaffold(
 /** The quiet bitchat wordmark that sits at the top of every onboarding step. */
 @Composable
 internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier.padding(horizontal = CopyInset),
         verticalAlignment = Alignment.CenterVertically,
@@ -142,10 +151,10 @@ internal fun OnboardingHeroIcon(
     icon: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    tint: Color = LocalBitchatPalette.current.ink,
+    tint: Color = LocalPaperPalette.current.ink,
     lifted: Boolean = true,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = modifier
             .size(64.dp)
@@ -170,7 +179,7 @@ internal fun OnboardingHeroIcon(
 /** A lifted card-coloured tile for hero glyphs and the loading mark. */
 @Composable
 private fun Modifier.paperCardWell(): Modifier =
-    paperSurface(LocalBitchatPalette.current, RoundedCornerShape(20.dp))
+    paperSurface(LocalPaperPalette.current, RoundedCornerShape(20.dp))
 
 /**
  * Eyebrow, headline and explanation. Left-aligned for reading screens, centred for states.
@@ -184,7 +193,7 @@ internal fun OnboardingHeadline(
     centered: Boolean = false,
     large: Boolean = true,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(
         modifier = modifier
@@ -225,7 +234,7 @@ internal fun OnboardingSectionLabel(
     icon: ImageVector? = null,
     iconContentDescription: String? = null,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -289,7 +298,7 @@ internal fun OnboardingPointsCard(
 
 @Composable
 private fun OnboardingPointRow(point: OnboardingPoint) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -298,7 +307,7 @@ private fun OnboardingPointRow(point: OnboardingPoint) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        OnboardingRowIcon(icon = point.icon, contentDescription = point.iconContentDescription)
+        PaperRowIcon(icon = point.icon, contentDescription = point.iconContentDescription)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = point.text,
@@ -317,55 +326,13 @@ private fun OnboardingPointRow(point: OnboardingPoint) {
     }
 }
 
-/**
- * The kit's row tile, with room for a content description so screens keep the labels their
- * icons always had.
- */
-@Composable
-internal fun OnboardingRowIcon(
-    icon: ImageVector,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalBitchatPalette.current.ink,
-) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .background(LocalBitchatPalette.current.sunken, RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(19.dp))
-    }
-}
-
-/** A sunken callout for a practical tip inside the flow ("choose Allow all the time"). */
-@Composable
-internal fun OnboardingCallout(
-    text: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalBitchatPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.sunken, PaperShapes.CardSmall)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(18.dp))
-        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = palette.ink)
-    }
-}
-
 /** Thin ink spinner on a sunken track. */
 @Composable
 internal fun OnboardingSpinner(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    color: Color = LocalBitchatPalette.current.ink,
-    trackColor: Color = LocalBitchatPalette.current.sunken,
+    color: Color = LocalPaperPalette.current.ink,
+    trackColor: Color = LocalPaperPalette.current.sunken,
 ) {
     CircularProgressIndicator(
         modifier = modifier.size(size),
@@ -392,7 +359,7 @@ internal fun OnboardingLoadingMark(modifier: Modifier = Modifier) {
 /** Three ink dots breathing in turn, appended to a loading line. */
 @Composable
 internal fun OnboardingBreathingDots(modifier: Modifier = Modifier) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val transition = rememberInfiniteTransition(label = "onboarding_dots")
     Row(
         modifier = modifier,
@@ -426,36 +393,13 @@ internal fun OnboardingPrimaryButton(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
 ) {
-    if (!loading) {
-        PaperButton(
-            text = text,
-            onClick = onClick,
-            style = PaperButtonStyle.Primary,
-            modifier = modifier.fillMaxWidth(),
-        )
-        return
-    }
-    val palette = LocalBitchatPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(palette.ink.copy(alpha = 0.38f), PaperShapes.Pill)
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        OnboardingSpinner(size = 16.dp, color = palette.onInk, trackColor = Color.Transparent)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.onInk,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    PaperButton(
+        text = text,
+        onClick = onClick,
+        style = PaperButtonStyle.Primary,
+        loading = loading,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** Quiet secondary actions, side by side, under the primary pill. */
@@ -536,7 +480,11 @@ internal fun OnboardingCenteredFrame(
     actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.background(LocalBitchatPalette.current.paper)) {
+    Column(
+        modifier = modifier
+            .background(LocalPaperPalette.current.paper)
+            .statusBarsPadding(),
+    ) {
         OnboardingWordmark(
             modifier = Modifier
                 .padding(horizontal = PaperSpacing.Screen)
@@ -547,6 +495,7 @@ internal fun OnboardingCenteredFrame(
                 .weight(1f)
                 .fillMaxSize(),
             centered = true,
+            applyTopInset = false,
             actions = actions,
             content = content,
         )

@@ -235,7 +235,7 @@ fun GlobeView(
         Canvas(modifier = Modifier.matchParentSize().graphicsLayer()) {
             stars.forEach { star ->
                 drawCircle(
-                    color = colors.star.copy(alpha = star.alpha),
+                    color = colors.star.copy(alpha = colors.star.alpha * star.alpha),
                     radius = star.radius * density.density,
                     center = Offset(star.x * size.width, star.y * size.height)
                 )

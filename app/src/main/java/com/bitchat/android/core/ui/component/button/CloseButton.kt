@@ -20,7 +20,7 @@ fun CloseButton(
         contentDescription = stringResource(R.string.close_plain),
         onClick = onClick,
         modifier = modifier,
-        size = 36.dp,
-        iconSize = 17.dp,
+        size = 40.dp,
+        iconSize = 19.dp,
     )
 }

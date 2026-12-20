@@ -60,6 +60,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -116,7 +117,7 @@ import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatUiModeManager
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
@@ -130,10 +131,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -141,6 +144,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -485,7 +489,7 @@ fun MessagesList(
     // Tapping a quote scrolls to the message it quotes and lights it up briefly, as on iOS.
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val highlightColor = LocalBitchatPalette.current.accentGreen
+    val highlightColor = LocalPaperPalette.current.accentGreen
     var highlightedID by remember(conversationKey) { mutableStateOf<String?>(null) }
     val highlight = remember(conversationKey) { Animatable(0f) }
     var jump by remember(conversationKey) { mutableStateOf<Job?>(null) }
@@ -704,22 +708,18 @@ fun MessageItem(
         Modifier
     }
 
-    val isSelf = message.isFromSelf(currentUserNickname, meshService.myPeerID)
-    // Soft Paper: reactions belong to the card, so the frame draws them between the card and the
-    // meta label. The Matrix transcript keeps them as a row under the line.
-    val paperReactions: (@Composable () -> Unit)? = if (bubbles && reactions.isNotEmpty()) {
-        {
-            ReactionChips(
-                reactions = reactions,
-                onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
-                overlapBubble = true,
-                alignEnd = isSelf,
-            )
-        }
-    } else {
-        null
+    val latestToggleReaction by rememberUpdatedState(onToggleReaction)
+    val rowContext = remember(endsRun, bubbles, reactions) {
+        PaperRowContext(
+            endsRun = endsRun,
+            reactions = if (bubbles) reactions else emptyList(),
+            onToggleReaction = if (bubbles) {
+                { emoji -> latestToggleReaction?.invoke(emoji) }
+            } else {
+                null
+            },
+        )
     }
-    val rowContext = remember(endsRun, paperReactions) { PaperRowContext(endsRun, paperReactions) }
 
     Column(
         modifier = modifier
@@ -834,7 +834,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         imageGallery: List<String> = emptyList(),
         modifier: Modifier = Modifier
     ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     // Received media that has not been downloaded yet
     if (message.remoteMedia != null) {
@@ -920,12 +920,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         }
         Column(
             modifier = modifier.fillMaxWidth(),
-            // Bubble mode aligns self-authored file rows to the end side, mirroring text bubbles.
-            horizontalAlignment = if (bubbles && message.isFromSelf(currentUserNickname, meshService.myPeerID)) {
-                Alignment.End
-            } else {
-                Alignment.Start
-            },
+            horizontalAlignment = Alignment.Start,
         ) {
             // Header: nickname + timestamp line above the file, identical styling to text messages
             val headerText = formatMessageHeaderAnnotatedString(
@@ -955,40 +950,52 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                 color = colorScheme.onSurface,
             )
 
-            // Name and size only. The bytes are read when the viewer opens, not while this
-            // row is composed during a scroll; the file is looked up once per row, not on every
-            // recomposition.
-            val packet = remember(path) {
-                try {
-                    val file = java.io.File(path)
-                    if (file.isFile) {
-                        com.bitchat.android.model.BitchatFilePacket(
-                            fileName = file.name,
-                            fileSize = file.length(),
-                            mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
-                            content = ByteArray(0)
-                        )
-                    } else null
-                } catch (e: Exception) {
-                    null
+            // Read name and size off the main thread; bytes load only when the viewer opens.
+            val packet by produceState<com.bitchat.android.model.BitchatFilePacket?>(
+                initialValue = remember(path) {
+                    val name = java.io.File(path).name.ifBlank { path }
+                    com.bitchat.android.model.BitchatFilePacket(
+                        fileName = name,
+                        fileSize = 0L,
+                        mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(name),
+                        content = ByteArray(0),
+                    )
+                },
+                key1 = path,
+            ) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val file = java.io.File(path)
+                        if (file.isFile) {
+                            com.bitchat.android.model.BitchatFilePacket(
+                                fileName = file.name,
+                                fileSize = file.length(),
+                                mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
+                                content = ByteArray(0),
+                            )
+                        } else null
+                    }.getOrNull()
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = if (bubbles && message.isFromSelf(currentUserNickname, meshService.myPeerID)) {
-                    Arrangement.End
-                } else {
-                    Arrangement.Start
-                }
+                horizontalArrangement = Arrangement.Start
             ) {
-                if (packet != null) {
+                val resolved = packet
+                if (resolved != null) {
                     val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is DeliveryStatus.PartiallyDelivered)
                     FileMessageItem(
-                        packet = packet,
+                        packet = resolved,
                         contentPath = path,
                         sendProgress = overrideProgress,
                         onFileClick = {},
+                        onLongClick = onMessageLongPress?.let {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                it(message)
+                            }
+                        },
                         trailing = if (showCancel) {
                             {
                                 PaperIconButton(
@@ -1008,7 +1015,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
                     Text(
                         text = stringResource(R.string.file_unavailable),
                         fontFamily = BitchatFontFamily,
-                        color = palette.textTertiary
+                        color = palette.inkFaint
                     )
                 }
             }
@@ -1027,6 +1034,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             onQuoteClick = onQuoteClick,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
+            mentionPeerIdentities = mentionPeerIdentities,
             colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             bubbles = bubbles,
@@ -1109,7 +1117,7 @@ internal fun TextMessageLayout(
     onQuoteClick: () -> Unit = {},
     bodyContent: String = shownQuote?.quote?.body ?: message.content,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val myPeerId = meshService.myPeerID
     val displayMessage = remember(message, bodyContent) {
         if (bodyContent == message.content) message else message.copy(content = bodyContent)
@@ -1158,7 +1166,8 @@ internal fun TextMessageLayout(
             showSender = showSender,
             timeFormatter = timeFormatter,
             onNicknameClick = onNicknameClick,
-            onLongPress = handleLongPress,
+            // PaperMessageFrame triggers the long-press haptic itself.
+            onLongPress = { onMessageLongPress?.invoke(message) },
             modifier = modifier,
         )
         return
@@ -1287,7 +1296,7 @@ private fun PaperTextMessage(
     modifier: Modifier = Modifier,
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Matches PaperMessageFrame: a failed send sits on a plain card, so its text uses card colours.
     val onInk = isSelf && message.deliveryStatus !is DeliveryStatus.Failed
     val style = remember(palette, onInk) { paperBubbleStyle(palette, onInk) }
@@ -1368,6 +1377,7 @@ private fun CashuMessageContent(
     onQuoteClick: () -> Unit,
     currentUserNickname: String,
     meshService: MeshService,
+    mentionPeerIdentities: Map<String, PeerIdentity>,
     colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     bubbles: Boolean = false,
@@ -1384,23 +1394,35 @@ private fun CashuMessageContent(
     if (bubbles) {
         val myPeerId = meshService.myPeerID
         val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
-        val haptic = LocalHapticFeedback.current
         val displayMessage = remember(message, remainingText) { message.copy(content = remainingText) }
+        val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
+            {
+                val quoted = shown.quoted
+                QuotedMessagePreview(
+                    quote = shown.quote,
+                    accent = quoteAccentColor(
+                        quotedSender = shown.quote.quotedSender,
+                        quoted = quoted,
+                        isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
+                            ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
+                    ),
+                    onClick = onQuoteClick,
+                    onLongPress = { onMessageLongPress?.invoke(message) },
+                )
+            }
+        }
         PaperTextMessage(
             message = message,
             displayMessage = displayMessage,
             currentUserNickname = currentUserNickname,
             myPeerID = myPeerId,
-            mentionPeerIdentities = emptyMap(),
-            quoteBlock = null,
+            mentionPeerIdentities = mentionPeerIdentities,
+            quoteBlock = quoteBlock,
             isSelf = isSelf,
             showSender = showSender,
             timeFormatter = timeFormatter,
             onNicknameClick = onNicknameClick,
-            onLongPress = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onMessageLongPress?.invoke(message)
-            },
+            onLongPress = { onMessageLongPress?.invoke(message) },
             modifier = modifier,
             below = {
                 tokens.forEach { token ->
@@ -1418,8 +1440,10 @@ private fun CashuMessageContent(
             message = message,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
+            mentionPeerIdentities = mentionPeerIdentities,
             colorScheme = colorScheme,
             timeFormatter = timeFormatter,
+            showSender = showSender,
             bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
@@ -1446,7 +1470,34 @@ internal fun CashuPaymentChip(
         .ifEmpty { stringResource(R.string.cashu_pay_via) }
     var showMenu by remember { mutableStateOf(false) }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
+    val ticketLabel = stringResource(R.string.cashu_ticket_label)
+    val paymentDescription = stringResource(R.string.cashu_payment_description)
+    if (!showActions) {
+        // Compact inline pill for the composer so narrow screens never clip the send button and
+        // outgoing drafts never show receiver-only "Redeem in wallet" text.
+        Row(
+            modifier = modifier
+                .paperSurface(palette = palette, shape = PaperShapes.Chip, color = palette.sunken, elevation = PaperElevation.Flat)
+                .clickable(onClick = onClick ?: {})
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .semantics {
+                    contentDescription = "$paymentDescription: $primaryLabel"
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MonoLabel(text = ticketLabel, color = palette.accentOrange)
+            Text(
+                text = primaryLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Box {
         Row(
             modifier = modifier
@@ -1455,15 +1506,11 @@ internal fun CashuPaymentChip(
                 .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
                 .combinedClickable(
                     onClick = onClick ?: { redeemCashu(context, token, preferWallet = true) },
-                    onLongClick = if (showActions) {
-                        { showMenu = true }
-                    } else {
-                        null
-                    }
+                    onLongClick = { showMenu = true }
                 )
                 .semantics {
                     contentDescription = buildString {
-                        append(context.getString(R.string.cashu_payment_description))
+                        append(paymentDescription)
                         append(": ")
                         append(primaryLabel)
                         info?.memo?.let { append(", $it") }
@@ -1479,7 +1526,7 @@ internal fun CashuPaymentChip(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                MonoLabel(text = "ecash", color = palette.accentOrange)
+                MonoLabel(text = ticketLabel, color = palette.accentOrange)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = info?.displayAmount ?: "🥜",
@@ -1519,8 +1566,8 @@ internal fun CashuPaymentChip(
                 )
             }
         }
-        DropdownMenu(
-            expanded = showActions && showMenu,
+        PaperDropdownMenu(
+            expanded = showMenu,
             onDismissRequest = { showMenu = false }
         ) {
             DropdownMenuItem(

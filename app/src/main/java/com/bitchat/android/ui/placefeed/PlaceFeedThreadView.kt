@@ -34,6 +34,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.button.BackButton
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperRuleLabel
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -41,7 +43,7 @@ import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.ui.HeaderIconSize
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -83,10 +85,10 @@ internal fun PlaceFeedThreadView(
             Box(modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()) {
-                PlaceFeedNotice(
+                PaperEmptyState(
+                    iconRes = R.drawable.ic_spec_eye_off,
                     title = stringResource(R.string.place_feed_thread_gone_title),
                     body = stringResource(R.string.place_feed_thread_gone_body),
-                    iconRes = R.drawable.ic_spec_eye_off,
                     modifier = Modifier.align(Alignment.Center),
                     action = { TextAction(stringResource(R.string.place_feed_back_to_feed), onBack) }
                 )
@@ -169,7 +171,7 @@ private fun ReplyRow(
     onReply: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val meta = ui.metaFor(reply, parent?.let { "@${it.shortAuthorName}" })
     val actions = ui.actionsFor(reply, onReply, false)
     val parentTint = parent?.let { authorTint(it, ui.metaFor(it, null).isOwn) }
@@ -220,20 +222,18 @@ private fun ReplyRow(
     }
 }
 
-/** Back arrow for the sub-views: a paper circle, like every other icon action in the sheet. */
+/** Back arrow for the sub-views: identical to [BitchatSheetTopBar]'s page back button. */
 @Composable
 internal fun BackIcon(onBack: () -> Unit) {
-    PlaceFeedTopBarAction(
-        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-        description = stringResource(R.string.place_feed_back),
+    BackButton(
         onClick = onBack,
-        modifier = Modifier.padding(start = 12.dp)
+        modifier = Modifier.padding(start = 8.dp, end = 2.dp)
     )
 }
 
 /**
  * A top-bar action: the Soft Paper icon button (a 40.dp paper circle with a [HeaderIconSize]
- * glyph) inside a 48.dp touch target. [active] turns it to solid ink, for a mode that is on.
+ * glyph inside a 48.dp touch target). [active] turns it to solid ink, for a mode that is on.
  */
 @Composable
 internal fun PlaceFeedTopBarAction(
@@ -243,15 +243,14 @@ internal fun PlaceFeedTopBarAction(
     modifier: Modifier = Modifier,
     active: Boolean = false
 ) {
-    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        PaperIconButton(
-            icon = imageVector,
-            contentDescription = description,
-            onClick = onClick,
-            iconSize = HeaderIconSize,
-            filled = active
-        )
-    }
+    PaperIconButton(
+        icon = imageVector,
+        contentDescription = description,
+        onClick = onClick,
+        modifier = modifier,
+        iconSize = HeaderIconSize,
+        filled = active
+    )
 }
 
 /** Sub-view title: the shared sheet title style, kept to one line. */
@@ -260,7 +259,7 @@ internal fun SubViewTitle(title: String) {
     Text(
         text = title,
         style = PlaceFeedTitleStyle,
-        color = LocalBitchatPalette.current.ink,
+        color = LocalPaperPalette.current.ink,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )

@@ -23,8 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperCallout
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Explanation screen shown before requesting background location permission.
@@ -39,7 +40,7 @@ fun BackgroundLocationPermissionScreen(
     onRetry: () -> Unit,
     onSkip: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     OnboardingScaffold(
         modifier = modifier,
@@ -68,8 +69,8 @@ fun BackgroundLocationPermissionScreen(
             body = stringResource(R.string.background_location_explanation),
         )
 
-        OnboardingCallout(
-            text = stringResource(R.string.background_location_settings_tip),
+        PaperCallout(
+            body = stringResource(R.string.background_location_settings_tip),
             icon = Icons.Outlined.Settings,
         )
 

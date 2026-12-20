@@ -34,7 +34,7 @@ import com.bitchat.android.ui.isFromSelf
 import com.bitchat.android.ui.peerIdentityForMessage
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
@@ -112,7 +112,7 @@ internal fun MediaMessageLayout(
         return
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier.fillMaxWidth(),

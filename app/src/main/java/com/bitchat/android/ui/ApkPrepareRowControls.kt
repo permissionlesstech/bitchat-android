@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperProgressBar
 import com.bitchat.android.core.ui.component.paper.PaperShapes
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * The progress readout for the prepare-for-sharing row.
@@ -40,7 +40,7 @@ internal fun ApkDownloadProgressBar(
     progressPercent: Int,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val barModifier = modifier
         .fillMaxWidth()
         .padding(top = 8.dp)
@@ -99,9 +99,9 @@ internal fun ApkPrepareRowIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = LocalBitchatPalette.current.ink
+    tint: Color = LocalPaperPalette.current.ink
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(description) } },

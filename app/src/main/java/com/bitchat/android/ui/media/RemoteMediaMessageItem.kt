@@ -82,7 +82,7 @@ internal fun RemoteMediaMessageItem(
         onMessageLongPress = onMessageLongPress,
         modifier = modifier,
     ) {
-        val palette = com.bitchat.android.ui.theme.LocalBitchatPalette.current
+        val palette = com.bitchat.android.ui.theme.LocalPaperPalette.current
         val bubble = com.bitchat.android.ui.LocalPaperBubbleStyle.current
         val ink = bubble?.content ?: palette.ink
         val muted = bubble?.muted ?: palette.inkMuted

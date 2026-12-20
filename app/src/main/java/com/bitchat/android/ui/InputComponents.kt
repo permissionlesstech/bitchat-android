@@ -83,9 +83,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
-import com.bitchat.android.ui.theme.BitchatPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.features.voice.normalizeAmplitudeSample
 import com.bitchat.android.features.voice.AudioWaveformExtractor
 import com.bitchat.android.ui.media.RealtimeScrollingWaveform
@@ -134,7 +134,7 @@ class SlashCommandVisualTransformation(
  */
 class MentionVisualTransformation(
     private val mentionPeerIdentities: Map<String, PeerIdentity>,
-    private val palette: BitchatPalette,
+    private val palette: PaperPalette,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val builder = AnnotatedString.Builder(text)
@@ -236,15 +236,6 @@ private val ComposerButtonDisc = 36.dp
 internal val ComposerIconSize = 20.dp
 
 /**
- * Opacity of the composer pill.
- *
- * Not fully opaque: the message list scrolls underneath the composer, and letting a hint of it
- * through is what makes the bar read as sitting *over* the conversation rather than boxing it in.
- * Kept high enough that text in the field never loses contrast.
- */
-private const val ComposerFillAlpha = 0.88f
-
-/**
  * The shared visual treatment for every button in the composer: camera, microphone, send.
  *
  * Soft Paper: at rest a button is a bare ink glyph on the white pill; "active" (send with
@@ -266,7 +257,7 @@ internal fun ComposerActionSurface(
     contentDescription: String? = null,
     content: @Composable (tint: Color) -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val accent = if (activeColor == Color.Unspecified) palette.ink else activeColor
 
     val container by animateColorAsState(
@@ -274,8 +265,9 @@ internal fun ComposerActionSurface(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
     )
+    val activeTint = if (activeColor == palette.accentRed) palette.onAccentRed else palette.onInk
     val tint by animateColorAsState(
-        targetValue = if (isActive) palette.card else palette.inkMuted,
+        targetValue = if (isActive) activeTint else palette.inkMuted,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonTint"
     )
@@ -329,7 +321,7 @@ fun MessageInput(
     onToggleBridgeNearbyOnly: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
     val isFocused = remember { mutableStateOf(false) }
     val hasText = value.text.isNotBlank()
@@ -404,17 +396,6 @@ fun MessageInput(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerBorderWidth"
     )
-    // A barely-there lift on focus. While recording the pill turns into a neutral grey slab
-    // (NOT the brand-tinted elevation color) so it protrudes from the flat black chat.
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isRecording -> palette.card
-            else -> palette.card
-        },
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "composerContainer"
-    )
-
     Row(
         modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Bottom
@@ -426,7 +407,7 @@ fun MessageInput(
                 .heightIn(min = ComposerMinHeight)
                 // The surface (and its shadow) sits outside the size animation: animateContentSize
                 // clips to its bounds, which would square off the shadow's corners.
-                .paperSurface(palette, ComposerShape, color = containerColor, elevation = PaperElevation.Floating)
+                .paperSurface(palette, ComposerShape, color = palette.card, elevation = PaperElevation.Floating)
                 .border(borderWidth, borderColor, ComposerShape)
                 // Grow smoothly as the field wraps to more lines rather than jumping a line at
                 // a time.
@@ -773,7 +754,7 @@ private fun RecordingCancelButton(
     onBounds: (Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
 
     val pullAnim by animateOffsetAsState(
@@ -799,7 +780,7 @@ private fun RecordingCancelButton(
     )
     val tint = androidx.compose.ui.graphics.lerp(
         palette.inkMuted,
-        Color.White,
+        palette.onAccentRed,
         if (hover) 1f else proximity * 0.6f
     )
 
@@ -840,7 +821,7 @@ private fun SendButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -879,7 +860,7 @@ fun CommandSuggestionsBox(
             // space above the keyboard, and every change of this panel's height moves the
             // conversation behind it.
             .heightIn(max = MentionSuggestionsMaxHeight)
-            .paperSurface(LocalBitchatPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
+            .paperSurface(LocalPaperPalette.current, PaperShapes.CardSmall, elevation = PaperElevation.Floating)
             // Narrowing the list as the user types eases the panel shorter instead of snapping.
             .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
             .verticalScroll(rememberScrollState())
@@ -900,7 +881,7 @@ fun CommandSuggestionItem(
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     Row(
         modifier = Modifier
@@ -953,7 +934,7 @@ fun MentionSuggestionsBox(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     LazyColumn(
         modifier = modifier
@@ -1004,7 +985,7 @@ fun MentionSuggestionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressedBackground by animateColorAsState(

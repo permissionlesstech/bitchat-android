@@ -96,7 +96,7 @@ import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.colorForPeer
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
@@ -166,7 +166,7 @@ fun WalkieTalkieContent(
     val context = LocalContext.current
     val view = LocalView.current
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val deck = walkieDeckColors()
     val haptics = rememberWalkieHaptics()
 
@@ -191,7 +191,7 @@ fun WalkieTalkieContent(
         is WalkieTarget.Direct -> c.displayName
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
-        WalkieTarget.PublicMesh -> colorScheme.primary
+        WalkieTarget.PublicMesh -> palette.accentGreen
         is WalkieTarget.Direct -> colorForPeer(PeerIdentity.mesh(c.meshPeerID), palette)
     }
     val stations = channels.map { c ->
@@ -483,8 +483,8 @@ fun WalkieTalkieContent(
         keyMode == KeyMode.ON_AIR -> stringResource(
             if (isLive) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
-        outcome != null -> outcomeText(outcome!!, colorScheme.primary, colorScheme.error)
-        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: colorScheme.primary)
+        outcome != null -> outcomeText(outcome!!, palette.accentGreen, colorScheme.error)
+        talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: palette.accentGreen)
         alone -> null
         // Streaming live is the normal case and needs no words; only say so when it will not.
         readiness == WalkieReadiness.VOICE_NOTE ->
@@ -578,7 +578,7 @@ fun WalkieTalkieContent(
             if (radarAlpha > 0.01f) {
                 WalkieRadar(
                     alpha = { radarAlpha },
-                    beam = colorScheme.primary,
+                    beam = palette.accentGreen,
                     you = palette.accentOrange,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -703,11 +703,11 @@ private fun ChannelLine(
     showName: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-    val tertiary = palette.textTertiary
+    val palette = LocalPaperPalette.current
+    val tertiary = palette.inkFaint
     val dotColor by animateColorAsState(
         targetValue = when (lamp) {
-            LinkLamp.LIVE -> colorScheme.primary
+            LinkLamp.LIVE -> palette.accentGreen
             LinkLamp.SEARCHING -> palette.accentOrange
             LinkLamp.NOTE -> tertiary
         },

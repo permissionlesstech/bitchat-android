@@ -8,6 +8,7 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
 import android.text.format.DateUtils
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -15,6 +16,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,9 +65,11 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
@@ -72,7 +77,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -84,7 +88,7 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.nostr.AccountNostrConversations
@@ -172,11 +176,6 @@ fun MeshPeerListSheet(
     val sheetScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Bottom sheet state
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
-
     // Scroll state for animated top bar
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -190,7 +189,7 @@ fun MeshPeerListSheet(
     )
 
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -619,7 +618,7 @@ private fun ChannelRow(
     onChannelClick: () -> Unit,
     onLeaveChannel: () -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     Row(
         modifier = Modifier
@@ -686,7 +685,7 @@ internal fun PeerSheetSection(
     countDescription: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -739,112 +738,6 @@ internal fun PeerSubgroupLabel(
         PaperDot(color = dotColor, size = 6.dp)
         MonoLabel(text = text)
     }
-}
-
-/** Material dropdown menu dressed as a Soft Paper card. */
-@Composable
-internal fun PaperDropdownMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val palette = LocalBitchatPalette.current
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        shape = PaperShapes.CardSmall,
-        containerColor = palette.card,
-        tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-        border = if (palette.isDark) BorderStroke(1.dp, palette.hairline) else null,
-        content = content
-    )
-}
-
-/**
- * One row-sized slice of a card made of several lazy-list items, so rows can still animate on
- * their own while reading as a single card.
- *
- * The soft shadow (day) or hairline (night) is drawn from a card shape stretched past the slice's
- * inner seams and then clipped back to the slice, so the edge runs unbroken from one slice to the
- * next with rounded corners only at the very top and bottom.
- */
-@Composable
-private fun PaperCardSlice(
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val palette = LocalBitchatPalette.current
-    val corner = 22.dp
-    val sliceShape = RoundedCornerShape(
-        topStart = if (isFirst) corner else 0.dp,
-        topEnd = if (isFirst) corner else 0.dp,
-        bottomStart = if (isLast) corner else 0.dp,
-        bottomEnd = if (isLast) corner else 0.dp
-    )
-    val seamOverhangTop = if (isFirst) 0.dp else corner * 2
-    val seamOverhangBottom = if (isLast) 0.dp else corner * 2
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PaperSpacing.Screen)
-            .drawWithContent {
-                val bleed = PaperSpacing.Screen.toPx()
-                clipRect(
-                    left = -bleed,
-                    top = if (isFirst) -bleed else 0f,
-                    right = size.width + bleed,
-                    bottom = if (isLast) size.height + bleed else size.height
-                ) {
-                    this@drawWithContent.drawContent()
-                }
-            }
-    ) {
-        if (!palette.isDark) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .overhang(seamOverhangTop, seamOverhangBottom)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = PaperShapes.Card,
-                        clip = false,
-                        ambientColor = palette.shadow.copy(alpha = 0.05f),
-                        spotColor = palette.shadow.copy(alpha = 0.12f)
-                    )
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(sliceShape)
-                .background(palette.card)
-        ) {
-            content()
-        }
-        if (palette.isDark) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .overhang(seamOverhangTop, seamOverhangBottom)
-                    .border(1.dp, palette.hairline, PaperShapes.Card)
-            )
-        }
-    }
-}
-
-/** Lays the element out taller than its slot, by [top] above and [bottom] below. */
-private fun Modifier.overhang(top: Dp, bottom: Dp): Modifier = layout { measurable, constraints ->
-    val topPx = top.roundToPx()
-    val bottomPx = bottom.roundToPx()
-    val width = constraints.maxWidth
-    val height = constraints.maxHeight
-    val placeable = measurable.measure(
-        Constraints.fixed(width, height + topPx + bottomPx)
-    )
-    layout(width, height) { placeable.place(0, -topPx) }
 }
 
 @Composable
@@ -1006,7 +899,7 @@ fun PeopleSection(
                 Text(
                     text = stringResource(id = R.string.no_one_connected),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = LocalBitchatPalette.current.inkMuted,
+                    color = LocalPaperPalette.current.inkMuted,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PaperSpacing.Card, vertical = 14.dp)
@@ -1134,7 +1027,7 @@ private fun ConversationSectionStatus(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
-                color = LocalBitchatPalette.current.inkMuted
+                color = LocalPaperPalette.current.inkMuted
             )
         }
     }
@@ -1169,7 +1062,7 @@ private fun ConversationSwipeItem(
     onReadStateRequested: (ConversationSummary, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val hapticFeedback = LocalHapticFeedback.current
     val deleteDescription = stringResource(R.string.delete_conversation_action)
     val favoritePeers by viewModel.favoritePeers.collectAsStateWithLifecycle()
@@ -1256,9 +1149,9 @@ private fun ConversationSwipeItem(
                     val startToEnd =
                         dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
                     // Read state is an ordinary, reversible action: ink on the sunken well.
-                    // Delete is destructive: the warm red, with white on it.
+                    // Delete is destructive: warm red paired with its accessible foreground.
                     val background = if (startToEnd) palette.sunken else palette.accentRed
-                    val foreground = if (startToEnd) palette.ink else Color.White
+                    val foreground = if (startToEnd) palette.ink else palette.onAccentRed
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1339,7 +1232,7 @@ private fun ConversationRow(
     onReadStateRequested: () -> Unit,
     onDeleteRequested: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     var showActions by remember { mutableStateOf(false) }
     val liveIdentityIDs = conversation.identityAliases +
         listOfNotNull(conversation.connectedPeerID?.lowercase())
@@ -1649,7 +1542,7 @@ private fun ConversationMenuItem(
     onClick: () -> Unit,
     destructive: Boolean = false
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val tint = if (destructive) palette.accentRed else palette.ink
     DropdownMenuItem(
         text = {
@@ -1702,7 +1595,7 @@ private fun PeerItem(
     val isMe = peerID == viewModel.myPeerID
 
     // Get consistent peer color (iOS-compatible)
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val assignedColor = colorForPeer(
         viewModel.peerIdentityForMeshPeer(peerID),
         palette
@@ -2012,7 +1905,7 @@ fun PrivateChatSheet(
         viewModel.isPeerVerified(peerID, verifiedFingerprints)
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Three-state star: grey outline (no relation), orange outline (they favorited us),
     // filled orange (we favorited them, mutual or not).
     val favoriteStarTint by animateColorAsState(
@@ -2023,10 +1916,6 @@ fun PrivateChatSheet(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "favoriteStarTint"
     )
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
-
     // Live voice runs over a Noise session on the Bluetooth mesh: one person, reached by mesh.
     val walkieTarget = if (!isGroupConversation && !isNostrPeer && !isNostrReachableFavorite) {
         com.bitchat.android.ui.walkie.WalkieTarget.Direct(
@@ -2050,249 +1939,259 @@ fun PrivateChatSheet(
             val replyTargets by viewModel.replyTargets.collectAsStateWithLifecycle()
             val replyTarget = replyTargets[composerKey]
             Box(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Spacer(modifier = Modifier.height(ChatHeaderHeight))
-
-                    PaperDivider()
-
-                    // Messages list
-                    var forceScrollToBottom by remember { mutableStateOf(false) }
-                    var isScrolledUp by remember { mutableStateOf(false) }
-
-                    MessagesList(
-                        timeline = messages,
-                        currentUserNickname = nickname,
-                        meshService = viewModel.meshServiceFacade,
-                        modifier = Modifier.weight(1f),
-                        conversationKey = "dm:$peerID",
-                        isGroupConversation = isGroupConversation,
-                        replyLabels = replyLabels,
-                        forceScrollToBottom = forceScrollToBottom,
-                        onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                        onNicknameClick = { /* handle mention */ },
-                        reactionPicker = reactionPicker,
-                        // Plain NIP-17 clients would get BitChat's reaction text as a message.
-                        onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
-                            viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
-                        },
-                        onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                        onImageClick = { _, _, _ -> /* handle image click */ }
-                    )
-
-                    // Input section. No divider here: ChatInputSection draws its own fade and
-                    // hairline.
-
-                    var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
-                    var messageText by remember {
-                        val initial = viewModel.conversationDraft(peerID)
-                        mutableStateOf(
-                            androidx.compose.ui.text.input.TextFieldValue(
-                                text = initial,
-                                selection = androidx.compose.ui.text.TextRange(initial.length)
-                            )
+                var forceScrollToBottom by remember { mutableStateOf(false) }
+                var isScrolledUp by remember { mutableStateOf(false) }
+                var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
+                var messageText by remember {
+                    val initial = viewModel.conversationDraft(peerID)
+                    mutableStateOf(
+                        androidx.compose.ui.text.input.TextFieldValue(
+                            text = initial,
+                            selection = androidx.compose.ui.text.TextRange(initial.length)
                         )
-                    }
-                    LaunchedEffect(peerID) {
-                        val resolved = resolvePrivateChatDraftOnPeerChange(
-                            previousPeerID = trackedDraftPeerID,
-                            newPeerID = peerID,
-                            currentValue = messageText,
-                            canonicalize = ContactDirectory::canonicalConversationId,
-                            loadDraft = viewModel::conversationDraft
-                        )
-                        trackedDraftPeerID = peerID
-                        if (resolved != messageText) {
-                            messageText = resolved
-                        }
-                    }
-
-                    ChatInputSection(
-                        messageText = messageText,
-                        onMessageTextChange = { newText ->
-                            messageText = newText
-                            viewModel.setConversationDraft(peerID, newText.text)
-                            // Do not update the shared suggestion state here: this sheet
-                            // renders its own popups as hidden, so an update only leaves
-                            // a stale popup behind for the main composer.
-                        },
-                        onSend = {
-                            if (messageText.text.trim().isNotEmpty()) {
-                                viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
-                                    if (accepted) {
-                                        messageText =
-                                            androidx.compose.ui.text.input.TextFieldValue("")
-                                        viewModel.setConversationDraft(peerID, "")
-                                        forceScrollToBottom = !forceScrollToBottom
-                                    }
-                                }
-                            }
-                        },
-                        onSendVoiceNote = { peer, channel, path ->
-                            viewModel.sendVoiceNote(peer, channel, path)
-                        },
-                        onSendImageNote = { peer, channel, path ->
-                            viewModel.sendImageNote(peer, channel, path)
-                        },
-                        onSendFileNote = { peer, channel, path ->
-                            viewModel.sendFileNote(peer, channel, path)
-                        },
-                        recorderFactory = viewModel::createVoiceRecorder,
-                        showCommandSuggestions = false,
-                        commandSuggestions = emptyList(),
-                        showMentionSuggestions = false,
-                        mentionSuggestions = emptyList(),
-                        onCommandSuggestionClick = { },
-                        onMentionSuggestionClick = { },
-                        selectedPrivatePeer = peerID,
-                        currentChannel = null,
-                        nickname = nickname,
-                        colorScheme = colorScheme,
-                        // No media in groups, and none to a throwaway geohash identity
-                        showMediaButtons = !isGroupConversation && !isNostrPeer,
-                        replyTarget = replyTarget,
-                        replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
-                            quotedSender = replyTarget?.sender.orEmpty(),
-                            quoted = replyTarget?.let { target ->
-                                messages.lastOrNull { it.id == target.messageID }
-                            },
-                            isOwnName = replyTarget?.sender == nickname
-                        ),
-                        onCancelReply = { viewModel.cancelReply(composerKey) }
                     )
                 }
+                LaunchedEffect(peerID) {
+                    val resolved = resolvePrivateChatDraftOnPeerChange(
+                        previousPeerID = trackedDraftPeerID,
+                        newPeerID = peerID,
+                        currentValue = messageText,
+                        canonicalize = ContactDirectory::canonicalConversationId,
+                        loadDraft = viewModel::conversationDraft
+                    )
+                    trackedDraftPeerID = peerID
+                    if (resolved != messageText) {
+                        messageText = resolved
+                    }
+                }
+
+                ConversationScaffold(
+                    topContentPadding = ChatHeaderHeight + ConversationHeaderFadeHeight,
+                    modifier = Modifier.fillMaxSize(),
+                    composer = {
+                        ChatInputSection(
+                            messageText = messageText,
+                            onMessageTextChange = { newText ->
+                                messageText = newText
+                                viewModel.setConversationDraft(peerID, newText.text)
+                                // Do not update the shared suggestion state here: this screen
+                                // renders its own popups as hidden, so an update only leaves
+                                // a stale popup behind for the main composer.
+                            },
+                            onSend = {
+                                if (messageText.text.trim().isNotEmpty()) {
+                                    viewModel.sendPrivateChatSheetComposerMessage(peerID, messageText.text.trim()) { accepted ->
+                                        if (accepted) {
+                                            messageText =
+                                                androidx.compose.ui.text.input.TextFieldValue("")
+                                            viewModel.setConversationDraft(peerID, "")
+                                            forceScrollToBottom = !forceScrollToBottom
+                                        }
+                                    }
+                                }
+                            },
+                            onSendVoiceNote = { peer, channel, path ->
+                                viewModel.sendVoiceNote(peer, channel, path)
+                            },
+                            onSendImageNote = { peer, channel, path ->
+                                viewModel.sendImageNote(peer, channel, path)
+                            },
+                            onSendFileNote = { peer, channel, path ->
+                                viewModel.sendFileNote(peer, channel, path)
+                            },
+                            recorderFactory = viewModel::createVoiceRecorder,
+                            showCommandSuggestions = false,
+                            commandSuggestions = emptyList(),
+                            showMentionSuggestions = false,
+                            mentionSuggestions = emptyList(),
+                            onCommandSuggestionClick = { },
+                            onMentionSuggestionClick = { },
+                            selectedPrivatePeer = peerID,
+                            currentChannel = null,
+                            nickname = nickname,
+                            colorScheme = colorScheme,
+                            // No media in groups, and none to a throwaway geohash identity
+                            showMediaButtons = !isGroupConversation && !isNostrPeer,
+                            replyTarget = replyTarget,
+                            replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
+                                quotedSender = replyTarget?.sender.orEmpty(),
+                                quoted = replyTarget?.let { target ->
+                                    messages.lastOrNull { it.id == target.messageID }
+                                },
+                                isOwnName = replyTarget?.sender == nickname
+                            ),
+                            onCancelReply = { viewModel.cancelReply(composerKey) }
+                        )
+                    },
+                    messages = { listPadding ->
+                        MessagesList(
+                            timeline = messages,
+                            currentUserNickname = nickname,
+                            meshService = viewModel.meshServiceFacade,
+                            modifier = Modifier.fillMaxSize(),
+                            conversationKey = "dm:$peerID",
+                            isGroupConversation = isGroupConversation,
+                            replyLabels = replyLabels,
+                            contentPadding = listPadding,
+                            forceScrollToBottom = forceScrollToBottom,
+                            onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                            onNicknameClick = { /* handle mention */ },
+                            reactionPicker = reactionPicker,
+                            // Plain NIP-17 clients would get BitChat's reaction text as a message.
+                            onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
+                                viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                            },
+                            onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
+                            onImageClick = { _, _, _ -> /* handle image click */ }
+                        )
+                    },
+                    scrollToBottom = {
+                        AnimatedVisibility(
+                            visible = isScrolledUp,
+                            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                            exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
+                        ) {
+                            PaperIconButton(
+                                icon = Icons.Filled.ArrowDownward,
+                                contentDescription = stringResource(R.string.cd_scroll_to_bottom),
+                                onClick = { forceScrollToBottom = !forceScrollToBottom },
+                                size = 44.dp,
+                                iconSize = 20.dp,
+                            )
+                        }
+                    },
+                )
 
                 // Header. Built from the same tokens as the main chat header rather than a
                 // TopAppBar, so moving between the timeline and a conversation does not shift the
                 // bar's height, insets or type.
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    color = palette.paper
-                ) {
-                    val isPage = LocalPresentation.current == Presentation.Page
-                    val dismiss = LocalSheetDismiss.current
-                    ConversationHeader(
-                        navigation = if (isPage) {
-                            { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
-                        } else {
-                            null
-                        },
-                        leadingIconRes = if (isGroupConversation) {
-                            R.drawable.ic_spec_people
-                        } else {
-                            conversationTransportIcon(
-                                isReachedOverInternet = isNostrPeer || isNostrReachableFavorite,
-                                isWifiAware = isWifiAware,
-                                isDirect = isDirect
-                            )
-                        },
-                        // Colour is information: purple when the peer is reached over Nostr,
-                        // green while the mesh link is up, ink for a group.
-                        leadingIconTint = when {
-                            isGroupConversation -> palette.ink
-                            isNostrPeer || isNostrReachableFavorite -> palette.accentPurple
-                            isConnected -> palette.accentGreen
-                            else -> palette.inkFaint
-                        },
-                        leadingContentDescription = when {
-                            isGroupConversation -> stringResource(R.string.cd_group_chat)
-                            isNostrPeer || isNostrReachableFavorite ->
-                                stringResource(R.string.cd_nostr_reachable)
-                            else -> null
-                        },
-                        title = titleText,
-                        // Talking to this person, so it sits with their name rather than among
-                        // the favorite/verification/session controls on the right.
-                        titleTrailing = walkieTarget?.let { target ->
-                            {
-                                WalkieTalkieHeaderButton(
-                                    onClick = { onOpenWalkieTalkie(target) },
-                                    isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
-                                        .talkerFor(target, liveTalkers) != null
+                Column(modifier = Modifier.align(Alignment.TopCenter)) {
+                    Surface(color = palette.paper) {
+                        val isPage = LocalPresentation.current == Presentation.Page
+                        val dismiss = LocalSheetDismiss.current
+                        ConversationHeader(
+                            navigation = if (isPage) {
+                                { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
+                            } else {
+                                null
+                            },
+                            leadingIconRes = if (isGroupConversation) {
+                                R.drawable.ic_spec_people
+                            } else {
+                                conversationTransportIcon(
+                                    isReachedOverInternet = isNostrPeer || isNostrReachableFavorite,
+                                    isWifiAware = isWifiAware,
+                                    isDirect = isDirect
                                 )
+                            },
+                            // Colour is information: purple when the peer is reached over Nostr,
+                            // green while the mesh link is up, ink for a group.
+                            leadingIconTint = when {
+                                isGroupConversation -> palette.ink
+                                isNostrPeer || isNostrReachableFavorite -> palette.accentPurple
+                                isConnected -> palette.accentGreen
+                                else -> palette.inkFaint
+                            },
+                            leadingContentDescription = when {
+                                isGroupConversation -> stringResource(R.string.cd_group_chat)
+                                isNostrPeer || isNostrReachableFavorite ->
+                                    stringResource(R.string.cd_nostr_reachable)
+                                else -> null
+                            },
+                            title = titleText,
+                            // Talking to this person, so it sits with their name rather than among
+                            // the favorite/verification/session controls on the right.
+                            titleTrailing = walkieTarget?.let { target ->
+                                {
+                                    WalkieTalkieHeaderButton(
+                                        onClick = { onOpenWalkieTalkie(target) },
+                                        isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                            .talkerFor(target, liveTalkers) != null
+                                    )
+                                }
                             }
-                        }
-                    ) {
-                        if (group != null) {
-                            ConversationHeaderAction(
-                                onClick = { showGroupInfo = true },
-                                contentDescription = stringResource(R.string.group_info)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(HeaderIconSize),
-                                    tint = palette.inkMuted
-                                )
-                            }
-                        }
-                        // Favorites, verification and the Noise session belong to one peer.
-                        if (!isGroupConversation) {
-                            if (!isStandardNostrContact) {
+                        ) {
+                            if (group != null) {
                                 ConversationHeaderAction(
-                                    onClick = { viewModel.toggleFavorite(peerID) },
-                                    contentDescription = if (isFavorite) {
-                                        stringResource(R.string.cd_remove_favorite)
-                                    } else {
-                                        stringResource(R.string.cd_add_favorite)
-                                    }
+                                    onClick = { showGroupInfo = true },
+                                    contentDescription = stringResource(R.string.group_info)
                                 ) {
                                     Icon(
-                                        painter = painterResource(
-                                            if (isFavorite) {
-                                                R.drawable.ic_spec_star_filled
-                                            } else {
-                                                R.drawable.ic_spec_star
-                                            }
-                                        ),
+                                        imageVector = Icons.Outlined.Info,
                                         contentDescription = null,
-                                        modifier = Modifier
-                                            .size(HeaderIconSize)
-                                            .graphicsLayer {
-                                                rotationZ = starWobbleRotation.value
-                                                scaleX = starWobbleScale.value
-                                                scaleY = starWobbleScale.value
-                                            },
-                                        tint = favoriteStarTint
-                                    )
-                                }
-                            }
-
-                            if (isVerified) {
-                                ConversationHeaderStatus {
-                                    Icon(
-                                        imageVector = Icons.Filled.Verified,
-                                        contentDescription = stringResource(
-                                            R.string.fingerprint_verified_label
-                                        ),
                                         modifier = Modifier.size(HeaderIconSize),
-                                        tint = palette.accentGreen
+                                        tint = palette.inkMuted
                                     )
                                 }
                             }
-
-                            // Keep the lock outermost: from the trailing edge inward the security
-                            // cluster reads (close, as a sheet) encryption, verification, favorite.
-                            if (!isNostrPeer && !isNostrReachableFavorite) {
-                                ConversationHeaderAction(
-                                    onClick = { onShowSecurityVerification(peerID) },
-                                    contentDescription = stringResource(R.string.verify_title)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        NoiseSessionIcon(
-                                            sessionState = sessionState,
-                                            modifier = Modifier.size(HeaderIconSize)
+                            // Favorites, verification and the Noise session belong to one peer.
+                            if (!isGroupConversation) {
+                                if (!isStandardNostrContact) {
+                                    ConversationHeaderAction(
+                                        onClick = { viewModel.toggleFavorite(peerID) },
+                                        contentDescription = if (isFavorite) {
+                                            stringResource(R.string.cd_remove_favorite)
+                                        } else {
+                                            stringResource(R.string.cd_add_favorite)
+                                        }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(
+                                                if (isFavorite) {
+                                                    R.drawable.ic_spec_star_filled
+                                                } else {
+                                                    R.drawable.ic_spec_star
+                                                }
+                                            ),
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(HeaderIconSize)
+                                                .graphicsLayer {
+                                                    rotationZ = starWobbleRotation.value
+                                                    scaleX = starWobbleScale.value
+                                                    scaleY = starWobbleScale.value
+                                                },
+                                            tint = favoriteStarTint
                                         )
                                     }
                                 }
+
+                                if (isVerified) {
+                                    ConversationHeaderStatus {
+                                        Icon(
+                                            imageVector = Icons.Filled.Verified,
+                                            contentDescription = stringResource(
+                                                R.string.fingerprint_verified_label
+                                            ),
+                                            modifier = Modifier.size(HeaderIconSize),
+                                            tint = palette.accentGreen
+                                        )
+                                    }
+                                }
+
+                                // Keep the lock outermost: from the trailing edge inward the security
+                                // cluster reads (close, as a sheet) encryption, verification, favorite.
+                                if (!isNostrPeer && !isNostrReachableFavorite) {
+                                    ConversationHeaderAction(
+                                        onClick = { onShowSecurityVerification(peerID) },
+                                        contentDescription = stringResource(R.string.verify_title)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            NoiseSessionIcon(
+                                                sessionState = sessionState,
+                                                modifier = Modifier.size(HeaderIconSize)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!isPage) {
+                                CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
                             }
                         }
-
-                        if (!isPage) {
-                            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-                        }
                     }
+                    ConversationHeaderFade()
                 }
 
                 ReactionPickerHost(
@@ -2324,7 +2223,7 @@ private fun BridgedPeopleSection(
     participants: List<com.bitchat.android.bridge.BridgedParticipant>,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     PeerSheetSection(
         title = stringResource(R.string.bridge_people_section_title),
         count = participants.size,

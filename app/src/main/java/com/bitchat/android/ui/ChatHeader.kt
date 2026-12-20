@@ -56,12 +56,13 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.RowScope
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.BitChatBrandButton
 import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Header components for ChatScreen
@@ -186,7 +187,7 @@ internal data class TorConnectionVisual(
 
 @Composable
 internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
     val torStatus by remember { ArtiTorManager.getInstance() }.statusFlow.collectAsState()
 
@@ -358,7 +359,7 @@ fun NoiseSessionIcon(
     sessionState: String?,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
 
     val (targetTint, isProgress, contentDescription) = when {
@@ -492,7 +493,7 @@ fun ConversationHeader(
             Text(
                 text = title,
                 style = HeaderTitleStyle,
-                color = LocalBitchatPalette.current.ink,
+                color = LocalPaperPalette.current.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -574,13 +575,13 @@ fun NicknameEditor(
         Text(
             text = stringResource(R.string.at_symbol),
             style = HeaderTitleStyle,
-            color = LocalBitchatPalette.current.inkFaint
+            color = LocalPaperPalette.current.inkFaint
         )
 
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = HeaderTitleStyle.copy(color = LocalBitchatPalette.current.ink),
+            textStyle = HeaderTitleStyle.copy(color = LocalPaperPalette.current.ink),
             cursorBrush = SolidColor(colorScheme.primary),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -610,7 +611,7 @@ fun PeerCounter(
     showJoinedChannelCount: Boolean = true,
     bridgedPeerCount: Int = 0
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val colorScheme = MaterialTheme.colorScheme
 
     // Compute channel-aware people count and color (matches iOS logic exactly)
@@ -745,18 +746,15 @@ private fun ChannelHeader(
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
-    // No back affordance: the close action on the right is the way out, exactly as in a private
-    // chat. Leaving the channel outright lives on its row in the network sheet, so it does not
-    // need a second, easily-mistaken home next to the exit.
+    // Classic #channels open full screen like private chats, so they use a leading BackButton.
     ConversationHeader(
+        navigation = { BackButton(onClick = onBackClick, modifier = Modifier.padding(end = 2.dp)) },
         leadingIconRes = R.drawable.ic_spec_chat_bubbles,
         leadingIconTint = colorScheme.primary,
         leadingContentDescription = null,
         title = "#$channel",
         onTitleClick = onSidebarClick
-    ) {
-        CloseButton(onClick = onBackClick)
-    }
+    )
 }
 
 @Composable
@@ -772,7 +770,7 @@ private fun MainHeader(
     viewModel: ChatViewModel
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val connectedPeers by viewModel.connectedPeers.collectAsStateWithLifecycle()
     val joinedChannels by viewModel.joinedChannels.collectAsStateWithLifecycle()
     val hasUnreadChannels by viewModel.unreadChannelMessages.collectAsStateWithLifecycle()
@@ -945,7 +943,7 @@ private fun LocationChannelsButton(
         // so it is plain "mesh".
         else -> stringResource(R.string.mesh_label)
     }
-    val channelColor = if (isLocation) LocalBitchatPalette.current.ink else LocalBitchatPalette.current.accentGreen
+    val channelColor = if (isLocation) LocalPaperPalette.current.ink else LocalPaperPalette.current.accentGreen
     // Tor status only tints the globe (location channels). The local mesh stays blue.
     val torVisual = if (isLocation) {
         rememberTorConnectionVisual(normal = channelColor)
@@ -1008,17 +1006,21 @@ internal fun WalkieTalkieHeaderButton(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val tint by animateColorAsState(
-        targetValue = if (isSomeoneTalking) LocalBitchatPalette.current.accentRed else LocalBitchatPalette.current.ink,
+        targetValue = if (isSomeoneTalking) LocalPaperPalette.current.accentRed else LocalPaperPalette.current.ink,
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkieHeaderTint"
     )
-    val pulse = rememberInfiniteTransition(label = "walkieHeaderPulse")
-    val pulseScale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (isSomeoneTalking) 1.14f else 1f,
-        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "walkieHeaderPulseScale"
-    )
+    val pulseScale = if (isSomeoneTalking) {
+        val pulse = rememberInfiniteTransition(label = "walkieHeaderPulse")
+        pulse.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.14f,
+            animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "walkieHeaderPulseScale"
+        ).value
+    } else {
+        1f
+    }
     HeaderIconButton(
         onClick = onClick,
         contentDescription = stringResource(R.string.cd_open_walkie)

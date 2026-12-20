@@ -40,12 +40,13 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.icon.BitChatIcon
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -124,7 +125,7 @@ internal fun SheetIconSectionHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     Column(
         modifier = modifier
@@ -173,7 +174,7 @@ internal fun AboutHero(
     versionName: String,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     PaperCard(
         modifier = modifier
@@ -267,29 +268,6 @@ internal fun AboutTabBar(
     )
 }
 
-/** Leading tile like [com.bitchat.android.core.ui.component.paper.PaperRowIcon], for drawables. */
-@Composable
-internal fun PaperRowDrawableIcon(
-    @DrawableRes iconRes: Int,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalBitchatPalette.current.ink,
-    container: Color = LocalBitchatPalette.current.sunken,
-) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .background(container, RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(19.dp)
-        )
-    }
-}
-
 /** A read-only row: drawable tile, a title and an optional muted body that may wrap freely. */
 @Composable
 private fun AboutReadingRow(
@@ -297,7 +275,7 @@ private fun AboutReadingRow(
     title: String,
     body: String? = null,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -306,7 +284,7 @@ private fun AboutReadingRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top
     ) {
-        PaperRowDrawableIcon(iconRes)
+        PaperRowIcon(iconRes = iconRes)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -401,21 +379,10 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Small uppercase pill, e.g. the `RECOMMENDED` badge beside the Tor routing toggle.
- */
-@Composable
-internal fun BitchatBadge(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    PaperBadge(text = text, modifier = modifier)
-}
-
 /** Ink-on-paper colours for Material sliders: no hue for a value that is merely set. */
 @Composable
 internal fun paperSliderColors(): SliderColors {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     return SliderDefaults.colors(
         thumbColor = palette.ink,
         activeTrackColor = palette.ink,
@@ -463,7 +430,7 @@ internal fun SheetHeaderBadge(
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = modifier
             .size(44.dp)
@@ -503,7 +470,7 @@ internal fun SheetDestructiveButton(
         return
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, pressedScale = 0.97f)
     Box(

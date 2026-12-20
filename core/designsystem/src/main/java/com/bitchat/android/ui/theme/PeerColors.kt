@@ -23,11 +23,11 @@ data class PeerColorStyle(
     val value: Float,
 ) {
     companion object {
-        /** Soft pastels that stay bright enough on warm charcoal paper. */
-        val Dark = PeerColorStyle(saturation = 0.45f, value = 0.85f)
+        /** Soft pastels that stay bright enough on near-black chat surfaces. */
+        val Dark = PeerColorStyle(saturation = 0.55f, value = 0.82f)
 
-        /** Inky mid-tones that stay readable on warm off-white paper and white cards. */
-        val Light = PeerColorStyle(saturation = 0.62f, value = 0.55f)
+        /** Deeper, less saturated tones that stay readable on near-white surfaces. */
+        val Light = PeerColorStyle(saturation = 0.70f, value = 0.42f)
     }
 }
 
@@ -37,7 +37,7 @@ data class PeerColorStyle(
  * The djb2 hash and hue adjustment are byte-identical to the iOS implementation. Orange is
  * avoided because it is reserved for the current user.
  */
-fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color {
+fun colorForPeer(identity: PeerIdentity, style: PeerColorStyle): Color {
     var hash = 5381UL
     for (byte in identity.stableKey.toByteArray()) {
         hash = ((hash shl 5) + hash) + byte.toUByte().toULong()
@@ -49,10 +49,12 @@ fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color {
         hue = (hue + 0.12) % 1.0
     }
 
-    val style = palette.peerColors
     return Color.hsv(
         hue = (hue * 360).toFloat(),
         saturation = style.saturation,
         value = style.value
     )
 }
+
+fun colorForPeer(identity: PeerIdentity, palette: BitchatPalette): Color =
+    colorForPeer(identity, palette.peerColors)

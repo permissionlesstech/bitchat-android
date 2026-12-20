@@ -39,7 +39,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 internal val PeerAvatarBadgeSize = 18.dp
 private val PeerAvatarSize = 44.dp
@@ -65,7 +65,7 @@ internal fun PeerAvatar(
     isOffline: Boolean = false,
     badge: (@Composable () -> Unit)? = null
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // Offline peers render their badges without accent colours, matching the greyed avatar.
     val starTint = if (isOffline) palette.inkFaint else palette.accentOrange
     val verifiedTint = if (isOffline) palette.inkFaint else palette.accentGreen
@@ -134,7 +134,7 @@ private fun AvatarMark(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Box(
         modifier = modifier
             .size(size)
@@ -157,7 +157,7 @@ internal fun PeerUnreadBadge(
     count: Int,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     AnimatedVisibility(
         visible = count > 0,
         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
@@ -185,7 +185,7 @@ internal fun PeerUnreadBadge(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 fontFamily = BitchatFontFamily,
-                color = palette.onInk
+                color = palette.onAccentOrange
             )
         }
     }

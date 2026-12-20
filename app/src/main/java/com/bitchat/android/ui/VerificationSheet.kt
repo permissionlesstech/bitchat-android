@@ -79,7 +79,7 @@ import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.services.VerificationService
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -129,13 +129,14 @@ fun VerificationSheet(
             VerificationHeader(
                 onClose = onDismiss,
                 modifier = Modifier.padding(
-                    // A title alone sits optically in by 4.dp; a back button sits on the margin.
+                    // BackButton's 40.dp disc sits inside a 48.dp touch target (+4.dp inset), so
+                    // 12.dp lands the visual circle at the 16.dp screen margin.
                     start = if (LocalPresentation.current == Presentation.Page) {
-                        PaperSpacing.Screen
+                        PaperSpacing.Screen - 4.dp
                     } else {
                         PaperSpacing.Screen + 4.dp
                     },
-                    end = PaperSpacing.Screen,
+                    end = PaperSpacing.Screen - 4.dp,
                     top = 8.dp,
                     bottom = 12.dp
                 )
@@ -224,7 +225,7 @@ private fun MyQrTabContent(
     qrString: String,
     nickname: String
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -299,7 +300,7 @@ private fun MyQrTabContent(
 private fun ScanTabContent(
     onScan: (String) -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
 
     Column(

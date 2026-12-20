@@ -3,7 +3,8 @@ package com.bitchat.android.ui.media
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,8 +43,8 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.BitchatPalette
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
@@ -54,6 +55,7 @@ import java.io.File
 /**
  * Modern chat-style file message display
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FileMessageItem(
     packet: BitchatFilePacket,
@@ -64,6 +66,8 @@ fun FileMessageItem(
     sendProgress: Float? = null,
     /** False when drawn inside a message card that already provides the paper. */
     framed: Boolean = true,
+    /** Forwarded long-press so file cards inside bubbles still open the reaction/action menu. */
+    onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -100,7 +104,7 @@ fun FileMessageItem(
         }
     }
 
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val bubble = LocalPaperBubbleStyle.current
     val content = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
@@ -125,7 +129,12 @@ fun FileMessageItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = sendProgress == null, onClickLabel = openLabel) { showDialog = true }
+                .combinedClickable(
+                    enabled = sendProgress == null || onLongClick != null,
+                    onClickLabel = if (sendProgress == null) openLabel else null,
+                    onClick = { if (sendProgress == null) showDialog = true },
+                    onLongClick = onLongClick,
+                )
                 .padding(if (framed) 12.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -140,7 +149,7 @@ fun FileMessageItem(
                 Text(
                     text = ext,
                     style = PaperType.monoLabel,
-                    color = fileTypeColor(ext, palette),
+                    color = fileTypeColor(ext, palette, onInk = bubble?.isInk == true, fallback = muted),
                     modifier = Modifier.padding(bottom = 7.dp),
                     maxLines = 1,
                 )
@@ -198,7 +207,7 @@ fun FileMessageItem(
                 style = PaperButtonStyle.Secondary,
             ),
         ) {
-            PaperProgressBar(fraction = 0.35f)
+            PaperProgressBar(fraction = null)
         }
     }
     if (showDialog && loadedPacket != null) {
@@ -229,11 +238,20 @@ internal fun fileTypeLabel(fileName: String, mimeType: String): String {
     }
 }
 
-/** Colour carries meaning only for the families people scan for; the rest stay ink. */
-private fun fileTypeColor(label: String, palette: BitchatPalette): Color = when (label) {
-    "PDF", "MP4", "MOV", "VID" -> palette.accentRed
-    "ZIP", "RAR", "7Z", "APK" -> palette.accentOrange
-    "JPG", "JPEG", "PNG", "GIF", "WEBP", "IMG" -> palette.accentPurple
-    "MP3", "WAV", "M4A", "OGG", "AUD" -> palette.accentGreen
-    else -> palette.inkMuted
+/** Colour carries meaning only for the families people scan for; on solid ink cards stay high-contrast. */
+private fun fileTypeColor(
+    label: String,
+    palette: PaperPalette,
+    onInk: Boolean = false,
+    fallback: Color = palette.inkMuted,
+): Color = if (onInk) {
+    fallback
+} else {
+    when (label) {
+        "PDF", "MP4", "MOV", "VID" -> palette.accentRed
+        "ZIP", "RAR", "7Z", "APK" -> palette.accentOrange
+        "JPG", "JPEG", "PNG", "GIF", "WEBP", "IMG" -> palette.accentPurple
+        "MP3", "WAV", "M4A", "OGG", "AUD" -> palette.accentGreen
+        else -> fallback
+    }
 }

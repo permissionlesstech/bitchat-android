@@ -5,6 +5,7 @@
     <string name="cashu_copy_token">Copy token</string>
     <string name="cashu_redeem_wallet">Redeem in wallet</string>
     <string name="cashu_redeem_web">Redeem on web</string>
+    <string name="cashu_ticket_label" tools:ignore="MissingTranslation">ecash</string>
     <string name="app_name">bitchat</string>
     <string name="permission_bluetooth_rationale">Bluetooth permission is required for peer-to-peer messaging without internet.</string>
     <string name="permission_location_rationale">Location permission is required to discover nearby devices via Bluetooth.</string>
@@ -238,6 +239,7 @@
   <string name="file_viewer_open_save">📂 Open / Save</string>
   <string name="close_with_emoji">❌ Close</string>
   <string name="pick_image">Pick image</string>
+  <string name="image_caption_prefix" tools:ignore="MissingTranslation">IMG</string>
   <string name="cd_save_current_image">Save current image</string>
   <string name="cd_close">Close</string>
   <string name="toast_image_saved">Image saved to Downloads</string>

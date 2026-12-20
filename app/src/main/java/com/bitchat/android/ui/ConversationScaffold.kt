@@ -1,0 +1,93 @@
+package com.bitchat.android.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Height of the soft fade under a floating conversation header.
+ *
+ * The header itself is solid paper, so nothing ghosts through behind its title. Below it the
+ * transcript dissolves over this short ramp instead of being cut off at a hard edge, the same way
+ * it fades out above the floating composer.
+ */
+internal val ConversationHeaderFadeHeight: Dp = 14.dp
+
+/** Soft gradient skirt placed directly below a floating conversation header. */
+@Composable
+internal fun ConversationHeaderFade(modifier: Modifier = Modifier) {
+    val bg = MaterialTheme.colorScheme.background
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(ConversationHeaderFadeHeight)
+            .background(
+                Brush.verticalGradient(
+                    0f to bg,
+                    1f to bg.copy(alpha = 0f),
+                )
+            )
+    )
+}
+
+private enum class ConversationSlot { Composer, Messages, ScrollToBottom }
+
+/**
+ * Conversation body layout shared by main chat and private chats.
+ *
+ * Uses [SubcomposeLayout] so the floating composer is measured first and its exact height is passed
+ * to [messages] via [PaddingValues] in the same layout pass—no 1-frame padding jump and no
+ * snapshot state mutation during measurement.
+ */
+@Composable
+internal fun ConversationScaffold(
+    topContentPadding: Dp,
+    composer: @Composable () -> Unit,
+    messages: @Composable (contentPadding: PaddingValues) -> Unit,
+    modifier: Modifier = Modifier,
+    scrollToBottom: (@Composable () -> Unit)? = null,
+) {
+    SubcomposeLayout(modifier = modifier) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+
+        val composerPlaceables = subcompose(ConversationSlot.Composer, composer).map { it.measure(loose) }
+        val composerHeight = composerPlaceables.maxOfOrNull { it.height } ?: 0
+
+        val contentPadding = PaddingValues(
+            top = topContentPadding,
+            bottom = composerHeight.toDp(),
+        )
+        val messagePlaceables = subcompose(ConversationSlot.Messages) {
+            messages(contentPadding)
+        }.map { it.measure(constraints) }
+
+        val fabPlaceables = if (scrollToBottom != null) {
+            subcompose(ConversationSlot.ScrollToBottom, scrollToBottom).map { it.measure(loose) }
+        } else {
+            emptyList()
+        }
+        val fabMarginEnd = 16.dp.roundToPx()
+        val fabMarginBottom = 8.dp.roundToPx()
+
+        layout(width, height) {
+            messagePlaceables.forEach { it.place(0, 0) }
+            composerPlaceables.forEach { it.place((width - it.width) / 2, height - it.height) }
+            fabPlaceables.forEach { fab ->
+                val x = (width - fab.width - fabMarginEnd).coerceAtLeast(0)
+                val y = (height - composerHeight - fab.height - fabMarginBottom).coerceAtLeast(0)
+                fab.place(x, y)
+            }
+        }
+    }
+}

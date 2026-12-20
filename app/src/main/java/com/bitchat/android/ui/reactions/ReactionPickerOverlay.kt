@@ -84,7 +84,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.emoji.EmojiPickerSheet
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlin.math.roundToInt
 
 /** One row of the menu shown with the emoji bar. */
@@ -205,7 +205,7 @@ private fun ReactionPickerOverlay(
 
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // Paper, not black: the rest of the conversation fades back into the page.
-    val scrim = LocalBitchatPalette.current.paper
+    val scrim = LocalPaperPalette.current.paper
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -335,7 +335,7 @@ private fun ReactionBar(
     enabled: Boolean,
     onChoose: (Int) -> Unit,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     // A white paper pill floating over the conversation (a lifted charcoal one at night). It only
     // reserves the bar's size: the emoji are drawn outside it, which would otherwise clip the one
     // that rises out of it.
@@ -413,7 +413,7 @@ private fun ReactionSlot(
         label = "reactionLift",
     )
     val pull by animateFloatAsState(if (isHovered) 1f else 0f, snap, label = "reactionPull")
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val highlight = palette.sunken
 
     Box(
@@ -477,7 +477,7 @@ private fun MessageMenu(
     onDone: () -> Unit,
 ) {
     if (actions.isEmpty()) return
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         Modifier
             .width(MenuWidth)

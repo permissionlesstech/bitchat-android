@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -59,16 +60,19 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.MessageReaction
+import com.bitchat.android.ui.reactions.ReactionChips
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.BitchatPalette
+import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 /*
@@ -97,19 +101,19 @@ data class PaperBubbleStyle(
 val LocalPaperBubbleStyle = staticCompositionLocalOf<PaperBubbleStyle?> { null }
 
 /**
- * Where a row sits in its run, and the reactions to draw under its card. Provided by the message
- * list for each row so every message type's frame can read it without threading parameters
- * through each media item.
+ * Where a row sits in its run, and the reactions to draw under its card. Carries plain data
+ * (never a fresh composable lambda) so [LocalPaperRowContext] stays stable across recompositions.
  */
 @Immutable
 data class PaperRowContext(
     val endsRun: Boolean = true,
-    val reactions: (@Composable () -> Unit)? = null,
+    val reactions: List<MessageReaction> = emptyList(),
+    val onToggleReaction: ((String) -> Unit)? = null,
 )
 
 val LocalPaperRowContext = compositionLocalOf { PaperRowContext() }
 
-fun paperBubbleStyle(palette: BitchatPalette, isSelf: Boolean): PaperBubbleStyle = if (isSelf) {
+fun paperBubbleStyle(palette: PaperPalette, isSelf: Boolean): PaperBubbleStyle = if (isSelf) {
     PaperBubbleStyle(
         container = palette.ink,
         content = palette.onInk,
@@ -162,16 +166,16 @@ fun PaperSenderLine(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     val identity = remember(message) { peerIdentityForMessage(message) }
     val dot = remember(identity, palette) { colorForPeer(identity, palette) }
-    val nameText = remember(message, currentUserNickname, myPeerID, palette) {
+    val nameText = remember(message, palette) {
         val (base, suffix) = splitSuffix(message.sender)
         buildAnnotatedString {
             val start = length
             withStyle(SpanStyle(color = palette.ink)) { append(truncateNickname(base)) }
-            addStringAnnotation("nickname_click", message.sender, start, length)
+            addStringAnnotation("nickname_click", message.originalSender ?: message.sender, start, length)
             if (suffix.isNotEmpty()) {
                 withStyle(
                     SpanStyle(
@@ -227,7 +231,7 @@ fun PaperMessageMeta(
     timeFormatter: SimpleDateFormat,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val status = if (isSelf && message.isPrivate) message.deliveryStatus else null
     val failed = status is DeliveryStatus.Failed
     val color = if (failed) palette.accentRed else palette.inkFaint
@@ -246,10 +250,11 @@ fun PaperMessageMeta(
                 append(" · ${status.reached}/${status.total}")
             }
         }
-        Text(text = text.uppercase(), style = PaperType.monoLabel, color = color, maxLines = 1)
+        val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+        Text(text = text.uppercase(locale), style = PaperType.monoLabel, color = color, maxLines = 1)
         if (failed) {
             Text(
-                text = stringResource(R.string.group_message_not_delivered).uppercase(),
+                text = stringResource(R.string.group_message_not_delivered).uppercase(locale),
                 style = PaperType.monoLabel,
                 color = color,
                 maxLines = 1,
@@ -284,7 +289,7 @@ fun PaperMessageFrame(
 ) {
     val row = LocalPaperRowContext.current
     val endsRun = row.endsRun
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
     val failed = isSelf && message.deliveryStatus is DeliveryStatus.Failed
@@ -350,7 +355,20 @@ fun PaperMessageFrame(
                 below?.invoke(this)
             }
         }
-        AnimatedRowSlot(row.reactions)
+        AnimatedRowSlot(
+            if (row.reactions.isNotEmpty()) {
+                {
+                    ReactionChips(
+                        reactions = row.reactions,
+                        onToggle = { emoji -> row.onToggleReaction?.invoke(emoji) },
+                        overlapBubble = true,
+                        alignEnd = isSelf,
+                    )
+                }
+            } else {
+                null
+            }
+        )
         AnimatedRowSlot(
             if (endsRun || failed) {
                 { PaperMessageMeta(message = message, isSelf = isSelf, timeFormatter = timeFormatter) }
@@ -391,7 +409,10 @@ internal fun ColumnScope.AnimatedRowSlot(content: (@Composable () -> Unit)?) {
             clip = false,
         ),
     ) {
-        held.content?.invoke()
+        // Capture [content] directly so Strong Skipping recomposes when live data inside a
+        // visible slot updates (delivery receipts, reaction counts), falling back to [held] only
+        // while animating out.
+        (content ?: held.content)?.invoke()
     }
 }
 
@@ -420,7 +441,7 @@ fun PaperSystemLine(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier
@@ -459,22 +480,28 @@ fun PaperSystemLine(
     }
 }
 
-/** True when [current] falls on a different calendar day from [previous]. */
+private const val MILLIS_PER_DAY = 86_400_000L
+
+private fun localDayBucket(timestampMs: Long, tz: TimeZone = TimeZone.getDefault()): Long =
+    Math.floorDiv(timestampMs + tz.getOffset(timestampMs), MILLIS_PER_DAY)
+
+/** True when [current] falls on a different local calendar day from [previous]. */
 fun startsNewDay(previous: BitchatMessage?, current: BitchatMessage): Boolean {
     if (previous == null) return true
-    val a = Calendar.getInstance().apply { time = previous.timestamp }
-    val b = Calendar.getInstance().apply { time = current.timestamp }
-    return a.get(Calendar.YEAR) != b.get(Calendar.YEAR) ||
-        a.get(Calendar.DAY_OF_YEAR) != b.get(Calendar.DAY_OF_YEAR)
+    val tz = TimeZone.getDefault()
+    return localDayBucket(previous.timestamp.time, tz) != localDayBucket(current.timestamp.time, tz)
 }
 
 /** `TODAY`, `YESTERDAY` or a short date, localised by the platform, between two hairlines. */
 @Composable
 fun PaperDayDivider(date: Date, modifier: Modifier = Modifier) {
-    val label = remember(date) {
+    val nowMs = System.currentTimeMillis()
+    val todayBucket = localDayBucket(nowMs)
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+    val label = remember(date, todayBucket, locale) {
         DateUtils.getRelativeTimeSpanString(
             date.time,
-            System.currentTimeMillis(),
+            nowMs,
             DateUtils.DAY_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_DATE,
         ).toString()

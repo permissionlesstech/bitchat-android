@@ -37,7 +37,7 @@ import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.nostr.placefeed.PlaceFeedAuthorTrust
 import com.bitchat.android.nostr.placefeed.PlaceFeedPost
 import com.bitchat.android.ui.theme.ChatVisualTokens
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 
@@ -64,7 +64,7 @@ internal fun PlaceFeedAuthorView(
     onBack: () -> Unit,
     onClose: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val npub = remember(pubkey) { npubFor(pubkey) }
     val name = nickname?.trim()?.takeIf { it.isNotEmpty() } ?: "anon"
     val suffix = pubkey.takeLast(4).lowercase()
@@ -148,7 +148,7 @@ internal fun PlaceFeedAuthorView(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                PlaceFeedRowIcon(R.drawable.ic_spec_person)
+                                PaperRowIcon(iconRes = R.drawable.ic_spec_person)
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)

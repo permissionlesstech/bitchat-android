@@ -46,6 +46,8 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -59,7 +61,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -93,7 +95,7 @@ internal fun PlaceFeedSettingsView(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
 
     val identityMode by PlaceFeedPreferences.postingIdentityMode.collectAsStateWithLifecycle()
     val defaultExpiry by PlaceFeedPreferences.defaultExpiry.collectAsStateWithLifecycle()
@@ -142,7 +144,7 @@ internal fun PlaceFeedSettingsView(
             item(key = "posting") {
                 PlaceFeedSection(stringResource(R.string.place_feed_settings_posting)) {
                     ChoiceBlock(title = stringResource(R.string.place_feed_settings_expiry)) {
-                        PlaceFeedChoiceBar(
+                        PaperSegmented(
                             options = PlaceFeedExpiryOrder,
                             selected = defaultExpiry,
                             label = { it.label() },
@@ -172,7 +174,7 @@ internal fun PlaceFeedSettingsView(
                             ),
                             topPadding = 2.dp
                         ) {
-                            PlaceFeedChoiceBar(
+                            PaperSegmented(
                                 options = PowDifficultySteps,
                                 selected = nearestPowDifficultyStep(powDifficulty),
                                 label = { it.toString() },
@@ -197,7 +199,7 @@ internal fun PlaceFeedSettingsView(
                     )
                     PaperDivider()
                     ChoiceBlock(title = stringResource(R.string.place_feed_settings_default_sort)) {
-                        PlaceFeedChoiceBar(
+                        PaperSegmented(
                             options = PlaceFeedSort.entries,
                             selected = defaultSort,
                             label = { it.label() },
@@ -211,7 +213,7 @@ internal fun PlaceFeedSettingsView(
                         title = stringResource(R.string.place_feed_settings_default_filter),
                         topPadding = 2.dp
                     ) {
-                        PlaceFeedChoiceBar(
+                        PaperSegmented(
                             options = PlaceFeedFilter.entries,
                             selected = defaultFilter,
                             label = { it.label() },
@@ -284,7 +286,7 @@ private fun CheckRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val checkAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
@@ -294,7 +296,7 @@ private fun CheckRow(
         title = title,
         subtitle = subtitle,
         modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        leading = { PlaceFeedRowIcon(iconRes) },
+        leading = { PaperRowIcon(iconRes = iconRes) },
         trailing = {
             Icon(
                 imageVector = Icons.Filled.Check,
@@ -322,7 +324,7 @@ private fun ToggleRow(
         title = title,
         subtitle = subtitle,
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        leading = { PlaceFeedRowIcon(iconRes) },
+        leading = { PaperRowIcon(iconRes = iconRes) },
         trailing = { PaperSwitch(checked = checked, onCheckedChange = null) },
         subtitleMaxLines = 3
     )
@@ -340,7 +342,7 @@ private fun StatusRow(
     PaperRow(
         title = title,
         subtitle = subtitle,
-        leading = { PlaceFeedRowIcon(iconRes) },
+        leading = { PaperRowIcon(iconRes = iconRes) },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PaperDot(color = statusColor, size = 7.dp)
@@ -362,7 +364,7 @@ private fun ChoiceBlock(
     topPadding: Dp = 16.dp,
     content: @Composable () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -390,7 +392,7 @@ private fun ChoiceBlock(
 /** A blocked key: its identity disc, the short npub as a machine value, and an Unblock pill. */
 @Composable
 private fun BlockedRow(pubkey: String, onUnblock: () -> Unit) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     val npub = remember(pubkey) { npubFor(pubkey) }
     Row(
         modifier = Modifier

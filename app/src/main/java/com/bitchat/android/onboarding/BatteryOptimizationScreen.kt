@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
  * Screen shown when checking battery optimization status or requesting battery optimization disable
@@ -122,7 +122,7 @@ private fun BatteryOptimizationEnabledContent(
 
 @Composable
 private fun BatteryOptimizationCheckingContent(modifier: Modifier) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     OnboardingCenteredFrame(modifier = modifier) {
         OnboardingStatus(
             title = stringResource(R.string.battery_optimization_disabled_title),
@@ -148,7 +148,7 @@ private fun BatteryOptimizationNotSupportedContent(
     modifier: Modifier,
     onRetry: () -> Unit
 ) {
-    val palette = LocalBitchatPalette.current
+    val palette = LocalPaperPalette.current
     OnboardingCenteredFrame(
         modifier = modifier,
         actions = {
