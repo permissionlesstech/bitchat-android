@@ -90,10 +90,16 @@ internal enum class HeaderCrowdingMode {
     IconOnlyLocationChannel,
 }
 
-internal fun headerCrowdingMode(availableWidth: Dp): HeaderCrowdingMode = when {
-    availableWidth < 360.dp -> HeaderCrowdingMode.IconOnlyLocationChannel
-    availableWidth < 400.dp -> HeaderCrowdingMode.HideJoinedChannelCount
-    else -> HeaderCrowdingMode.Full
+internal fun headerCrowdingMode(
+    availableWidth: Dp,
+    fontScale: Float = 1f
+): HeaderCrowdingMode {
+    val effectiveWidth = availableWidth / fontScale.coerceAtLeast(1f)
+    return when {
+        effectiveWidth < 360.dp -> HeaderCrowdingMode.IconOnlyLocationChannel
+        effectiveWidth < 400.dp -> HeaderCrowdingMode.HideJoinedChannelCount
+        else -> HeaderCrowdingMode.Full
+    }
 }
 
 internal fun locationChannelContentDescription(
@@ -767,7 +773,8 @@ private fun MainHeader(
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         // The walkie-talkie takes one tap target of room, so the label yields correspondingly.
         val crowdingMode = headerCrowdingMode(
-            if (showWalkieTalkie) maxWidth - HeaderTapTarget else maxWidth
+            availableWidth = if (showWalkieTalkie) maxWidth - HeaderTapTarget else maxWidth,
+            fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         )
 
         Row(
