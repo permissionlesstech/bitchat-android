@@ -100,7 +100,7 @@ class NostrDirectMessageHandlerTest {
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
-            sendDeliveryAck = { _, _, _ -> }
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
@@ -167,7 +167,7 @@ class NostrDirectMessageHandlerTest {
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
-            sendDeliveryAck = { _, _, _ -> }
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
@@ -279,7 +279,7 @@ class NostrDirectMessageHandlerTest {
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
-            sendDeliveryAck = { _, _, _ -> }
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val recipient = NostrIdentity.generate()
         val now = (System.currentTimeMillis() / 1000).toInt()
@@ -356,6 +356,15 @@ class NostrDirectMessageHandlerTest {
         whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
 
         val ackedMessageIds = mutableListOf<String>()
+        val nostrTransport = mock<NostrTransport>()
+        whenever(nostrTransport.sendDeliveryAckAccount(any(), any(), any())).thenAnswer { invocation ->
+            ackedMessageIds += invocation.getArgument<String>(0)
+            Unit
+        }
+        whenever(nostrTransport.sendDeliveryAckGeohash(any(), any(), any())).thenAnswer { invocation ->
+            ackedMessageIds += invocation.getArgument<String>(0)
+            Unit
+        }
         val handler = NostrDirectMessageHandler(
             application = application,
             state = state,
@@ -370,7 +379,7 @@ class NostrDirectMessageHandlerTest {
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
-            sendDeliveryAck = { messageID, _, _ -> ackedMessageIds += messageID }
+            nostrTransportProvider = { nostrTransport }
         )
 
         val sender = NostrIdentity.generate()
@@ -439,7 +448,7 @@ class NostrDirectMessageHandlerTest {
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
             contactNameProvider = contactName,
-            sendDeliveryAck = { _, _, _ -> }
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
     }
 

@@ -153,6 +153,17 @@ data class NostrFilter(
         )
 
         /**
+         * Create filter for NIP-17 kind-10050 DM relay lists from specific authors
+         */
+        fun dmRelayListsFor(authors: List<String>, limit: Int = authors.size.coerceAtLeast(1)): NostrFilter {
+            return NostrFilter(
+                authors = authors.map { it.lowercase() },
+                kinds = listOf(NostrKind.DM_RELAY_LIST),
+                limit = limit
+            )
+        }
+
+        /**
          * Create filter for specific event IDs
          */
         fun forEvents(ids: List<String>): NostrFilter {

@@ -12,9 +12,12 @@ import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.noise.NoiseSession
+import com.bitchat.android.nostr.DmRelayListResolver
 import com.bitchat.android.nostr.NostrEmbeddedBitChat
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.service.MeshServiceHolder
@@ -218,14 +221,37 @@ internal class AndroidGroupEnvironment(
         val identity = myNostrIdentity()
         if (content == null || identity == null) return post { onResult(false) }
         background.launch {
+            val format = if (NostrPeerInteropStore.shared.mode(pubkeyHex) == NostrPeerWireMode.BITCHAT_NIP44_V2) {
+                NostrProtocol.EnvelopeFormat.NIP44_V2
+            } else {
+                NostrProtocol.EnvelopeFormat.LEGACY_V2
+            }
             val event = runCatching {
-                NostrProtocol.createPrivateMessage(content, pubkeyHex, identity).single()
+                NostrProtocol.createBitchatPrivateMessage(
+                    content = content,
+                    recipientPubkey = pubkeyHex,
+                    senderIdentity = identity,
+                    preferredFormat = format
+                ).single()
             }.getOrNull()
             if (event == null) {
                 post { onResult(false) }
             } else {
                 NostrRelayManager.registerPendingGiftWrap(event.id)
-                relays.sendEventConfirmed(event) { accepted -> post { onResult(accepted) } }
+                val extraRelays = NostrPeerInteropStore.shared.dmRelays(pubkeyHex)
+                relays.sendEventConfirmed(event, extraRelayUrls = extraRelays) { accepted ->
+                    post { onResult(accepted) }
+                }
+                // As for direct messages, a NIP-44 v2 member's inbox list is refreshed and the
+                // event follows to inbox relays it advertises beyond the ones used above.
+                if (format == NostrProtocol.EnvelopeFormat.NIP44_V2) {
+                    runCatching {
+                        DmRelayListResolver.getInstance(context)
+                            .deliverToMissedInboxRelays(pubkeyHex, extraRelays) { missedRelays ->
+                                relays.sendEventToInboxRelays(event, missedRelays)
+                            }
+                    }
+                }
             }
         }
     }
