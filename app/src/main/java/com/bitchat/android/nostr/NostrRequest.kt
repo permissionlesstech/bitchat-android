@@ -115,7 +115,22 @@ sealed class NostrResponse {
     data class Notice(
         val message: String
     ) : NostrResponse()
-    
+
+    /**
+     * CLOSED response - relay closed a subscription (NIP-01)
+     */
+    data class Closed(
+        val subscriptionId: String,
+        val message: String
+    ) : NostrResponse()
+
+    /**
+     * AUTH response - relay authentication challenge (NIP-42)
+     */
+    data class Auth(
+        val challenge: String
+    ) : NostrResponse()
+
     /**
      * Unknown response type
      */
@@ -171,6 +186,24 @@ sealed class NostrResponse {
                             Unknown(jsonArray.toString())
                         }
                     }
+
+                    "CLOSED" -> {
+                        val subscriptionId = jsonArray.stringAt(1)
+                        val message = jsonArray.stringAt(2)
+                        if (subscriptionId != null && message != null) {
+                            Closed(subscriptionId, message)
+                        } else {
+                            Unknown(jsonArray.toString())
+                        }
+                    }
+
+                    "AUTH" -> {
+                        if (jsonArray.size() >= 2) {
+                            Auth(jsonArray[1].asString)
+                        } else {
+                            Unknown(jsonArray.toString())
+                        }
+                    }
                     
                     else -> Unknown(jsonArray.toString())
                 }
@@ -191,6 +224,13 @@ sealed class NostrResponse {
             )
         }
         
+        private fun JsonArray.stringAt(index: Int): String? {
+            if (index !in 0 until size()) return null
+            val element = get(index) ?: return null
+            val primitive = element.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+            return primitive.takeIf { it.isString }?.asString
+        }
+
         private fun parseTagsFromJson(tagsArray: JsonArray?): List<List<String>> {
             if (tagsArray == null) return emptyList()
             

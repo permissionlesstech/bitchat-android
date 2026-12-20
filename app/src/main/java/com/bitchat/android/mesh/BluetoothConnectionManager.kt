@@ -38,7 +38,21 @@ class BluetoothConnectionManager(
     // Component managers
     private val permissionManager = BluetoothPermissionManager(context)
     private val connectionTracker = BluetoothConnectionTracker(connectionScope, powerManager)
-    private val packetBroadcaster = BluetoothPacketBroadcaster(connectionScope, connectionTracker, fragmentManager, myPeerID)
+    private val packetBroadcaster = BluetoothPacketBroadcaster(
+        connectionScope = connectionScope,
+        connectionTracker = connectionTracker,
+        fragmentManager = fragmentManager,
+        myPeerID = myPeerID,
+        onDeadLink = ::handleDeadLink
+    )
+
+    private fun handleDeadLink(deviceAddress: String, linkID: String) {
+        val removed = connectionTracker.removeDeviceConnectionIfCurrent(deviceAddress, linkID) ?: return
+        if (removed.isClient) {
+            connectionTracker.closeClientConnections(listOf(removed))
+        }
+        componentDelegate.onDeviceDisconnected(removed.device, removed.linkID, removed.observedPeerID)
+    }
     
     // Delegate for component managers to call back to main manager
     private val componentDelegate = object : BluetoothConnectionManagerDelegate {
@@ -61,15 +75,19 @@ class BluetoothConnectionManager(
             delegate?.onPacketReceived(packet, peerID, device, ingressLinkID)
         }
         
-        override fun onDeviceConnected(device: BluetoothDevice) {
+        override fun onDeviceConnected(device: BluetoothDevice, linkID: String?, isClient: Boolean) {
             // Trigger limit enforcement immediately upon any new connection
             enforceStrictLimits()
-            delegate?.onDeviceConnected(device)
+            delegate?.onDeviceConnected(device, linkID, isClient)
         }
 
         override fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?) {
             packetBroadcaster.onLinkDisconnected(device.address, linkID)
             delegate?.onDeviceDisconnected(device, linkID, peerID)
+        }
+
+        override fun onServerLinkUnsubscribed(deviceAddress: String, linkID: String) {
+            packetBroadcaster.onServerLinkUnsubscribed(deviceAddress, linkID)
         }
 
         override fun onGattClientWriteComplete(deviceAddress: String, linkID: String, status: Int) {
@@ -98,14 +116,30 @@ class BluetoothConnectionManager(
     // Delegate for callbacks
     var delegate: BluetoothConnectionManagerDelegate? = null
     
-    // Public property for address-peer mapping
-    val addressPeerMap get() = connectionTracker.addressPeerMap
-
+    // Read-only link & peer observation queries backed by connectionTracker
     fun observePeerIfCurrent(deviceAddress: String, linkID: String, peerID: String): Boolean =
         connectionTracker.observePeerIfCurrent(deviceAddress, linkID, peerID)
 
-    fun getCurrentLinkID(deviceAddress: String): String? =
-        connectionTracker.getCurrentLinkID(deviceAddress)
+    fun isLinkCurrent(deviceAddress: String, linkID: String): Boolean =
+        connectionTracker.isLinkCurrent(deviceAddress, linkID)
+
+    fun getObservedPeerForLink(deviceAddress: String, linkID: String): String? =
+        connectionTracker.getObservedPeerForLink(deviceAddress, linkID)
+
+    fun getObservedPeerForAddress(deviceAddress: String): String? =
+        connectionTracker.getObservedPeerForAddress(deviceAddress)
+
+    fun hasObservedAddress(deviceAddress: String): Boolean =
+        connectionTracker.hasObservedAddress(deviceAddress)
+
+    fun hasObservedPeer(peerID: String): Boolean =
+        connectionTracker.hasObservedPeer(peerID)
+
+    fun getAddressForObservedPeer(peerID: String): String? =
+        connectionTracker.getAddressForObservedPeer(peerID)
+
+    fun getAddressPeerSnapshot(): Map<String, String> =
+        connectionTracker.getAddressPeerSnapshot()
 
     private fun isBleTransportEnabled(): Boolean {
         return try {
@@ -420,7 +454,7 @@ class BluetoothConnectionManager(
     // Debug snapshots for connected devices
     fun getConnectedDeviceEntries(): List<Triple<String, Boolean, Int?>> {
         return try {
-            connectionTracker.getConnectedDevices().values.map { dc ->
+            connectionTracker.getAllConnections().map { dc ->
                 val rssi = if (dc.rssi != Int.MIN_VALUE) dc.rssi else null
                 Triple(dc.device.address, dc.isClient, rssi)
             }
@@ -432,10 +466,6 @@ class BluetoothConnectionManager(
     // Expose local adapter address for debug UI
     fun getLocalAdapterAddress(): String? = try { bluetoothAdapter?.address } catch (e: Exception) { null }
 
-    fun isClientConnection(address: String): Boolean? {
-        return try { connectionTracker.getConnectedDevices()[address]?.isClient } catch (e: Exception) { null }
-    }
-
     /**
      * Public: connect/disconnect helpers for debug UI
      */
@@ -443,7 +473,19 @@ class BluetoothConnectionManager(
         if (!isActive || !isBleTransportEnabled()) return false
         return clientManager.connectToAddress(address)
     }
-    fun disconnectAddress(address: String) { connectionTracker.disconnectDevice(address) }
+
+    fun disconnectAddress(address: String) {
+        val removed = connectionTracker.removeAllConnectionsForAddress(address)
+        removed.forEach { conn ->
+            if (!conn.isClient) {
+                serverManager.disconnectDevice(conn.device)
+            }
+        }
+        connectionTracker.closeClientConnections(removed)
+        removed.forEach { conn ->
+            componentDelegate.onDeviceDisconnected(conn.device, conn.linkID, conn.observedPeerID)
+        }
+    }
 
 
     // Optionally disconnect all connections (server and client)
@@ -497,8 +539,9 @@ interface BluetoothConnectionManagerDelegate {
         device: BluetoothDevice?,
         ingressLinkID: String
     )
-    fun onDeviceConnected(device: BluetoothDevice)
+    fun onDeviceConnected(device: BluetoothDevice, linkID: String? = null, isClient: Boolean = false)
     fun onDeviceDisconnected(device: BluetoothDevice, linkID: String?, peerID: String?)
+    fun onServerLinkUnsubscribed(deviceAddress: String, linkID: String) = Unit
     fun onRSSIUpdated(deviceAddress: String, rssi: Int)
     fun onGattClientWriteComplete(deviceAddress: String, linkID: String, status: Int) = Unit
     fun onGattServerNotificationComplete(deviceAddress: String, linkID: String?, status: Int) = Unit
