@@ -1741,7 +1741,8 @@ fun PrivateChatSheet(
     peerID: String,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
-    onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() }
+    onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
+    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
@@ -1760,7 +1761,6 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
-    var showWalkieTalkie by remember(peerID) { mutableStateOf(false) }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -1920,13 +1920,6 @@ fun PrivateChatSheet(
     val liveTalkers by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
     }.collectAsStateWithLifecycle()
-    if (isPresented && showWalkieTalkie && walkieTarget != null) {
-        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
-            target = walkieTarget,
-            viewModel = viewModel,
-            onDismiss = { showWalkieTalkie = false }
-        )
-    }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -2081,7 +2074,7 @@ fun PrivateChatSheet(
                         titleTrailing = walkieTarget?.let { target ->
                             {
                                 WalkieTalkieHeaderButton(
-                                    onClick = { showWalkieTalkie = true },
+                                    onClick = { onOpenWalkieTalkie(target) },
                                     isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
                                         .talkerFor(target, liveTalkers) != null
                                 )

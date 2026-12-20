@@ -49,6 +49,7 @@ import com.bitchat.android.navigation.ScreenTransitions
 import com.bitchat.android.navigation.SecurityVerificationRoute
 import com.bitchat.android.navigation.SessionDialogs
 import com.bitchat.android.navigation.VerificationRoute
+import com.bitchat.android.navigation.WalkieTalkieRoute
 import com.bitchat.android.navigation.rootRouteFor
 import com.bitchat.android.navigation.sheetEntry
 import com.bitchat.android.onboarding.AppPhase
@@ -213,6 +214,7 @@ class MainActivity : OrientationAwareActivity() {
                     val routeConversationID = when (route) {
                         is PrivateChatRoute -> route.conversationID
                         is SecurityVerificationRoute -> route.conversationID
+                        is WalkieTalkieRoute -> route.peerID
                         else -> null
                     }
                     routeConversationID != null &&
@@ -260,6 +262,13 @@ class MainActivity : OrientationAwareActivity() {
                     when {
                         topRoute is PrivateChatRoute ->
                             liveVoiceManager.showDirectMessage(topRoute.conversationID)
+                        topRoute is WalkieTalkieRoute -> {
+                            if (topRoute.peerID != null) {
+                                liveVoiceManager.showDirectMessage(topRoute.peerID)
+                            } else {
+                                liveVoiceManager.showPublicMesh()
+                            }
+                        }
                         topRoute == ChatRoute &&
                             currentChannel == null &&
                             selectedLocationChannel is ChannelID.Mesh ->
@@ -289,6 +298,7 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenAbout = { navigator.goTo(AboutRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
+                                onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenChatUser = { nick, msgId ->
                                     navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
                                 },
@@ -317,6 +327,15 @@ class MainActivity : OrientationAwareActivity() {
                                 },
                                 onShowSecurityVerification = { convId ->
                                     navigator.goTo(SecurityVerificationRoute(convId))
+                                },
+                                onOpenWalkieTalkie = { target ->
+                                    navigator.goTo(
+                                        WalkieTalkieRoute(
+                                            peerID = target.peerID,
+                                            meshPeerID = target.meshPeerID,
+                                            displayName = target.displayName
+                                        )
+                                    )
                                 }
                             )
                         }
@@ -377,6 +396,31 @@ class MainActivity : OrientationAwareActivity() {
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
                                 peerIDOverride = route.conversationID
+                            )
+                        }
+
+                        sheetEntry<WalkieTalkieRoute> { route ->
+                            if (route.peerID == null &&
+                                (currentChannel != null || selectedLocationChannel !is ChannelID.Mesh)
+                            ) {
+                                LaunchedEffect(route, currentChannel, selectedLocationChannel) {
+                                    navigator.remove(route)
+                                }
+                                return@sheetEntry
+                            }
+                            val target = if (route.peerID != null) {
+                                com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+                                    peerID = route.peerID,
+                                    meshPeerID = route.meshPeerID ?: route.peerID,
+                                    displayName = route.displayName.orEmpty()
+                                )
+                            } else {
+                                com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh
+                            }
+                            com.bitchat.android.ui.walkie.WalkieTalkieContent(
+                                target = target,
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(route) }
                             )
                         }
                     }

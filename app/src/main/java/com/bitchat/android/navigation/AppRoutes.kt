@@ -46,6 +46,13 @@ data class ChatUserRoute(
 @Serializable
 data class SecurityVerificationRoute(val conversationID: String) : AppRoute, SheetRoute
 
+@Serializable
+data class WalkieTalkieRoute(
+    val peerID: String? = null,
+    val meshPeerID: String? = null,
+    val displayName: String? = null
+) : AppRoute, SheetRoute
+
 /**
  * Exhaustive, ProGuard-safe Bundle codec for [AppRoute] entries saved across process death.
  */
@@ -64,6 +71,11 @@ object AppRouteCodec {
         is VerificationRoute -> "verification$SEP${route.peerID.orEmpty()}"
         is ChatUserRoute -> "chat_user$SEP${route.nickname}$SEP${route.messageID.orEmpty()}"
         is SecurityVerificationRoute -> "security_verification$SEP${route.conversationID}"
+        is WalkieTalkieRoute -> if (route.peerID == null) {
+            "walkie_talkie"
+        } else {
+            "walkie_talkie$SEP${route.peerID}$SEP${route.meshPeerID.orEmpty()}$SEP${route.displayName.orEmpty()}"
+        }
         else -> null
     }
 
@@ -84,6 +96,18 @@ object AppRouteCodec {
             }
             "security_verification" ->
                 parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::SecurityVerificationRoute)
+            "walkie_talkie" -> {
+                val peerID = parts.getOrNull(1)?.takeIf(String::isNotEmpty)
+                if (peerID == null) {
+                    WalkieTalkieRoute()
+                } else {
+                    WalkieTalkieRoute(
+                        peerID = peerID,
+                        meshPeerID = parts.getOrNull(2)?.takeIf(String::isNotEmpty) ?: peerID,
+                        displayName = parts.getOrNull(3).orEmpty()
+                    )
+                }
+            }
             else -> null
         }
     }

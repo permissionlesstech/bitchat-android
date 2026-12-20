@@ -65,6 +65,7 @@ fun ChatScreen(
     onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
     onOpenLocationChannels: () -> Unit = {},
     onOpenPlaceFeed: () -> Unit = {},
+    onOpenWalkieTalkie: () -> Unit = {},
     onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
     onRequestPanicConfirmation: () -> Unit = {},
     composerResetGeneration: Int = 0
@@ -89,12 +90,10 @@ fun ChatScreen(
     val privateChatSheetPeer by viewModel.privateChatSheetPeer.collectAsStateWithLifecycle()
 
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
-    var showWalkieTalkie by remember { mutableStateOf(false) }
     var lastComposerResetGeneration by remember { mutableIntStateOf(composerResetGeneration) }
     if (composerResetGeneration != lastComposerResetGeneration) {
         lastComposerResetGeneration = composerResetGeneration
         messageText = TextFieldValue("")
-        showWalkieTalkie = false
     }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
     var viewerImagePaths by remember { mutableStateOf(emptyList<String>()) }
@@ -118,11 +117,6 @@ fun ChatScreen(
 
     // Get location channel info for timeline switching
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
-    val isMeshTimeline =
-        currentChannel == null &&
-            selectedLocationChannel is ChannelID.Mesh &&
-            selectedPrivatePeer == null &&
-            privateChatSheetPeer == null
 
     // Determine what messages to show based on current context (unified timelines)
     // Legacy private chat timeline removed - private chats now exclusively use PrivateChatSheet
@@ -429,7 +423,7 @@ fun ChatScreen(
             },
             onWalkieTalkieClick = {
                 focusManager.clearFocus()
-                showWalkieTalkie = true
+                onOpenWalkieTalkie()
             }
         )
 
@@ -495,17 +489,6 @@ fun ChatScreen(
             initialIndex = initialViewerIndex,
             onClose = { showFullScreenImageViewer = false }
         )
-    }
-
-    // Only while the mesh timeline is the conversation behind it: that is where its voices go.
-    if (showWalkieTalkie && isMeshTimeline) {
-        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
-            target = com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh,
-            viewModel = viewModel,
-            onDismiss = { showWalkieTalkie = false }
-        )
-    } else if (showWalkieTalkie) {
-        LaunchedEffect(Unit) { showWalkieTalkie = false }
     }
 }
 

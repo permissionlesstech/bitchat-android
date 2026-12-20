@@ -57,7 +57,10 @@ class AppShutdownCoordinator internal constructor(
         powerManager = powerManager,
         restarter = restarter,
         stopTor = { app -> torManager.get().applyMode(app, TorMode.OFF) },
-        awaitConversations = { AppStateStore.awaitConversationPersistence() },
+        awaitConversations = {
+            runCatching { AppStateStore.awaitConversationPersistence() }
+            runCatching { MeshServiceHolder.awaitArchiveIdle() }
+        },
         clearAppState = { AppStateStore.clear() },
         scope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
         killProcess = {

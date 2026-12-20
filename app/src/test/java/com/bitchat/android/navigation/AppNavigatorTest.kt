@@ -165,7 +165,9 @@ class AppNavigatorTest {
             VerificationRoute("peer-1"),
             ChatUserRoute("alice", null),
             ChatUserRoute("alice", "msg-1"),
-            SecurityVerificationRoute("conv-1")
+            SecurityVerificationRoute("conv-1"),
+            WalkieTalkieRoute(),
+            WalkieTalkieRoute(peerID = "peer-1", meshPeerID = "mesh-1", displayName = "alice")
         )
         val coveredClasses = sampleRoutes.map { it::class }.toSet()
         val declaredClasses = AppRoute::class.sealedSubclasses.toSet()
