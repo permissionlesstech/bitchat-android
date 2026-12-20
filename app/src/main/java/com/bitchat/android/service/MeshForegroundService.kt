@@ -124,6 +124,9 @@ class MeshForegroundService : Service() {
     private var isInForeground: Boolean = false
     private var isShuttingDown: Boolean = false
     private var lastNotifiedPeerCount: Int? = null
+    private var lastNotificationUpdateAtMs: Long = 0L
+    private var pendingNotificationJob: Job? = null
+    private val minNotificationUpdateIntervalMs = 5_000L
 
     override fun onCreate() {
         super.onCreate()
@@ -251,6 +254,12 @@ class MeshForegroundService : Service() {
             android.util.Log.d("MeshForegroundService", "Ensuring mesh service is started")
             val service = MeshServiceHolder.getUnifiedOrCreate(applicationContext)
             service.startServices()
+            try {
+                com.bitchat.android.services.ContactDirectory.initialize(applicationContext) { service }
+                com.bitchat.android.services.MessageRouter.getInstance(applicationContext, service)
+            } catch (e: Exception) {
+                android.util.Log.e("MeshForegroundService", "Failed to initialize message router: ${e.message}")
+            }
         } catch (e: Exception) {
             android.util.Log.e("MeshForegroundService", "Failed to start mesh service: ${e.message}")
         }
@@ -263,16 +272,32 @@ class MeshForegroundService : Service() {
         }
         val count = getUnifiedActivePeerCount()
         if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
-            if (lastNotifiedPeerCount != count) {
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)) {
+                pendingNotificationJob?.cancel()
+                pendingNotificationJob = null
                 startForegroundCompat(buildNotification(count))
                 lastNotifiedPeerCount = count
+                lastNotificationUpdateAtMs = nowMs
+            } else if (lastNotifiedPeerCount != count) {
+                val remainingMs = (minNotificationUpdateIntervalMs - (nowMs - lastNotificationUpdateAtMs)).coerceAtLeast(1L)
+                pendingNotificationJob?.cancel()
+                pendingNotificationJob = scope.launch {
+                    kotlinx.coroutines.delay(remainingMs)
+                    if (isInForeground && !isShuttingDown) {
+                        updateNotification(force = true)
+                    }
+                }
             }
         } else if (force) {
+            pendingNotificationJob?.cancel()
+            pendingNotificationJob = null
             // If disabled and forced, make sure to remove any prior foreground state
             try { stopForeground(false) } catch (_: Exception) { }
             clearMeshNotifications()
             isInForeground = false
             lastNotifiedPeerCount = null
+            lastNotificationUpdateAtMs = 0L
         }
     }
 
@@ -330,7 +355,7 @@ class MeshForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(content)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -397,6 +422,8 @@ class MeshForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        pendingNotificationJob?.cancel()
+        pendingNotificationJob = null
         updateJob?.cancel()
         updateJob = null
         // Cancel the service coroutine scope to prevent leaks
@@ -410,4 +437,17 @@ class MeshForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+}
+
+internal fun shouldUpdateNotification(
+    lastNotifiedCount: Int?,
+    currentCount: Int,
+    nowMs: Long,
+    lastUpdatedAtMs: Long,
+    minIntervalMs: Long,
+    force: Boolean
+): Boolean {
+    if (lastNotifiedCount == currentCount) return false
+    if (force || lastNotifiedCount == null) return true
+    return (nowMs - lastUpdatedAtMs) >= minIntervalMs
 }

@@ -21,4 +21,18 @@ internal object GeohashNostrPrivacyPolicy {
         addAll(userSelectedGeohashes)
         if (liveLocationEnabled) addAll(liveLocationGeohashes)
     }
+
+    /**
+     * Passive channel sampling never reveals building-level precision. Explicit bookmarks remain
+     * eligible because saving one is an intentional user action.
+     */
+    fun geohashesForSampling(
+        availableChannels: List<GeohashChannel>,
+        bookmarks: Collection<String>,
+    ): List<String> = buildSet {
+        availableChannels
+            .filter { it.level != GeohashChannelLevel.BUILDING }
+            .mapTo(this) { it.geohash }
+        addAll(bookmarks)
+    }.toList()
 }
