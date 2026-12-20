@@ -183,7 +183,8 @@ internal class CarrierRelayEngine(
 
     data class PendingDownlink(
         val scope: String,
-        val event: NostrEvent
+        val event: NostrEvent,
+        val allowPublishedEvent: Boolean = false
     )
 
     val meshBroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
@@ -215,9 +216,12 @@ internal class CarrierRelayEngine(
             publishedEventIds.contains(eventId) ||
             _queuedUplinks.any { it.event.id == eventId }
 
-    fun isAlreadyHandledForDownlink(eventId: String): Boolean =
+    fun isAlreadyHandledForDownlink(
+        eventId: String,
+        allowPublishedEvent: Boolean = false
+    ): Boolean =
         meshBroadcastEventIds.contains(eventId) ||
-            publishedEventIds.contains(eventId) ||
+            (!allowPublishedEvent && publishedEventIds.contains(eventId)) ||
             rebroadcastEventIds.contains(eventId) ||
             _pendingDownlinks.any { it.event.id == eventId }
 
@@ -256,11 +260,12 @@ internal class CarrierRelayEngine(
         scope: String,
         event: NostrEvent,
         useJitter: Boolean,
+        allowPublishedEvent: Boolean = false,
         shouldSuppressAtSend: (PendingDownlink) -> Boolean = { false },
         emitBroadcast: (PendingDownlink) -> Boolean
     ) {
-        if (isAlreadyHandledForDownlink(event.id)) return
-        _pendingDownlinks.add(PendingDownlink(scope, event))
+        if (isAlreadyHandledForDownlink(event.id, allowPublishedEvent = allowPublishedEvent)) return
+        _pendingDownlinks.add(PendingDownlink(scope, event, allowPublishedEvent = allowPublishedEvent))
         while (_pendingDownlinks.size > config.maxPendingDownlinks) {
             // Drop-oldest: fresher chat is worth more. Dropped items are NOT in
             // rebroadcastEventIds, so a later relay redelivery stays retryable.
@@ -292,7 +297,7 @@ internal class CarrierRelayEngine(
             val item = _pendingDownlinks.removeAt(0)
             if (!isFresh(item.event)) continue
             if (meshBroadcastEventIds.contains(item.event.id) ||
-                publishedEventIds.contains(item.event.id) ||
+                (!item.allowPublishedEvent && publishedEventIds.contains(item.event.id)) ||
                 rebroadcastEventIds.contains(item.event.id)
             ) {
                 continue

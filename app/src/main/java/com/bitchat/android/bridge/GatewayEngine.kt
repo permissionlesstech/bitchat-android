@@ -201,6 +201,15 @@ internal class GatewayEngine(
             if (deps.currentGeohash()?.equals(canonical, ignoreCase = true) == true) {
                 deps.injectInboundGeohashEvent(event, canonical)
             }
+            // Broadcast once to other offline mesh peers in the same geohash channel while
+            // still respecting the downlink airtime budget and relay-echo loop suppression.
+            relay.enqueueDownlink(
+                scope = canonical,
+                event = event,
+                useJitter = false,
+                allowPublishedEvent = true,
+                emitBroadcast = ::emitDownlinkBroadcast
+            )
         }
     }
 

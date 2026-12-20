@@ -101,6 +101,8 @@ object ReactionTargets {
         return when {
             MessageReactionCodec.isReaction(message) -> null
             message.wireMessageID != null -> message.wireMessageID
+            message.isBridged && !message.bridgeRadioMessageIdHint.isNullOrBlank() ->
+                message.bridgeRadioMessageIdHint
             message.isPrivate -> message.id
             sender == null || sender.startsWith(OWN_GEOHASH_SENDER_PREFIX) -> null
             MESH_PEER_ID.matches(sender) ->
@@ -242,7 +244,12 @@ class ReactionAggregator {
                 ?: ReactionTargets.targetID(message)?.also { sharedIDs[message.id] = it }
                 ?: continue
             val key = ReactionTargets.shortKey(sharedID)
-            if (key in wanted) targets[key] = message to sharedID
+            if (key in wanted) {
+                val existing = targets[key]
+                if (existing == null || !message.isBridged || existing.first.isBridged) {
+                    targets[key] = message to sharedID
+                }
+            }
         }
 
         // Insertion order keeps chips in the order the emoji were first used.

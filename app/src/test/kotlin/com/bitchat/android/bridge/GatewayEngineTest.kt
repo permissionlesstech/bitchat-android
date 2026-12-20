@@ -127,10 +127,57 @@ class GatewayEngineTest {
         assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
         assertEquals(1, h.published.size)
         assertEquals(1, h.injected.size)
+        // Accepted deposit broadcasts once as FROM_GATEWAY so other offline peers in the same
+        // geohash channel receive it.
+        assertEquals(1, h.broadcasts.size)
+        val decodedDownlink = requireNotNull(NostrCarrierPacket.decode(h.broadcasts.single()))
+        assertEquals(NostrCarrierPacket.Direction.FROM_GATEWAY, decodedDownlink.direction)
+        assertEquals("evt-deposit-1", decodedDownlink.toNostrEvent()?.id)
 
-        // Relay echoes our own uplink back: Loop rule 2 must suppress downlink rebroadcast.
+        // Relay echoes our own uplink back: loop suppression must NOT broadcast a second time.
         h.engine.rebroadcastRelayEvent(event, "u4pruy")
-        assertTrue(h.broadcasts.isEmpty())
+        assertEquals(1, h.broadcasts.size)
+    }
+
+    @Test
+    fun acceptedDepositQueuedUnderDownlinkBudgetDrainsOnceWithoutDroppingOnPublishedId() {
+        val h = Harness(relaysConnected = true, currentGeohash = "u4pruy")
+        h.engine.setEnabled(true)
+
+        // Saturate the 30/min downlink budget with relay events.
+        repeat(30) { i ->
+            h.engine.rebroadcastRelayEvent(h.makeEvent("evt-budget-$i"), "u4pruy")
+        }
+        assertEquals(30, h.broadcasts.size)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+
+        // Offline peer A deposits a TO_GATEWAY event while the downlink window is full.
+        val deposit = h.makeEvent("evt-deposit-queued")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", deposit)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
+        assertEquals(1, h.published.size)
+        assertEquals(30, h.broadcasts.size)
+        assertEquals(1, h.engine.pendingDownlinkCount)
+
+        // Relay echo arrives while deposit is still queued: must not enqueue a duplicate.
+        h.engine.rebroadcastRelayEvent(deposit, "u4pruy")
+        assertEquals(1, h.engine.pendingDownlinkCount)
+        assertEquals(30, h.broadcasts.size)
+
+        // Advance past the 60-second window and fire the drain timer: queued deposit drains once.
+        h.nowMs += 61_000L
+        h.fireTimers()
+        assertEquals(31, h.broadcasts.size)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+        val drained = requireNotNull(NostrCarrierPacket.decode(h.broadcasts.last()))
+        assertEquals(NostrCarrierPacket.Direction.FROM_GATEWAY, drained.direction)
+        assertEquals("evt-deposit-queued", drained.toNostrEvent()?.id)
+
+        // Subsequent relay echo after drain is still suppressed.
+        h.engine.rebroadcastRelayEvent(deposit, "u4pruy")
+        assertEquals(31, h.broadcasts.size)
     }
 
     @Test
