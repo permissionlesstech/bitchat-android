@@ -450,6 +450,97 @@ class GossipSyncManagerTest {
         manager.stop()
     }
 
+    @Test
+    fun `replacement manager in MeshServiceHolder awaits retiring flush before restoring archive`() {
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/handoff-archive.bin")
+        val saveStarted = java.util.concurrent.CountDownLatch(1)
+        val releaseSave = java.util.concurrent.CountDownLatch(1)
+        val loadStartedBeforeSaveFinished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val saveFinished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val archive = object : GossipMessageArchive(archiveFile) {
+            override fun save(packets: List<BitchatPacket>): Boolean {
+                saveStarted.countDown()
+                assertTrue(releaseSave.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                val ok = super.save(packets)
+                saveFinished.set(true)
+                return ok
+            }
+
+            override fun load(nowMs: Long, maxAgeMs: Long, maxFutureSkewMs: Long): List<BitchatPacket> {
+                if (!saveFinished.get()) {
+                    loadStartedBeforeSaveFinished.set(true)
+                }
+                return super.load(nowMs, maxAgeMs, maxFutureSkewMs)
+            }
+        }
+        val ioScope = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        )
+        try {
+            com.bitchat.android.service.MeshServiceHolder.clear()
+            val manager1 = GossipSyncManager(
+                myPeerID = myPeerId,
+                scope = ioScope,
+                configProvider = defaultConfig(),
+                ioDispatcher = kotlinx.coroutines.Dispatchers.IO,
+                wallClockMs = { nowMs.get() },
+                archive = archive
+            )
+            com.bitchat.android.service.MeshServiceHolder.setGossipManager(manager1) { it }
+            manager1.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 1_000L, "from-manager-1"))
+
+            // Ordinary teardown schedules final flush asynchronously without blocking caller thread.
+            com.bitchat.android.service.MeshServiceHolder.clear()
+            assertTrue(saveStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+            // Replacement manager starts while manager1's final flush is still blocked in save().
+            val manager2 = GossipSyncManager(
+                myPeerID = myPeerId,
+                scope = ioScope,
+                configProvider = defaultConfig(),
+                ioDispatcher = kotlinx.coroutines.Dispatchers.IO,
+                wallClockMs = { nowMs.get() },
+                archive = archive
+            )
+            com.bitchat.android.service.MeshServiceHolder.setGossipManager(manager2) { it }
+            manager2.start()
+
+            // Release manager1's save and wait for manager2's restore to finish.
+            releaseSave.countDown()
+            kotlinx.coroutines.runBlocking { manager2.awaitArchiveIdle() }
+
+            assertFalse(
+                "Replacement manager must not load archive before retiring manager's flush completes",
+                loadStartedBeforeSaveFinished.get()
+            )
+            val sent = java.util.Collections.synchronizedList(mutableListOf<BitchatPacket>())
+            val packetSent = java.util.concurrent.CountDownLatch(1)
+            manager2.delegate = object : GossipSyncManager.Delegate {
+                override fun sendPacket(packet: BitchatPacket) = Unit
+                override fun sendPacketToPeer(peerID: String, packet: BitchatPacket) {
+                    sent.add(packet)
+                    packetSent.countDown()
+                }
+                override fun signPacketForBroadcast(packet: BitchatPacket) = packet
+            }
+            manager2.handleRequestSync(
+                requesterA,
+                RequestSyncPacket(8, 1, ByteArray(0), SyncTypeFlags.MESSAGE)
+            )
+            assertTrue(packetSent.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(listOf("from-manager-1"), sent.map { String(it.payload) })
+            manager2.stop()
+        } finally {
+            releaseSave.countDown()
+            com.bitchat.android.service.MeshServiceHolder.clear()
+            kotlinx.coroutines.runBlocking {
+                com.bitchat.android.service.MeshServiceHolder.awaitArchiveIdle()
+            }
+            ioScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        }
+    }
+
     private fun createManager(
         scope: TestScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,

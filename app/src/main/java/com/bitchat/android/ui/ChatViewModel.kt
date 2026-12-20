@@ -1759,7 +1759,7 @@ class ChatViewModel(
             wipeComplete = false
         }
         val archiveWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager?.awaitArchiveIdle()
+            com.bitchat.android.service.MeshServiceHolder.awaitArchiveIdle()
             com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())
         }
         if (!archiveWiped) {

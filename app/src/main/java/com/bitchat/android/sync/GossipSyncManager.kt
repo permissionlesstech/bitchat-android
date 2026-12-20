@@ -120,28 +120,37 @@ class GossipSyncManager(
     // Per-requesting-peer response timestamps for rate limiting (max 8 per 30s)
     private val peerResponseTimestamps = ConcurrentHashMap<String, ArrayDeque<Long>>()
 
-    // Archive coordination: all file I/O runs serialized off the caller/main thread on a
-    // SupervisorJob-backed single-threaded IO dispatcher so stop() flushes survive serviceScope
-    // teardown. Operations are enqueued onto archiveOpQueue inside synchronized(messages) in
-    // exact revision order, and every generation/revision check + save/wipe executes atomically
-    // under archiveIoLock so older snapshots can never overwrite newer revisions or cleared state.
+    // Archive coordination: all file I/O (startup restore, saves, and wipes) runs serialized off
+    // the caller/main thread on a SupervisorJob-backed single-threaded IO dispatcher so stop()
+    // flushes survive serviceScope teardown. Operations are enqueued onto archiveOpQueue inside
+    // synchronized(messages) in exact revision order, optional cross-instance prerequisites
+    // complete asynchronously before any I/O runs, and every generation/revision check + save/wipe
+    // executes atomically under archiveIoLock.
     private sealed class ArchiveOp(val generation: Long, val revision: Long) {
-        class Save(generation: Long, revision: Long, val snapshot: List<BitchatPacket>) :
-            ArchiveOp(generation, revision)
+        class Restore(generation: Long, val clearEpoch: Long) : ArchiveOp(generation, 0L)
 
-        class Wipe(generation: Long, revision: Long) : ArchiveOp(generation, revision)
+        sealed class Write(generation: Long, revision: Long) : ArchiveOp(generation, revision)
+
+        class Save(generation: Long, revision: Long, val snapshot: List<BitchatPacket>) :
+            Write(generation, revision)
+
+        class Wipe(generation: Long, revision: Long) : Write(generation, revision)
     }
 
     private enum class ArchiveWriteOutcome { WRITTEN, STALE, FAILED }
 
     private val archiveRestored = AtomicBoolean(false)
     private val archiveGeneration = AtomicLong(0L)
+    private var inMemoryClearEpoch: Long = 0L
     private var archiveRevision: Long = 0L
     private var archiveScheduledRevision: Long = 0L
     private var archivePersistedRevision: Long = 0L
     private var archivePendingWipe: Boolean = false
     private val archiveOpQueue = ArrayDeque<ArchiveOp>()
     private var archiveDrainJob: Job? = null
+    private val archivePrerequisiteLock = Any()
+    private var archivePrerequisite: (suspend () -> Unit)? = null
+    private var archivePrerequisiteInFlight: CompletableDeferred<Unit>? = null
     @OptIn(ExperimentalCoroutinesApi::class)
     private val archiveIoScope = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(1))
     private val archiveIoLock = Any()
@@ -173,7 +182,6 @@ class GossipSyncManager(
     private var responseJob: Job? = null
     private var periodicJob: Job? = null
     private var cleanupJob: Job? = null
-    private var restoreJob: Job? = null
     private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
 
     private fun invalidateSnapshotCache(clearReferences: Boolean = false) {
@@ -265,7 +273,6 @@ class GossipSyncManager(
         }
         periodicJob?.cancel(); periodicJob = null
         cleanupJob?.cancel(); cleanupJob = null
-        restoreJob?.cancel(); restoreJob = null
     }
 
     @Synchronized
@@ -275,7 +282,6 @@ class GossipSyncManager(
             responseJob?.cancel()
             responseJob = null
         }
-        restoreJob?.cancel(); restoreJob = null
         val wipeJob = synchronized(messages) {
             messages.clear()
             if (wipeArchive) {
@@ -293,6 +299,14 @@ class GossipSyncManager(
                     null
                 }
             } else {
+                inMemoryClearEpoch++
+                val currentGen = archiveGeneration.get()
+                val hasPendingSaveForCurrentGen = archiveOpQueue.any {
+                    it is ArchiveOp.Save && it.generation == currentGen
+                }
+                if (!hasPendingSaveForCurrentGen) {
+                    archiveOpQueue.removeAll { it is ArchiveOp.Restore }
+                }
                 if (!archivePendingWipe) {
                     val nextRev = ++archiveRevision
                     archiveScheduledRevision = nextRev
@@ -312,6 +326,24 @@ class GossipSyncManager(
             wipeJob.start()
         }
         Log.d(TAG, "Cleared gossip sync caches (wipeArchive=$wipeArchive)")
+    }
+
+    /**
+     * Registers an asynchronous prerequisite (such as a retiring manager's [awaitArchiveIdle])
+     * that must complete before this manager performs any archive restore, save, or wipe I/O.
+     */
+    internal fun setArchivePrerequisite(prerequisite: suspend () -> Unit) {
+        synchronized(archivePrerequisiteLock) {
+            val existing = archivePrerequisite
+            archivePrerequisite = if (existing == null) {
+                prerequisite
+            } else {
+                {
+                    existing()
+                    prerequisite()
+                }
+            }
+        }
     }
 
     /** Schedules an off-main-thread flush of the dirty public message archive (e.g. on stop/background). */
@@ -337,7 +369,7 @@ class GossipSyncManager(
         return job
     }
 
-    /** Suspends until all previously queued archive save/wipe tasks have completed on [archiveIoScope]. */
+    /** Suspends until all previously queued archive restore/save/wipe tasks have completed on [archiveIoScope]. */
     suspend fun awaitArchiveIdle() {
         while (true) {
             val pending = synchronized(messages) { archiveDrainJob }
@@ -347,7 +379,13 @@ class GossipSyncManager(
                 continue
             }
             val done = CompletableDeferred<Unit>()
-            archiveIoScope.launch { done.complete(Unit) }
+            archiveIoScope.launch {
+                try {
+                    awaitArchivePrerequisite()
+                } finally {
+                    done.complete(Unit)
+                }
+            }
             done.await()
             if (synchronized(messages) { archiveOpQueue.isEmpty() && archiveDrainJob == null }) {
                 return
@@ -793,19 +831,19 @@ class GossipSyncManager(
     }
 
     private fun launchArchiveRestoreIfNeeded() {
-        val store = archive ?: return
-        if (!archiveRestored.compareAndSet(false, true)) return
-        val gen = archiveGeneration.get()
-        restoreJob?.cancel()
-        restoreJob = archiveIoScope.launch {
-            restoreFromArchive(store, gen)
+        if (archive == null) return
+        val job = synchronized(messages) {
+            if (!archiveRestored.compareAndSet(false, true)) return
+            scheduleArchiveOpLocked(ArchiveOp.Restore(archiveGeneration.get(), inMemoryClearEpoch))
         }
+        job.start()
     }
 
-    private fun restoreFromArchive(store: GossipMessageArchive, expectedGeneration: Long) {
+    private fun executeRestoreOp(op: ArchiveOp.Restore) {
+        val store = archive ?: return
         val now = wallClockMs()
         val restored = synchronized(archiveIoLock) {
-            if (archiveGeneration.get() != expectedGeneration) return
+            if (archiveGeneration.get() != op.generation) return
             store.load(
                 nowMs = now,
                 maxAgeMs = PUBLIC_MESSAGE_MAX_AGE_MS,
@@ -814,25 +852,67 @@ class GossipSyncManager(
         }
         if (restored.isEmpty()) return
         val cap = configProvider.seenCapacity().coerceAtLeast(1)
-        var added = 0
+        var addedToMemory = 0
         synchronized(messages) {
-            if (archiveGeneration.get() != expectedGeneration) return
-            val existing = LinkedHashMap(messages)
-            messages.clear()
-            for (packet in restored) {
-                val id = PacketIdUtil.computeIdBytes(packet).toHexString()
-                if (id !in existing) {
-                    messages[id] = packet
-                    added++
+            if (archiveGeneration.get() != op.generation) return
+            if (inMemoryClearEpoch == op.clearEpoch) {
+                val existing = LinkedHashMap(messages)
+                messages.clear()
+                for (packet in restored) {
+                    val id = PacketIdUtil.computeIdBytes(packet).toHexString()
+                    if (id !in existing) {
+                        messages[id] = packet
+                        addedToMemory++
+                    }
                 }
+                messages.putAll(existing)
+                trimMapByCountLocked(messages, cap)
+                if (addedToMemory > 0) {
+                    mergeRestoredIntoQueuedSaveLocked(op.generation, restored, cap)
+                    if (archivePersistedRevision > 0L) {
+                        archiveRevision++
+                    }
+                }
+            } else {
+                // Manager was torn down via clear(wipeArchive = false) after stop() queued a Save:
+                // keep in-memory messages empty while preserving restored history in that queued Save.
+                mergeRestoredIntoQueuedSaveLocked(op.generation, restored, cap)
             }
-            messages.putAll(existing)
-            trimMapByCountLocked(messages, cap)
         }
-        if (added > 0) {
+        if (addedToMemory > 0) {
             invalidateSnapshotCache()
             cleanupWakeup.trySend(Unit)
-            Log.d(TAG, "Restored $added fresh public mesh message(s) from archive")
+            Log.d(TAG, "Restored $addedToMemory fresh public mesh message(s) from archive")
+        }
+    }
+
+    private fun mergeRestoredIntoQueuedSaveLocked(
+        expectedGeneration: Long,
+        restored: List<BitchatPacket>,
+        cap: Int
+    ) {
+        for (i in archiveOpQueue.indices) {
+            val queued = archiveOpQueue[i]
+            if (queued is ArchiveOp.Save && queued.generation == expectedGeneration) {
+                val existingById = LinkedHashMap<String, BitchatPacket>()
+                for (packet in queued.snapshot) {
+                    existingById[PacketIdUtil.computeIdBytes(packet).toHexString()] = packet
+                }
+                val merged = LinkedHashMap<String, BitchatPacket>()
+                for (packet in restored) {
+                    val id = PacketIdUtil.computeIdBytes(packet).toHexString()
+                    if (id !in existingById) {
+                        merged[id] = packet
+                    }
+                }
+                merged.putAll(existingById)
+                trimMapByCountLocked(merged, cap)
+                archiveOpQueue[i] = ArchiveOp.Save(
+                    queued.generation,
+                    queued.revision,
+                    merged.values.toList()
+                )
+            }
         }
     }
 
@@ -855,11 +935,30 @@ class GossipSyncManager(
     }
 
     private fun scheduleArchiveOpLocked(op: ArchiveOp): Job {
-        archiveOpQueue.removeAll { existing ->
-            existing.generation < op.generation ||
-                (existing.generation == op.generation && existing.revision <= op.revision)
+        when (op) {
+            is ArchiveOp.Restore -> {
+                archiveOpQueue.removeAll { it is ArchiveOp.Restore }
+                archiveOpQueue.addLast(op)
+            }
+            is ArchiveOp.Save -> {
+                archiveOpQueue.removeAll { existing ->
+                    if (existing is ArchiveOp.Restore) {
+                        existing.generation < op.generation
+                    } else {
+                        existing.generation < op.generation ||
+                            (existing.generation == op.generation && existing.revision <= op.revision)
+                    }
+                }
+                archiveOpQueue.addLast(op)
+            }
+            is ArchiveOp.Wipe -> {
+                archiveOpQueue.removeAll { existing ->
+                    existing.generation < op.generation ||
+                        (existing.generation == op.generation && existing.revision <= op.revision)
+                }
+                archiveOpQueue.addLast(op)
+            }
         }
-        archiveOpQueue.addLast(op)
         val existing = archiveDrainJob
         if (existing != null && !existing.isCompleted && !existing.isCancelled) {
             return existing
@@ -871,10 +970,49 @@ class GossipSyncManager(
         return job
     }
 
+    private suspend fun awaitArchivePrerequisite() {
+        while (true) {
+            val action: Pair<suspend () -> Unit, CompletableDeferred<Unit>>?
+            val inFlight: CompletableDeferred<Unit>?
+            synchronized(archivePrerequisiteLock) {
+                inFlight = archivePrerequisiteInFlight
+                if (inFlight == null) {
+                    val prereq = archivePrerequisite
+                    if (prereq != null) {
+                        archivePrerequisite = null
+                        val deferred = CompletableDeferred<Unit>()
+                        archivePrerequisiteInFlight = deferred
+                        action = prereq to deferred
+                    } else {
+                        action = null
+                    }
+                } else {
+                    action = null
+                }
+            }
+            if (inFlight != null) {
+                inFlight.await()
+                continue
+            }
+            if (action == null) return
+            try {
+                action.first.invoke()
+            } finally {
+                action.second.complete(Unit)
+                synchronized(archivePrerequisiteLock) {
+                    if (archivePrerequisiteInFlight === action.second) {
+                        archivePrerequisiteInFlight = null
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun drainArchiveOps() {
         val self = currentCoroutineContext()[Job]
         try {
             while (true) {
+                awaitArchivePrerequisite()
                 val op = synchronized(messages) {
                     if (archiveOpQueue.isEmpty()) {
                         if (archiveDrainJob === self) {
@@ -884,7 +1022,10 @@ class GossipSyncManager(
                     }
                     archiveOpQueue.removeFirst()
                 }
-                executeArchiveOp(op)
+                when (op) {
+                    is ArchiveOp.Restore -> executeRestoreOp(op)
+                    is ArchiveOp.Write -> executeArchiveOp(op)
+                }
             }
         } finally {
             synchronized(messages) {
@@ -895,7 +1036,7 @@ class GossipSyncManager(
         }
     }
 
-    private fun executeArchiveOp(op: ArchiveOp) {
+    private fun executeArchiveOp(op: ArchiveOp.Write) {
         val store = archive ?: return
         val outcome = synchronized(archiveIoLock) {
             val currentGen = archiveGeneration.get()
