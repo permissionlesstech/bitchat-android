@@ -24,7 +24,8 @@ data class PersistedOutboxEntry(
     val messageID: String,
     val enqueuedAtMs: Long,
     val sendAttempts: Int = 0,
-    val lastAttemptAtMs: Long = 0L
+    val lastAttemptAtMs: Long = 0L,
+    val lastSentViaNostr: Boolean = false
 )
 
 /**
@@ -60,17 +61,32 @@ class MessageOutboxStore internal constructor(
 
     data class SaveResult(
         val saved: Boolean,
-        val mergedEntries: List<PersistedOutboxEntry>? = null
+        val recoveredDurableEntries: List<PersistedOutboxEntry> = emptyList()
     )
 
-    private val lock = Any()
+    private data class TombstoneSnapshot(
+        val epoch: Long,
+        val ackedMessages: Map<String, Set<String>>,
+        val cancelledScopes: Set<String>
+    )
+
+    // Strict lock ordering: ioLock -> tombstoneLock.
+    // recordAcknowledgment() and recordPeerCancellation() acquire ONLY tombstoneLock so they
+    // never block the caller/main thread on Keystore operations or fd.sync().
+    private val ioLock = Any()
+    private val tombstoneLock = Any()
     private val aad = AAD_LABEL.toByteArray(Charsets.UTF_8)
 
     @Volatile
     private var deferredLoad: Boolean = false
 
-    // messageID -> set of lowercased peer/conversation scope IDs acknowledged while load was deferred
-    private val deferredTombstones = LinkedHashMap<String, MutableSet<String>>()
+    private var tombstoneEpoch: Long = 0L
+
+    // messageID -> (lowercased scope ID -> epoch recorded while load was deferred)
+    private val deferredAckedMessages = LinkedHashMap<String, LinkedHashMap<String, Long>>()
+
+    // lowercased scope ID -> epoch recorded while load was deferred
+    private val deferredCancelledScopes = LinkedHashMap<String, Long>()
 
     val isLoadDeferred: Boolean
         get() = deferredLoad
@@ -79,22 +95,28 @@ class MessageOutboxStore internal constructor(
      * Loads persisted outbox entries. On [LoadResult.Unavailable], enters deferred-load mode so
      * subsequent saves cannot clobber the unread durable file.
      */
-    fun load(): LoadResult = synchronized(lock) {
-        when (val raw = readFromDiskLocked()) {
-            is LoadResult.Data -> {
-                val filtered = applyTombstonesLocked(raw.entries)
-                deferredLoad = false
-                deferredTombstones.clear()
-                LoadResult.Data(filtered)
-            }
-            LoadResult.Empty -> {
-                deferredLoad = false
-                deferredTombstones.clear()
-                LoadResult.Empty
-            }
-            LoadResult.Unavailable -> {
-                deferredLoad = true
-                LoadResult.Unavailable
+    fun load(): LoadResult = synchronized(ioLock) {
+        val raw = readFromDiskLocked()
+        synchronized(tombstoneLock) {
+            when (raw) {
+                is LoadResult.Data -> {
+                    val snapshot = snapshotTombstonesLocked()
+                    val filtered = applyTombstones(raw.entries, snapshot.ackedMessages, snapshot.cancelledScopes)
+                    deferredLoad = false
+                    deferredAckedMessages.clear()
+                    deferredCancelledScopes.clear()
+                    LoadResult.Data(filtered)
+                }
+                LoadResult.Empty -> {
+                    deferredLoad = false
+                    deferredAckedMessages.clear()
+                    deferredCancelledScopes.clear()
+                    LoadResult.Empty
+                }
+                LoadResult.Unavailable -> {
+                    deferredLoad = true
+                    LoadResult.Unavailable
+                }
             }
         }
     }
@@ -102,6 +124,8 @@ class MessageOutboxStore internal constructor(
     /**
      * Records a peer-scoped acknowledgment tombstone while disk load is deferred, so a message
      * acknowledged before Keystore unlocks is excluded when the durable file is later merged.
+     *
+     * Never blocks on [ioLock] (Keystore decrypt or disk I/O).
      */
     fun recordAcknowledgment(messageID: String, peerScopeIDs: Set<String>) {
         if (messageID.isEmpty()) return
@@ -111,9 +135,36 @@ class MessageOutboxStore internal constructor(
             .filter { it.isNotEmpty() }
             .toSet()
         if (normalizedScopes.isEmpty()) return
-        synchronized(lock) {
+        synchronized(tombstoneLock) {
             if (!deferredLoad) return
-            deferredTombstones.getOrPut(messageID) { linkedSetOf() }.addAll(normalizedScopes)
+            val epoch = ++tombstoneEpoch
+            val scopes = deferredAckedMessages.getOrPut(messageID) { linkedMapOf() }
+            for (scope in normalizedScopes) {
+                scopes[scope] = epoch
+            }
+        }
+    }
+
+    /**
+     * Records a peer-scoped cancellation tombstone while disk load is deferred, so durable entries
+     * for those conversation/alias scopes are excluded when the durable file is later merged
+     * (while newer in-memory entries enqueued after the cancellation remain preserved).
+     *
+     * Never blocks on [ioLock] (Keystore decrypt or disk I/O).
+     */
+    fun recordPeerCancellation(peerScopeIDs: Set<String>) {
+        val normalizedScopes = peerScopeIDs
+            .asSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (normalizedScopes.isEmpty()) return
+        synchronized(tombstoneLock) {
+            if (!deferredLoad) return
+            val epoch = ++tombstoneEpoch
+            for (scope in normalizedScopes) {
+                deferredCancelledScopes[scope] = epoch
+            }
         }
     }
 
@@ -126,35 +177,72 @@ class MessageOutboxStore internal constructor(
         saveAndReconcile(entries).saved
 
     /**
-     * Saves [entries] atomically and returns the merged entry list when reconciling out of
-     * deferred-load mode so callers can also adopt recovered durable entries in memory.
+     * Saves [entries] atomically and returns ONLY the durable entries recovered from disk when
+     * reconciling out of deferred-load mode (excluding the caller's pre-I/O [entries] snapshot) so
+     * callers can adopt recovered durable entries without resurrecting concurrently flushed or
+     * evicted in-memory entries.
      */
-    fun saveAndReconcile(entries: List<PersistedOutboxEntry>): SaveResult = synchronized(lock) {
-        if (deferredLoad) {
+    fun saveAndReconcile(entries: List<PersistedOutboxEntry>): SaveResult = synchronized(ioLock) {
+        val isDeferred = synchronized(tombstoneLock) { deferredLoad }
+        if (isDeferred) {
             when (val raw = readFromDiskLocked()) {
-                LoadResult.Unavailable -> return SaveResult(saved = false, mergedEntries = null)
+                LoadResult.Unavailable -> return SaveResult(saved = false)
                 LoadResult.Empty -> {
                     if (!writeEntriesLocked(entries)) {
-                        return SaveResult(saved = false, mergedEntries = null)
+                        return SaveResult(saved = false)
                     }
-                    deferredLoad = false
-                    deferredTombstones.clear()
-                    return SaveResult(saved = true, mergedEntries = entries)
+                    synchronized(tombstoneLock) {
+                        deferredLoad = false
+                        deferredAckedMessages.clear()
+                        deferredCancelledScopes.clear()
+                    }
+                    return SaveResult(saved = true, recoveredDurableEntries = emptyList())
                 }
                 is LoadResult.Data -> {
-                    val filteredDurable = applyTombstonesLocked(raw.entries)
-                    val merged = mergeEntries(filteredDurable, entries)
-                    if (!writeEntriesLocked(merged)) {
-                        return SaveResult(saved = false, mergedEntries = null)
+                    var currentDurable = raw.entries
+                    while (true) {
+                        val snapshot = synchronized(tombstoneLock) { snapshotTombstonesLocked() }
+                        val filteredDurable = applyTombstones(
+                            currentDurable,
+                            snapshot.ackedMessages,
+                            snapshot.cancelledScopes
+                        )
+                        val merged = mergeEntries(filteredDurable, entries)
+                        if (!writeEntriesLocked(merged)) {
+                            return SaveResult(saved = false)
+                        }
+                        val done = synchronized(tombstoneLock) {
+                            clearAppliedSnapshotLocked(snapshot.epoch)
+                            if (deferredAckedMessages.isEmpty() && deferredCancelledScopes.isEmpty()) {
+                                deferredLoad = false
+                                true
+                            } else {
+                                val remaining = snapshotTombstonesLocked()
+                                val reFiltered = applyTombstones(
+                                    filteredDurable,
+                                    remaining.ackedMessages,
+                                    remaining.cancelledScopes
+                                )
+                                if (reFiltered.size == filteredDurable.size) {
+                                    deferredLoad = false
+                                    deferredAckedMessages.clear()
+                                    deferredCancelledScopes.clear()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                        if (done) {
+                            return SaveResult(saved = true, recoveredDurableEntries = filteredDurable)
+                        }
+                        currentDurable = filteredDurable
                     }
-                    deferredLoad = false
-                    deferredTombstones.clear()
-                    return SaveResult(saved = true, mergedEntries = merged)
                 }
             }
         }
         val written = writeEntriesLocked(entries)
-        SaveResult(saved = written, mergedEntries = if (written) entries else null)
+        SaveResult(saved = written, recoveredDurableEntries = emptyList())
     }
 
     /**
@@ -162,9 +250,13 @@ class MessageOutboxStore internal constructor(
      * even if [load] never succeeded. Returns true only when both key destruction and file deletion
      * succeed.
      */
-    fun wipe(): Boolean = synchronized(lock) {
-        deferredLoad = false
-        deferredTombstones.clear()
+    fun wipe(): Boolean = synchronized(ioLock) {
+        synchronized(tombstoneLock) {
+            deferredLoad = false
+            tombstoneEpoch++
+            deferredAckedMessages.clear()
+            deferredCancelledScopes.clear()
+        }
         val keyDestroyed = runCatching { cipher.destroyKey() }.isSuccess
         val filesDeleted = listOf(file, tempFile()).all { !it.exists() || it.delete() }
         keyDestroyed && filesDeleted
@@ -249,11 +341,63 @@ class MessageOutboxStore internal constructor(
         }
     }
 
-    private fun applyTombstonesLocked(durable: List<PersistedOutboxEntry>): List<PersistedOutboxEntry> {
-        if (deferredTombstones.isEmpty()) return durable
+    private fun snapshotTombstonesLocked(): TombstoneSnapshot {
+        val ackedCopy = LinkedHashMap<String, Set<String>>(deferredAckedMessages.size)
+        for ((messageID, scopeEpochs) in deferredAckedMessages) {
+            ackedCopy[messageID] = LinkedHashSet(scopeEpochs.keys)
+        }
+        return TombstoneSnapshot(
+            epoch = tombstoneEpoch,
+            ackedMessages = ackedCopy,
+            cancelledScopes = LinkedHashSet(deferredCancelledScopes.keys)
+        )
+    }
+
+    private fun clearAppliedSnapshotLocked(appliedEpoch: Long) {
+        val cancelIter = deferredCancelledScopes.entries.iterator()
+        while (cancelIter.hasNext()) {
+            if (cancelIter.next().value <= appliedEpoch) {
+                cancelIter.remove()
+            }
+        }
+        val ackIter = deferredAckedMessages.entries.iterator()
+        while (ackIter.hasNext()) {
+            val scopeEpochs = ackIter.next().value
+            val scopeIter = scopeEpochs.entries.iterator()
+            while (scopeIter.hasNext()) {
+                if (scopeIter.next().value <= appliedEpoch) {
+                    scopeIter.remove()
+                }
+            }
+            if (scopeEpochs.isEmpty()) {
+                ackIter.remove()
+            }
+        }
+    }
+
+    private fun applyTombstones(
+        durable: List<PersistedOutboxEntry>,
+        ackedMessages: Map<String, Set<String>>,
+        cancelledScopes: Set<String>
+    ): List<PersistedOutboxEntry> {
+        if (ackedMessages.isEmpty() && cancelledScopes.isEmpty()) return durable
         return durable.filterNot { entry ->
-            val scopes = deferredTombstones[entry.messageID] ?: return@filterNot false
-            entry.conversationID.trim().lowercase() in scopes
+            val candidates = entryScopeCandidates(entry.conversationID)
+            if (candidates.any { it in cancelledScopes }) return@filterNot true
+            val scopes = ackedMessages[entry.messageID] ?: return@filterNot false
+            candidates.any { it in scopes }
+        }
+    }
+
+    private fun entryScopeCandidates(conversationID: String): List<String> {
+        val normalized = conversationID.trim().lowercase()
+        val derivedPeerID = ContactIdentityResolver.fingerprintFromContactConversationId(normalized)
+            ?.take(16)
+            ?: ContactIdentityResolver.peerIdForNoiseKeyHex(normalized)
+        return if (derivedPeerID != null && derivedPeerID != normalized) {
+            listOf(normalized, derivedPeerID)
+        } else {
+            listOf(normalized)
         }
     }
 
@@ -286,6 +430,9 @@ class MessageOutboxStore internal constructor(
             item.addProperty(FIELD_ENQUEUED_AT_MS, entry.enqueuedAtMs)
             item.addProperty(FIELD_SEND_ATTEMPTS, entry.sendAttempts)
             item.addProperty(FIELD_LAST_ATTEMPT_AT_MS, entry.lastAttemptAtMs)
+            if (entry.lastSentViaNostr) {
+                item.addProperty(FIELD_LAST_SENT_VIA_NOSTR, true)
+            }
             array.add(item)
         }
         root.add(FIELD_ENTRIES, array)
@@ -318,6 +465,9 @@ class MessageOutboxStore internal constructor(
                     ?.takeIf { it.isJsonPrimitive }?.asInt?.takeIf { it >= 0 } ?: 0
                 val lastAttemptAtMs = item.get(FIELD_LAST_ATTEMPT_AT_MS)
                     ?.takeIf { it.isJsonPrimitive }?.asLong?.takeIf { it >= 0L } ?: 0L
+                val lastSentViaNostr = item.get(FIELD_LAST_SENT_VIA_NOSTR)
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                    ?.asBoolean ?: false
                 entries.add(
                     PersistedOutboxEntry(
                         conversationID = conversationID,
@@ -326,7 +476,8 @@ class MessageOutboxStore internal constructor(
                         messageID = messageID,
                         enqueuedAtMs = enqueuedAtMs,
                         sendAttempts = sendAttempts,
-                        lastAttemptAtMs = lastAttemptAtMs
+                        lastAttemptAtMs = lastAttemptAtMs,
+                        lastSentViaNostr = lastSentViaNostr
                     )
                 )
             }
@@ -353,6 +504,7 @@ class MessageOutboxStore internal constructor(
         private const val FIELD_ENQUEUED_AT_MS = "enqueuedAtMs"
         private const val FIELD_SEND_ATTEMPTS = "sendAttempts"
         private const val FIELD_LAST_ATTEMPT_AT_MS = "lastAttemptAtMs"
+        private const val FIELD_LAST_SENT_VIA_NOSTR = "lastSentViaNostr"
 
         fun defaultFile(context: Context): File =
             File(File(context.noBackupFilesDir, DIRECTORY_NAME), FILE_NAME)

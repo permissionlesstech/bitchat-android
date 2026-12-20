@@ -193,6 +193,7 @@ internal class CarrierRelayEngine(
     val meshBroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val publishedEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val rebroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
+    val relayedDirectedEventIds = BoundedIdSet(config.maxTrackedEventIds)
 
     private val uplinkRate = BoundedRateTracker(
         maxEventsPerWindow = config.uplinkEventsPerMinutePerDepositor,
@@ -208,6 +209,7 @@ internal class CarrierRelayEngine(
 
     private val downlinkSendTimes = ArrayDeque<Long>()
     private var downlinkDrainScheduled = false
+    private var downlinkDrainGeneration = 0L
 
     fun isFresh(event: NostrEvent): Boolean {
         val eventMs = event.createdAt.toLong() * 1000L
@@ -341,15 +343,23 @@ internal class CarrierRelayEngine(
             (60_000L - (nowMs() - oldest)).coerceAtLeast(50L)
         }
         downlinkDrainScheduled = true
+        val gen = ++downlinkDrainGeneration
         scheduleTimer(delayMs) {
+            if (gen != downlinkDrainGeneration) return@scheduleTimer
             downlinkDrainScheduled = false
             drainPendingDownlinks(shouldSuppressAtSend, emitBroadcast)
         }
     }
 
+    fun clearPendingDownlinks() {
+        _pendingDownlinks.clear()
+        downlinkDrainScheduled = false
+        downlinkDrainGeneration++
+    }
+
     fun clearQueuesAndRateState() {
         _queuedUplinks.clear()
-        _pendingDownlinks.clear()
+        clearPendingDownlinks()
         uplinkRate.clear()
     }
 
@@ -358,8 +368,8 @@ internal class CarrierRelayEngine(
         meshBroadcastEventIds.clear()
         publishedEventIds.clear()
         rebroadcastEventIds.clear()
+        relayedDirectedEventIds.clear()
         downlinkSendTimes.clear()
-        downlinkDrainScheduled = false
         signatureRate.reset()
     }
 }
@@ -372,7 +382,8 @@ internal class CarrierRelayEngine(
  */
 internal class BoundedCarrierQueue<T>(
     private val maxPackets: Int = 64,
-    private val maxBytes: Int = 256 * 1024
+    private val maxBytes: Int = 256 * 1024,
+    private val onDrop: ((T) -> Unit)? = null
 ) {
     init {
         require(maxPackets > 0) { "maxPackets must be positive" }
@@ -408,6 +419,7 @@ internal class BoundedCarrierQueue<T>(
         while (true) {
             val dropped = channel.tryReceive().getOrNull() ?: break
             pendingBytes.addAndGet(-dropped.bytes)
+            onDrop?.invoke(dropped.item)
         }
     }
 

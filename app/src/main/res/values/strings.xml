@@ -921,25 +921,24 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Open walkie-talkie</string>
     <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d nearby</string>
-    <string name="walkie_encrypted">encrypted</string>
     <string name="walkie_hold_to_talk">hold to talk</string>
     <string name="walkie_on_air">on air</string>
     <string name="walkie_recording">recording</string>
     <string name="walkie_release_to_cancel">release to cancel</string>
-    <string name="walkie_sending">sending…</string>
     <string name="walkie_sent">sent</string>
     <string name="walkie_sent_at_limit">sent · 1 minute limit</string>
-    <string name="walkie_canceled">canceled</string>
-    <string name="walkie_too_short">hold a little longer</string>
     <string name="walkie_failed">microphone unavailable</string>
     <string name="walkie_talking">%1$s is talking</string>
-    <string name="walkie_playing_live">playing live</string>
-    <string name="walkie_ready_live">streams live as you speak</string>
-    <string name="walkie_ready_voice_note">no live link · sends a voice note</string>
-    <string name="walkie_ready_live_off">live voice is off · sends a voice note</string>
-    <string name="walkie_hint_slide_cancel">slide away to cancel</string>
+    <string name="walkie_ready_voice_note">voice note only</string>
+    <string name="walkie_ready_live_off">live voice off</string>
+    <string name="walkie_hint_slide_cancel">slide up to cancel</string>
     <string name="walkie_a11y_talk">start talking</string>
     <string name="walkie_a11y_send">send</string>
+    <string name="walkie_you">you</string>
+    <string name="walkie_a11y_channel">Channel %1$s, %2$d of %3$d</string>
+    <string name="walkie_a11y_next_channel">Next channel</string>
+    <string name="walkie_a11y_previous_channel">Previous channel</string>
+    <string name="walkie_alone_title">No one in range yet</string>
     <!-- Mesh bridge & internet gateway -->
     <string name="about_mesh_bridge_title">Mesh bridge</string>
     <string name="about_mesh_bridge_desc">Joins nearby mesh islands over the internet and shares internet with offline peers for location channels</string>

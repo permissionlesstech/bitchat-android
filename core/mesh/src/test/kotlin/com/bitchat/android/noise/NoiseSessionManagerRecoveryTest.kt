@@ -1,6 +1,9 @@
 package com.bitchat.android.noise
 
 import com.bitchat.android.noise.southernstorm.protocol.Noise
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -439,6 +442,69 @@ class NoiseSessionManagerRecoveryTest {
 
     private fun byPeerID(): Pair<TestIdentity, TestIdentity> =
         if (alice.peerID < bob.peerID) alice to bob else bob to alice
+
+    @Test
+    fun `onSessionEstablished is invoked outside NoiseSessionManager monitor`() {
+        val aliceManager = manager(alice)
+        val bobManager = manager(bob)
+        val callbackRan = AtomicBoolean(false)
+        val heldLockInCallback = AtomicBoolean(true)
+        val otherThreadAcquiredLock = AtomicBoolean(false)
+
+        aliceManager.onSessionEstablished = { peerID, _ ->
+            callbackRan.set(true)
+            heldLockInCallback.set(Thread.holdsLock(aliceManager))
+            val latch = CountDownLatch(1)
+            val probe = Thread {
+                assertNotNull(aliceManager.getAuthenticatedSession(peerID))
+                otherThreadAcquiredLock.set(true)
+                latch.countDown()
+            }
+            probe.start()
+            assertTrue(
+                "Other thread must acquire NoiseSessionManager lock while onSessionEstablished runs",
+                latch.await(2, TimeUnit.SECONDS)
+            )
+            probe.join(2_000L)
+        }
+
+        completeHandshake(aliceManager, alice.peerID, bobManager, bob.peerID)
+
+        assertTrue(callbackRan.get())
+        assertFalse("onSessionEstablished must not hold NoiseSessionManager lock", heldLockInCallback.get())
+        assertTrue(otherThreadAcquiredLock.get())
+    }
+
+    @Test
+    fun `onSessionFailed is invoked outside NoiseSessionManager monitor on handshake error and timeout`() {
+        val aliceManager = manager(alice)
+        val heldOnError = AtomicBoolean(true)
+        val errorRan = AtomicBoolean(false)
+        aliceManager.onSessionFailed = { _, _ ->
+            errorRan.set(true)
+            heldOnError.set(Thread.holdsLock(aliceManager))
+        }
+
+        try {
+            aliceManager.processHandshakeMessage(bob.peerID, byteArrayOf(1, 2, 3))
+            fail("Expected handshake failure for truncated message")
+        } catch (_: Exception) {
+        }
+        assertTrue(errorRan.get())
+        assertFalse("onSessionFailed must not hold NoiseSessionManager lock on error", heldOnError.get())
+
+        val heldOnTimeout = AtomicBoolean(true)
+        val timeoutRan = AtomicBoolean(false)
+        aliceManager.onSessionFailed = { _, _ ->
+            timeoutRan.set(true)
+            heldOnTimeout.set(Thread.holdsLock(aliceManager))
+        }
+        assertNotNull(aliceManager.initiateHandshake(bob.peerID))
+        expire(aliceManager)
+
+        assertTrue(timeoutRan.get())
+        assertFalse("onSessionFailed must not hold NoiseSessionManager lock on timeout", heldOnTimeout.get())
+    }
 
     private fun recordRecoveries(manager: NoiseSessionManager): MutableList<NoiseHandshakeRecoveryRequest> {
         val requests = mutableListOf<NoiseHandshakeRecoveryRequest>()

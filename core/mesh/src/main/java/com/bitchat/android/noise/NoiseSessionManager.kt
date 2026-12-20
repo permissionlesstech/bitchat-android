@@ -144,13 +144,16 @@ class NoiseSessionManager(
     }
     
     // Callbacks
+    @Volatile
     var onSessionEstablished: ((String, ByteArray) -> Unit)? = null
+    @Volatile
     var onSessionFailed: ((String, Throwable) -> Unit)? = null
     /**
      * Invoked, outside the manager lock, when a handshake that owns a retry timed out. The
      * receiver must call [prepareHandshakeRecovery] if the peer is still reachable and
      * [cancelHandshakeRecovery] otherwise.
      */
+    @Volatile
     var onHandshakeRecoveryRequired: ((NoiseHandshakeRecoveryRequest) -> Unit)? = null
     
     // MARK: - Simple Session Management
@@ -372,136 +375,155 @@ class NoiseSessionManager(
         return processHandshakeMessageWithResult(peerID, message).response
     }
 
-    @Synchronized
     fun processHandshakeMessageWithResult(
         peerID: String,
         message: ByteArray
     ): NoiseHandshakeProcessingResult {
-        var activeSession: NoiseSession? = null
-        var isReplacementCandidate = false
         var establishedRemoteKey: ByteArray? = null
-        var establishedSessionToken: ByteArray? = null
-        var response: ByteArray? = null
+        var establishedCallback: ((String, ByteArray) -> Unit)? = null
+        var failedException: Exception? = null
+        var failedCallback: ((String, Throwable) -> Unit)? = null
+        var result: NoiseHandshakeProcessingResult? = null
 
-        try {
-            val now = clock()
-            val existingCandidate = responderCandidates[peerID]
-            if (existingCandidate != null) {
-                activeSession = if (message.size == HANDSHAKE_MESSAGE_1_SIZE) {
-                    if (existingCandidate.isInitiatorRole()) {
-                        // A timed-out attempt never wins the tie-break, even before the sweep
-                        // removes it: its message 1 is gone, so refusing the peer's would stall both.
-                        val shouldYield = localPeerID > peerID || isHandshakeStale(existingCandidate, now)
-                        if (!shouldYield) {
-                            return NoiseHandshakeProcessingResult(
-                                response = null,
-                                establishedNow = false
-                            )
+        synchronized(this) {
+            var activeSession: NoiseSession? = null
+            var isReplacementCandidate = false
+            var establishedSessionToken: ByteArray? = null
+            var response: ByteArray? = null
+
+            try {
+                val now = clock()
+                val existingCandidate = responderCandidates[peerID]
+                if (existingCandidate != null) {
+                    activeSession = if (message.size == HANDSHAKE_MESSAGE_1_SIZE) {
+                        if (existingCandidate.isInitiatorRole()) {
+                            // A timed-out attempt never wins the tie-break, even before the sweep
+                            // removes it: its message 1 is gone, so refusing the peer's would stall both.
+                            val shouldYield = localPeerID > peerID || isHandshakeStale(existingCandidate, now)
+                            if (!shouldYield) {
+                                result = NoiseHandshakeProcessingResult(
+                                    response = null,
+                                    establishedNow = false
+                                )
+                                return@synchronized
+                            }
+                            Log.d(TAG, "Replacement collision with $peerID; yielding to responder")
                         }
-                        Log.d(TAG, "Replacement collision with $peerID; yielding to responder")
-                    }
-                    responderCandidates.remove(peerID, existingCandidate)
-                    existingCandidate.destroy()
-                    createSession(peerID, isInitiator = false).also {
-                        responderCandidates[peerID] = it
-                    }
-                } else {
-                    existingCandidate
-                }
-                isReplacementCandidate = true
-            } else {
-                var session = getSession(peerID)
-
-                // Collision handling: both sides initiated and we received message 1.
-                if (session != null &&
-                    session.isHandshaking() &&
-                    session.isInitiatorRole() &&
-                    message.size == HANDSHAKE_MESSAGE_1_SIZE
-                ) {
-                    val shouldYield = localPeerID > peerID || isHandshakeStale(session, now)
-                    if (shouldYield) {
-                        Log.d(TAG, "Handshake collision with $peerID; yielding to responder")
-                        if (sessions.remove(peerID, session)) session.destroy()
-                        session = null
-                    } else {
-                        return NoiseHandshakeProcessingResult(response = null, establishedNow = false)
-                    }
-                }
-
-                activeSession = when {
-                    session == null -> {
-                        createSession(peerID, isInitiator = false).also { sessions[peerID] = it }
-                    }
-                    session.isEstablished() -> {
-                        isReplacementCandidate = true
+                        responderCandidates.remove(peerID, existingCandidate)
+                        existingCandidate.destroy()
                         createSession(peerID, isInitiator = false).also {
                             responderCandidates[peerID] = it
                         }
+                    } else {
+                        existingCandidate
                     }
-                    session.isHandshaking() &&
-                        !session.isInitiatorRole() &&
-                        message.size == HANDSHAKE_MESSAGE_1_SIZE -> {
-                        // A restarted responder handshake can replace an incomplete session because
-                        // there is no working transport state to preserve.
-                        if (sessions.remove(peerID, session)) session.destroy()
-                        createSession(peerID, isInitiator = false).also { sessions[peerID] = it }
-                    }
-                    else -> session
-                }
-            }
-
-            val session = activeSession ?: throw NoiseSessionError.InvalidState
-
-            response = session.processHandshakeMessage(message)
-
-            if (session.isHandshaking()) {
-                ensureHandshakeSweepScheduled()
-            }
-
-            if (session.isEstablished()) {
-                val remoteStaticKey = session.getRemoteStaticPublicKey()
-                    ?: throw NoiseSessionError.HandshakeFailed
-                val derivedPeerID = NoisePeerIdentity.derivePeerID(remoteStaticKey)
-                if (!NoisePeerIdentity.matchesClaimedPeerID(peerID, remoteStaticKey)) {
-                    throw NoiseSessionError.PeerIdentityMismatch(peerID, derivedPeerID)
-                }
-
-                val sessionToken = session.getHandshakeHash()
-                    ?.takeIf { it.size == SESSION_TOKEN_SIZE && it.any { byte -> byte != 0.toByte() } }
-                    ?: throw NoiseSessionError.HandshakeFailed
-
-                if (isReplacementCandidate) {
-                    responderCandidates.remove(peerID, session)
-                    promoteReplacement(peerID, session, clock())
-                }
-
-                establishedRemoteKey = remoteStaticKey
-                establishedSessionToken = sessionToken
-                clearRecoveryState(peerID)
-            }
-        } catch (e: Exception) {
-            val session = activeSession
-            if (session != null) {
-                if (isReplacementCandidate) {
-                    responderCandidates.remove(peerID, session)
+                    isReplacementCandidate = true
                 } else {
-                    sessions.remove(peerID, session)
-                    retryOnTimeoutPeers.remove(peerID)
+                    var session = getSession(peerID)
+
+                    // Collision handling: both sides initiated and we received message 1.
+                    if (session != null &&
+                        session.isHandshaking() &&
+                        session.isInitiatorRole() &&
+                        message.size == HANDSHAKE_MESSAGE_1_SIZE
+                    ) {
+                        val shouldYield = localPeerID > peerID || isHandshakeStale(session, now)
+                        if (shouldYield) {
+                            Log.d(TAG, "Handshake collision with $peerID; yielding to responder")
+                            if (sessions.remove(peerID, session)) session.destroy()
+                            session = null
+                        } else {
+                            result = NoiseHandshakeProcessingResult(response = null, establishedNow = false)
+                            return@synchronized
+                        }
+                    }
+
+                    activeSession = when {
+                        session == null -> {
+                            createSession(peerID, isInitiator = false).also { sessions[peerID] = it }
+                        }
+                        session.isEstablished() -> {
+                            isReplacementCandidate = true
+                            createSession(peerID, isInitiator = false).also {
+                                responderCandidates[peerID] = it
+                            }
+                        }
+                        session.isHandshaking() &&
+                            !session.isInitiatorRole() &&
+                            message.size == HANDSHAKE_MESSAGE_1_SIZE -> {
+                            // A restarted responder handshake can replace an incomplete session because
+                            // there is no working transport state to preserve.
+                            if (sessions.remove(peerID, session)) session.destroy()
+                            createSession(peerID, isInitiator = false).also { sessions[peerID] = it }
+                        }
+                        else -> session
+                    }
                 }
-                session.destroy()
+
+                val session = activeSession ?: throw NoiseSessionError.InvalidState
+
+                response = session.processHandshakeMessage(message)
+
+                if (session.isHandshaking()) {
+                    ensureHandshakeSweepScheduled()
+                }
+
+                if (session.isEstablished()) {
+                    val remoteStaticKey = session.getRemoteStaticPublicKey()
+                        ?: throw NoiseSessionError.HandshakeFailed
+                    val derivedPeerID = NoisePeerIdentity.derivePeerID(remoteStaticKey)
+                    if (!NoisePeerIdentity.matchesClaimedPeerID(peerID, remoteStaticKey)) {
+                        throw NoiseSessionError.PeerIdentityMismatch(peerID, derivedPeerID)
+                    }
+
+                    val sessionToken = session.getHandshakeHash()
+                        ?.takeIf { it.size == SESSION_TOKEN_SIZE && it.any { byte -> byte != 0.toByte() } }
+                        ?: throw NoiseSessionError.HandshakeFailed
+
+                    if (isReplacementCandidate) {
+                        responderCandidates.remove(peerID, session)
+                        promoteReplacement(peerID, session, clock())
+                    }
+
+                    establishedRemoteKey = remoteStaticKey
+                    establishedSessionToken = sessionToken
+                    establishedCallback = onSessionEstablished
+                    clearRecoveryState(peerID)
+                }
+            } catch (e: Exception) {
+                val session = activeSession
+                if (session != null) {
+                    if (isReplacementCandidate) {
+                        responderCandidates.remove(peerID, session)
+                    } else {
+                        sessions.remove(peerID, session)
+                        retryOnTimeoutPeers.remove(peerID)
+                    }
+                    session.destroy()
+                }
+                Log.e(TAG, "Handshake failed with $peerID: ${e.message}")
+                failedException = e
+                failedCallback = onSessionFailed
+                return@synchronized
             }
-            Log.e(TAG, "Handshake failed with $peerID: ${e.message}")
-            runCatching { onSessionFailed?.invoke(peerID, e) }
-            throw e
+
+            result = NoiseHandshakeProcessingResult(
+                response = response,
+                establishedNow = establishedRemoteKey != null,
+                authenticatedRemoteStaticKey = establishedRemoteKey?.clone(),
+                authenticatedSessionToken = establishedSessionToken?.clone()
+            )
         }
 
-        establishedRemoteKey?.let { onSessionEstablished?.invoke(peerID, it) }
-        return NoiseHandshakeProcessingResult(
-            response = response,
-            establishedNow = establishedRemoteKey != null,
-            authenticatedRemoteStaticKey = establishedRemoteKey?.clone(),
-            authenticatedSessionToken = establishedSessionToken?.clone()
-        )
+        failedException?.let { err ->
+            runCatching { failedCallback?.invoke(peerID, err) }
+            throw err
+        }
+
+        establishedRemoteKey?.let { key ->
+            establishedCallback?.invoke(peerID, key)
+        }
+        return checkNotNull(result)
     }
 
     private fun createSession(peerID: String, isInitiator: Boolean): NoiseSession = NoiseSession(
@@ -524,20 +546,27 @@ class NoiseSessionManager(
      * sessions are never touched here.
      */
     fun cleanupStaleHandshakes() {
-        val recoveries = expireStaleHandshakes(clock())
+        val (timedOutPeers, recoveries) = expireStaleHandshakes(clock())
+        val failureHandler = onSessionFailed
+        if (failureHandler != null) {
+            timedOutPeers.forEach { peerID ->
+                runCatching { failureHandler(peerID, NoiseSessionError.HandshakeTimeout) }
+            }
+        }
         val handler = onHandshakeRecoveryRequired ?: return
         recoveries.forEach { request -> runCatching { handler(request) } }
     }
 
     @Synchronized
-    private fun expireStaleHandshakes(nowMs: Long): List<NoiseHandshakeRecoveryRequest> {
+    private fun expireStaleHandshakes(nowMs: Long): Pair<List<String>, List<NoiseHandshakeRecoveryRequest>> {
+        val timedOutPeers = mutableListOf<String>()
         val recoveries = mutableListOf<NoiseHandshakeRecoveryRequest>()
         sessions.entries.toList().forEach { (peerID, session) ->
             if (session.isHandshaking() && isHandshakeStale(session, nowMs)) {
                 Log.d(TAG, "Expiring stale handshake with $peerID")
                 if (sessions.remove(peerID, session)) {
                     session.destroy()
-                    runCatching { onSessionFailed?.invoke(peerID, NoiseSessionError.HandshakeTimeout) }
+                    timedOutPeers += peerID
                     if (retryOnTimeoutPeers.remove(peerID)) {
                         val request = NoiseHandshakeRecoveryRequest(
                             peerID,
@@ -562,7 +591,7 @@ class NoiseSessionManager(
                 previous.session.destroy()
             }
         }
-        return recoveries
+        return timedOutPeers to recoveries
     }
     
     /**

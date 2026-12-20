@@ -16,6 +16,19 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
     fun contains(capability: PeerCapabilities): Boolean =
         (rawValue and capability.rawValue) == capability.rawValue
 
+    /** Merges dynamic runtime capability bits ([DYNAMIC_RUNTIME_MASK]) from [other] into this set. */
+    fun withDynamicRuntimeFrom(other: PeerCapabilities?): PeerCapabilities {
+        val dynamicBits = (other?.rawValue ?: 0L) and DYNAMIC_RUNTIME_MASK.rawValue
+        return if (dynamicBits == 0L) this else PeerCapabilities(rawValue or dynamicBits)
+    }
+
+    /** Replaces dynamic runtime capability bits ([DYNAMIC_RUNTIME_MASK]) with those from [other]. */
+    fun replacingDynamicRuntimeFrom(other: PeerCapabilities?): PeerCapabilities {
+        val staticBits = rawValue and DYNAMIC_RUNTIME_MASK.rawValue.inv()
+        val dynamicBits = (other?.rawValue ?: 0L) and DYNAMIC_RUNTIME_MASK.rawValue
+        return PeerCapabilities(staticBits or dynamicBits)
+    }
+
     fun encoded(): ByteArray {
         var remaining = rawValue
         val bytes = mutableListOf<Byte>()
@@ -48,6 +61,13 @@ data class PeerCapabilities(val rawValue: Long) : Parcelable {
 
         /** Capabilities implemented by this Android build. */
         val LOCAL_SUPPORTED = PeerCapabilities(PRIVATE_MEDIA.rawValue or GROUPS.rawValue)
+
+        /**
+         * Dynamic runtime capabilities that a user can toggle on or off while a Noise session
+         * remains established. Static capabilities are proven once per Noise generation via
+         * `PEER_STATE` (`0x21`), whereas these bits may also be updated by verified `ANNOUNCE`s.
+         */
+        val DYNAMIC_RUNTIME_MASK = PeerCapabilities(GATEWAY.rawValue or BRIDGE.rawValue)
 
         /**
          * Decode the low 64 bits and ignore any future extension bytes, which

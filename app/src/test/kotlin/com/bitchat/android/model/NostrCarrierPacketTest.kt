@@ -4,6 +4,7 @@ import com.bitchat.android.mesh.MeshBridgeTraffic
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -146,5 +147,34 @@ class NostrCarrierPacketTest {
         assertEquals(PeerCapabilities.LOCAL_SUPPORTED, effective)
         assertTrue(!effective.contains(PeerCapabilities.GATEWAY))
         assertTrue(!effective.contains(PeerCapabilities.BRIDGE))
+    }
+
+    @Test
+    fun hasValidGeohashEnforcesCanonicalBase32AndBridgePrecision6() {
+        val json = """{"id":"ab"}""".toByteArray(Charsets.UTF_8)
+        assertTrue(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruyd", json))
+                .hasValidGeohash()
+        )
+        assertTrue(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", json))
+                .hasValidGeohash()
+        )
+        assertFalse(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_GATEWAY, "U4PRUY", json))
+                .hasValidGeohash()
+        )
+        assertFalse(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pr!y", json))
+                .hasValidGeohash()
+        )
+        assertFalse(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pru", json))
+                .hasValidGeohash()
+        )
+        assertFalse(
+            requireNotNull(NostrCarrierPacket.create(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruyd", json))
+                .hasValidGeohash()
+        )
     }
 }

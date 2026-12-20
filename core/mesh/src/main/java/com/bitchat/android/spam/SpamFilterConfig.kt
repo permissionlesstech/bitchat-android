@@ -22,11 +22,10 @@ data class SpamFilterConfig(
     ),
     val repetition: RepetitionConfig = RepetitionConfig(),
     /**
-     * How far in the past a message timestamp is trusted. Relay backfill (geohash subscribes to
-     * the last hour) and mesh sync deliver history in bursts, so buckets run on message time;
-     * older or future timestamps are clamped into [now - maxBackdateMs, now].
+     * How far in the past a message timestamp is trusted for live traffic; older or future
+     * timestamps are clamped into [now - maxBackdateMs, now].
      */
-    val maxBackdateMs: Long = 60 * 60 * 1000L,
+    val maxBackdateMs: Long = 60L * 60L * 1000L,
     /** Least recently active senders beyond this are forgotten. */
     val maxTrackedSenders: Int = 1_000,
     /** Verdicts remembered by message ID so multi-transport duplicates are judged once. */
