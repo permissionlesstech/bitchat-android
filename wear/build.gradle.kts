@@ -111,6 +111,9 @@ val sharedSourceIncludes = listOf(
     "com/bitchat/android/nostr/GeohashAliasRegistry.kt",
     "com/bitchat/android/features/file/FileUtils.kt",
     "com/bitchat/android/features/voice/**",
+    // The walkie-talkie's hold lifecycle and rules; the screens themselves are per-platform.
+    "com/bitchat/android/ui/walkie/WalkieTalkieModel.kt",
+    "com/bitchat/android/ui/walkie/WalkieTransmitter.kt",
     "com/bitchat/android/ui/debug/DebugSettingsManager.kt",
     "com/bitchat/android/ui/debug/DebugPreferenceManager.kt",
     "com/bitchat/android/ui/NotificationTextUtils.kt",
