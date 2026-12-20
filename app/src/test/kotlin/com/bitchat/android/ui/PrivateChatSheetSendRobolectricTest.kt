@@ -109,7 +109,7 @@ class PrivateChatSheetSendRobolectricTest {
         viewModel.sendPrivateChatSheetMessage(blockedPeerID, "for the sheet only") { accepted = it }
         runCurrent()
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(false, accepted)
     }
 
@@ -121,7 +121,7 @@ class PrivateChatSheetSendRobolectricTest {
         viewModel.sendPrivateChatSheetMessage(blockedPeerID, "/hug someone") { accepted = it }
         runCurrent()
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(false, accepted)
     }
 
@@ -132,7 +132,7 @@ class PrivateChatSheetSendRobolectricTest {
         viewModel.sendPrivateChatSheetMessage(otherPeerID, "draft sent early")
         runCurrent()
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf("draft sent early"), sentTextIn(otherPeerID))
     }
 
@@ -144,7 +144,7 @@ class PrivateChatSheetSendRobolectricTest {
         viewModel.sendPrivateChatSheetMessage(otherPeerID, "meant for the new sheet")
         runCurrent()
 
-        verify(mesh, never()).sendMessage(any(), any(), anyOrNull())
+        verify(mesh, never()).sendMessage(any(), any(), anyOrNull(), any())
         assertEquals(listOf("meant for the new sheet"), sentTextIn(otherPeerID))
         assertEquals(emptyList<String>(), sentTextIn(previousPeerID))
     }

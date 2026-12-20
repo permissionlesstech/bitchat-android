@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Public
@@ -636,6 +637,46 @@ fun AboutSheet(
                                             }
                                         } else null
                                     )
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 54.dp),
+                                        thickness = 1.dp,
+                                        color = colorScheme.outlineVariant
+                                    )
+
+                                    // Mesh Bridge & Internet Gateway Toggle (unified, off by default)
+                                    val bridgeRuntime = remember(context) {
+                                        com.bitchat.android.bridge.BridgeRuntime.getInstance(context)
+                                    }
+                                    val bridgeState by bridgeRuntime.uiState.collectAsStateWithLifecycle()
+                                    SettingsToggleRow(
+                                        icon = Icons.Filled.Hub,
+                                        title = stringResource(R.string.about_mesh_bridge_title),
+                                        subtitle = stringResource(R.string.about_mesh_bridge_desc),
+                                        checked = bridgeState.enabled,
+                                        onCheckedChange = { enabled ->
+                                            bridgeRuntime.setEnabled(enabled)
+                                        }
+                                    )
+                                    AnimatedVisibility(
+                                        visible = bridgeState.enabled,
+                                        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
+                                        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
+                                    ) {
+                                        Text(
+                                            text = bridgeState.activeCell?.let { cell ->
+                                                stringResource(R.string.about_mesh_bridge_cell, cell)
+                                            } ?: stringResource(R.string.about_mesh_bridge_no_cell),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = BitchatFontFamily,
+                                            color = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(
+                                                start = 54.dp,
+                                                end = 16.dp,
+                                                bottom = 12.dp
+                                            )
+                                        )
+                                    }
 
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 56.dp),
@@ -1495,7 +1536,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
     val palette = LocalBitchatPalette.current
     val customRelays by NostrRelaySettings.customRelaysFlow.collectAsState()
     var relayInput by remember { mutableStateOf("") }
-    var relayError by remember { mutableStateOf<String?>(null) }
+    var relayError by remember { mutableStateOf<NostrRelaySettings.AddFailure?>(null) }
 
     fun addRelay() {
         when (val result = NostrRelaySettings.add(relayInput, NostrRelayManager.builtInRelayUrls)) {
@@ -1505,18 +1546,13 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                 NostrRelayManager.shared.syncCustomRelays()
             }
             is NostrRelaySettings.AddResult.Failure -> {
-                relayError = when (result.reason) {
-                    NostrRelaySettings.AddFailure.Malformed -> "That does not look like a relay URL"
-                    NostrRelaySettings.AddFailure.AlreadyPresent -> "That relay is already on the list"
-                    NostrRelaySettings.AddFailure.LimitReached ->
-                        "At most ${NostrRelaySettings.maxCustomRelays} custom relays"
-                }
+                relayError = result.reason
             }
         }
     }
 
     Column(modifier = modifier) {
-        AboutSectionLabel(text = "Nostr relays")
+        AboutSectionLabel(text = stringResource(R.string.about_nostr_relays_title))
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1529,7 +1565,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Defaults ship with the app. Add your own if those are blocked or unreachable.",
+                    text = stringResource(R.string.about_nostr_relays_desc),
                     fontFamily = BitchatFontFamily,
                     fontSize = 12.sp,
                     color = palette.textTertiary
@@ -1550,7 +1586,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "built-in",
+                            text = stringResource(R.string.about_nostr_relays_built_in),
                             fontFamily = BitchatFontFamily,
                             fontSize = 10.sp,
                             color = palette.textTertiary
@@ -1582,7 +1618,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.RemoveCircleOutline,
-                                contentDescription = "Remove relay",
+                                contentDescription = stringResource(R.string.about_nostr_relays_remove_cd),
                                 tint = colorScheme.error,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1605,7 +1641,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f),
                             placeholder = {
                                 Text(
-                                    text = "wss://relay.example.com",
+                                    text = stringResource(R.string.about_nostr_relays_placeholder),
                                     fontFamily = BitchatFontFamily,
                                     fontSize = 11.sp
                                 )
@@ -1628,7 +1664,7 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = "Add relay",
+                                contentDescription = stringResource(R.string.about_nostr_relays_add_cd),
                                 tint = if (relayInput.trim().isNotEmpty()) {
                                     colorScheme.primary
                                 } else {
@@ -1639,7 +1675,18 @@ private fun CustomNostrRelaysSection(modifier: Modifier = Modifier) {
                     }
                 }
 
-                relayError?.let { err ->
+                relayError?.let { reason ->
+                    val err = when (reason) {
+                        NostrRelaySettings.AddFailure.Malformed ->
+                            stringResource(R.string.about_nostr_relays_error_malformed)
+                        NostrRelaySettings.AddFailure.AlreadyPresent ->
+                            stringResource(R.string.about_nostr_relays_error_duplicate)
+                        NostrRelaySettings.AddFailure.LimitReached ->
+                            stringResource(
+                                R.string.about_nostr_relays_error_limit,
+                                NostrRelaySettings.maxCustomRelays
+                            )
+                    }
                     Text(
                         text = err,
                         fontFamily = BitchatFontFamily,

@@ -2,6 +2,7 @@ package com.bitchat.android.nostr
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import kotlin.random.Random
@@ -101,6 +102,8 @@ object NostrProofOfWork {
         var iterations = 0
         
         while (iterations < maxIterations) {
+            // Stop promptly when the caller is cancelled (e.g. panic wipe or leaving the place).
+            if (iterations and 0x3FF == 0) ensureActive()
             // Create a copy of the event with the nonce tag
             val eventWithNonce = addNonceTag(event, nonce, targetDifficulty)
             

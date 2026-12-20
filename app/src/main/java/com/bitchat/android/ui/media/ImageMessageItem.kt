@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,9 +26,8 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
 import androidx.compose.material3.ColorScheme
-import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 import java.text.SimpleDateFormat
 
 @Composable
@@ -48,99 +46,43 @@ fun ImageMessageItem(
     showSender: Boolean = true,
     bubbles: Boolean = false
 ) {
-    val palette = LocalBitchatPalette.current
     val path = message.content.trim()
-    // Bubble mode wraps the image in the same tinted shell as text bubbles; Matrix mode keeps
-    // the flat header-plus-card layout.
-    val bubblesMode = bubbles
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-
-    val context = LocalContext.current
     val bmp = remember(path) { try { android.graphics.BitmapFactory.decodeFile(path) } catch (_: Exception) { null } }
 
-    // Collect all image paths from messages for swipe navigation
+    // Collect all image paths from messages for swipe navigation, except images not loaded yet
     val imagePaths = remember(messages) {
-        messages.filter { it.type == BitchatMessageType.Image }
+        messages.filter { it.type == BitchatMessageType.Image && it.remoteMedia == null }
             .map { it.content.trim() }
     }
     val haptic = LocalHapticFeedback.current
 
-    if (bubblesMode) {
-        MediaBubbleShell(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-        ) {
-            ImageMessageCard(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                path = path,
-                bmp = bmp,
-                imagePaths = imagePaths,
-                imageShape = imageShape,
-                onImageClick = onImageClick,
-                onCancelTransfer = onCancelTransfer,
-                onLongPress = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onMessageLongPress?.invoke(message)
-                },
-            )
-        }
-        return
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start,
+    MediaMessageLayout(
+        message = message,
+        currentUserNickname = currentUserNickname,
+        myPeerID = meshService.myPeerID,
+        colorScheme = colorScheme,
+        timeFormatter = timeFormatter,
+        showSender = showSender,
+        bubbles = bubbles,
+        onNicknameClick = onNicknameClick,
+        onMessageLongPress = onMessageLongPress,
+        modifier = modifier,
     ) {
-        val headerText = com.bitchat.android.ui.formatMessageHeaderAnnotatedString(
+        ImageMessageCard(
             message = message,
             currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            palette = palette,
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-            includeSender = showSender
-        )
-        AnnotatedClickableText(
-            text = headerText,
-            annotationTags = listOf("nickname_click"),
-            onAnnotationClick = { tag, item ->
-                if (tag == "nickname_click" && onNicknameClick != null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onNicknameClick.invoke(item)
-                    true
-                } else {
-                    false
-                }
+            path = path,
+            bmp = bmp,
+            imagePaths = imagePaths,
+            imageShape = imageShape,
+            onImageClick = onImageClick,
+            onCancelTransfer = onCancelTransfer,
+            onLongPress = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onMessageLongPress?.invoke(message)
             },
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            fontFamily = BitchatFontFamily,
-            color = colorScheme.onSurface,
         )
-
-        if (bmp != null) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                ImageMessageCard(
-                    message = message,
-                    currentUserNickname = currentUserNickname,
-                    path = path,
-                    bmp = bmp,
-                    imagePaths = imagePaths,
-                    imageShape = imageShape,
-                    onImageClick = onImageClick,
-                    onCancelTransfer = onCancelTransfer,
-                    onLongPress = null,
-                )
-            }
-        } else {
-            Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
-        }
     }
 }
 

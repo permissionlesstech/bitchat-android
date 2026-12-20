@@ -20,11 +20,51 @@ class NostrRelayURLTest {
     }
 
     @Test
-    fun `http upgrades to ws and drops default port`() {
+    fun `clearnet plaintext ws and http are rejected`() {
+        assertNull(NostrRelayURL.normalized("http://relay.example.com:80"))
+        assertNull(NostrRelayURL.normalized("http://relay.example.com"))
+        assertNull(NostrRelayURL.normalized("ws://relay.example.com"))
+        assertNull(NostrRelayURL.normalized("ws://relay.example.com:8080"))
+        assertNull(NostrRelayURL.normalized("ws://fake.onion.example.com"))
+        assertNull(NostrRelayURL.normalized("ws://.onion"))
+    }
+
+    @Test
+    fun `plaintext ws and http are allowed for onion and loopback hosts`() {
         assertEquals(
-            "ws://relay.example.com",
-            NostrRelayURL.normalized("http://relay.example.com:80")
+            "ws://examplehiddenservice.onion",
+            NostrRelayURL.normalized("http://ExampleHiddenService.onion:80")
         )
+        assertEquals(
+            "ws://examplehiddenservice.onion:8080",
+            NostrRelayURL.normalized("ws://examplehiddenservice.onion:8080/")
+        )
+        assertEquals(
+            "ws://localhost",
+            NostrRelayURL.normalized("http://localhost:80")
+        )
+        assertEquals(
+            "ws://localhost:7777",
+            NostrRelayURL.normalized("ws://localhost:7777")
+        )
+        assertEquals(
+            "ws://127.0.0.1:8080",
+            NostrRelayURL.normalized("ws://127.0.0.1:8080")
+        )
+        assertEquals(
+            "ws://[::1]",
+            NostrRelayURL.normalized("http://[::1]:80")
+        )
+        assertEquals(
+            "ws://[::1]:8080",
+            NostrRelayURL.normalized("ws://[::1]:8080")
+        )
+    }
+
+    @Test
+    fun `credentials and fragments are rejected`() {
+        assertNull(NostrRelayURL.normalized("wss://user:pass@relay.example.com"))
+        assertNull(NostrRelayURL.normalized("wss://relay.example.com/#frag"))
     }
 
     @Test

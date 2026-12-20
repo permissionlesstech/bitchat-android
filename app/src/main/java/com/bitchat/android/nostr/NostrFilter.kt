@@ -23,11 +23,15 @@ data class NostrFilter(
          * Create filter for NIP-17 gift wraps
          */
         fun giftWrapsFor(pubkey: String, since: Long? = null): NostrFilter {
+            // Each delivered+read DM is typically three gift wraps (message, delivery
+            // ack, read receipt). A limit of 100 therefore covers only ~33 messages
+            // inside the lookback, and NIP-01 returns the newest-by-created_at which
+            // is randomized — so loss is permanent. Match the geohash fetch budget.
             return NostrFilter(
                 kinds = listOf(NostrKind.GIFT_WRAP),
                 since = since?.let { (it / 1000).toInt() },
                 tagFilters = mapOf("p" to listOf(pubkey)),
-                limit = 100
+                limit = 1000
             )
         }
         
@@ -71,6 +75,23 @@ data class NostrFilter(
         }
         
         /**
+         * Create filter for mesh-bridge rendezvous messages (kind 20000) and presence
+         * heartbeats (kind 20001) across a cell and its neighbor ring (`#r` tag).
+         */
+        fun bridgeRendezvous(
+            cells: Collection<String>,
+            since: Long? = null,
+            limit: Int = 200
+        ): NostrFilter {
+            return NostrFilter(
+                kinds = listOf(NostrKind.EPHEMERAL_EVENT, NostrKind.GEOHASH_PRESENCE),
+                since = since?.let { (it / 1000).toInt() },
+                tagFilters = mapOf("r" to cells.sorted()),
+                limit = limit
+            )
+        }
+
+        /**
          * Create filter for text notes from specific authors
          */
         fun textNotesFrom(authors: List<String>, since: Long? = null, limit: Int = 50): NostrFilter {
@@ -83,17 +104,65 @@ data class NostrFilter(
         }
         
         /**
-         * Create filter for geohash-scoped text notes (kind=1 with g tag)
+         * Create filter for geohash-scoped Place Feed (kind 1 posts/replies, kind 7 reactions,
+         * kind 5 deletions) across a center cell and its neighbors in a single REQ.
+         * Matches iOS `NostrFilter.geohashFeed`.
          */
-        fun geohashNotes(geohash: String, since: Long? = null, limit: Int = 200): NostrFilter {
+        fun geohashFeed(geohashes: List<String>, since: Long? = null, limit: Int = 200): NostrFilter {
+            val normalized = geohashes.map { it.lowercase() }.distinct()
             return NostrFilter(
-                kinds = listOf(NostrKind.TEXT_NOTE),
+                kinds = listOf(NostrKind.TEXT_NOTE, NostrKind.REACTION, NostrKind.DELETION),
                 since = since?.let { (it / 1000).toInt() },
-                tagFilters = mapOf("g" to listOf(geohash)),
+                tagFilters = mapOf("g" to normalized),
                 limit = limit
             )
         }
         
+        /**
+         * Place Feed posts and replies (kind 1) only. Requested separately from engagement so a
+         * burst of reactions or deletions cannot use up the post limit.
+         */
+        fun placeFeedNotes(geohashes: List<String>, limit: Int = 200): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /** Place Feed engagement: kind 7 reactions and kind 5 deletions. */
+        fun placeFeedEngagement(geohashes: List<String>, limit: Int = 500): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.REACTION, NostrKind.DELETION),
+            tagFilters = mapOf("g" to geohashes.map { it.lowercase() }.distinct()),
+            limit = limit
+        )
+
+        /**
+         * NIP-09 deletions referencing specific events. Deletions from other Nostr clients need
+         * not carry a `g` tag, so the geohash-scoped engagement filter would miss them.
+         */
+        fun placeFeedDeletionsFor(eventIds: List<String>): NostrFilter = NostrFilter(
+            kinds = listOf(NostrKind.DELETION),
+            tagFilters = mapOf("e" to eventIds.map { it.lowercase() }.distinct()),
+            limit = eventIds.size
+        )
+
+        /** Specific kind-1 notes by id (thread roots or reacted-to posts outside the backlog). */
+        fun placeFeedNotesById(ids: List<String>): NostrFilter = NostrFilter(
+            ids = ids.map { it.lowercase() }.distinct(),
+            kinds = listOf(NostrKind.TEXT_NOTE),
+            limit = ids.size
+        )
+
+        /**
+         * Create filter for NIP-17 kind-10050 DM relay lists from specific authors
+         */
+        fun dmRelayListsFor(authors: List<String>, limit: Int = authors.size.coerceAtLeast(1)): NostrFilter {
+            return NostrFilter(
+                authors = authors.map { it.lowercase() },
+                kinds = listOf(NostrKind.DM_RELAY_LIST),
+                limit = limit
+            )
+        }
+
         /**
          * Create filter for specific event IDs
          */
@@ -191,24 +260,20 @@ data class NostrFilter(
             return false
         }
         
-        // Check tag filters
+        // Nearby-note geohashes tolerate case for cross-client compatibility.
+        // Other Nostr tags retain exact names and values (for example p/P and
+        // case-sensitive address identifiers are not interchangeable).
         if (tagFilters != null) {
             for ((tagName, requiredValues) in tagFilters) {
-                val eventTags = event.tags.filter { it.isNotEmpty() && it[0] == tagName }
-                val eventValues = eventTags.mapNotNull { tag ->
-                    if (tag.size > 1) tag[1] else null
+                val geohashTag = tagName.equals("g", ignoreCase = true)
+                val hasMatch = event.tags.any { tag ->
+                    tag.size > 1 && tag[0].equals(tagName, ignoreCase = geohashTag) &&
+                        requiredValues.any { it.equals(tag[1], ignoreCase = geohashTag) }
                 }
-                
-                val hasMatch = requiredValues.any { requiredValue ->
-                    eventValues.contains(requiredValue)
-                }
-                
-                if (!hasMatch) {
-                    return false
-                }
+                if (!hasMatch) return false
             }
         }
-        
+
         return true
     }
     
@@ -239,5 +304,12 @@ data class NostrFilter(
      */
     fun getGeohash(): String? {
         return tagFilters?.get("g")?.firstOrNull()
+    }
+
+    /**
+     * Get all geohash values from g tag filter (if present)
+     */
+    fun getGeohashes(): List<String> {
+        return tagFilters?.get("g") ?: emptyList()
     }
 }
