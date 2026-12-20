@@ -1,6 +1,6 @@
 package com.bitchat.android.nostr
 
-import android.util.Base64
+import java.util.Base64
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
@@ -21,8 +21,7 @@ class NostrEmbeddedPacketDecoderTest {
     @Test
     fun `decodes a small base64url payload`() {
         val raw = byteArrayOf(1, 2, 3, 4)
-        val encoded = Base64.encodeToString(raw, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            .replace("=", "")
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
         assertArrayEquals(raw, NostrEmbeddedPacketDecoder.decodeBounded(encoded, maxBytes = 64))
     }
 
@@ -40,8 +39,7 @@ class NostrEmbeddedPacketDecoderTest {
         val maxBytes = 8
         // 12 chars of valid base64url decode to 9 bytes.
         val nineBytes = ByteArray(9) { 0x41 }
-        val encoded = Base64.encodeToString(nineBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            .replace("=", "")
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(nineBytes)
         assertNull(NostrEmbeddedPacketDecoder.decodeBounded(encoded, maxBytes = maxBytes))
     }
 
@@ -49,8 +47,7 @@ class NostrEmbeddedPacketDecoderTest {
     fun `accepts a payload that fills the ceiling exactly`() {
         val maxBytes = 9
         val nineBytes = ByteArray(9) { 0x42 }
-        val encoded = Base64.encodeToString(nineBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            .replace("=", "")
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(nineBytes)
         assertNotNull(NostrEmbeddedPacketDecoder.decodeBounded(encoded, maxBytes = maxBytes))
     }
 
@@ -64,7 +61,7 @@ class NostrEmbeddedPacketDecoderTest {
             route = List(255) { ByteArray(8) { 3 } }, signature = ByteArray(64) { 4 }
         )
         val wire = requireNotNull(packet.toBinaryData())
-        val encoded = Base64.encodeToString(wire, Base64.URL_SAFE or Base64.NO_WRAP)
+        val encoded = Base64.getUrlEncoder().encodeToString(wire)
         val decoded = requireNotNull(NostrEmbeddedPacketDecoder.decodeBounded(encoded))
         assertArrayEquals(wire, decoded)
         assertArrayEquals(payload, requireNotNull(BitchatPacket.fromBinaryData(decoded)).payload)
@@ -78,7 +75,7 @@ class NostrEmbeddedPacketDecoderTest {
             .put(2).put(MessageType.NOISE_ENCRYPTED.value.toByte()).put(7)
             .putLong(1L).put(0).putInt(size).put(ByteArray(8) { 1 })
             .put(ByteArray(size)).array()
-        val encoded = Base64.encodeToString(wire, Base64.URL_SAFE or Base64.NO_WRAP)
+        val encoded = Base64.getUrlEncoder().encodeToString(wire)
         val decoded = requireNotNull(NostrEmbeddedPacketDecoder.decodeBounded(encoded))
         assertNull(BitchatPacket.fromBinaryData(decoded))
     }
