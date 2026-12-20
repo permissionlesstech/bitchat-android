@@ -274,6 +274,52 @@ class BinaryProtocolTest {
             original.payload.size, decoded.payload.size)
     }
 
+    @Test
+    fun `media payload compressing past 32 to 1 stays uncompressed on encode`() {
+        val payload = ByteArray(4096)
+        val packet = makePacket(
+            version = 2u,
+            type = MessageType.FILE_TRANSFER.value,
+            payload = payload
+        )
+
+        val encoded = BinaryProtocol.encode(packet, padding = false)
+        assertNotNull("Encoding must not return null", encoded)
+
+        val flags = encoded!![11].toUByte()
+        assertEquals(
+            "a media frame past the iOS media ratio must not be compressed",
+            0u.toUByte(),
+            flags and BinaryProtocol.Flags.IS_COMPRESSED
+        )
+        assertArrayEquals(payload, BinaryProtocol.decode(encoded)!!.payload)
+    }
+
+    @Test
+    fun `media payload within 32 to 1 stays compressed on encode`() {
+        // 128 distinct byte values pass the entropy probe, while their repeating
+        // order compresses to less than a 32:1 expansion.
+        val payload = ByteArray(4096) { (it % 128).toByte() }
+        val compressed = CompressionUtil.compress(payload)
+        assertNotNull(compressed)
+        assertTrue(payload.size <= compressed!!.size * PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO)
+
+        val packet = makePacket(
+            version = 2u,
+            type = MessageType.NOISE_ENCRYPTED.value,
+            payload = payload
+        )
+        val encoded = BinaryProtocol.encode(packet, padding = false)
+        assertNotNull("Encoding must not return null", encoded)
+
+        val flags = encoded!![11].toUByte()
+        assertTrue(
+            "a media frame inside the iOS media ratio should stay compressed",
+            (flags and BinaryProtocol.Flags.IS_COMPRESSED) != 0u.toUByte()
+        )
+        assertArrayEquals(payload, BinaryProtocol.decode(encoded)!!.payload)
+    }
+
     /**
      * Small payload skips compression
      *
@@ -943,6 +989,61 @@ class BinaryProtocolTest {
     }
 
     /**
+     * Re-encoding preserves a payload compressed by a different DEFLATE encoder
+     *
+     * Verification re-encodes the packet, so a re-encode must reproduce the
+     * originator's bytes. iOS compresses with Apple's compression_encode_buffer,
+     * which need not match java.util.zip.Deflater byte for byte.
+     *
+     * The payload is wrapped in a raw-DEFLATE "stored" block (BTYPE=00): valid, it
+     * inflates correctly, and no compressor would emit it, so it stands in for a
+     * foreign encoder without a second compression library. Compared unpadded so
+     * the result does not depend on how padding is generated.
+     */
+    @Test
+    fun `re-encoding preserves a foreign encoder's compressed payload`() {
+        val payload = "the mesh is up near the north gate. relay running all evening. "
+            .repeat(4)
+            .toByteArray()
+
+        // Raw DEFLATE stored block: BFINAL=1 BTYPE=00, then LEN and NLEN little-endian.
+        val stored = ByteArray(5 + payload.size)
+        stored[0] = 0x01
+        stored[1] = (payload.size and 0xFF).toByte()
+        stored[2] = ((payload.size shr 8) and 0xFF).toByte()
+        stored[3] = (payload.size.inv() and 0xFF).toByte()
+        stored[4] = ((payload.size.inv() shr 8) and 0xFF).toByte()
+        payload.copyInto(stored, 5)
+
+        val buffer = ByteBuffer.allocate(1024).apply { order(ByteOrder.BIG_ENDIAN) }
+        buffer.put(2.toByte())                                  // version = 2
+        buffer.put(MessageType.MESSAGE.value.toByte())          // type
+        buffer.put(5.toByte())                                  // ttl
+        buffer.putLong(fixedTimestamp.toLong())                 // timestamp (8 bytes)
+        buffer.put(BinaryProtocol.Flags.IS_COMPRESSED.toByte()) // flags
+        buffer.putInt(stored.size + 4)                          // payloadLength incl. originalSize
+        buffer.put(hexToBytes(senderHex))                       // senderID (8 bytes)
+        buffer.putInt(payload.size)                             // originalSize
+        buffer.put(stored)                                      // compressed payload
+
+        val raw = ByteArray(buffer.position())
+        buffer.rewind()
+        buffer.get(raw)
+
+        val decoded = BinaryProtocol.decode(raw)
+        assertNotNull("Foreign-encoded frame must decode", decoded)
+        assertArrayEquals("Payload must inflate to the original", payload, decoded!!.payload)
+
+        val reEncoded = BinaryProtocol.encode(decoded, padding = false)
+        assertNotNull("Re-encode must succeed", reEncoded)
+        assertArrayEquals(
+            "Re-encode must reproduce the originator's bytes, or a valid signature stops verifying",
+            raw,
+            reEncoded
+        )
+    }
+
+    /**
      * v2 compression bomb is rejected
      *
      * Same concept as the v1 compression bomb test but with version=2,
@@ -953,7 +1054,7 @@ class BinaryProtocolTest {
     @Test
     fun `v2 compression bomb is rejected`() {
         // Valid raw deflate final empty stored block (1 byte).
-        // Claim a huge original size to exceed the 50,000:1 ratio guard.
+        // Claim a huge original size to exceed DEFLATE's 1032:1 expansion bound.
         // ratio = 10,000,000 / 1 = 10,000,000:1
         val compressedData = byteArrayOf(0x03)
         val declaredOriginalSize = 10_000_000
@@ -987,7 +1088,7 @@ class BinaryProtocolTest {
         val padded = MessagePadding.pad(raw, MessagePadding.optimalBlockSize(raw.size))
         val result = BinaryProtocol.decode(padded)
 
-        assertNull("v2 compression bomb (ratio > 50,000:1) must be rejected", result)
+        assertNull("v2 compression bomb (ratio > 1032:1) must be rejected", result)
     }
 
     @Test
@@ -996,7 +1097,9 @@ class BinaryProtocolTest {
         val raw = compressedPacket(
             version = 2u,
             originalSize = max,
-            compressedData = ByteArray(256) { it.toByte() }
+            // Enough deflate bytes that the declared size stays within the media type's 32:1 bound.
+            compressedData = ByteArray(max / PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO + 1) { it.toByte() },
+            type = MessageType.FILE_TRANSFER.value
         )
         var calls = 0
 
@@ -1016,7 +1119,8 @@ class BinaryProtocolTest {
         val raw = compressedPacket(
             version = 2u,
             originalSize = max + 1,
-            compressedData = ByteArray(256) { it.toByte() }
+            compressedData = ByteArray(max / PacketPayloadLimits.MAX_MEDIA_DEFLATE_RATIO + 1) { it.toByte() },
+            type = MessageType.FILE_TRANSFER.value
         )
         var calls = 0
 
@@ -1089,7 +1193,7 @@ class BinaryProtocolTest {
         val raw = compressedPacket(
             version = 1u,
             originalSize = originalSize,
-            compressedData = byteArrayOf(0x01, 0x02)
+            compressedData = ByteArray(64) { it.toByte() }
         )
         var calls = 0
 
@@ -1304,20 +1408,19 @@ class BinaryProtocolTest {
      *
      * Crafts a packet where the declared original size in the compressed
      * payload section is absurdly large relative to the compressed data,
-     * exceeding the 50,000:1 ratio guard in decodeCore(). Verifies the
+     * exceeding DEFLATE's 1032:1 expansion bound in decodeCore(). Verifies the
      * decoder returns null instead of attempting decompression.
      *
      * Without this check, an attacker could send a tiny packet claiming
      * to decompress into gigabytes, causing an OOM crash that kills the
-     * mesh service and disconnects all peers. The 50,000:1 threshold
-     * blocks this while still allowing legitimate compression ratios
-     * (typical text compresses ~3:1 to ~10:1).
+     * mesh service and disconnects all peers. No raw DEFLATE stream can
+     * expand past 1032:1, so the bound rejects only impossible declarations.
      */
     @Test
     fun `compression bomb is rejected`() {
         // Valid raw deflate final empty stored block (1 byte).
         // v1 uses a 2-byte (UShort) original-size field, so declared size
-        // must fit in 0..65535. ratio = 60,000 / 1 = 60,000:1 > 50,000:1
+        // must fit in 0..65535. ratio = 60,000 / 1 = 60,000:1 > 1032:1
         val tinyCompressed = byteArrayOf(0x03)
         val declaredOriginalSize = 60_000
 
@@ -1351,7 +1454,7 @@ class BinaryProtocolTest {
         val padded = MessagePadding.pad(raw, MessagePadding.optimalBlockSize(raw.size))
         val result = BinaryProtocol.decode(padded)
 
-        assertNull("Compression bomb (ratio > 50,000:1) must be rejected", result)
+        assertNull("Compression bomb (ratio > 1032:1) must be rejected", result)
     }
 
     /**

@@ -25,8 +25,8 @@ class BitchatApplication : Application() {
         // Initialize relay directory (loads assets/nostr_relays.csv)
         RelayDirectory.initialize(this)
 
-        // Initialize LocationNotesManager dependencies early so sheet subscriptions can start immediately
-        try { com.bitchat.android.nostr.LocationNotesInitializer.initialize(this) } catch (_: Exception) { }
+        // Initialize PlaceFeedManager dependencies early so Place Feed subscriptions can start immediately
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedInitializer.initialize(this) } catch (_: Exception) { }
 
         // Initialize favorites persistence early so MessageRouter/NostrTransport can use it on startup
         try {
@@ -44,6 +44,9 @@ class BitchatApplication : Application() {
         try {
             com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(this)
         } catch (_: Exception) { }
+
+        // Restore the spam filter toggle before transports start admitting public messages
+        com.bitchat.android.spam.SpamFilterPreferences.init(this)
 
         // Initialize theme preference
         ThemePreferenceManager.init(this)
@@ -65,6 +68,9 @@ class BitchatApplication : Application() {
             com.bitchat.android.nostr.GeohashAliasRegistry.initialize(this)
             com.bitchat.android.nostr.GeohashConversationRegistry.initialize(this)
         } catch (_: Exception) { }
+
+        // Private groups must be listening before any transport delivers keys or messages
+        try { com.bitchat.android.groups.GroupRuntime.getInstance(this).start() } catch (_: Exception) { }
 
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
