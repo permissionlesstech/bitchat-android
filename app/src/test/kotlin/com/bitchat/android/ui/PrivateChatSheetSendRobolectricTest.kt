@@ -9,7 +9,11 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageOutboxStore
+import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
+import org.junit.Assert.assertNotNull
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -63,6 +67,14 @@ class PrivateChatSheetSendRobolectricTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         AppStateStore.clear()
+        MessageRouter.disableSchedulerForTesting = true
+        MessageRouter.resetForTesting()
+        MessageRouter.outboxStoreFactory = {
+            MessageOutboxStore(
+                File(application.cacheDir, "sheet-send-outbox-${UUID.randomUUID()}.sealed"),
+                InMemoryConversationStorageCipher()
+            )
+        }
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn("aaaaaaaaaaaaaaaa")
         whenever(mesh.getPeerNicknames()).thenReturn(emptyMap())
@@ -97,6 +109,8 @@ class PrivateChatSheetSendRobolectricTest {
         identityConstruction.close()
         PeerFingerprintManager.getInstance().clearAllFingerprints()
         DataManager(application).removeBlockedUser(blockedFingerprint)
+        MessageRouter.resetForTesting()
+        MessageRouter.disableSchedulerForTesting = false
         AppStateStore.clear()
         Dispatchers.resetMain()
     }
@@ -179,6 +193,23 @@ class PrivateChatSheetSendRobolectricTest {
         runCurrent()
 
         assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
+    }
+
+    @Test
+    fun `deletePrivateConversation cancels pending outbox messages for deleted peer only`() = runTest(dispatcher) {
+        viewModel.showPrivateChatSheet(otherPeerID)
+        viewModel.sendPrivateChatSheetMessage(otherPeerID, "pending delete me")
+        viewModel.showPrivateChatSheet(previousPeerID)
+        viewModel.sendPrivateChatSheetMessage(previousPeerID, "pending keep me")
+        runCurrent()
+
+        val router = MessageRouter.tryGetInstance()
+        assertNotNull(router)
+        assertEquals(2, router!!.pendingMessageCount())
+
+        val deletion = viewModel.deletePrivateConversation(otherPeerID)
+        assertNotNull(deletion)
+        assertEquals(1, router.pendingMessageCount())
     }
 
     private fun sentTextIn(conversationID: String): List<String> =

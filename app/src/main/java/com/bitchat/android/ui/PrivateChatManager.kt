@@ -268,8 +268,17 @@ class PrivateChatManager(
 
     fun blockPeer(peerID: String, meshService: MeshService): Boolean {
         val fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
+            ?: ContactIdentityResolver.fingerprintFromContactConversationId(
+                ContactDirectory.canonicalConversationId(peerID)
+            )
+            ?: ContactDirectory.resolve(peerID).noisePublicKey?.let {
+                ContactIdentityResolver.fingerprintHex(it)
+            }
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
+            runCatching {
+                com.bitchat.android.services.MessageRouter.tryGetInstance()?.cancelOutboxFor(peerID)
+            }
             runCatching {
                 val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
                 gossip?.removePublicMessagesFrom(peerID)
@@ -289,7 +298,11 @@ class PrivateChatManager(
             messageManager.addCommandReply(systemMessage)
 
             // End private chat if currently in one with this peer
-            if (state.getSelectedPrivateChatPeerValue() == peerID) {
+            val selectedPeer = state.getSelectedPrivateChatPeerValue()
+            if (selectedPeer != null && (selectedPeer == peerID ||
+                    ContactDirectory.canonicalConversationId(selectedPeer)
+                        .equals(ContactDirectory.canonicalConversationId(peerID), ignoreCase = true))
+            ) {
                 endPrivateChat()
             }
 

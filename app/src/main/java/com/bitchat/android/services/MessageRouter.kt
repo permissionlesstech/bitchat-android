@@ -4,13 +4,17 @@ import android.content.Context
 import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.NostrPeerWireMode
 import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +25,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -50,8 +57,20 @@ class MessageRouter private constructor(
         val messageID: String,
         val enqueuedAtMs: Long,
         val sendAttempts: Int = 0,
-        val lastAttemptAtMs: Long = 0L
+        val lastAttemptAtMs: Long = 0L,
+        val lastSentViaNostr: Boolean = false
     )
+
+    private sealed interface NostrRoute {
+        data object None : NostrRoute
+        data class BitChatAcked(val target: String) : NostrRoute
+        data class StandardNip17Plaintext(
+            val target: String,
+            val accountPubkeyHex: String?,
+            val useFavoriteTransport: Boolean
+        ) : NostrRoute
+        data class AccountBitChat(val accountPubkeyHex: String) : NostrRoute
+    }
 
     private data class ConversationRetry(
         val handshakeAttempts: Int,
@@ -75,15 +94,88 @@ class MessageRouter private constructor(
         private const val OUTBOX_MAX_TOTAL = AppConstants.Router.OUTBOX_MAX_TOTAL
         private const val OUTBOX_MAX_SEND_ATTEMPTS = AppConstants.Router.OUTBOX_MAX_SEND_ATTEMPTS
         private val OUTBOX_RETRY_BACKOFF_MS = AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS
+        private val NOSTR_OUTBOX_RETRY_BACKOFF_MS = AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS
         private val HANDSHAKE_RETRY_BACKOFF_MS = AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS
         internal const val EXPIRED_FAILURE_REASON = "Message expired before delivery"
 
         @Volatile private var INSTANCE: MessageRouter? = null
         internal var disableSchedulerForTesting = false
         internal var outboxStoreFactory: (Context) -> MessageOutboxStore = { MessageOutboxStore(it) }
+        internal var nostrTransportFactory: (Context) -> NostrTransport = { NostrTransport.getInstance(it) }
+        internal var nostrReadyProvider: (Context) -> Boolean = ::defaultIsNostrReady
+        internal var nostrRelayConnectedFlowProvider: (Context) -> Flow<Boolean>? = ::defaultNostrRelayConnectedFlow
+        internal var blockedPeerChecker: (Context, String, MeshService) -> Boolean = ::defaultIsPeerBlocked
         internal var defaultClock: () -> Long = { System.currentTimeMillis() }
         internal var persistenceDispatcherFactory: () -> CoroutineDispatcher = {
             Dispatchers.IO.limitedParallelism(1)
+        }
+
+        private fun defaultIsNostrReady(context: Context): Boolean = runCatching {
+            NostrRelayManager.getInstance(context).isDirectMessageRelayConnected
+        }.getOrDefault(false)
+
+        private fun defaultNostrRelayConnectedFlow(context: Context): Flow<Boolean>? = runCatching {
+            val relayManager = NostrRelayManager.getInstance(context)
+            relayManager.relays
+                .map(relayManager::isDirectMessageRelayConnected)
+                .distinctUntilChanged()
+        }.getOrNull()
+
+        private fun defaultIsPeerBlocked(context: Context, peerID: String, mesh: MeshService): Boolean {
+            return runCatching {
+                val prefs = context.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
+                val blockedFingerprints = prefs.getStringSet("blocked_users", emptySet()).orEmpty()
+                val blockedNostrPubkeys = prefs.getStringSet("geohash_blocked_users", emptySet()).orEmpty()
+                if (blockedFingerprints.isEmpty() && blockedNostrPubkeys.isEmpty()) return false
+
+                if (blockedFingerprints.isNotEmpty()) {
+                    val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
+                    val candidateFingerprints = buildSet {
+                        runCatching { PeerFingerprintManager.getInstance().getFingerprintForPeer(peerID) }
+                            .getOrNull()?.let { add(it.lowercase()) }
+                        resolution?.conversationID?.let {
+                            ContactIdentityResolver.fingerprintFromContactConversationId(it)
+                        }?.let { add(it.lowercase()) }
+                        ContactIdentityResolver.fingerprintFromContactConversationId(peerID)
+                            ?.let { add(it.lowercase()) }
+                        resolution?.noisePublicKey?.let {
+                            add(ContactIdentityResolver.fingerprintHex(it).lowercase())
+                        }
+                        runCatching { mesh.getPeerInfo(peerID)?.noisePublicKey }.getOrNull()?.let {
+                            add(ContactIdentityResolver.fingerprintHex(it).lowercase())
+                        }
+                        if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
+                            ContactIdentityResolver.bytesFromHex(peerID)?.let {
+                                add(ContactIdentityResolver.fingerprintHex(it).lowercase())
+                            }
+                        }
+                    }
+                    if (candidateFingerprints.any { candidate ->
+                            blockedFingerprints.any { it.equals(candidate, ignoreCase = true) }
+                        }
+                    ) {
+                        return true
+                    }
+                }
+
+                if (blockedNostrPubkeys.isNotEmpty()) {
+                    val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
+                    val candidatePubkeys = buildSet {
+                        AccountNostrConversations.pubkeyHex(peerID)?.let { add(it.lowercase()) }
+                        resolution?.nostrPubkey?.let(ContactIdentityResolver::nostrPubkeyHex)
+                            ?.let { add(it.lowercase()) }
+                        GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
+                            ?.let { add(it.lowercase()) }
+                    }
+                    if (candidatePubkeys.any { candidate ->
+                            blockedNostrPubkeys.any { it.equals(candidate, ignoreCase = true) }
+                        }
+                    ) {
+                        return true
+                    }
+                }
+                false
+            }.getOrDefault(false)
         }
 
         fun tryGetInstance(): MessageRouter? = INSTANCE
@@ -92,7 +184,7 @@ class MessageRouter private constructor(
             val appContext = context.applicationContext
             val instance = INSTANCE ?: synchronized(this) {
                 INSTANCE ?: run {
-                    val nostr = NostrTransport.getInstance(appContext)
+                    val nostr = nostrTransportFactory(appContext)
                     val store = outboxStoreFactory(appContext)
                     MessageRouter(appContext, mesh, nostr, store).also { created ->
                         // Register for favorites changes to flush outbox
@@ -130,10 +222,15 @@ class MessageRouter private constructor(
         }
 
         internal fun resetForTesting() {
+            INSTANCE?.relayObserverJob?.cancel()
             INSTANCE?.schedulerScope?.cancel()
             INSTANCE?.persistenceScope?.cancel()
             INSTANCE = null
             outboxStoreFactory = { MessageOutboxStore(it) }
+            nostrTransportFactory = { NostrTransport.getInstance(it) }
+            nostrReadyProvider = ::defaultIsNostrReady
+            nostrRelayConnectedFlowProvider = ::defaultNostrRelayConnectedFlow
+            blockedPeerChecker = ::defaultIsPeerBlocked
             defaultClock = { System.currentTimeMillis() }
             persistenceDispatcherFactory = { Dispatchers.IO.limitedParallelism(1) }
         }
@@ -147,6 +244,7 @@ class MessageRouter private constructor(
 
     private val schedulerScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var schedulerJob: kotlinx.coroutines.Job? = null
+    private var relayObserverJob: kotlinx.coroutines.Job? = null
     private val outboxWakeup = Channel<Unit>(Channel.CONFLATED)
 
     // All outbox Keystore/file I/O runs strictly serialized off the caller/main thread.
@@ -161,6 +259,7 @@ class MessageRouter private constructor(
     private var persistenceFailureAttempts: Int = 0
     private var nextPersistenceRetryAtMs: Long = 0L
     private val pendingPreLoadAcks = mutableListOf<Pair<String, Set<String>>>()
+    private val pendingPreLoadCancelledScopes = mutableListOf<Set<String>>()
 
     // Injectable clock for tests
     internal var clock: () -> Long = defaultClock
@@ -185,6 +284,7 @@ class MessageRouter private constructor(
             persistenceFailureAttempts = 0
             nextPersistenceRetryAtMs = 0L
             pendingPreLoadAcks.clear()
+            pendingPreLoadCancelledScopes.clear()
             outbox.clear()
             retryState.clear()
         }
@@ -203,6 +303,7 @@ class MessageRouter private constructor(
             persistenceFailureAttempts = 0
             nextPersistenceRetryAtMs = 0L
             pendingPreLoadAcks.clear()
+            pendingPreLoadCancelledScopes.clear()
             outbox.clear()
             retryState.clear()
         }
@@ -266,6 +367,11 @@ class MessageRouter private constructor(
         val now = clock()
         val resolution = ContactDirectory.resolve(toPeerID)
         val conversationID = resolution.conversationID
+        if (isPeerBlocked(toPeerID) || isPeerBlocked(conversationID)) {
+            Log.d(TAG, "Dropping PM for blocked peer ${conversationID.take(16)}… msg_id=${messageID.take(8)}…")
+            cancelOutboxFor(conversationID)
+            return RouteResult.DROPPED
+        }
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         val nostrTarget = resolution.noiseKeyHex ?: toPeerID
         val hasMesh = meshTarget?.let { isConnected(mesh, it) } == true
@@ -280,55 +386,163 @@ class MessageRouter private constructor(
                     messageID = messageID,
                     enqueuedAtMs = now,
                     sendAttempts = 1,
-                    lastAttemptAtMs = now
+                    lastAttemptAtMs = now,
+                    lastSentViaNostr = false
                 )
             )
             return RouteResult.MESH
-        } else if (canSendViaNostr(nostrTarget)) {
-            Log.d(TAG, "Routing PM via Nostr to ${conversationID.take(32)}… msg_id=${messageID.take(8)}…")
-            nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
-            enqueue(
-                conversationID,
-                QueuedMessage(
-                    content = content,
-                    nickname = recipientNickname,
-                    messageID = messageID,
-                    enqueuedAtMs = now,
-                    sendAttempts = 1,
-                    lastAttemptAtMs = now
-                )
-            )
-            return RouteResult.NOSTR
-        } else {
-            val accountPubkey = resolveAccountDmPubkey(conversationID, toPeerID)
-            if (accountPubkey != null) {
-                // A plain NIP-17 client would drop it, and it may not fit the envelope at all.
-                if (isStandardNip17PlaintextPeer(toPeerID, conversationID) &&
-                    !NostrProtocol.fitsStandardNip17Plaintext(content)
-                ) {
+        }
+
+        val nostrRoute = resolveNostrRoute(toPeerID, conversationID, nostrTarget)
+        when (nostrRoute) {
+            is NostrRoute.StandardNip17Plaintext -> {
+                // Plain NIP-17 peers never send BitChat DELIVERED ACKs, and oversized payloads
+                // must be refused immediately regardless of relay connectivity.
+                if (!NostrProtocol.fitsStandardNip17Plaintext(content)) {
                     Log.w(TAG, "Dropped oversized plain NIP-17 message id=${messageID.take(8)}…")
                     return RouteResult.DROPPED
                 }
-                Log.d(TAG, "Routing account DM via Nostr to ${accountPubkey.take(16)}… msg_id=${messageID.take(8)}…")
-                nostr.sendAccountDirectMessage(content, accountPubkey, messageID)
-                return RouteResult.NOSTR
-            }
-            Log.d(TAG, "Queued PM for $conversationID (no mesh, no Nostr mapping) msg_id=${messageID.take(8)}…")
-            enqueue(
-                conversationID,
-                QueuedMessage(
-                    content = content,
-                    nickname = recipientNickname,
-                    messageID = messageID,
-                    enqueuedAtMs = now,
-                    sendAttempts = 0,
-                    lastAttemptAtMs = 0L
+                if (isNostrReady()) {
+                    Log.d(TAG, "Routing plain NIP-17 PM via Nostr to ${conversationID.take(32)}… msg_id=${messageID.take(8)}…")
+                    sendStandardNip17Once(nostrRoute, content, recipientNickname, messageID)
+                    return RouteResult.NOSTR
+                }
+                Log.d(TAG, "Queued plain NIP-17 PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
+                enqueue(
+                    conversationID,
+                    QueuedMessage(
+                        content = content,
+                        nickname = recipientNickname,
+                        messageID = messageID,
+                        enqueuedAtMs = now,
+                        sendAttempts = 0,
+                        lastAttemptAtMs = 0L,
+                        lastSentViaNostr = false
+                    )
                 )
-            )
-            Log.d(TAG, "Initiating noise handshake after queueing PM for ${conversationID.take(16)}…")
-            if (hasMesh) kickHandshake(conversationID, meshTarget, immediate = true)
-            return RouteResult.QUEUED
+                if (hasMesh && meshTarget != null) kickHandshake(conversationID, meshTarget, immediate = true)
+                return RouteResult.QUEUED
+            }
+            is NostrRoute.BitChatAcked -> {
+                if (isNostrReady()) {
+                    Log.d(TAG, "Routing PM via Nostr to ${conversationID.take(32)}… msg_id=${messageID.take(8)}…")
+                    nostr.sendPrivateMessage(content, nostrRoute.target, recipientNickname, messageID)
+                    enqueue(
+                        conversationID,
+                        QueuedMessage(
+                            content = content,
+                            nickname = recipientNickname,
+                            messageID = messageID,
+                            enqueuedAtMs = now,
+                            sendAttempts = 1,
+                            lastAttemptAtMs = now,
+                            lastSentViaNostr = true
+                        )
+                    )
+                    return RouteResult.NOSTR
+                }
+                Log.d(TAG, "Queued mutual-favorite PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
+                enqueue(
+                    conversationID,
+                    QueuedMessage(
+                        content = content,
+                        nickname = recipientNickname,
+                        messageID = messageID,
+                        enqueuedAtMs = now,
+                        sendAttempts = 0,
+                        lastAttemptAtMs = 0L,
+                        lastSentViaNostr = false
+                    )
+                )
+                if (hasMesh && meshTarget != null) kickHandshake(conversationID, meshTarget, immediate = true)
+                return RouteResult.QUEUED
+            }
+            is NostrRoute.AccountBitChat -> {
+                if (isNostrReady()) {
+                    Log.d(TAG, "Routing account DM via Nostr to ${nostrRoute.accountPubkeyHex.take(16)}… msg_id=${messageID.take(8)}…")
+                    nostr.sendAccountDirectMessage(content, nostrRoute.accountPubkeyHex, messageID)
+                    return RouteResult.NOSTR
+                }
+                Log.d(TAG, "Queued account DM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
+                enqueue(
+                    conversationID,
+                    QueuedMessage(
+                        content = content,
+                        nickname = recipientNickname,
+                        messageID = messageID,
+                        enqueuedAtMs = now,
+                        sendAttempts = 0,
+                        lastAttemptAtMs = 0L,
+                        lastSentViaNostr = false
+                    )
+                )
+                if (hasMesh && meshTarget != null) kickHandshake(conversationID, meshTarget, immediate = true)
+                return RouteResult.QUEUED
+            }
+            NostrRoute.None -> {
+                Log.d(TAG, "Queued PM for $conversationID (no mesh, no Nostr mapping) msg_id=${messageID.take(8)}…")
+                enqueue(
+                    conversationID,
+                    QueuedMessage(
+                        content = content,
+                        nickname = recipientNickname,
+                        messageID = messageID,
+                        enqueuedAtMs = now,
+                        sendAttempts = 0,
+                        lastAttemptAtMs = 0L,
+                        lastSentViaNostr = false
+                    )
+                )
+                Log.d(TAG, "Initiating noise handshake after queueing PM for ${conversationID.take(16)}…")
+                if (hasMesh && meshTarget != null) kickHandshake(conversationID, meshTarget, immediate = true)
+                return RouteResult.QUEUED
+            }
         }
+    }
+
+    /**
+     * Cancels all queued/unacknowledged outbox messages and handshake retry state for [peerID]
+     * across all resolved conversation/alias scopes, and records peer-scoped cancellation
+     * tombstones when Keystore load is deferred so cancelled messages cannot resurrect on recovery.
+     */
+    @Synchronized
+    fun cancelOutboxFor(peerID: String): Int = cancelOutboxForLocked(peerID)
+
+    private fun cancelOutboxForLocked(peerID: String): Int {
+        val scopes = matchingPeerScopes(peerID)
+        if (scopes.isEmpty()) return 0
+
+        if (!initialLoadCompleted || deferredRecoveryActive) {
+            pendingPreLoadCancelledScopes.add(scopes)
+            if (outboxStore.isLoadDeferred) {
+                outboxStore.recordPeerCancellation(scopes)
+            }
+        } else if (outboxStore.isLoadDeferred) {
+            outboxStore.recordPeerCancellation(scopes)
+        }
+
+        var removedCount = 0
+        for (bucketKey in outbox.keys.toList()) {
+            if (!bucketMatchesPeer(bucketKey, scopes)) continue
+            val removed = outbox.remove(bucketKey)
+            if (removed != null) {
+                removedCount += removed.size
+            }
+            retryState.remove(bucketKey)
+        }
+        for (retryKey in retryState.keys.toList()) {
+            if (bucketMatchesPeer(retryKey, scopes)) {
+                retryState.remove(retryKey)
+            }
+        }
+
+        if (removedCount > 0) {
+            persistOutboxLocked()
+            Log.d(TAG, "Cancelled $removedCount outbox message(s) for ${peerID.take(16)}…")
+        } else if (deferredRecoveryActive || outboxStore.isLoadDeferred) {
+            outboxWakeup.trySend(Unit)
+        }
+        return removedCount
     }
 
     /**
@@ -382,7 +596,7 @@ class MessageRouter private constructor(
             return false
         }
         if (isStandardNip17PlaintextPeer(peerID, conversationID)) return false
-        return canSendViaNostr(conversationID)
+        return hasNostrRoute(conversationID)
     }
 
     /** Sends through Nostr even if the mesh is available. Returns false if there is no such route. */
@@ -467,6 +681,13 @@ class MessageRouter private constructor(
 
         var mutated = false
         for (bucketKey in matchingBuckets) {
+            if (isPeerBlocked(bucketKey)) {
+                cancelOutboxForLocked(bucketKey)
+                continue
+            }
+            if (expireOldEntries(bucketKey, nowMs)) {
+                mutated = true
+            }
             val queued = outbox[bucketKey] ?: continue
             if (queued.isEmpty()) continue
 
@@ -476,32 +697,118 @@ class MessageRouter private constructor(
                 ?: peerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
             val nostrTarget = resolution.noiseKeyHex ?: bucketKey
             val meshReady = meshTarget != null && isReady(mesh, meshTarget)
-            val nostrReady = !meshReady && canSendViaNostr(nostrTarget)
-            if (!meshReady && !nostrReady) continue
 
-            var sentCount = 0
-            for (i in queued.indices) {
-                val entry = queued[i]
-                if (!isDueForSend(entry, nowMs)) continue
-                if (meshReady && meshTarget != null) {
+            if (meshReady && meshTarget != null) {
+                var sentCount = 0
+                for (i in queued.indices) {
+                    val entry = queued[i]
+                    if (!isDueForSend(entry, nowMs, viaNostr = false)) continue
                     mesh.sendPrivateMessage(entry.content, meshTarget, entry.nickname, entry.messageID)
-                } else {
-                    nostr.sendPrivateMessage(entry.content, nostrTarget, entry.nickname, entry.messageID)
+                    queued[i] = entry.copy(
+                        sendAttempts = entry.sendAttempts + 1,
+                        lastAttemptAtMs = nowMs,
+                        lastSentViaNostr = false
+                    )
+                    sentCount++
+                    mutated = true
                 }
-                queued[i] = entry.copy(
-                    sendAttempts = entry.sendAttempts + 1,
-                    lastAttemptAtMs = nowMs
-                )
-                sentCount++
-                mutated = true
+                if (sentCount > 0) {
+                    Log.d(TAG, "Flushed $sentCount outbox message(s) via mesh for ${bucketKey.take(16)}…")
+                }
+                continue
             }
-            if (sentCount > 0) {
-                Log.d(TAG, "Flushed $sentCount outbox message(s) for ${bucketKey.take(16)}…")
+
+            if (!isNostrReady()) continue
+            val nostrRoute = resolveNostrRoute(bucketKey, resolution.conversationID, nostrTarget)
+            when (nostrRoute) {
+                NostrRoute.None -> continue
+                is NostrRoute.StandardNip17Plaintext -> {
+                    var sentCount = 0
+                    val iterator = queued.iterator()
+                    while (iterator.hasNext()) {
+                        val entry = iterator.next()
+                        if (!NostrProtocol.fitsStandardNip17Plaintext(entry.content)) {
+                            Log.w(TAG, "Dropping oversized queued plain NIP-17 PM for ${bucketKey.take(16)}… msg_id=${entry.messageID.take(8)}…")
+                            iterator.remove()
+                            notifyExpired(entry.messageID)
+                            mutated = true
+                            continue
+                        }
+                        if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
+                        sendStandardNip17Once(nostrRoute, entry.content, entry.nickname, entry.messageID)
+                        notifySent(entry.messageID)
+                        iterator.remove()
+                        sentCount++
+                        mutated = true
+                    }
+                    if (queued.isEmpty()) {
+                        outbox.remove(bucketKey, queued)
+                        retryState.remove(bucketKey)
+                    }
+                    if (sentCount > 0) {
+                        Log.d(TAG, "Flushed $sentCount plain NIP-17 outbox message(s) for ${bucketKey.take(16)}…")
+                    }
+                }
+                is NostrRoute.BitChatAcked -> {
+                    var sentCount = 0
+                    for (i in queued.indices) {
+                        val entry = queued[i]
+                        if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
+                        nostr.sendPrivateMessage(entry.content, nostrRoute.target, entry.nickname, entry.messageID)
+                        if (entry.sendAttempts == 0) {
+                            notifySent(entry.messageID)
+                        }
+                        queued[i] = entry.copy(
+                            sendAttempts = entry.sendAttempts + 1,
+                            lastAttemptAtMs = nowMs,
+                            lastSentViaNostr = true
+                        )
+                        sentCount++
+                        mutated = true
+                    }
+                    if (sentCount > 0) {
+                        Log.d(TAG, "Flushed $sentCount outbox message(s) via Nostr for ${bucketKey.take(16)}…")
+                    }
+                }
+                is NostrRoute.AccountBitChat -> {
+                    var sentCount = 0
+                    val iterator = queued.iterator()
+                    while (iterator.hasNext()) {
+                        val entry = iterator.next()
+                        if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
+                        nostr.sendAccountDirectMessage(entry.content, nostrRoute.accountPubkeyHex, entry.messageID)
+                        notifySent(entry.messageID)
+                        iterator.remove()
+                        sentCount++
+                        mutated = true
+                    }
+                    if (queued.isEmpty()) {
+                        outbox.remove(bucketKey, queued)
+                        retryState.remove(bucketKey)
+                    }
+                    if (sentCount > 0) {
+                        Log.d(TAG, "Flushed $sentCount account DM outbox message(s) for ${bucketKey.take(16)}…")
+                    }
+                }
             }
         }
         if (mutated) {
             persistOutboxLocked()
             outboxWakeup.trySend(Unit)
+        }
+    }
+
+    /**
+     * Called when a Nostr DM relay connects. Flushes due queued Nostr DMs immediately rather than
+     * waiting for the next scheduler tick.
+     */
+    fun onNostrConnected() {
+        if (!isNostrReady()) return
+        val now = clock()
+        synchronized(this) {
+            outbox.keys.toList().forEach { conversationID ->
+                flushOutboxForLocked(conversationID, now)
+            }
         }
     }
 
@@ -524,8 +831,10 @@ class MessageRouter private constructor(
                 is MessageOutboxStore.LoadResult.Data -> {
                     val hadPreLoadInMemory = outbox.isNotEmpty()
                     val acks = pendingPreLoadAcks.toList()
+                    val cancelledScopes = pendingPreLoadCancelledScopes.toList()
                     pendingPreLoadAcks.clear()
-                    val changed = mergeDurableEntriesLocked(loaded.entries, clock(), acks)
+                    pendingPreLoadCancelledScopes.clear()
+                    val changed = mergeDurableEntriesLocked(loaded.entries, clock(), acks, cancelledScopes)
                     if (changed || hadPreLoadInMemory) {
                         stateRevision++
                         nextPersistenceRetryAtMs = 0L
@@ -537,6 +846,7 @@ class MessageRouter private constructor(
                 }
                 MessageOutboxStore.LoadResult.Empty -> {
                     pendingPreLoadAcks.clear()
+                    pendingPreLoadCancelledScopes.clear()
                     if (outbox.isNotEmpty()) {
                         stateRevision++
                         nextPersistenceRetryAtMs = 0L
@@ -548,6 +858,9 @@ class MessageRouter private constructor(
                     deferredRecoveryActive = true
                     pendingPreLoadAcks.forEach { (messageID, scopes) ->
                         outboxStore.recordAcknowledgment(messageID, scopes)
+                    }
+                    pendingPreLoadCancelledScopes.forEach { scopes ->
+                        outboxStore.recordPeerCancellation(scopes)
                     }
                     outboxWakeup.trySend(Unit)
                 }
@@ -575,9 +888,11 @@ class MessageRouter private constructor(
                 val merged = result.mergedEntries
                 if (wasDeferred && merged != null) {
                     val acks = pendingPreLoadAcks.toList()
+                    val cancelledScopes = pendingPreLoadCancelledScopes.toList()
                     pendingPreLoadAcks.clear()
+                    pendingPreLoadCancelledScopes.clear()
                     deferredRecoveryActive = false
-                    if (mergeDurableEntriesLocked(merged, clock(), acks)) {
+                    if (mergeDurableEntriesLocked(merged, clock(), acks, cancelledScopes)) {
                         stateRevision++
                         needsResave = true
                     }
@@ -613,9 +928,11 @@ class MessageRouter private constructor(
                 val merged = reconciled.mergedEntries
                 if (merged != null) {
                     val acks = pendingPreLoadAcks.toList()
+                    val cancelledScopes = pendingPreLoadCancelledScopes.toList()
                     pendingPreLoadAcks.clear()
+                    pendingPreLoadCancelledScopes.clear()
                     deferredRecoveryActive = false
-                    if (mergeDurableEntriesLocked(merged, nowMs, acks)) {
+                    if (mergeDurableEntriesLocked(merged, nowMs, acks, cancelledScopes)) {
                         stateRevision++
                         needsResave = true
                     }
@@ -637,10 +954,26 @@ class MessageRouter private constructor(
     private fun mergeDurableEntriesLocked(
         entries: List<PersistedOutboxEntry>,
         nowMs: Long,
-        preLoadAcks: List<Pair<String, Set<String>>>
+        preLoadAcks: List<Pair<String, Set<String>>>,
+        preLoadCancelledScopes: List<Set<String>> = emptyList()
     ): Boolean {
         var mutated = false
         for (persisted in entries) {
+            val alreadyInMemory = outbox[persisted.conversationID]
+                ?.any { it.messageID == persisted.messageID } == true
+            if (alreadyInMemory) continue
+
+            if (isPeerBlocked(persisted.conversationID)) {
+                mutated = true
+                continue
+            }
+            if (preLoadCancelledScopes.any { scopes ->
+                    bucketMatchesPeer(persisted.conversationID, scopes)
+                }
+            ) {
+                mutated = true
+                continue
+            }
             if (preLoadAcks.any { (ackId, scopes) ->
                     ackId == persisted.messageID && bucketMatchesPeer(persisted.conversationID, scopes)
                 }
@@ -654,7 +987,8 @@ class MessageRouter private constructor(
                 messageID = persisted.messageID,
                 enqueuedAtMs = persisted.enqueuedAtMs,
                 sendAttempts = persisted.sendAttempts,
-                lastAttemptAtMs = persisted.lastAttemptAtMs
+                lastAttemptAtMs = persisted.lastAttemptAtMs,
+                lastSentViaNostr = persisted.lastSentViaNostr
             )
             if (isExpired(queued, nowMs)) {
                 Log.w(TAG, "Expiring persisted PM on startup for ${persisted.conversationID.take(16)}… msg_id=${persisted.messageID.take(8)}…")
@@ -663,10 +997,8 @@ class MessageRouter private constructor(
                 continue
             }
             val queue = outbox.getOrPut(persisted.conversationID) { mutableListOf() }
-            if (queue.none { it.messageID == queued.messageID }) {
-                queue.add(queued)
-                queue.sortBy { it.enqueuedAtMs }
-            }
+            queue.add(queued)
+            queue.sortBy { it.enqueuedAtMs }
         }
         if (enforceCapsLocked()) {
             mutated = true
@@ -763,12 +1095,22 @@ class MessageRouter private constructor(
                         messageID = entry.messageID,
                         enqueuedAtMs = entry.enqueuedAtMs,
                         sendAttempts = entry.sendAttempts,
-                        lastAttemptAtMs = entry.lastAttemptAtMs
+                        lastAttemptAtMs = entry.lastAttemptAtMs,
+                        lastSentViaNostr = entry.lastSentViaNostr
                     )
                 )
             }
         }
         return list
+    }
+
+    private fun notifySent(messageID: String) {
+        try {
+            AppStateStore.updatePrivateMessageStatus(
+                messageID,
+                DeliveryStatus.Sent
+            )
+        } catch (_: Exception) { }
     }
 
     private fun notifyExpired(messageID: String) {
@@ -783,22 +1125,27 @@ class MessageRouter private constructor(
         } catch (_: Exception) { }
     }
 
-    private fun retryBackoffMs(sendAttempts: Int): Long {
+    private fun retryBackoffMs(sendAttempts: Int, useNostrBackoff: Boolean): Long {
         if (sendAttempts <= 0) return 0L
-        val index = (sendAttempts - 1).coerceIn(0, OUTBOX_RETRY_BACKOFF_MS.lastIndex)
-        return OUTBOX_RETRY_BACKOFF_MS[index]
+        val schedule = if (useNostrBackoff) NOSTR_OUTBOX_RETRY_BACKOFF_MS else OUTBOX_RETRY_BACKOFF_MS
+        val index = (sendAttempts - 1).coerceIn(0, schedule.lastIndex)
+        return schedule[index]
     }
 
-    private fun isDueForSend(entry: QueuedMessage, nowMs: Long): Boolean {
+    private fun isDueForSend(entry: QueuedMessage, nowMs: Long, viaNostr: Boolean): Boolean {
         if (entry.sendAttempts == 0) return true
         if (entry.sendAttempts >= OUTBOX_MAX_SEND_ATTEMPTS) return false
-        return nowMs - entry.lastAttemptAtMs >= retryBackoffMs(entry.sendAttempts)
+        val useNostrBackoff = viaNostr && entry.lastSentViaNostr
+        return nowMs - entry.lastAttemptAtMs >= retryBackoffMs(entry.sendAttempts, useNostrBackoff)
     }
 
     private fun isExpired(entry: QueuedMessage, nowMs: Long): Boolean {
         if (nowMs - entry.enqueuedAtMs > OUTBOX_MESSAGE_TTL_MS) return true
-        if (entry.sendAttempts >= OUTBOX_MAX_SEND_ATTEMPTS &&
-            nowMs - entry.lastAttemptAtMs >= retryBackoffMs(entry.sendAttempts)
+        // Direct mesh retries expire after exhausting attempts + final ACK window; store-and-forward
+        // Nostr messages remain eligible for late recipient ACKs until the full 24h outbox TTL.
+        if (!entry.lastSentViaNostr &&
+            entry.sendAttempts >= OUTBOX_MAX_SEND_ATTEMPTS &&
+            nowMs - entry.lastAttemptAtMs >= retryBackoffMs(entry.sendAttempts, useNostrBackoff = false)
         ) {
             return true
         }
@@ -861,19 +1208,40 @@ class MessageRouter private constructor(
     @Synchronized
     private fun startOutboxScheduler() {
         if (disableSchedulerForTesting) return
-        if (schedulerJob?.isActive == true) return
-        schedulerJob = schedulerScope.launch {
-            while (isActive) {
-                if (!hasSchedulerWork()) {
-                    // Suspend with zero CPU wakeups until a message or dirty save is queued.
-                    outboxWakeup.receive()
-                    continue
+        if (schedulerJob?.isActive != true) {
+            schedulerJob = schedulerScope.launch {
+                while (isActive) {
+                    if (!hasSchedulerWork()) {
+                        // Suspend with zero CPU wakeups until a message or dirty save is queued.
+                        outboxWakeup.receive()
+                        continue
+                    }
+                    withTimeoutOrNull(OUTBOX_TICK_MS) { outboxWakeup.receive() }
+                    if (!hasSchedulerWork()) continue
+                    try { tickOutbox() } catch (e: Exception) {
+                        Log.w(TAG, "Outbox scheduler tick failed: ${e.message}")
+                    }
                 }
-                withTimeoutOrNull(OUTBOX_TICK_MS) { outboxWakeup.receive() }
-                if (!hasSchedulerWork()) continue
-                try { tickOutbox() } catch (e: Exception) {
-                    Log.w(TAG, "Outbox scheduler tick failed: ${e.message}")
+            }
+        }
+        startNostrRelayObserver()
+    }
+
+    @Synchronized
+    private fun startNostrRelayObserver() {
+        if (relayObserverJob?.isActive == true) return
+        val connectedFlow = runCatching { nostrRelayConnectedFlowProvider(context) }.getOrNull() ?: return
+        relayObserverJob = schedulerScope.launch {
+            var wasConnected = false
+            connectedFlow.distinctUntilChanged().collect { connected ->
+                if (connected && !wasConnected) {
+                    try {
+                        onNostrConnected()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to flush outbox on Nostr reconnect: ${e.message}")
+                    }
                 }
+                wasConnected = connected
             }
         }
     }
@@ -883,9 +1251,12 @@ class MessageRouter private constructor(
      * follow the MeshForegroundService lifecycle; getInstance restarts the scheduler
      * and rebinds the mesh reference when the service comes back.
      */
+    @Synchronized
     fun stopOutboxScheduler() {
         schedulerJob?.cancel()
         schedulerJob = null
+        relayObserverJob?.cancel()
+        relayObserverJob = null
     }
 
     internal val isSchedulerRunning: Boolean get() = schedulerJob?.isActive == true
@@ -909,27 +1280,45 @@ class MessageRouter private constructor(
 
         var anyExpired = false
         outbox.keys.toList().forEach { conversationID ->
+            if (isPeerBlocked(conversationID)) {
+                cancelOutboxForLocked(conversationID)
+                return@forEach
+            }
             if (expireOldEntries(conversationID, nowMs)) {
                 anyExpired = true
             }
             val queued = outbox[conversationID] ?: return@forEach
             if (queued.isEmpty()) return@forEach
-            if (queued.none { isDueForSend(it, nowMs) }) return@forEach
 
             val resolution = ContactDirectory.resolve(conversationID)
             val meshTarget = resolution.meshPeerID
                 ?: conversationID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
+            val nostrTarget = resolution.noiseKeyHex ?: conversationID
 
             if (meshTarget != null && isReady(mesh, meshTarget)) {
-                flushOutboxForLocked(conversationID, nowMs)
+                if (queued.any { isDueForSend(it, nowMs, viaNostr = false) }) {
+                    flushOutboxForLocked(conversationID, nowMs)
+                }
                 return@forEach
             }
-            if (canSendViaNostr(resolution.noiseKeyHex ?: conversationID)) {
-                flushOutboxForLocked(conversationID, nowMs)
+            val nostrRoute = resolveNostrRoute(conversationID, resolution.conversationID, nostrTarget)
+            if (nostrRoute != NostrRoute.None && isNostrReady()) {
+                val hasWork = when (nostrRoute) {
+                    is NostrRoute.StandardNip17Plaintext -> queued.any {
+                        !NostrProtocol.fitsStandardNip17Plaintext(it.content) ||
+                            isDueForSend(it, nowMs, viaNostr = true)
+                    }
+                    else -> queued.any { isDueForSend(it, nowMs, viaNostr = true) }
+                }
+                if (hasWork) {
+                    flushOutboxForLocked(conversationID, nowMs)
+                }
                 return@forEach
             }
             // Peer visible but no session: retry the handshake with backoff.
-            if (meshTarget != null && isConnected(mesh, meshTarget)) {
+            if (meshTarget != null && isConnected(mesh, meshTarget) &&
+                queued.any { isDueForSend(it, nowMs, viaNostr = false) }
+            ) {
                 kickHandshake(conversationID, meshTarget, immediate = false)
             }
         }
@@ -961,26 +1350,85 @@ class MessageRouter private constructor(
     private fun resolveAccountDmPubkey(conversationID: String, rawPeerID: String): String? =
         AccountNostrConversations.pubkeyHex(rawPeerID, conversationID)
 
-    private fun isStandardNip17PlaintextPeer(peerID: String, conversationID: String): Boolean =
-        AccountNostrConversations.isStandardNip17Plaintext(peerID, conversationID)
+    private fun isStandardNip17PlaintextPeer(peerID: String, conversationID: String): Boolean {
+        if (AccountNostrConversations.isStandardNip17Plaintext(peerID, conversationID)) return true
+        val favPubkeyHex = resolveFavoriteNostrPubkey(peerID)
+            ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?: resolveFavoriteNostrPubkey(conversationID)
+                ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?: return false
+        return NostrPeerInteropStore.shared.mode(favPubkeyHex) == NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT
+    }
 
-    private fun canSendViaNostr(peerID: String): Boolean {
+    private fun resolveNostrRoute(
+        rawPeerID: String,
+        conversationID: String,
+        nostrTarget: String
+    ): NostrRoute {
+        val hasFavoriteRoute = hasNostrRoute(nostrTarget)
+        val accountPubkey = resolveAccountDmPubkey(conversationID, rawPeerID)
+        val isPlainNip17 = isStandardNip17PlaintextPeer(rawPeerID, conversationID)
+        return when {
+            isPlainNip17 && hasFavoriteRoute -> NostrRoute.StandardNip17Plaintext(
+                target = nostrTarget,
+                accountPubkeyHex = accountPubkey,
+                useFavoriteTransport = true
+            )
+            isPlainNip17 && accountPubkey != null -> NostrRoute.StandardNip17Plaintext(
+                target = nostrTarget,
+                accountPubkeyHex = accountPubkey,
+                useFavoriteTransport = false
+            )
+            hasFavoriteRoute -> NostrRoute.BitChatAcked(target = nostrTarget)
+            accountPubkey != null -> NostrRoute.AccountBitChat(accountPubkeyHex = accountPubkey)
+            else -> NostrRoute.None
+        }
+    }
+
+    private fun sendStandardNip17Once(
+        route: NostrRoute.StandardNip17Plaintext,
+        content: String,
+        recipientNickname: String,
+        messageID: String
+    ) {
+        if (route.useFavoriteTransport) {
+            nostr.sendPrivateMessage(content, route.target, recipientNickname, messageID)
+        } else {
+            val pubkeyHex = route.accountPubkeyHex ?: return
+            nostr.sendAccountDirectMessage(content, pubkeyHex, messageID)
+        }
+    }
+
+    private fun hasNostrRoute(peerID: String): Boolean =
+        resolveFavoriteNostrPubkey(peerID) != null
+
+    private fun resolveFavoriteNostrPubkey(peerID: String): String? {
         return try {
             val resolution = ContactDirectory.resolve(peerID)
-            if (resolution.isMutualFavorite && resolution.nostrPubkey != null) return true
+            if (resolution.isMutualFavorite && resolution.nostrPubkey != null) {
+                return resolution.nostrPubkey
+            }
             val target = resolution.noiseKeyHex ?: peerID
             if (ContactIdentityResolver.isNoiseKeyHex(target)) {
-                val noiseKey = ContactIdentityResolver.bytesFromHex(target) ?: return false
+                val noiseKey = ContactIdentityResolver.bytesFromHex(target) ?: return null
                 val fav = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
-                fav?.isMutual == true && fav.peerNostrPublicKey != null
+                fav?.takeIf { it.isMutual }?.peerNostrPublicKey
             } else if (ContactIdentityResolver.isMeshPeerId(target)) {
                 val fav = com.bitchat.android.favorites.FavoritesPersistenceService.shared.getFavoriteStatus(target)
-                fav?.isMutual == true && fav.peerNostrPublicKey != null
+                fav?.takeIf { it.isMutual }?.peerNostrPublicKey
             } else {
-                false
+                null
             }
-        } catch (_: Exception) { false }
+        } catch (_: Exception) { null }
     }
+
+    private fun isNostrReady(): Boolean = runCatching {
+        nostrReadyProvider(context)
+    }.getOrDefault(false)
+
+    private fun isPeerBlocked(peerID: String): Boolean = runCatching {
+        blockedPeerChecker(context, peerID, mesh)
+    }.getOrDefault(false)
 
     private fun isConnected(service: MeshService, peerID: String): Boolean {
         return try {
@@ -1039,12 +1487,16 @@ class MessageRouter private constructor(
      */
     @Synchronized
     private fun kickHandshakeIfPending(peerID: String) {
+        if (isPeerBlocked(peerID)) {
+            cancelOutboxForLocked(peerID)
+            return
+        }
         val now = clock()
         val scopes = matchingPeerScopes(peerID)
         val matchingBuckets = outbox.keys.toList().filter { bucketMatchesPeer(it, scopes) }
         if (matchingBuckets.isEmpty()) return
         val hasDue = matchingBuckets.any { key ->
-            outbox[key]?.any { isDueForSend(it, now) } == true
+            outbox[key]?.any { isDueForSend(it, now, viaNostr = false) } == true
         }
         if (!hasDue) return
         val conversationID = matchingBuckets.first()

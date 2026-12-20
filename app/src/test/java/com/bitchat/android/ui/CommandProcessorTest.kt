@@ -17,6 +17,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageOutboxStore
+import com.bitchat.android.services.MessageRouter
+import java.io.File
+import java.util.UUID
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
@@ -68,6 +73,8 @@ class CommandProcessorTest {
 
   @After
   fun tearDown() {
+    MessageRouter.resetForTesting()
+    MessageRouter.disableSchedulerForTesting = false
     AppStateStore.clear()
   }
 
@@ -155,6 +162,40 @@ class CommandProcessorTest {
     assertTrue(AppStateStore.publicMessages.value.isEmpty())
     assertEquals(1, chatState.getChannelMessagesValue()["#kept"]?.size)
     assertEquals(1, AppStateStore.channelMessages.value["#kept"]?.size)
+  }
+
+  @Test
+  fun `clear in private chat cancels pending outbox messages for selected peer only`() {
+    val selectedPeer = "0102030405060708"
+    val otherPeer = "1112131415161718"
+    whenever(meshService.myPeerID).thenReturn("self")
+    val outboxFile = File(context.cacheDir, "cmd-clear-outbox-${UUID.randomUUID()}.sealed")
+    try {
+      MessageRouter.disableSchedulerForTesting = true
+      MessageRouter.resetForTesting()
+      MessageRouter.outboxStoreFactory = {
+        MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+      }
+      val router = MessageRouter.getInstance(context, meshService)
+      assertEquals(
+        MessageRouter.RouteResult.QUEUED,
+        router.sendPrivate("pending selected", selectedPeer, "alice", "msg-sel")
+      )
+      assertEquals(
+        MessageRouter.RouteResult.QUEUED,
+        router.sendPrivate("pending other", otherPeer, "bob", "msg-other")
+      )
+      assertEquals(2, router.pendingMessageCount())
+
+      chatState.setSelectedPrivateChatPeer(selectedPeer)
+      execute("/clear")
+
+      assertEquals(1, router.pendingMessageCount())
+      assertEquals(selectedPeer, chatState.getSelectedPrivateChatPeerValue())
+    } finally {
+      outboxFile.delete()
+      File(outboxFile.path + ".tmp").delete()
+    }
   }
 
   @Test
