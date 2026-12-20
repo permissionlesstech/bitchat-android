@@ -173,6 +173,30 @@ object NostrProtocol {
     }
 
     /**
+     * Creates a BitChat-embedded (`bitchat1:`) private message in [preferredFormat].
+     *
+     * A NIP-44 v2 layer carries at most [Nip44v2.MAX_PLAINTEXT_SIZE] bytes, which is less than the
+     * largest payload BitChat senders accept (e.g. a maximum-length group message). When the
+     * content does not fit, this falls back to [EnvelopeFormat.LEGACY_V2], which every BitChat
+     * receiver still reads, instead of failing the send on every retry.
+     */
+    fun createBitchatPrivateMessage(
+        content: String,
+        recipientPubkey: String,
+        senderIdentity: NostrIdentity,
+        preferredFormat: EnvelopeFormat
+    ): List<NostrEvent> {
+        if (preferredFormat == EnvelopeFormat.NIP44_V2) {
+            try {
+                return createPrivateMessage(content, recipientPubkey, senderIdentity, EnvelopeFormat.NIP44_V2)
+            } catch (_: Nip44v2.Nip44v2Exception.InvalidPlaintextLength) {
+                Log.d(TAG, "Payload exceeds NIP-44 v2 bounds; using the legacy envelope")
+            }
+        }
+        return createPrivateMessage(content, recipientPubkey, senderIdentity, EnvelopeFormat.LEGACY_V2)
+    }
+
+    /**
      * Create a standard NIP-17 / NIP-44 v2 / NIP-59 private DM gift-wrap (kind 1059).
      */
     fun createNip17PrivateMessage(

@@ -206,4 +206,53 @@ class DmRelayListResolverTest {
         assertTrue(unanswered.isEmpty())
         resolver.clear()
     }
+
+    @Test
+    fun `a repeat of the cached relay list keeps the lookup open for a newer one`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        val handlers = mutableListOf<(NostrEvent) -> Unit>()
+        val unsubscribed = mutableListOf<String>()
+
+        val resolver = DmRelayListResolver(
+            subscribe = { _, _, _, handler -> handlers += handler },
+            unsubscribe = { id -> unsubscribed += id },
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { 4_000_000L },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 0L,
+            relayTargetsProvider = { listOf("wss://default.example.org", "wss://slow.example.org") }
+        )
+        val peer = NostrIdentity.generate()
+        fun relayList(createdAt: Int, relay: String) = NostrEvent(
+            pubkey = peer.publicKeyHex,
+            createdAt = createdAt,
+            kind = NostrKind.DM_RELAY_LIST,
+            tags = listOf(listOf("relay", relay)),
+            content = ""
+        ).sign(peer.privateKeyHex)
+        val oldList = relayList(400, "wss://old-inbox.example.org")
+        val newList = relayList(500, "wss://new-inbox.example.org")
+
+        // First lookup caches the old list.
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex))
+        handlers.last()(oldList)
+        assertEquals(listOf("wss://old-inbox.example.org"), store.dmRelays(peer.publicKeyHex))
+        assertEquals(1, unsubscribed.size)
+
+        // On refresh a fast relay repeats the cached list before another relay has the new one.
+        val resolved = mutableListOf<List<String>>()
+        assertTrue(resolver.resolveIfStale(peer.publicKeyHex) { resolved += it })
+        handlers.last()(oldList)
+        assertEquals(1, unsubscribed.size)
+        assertTrue(resolved.isEmpty())
+
+        handlers.last()(newList)
+        assertEquals(listOf("wss://new-inbox.example.org"), store.dmRelays(peer.publicKeyHex))
+        assertEquals(listOf(listOf("wss://new-inbox.example.org")), resolved)
+        assertEquals(2, unsubscribed.size)
+        resolver.clear()
+    }
 }

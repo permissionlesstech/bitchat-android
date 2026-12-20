@@ -140,11 +140,11 @@ class NostrTransport internal constructor(
                 }
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = embedded,
                     recipientPubkey = recipientHex,
                     senderIdentity = senderIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
@@ -187,11 +187,11 @@ class NostrTransport internal constructor(
                 }
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = embedded,
                     recipientPubkey = recipientHex,
                     senderIdentity = senderIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
@@ -261,11 +261,11 @@ class NostrTransport internal constructor(
                 }
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = ack,
                     recipientPubkey = recipientHex,
                     senderIdentity = senderIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
                 scheduleNextReadAck()
@@ -318,11 +318,11 @@ class NostrTransport internal constructor(
                 }
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = embedded,
                     recipientPubkey = recipientHex,
                     senderIdentity = senderIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
             } catch (e: Exception) {
@@ -364,11 +364,11 @@ class NostrTransport internal constructor(
                 }
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = ack,
                     recipientPubkey = recipientHex,
                     senderIdentity = senderIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
             } catch (e: Exception) {
@@ -398,11 +398,11 @@ class NostrTransport internal constructor(
                 ) ?: return@launch
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = embedded,
                     recipientPubkey = recipientHex,
                     senderIdentity = fromIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
             } catch (e: Exception) {
@@ -432,11 +432,11 @@ class NostrTransport internal constructor(
                 ) ?: return@launch
 
                 val format = envelopeFormatForAccountPeer(mode)
-                val giftWraps = NostrProtocol.createPrivateMessage(
+                val giftWraps = NostrProtocol.createBitchatPrivateMessage(
                     content = embedded,
                     recipientPubkey = recipientHex,
                     senderIdentity = fromIdentity,
-                    format = format
+                    preferredFormat = format
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
             } catch (e: Exception) {

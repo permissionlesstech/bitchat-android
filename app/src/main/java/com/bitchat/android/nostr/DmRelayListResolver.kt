@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * Queries default relays for a recipient's kind-10050 event, verifies the event signature and
  * public-internet `wss://` relay URLs via [NostrProtocol.parseDmRelayList], caches verified hints
- * in [NostrPeerInteropStore], and unsubscribes on the first valid newer event or after a short
- * bounded timeout.
+ * in [NostrPeerInteropStore], and unsubscribes on the first valid event newer than any seen before
+ * (repeats of the known version are ignored) or after a short bounded timeout.
  */
 class DmRelayListResolver internal constructor(
     private val subscribe: (
@@ -140,7 +140,9 @@ class DmRelayListResolver internal constructor(
                 val isNewer = synchronized(lock) {
                     if (generation.get() != currentGen) return@synchronized false
                     val previousCreatedAt = bestCreatedAtByPubkey[normalized]
-                    if (previousCreatedAt != null && event.createdAt < previousCreatedAt) {
+                    // A repeat of the version already seen must not end the lookup: another
+                    // relay may still deliver the replacement list within the timeout.
+                    if (previousCreatedAt != null && event.createdAt <= previousCreatedAt) {
                         false
                     } else {
                         putBounded(bestCreatedAtByPubkey, normalized, event.createdAt)

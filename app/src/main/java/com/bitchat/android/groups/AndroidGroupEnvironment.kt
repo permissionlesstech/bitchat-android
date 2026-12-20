@@ -226,11 +226,11 @@ internal class AndroidGroupEnvironment(
                 NostrProtocol.EnvelopeFormat.LEGACY_V2
             }
             val event = runCatching {
-                NostrProtocol.createPrivateMessage(
+                NostrProtocol.createBitchatPrivateMessage(
                     content = content,
                     recipientPubkey = pubkeyHex,
                     senderIdentity = identity,
-                    format = format
+                    preferredFormat = format
                 ).single()
             }.getOrNull()
             if (event == null) {
