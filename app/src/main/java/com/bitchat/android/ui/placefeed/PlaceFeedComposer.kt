@@ -79,6 +79,7 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -184,7 +185,9 @@ internal fun PlaceFeedComposer(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            scope.launch { uploadPhoto(context, uri, draft) }
+            // Undispatched so isUploading is set before the next frame: send stays gated
+            // from the moment a photo is picked until its upload settles.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { uploadPhoto(context, uri, draft) }
         }
     }
 
@@ -288,6 +291,9 @@ internal fun PlaceFeedComposer(
                     PendingAttachmentPill(
                         label = stringResource(R.string.place_feed_photo_n, index + 1),
                         sizeKb = attachment.sizeBytes?.let { (it + 1023) / 1024 },
+                        // The send already captured the attachments; removing one now would
+                        // not take it out of the post.
+                        removeEnabled = !isSending,
                         onRemove = { draft.attachments.remove(attachment) }
                     )
                 }
@@ -327,7 +333,11 @@ internal fun PlaceFeedComposer(
             animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
             label = "placeFeedComposerFill"
         )
-        val canAttach = !draft.isUploading && draft.attachments.size < NostrProtocol.MAX_ATTACHMENTS_PER_NOTE
+        // Attachments are frozen while sending: the send captured them, and draft.clear() on
+        // success would drop a photo added mid-send without it ever being posted. Likewise
+        // draft.canSend refuses while an upload is in flight, so the two never overlap.
+        val canAttach = !isSending && !draft.isUploading &&
+            draft.attachments.size < NostrProtocol.MAX_ATTACHMENTS_PER_NOTE
         val canSend = draft.canSend && !isSending
 
         Row(
@@ -501,7 +511,12 @@ internal fun expiryMenuLabel(option: PostExpiry): String = when (option) {
 }
 
 @Composable
-private fun PendingAttachmentPill(label: String, sizeKb: Int?, onRemove: () -> Unit) {
+private fun PendingAttachmentPill(
+    label: String,
+    sizeKb: Int?,
+    removeEnabled: Boolean,
+    onRemove: () -> Unit
+) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -529,6 +544,7 @@ private fun PendingAttachmentPill(label: String, sizeKb: Int?, onRemove: () -> U
                 .clip(CircleShape)
                 .pressScaleClickable(
                     onClick = onRemove,
+                    enabled = removeEnabled,
                     onClickLabel = stringResource(R.string.place_feed_photo_remove)
                 ),
             contentAlignment = Alignment.Center
@@ -536,7 +552,7 @@ private fun PendingAttachmentPill(label: String, sizeKb: Int?, onRemove: () -> U
             Icon(
                 imageVector = Icons.Filled.Close,
                 contentDescription = stringResource(R.string.place_feed_photo_remove),
-                tint = colorScheme.primary,
+                tint = if (removeEnabled) colorScheme.primary else LocalBitchatPalette.current.textTertiary,
                 modifier = Modifier.size(12.dp)
             )
         }
