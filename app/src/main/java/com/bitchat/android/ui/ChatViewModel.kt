@@ -385,13 +385,20 @@ class ChatViewModel(
         .map(::projectGeohashConversationNames)
         .distinctUntilChanged()
 
+    private val conversationIdentitySignals = combine(
+        state.peerFingerprints,
+        conversationDirectoryRevision,
+        geohashConversationNames
+    ) { _, _, geohashNames ->
+        geohashNames
+    }
+
     private val conversationLiveIdentityState = combine(
         conversationPresencePeers,
         state.peerNicknames,
-        geohashConversationNames,
-        conversationDirectoryRevision,
+        conversationIdentitySignals,
         com.bitchat.android.services.AppStateStore.privateConversationDisplayNames
-    ) { connectedPeerIDs, peerNicknames, geohashNames, _, persistedDisplayNames ->
+    ) { connectedPeerIDs, peerNicknames, geohashNames, persistedDisplayNames ->
         ConversationLiveIdentityState(
             connectedPeerIDs = connectedPeerIDs,
             peerNicknames = peerNicknames,
@@ -684,13 +691,11 @@ class ChatViewModel(
                 state.peerFingerprints,
                 state.privateChats.map { it.keys }.distinctUntilChanged()
             ) { peerNicknames, connectedPeers, geohashNames, _, _ ->
-                val meshNames = connectedPeers.mapNotNull { peerID ->
-                    peerNicknames[peerID]?.let { peerID to it }
-                }
-                val geohashAliases = geohashNames.entries.map { (pubkey, name) ->
-                    "nostr_${pubkey.take(16)}" to name
-                }
-                (meshNames + geohashAliases).toMap()
+                buildConnectedConversationDisplayNames(
+                    peerNicknames = peerNicknames,
+                    connectedPeers = connectedPeers,
+                    geohashConversationNames = geohashNames
+                )
             }.collect { connectedNames ->
                 conversationListPreferences.canonicalizeAliases()
                 com.bitchat.android.services.AppStateStore

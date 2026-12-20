@@ -199,6 +199,25 @@ internal fun projectGeohashConversationNames(people: List<GeoPerson>): Map<Strin
 }
 
 /**
+ * Builds the ordered peer/alias display-name map for persistence.
+ * Geohash aliases come first so live mesh peer nicknames always take precedence
+ * for dual-transport contacts that resolve to the same canonical conversation.
+ */
+internal fun buildConnectedConversationDisplayNames(
+    peerNicknames: Map<String, String>,
+    connectedPeers: Collection<String>,
+    geohashConversationNames: Map<String, String>
+): Map<String, String> {
+    val geohashAliases = geohashConversationNames.entries.map { (pubkey, name) ->
+        "nostr_${pubkey.take(16)}" to name
+    }
+    val meshNames = connectedPeers.mapNotNull { peerID ->
+        peerNicknames[peerID]?.let { peerID to it }
+    }
+    return (geohashAliases + meshNames).toMap()
+}
+
+/**
  * Location-channel nicknames live on the Nostr pubkey, not on the last private message.
  * The open chat already reads that cache. The conversation row has to use it too, or a
  * rename that never sent a new DM stays stuck on the old sender name.
