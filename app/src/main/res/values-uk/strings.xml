@@ -82,6 +82,8 @@
     <string name="notification_active_peers_title">👥 bitchat-користувачі поруч!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">%1$d людина поруч</item>
+        <item quantity="few">%1$d людини поруч</item>
+        <item quantity="many">%1$d людей поруч</item>
         <item quantity="other">%1$d людей поруч</item>
     </plurals>
     <string name="notification_new_messages">Нові повідомлення</string>

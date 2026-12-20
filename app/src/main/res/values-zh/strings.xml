@@ -48,7 +48,6 @@
     <string name="notification_more_conversations">以及另外 %1$d 个会话</string>
     <string name="notification_active_peers_title">附近的 bitchatter！</string>
     <plurals name="notification_active_peers_body">
-        <item quantity="one">附近 %1$d 人</item>
         <item quantity="other">附近 %1$d 人</item>
     </plurals>
     <string name="notification_new_messages">新消息</string>

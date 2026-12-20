@@ -1,6 +1,7 @@
 package com.bitchat.android.service
 
 import android.icu.text.PluralRules
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,34 @@ class PeerAvailabilityPluralTest {
                 val message = String.format(locale, template, count)
                 val expected = String.format(locale, "%d", count)
                 assertTrue("$qualifier count $count rendered as $message", message.contains(expected))
+            }
+        }
+    }
+
+    @Test
+    fun `every locale catalog migrates active peer notification strings to plurals`() {
+        val resDir = File("src/main/res")
+        val stringFiles = resDir.listFiles { file ->
+            file.isDirectory && (file.name == "values" || file.name.startsWith("values-"))
+        }?.map { File(it, "strings.xml") }?.filter { it.isFile }.orEmpty()
+        assertTrue("Expected locale strings.xml catalogs in src/main/res", stringFiles.isNotEmpty())
+
+        for (file in stringFiles) {
+            val content = file.readText()
+            val dirName = file.parentFile?.name ?: file.name
+            assertFalse(
+                "$dirName/strings.xml still defines notification_active_peers_one",
+                content.contains("""name="notification_active_peers_one"""")
+            )
+            assertFalse(
+                "$dirName/strings.xml still defines notification_active_peers_many",
+                content.contains("""name="notification_active_peers_many"""")
+            )
+            if (content.contains("""name="notification_active_peers_title"""")) {
+                assertTrue(
+                    "$dirName/strings.xml is missing notification_active_peers_body plural",
+                    content.contains("""<plurals name="notification_active_peers_body">""")
+                )
             }
         }
     }

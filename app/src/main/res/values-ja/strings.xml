@@ -48,7 +48,6 @@
     <string name="notification_more_conversations">ほか %1$d 会話</string>
     <string name="notification_active_peers_title">近くに bitchatter ！</string>
     <plurals name="notification_active_peers_body">
-        <item quantity="one">近くに %1$d 人</item>
         <item quantity="other">近くに %1$d 人</item>
     </plurals>
     <string name="notification_new_messages">新着メッセージ</string>

@@ -49,6 +49,7 @@
     <string name="notification_active_peers_title">¡bitchatters cerca!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">%1$d persona cerca</item>
+        <item quantity="many">%1$d personas cerca</item>
         <item quantity="other">%1$d personas cerca</item>
     </plurals>
     <string name="notification_new_messages">Nuevos mensajes</string>

@@ -85,6 +85,8 @@
     <string name="notification_active_peers_title">👥 bitchatowicze w pobliżu!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">%1$d osoba w pobliżu</item>
+        <item quantity="few">%1$d osoby w pobliżu</item>
+        <item quantity="many">%1$d osób w pobliżu</item>
         <item quantity="other">%1$d osób w pobliżu</item>
     </plurals>
     <string name="notification_new_messages">Nowe wiadomości</string>

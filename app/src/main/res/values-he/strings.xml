@@ -83,6 +83,7 @@
   <string name="notification_active_peers_title">👥 יש בצ׳אטרים בקרבת מקום!</string>
   <plurals name="notification_active_peers_body">
       <item quantity="one">אדם אחד בסביבה</item>
+      <item quantity="two">%1$d אנשים בסביבה</item>
       <item quantity="other">%1$d אנשים בסביבה</item>
   </plurals>
   <string name="notification_new_messages">הודעות חדשות</string>

@@ -48,7 +48,11 @@
     <string name="notification_more_conversations">و%1$d محادثات أخرى</string>
     <string name="notification_active_peers_title">مستخدمون قريبون!</string>
     <plurals name="notification_active_peers_body">
+        <item quantity="zero">%1$d أشخاص قريبون</item>
         <item quantity="one">شخص واحد قريب</item>
+        <item quantity="two">%1$d أشخاص قريبون</item>
+        <item quantity="few">%1$d أشخاص قريبون</item>
+        <item quantity="many">%1$d أشخاص قريبون</item>
         <item quantity="other">%1$d أشخاص قريبون</item>
     </plurals>
     <string name="notification_new_messages">رسائل جديدة</string>

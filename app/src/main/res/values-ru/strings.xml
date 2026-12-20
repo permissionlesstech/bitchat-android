@@ -43,6 +43,8 @@
     <string name="notification_active_peers_title">bitchatter рядом!</string>
     <plurals name="notification_active_peers_body">
         <item quantity="one">Рядом %1$d человек</item>
+        <item quantity="few">Рядом %1$d человека</item>
+        <item quantity="many">Рядом %1$d человек</item>
         <item quantity="other">Рядом %1$d человек</item>
     </plurals>
     <string name="notification_new_messages">Новые сообщения</string>

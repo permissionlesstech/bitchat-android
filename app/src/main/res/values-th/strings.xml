@@ -48,7 +48,6 @@
     <string name="notification_more_conversations">และการสนทนาอีก %1$d รายการ</string>
     <string name="notification_active_peers_title">มีผู้ใช้ใกล้คุณ!</string>
     <plurals name="notification_active_peers_body">
-        <item quantity="one">มี %1$d คนใกล้คุณ</item>
         <item quantity="other">มี %1$d คนใกล้คุณ</item>
     </plurals>
     <string name="notification_new_messages">ข้อความใหม่</string>
