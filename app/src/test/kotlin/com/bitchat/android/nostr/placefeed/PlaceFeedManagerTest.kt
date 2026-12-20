@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -675,6 +676,39 @@ class PlaceFeedManagerTest {
         // Further EOSEs do not ask for the same root again.
         harness.lastEoseHandler?.invoke()
         assertEquals(1, harness.subscribedFilters.count { it.ids != null })
+    }
+
+    @Test
+    fun liveReplyToAnOldRootAfterTheBacklogFetchesTheRoot() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        harness.lastEoseHandler?.invoke() // every relay finished its backlog
+        assertTrue(manager.initialLoadComplete.value)
+
+        val root = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic old root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 86_400).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(
+            NostrProtocol.createGeohashTextNote(
+                content = "Synthetic live reply",
+                geohash = syntheticGeohash,
+                senderIdentity = peerIdentity,
+                replyTo = NostrProtocol.ThreadReference(root.id, root.id, root.pubkey),
+                createdAtSeconds = harness.nowSec.toInt(),
+                powDifficulty = 0
+            )
+        )
+        // No further EOSE comes; the live sweep fetches the root after a short delay.
+        assertTrue(harness.subscribedFilters.none { it.ids != null })
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals(listOf(root.id.lowercase()), harness.subscribedFilters.single { it.ids != null }.ids)
     }
 
     @Test

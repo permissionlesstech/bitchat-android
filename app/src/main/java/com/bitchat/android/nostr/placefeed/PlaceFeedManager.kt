@@ -97,6 +97,7 @@ class PlaceFeedManager internal constructor(
         private const val ENGAGEMENT_BACKLOG_LIMIT = 500
         private const val MAX_MISSING_TARGET_FETCH = 100
         private const val MAX_MISSING_TARGETS_PER_SESSION = 300
+        private const val LIVE_MISSING_TARGET_SWEEP_DELAY_MS = 2_000L
         private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
         private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
@@ -181,6 +182,7 @@ class PlaceFeedManager internal constructor(
     /** Ids already asked for by id this session: later backlogs only add newly missing ones. */
     private val missingTargetsRequested = mutableSetOf<String>()
     private var engagementSubscriptionId: String? = null
+    private var liveMissingTargetSweepJob: Job? = null
     private var activeLiveLocationToken: Long? = null
     private var activeRelays: List<String> = emptyList()
     private var validGeohashes: Set<String> = emptySet()
@@ -1263,6 +1265,25 @@ class PlaceFeedManager internal constructor(
         }
     }
 
+    /**
+     * After the backlog, no further EOSE may come: a live reply or reaction that points at a
+     * post outside the loaded window gets a debounced sweep (same per-session budget and
+     * already-requested filter as the EOSE sweeps).
+     */
+    private fun scheduleLiveMissingTargetSweep(deps: PlaceFeedDependencies, event: NostrEvent) {
+        if (!_initialLoadComplete.value || activeSubscriptionId == null) return
+        val refersElsewhere = event.kind == NostrKind.REACTION ||
+            (event.kind == NostrKind.TEXT_NOTE && event.tags.any { it.firstOrNull() == "e" })
+        if (!refersElsewhere) return
+        if (liveMissingTargetSweepJob?.isActive == true) return
+        val subId = activeSubscriptionId
+        val relays = activeRelays
+        liveMissingTargetSweepJob = scope.launch {
+            delay(LIVE_MISSING_TARGET_SWEEP_DELAY_MS)
+            if (activeSubscriptionId == subId) requestMissingTargets(deps, relays)
+        }
+    }
+
     private fun noteMissingTargetArrived(subId: String, eventId: String) {
         val outstanding = missingTargetFetches[subId] ?: return
         outstanding.remove(eventId.lowercase())
@@ -1295,6 +1316,7 @@ class PlaceFeedManager internal constructor(
                         if (isLiveSubscription(item.subId)) {
                             ingestVerifiedEvent(item.event)
                             noteMissingTargetArrived(item.subId, item.event.id)
+                            scheduleLiveMissingTargetSweep(deps, item.event)
                         }
                     }
                     is Inbound.Eose -> when (item.subId) {
@@ -1781,6 +1803,8 @@ class PlaceFeedManager internal constructor(
         missingTargetFetches.clear()
         missingTargetsRequested.clear()
         engagementSubscriptionId = null
+        liveMissingTargetSweepJob?.cancel()
+        liveMissingTargetSweepJob = null
         missingTargetTimeouts.values.forEach { it.cancel() }
         missingTargetTimeouts.clear()
     }

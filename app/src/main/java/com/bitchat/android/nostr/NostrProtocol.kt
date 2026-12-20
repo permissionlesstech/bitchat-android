@@ -371,21 +371,22 @@ object NostrProtocol {
     }
 
     /**
-     * Parse a NIP-25 kind-7 reaction event into its target event ID (first valid `e` tag)
-     * and normalized display emoji. Matches iOS `parseReactionTarget`.
+     * Parse a NIP-25 kind-7 reaction event into its target event ID and normalized display
+     * emoji. NIP-25 puts the reacted-to event last when other `e` references (e.g. a thread
+     * root) are included, so the last valid `e` tag is the target; our own reactions, like
+     * iOS's, carry exactly one.
      */
     fun parseReactionTarget(event: NostrEvent): ReactionTarget? {
         if (event.kind != NostrKind.REACTION) return null
         val emoji = normalizeReactionContent(event.content) ?: return null
-        for (tag in event.tags) {
+        val target = event.tags.asReversed().firstNotNullOfOrNull { tag ->
             if (tag.size >= 2 && tag[0].equals("e", ignoreCase = true)) {
-                val candidate = tag[1].trim().lowercase()
-                if (isValidHexIdentifier(candidate)) {
-                    return ReactionTarget(targetEventID = candidate, emoji = emoji)
-                }
+                tag[1].trim().lowercase().takeIf { isValidHexIdentifier(it) }
+            } else {
+                null
             }
-        }
-        return null
+        } ?: return null
+        return ReactionTarget(targetEventID = target, emoji = emoji)
     }
 
     /**

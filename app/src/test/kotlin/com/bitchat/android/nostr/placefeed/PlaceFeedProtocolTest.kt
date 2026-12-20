@@ -226,6 +226,23 @@ class PlaceFeedProtocolTest {
     }
 
     @Test
+    fun reactionTargetIsTheLastValidEventReference() {
+        fun reaction(vararg eTags: String) = NostrEvent(
+            pubkey = "c".repeat(64),
+            createdAt = 1_799_990_000,
+            kind = NostrKind.REACTION,
+            tags = listOf(listOf("g", syntheticGeohash)) + eTags.map { listOf("e", it) },
+            content = "🔥"
+        )
+        // NIP-25: root first, reacted-to reply last.
+        assertEquals(sampleIdB, NostrProtocol.parseReactionTarget(reaction(sampleIdA, sampleIdB))?.targetEventID)
+        // A malformed last reference falls back to the last valid one.
+        assertEquals(sampleIdA, NostrProtocol.parseReactionTarget(reaction(sampleIdA, "not-hex"))?.targetEventID)
+        assertEquals(sampleIdA, NostrProtocol.parseReactionTarget(reaction(sampleIdA))?.targetEventID)
+        assertNull(NostrProtocol.parseReactionTarget(reaction()))
+    }
+
+    @Test
     fun parseMediaAttachmentsDropsUnsafeDimensions() {
         fun tag(dim: String, hash: Char) = listOf(
             "imeta",
