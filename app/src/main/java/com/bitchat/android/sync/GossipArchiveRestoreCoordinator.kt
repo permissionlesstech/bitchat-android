@@ -78,6 +78,8 @@ class GossipArchiveRestoreCoordinator(
             ) {
                 continue
             }
+            val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+                persistedSigningKey.contentEquals(announcement.signingPublicKey)
 
             val existingPeer = peerManager.getPeerInfo(sender) ?: peerManager.getHistoricalPeerInfo(sender)
             if (existingPeer?.noisePublicKey != null &&
@@ -85,7 +87,8 @@ class GossipArchiveRestoreCoordinator(
             ) {
                 continue
             }
-            if (existingPeer?.signingPublicKey != null &&
+            if (!matchesAuthenticatedSigningKey &&
+                existingPeer?.signingPublicKey != null &&
                 !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
             ) {
                 continue
@@ -140,12 +143,17 @@ class GossipArchiveRestoreCoordinator(
             val announcement = IdentityAnnouncement.decode(packet.payload) ?: continue
             decodedAnnounces[sender] = announcement
             if (sender != myPeerKey) {
+                val persistedSigningKey = authenticatedSigningKeyProvider(announcement.noisePublicKey)
+                val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+                    persistedSigningKey.contentEquals(announcement.signingPublicKey)
                 peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
                     peerID = sender,
                     nickname = announcement.nickname,
                     noisePublicKey = announcement.noisePublicKey,
                     signingPublicKey = announcement.signingPublicKey,
-                    announcedAtMs = packet.timestamp.toLong()
+                    announcedAtMs = packet.timestamp.toLong(),
+                    fromLivePeer = true,
+                    forceReplace = matchesAuthenticatedSigningKey
                 )
             }
         }

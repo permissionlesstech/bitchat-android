@@ -189,8 +189,12 @@ open class GossipMessageArchive internal constructor(
             }
         }
 
-        // Reserve 4 bytes for the v2 announcement count header.
+        // Reserve 4 bytes for the v2 announcement count header, and reserve each newly needed
+        // sender's announcement bytes alongside their first message so large messages cannot
+        // starve sender signing keys out of the byte budget and break fail-closed restore.
         val encodedMessages = ArrayList<ByteArray>(minOf(archivableMessages.size, maxPackets))
+        val encodedAnnounces = ArrayList<ByteArray>(minOf(latestAnnounceBySender.size, maxPackets))
+        val encodedAnnounceBySender = HashMap<String, ByteArray?>()
         val retainedSenders = LinkedHashSet<String>()
         var totalBytes = HEADER_BYTES + ANNOUNCE_SECTION_HEADER_BYTES
         for (packet in archivableMessages) {
@@ -200,11 +204,29 @@ open class GossipMessageArchive internal constructor(
             } catch (_: Exception) {
                 null
             } ?: continue
+            val sender = packet.senderID.toHexString()
+            val pendingAnnounce = if (sender !in retainedSenders && encodedAnnounces.size < maxPackets) {
+                encodedAnnounceBySender.getOrPut(sender) {
+                    latestAnnounceBySender[sender]?.let { announce ->
+                        try {
+                            BinaryProtocol.encode(announce, padding = false)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+            } else {
+                null
+            }
             val entryBytes = 4 + encoded.size
-            if (totalBytes + entryBytes > maxTotalBytes) continue
+            val announceEntryBytes = if (pendingAnnounce != null) 4 + pendingAnnounce.size else 0
+            if (totalBytes + entryBytes + announceEntryBytes > maxTotalBytes) continue
             encodedMessages.add(encoded)
-            retainedSenders.add(packet.senderID.toHexString())
             totalBytes += entryBytes
+            if (retainedSenders.add(sender) && pendingAnnounce != null) {
+                encodedAnnounces.add(pendingAnnounce)
+                totalBytes += announceEntryBytes
+            }
         }
 
         if (encodedMessages.isEmpty()) {
@@ -213,21 +235,6 @@ open class GossipMessageArchive internal constructor(
 
         // Persist oldest-to-newest so restoration preserves chronological insertion order.
         encodedMessages.reverse()
-
-        val encodedAnnounces = ArrayList<ByteArray>(minOf(retainedSenders.size, maxPackets))
-        for (sender in retainedSenders) {
-            if (encodedAnnounces.size >= maxPackets) break
-            val announce = latestAnnounceBySender[sender] ?: continue
-            val encoded = try {
-                BinaryProtocol.encode(announce, padding = false)
-            } catch (_: Exception) {
-                null
-            } ?: continue
-            val entryBytes = 4 + encoded.size
-            if (totalBytes + entryBytes > maxTotalBytes) continue
-            encodedAnnounces.add(encoded)
-            totalBytes += entryBytes
-        }
 
         val payloadBytes = ByteArrayOutputStream(totalBytes).apply {
             DataOutputStream(this).use { out ->

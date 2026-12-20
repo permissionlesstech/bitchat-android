@@ -14,12 +14,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Coordinates a full application shutdown:
  * - Stop mesh cleanly
+ * - Flush persistent gossip archive, conversations, and outbox
  * - Stop Tor without changing persistent setting
  * - Clear in-memory AppState
  * - Stop foreground service/notification
@@ -35,6 +37,16 @@ object AppShutdownCoordinator {
         shutdownToken.incrementAndGet()
         shutdownJob?.cancel()
         shutdownJob = null
+    }
+
+    internal suspend fun flushPersistentStateBeforeKill() {
+        try { MeshServiceHolder.sharedGossipSyncManager?.persistNow() } catch (_: Exception) { }
+        try { MeshServiceHolder.awaitArchiveIdle() } catch (_: Exception) { }
+        try {
+            withContext(Dispatchers.IO) {
+                com.bitchat.android.services.MessageRouter.tryGetInstance()?.flushPersistenceForTesting()
+            }
+        } catch (_: Exception) { }
     }
 
     fun requestFullShutdownAndKill(
@@ -54,6 +66,10 @@ object AppShutdownCoordinator {
                 app.sendBroadcast(intent, com.bitchat.android.util.AppConstants.UI.PERMISSION_FORCE_FINISH)
             } catch (_: Exception) { }
 
+            // Schedule an immediate archive flush before tearing down transports so recent <60s
+            // public #mesh messages are never lost on clean quit.
+            try { MeshServiceHolder.sharedGossipSyncManager?.persistNow() } catch (_: Exception) { }
+
             // Stop mesh (best-effort)
             try { mesh?.stopServices() } catch (_: Exception) { }
             try { com.bitchat.android.nostr.NostrRelayManager.shared.disconnect() } catch (_: Exception) { }
@@ -70,6 +86,9 @@ object AppShutdownCoordinator {
                         .awaitConversationPersistence()
                 } catch (_: Exception) { }
             }
+            val gossipAndOutboxFlush = async {
+                flushPersistentStateBeforeKill()
+            }
 
             // Clear AppState in-memory store
             try { com.bitchat.android.services.AppStateStore.clear() } catch (_: Exception) { }
@@ -82,6 +101,7 @@ object AppShutdownCoordinator {
             withTimeoutOrNull(5000) {
                 try { torStop.await() } catch (_: Exception) { }
                 try { conversationFlush.await() } catch (_: Exception) { }
+                try { gossipAndOutboxFlush.await() } catch (_: Exception) { }
                 delay(100)
             }
 

@@ -857,6 +857,7 @@ class SecurityManagerTest {
             ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
         )
         assertTrue(securityManager.validatePacket(broadcastMsg, unknownPeerID))
+        verify(mockDelegate).onHistoricalPeerMessageVerified(unknownPeerID)
 
         val voiceFrame = BitchatPacket(
             version = 1u,
@@ -871,6 +872,43 @@ class SecurityManagerTest {
         assertFalse(
             "Historical offline key must not validate live VOICE_FRAME packets",
             securityManager.validatePacket(voiceFrame, unknownPeerID)
+        )
+    }
+
+    @Test
+    fun `validatePacket allows authenticated persisted signing key to override conflicting stale historical peer`() {
+        val nowMs = 1_700_000_000_000L
+        securityManager.clockMs = { nowMs }
+        val staleAttackerKey = ByteArray(32) { 0x7A }
+        val staleHistorical = PeerInfo(
+            id = unknownPeerID,
+            nickname = "Spoofed",
+            isConnected = false,
+            isDirectConnection = false,
+            noisePublicKey = otherNoiseKey,
+            signingPublicKey = staleAttackerKey,
+            isVerifiedNickname = true,
+            lastSeen = nowMs - 60_000L
+        )
+        whenever(mockDelegate.getPeerInfo(unknownPeerID)).thenReturn(null)
+        whenever(mockDelegate.getHistoricalPeerInfo(unknownPeerID)).thenReturn(staleHistorical)
+        whenever(mockDelegate.getAuthenticatedSigningKey(otherNoiseKey)).thenReturn(otherSigningKey)
+
+        val realAnnouncement = IdentityAnnouncement("RealPeer", otherNoiseKey, otherSigningKey)
+        val realAnnouncePacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = unknownPeerID.hexToByteArrayForTest(),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = nowMs.toULong(),
+            payload = realAnnouncement.encode()!!,
+            signature = validSignature,
+            ttl = 7u
+        )
+
+        assertTrue(
+            "Authenticated Noise PEER_STATE signing key must supersede stale historicalPeers entry",
+            securityManager.validatePacket(realAnnouncePacket, unknownPeerID)
         )
     }
 

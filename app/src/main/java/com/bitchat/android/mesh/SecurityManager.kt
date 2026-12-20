@@ -329,6 +329,8 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                     Log.w(TAG, "Rejecting ANNOUNCE Ed key that conflicts with authenticated peer state for $peerID")
                     return false
                 }
+                val matchesAuthenticatedSigningKey = persistedSigningKey != null &&
+                    persistedSigningKey.contentEquals(announcement.signingPublicKey)
 
                 val existingPeer = delegate?.getPeerInfo(peerID)
                     ?: delegate?.getHistoricalPeerInfo(peerID)
@@ -340,6 +342,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                     return false
                 }
                 if (
+                    !matchesAuthenticatedSigningKey &&
                     existingPeer?.signingPublicKey != null &&
                     !existingPeer.signingPublicKey!!.contentEquals(announcement.signingPublicKey)
                 ) {
@@ -358,8 +361,13 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             // 2. Get Signing Public Key
             val allowHistoricalKey = (msgType == MessageType.MESSAGE || msgType == MessageType.FILE_TRANSFER) &&
                 BroadcastPacketPolicy.isBroadcast(packet)
-            val peerInfo = delegate?.getPeerInfo(peerID)
-                ?: if (allowHistoricalKey) delegate?.getHistoricalPeerInfo(peerID) else null
+            val activePeerInfo = delegate?.getPeerInfo(peerID)
+            val historicalPeerInfo = if (activePeerInfo == null && allowHistoricalKey) {
+                delegate?.getHistoricalPeerInfo(peerID)
+            } else {
+                null
+            }
+            val peerInfo = activePeerInfo ?: historicalPeerInfo
             val signingPublicKey = peerInfo?.signingPublicKey
             
             if (signingPublicKey == null) {
@@ -385,6 +393,9 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             )
             
             if (isSignatureValid) {
+                if (historicalPeerInfo != null) {
+                    delegate?.onHistoricalPeerMessageVerified(peerID)
+                }
                 return true
             } else {
                 Log.w(TAG, "Signature INVALID for $peerID (type ${packet.type})")
@@ -536,5 +547,6 @@ interface SecurityManagerDelegate {
     fun sendHandshakeResponse(peerID: String, response: ByteArray)
     fun getPeerInfo(peerID: String): PeerInfo? // NEW: For signature verification
     fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
+    fun onHistoricalPeerMessageVerified(peerID: String) {}
     fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? = null
 }

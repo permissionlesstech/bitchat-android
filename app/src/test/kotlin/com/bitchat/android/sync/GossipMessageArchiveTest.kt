@@ -176,6 +176,43 @@ class GossipMessageArchiveTest {
         assertTrue(loaded.announcements.isEmpty())
     }
 
+    @Test
+    fun `saveSnapshot reserves sender announcement bytes alongside first message under tight byte budget`() {
+        val senderA = ByteArray(8) { 0x11 }
+        val senderB = ByteArray(8) { 0x22 }
+        val msgA = signedBroadcastMessage(nowMs - 2_000L, "A".repeat(140), senderA)
+        val msgB = signedBroadcastMessage(nowMs - 1_000L, "B".repeat(140), senderB)
+        val annA = signedAnnounce(nowMs - 20_000L, senderA, ByteArray(80) { 0x0A })
+        val annB = signedAnnounce(nowMs - 10_000L, senderB, ByteArray(80) { 0x0B })
+
+        val msgAEntry = 4 + com.bitchat.android.protocol.BinaryProtocol.encode(msgA, padding = false)!!.size
+        val msgBEntry = 4 + com.bitchat.android.protocol.BinaryProtocol.encode(msgB, padding = false)!!.size
+        val annBEntry = 4 + com.bitchat.android.protocol.BinaryProtocol.encode(annB, padding = false)!!.size
+        // Budget fits msgB + msgA alone (which would starve BOTH announces), OR msgB + annB together.
+        val tightBudget = maxOf(13 + msgBEntry + annBEntry, 13 + msgBEntry + msgAEntry)
+        val file = File(tempFolder.root, "sync/tight-v2-budget.bin")
+        val archive = GossipMessageArchive(file, maxPackets = 10, maxTotalBytes = tightBudget)
+
+        assertTrue(
+            archive.saveSnapshot(
+                GossipMessageArchive.ArchiveSnapshot(
+                    messages = listOf(msgA, msgB),
+                    announcements = listOf(annA, annB)
+                )
+            )
+        )
+        assertTrue("Archive file size must stay within maxTotalBytes", file.length() <= tightBudget)
+
+        val loaded = archive.loadSnapshot(nowMs = nowMs)
+        assertEquals(1, loaded.messages.size)
+        assertTrue("Newest message (sender B) must be retained", loaded.messages[0].senderID.contentEquals(senderB))
+        assertEquals(1, loaded.announcements.size)
+        assertTrue(
+            "Sender B's announcement must be reserved alongside sender B's message",
+            loaded.announcements[0].senderID.contentEquals(senderB)
+        )
+    }
+
     private fun signedBroadcastMessage(
         timestampMs: Long,
         text: String,

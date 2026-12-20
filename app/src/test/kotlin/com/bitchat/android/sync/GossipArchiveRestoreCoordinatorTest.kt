@@ -9,6 +9,7 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.spam.SpamFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -194,6 +195,71 @@ class GossipArchiveRestoreCoordinatorTest {
         )
         assertTrue(rejected.messages.isEmpty())
         assertTrue(rejected.announcements.isEmpty())
+    }
+
+    @Test
+    fun `fifteen archived messages from one sender spaced across five hours hydrate cleanly through SpamFilter`() {
+        val nowMs = AtomicLong(baseNowMs)
+        peerManager.clockMs = { nowMs.get() }
+        val realSpamFilter = SpamFilter(clock = { nowMs.get() })
+
+        val fiveHoursMs = 5 * 60 * 60 * 1_000L
+        val aliceAnnounce = signPacket(
+            announcePacket(peerAlice, baseNowMs - fiveHoursMs - 10_000L),
+            peerAlice.signingPrivateKey
+        )
+        val distinctTexts = listOf(
+            "morning check-in from the harbor boardwalk",
+            "coffee cart near south pier just opened",
+            "spotted clear skies over the ridge trail",
+            "ferry schedule shifted fifteen minutes later",
+            "picking up fresh sourdough from the bakery",
+            "bicycle pump available by the library steps",
+            "band is setting up acoustic guitars in the park",
+            "shaded picnic tables are free on the east lawn",
+            "ice water refill station works near gate two",
+            "farmers market peaches are ripe this afternoon",
+            "train from downtown arrived right on time",
+            "book swap shelf has several travel guides",
+            "breeze picked up along the waterfront path",
+            "lanterns just turned on around the plaza",
+            "wrapping up the walk before sunset tonight"
+        )
+        val aliceMessages = distinctTexts.mapIndexed { idx, text ->
+            signPacket(
+                broadcastMessage(
+                    senderHex = peerAlice.peerID,
+                    timestampMs = baseNowMs - fiveHoursMs + idx * 20 * 60_000L,
+                    text = text
+                ),
+                peerAlice.signingPrivateKey
+            )
+        }
+
+        val coordinator = GossipArchiveRestoreCoordinator(
+            myPeerID = localIdentity.peerID,
+            peerManager = peerManager,
+            localSigningPublicKeyProvider = { localIdentity.signingPublicKey },
+            localNicknameProvider = { localIdentity.nickname },
+            verifyEd25519 = ::verifyEd25519,
+            authenticatedSigningKeyProvider = { null },
+            blockedFingerprintsProvider = { emptySet() },
+            spamFilterCheck = { message ->
+                realSpamFilter.shouldHide(message, SpamFilter.meshSenderKey(message))
+            },
+            clockMs = { nowMs.get() }
+        )
+
+        val validated = coordinator.validateRestoredArchive(
+            GossipMessageArchive.ArchiveSnapshot(
+                messages = aliceMessages,
+                announcements = listOf(aliceAnnounce)
+            )
+        )
+        assertEquals(15, validated.messages.size)
+
+        coordinator.onPublicMessagesRestored(validated)
+        assertEquals(distinctTexts, AppStateStore.publicMessages.value.map { it.content })
     }
 
     private fun createCoordinator(

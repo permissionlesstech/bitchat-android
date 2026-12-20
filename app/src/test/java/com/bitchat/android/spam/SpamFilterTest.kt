@@ -201,9 +201,32 @@ class SpamFilterTest {
 
     @Test
     fun `timestamps older than the backdate window are clamped`() {
-        // Spreading fake timestamps over days must not buy extra budget.
-        val verdicts = (0 until 10).map { send(timestampMs = now - (10 - it) * 86_400_000L) }
+        // Spreading fake timestamps beyond maxBackdateMs must not buy extra budget.
+        val beyondBackdateStart = now - filter.config.maxBackdateMs - 10 * 60_000L
+        val verdicts = (0 until 10).map { send(timestampMs = beyondBackdateStart + it * 60_000L) }
         assertEquals(6, verdicts.count { it == SpamVerdict.ALLOWED })
+    }
+
+    @Test
+    fun `fifteen messages spaced across five hours pass without hitting MESSAGE_RATE`() {
+        // Matches 6-hour archive restore and gossip catch-up: 15 distinct messages from one sender
+        // spaced 20 minutes apart over 5 hours must all be admitted at their signed timestamps.
+        val fiveHoursMs = 5 * 60 * 60 * 1_000L
+        val chronological = (0 until 15).map { idx ->
+            send(
+                sender = "alice-chronological",
+                timestampMs = now - fiveHoursMs + idx * 20 * 60_000L
+            )
+        }
+        assertTrue("Expected all 15 chronological 5h messages to pass", chronological.all { it == SpamVerdict.ALLOWED })
+
+        val newestFirst = (14 downTo 0).map { idx ->
+            send(
+                sender = "alice-reverse",
+                timestampMs = now - fiveHoursMs + idx * 20 * 60_000L
+            )
+        }
+        assertTrue("Expected all 15 newest-first 5h messages to pass", newestFirst.all { it == SpamVerdict.ALLOWED })
     }
 
     @Test

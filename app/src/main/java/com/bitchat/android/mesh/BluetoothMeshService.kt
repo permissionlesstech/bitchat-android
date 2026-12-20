@@ -418,6 +418,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 return peerManager.getHistoricalPeerInfo(peerID)
             }
 
+            override fun onHistoricalPeerMessageVerified(peerID: String) {
+                peerManager.promoteHistoricalPeer(peerID)
+            }
+
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
         }

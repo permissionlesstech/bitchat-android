@@ -608,4 +608,146 @@ class PeerManagerTest {
             pm.shutdown()
         }
     }
+
+    @Test
+    fun authenticated_peer_state_purges_poisoned_historical_peer_and_persists_authenticated_key_on_remove() {
+        var nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            val peerID = "deadbeef11223344"
+            val victimNoiseKey = ByteArray(32) { 0x11 }
+            val attackerEdKey = ByteArray(32) { 0xAA.toByte() }
+            val victimEdKey = ByteArray(32) { 0x22 }
+
+            // 1. Attacker poisons historicalPeers with a copied-static preannouncement.
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed-alice",
+                    noisePublicKey = victimNoiseKey,
+                    signingPublicKey = attackerEdKey,
+                    announcedAtMs = nowMs - 60_000L
+                )
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(attackerEdKey))
+
+            // Also poison live peers map with the copied-static preannouncement.
+            pm.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "spoofed-alice",
+                noisePublicKey = victimNoiseKey,
+                signingPublicKey = attackerEdKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                announcementAtMs = nowMs - 30_000L
+            )
+
+            // 2. Victim completes Noise XX + PEER_STATE with authentic victimEdKey.
+            pm.applyAuthenticatedPeerState(
+                peerID = peerID,
+                authenticatedNoisePublicKey = victimNoiseKey,
+                state = AuthenticatedPeerState(PeerCapabilities.LOCAL_SUPPORTED, victimEdKey)
+            )
+
+            // Poisoned historical entry must be purged immediately; live peer carries victimEdKey.
+            assertNull(pm.getHistoricalPeerInfo(peerID))
+            assertTrue(pm.getPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(victimEdKey))
+
+            // 3. Victim disconnects before sending a fresh ANNOUNCE -> removePeer records the
+            // authenticated (victimNoiseKey, victimEdKey) in historicalPeers for 6h offline verify.
+            pm.removePeer(peerID)
+            assertNull(pm.getPeerInfo(peerID))
+            val historical = pm.getHistoricalPeerInfo(peerID)!!
+            assertTrue(historical.noisePublicKey!!.contentEquals(victimNoiseKey))
+            assertTrue(historical.signingPublicKey!!.contentEquals(victimEdKey))
+
+            // 4. Attacker's stale key is now rejected, while victim's reconnect announce matches.
+            assertFalse(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed-again",
+                    noisePublicKey = victimNoiseKey,
+                    signingPublicKey = attackerEdKey,
+                    announcedAtMs = nowMs
+                )
+            )
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "real-alice",
+                    noisePublicKey = victimNoiseKey,
+                    signingPublicKey = victimEdKey,
+                    announcedAtMs = nowMs + 1_000L
+                )
+            )
+            assertEquals("real-alice", pm.getHistoricalPeerInfo(peerID)!!.nickname)
+        } finally {
+            pm.shutdown()
+        }
+    }
+
+    @Test
+    fun orphan_historical_announce_flood_cannot_evict_departed_live_or_promoted_peers() {
+        var nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            // 1. Real departed peers promoted via removePeer (fromLivePeer = true).
+            val departedIds = (1..20).map { i -> "aa0000000000%04x".format(i) }
+            departedIds.forEachIndexed { idx, pid ->
+                pm.updatePeerInfoFromVerifiedAnnouncement(
+                    peerID = pid,
+                    nickname = "departed-$idx",
+                    noisePublicKey = ByteArray(32) { (idx + 1).toByte() },
+                    signingPublicKey = ByteArray(32) { (idx + 101).toByte() },
+                    isVerified = true,
+                    capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                    announcementAtMs = nowMs - 2 * 60 * 60 * 1_000L + idx * 1_000L
+                )
+                pm.removePeer(pid)
+            }
+
+            // 2. A sync-learned peer promoted once a verified message arrives from them.
+            val promotedSyncPeer = "bb00000000000001"
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = promotedSyncPeer,
+                    nickname = "sync-verified-sender",
+                    noisePublicKey = ByteArray(32) { 0x55 },
+                    signingPublicKey = ByteArray(32) { 0x66 },
+                    announcedAtMs = nowMs - 3 * 60 * 60 * 1_000L
+                )
+            )
+            pm.promoteHistoricalPeer(promotedSyncPeer)
+
+            // 3. Flood 500 unreferenced TTL=0 sync announces with newer timestamps.
+            val floodIds = (1..500).map { i -> "ff0000000000%04x".format(i) }
+            floodIds.forEachIndexed { idx, pid ->
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = pid,
+                    nickname = "orphan-$idx",
+                    noisePublicKey = ByteArray(32) { ((idx % 200) + 1).toByte() },
+                    signingPublicKey = ByteArray(32) { ((idx % 200) + 50).toByte() },
+                    announcedAtMs = nowMs - 10_000L + idx
+                )
+            }
+
+            // Every departed live peer and the promoted sync peer must survive untouched.
+            departedIds.forEach { pid ->
+                assertTrue(
+                    "Departed live peer $pid must not be evicted by orphan flood",
+                    pm.getHistoricalPeerInfo(pid) != null
+                )
+            }
+            assertTrue(
+                "Promoted sync peer must not be evicted by orphan flood",
+                pm.getHistoricalPeerInfo(promotedSyncPeer) != null
+            )
+
+            // Unreferenced flood entries must stay bounded at MAX_UNREFERENCED_HISTORICAL_PEERS.
+            val survivingOrphans = floodIds.count { pm.getHistoricalPeerInfo(it) != null }
+            assertEquals(PeerManager.MAX_UNREFERENCED_HISTORICAL_PEERS, survivingOrphans)
+        } finally {
+            pm.shutdown()
+        }
+    }
 }

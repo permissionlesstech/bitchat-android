@@ -828,6 +828,147 @@ class GossipSyncManagerTest {
         manager2.stop()
     }
 
+    @Test
+    fun `orphan TTL-0 historical announce flood cannot evict real departed senders with cached 6h messages`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val sent = mutableListOf<BitchatPacket>()
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 500, sent = sent)
+
+        // 10 real departed senders announced and posted messages 2 hours ago, then left the mesh.
+        val departedSenders = (1..10).map { i -> "aa0000000000%04x".format(i) }
+        val twoHoursAgo = baseNowMs - 2 * 60 * 60 * 1_000L
+        departedSenders.forEachIndexed { idx, sender ->
+            val annTs = twoHoursAgo + idx * 1_000L
+            manager.onPublicPacketSeen(announcePacket(sender, annTs).copy(ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS))
+            manager.onPublicPacketSeen(signedMessage(sender, annTs + 500L, "departed-msg-$idx"))
+        }
+
+        // Attacker floods 500 unreferenced TTL=0 historical announces with newer timestamps.
+        repeat(500) { idx ->
+            val orphanSender = "ff0000000000%04x".format(idx + 1)
+            val orphanAnn = announcePacket(
+                orphanSender,
+                baseNowMs - com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS - 60_000L + idx
+            ).copy(ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS)
+            manager.onPublicPacketSeen(orphanAnn)
+        }
+
+        // A peer syncing from scratch must still receive all 10 departed senders' historical
+        // ANNOUNCE packets alongside their 10 MESSAGE packets.
+        val emptyPrimaryReq = RequestSyncPacket(8, 1, ByteArray(0), GossipSyncManager.PRIMARY_SYNC_TYPES)
+        manager.handleRequestSync(requesterA, emptyPrimaryReq)
+        scope.advanceUntilIdle()
+
+        val sentAnnounceSenders = sent
+            .filter { it.type == MessageType.ANNOUNCE.value }
+            .map { it.senderID.joinToString("") { b -> "%02x".format(b) } }
+            .toSet()
+        val sentMessages = sent
+            .filter { it.type == MessageType.MESSAGE.value }
+            .map { String(it.payload) }
+            .toSet()
+
+        departedSenders.forEach { sender ->
+            assertTrue(
+                "Departed sender $sender's historical ANNOUNCE must survive 500-orphan flood",
+                sender in sentAnnounceSenders
+            )
+        }
+        assertEquals(10, sentMessages.size)
+    }
+
+    @Test
+    fun `buildSyncSnapshot breaks on capacity boundary so sinceTimestamp has no holes`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        // seenCap = 3 forces limit = 3:
+        //   1. msgA_new (t = -1s) pulls in annA (t = -10s) + msgA_new -> 2 slots used
+        //   2. msgB (t = -2s) needs annB (t = -9s) + msgB (2 slots -> 2+2 > 3) -> MUST break!
+        //   3. msgA_old (t = -5s) would have needed only 1 slot (annA already selected);
+        //      continuing would include msgA_old and lower sinceTimestamp to -5s with a hole at -2s!
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 3, maxBytes = 400)
+
+        val annA = announcePacket(peerA, baseNowMs - 10_000L)
+        val annB = announcePacket(peerB, baseNowMs - 9_000L)
+        val msgAOld = signedMessage(peerA, baseNowMs - 5_000L, "a-old")
+        val msgB = signedMessage(peerB, baseNowMs - 2_000L, "b-middle")
+        val msgANew = signedMessage(peerA, baseNowMs - 1_000L, "a-new")
+
+        manager.onPublicPacketSeen(annA)
+        manager.onPublicPacketSeen(annB)
+        manager.onPublicPacketSeen(msgAOld)
+        manager.onPublicPacketSeen(msgB)
+        manager.onPublicPacketSeen(msgANew)
+
+        val req = RequestSyncPacket.decode(manager.buildGcsPayload(SyncTypeFlags.PUBLIC_MESSAGES))!!
+        assertEquals(
+            "sinceTimestamp must stop at msgA_new (-1s) instead of jumping over msgB (-2s) to msgA_old (-5s)",
+            msgANew.timestamp,
+            req.sinceTimestamp
+        )
+
+        // Verify a responder with the exact same cache sends ZERO packets back (no hole at msgB).
+        val sent = mutableListOf<BitchatPacket>()
+        val responder = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 100, sent = sent)
+        listOf(annA, annB, msgAOld, msgB, msgANew).forEach { responder.onPublicPacketSeen(it) }
+        responder.handleRequestSync(requesterA, req)
+        scope.advanceUntilIdle()
+        assertTrue(
+            "Responder must not retransmit msgB or any packet >= sinceTimestamp when requester already holds contiguous prefix",
+            sent.none { it.type == MessageType.MESSAGE.value }
+        )
+    }
+
+    @Test
+    fun `executeRestoreOp wakes cleanupJob to wipe archive when all restored entries are scrubbed`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/all-scrubbed.bin")
+        val archive = GossipMessageArchive(archiveFile)
+
+        // Persist one blocked/invalid message on disk.
+        assertTrue(
+            archive.saveSnapshot(
+                GossipMessageArchive.ArchiveSnapshot(
+                    messages = listOf(signedMessage(peerB, baseNowMs - 5_000L, "blocked-only-msg")),
+                    announcements = listOf(announcePacket(peerB, baseNowMs - 6_000L))
+                )
+            )
+        )
+        assertTrue("Archive file must exist before restore", archiveFile.exists())
+
+        // Fail-closed validator rejects 100% of on-disk entries.
+        val rejectAllHandler = object : GossipSyncManager.ArchiveRestoreHandler {
+            override fun validateRestoredArchive(
+                snapshot: GossipMessageArchive.ArchiveSnapshot
+            ): GossipMessageArchive.ArchiveSnapshot =
+                GossipMessageArchive.ArchiveSnapshot(emptyList(), emptyList())
+
+            override fun onPublicMessagesRestored(snapshot: GossipMessageArchive.ArchiveSnapshot) = Unit
+        }
+        val manager = createManager(
+            scope = scope,
+            dispatcher = dispatcher,
+            nowMs = nowMs,
+            archive = archive,
+            archiveRestoreHandler = rejectAllHandler
+        )
+        manager.start()
+        // Advance past cleanup interval with zero new packets arriving: cleanupJob must wake and wipe.
+        scope.advanceTimeBy(com.bitchat.android.util.AppConstants.Sync.CLEANUP_INTERVAL_MS + 1_000L)
+        scope.runCurrent()
+
+        assertFalse(
+            "Invalid/blocked archive file must be wiped on disk after all entries are scrubbed on restore",
+            archiveFile.exists()
+        )
+        manager.stop()
+    }
+
     private fun createManager(
         scope: TestScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,

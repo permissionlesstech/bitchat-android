@@ -157,10 +157,14 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     fun isRunning(): Boolean = isActive
 
     init {
-        // Ensure BluetoothMeshService is initialized so we share its GossipSyncManager
-        // This avoids race conditions and ensures a single gossip source/delegate
-        com.bitchat.android.service.MeshServiceHolder.getOrCreate(context)
-        val shared = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
+        // Ensure BluetoothMeshService is initialized so we share its GossipSyncManager,
+        // unless panic teardown is active (in which case we must never spawn a pre-panic BLE service).
+        val shared = if (!isPanicSuspended()) {
+            com.bitchat.android.service.MeshServiceHolder.getOrCreateIfNotSuspended(context)
+            com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
+        } else {
+            null
+        }
         encryptionService.onSessionEstablished = { peerID ->
             Log.d(TAG, "Wi-Fi Aware Noise session established with ${peerID.take(8)}")
             try {
@@ -370,7 +374,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         Manifest.permission.CHANGE_WIFI_STATE
     ])
     override fun startServices() {
-        if (panicStopped.get() || isActive) return
+        if (isPanicSuspended() || isActive) return
         if (!hasDiscoveryPermission()) {
             Log.i(TAG, "Wi-Fi Aware discovery permission unavailable; not starting")
             return
@@ -394,7 +398,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
             return
         }
         val generation = synchronized(recoveryLock) {
-            if (isActive) return
+            if (isPanicSuspended() || isActive) return
             if (recoveryInProgress) {
                 startRequestedDuringRecovery = true
                 Log.i(TAG, "Wi-Fi Aware recovery cleanup still in progress; deferring start")
@@ -648,8 +652,13 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         }
     }
 
+    private fun isPanicSuspended(): Boolean =
+        panicStopped.get() ||
+            com.bitchat.android.wifiaware.WifiAwareController.isSuspendedForPanic() ||
+            com.bitchat.android.service.MeshServiceHolder.isSuspendedForPanic()
+
     private fun isCurrentSession(generation: Int): Boolean {
-        return generation == sessionGeneration.get() && isActive
+        return generation == sessionGeneration.get() && isActive && !isPanicSuspended()
     }
 
     private fun hasDiscoveryPermission(): Boolean {

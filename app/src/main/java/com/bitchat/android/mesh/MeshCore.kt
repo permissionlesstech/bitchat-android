@@ -341,6 +341,10 @@ class MeshCore(
             override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
                 peerManager.getHistoricalPeerInfo(peerID)
 
+            override fun onHistoricalPeerMessageVerified(peerID: String) {
+                peerManager.promoteHistoricalPeer(peerID)
+            }
+
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
         }

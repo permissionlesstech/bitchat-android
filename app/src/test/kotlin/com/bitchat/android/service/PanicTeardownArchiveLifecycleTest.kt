@@ -291,6 +291,113 @@ class PanicTeardownArchiveLifecycleTest {
         assertFalse(WifiAwareController.running.value)
     }
 
+    @Test
+    fun `concurrent WifiAwareController startIfPossible racing with clearForPanic leaves zero orphaned BluetoothMeshService`() {
+        val constructedBluetooth = mutableListOf<BluetoothMeshService>()
+        val constructedCores = mutableListOf<MeshCore>()
+        var triggerPanicOnAwareAvailabilityCheck = false
+
+        whenever(awareManager.isAvailable).thenAnswer {
+            if (triggerPanicOnAwareAvailabilityCheck) {
+                triggerPanicOnAwareAvailabilityCheck = false
+                // Simulate panic firing right as WifiAwareController.startIfPossible() is mid-flight
+                // (after its initial lock check, before WifiAwareMeshService instantiates).
+                MeshServiceHolder.clearForPanic()
+            }
+            true
+        }
+        constructionStubs += Mockito.mockConstruction(EncryptionService::class.java) { mock, _ ->
+            whenever(mock.getIdentityFingerprint()).thenReturn(syntheticFingerprint)
+        }
+        constructionStubs += Mockito.mockConstruction(BluetoothMeshService::class.java) { mock, _ ->
+            whenever(mock.myPeerID).thenReturn(syntheticPeerId)
+            whenever(mock.isReusable()).thenReturn(true)
+            constructedBluetooth += mock
+        }
+        constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
+        constructionStubs += Mockito.mockConstruction(MeshCore::class.java) { mock, _ ->
+            constructedCores += mock
+        }
+        constructionStubs += Mockito.mockConstruction(FragmentingPacketSender::class.java)
+
+        // Initialize disabled first, then enable with panic firing mid-startIfPossible().
+        WifiAwareController.initialize(context, enabledByDefault = false)
+        triggerPanicOnAwareAvailabilityCheck = true
+        WifiAwareController.setEnabled(true)
+
+        assertTrue("MeshServiceHolder must remain panic-suspended", MeshServiceHolder.isSuspendedForPanic())
+        assertTrue("WifiAwareController must remain panic-suspended", WifiAwareController.isSuspendedForPanic())
+        assertNull("No orphaned BluetoothMeshService may be held after panic race", MeshServiceHolder.meshService)
+        assertNull("No orphaned sharedGossipSyncManager may be held after panic race", MeshServiceHolder.sharedGossipSyncManager)
+        assertNull("No WifiAwareMeshService may be published after panic race", WifiAwareController.getService())
+        assertFalse(WifiAwareController.running.value)
+        assertTrue("No BluetoothMeshService should even be instantiated after panic set the gate", constructedBluetooth.isEmpty())
+
+        // Interleaving 2: panic fires DURING real WifiAwareMeshService.startServices() (inside
+        // awareManager.attach), AFTER WifiAwareMeshService.init already called
+        // MeshServiceHolder.getOrCreateIfNotSuspended(context) and spawned BluetoothMeshService,
+        // BEFORE WifiAwareController.startIfPossible() publishes the service.
+        WifiAwareController.resumeAfterPanic()
+        MeshServiceHolder.clear()
+        var triggerPanicOnAttach = true
+        Mockito.doAnswer {
+            if (triggerPanicOnAttach) {
+                triggerPanicOnAttach = false
+                MeshServiceHolder.clearForPanic()
+            }
+            null
+        }.whenever(awareManager).attach(any(), any())
+
+        WifiAwareController.startIfPossible()
+
+        assertNull("Orphaned BluetoothMeshService created mid-race must be cleared", MeshServiceHolder.meshService)
+        assertNull("Orphaned shared gossip created mid-race must be cleared", MeshServiceHolder.sharedGossipSyncManager)
+        assertNull("WifiAwareMeshService created mid-race must not be published", WifiAwareController.getService())
+        assertFalse(WifiAwareController.running.value)
+        assertTrue("Pre-panic BluetoothMeshService created mid-race must be stopped for panic", constructedBluetooth.isNotEmpty())
+        verify(constructedBluetooth.last(), times(1)).stopForPanic()
+        assertTrue("Pre-panic WifiAware MeshCore created mid-race must be stopped for panic", constructedCores.isNotEmpty())
+        verify(constructedCores.last(), times(1)).stopForPanic()
+
+        // Post-panic recovery (matching ChatViewModel.recreateMeshServiceAfterPanic) succeeds cleanly.
+        MeshServiceHolder.clear()
+        WifiAwareController.resumeAfterPanic()
+        assertFalse(MeshServiceHolder.isSuspendedForPanic())
+        assertFalse(WifiAwareController.isSuspendedForPanic())
+        val freshBle = MeshServiceHolder.getOrCreate(context)
+        assertNotNull(freshBle)
+    }
+
+    @Test
+    fun `AppShutdownCoordinator flushes dirty recent gossip archive before process kill`() =
+        runBlocking {
+            val archiveFile = File(tempFolder.root, "clean-quit-archive.bin")
+            val archive = GossipMessageArchive(archiveFile)
+            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            try {
+                val gossip = GossipSyncManager(
+                    myPeerID = syntheticPeerId,
+                    scope = scope,
+                    configProvider = testConfigProvider(),
+                    archive = archive
+                )
+                MeshServiceHolder.setGossipManager(gossip) { it }
+                MeshServiceHolder.startSharedGossip("BLE")
+
+                // Recent <60s message that has NOT yet been flushed by periodic cleanupJob.
+                gossip.onPublicPacketSeen(signedBroadcastMessage("recent-before-quit", 1L))
+                assertFalse("Archive should not yet be written before shutdown flush", archiveFile.exists())
+
+                AppShutdownCoordinator.flushPersistentStateBeforeKill()
+
+                assertTrue("Clean-quit flush must persist dirty archive before Process.killProcess", archiveFile.exists())
+                val restored = archive.load()
+                assertTrue(restored.any { String(it.payload) == "recent-before-quit" })
+            } finally {
+                scope.cancel()
+            }
+        }
+
     private fun testConfigProvider(): GossipSyncManager.ConfigProvider =
         object : GossipSyncManager.ConfigProvider {
             override fun seenCapacity(): Int = 100

@@ -291,10 +291,12 @@ object WifiAwareController {
                 // stopServices() can block, so keep it out of the lock.
                 val heldForHotspot = heldForHotspot()
                 val blockedForPanic = panicSuspended.get()
-                if (!retainedForRetry) {
-                    try {
-                        if (blockedForPanic) startedService.stopForPanic() else startedService.stopServices()
-                    } catch (_: Exception) { }
+                if (blockedForPanic) {
+                    try { startedService.stopForPanic() } catch (_: Exception) { }
+                    // Also tear down any BluetoothMeshService/gossip created during the race window.
+                    try { com.bitchat.android.service.MeshServiceHolder.clearForPanic() } catch (_: Exception) { }
+                } else if (!retainedForRetry) {
+                    try { startedService.stopServices() } catch (_: Exception) { }
                 }
                 if (heldForHotspot) {
                     Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
@@ -305,6 +307,9 @@ object WifiAwareController {
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to start WifiAwareMeshService", e)
             _running.value = false
+            if (panicSuspended.get()) {
+                try { com.bitchat.android.service.MeshServiceHolder.clearForPanic() } catch (_: Exception) { }
+            }
             try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware failed to start: ${e.message}")) } catch (_: Exception) {}
         } finally {
             synchronized(lifecycleLock) { starting = false }
@@ -349,6 +354,7 @@ object WifiAwareController {
     /** Allows Wi-Fi Aware to start fresh with post-panic keys after a confirmed panic wipe. */
     fun resumeAfterPanic() {
         panicSuspended.set(false)
+        try { com.bitchat.android.service.MeshServiceHolder.resumeAfterPanic() } catch (_: Exception) { }
     }
 
     internal fun onServiceStopped(stoppedService: WifiAwareMeshService) {
