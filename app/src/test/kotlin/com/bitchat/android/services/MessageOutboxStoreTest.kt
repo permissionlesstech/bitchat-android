@@ -217,4 +217,96 @@ class MessageOutboxStoreTest {
         assertFalse(store.wipe())
         assertFalse(file.exists())
     }
+
+    @Test
+    fun `peer cancellation tombstone while deferred drops durable peer entries without resurrecting or losing post-clear sends`() {
+        val file = File(tempFolder.root, "outbox-cancel.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        var locked = false
+        val flakeyCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        val durablePeerA1 = PersistedOutboxEntry("peer-a", "old 1", "A", "msg-a1", 1_000L, 1, 1_000L)
+        val durablePeerA2 = PersistedOutboxEntry("peer-a", "old 2", "A", "msg-a2", 1_100L, 0, 0L)
+        val durablePeerB = PersistedOutboxEntry("peer-b", "keep B", "B", "msg-b1", 1_200L, 0, 0L)
+        assertTrue(
+            MessageOutboxStore(file, flakeyCipher)
+                .save(listOf(durablePeerA1, durablePeerA2, durablePeerB))
+        )
+
+        // Reboot while Keystore is locked.
+        locked = true
+        val reopened = MessageOutboxStore(file, flakeyCipher)
+        assertEquals(MessageOutboxStore.LoadResult.Unavailable, reopened.load())
+        assertTrue(reopened.isLoadDeferred)
+
+        // Cancel peer-a while deferred (e.g. /clear or delete or block), then enqueue a brand-new post-clear send.
+        reopened.recordPeerCancellation(setOf("peer-a", "alias-a"))
+        val postClearNew = PersistedOutboxEntry("peer-a", "new after clear", "A", "msg-a-new", 2_000L, 0, 0L)
+
+        // Keystore unlocks: old durable peer-a entries are dropped, peer-b and post-clear peer-a entry survive.
+        locked = false
+        val reconcile = reopened.saveAndReconcile(listOf(postClearNew))
+        assertTrue(reconcile.saved)
+        assertFalse(reopened.isLoadDeferred)
+        assertEquals(listOf(durablePeerB, postClearNew), reconcile.mergedEntries)
+
+        val verified = MessageOutboxStore(file, flakeyCipher).load()
+        assertEquals(MessageOutboxStore.LoadResult.Data(listOf(durablePeerB, postClearNew)), verified)
+    }
+
+    @Test
+    fun `round trips lastSentViaNostr flag and defaults legacy v1 entries to false`() {
+        val file = File(tempFolder.root, "outbox-nostr-flag.sealed")
+        val cipher = InMemoryConversationStorageCipher()
+        val store = MessageOutboxStore(file, cipher)
+
+        val entries = listOf(
+            PersistedOutboxEntry(
+                conversationID = "contact:aaaa",
+                content = "over nostr",
+                nickname = "peer-a",
+                messageID = "msg-nostr",
+                enqueuedAtMs = 5_000L,
+                sendAttempts = 2,
+                lastAttemptAtMs = 125_000L,
+                lastSentViaNostr = true
+            ),
+            PersistedOutboxEntry(
+                conversationID = "contact:bbbb",
+                content = "over mesh",
+                nickname = "peer-b",
+                messageID = "msg-mesh",
+                enqueuedAtMs = 6_000L,
+                sendAttempts = 1,
+                lastAttemptAtMs = 6_000L,
+                lastSentViaNostr = false
+            )
+        )
+        assertTrue(store.save(entries))
+        assertEquals(MessageOutboxStore.LoadResult.Data(entries), MessageOutboxStore(file, cipher).load())
+
+        // Legacy v1 JSON payload without lastSentViaNostr field decodes cleanly with false default.
+        val legacyJson = """{"version":1,"entries":[{"conversationID":"peer-x","content":"hi","nickname":"x","messageID":"m1","enqueuedAtMs":100,"sendAttempts":1,"lastAttemptAtMs":100}]}"""
+        file.writeBytes(
+            cipher.encrypt(
+                legacyJson.toByteArray(Charsets.UTF_8),
+                MessageOutboxStore.AAD_LABEL.toByteArray(Charsets.UTF_8)
+            )
+        )
+        val decoded = MessageOutboxStore(file, cipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(1, decoded.entries.size)
+        assertFalse(decoded.entries.single().lastSentViaNostr)
+    }
 }

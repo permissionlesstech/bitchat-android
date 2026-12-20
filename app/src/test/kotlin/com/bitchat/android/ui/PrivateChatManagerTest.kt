@@ -2,10 +2,16 @@ package com.bitchat.android.ui
 
 import android.os.Build
 import com.bitchat.android.mesh.MeshService
+import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageOutboxStore
+import com.bitchat.android.services.MessageRouter
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import org.junit.After
@@ -44,6 +50,10 @@ class PrivateChatManagerTest {
 
     @After
     fun tearDown() {
+        MessageRouter.resetForTesting()
+        MessageRouter.disableSchedulerForTesting = false
+        PeerFingerprintManager.getInstance().clearAllFingerprints()
+        DataManager(RuntimeEnvironment.getApplication()).clearAllData()
         AppStateStore.clear()
     }
 
@@ -230,5 +240,68 @@ class PrivateChatManagerTest {
             "hello",
             state.getPrivateChatsValue()[conversationID]?.single()?.content
         )
+    }
+
+    @Test
+    fun `blockPeer cancels pending outbox messages for blocked peer while preserving other peers`() {
+        val app = RuntimeEnvironment.getApplication()
+        val blockedKey = ByteArray(32) { 0x31 }
+        val otherKey = ByteArray(32) { 0x32 }
+        val blockedPeerID = ContactIdentityResolver.peerIdForNoiseKey(blockedKey)
+        val otherPeerID = ContactIdentityResolver.peerIdForNoiseKey(otherKey)
+
+        val meshService = mock<MeshService>()
+        whenever(meshService.myPeerID).thenReturn("1111222233334444")
+        whenever(meshService.getPeerNicknames()).thenReturn(mapOf(blockedPeerID to "mallory", otherPeerID to "alice"))
+        whenever(meshService.getPeerInfo(blockedPeerID)).thenReturn(
+            PeerInfo(
+                id = blockedPeerID,
+                nickname = "mallory",
+                isConnected = false,
+                isDirectConnection = false,
+                noisePublicKey = blockedKey,
+                signingPublicKey = null,
+                isVerifiedNickname = false,
+                lastSeen = System.currentTimeMillis()
+            )
+        )
+        whenever(meshService.getPeerInfo(otherPeerID)).thenReturn(
+            PeerInfo(
+                id = otherPeerID,
+                nickname = "alice",
+                isConnected = false,
+                isDirectConnection = false,
+                noisePublicKey = otherKey,
+                signingPublicKey = null,
+                isVerifiedNickname = false,
+                lastSeen = System.currentTimeMillis()
+            )
+        )
+        PeerFingerprintManager.getInstance().storeFingerprintForPeer(blockedPeerID, blockedKey)
+
+        val outboxFile = File(app.cacheDir, "pcm-block-outbox-${UUID.randomUUID()}.sealed")
+        try {
+            MessageRouter.disableSchedulerForTesting = true
+            MessageRouter.resetForTesting()
+            MessageRouter.outboxStoreFactory = {
+                MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+            }
+            val router = MessageRouter.getInstance(app, meshService)
+            assertEquals(
+                MessageRouter.RouteResult.QUEUED,
+                router.sendPrivate("queued to mallory", blockedPeerID, "mallory", "msg-mallory")
+            )
+            assertEquals(
+                MessageRouter.RouteResult.QUEUED,
+                router.sendPrivate("queued to alice", otherPeerID, "alice", "msg-alice")
+            )
+            assertEquals(2, router.pendingMessageCount())
+
+            assertTrue(manager.blockPeer(blockedPeerID, meshService))
+            assertEquals(1, router.pendingMessageCount())
+        } finally {
+            outboxFile.delete()
+            File(outboxFile.path + ".tmp").delete()
+        }
     }
 }

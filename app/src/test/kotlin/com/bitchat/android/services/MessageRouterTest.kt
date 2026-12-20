@@ -2,12 +2,23 @@ package com.bitchat.android.services
 
 import android.content.Context
 import android.os.Build
+import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrPeerInteropStore
+import com.bitchat.android.nostr.NostrPeerWireMode
+import com.bitchat.android.nostr.NostrProtocol
+import com.bitchat.android.nostr.NostrTransport
+import com.bitchat.android.ui.DataManager
 import com.bitchat.android.util.AppConstants
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.KeyStoreException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +102,9 @@ class MessageRouterTest {
         MessageRouter.resetForTesting()
         MessageRouter.disableSchedulerForTesting = false
         ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
+        runCatching { FavoritesPersistenceService.resetForTesting() }
+        NostrPeerInteropStore.shared.resetForTesting()
+        DataManager(context).clearAllData()
         AppStateStore.clear()
     }
 
@@ -492,6 +506,438 @@ class MessageRouterTest {
         flakyRouter.flushPersistenceForTesting()
         val afterAckRetry = MessageOutboxStore(outboxFile, flakyCipher).load() as MessageOutboxStore.LoadResult.Data
         assertTrue(afterAckRetry.entries.isEmpty())
+    }
+
+    @Test
+    fun `mutual favorite with STANDARD_NIP17_PLAINTEXT sends once without retry spam and drops oversized`() {
+        val nostrTransport = mock<NostrTransport>()
+        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            peerIdentity.publicKeyHex
+        )
+
+        val nip17Router = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { true }
+        )
+        peerOffline()
+
+        // Oversized plain NIP-17 payload is dropped immediately and never sent or queued.
+        val overLimit = "a".repeat(NostrProtocol.MAX_STANDARD_NIP17_PLAINTEXT_BYTES + 1)
+        assertEquals(
+            MessageRouter.RouteResult.DROPPED,
+            nip17Router.sendPrivate(overLimit, peerID, "peer", "msg-oversized")
+        )
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        assertEquals(0, nip17Router.pendingMessageCount())
+
+        // Valid plain NIP-17 payload routes via Nostr ONCE, is NOT enqueued for ACK retries, and never expires.
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            nip17Router.sendPrivate("hello plain nip17", peerID, "peer", "msg-plain")
+        )
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("hello plain nip17"),
+            any(),
+            eq("peer"),
+            eq("msg-plain")
+        )
+        assertEquals(0, nip17Router.pendingMessageCount())
+
+        // Advance past all retry windows and 24h TTL: never retried, never marked Failed.
+        for (backoff in AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS) {
+            fakeTime += backoff + 1_000L
+            nip17Router.tickOutbox(fakeTime)
+        }
+        fakeTime += AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 1_000L
+        nip17Router.tickOutbox(fakeTime)
+
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("hello plain nip17"),
+            any(),
+            eq("peer"),
+            eq("msg-plain")
+        )
+        assertTrue(expired.isEmpty())
+    }
+
+    @Test
+    fun `queued mutual favorite DM transitioning to STANDARD_NIP17_PLAINTEXT flushes once and drops oversized`() {
+        val nostrTransport = mock<NostrTransport>()
+        var relaysConnected = false
+        val peerIdentity = setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val transitionRouter = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { relaysConnected }
+        )
+        peerOffline()
+
+        val validMsg = BitchatMessage(
+            id = "msg-queued-valid",
+            sender = "me",
+            content = "queued before nip17",
+            timestamp = Date(fakeTime),
+            isPrivate = true,
+            senderPeerID = myPeerID,
+            deliveryStatus = DeliveryStatus.Sending
+        )
+        AppStateStore.addPrivateMessage(peerID, validMsg, forceRead = true)
+
+        val overLimit = "x".repeat(NostrProtocol.MAX_STANDARD_NIP17_PLAINTEXT_BYTES + 1)
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            transitionRouter.sendPrivate("queued before nip17", peerID, "peer", "msg-queued-valid")
+        )
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            transitionRouter.sendPrivate(overLimit, peerID, "peer", "msg-queued-big")
+        )
+        assertEquals(2, transitionRouter.pendingMessageCount())
+
+        // Peer switches to STANDARD_NIP17_PLAINTEXT before relays reconnect.
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            peerIdentity.publicKeyHex
+        )
+
+        relaysConnected = true
+        transitionRouter.onNostrConnected()
+
+        // Oversized entry dropped with notifyExpired; valid entry sent ONCE and removed from outbox.
+        assertEquals(listOf("msg-queued-big"), expired)
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("queued before nip17"),
+            any(),
+            eq("peer"),
+            eq("msg-queued-valid")
+        )
+        verify(nostrTransport, never()).sendPrivateMessage(eq(overLimit), any(), any(), any())
+        assertEquals(0, transitionRouter.pendingMessageCount())
+
+        val storedValid = AppStateStore.privateMessages.value.values.flatten()
+            .first { it.id == "msg-queued-valid" }
+        assertEquals(DeliveryStatus.Sent, storedValid.deliveryStatus)
+
+        // Later ticks never resend or expire the delivered plain NIP-17 DM.
+        fakeTime += AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 1_000L
+        transitionRouter.tickOutbox(fakeTime)
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("queued before nip17"),
+            any(),
+            eq("peer"),
+            eq("msg-queued-valid")
+        )
+        assertEquals(listOf("msg-queued-big"), expired)
+    }
+
+    @Test
+    fun `offline mutual favorite DM queues with zero attempts, survives 23h59m offline, and flushes on reconnect`() {
+        val nostrTransport = mock<NostrTransport>()
+        var relaysConnected = false
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val offlineRouter = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { relaysConnected }
+        )
+        peerOffline()
+
+        val msg = BitchatMessage(
+            id = "msg-offline-24h",
+            sender = "me",
+            content = "airplane mode",
+            timestamp = Date(fakeTime),
+            isPrivate = true,
+            senderPeerID = myPeerID,
+            deliveryStatus = DeliveryStatus.Sending
+        )
+        AppStateStore.addPrivateMessage(peerID, msg, forceRead = true)
+
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            offlineRouter.sendPrivate("airplane mode", peerID, "peer", "msg-offline-24h")
+        )
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+
+        // Simulate 23 hours 59 minutes offline with periodic scheduler ticks: zero sends, zero expiry.
+        val twentyThreeHours59MinMs = AppConstants.Router.OUTBOX_MESSAGE_TTL_MS - 60_000L
+        val stepMs = 15 * 60_000L
+        var elapsed = 0L
+        while (elapsed + stepMs <= twentyThreeHours59MinMs) {
+            fakeTime += stepMs
+            elapsed += stepMs
+            offlineRouter.tickOutbox(fakeTime)
+        }
+        fakeTime += (twentyThreeHours59MinMs - elapsed)
+        offlineRouter.tickOutbox(fakeTime)
+
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+        assertTrue(expired.isEmpty())
+        assertEquals(1, offlineRouter.pendingMessageCount())
+
+        // Relays reconnect at 23h59m: flushes immediately and marks Sent.
+        relaysConnected = true
+        offlineRouter.onNostrConnected()
+
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("airplane mode"),
+            any(),
+            eq("peer"),
+            eq("msg-offline-24h")
+        )
+        val stored = AppStateStore.privateMessages.value.values.flatten()
+            .first { it.id == "msg-offline-24h" }
+        assertEquals(DeliveryStatus.Sent, stored.deliveryStatus)
+    }
+
+    @Test
+    fun `reactive Nostr relay flow flushes queued mutual favorite DM on false-to-true reconnect`() {
+        val sentLatch = CountDownLatch(1)
+        val nostrTransport = mock<NostrTransport>()
+        whenever(nostrTransport.sendPrivateMessage(any(), any(), any(), any())).thenAnswer {
+            sentLatch.countDown()
+        }
+        val relayConnectedFlow = MutableStateFlow(false)
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        peerOffline()
+
+        MessageRouter.disableSchedulerForTesting = false
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        MessageRouter.nostrTransportFactory = { nostrTransport }
+        MessageRouter.nostrReadyProvider = { relayConnectedFlow.value }
+        MessageRouter.nostrRelayConnectedFlowProvider = { relayConnectedFlow }
+
+        val reactiveRouter = MessageRouter.getInstance(context, mesh)
+        reactiveRouter.clock = { fakeTime }
+
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            reactiveRouter.sendPrivate("wait for relay", peerID, "peer", "msg-reactive")
+        )
+        verify(nostrTransport, never()).sendPrivateMessage(any(), any(), any(), any())
+
+        relayConnectedFlow.value = true
+        assertTrue("Expected queued DM to flush on relay reconnect", sentLatch.await(3, TimeUnit.SECONDS))
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("wait for relay"),
+            any(),
+            eq("peer"),
+            eq("msg-reactive")
+        )
+    }
+
+    @Test
+    fun `online Nostr BitChat DM uses slow store-and-forward cadence and survives offline recipient past 78m`() {
+        val nostrTransport = mock<NostrTransport>()
+        setupMutualFavoriteWithNostr(noiseKey, peerID, "peer")
+        val nostrRouter = createRouterWithMocks(
+            nostrTransport = nostrTransport,
+            nostrReady = { true }
+        )
+        peerOffline()
+
+        assertEquals(
+            MessageRouter.RouteResult.NOSTR,
+            nostrRouter.sendPrivate("recipient asleep", peerID, "peer", "msg-nostr-cadence")
+        )
+        verify(nostrTransport, times(1)).sendPrivateMessage(
+            eq("recipient asleep"),
+            any(),
+            eq("peer"),
+            eq("msg-nostr-cadence")
+        )
+
+        // Advance through attempts 2..8 following NOSTR_OUTBOX_RETRY_BACKOFF_MS.
+        for (attempt in 2..AppConstants.Router.OUTBOX_MAX_SEND_ATTEMPTS) {
+            val backoff = AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS[
+                (attempt - 2).coerceAtMost(AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS.lastIndex)
+            ]
+            fakeTime += backoff - 1
+            nostrRouter.tickOutbox(fakeTime)
+            verify(nostrTransport, times(attempt - 1)).sendPrivateMessage(
+                eq("recipient asleep"),
+                any(),
+                eq("peer"),
+                eq("msg-nostr-cadence")
+            )
+
+            fakeTime += 1
+            nostrRouter.tickOutbox(fakeTime)
+            verify(nostrTransport, times(attempt)).sendPrivateMessage(
+                eq("recipient asleep"),
+                any(),
+                eq("peer"),
+                eq("msg-nostr-cadence")
+            )
+        }
+
+        // Well past 78m (at 16h42m) and right up to 24h TTL: never sends attempt 9 and never spuriously fails!
+        val elapsedSoFar = AppConstants.Router.NOSTR_OUTBOX_RETRY_BACKOFF_MS.sum()
+        assertTrue("Nostr retry schedule must span well beyond 78m", elapsedSoFar > 10L * 3_600_000L)
+        fakeTime += (AppConstants.Router.OUTBOX_MESSAGE_TTL_MS - elapsedSoFar)
+        nostrRouter.tickOutbox(fakeTime)
+        assertTrue(expired.isEmpty())
+        assertEquals(1, nostrRouter.pendingMessageCount())
+        verify(nostrTransport, times(AppConstants.Router.OUTBOX_MAX_SEND_ATTEMPTS))
+            .sendPrivateMessage(eq("recipient asleep"), any(), eq("peer"), eq("msg-nostr-cadence"))
+
+        // Past 24h TTL without ACK: expires cleanly.
+        fakeTime += 1L
+        nostrRouter.tickOutbox(fakeTime)
+        assertEquals(listOf("msg-nostr-cadence"), expired)
+        assertEquals(0, nostrRouter.pendingMessageCount())
+    }
+
+    @Test
+    fun `cancelOutboxFor removes matching peer aliases, clears handshake state, and persists removal`() {
+        peerConnectedNoSession()
+        whenever(mesh.getPeerInfo(peerB)).thenReturn(peerInfo(peerB, isConnected = false, key = noiseKeyB))
+        whenever(mesh.hasEstablishedSession(peerB)).thenReturn(false)
+
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("to A", peerID, "peer", "msg-a1"))
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("to B", peerB, "peerB", "msg-b1"))
+        verify(mesh, times(1)).initiateNoiseHandshake(peerID)
+        clearInvocations(mesh)
+
+        // Cancel using noiseKeyHex alias of peerID.
+        val removed = router.cancelOutboxFor(ContactIdentityResolver.noiseKeyHex(noiseKey))
+        assertEquals(1, removed)
+        assertEquals(1, router.pendingMessageCount())
+        assertTrue("Intentional cancellation must not report expiry failure", expired.isEmpty())
+
+        // Handshakes and flushes must not happen for cancelled peer.
+        fakeTime += 60_000L
+        router.tickOutbox(fakeTime)
+        verify(mesh, never()).initiateNoiseHandshake(peerID)
+        peerReady()
+        router.onSessionEstablished(peerID)
+        verify(mesh, never()).sendPrivateMessage(eq("to A"), any(), any(), anyOrNull())
+
+        // Persistence only retains peerB's entry.
+        router.flushPersistenceForTesting()
+        val reloaded = MessageOutboxStore(outboxFile, cipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(listOf("msg-b1"), reloaded.entries.map { it.messageID })
+    }
+
+    @Test
+    fun `cancelOutboxFor during deferred Keystore load prevents resurrection on Keystore recovery`() {
+        val backingCipher = InMemoryConversationStorageCipher()
+        var locked = false
+        val lockableCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        val canonicalA = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        val canonicalB = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKeyB)
+        assertTrue(
+            MessageOutboxStore(outboxFile, lockableCipher).save(
+                listOf(
+                    PersistedOutboxEntry(canonicalA, "secret A", "peer", "msg-a", fakeTime),
+                    PersistedOutboxEntry(canonicalB, "keep B", "peerB", "msg-b", fakeTime)
+                )
+            )
+        )
+
+        // Restart while Keystore is locked -> deferred load.
+        locked = true
+        peerOffline()
+        whenever(mesh.getPeerInfo(peerB)).thenReturn(peerInfo(peerB, isConnected = false, key = noiseKeyB))
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, lockableCipher) }
+        val deferredRouter = MessageRouter.getInstance(context, mesh)
+        deferredRouter.clock = { fakeTime }
+        deferredRouter.flushPersistenceForTesting()
+
+        // Cancel peerID while Keystore is still locked.
+        deferredRouter.cancelOutboxFor(peerID)
+
+        // Unlock Keystore and trigger deferred reconciliation.
+        locked = false
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS[0]
+        deferredRouter.tickOutbox(fakeTime)
+        deferredRouter.flushPersistenceForTesting()
+
+        assertEquals(1, deferredRouter.pendingMessageCount())
+        val persisted = MessageOutboxStore(outboxFile, lockableCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(listOf("msg-b"), persisted.entries.map { it.messageID })
+    }
+
+    @Test
+    fun `blocked peer defense-in-depth drops sends, purges outbox, and suppresses flushes and handshakes`() {
+        peerOffline()
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("before block", peerID, "peer", "msg-1"))
+        assertEquals(1, router.pendingMessageCount())
+
+        val dataManager = DataManager(context)
+        dataManager.addBlockedUser(ContactIdentityResolver.fingerprintHex(noiseKey))
+
+        // Peer comes back online: tick, peer update, and session established must NOT send or kick handshake.
+        peerConnectedNoSession()
+        router.onPeersUpdated(listOf(peerID))
+        verify(mesh, never()).initiateNoiseHandshake(peerID)
+        assertEquals(0, router.pendingMessageCount())
+
+        // Re-enqueue attempt directly via sendPrivate is dropped.
+        peerReady()
+        assertEquals(
+            MessageRouter.RouteResult.DROPPED,
+            router.sendPrivate("after block", peerID, "peer", "msg-2")
+        )
+        verify(mesh, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
+        assertEquals(0, router.pendingMessageCount())
+
+        // Purged state is persisted so blocked messages do not survive restart.
+        router.flushPersistenceForTesting()
+        val persisted = MessageOutboxStore(outboxFile, cipher).load() as MessageOutboxStore.LoadResult.Data
+        assertTrue(persisted.entries.isEmpty())
+    }
+
+    private fun setupMutualFavoriteWithNostr(
+        peerNoiseKey: ByteArray,
+        meshPeerID: String,
+        nickname: String
+    ): NostrIdentity {
+        val favPrefs = context.getSharedPreferences(
+            "favorites-test-${UUID.randomUUID()}",
+            Context.MODE_PRIVATE
+        )
+        FavoritesPersistenceService.initializeForTesting(
+            SecureIdentityStateManager(favPrefs, testOnly = true)
+        )
+        val nostrIdentity = NostrIdentity.generate()
+        FavoritesPersistenceService.shared.updateFavoriteStatus(peerNoiseKey, nickname, true)
+        FavoritesPersistenceService.shared.updatePeerFavoritedUs(peerNoiseKey, true)
+        FavoritesPersistenceService.shared.updateNostrPublicKey(peerNoiseKey, nostrIdentity.npub)
+        FavoritesPersistenceService.shared.updateNostrPublicKeyForPeerID(meshPeerID, nostrIdentity.npub)
+        return nostrIdentity
+    }
+
+    private fun createRouterWithMocks(
+        nostrTransport: NostrTransport,
+        nostrReady: () -> Boolean
+    ): MessageRouter {
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        MessageRouter.nostrTransportFactory = { nostrTransport }
+        MessageRouter.nostrReadyProvider = { nostrReady() }
+        return MessageRouter.getInstance(context, mesh).also {
+            it.clock = { fakeTime }
+            it.onMessageExpired = { id -> expired.add(id) }
+        }
     }
 
     private fun peerOffline() {

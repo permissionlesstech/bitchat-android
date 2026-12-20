@@ -24,7 +24,8 @@ data class PersistedOutboxEntry(
     val messageID: String,
     val enqueuedAtMs: Long,
     val sendAttempts: Int = 0,
-    val lastAttemptAtMs: Long = 0L
+    val lastAttemptAtMs: Long = 0L,
+    val lastSentViaNostr: Boolean = false
 )
 
 /**
@@ -72,6 +73,9 @@ class MessageOutboxStore internal constructor(
     // messageID -> set of lowercased peer/conversation scope IDs acknowledged while load was deferred
     private val deferredTombstones = LinkedHashMap<String, MutableSet<String>>()
 
+    // Lowercased peer/conversation scope IDs whose entire outbox was cancelled while load was deferred
+    private val deferredCancelledScopes = LinkedHashSet<String>()
+
     val isLoadDeferred: Boolean
         get() = deferredLoad
 
@@ -85,11 +89,13 @@ class MessageOutboxStore internal constructor(
                 val filtered = applyTombstonesLocked(raw.entries)
                 deferredLoad = false
                 deferredTombstones.clear()
+                deferredCancelledScopes.clear()
                 LoadResult.Data(filtered)
             }
             LoadResult.Empty -> {
                 deferredLoad = false
                 deferredTombstones.clear()
+                deferredCancelledScopes.clear()
                 LoadResult.Empty
             }
             LoadResult.Unavailable -> {
@@ -118,6 +124,24 @@ class MessageOutboxStore internal constructor(
     }
 
     /**
+     * Records a peer-scoped cancellation tombstone while disk load is deferred, so durable entries
+     * for those conversation/alias scopes are excluded when the durable file is later merged
+     * (while newer in-memory entries enqueued after the cancellation remain preserved).
+     */
+    fun recordPeerCancellation(peerScopeIDs: Set<String>) {
+        val normalizedScopes = peerScopeIDs
+            .asSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (normalizedScopes.isEmpty()) return
+        synchronized(lock) {
+            if (!deferredLoad) return
+            deferredCancelledScopes.addAll(normalizedScopes)
+        }
+    }
+
+    /**
      * Saves [entries] atomically. If disk load is currently deferred, attempts to read and merge
      * durable entries first; returns false without modifying disk if the durable file is still
      * unavailable.
@@ -139,6 +163,7 @@ class MessageOutboxStore internal constructor(
                     }
                     deferredLoad = false
                     deferredTombstones.clear()
+                    deferredCancelledScopes.clear()
                     return SaveResult(saved = true, mergedEntries = entries)
                 }
                 is LoadResult.Data -> {
@@ -149,6 +174,7 @@ class MessageOutboxStore internal constructor(
                     }
                     deferredLoad = false
                     deferredTombstones.clear()
+                    deferredCancelledScopes.clear()
                     return SaveResult(saved = true, mergedEntries = merged)
                 }
             }
@@ -165,6 +191,7 @@ class MessageOutboxStore internal constructor(
     fun wipe(): Boolean = synchronized(lock) {
         deferredLoad = false
         deferredTombstones.clear()
+        deferredCancelledScopes.clear()
         val keyDestroyed = runCatching { cipher.destroyKey() }.isSuccess
         val filesDeleted = listOf(file, tempFile()).all { !it.exists() || it.delete() }
         keyDestroyed && filesDeleted
@@ -250,10 +277,12 @@ class MessageOutboxStore internal constructor(
     }
 
     private fun applyTombstonesLocked(durable: List<PersistedOutboxEntry>): List<PersistedOutboxEntry> {
-        if (deferredTombstones.isEmpty()) return durable
+        if (deferredTombstones.isEmpty() && deferredCancelledScopes.isEmpty()) return durable
         return durable.filterNot { entry ->
+            val normalizedConversationID = entry.conversationID.trim().lowercase()
+            if (normalizedConversationID in deferredCancelledScopes) return@filterNot true
             val scopes = deferredTombstones[entry.messageID] ?: return@filterNot false
-            entry.conversationID.trim().lowercase() in scopes
+            normalizedConversationID in scopes
         }
     }
 
@@ -286,6 +315,9 @@ class MessageOutboxStore internal constructor(
             item.addProperty(FIELD_ENQUEUED_AT_MS, entry.enqueuedAtMs)
             item.addProperty(FIELD_SEND_ATTEMPTS, entry.sendAttempts)
             item.addProperty(FIELD_LAST_ATTEMPT_AT_MS, entry.lastAttemptAtMs)
+            if (entry.lastSentViaNostr) {
+                item.addProperty(FIELD_LAST_SENT_VIA_NOSTR, true)
+            }
             array.add(item)
         }
         root.add(FIELD_ENTRIES, array)
@@ -318,6 +350,9 @@ class MessageOutboxStore internal constructor(
                     ?.takeIf { it.isJsonPrimitive }?.asInt?.takeIf { it >= 0 } ?: 0
                 val lastAttemptAtMs = item.get(FIELD_LAST_ATTEMPT_AT_MS)
                     ?.takeIf { it.isJsonPrimitive }?.asLong?.takeIf { it >= 0L } ?: 0L
+                val lastSentViaNostr = item.get(FIELD_LAST_SENT_VIA_NOSTR)
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                    ?.asBoolean ?: false
                 entries.add(
                     PersistedOutboxEntry(
                         conversationID = conversationID,
@@ -326,7 +361,8 @@ class MessageOutboxStore internal constructor(
                         messageID = messageID,
                         enqueuedAtMs = enqueuedAtMs,
                         sendAttempts = sendAttempts,
-                        lastAttemptAtMs = lastAttemptAtMs
+                        lastAttemptAtMs = lastAttemptAtMs,
+                        lastSentViaNostr = lastSentViaNostr
                     )
                 )
             }
@@ -353,6 +389,7 @@ class MessageOutboxStore internal constructor(
         private const val FIELD_ENQUEUED_AT_MS = "enqueuedAtMs"
         private const val FIELD_SEND_ATTEMPTS = "sendAttempts"
         private const val FIELD_LAST_ATTEMPT_AT_MS = "lastAttemptAtMs"
+        private const val FIELD_LAST_SENT_VIA_NOSTR = "lastSentViaNostr"
 
         fun defaultFile(context: Context): File =
             File(File(context.noBackupFilesDir, DIRECTORY_NAME), FILE_NAME)

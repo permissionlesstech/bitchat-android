@@ -897,6 +897,18 @@ class ChatViewModel(
             wasMuted = wasMuted,
             draft = draft
         ) ?: return null
+        runCatching {
+            val router = com.bitchat.android.services.MessageRouter.tryGetInstance()
+            router?.cancelOutboxFor(canonicalID)
+            if (!peerOrConversationID.equals(canonicalID, ignoreCase = true)) {
+                router?.cancelOutboxFor(peerOrConversationID)
+            }
+            deletion.aliases.forEach { alias ->
+                if (!alias.equals(canonicalID, ignoreCase = true)) {
+                    router?.cancelOutboxFor(alias)
+                }
+            }
+        }
         conversationListPreferences.removeConversation(canonicalID)
 
         state.setPrivateChats(
