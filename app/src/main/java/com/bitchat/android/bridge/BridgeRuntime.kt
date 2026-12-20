@@ -87,7 +87,10 @@ class BridgeRuntime private constructor(
         maxBytes = MAX_PENDING_CARRIER_BYTES
     )
 
+    @Volatile
+    private var relayManagerAccessed = false
     private val relayManager: NostrRelayManager by lazy {
+        relayManagerAccessed = true
         NostrRelayManager.getInstance(appContext)
     }
     private val locationChannels: LocationChannelManager by lazy {
@@ -103,15 +106,19 @@ class BridgeRuntime private constructor(
 
     private val gatewayEngine: GatewayEngine = GatewayEngine(
         deps = object : GatewayEngine.Dependencies {
-            override fun publishToGeohashRelays(event: NostrEvent, geohash: String): Boolean =
-                relayManager.sendEventToGeohash(
+            override fun publishToGeohashRelays(event: NostrEvent, geohash: String): Boolean {
+                if (panicQuiesced || !enabledSnapshot) return false
+                return relayManager.sendEventToGeohash(
                     event = event,
                     geohash = geohash,
                     includeDefaults = false,
                     nRelays = GEOHASH_RELAY_COUNT,
                     liveLocationToken = null,
-                    fallbackToDefaults = false
+                    fallbackToDefaults = false,
+                    owner = OWNER_BRIDGE,
+                    deliveryGuard = { !panicQuiesced && enabledSnapshot }
                 )
+            }
 
             override fun broadcastCarrierToMesh(payload: ByteArray) {
                 currentMesh()?.sendNostrCarrier(payload, recipientPeerID = null)
@@ -154,16 +161,28 @@ class BridgeRuntime private constructor(
             override fun publishToCellRelays(
                 event: NostrEvent,
                 cell: String,
-                liveLocationToken: Long?
+                liveLocationToken: Long?,
+                isLocalOutbound: Boolean
             ): Boolean {
-                if (panicQuiesced || !enabledSnapshot) return false
+                val guard: () -> Boolean = if (isLocalOutbound) {
+                    {
+                        !panicQuiesced &&
+                            enabledSnapshot &&
+                            outboundPolicy.get() == BridgeOutboundPolicy.ALLOWED
+                    }
+                } else {
+                    { !panicQuiesced && enabledSnapshot }
+                }
+                if (!guard()) return false
                 return relayManager.sendEventToGeohash(
                     event = event,
                     geohash = cell,
                     includeDefaults = false,
                     nRelays = GEOHASH_RELAY_COUNT,
                     liveLocationToken = liveLocationToken,
-                    fallbackToDefaults = false
+                    fallbackToDefaults = false,
+                    owner = if (isLocalOutbound) OWNER_BRIDGE_OUTBOUND else OWNER_BRIDGE,
+                    deliveryGuard = guard
                 )
             }
 
@@ -419,6 +438,9 @@ class BridgeRuntime private constructor(
         if (enabled) panicQuiesced = false
         enabledSnapshot = enabled
         outboundPolicy.set(BridgeOutboundPolicy.capture(enabled, nearbyOnly = false))
+        if (!enabled) {
+            cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
+        }
         prefs.edit { putBoolean(KEY_ENABLED, enabled) }
         _uiState.value = _uiState.value.copy(
             enabled = enabled,
@@ -443,6 +465,9 @@ class BridgeRuntime private constructor(
     /** Per-session compose scope flag: keeps outgoing `#mesh` messages on local Bluetooth radio. */
     fun setNearbyOnly(nearbyOnly: Boolean) {
         outboundPolicy.set(BridgeOutboundPolicy.capture(enabledSnapshot, nearbyOnly))
+        if (nearbyOnly) {
+            cancelPendingRelayPublications(OWNER_BRIDGE_OUTBOUND)
+        }
         scope.launch {
             bridgeEngine.setNearbyOnly(nearbyOnly)
         }
@@ -550,6 +575,7 @@ class BridgeRuntime private constructor(
         panicQuiesced = true
         enabledSnapshot = false
         activeCellSnapshot = null
+        cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
         carrierQueue.clear()
         return withContext(serialDispatcher) {
             carrierQueue.clear()
@@ -642,6 +668,11 @@ class BridgeRuntime private constructor(
         return true
     }
 
+    private fun cancelPendingRelayPublications(vararg owners: String) {
+        if (!relayManagerAccessed) return
+        owners.forEach(relayManager::cancelPendingEvents)
+    }
+
     private fun isNostrSenderBlocked(pubkeyHex: String): Boolean {
         val currentGeneration = DataManager.blockListGeneration()
         if (loadedBlockListGeneration != currentGeneration) {
@@ -703,6 +734,7 @@ class BridgeRuntime private constructor(
         private const val PREFS_NAME = "bitchat_bridge"
         private const val KEY_ENABLED = "bridge_enabled_v1"
         private const val OWNER_BRIDGE = "mesh-bridge"
+        private const val OWNER_BRIDGE_OUTBOUND = "mesh-bridge-outbound"
         private const val GEOHASH_RELAY_COUNT = 5
         private const val MAX_PENDING_CARRIERS = 64
         private const val MAX_PENDING_CARRIER_BYTES = 256 * 1024

@@ -402,7 +402,12 @@ class GatewayEngineTest {
 
         val bridgeEngine = BridgeEngine(
             deps = object : BridgeEngine.Dependencies {
-                override fun publishToCellRelays(event: NostrEvent, cell: String, liveLocationToken: Long?) = true
+                override fun publishToCellRelays(
+                    event: NostrEvent,
+                    cell: String,
+                    liveLocationToken: Long?,
+                    isLocalOutbound: Boolean
+                ) = true
                 override fun openRendezvousSubscription(cells: Set<String>, liveLocationToken: Long?) = true
                 override fun closeRendezvousSubscription() {}
                 override fun isRelaysConnected() = true

@@ -33,6 +33,7 @@ class BridgeEngineTest {
         val remoteIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-remote-test-seed")
 
         val published = mutableListOf<Triple<NostrEvent, String, Long?>>()
+        val publishedLocalOutboundFlags = mutableListOf<Boolean>()
         val openedSubs = mutableListOf<Pair<Set<String>, Long?>>()
         var closedSubs = 0
         var locationFixRequests = 0
@@ -52,10 +53,12 @@ class BridgeEngineTest {
                 override fun publishToCellRelays(
                     event: NostrEvent,
                     cell: String,
-                    liveLocationToken: Long?
+                    liveLocationToken: Long?,
+                    isLocalOutbound: Boolean
                 ): Boolean {
                     if (!publishSucceeds) return false
                     published += Triple(event, cell, liveLocationToken)
+                    publishedLocalOutboundFlags += isLocalOutbound
                     return true
                 }
                 override fun openRendezvousSubscription(
@@ -587,5 +590,29 @@ class BridgeEngineTest {
         assertEquals(1, h.timeline.size)
         assertTrue(h.latestState.participants.isEmpty())
         assertEquals(0L, h.engine.downlinksReceived)
+    }
+
+    @Test
+    fun publishToCellRelaysDistinguishesLocalOutboundFromPresenceAndUplinkDeposits() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        // Enabling publishes a kind-20001 presence heartbeat with isLocalOutbound = false.
+        assertEquals(listOf(false), h.publishedLocalOutboundFlags)
+
+        // Local outgoing mesh message publishes with isLocalOutbound = true.
+        val policy = h.engine.currentOutboundPolicy()
+        assertTrue(
+            h.engine.bridgeOutgoing("local outbound", "aabbccdd11223344", h.nowMs, "alice", policy)
+        )
+        assertEquals(listOf(false, true), h.publishedLocalOutboundFlags)
+
+        // Peer TO_BRIDGE uplink deposit publishes with isLocalOutbound = false.
+        val deposit = h.remoteMeshEvent(content = "peer deposit")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", deposit)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-mesh", directedToUs = true))
+        assertEquals(listOf(false, true, false), h.publishedLocalOutboundFlags)
     }
 }

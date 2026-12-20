@@ -32,7 +32,12 @@ internal class BridgeEngine(
 ) {
     interface Dependencies {
         /** Publishes a signed rendezvous event to the cell's geo relays. Must never fall back to default relays. */
-        fun publishToCellRelays(event: NostrEvent, cell: String, liveLocationToken: Long?): Boolean
+        fun publishToCellRelays(
+            event: NostrEvent,
+            cell: String,
+            liveLocationToken: Long?,
+            isLocalOutbound: Boolean = false
+        ): Boolean
         /** Opens/replaces the rendezvous subscription for [cells] (`#r` filter). Returns true when relays existed. */
         fun openRendezvousSubscription(cells: Set<String>, liveLocationToken: Long?): Boolean
         fun closeRendezvousSubscription()
@@ -293,7 +298,9 @@ internal class BridgeEngine(
         // Re-check policy right before I/O in case the user disabled bridging or chose Nearby only.
         if (!policyAtSend.permitsPublication(currentOutboundPolicy())) return false
 
-        if (deps.isRelaysConnected() && deps.publishToCellRelays(event, cell, cellLiveToken)) {
+        if (deps.isRelaysConnected() &&
+            deps.publishToCellRelays(event, cell, cellLiveToken, isLocalOutbound = true)
+        ) {
             relay.publishedEventIds.add(event.id)
             injectedEventIds.add(event.id) // Our own timeline already holds this message.
             return true
