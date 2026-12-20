@@ -16,7 +16,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -73,6 +72,7 @@ class GossipSyncManager(
 
         const val MAX_RESPONSES_PER_PEER_WINDOW: Int = 8
         const val RESPONSE_RATE_LIMIT_WINDOW_MS: Long = 30_000L
+        private const val MAX_PENDING_SYNC_RESPONSES: Int = 32
         private const val MEDIA_SYNC_EVERY_N_ROUNDS: Int = 3
 
         val PRIMARY_SYNC_TYPES: SyncTypeFlags =
@@ -123,9 +123,13 @@ class GossipSyncManager(
     // Archive coordination: all file I/O runs serialized off the caller/main thread on a
     // SupervisorJob-backed single-threaded IO dispatcher so stop() flushes survive serviceScope
     // teardown, and every generation check + save/wipe executes atomically under archiveIoLock.
+    // Revision counters are guarded by synchronized(messages) so snapshot capture and dirty-state
+    // tracking are atomic with message mutations.
     private val archiveRestored = AtomicBoolean(false)
     private val archiveGeneration = AtomicLong(0L)
-    @Volatile private var archiveDirty = false
+    private var archiveRevision: Long = 0L
+    private var archiveScheduledRevision: Long = 0L
+    private var archivePersistedRevision: Long = 0L
     @OptIn(ExperimentalCoroutinesApi::class)
     private val archiveIoScope = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(1))
     private val archiveIoLock = Any()
@@ -145,7 +149,13 @@ class GossipSyncManager(
     private val snapshotCacheLock = Any()
     private val snapshotCache = HashMap<SyncTypeFlags, CachedSnapshot>()
 
-    private val responseMutex = Mutex()
+    private data class PendingSyncResponse(
+        val peerID: String,
+        val requestedTypes: SyncTypeFlags,
+        val request: RequestSyncPacket
+    )
+
+    private val pendingSyncResponses = LinkedHashMap<Pair<String, SyncTypeFlags>, PendingSyncResponse>()
     private var responseJob: Job? = null
     private var periodicJob: Job? = null
     private var cleanupJob: Job? = null
@@ -234,7 +244,11 @@ class GossipSyncManager(
     @Synchronized
     fun stop() {
         persistNow()
-        responseJob?.cancel(); responseJob = null
+        synchronized(pendingSyncResponses) {
+            pendingSyncResponses.clear()
+            responseJob?.cancel()
+            responseJob = null
+        }
         periodicJob?.cancel(); periodicJob = null
         cleanupJob?.cancel(); cleanupJob = null
         restoreJob?.cancel(); restoreJob = null
@@ -243,14 +257,22 @@ class GossipSyncManager(
     @Synchronized
     fun clear(wipeArchive: Boolean = false) {
         var wipeGeneration: Long? = null
-        if (wipeArchive) {
-            wipeGeneration = archiveGeneration.incrementAndGet()
-            archiveRestored.set(true)
-            archiveDirty = false
+        synchronized(pendingSyncResponses) {
+            pendingSyncResponses.clear()
+            responseJob?.cancel()
+            responseJob = null
         }
-        responseJob?.cancel(); responseJob = null
         restoreJob?.cancel(); restoreJob = null
-        synchronized(messages) { messages.clear() }
+        synchronized(messages) {
+            messages.clear()
+            if (wipeArchive) {
+                wipeGeneration = archiveGeneration.incrementAndGet()
+                archiveRestored.set(true)
+            }
+            archiveRevision++
+            archiveScheduledRevision = archiveRevision
+            archivePersistedRevision = archiveRevision
+        }
         synchronized(groupMessages) { groupMessages.clear() }
         synchronized(fragments) { fragments.clear() }
         synchronized(fileTransfers) { fileTransfers.clear() }
@@ -268,15 +290,23 @@ class GossipSyncManager(
 
     /** Schedules an off-main-thread flush of the dirty public message archive (e.g. on stop/background). */
     fun persistNow(): Job? {
-        if (archive == null || !archiveDirty) return null
-        val gen = archiveGeneration.get()
-        val snapshot = snapshotPublicMessagesForArchive()
-        archiveDirty = false
+        if (archive == null) return null
+        val capture = synchronized(messages) {
+            if (archiveRevision <= archiveScheduledRevision) return null
+            val gen = archiveGeneration.get()
+            val rev = archiveRevision
+            archiveScheduledRevision = rev
+            Triple(gen, rev, messages.values.filter { it.signature?.isNotEmpty() == true })
+        }
+        val (gen, rev, snapshot) = capture
         return archiveIoScope.launch {
-            if (!persistArchiveSnapshotIfCurrent(gen, snapshot)) {
-                synchronized(archiveIoLock) {
-                    if (archiveGeneration.get() == gen) {
-                        archiveDirty = true
+            val saved = persistArchiveSnapshotIfCurrent(gen, snapshot)
+            synchronized(messages) {
+                if (archiveGeneration.get() == gen) {
+                    if (saved) {
+                        if (rev > archivePersistedRevision) archivePersistedRevision = rev
+                    } else if (archiveScheduledRevision == rev) {
+                        archiveScheduledRevision = archivePersistedRevision
                     }
                 }
             }
@@ -337,9 +367,9 @@ class GossipSyncManager(
                 synchronized(messages) {
                     messages[id] = packet
                     trimMapByCountLocked(messages, cap)
-                }
-                if (archive != null && packet.signature?.isNotEmpty() == true) {
-                    archiveDirty = true
+                    if (archive != null && packet.signature?.isNotEmpty() == true) {
+                        archiveRevision++
+                    }
                 }
                 invalidateSnapshotCache()
                 cleanupWakeup.trySend(Unit)
@@ -430,7 +460,6 @@ class GossipSyncManager(
         delegate?.sendPacketToPeer(peerID, signed)
     }
 
-    @Synchronized
     fun handleRequestSync(fromPeerID: String, request: RequestSyncPacket) {
         // Per-peer rate limit: max 8 responses per 30s so one peer cannot starve others.
         if (isPeerRateLimited(fromPeerID)) {
@@ -438,50 +467,77 @@ class GossipSyncManager(
             return
         }
 
-        // Decode GCS into sorted set for membership checks
-        val sorted = GCSFilter.decodeToSortedSet(request.p, request.m, request.data)
-        fun mightContain(id: ByteArray): Boolean {
-            val v = GCSFilter.h64(id) % request.m
-            val nonZeroV = if (v == 0L) 1L else v
-            return GCSFilter.contains(sorted, nonZeroV)
-        }
-
-        if (!responseMutex.tryLock()) return
-        if (!tryConsumePeerResponseQuota(fromPeerID)) {
-            responseMutex.unlock()
-            return
-        }
-
         // Peers that predate typed requests only understand public messages.
         val requestedTypes = request.types ?: SyncTypeFlags.PUBLIC_MESSAGES
-        val since = request.sinceTimestamp
-        responseJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                val missing = buildSyncSnapshot(requestedTypes).packets
-                    .filter { (id, packet) ->
-                        // Enforce sinceTimestamp for non-announce packets; keep fresh ANNOUNCE
-                        // packets exempt so signing keys are always delivered.
-                        if (since != null &&
-                            packet.type != MessageType.ANNOUNCE.value &&
-                            packet.timestamp < since
-                        ) {
-                            return@filter false
-                        }
-                        !mightContain(hexToBytes(id))
-                    }
-                    .sortedWith(compareBy<Pair<String, BitchatPacket>> {
-                        if (it.second.type == MessageType.ANNOUNCE.value) 0 else 1
-                    }.thenBy { it.second.timestamp }.thenBy { it.first })
-                missing.forEachIndexed { index, (_, packet) ->
-                    if (index > 0) delay(20L)
-                    ensureActive()
-                    delegate?.sendPacketToPeer(
-                        fromPeerID,
-                        packet.copy(ttl = AppConstants.SYNC_TTL_HOPS)
-                    )
+        val queueKey = fromPeerID.lowercase() to requestedTypes
+
+        synchronized(pendingSyncResponses) {
+            val alreadyQueued = queueKey in pendingSyncResponses
+            if (!alreadyQueued && !tryConsumePeerResponseQuota(fromPeerID)) {
+                return
+            }
+            pendingSyncResponses[queueKey] = PendingSyncResponse(fromPeerID, requestedTypes, request)
+            while (pendingSyncResponses.size > MAX_PENDING_SYNC_RESPONSES) {
+                val oldest = pendingSyncResponses.entries.iterator()
+                if (oldest.hasNext()) {
+                    oldest.next()
+                    oldest.remove()
+                } else {
+                    break
                 }
-            } finally {
-                responseMutex.unlock()
+            }
+            if (responseJob == null || responseJob?.isActive != true) {
+                responseJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    drainSyncResponses()
+                }
+            }
+        }
+    }
+
+    private suspend fun drainSyncResponses() {
+        while (true) {
+            val next = synchronized(pendingSyncResponses) {
+                val it = pendingSyncResponses.entries.iterator()
+                if (!it.hasNext()) {
+                    responseJob = null
+                    return
+                }
+                val item = it.next().value
+                it.remove()
+                item
+            }
+
+            // Decode GCS into sorted set for membership checks
+            val sorted = GCSFilter.decodeToSortedSet(next.request.p, next.request.m, next.request.data)
+            fun mightContain(id: ByteArray): Boolean {
+                val v = GCSFilter.h64(id) % next.request.m
+                val nonZeroV = if (v == 0L) 1L else v
+                return GCSFilter.contains(sorted, nonZeroV)
+            }
+
+            val since = next.request.sinceTimestamp
+            val missing = buildSyncSnapshot(next.requestedTypes).packets
+                .filter { (id, packet) ->
+                    // Enforce sinceTimestamp for non-announce packets; keep fresh ANNOUNCE
+                    // packets exempt so signing keys are always delivered.
+                    if (since != null &&
+                        packet.type != MessageType.ANNOUNCE.value &&
+                        packet.timestamp < since
+                    ) {
+                        return@filter false
+                    }
+                    !mightContain(hexToBytes(id))
+                }
+                .sortedWith(compareBy<Pair<String, BitchatPacket>> {
+                    if (it.second.type == MessageType.ANNOUNCE.value) 0 else 1
+                }.thenBy { it.second.timestamp }.thenBy { it.first })
+            missing.forEachIndexed { index, (_, packet) ->
+                if (index > 0) delay(20L)
+                currentCoroutineContext().ensureActive()
+                delegate?.sendPacketToPeer(
+                    next.peerID,
+                    packet.copy(ttl = AppConstants.SYNC_TTL_HOPS)
+                )
             }
         }
     }
@@ -580,7 +636,7 @@ class GossipSyncManager(
             synchronized(messages) {
                 val removed = messages.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }
                 if (removed && archive != null) {
-                    archiveDirty = true
+                    archiveRevision++
                 }
                 for ((id, packet) in messages) {
                     candidates.add(id to packet)
@@ -744,8 +800,11 @@ class GossipSyncManager(
         }
     }
 
+    private fun isArchiveDirty(): Boolean =
+        archive != null && synchronized(messages) { archiveRevision > archivePersistedRevision }
+
     private fun isMaintenanceIdle(): Boolean {
-        if (archiveDirty) return false
+        if (isArchiveDirty()) return false
         if (latestAnnouncementByPeer.isNotEmpty()) return false
         if (synchronized(messages) { messages.isNotEmpty() }) return false
         if (synchronized(groupMessages) { groupMessages.isNotEmpty() }) return false
@@ -755,14 +814,9 @@ class GossipSyncManager(
     }
 
     private fun persistArchiveIfDirty() {
-        if (archive == null || !archiveDirty) return
+        if (!isArchiveDirty()) return
         persistNow()
     }
-
-    private fun snapshotPublicMessagesForArchive(): List<BitchatPacket> =
-        synchronized(messages) {
-            messages.values.filter { it.signature?.isNotEmpty() == true }
-        }
 
     private fun persistArchiveSnapshotIfCurrent(
         expectedGeneration: Long,
@@ -811,11 +865,14 @@ class GossipSyncManager(
         var changed = false
 
         val messagesPruned = synchronized(messages) {
-            messages.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }
+            val pruned = messages.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }
+            if (pruned && archive != null) {
+                archiveRevision++
+            }
+            pruned
         }
         if (messagesPruned) {
             changed = true
-            if (archive != null) archiveDirty = true
         }
 
         val groupsPruned = synchronized(groupMessages) {
@@ -867,10 +924,18 @@ class GossipSyncManager(
      */
     fun removePublicMessagesFrom(peerID: String) {
         val key = peerID.lowercase()
-        val gen = archiveGeneration.incrementAndGet()
         val removedAnnouncement = latestAnnouncementByPeer.remove(key) != null
-        val removedMessages = synchronized(messages) {
-            messages.values.removeAll { it.senderID.toHexString() == key }
+        val (gen, rev, snapshot, removedMessages) = synchronized(messages) {
+            val nextGen = archiveGeneration.incrementAndGet()
+            val removed = messages.values.removeAll { it.senderID.toHexString() == key }
+            val nextRev = ++archiveRevision
+            archiveScheduledRevision = nextRev
+            val snap = if (archive != null) {
+                messages.values.filter { it.signature?.isNotEmpty() == true }
+            } else {
+                emptyList()
+            }
+            ArchivePruneCapture(nextGen, nextRev, snap, removed)
         }
         val removedFragments = synchronized(fragments) {
             fragments.values.removeAll { it.senderID.toHexString() == key }
@@ -882,13 +947,14 @@ class GossipSyncManager(
             invalidateSnapshotCache()
         }
         if (archive != null) {
-            val snapshot = snapshotPublicMessagesForArchive()
-            archiveDirty = false
             archiveIoScope.launch {
-                if (!persistArchiveSnapshotIfCurrent(gen, snapshot)) {
-                    synchronized(archiveIoLock) {
-                        if (archiveGeneration.get() == gen) {
-                            archiveDirty = true
+                val saved = persistArchiveSnapshotIfCurrent(gen, snapshot)
+                synchronized(messages) {
+                    if (archiveGeneration.get() == gen) {
+                        if (saved) {
+                            if (rev > archivePersistedRevision) archivePersistedRevision = rev
+                        } else if (archiveScheduledRevision == rev) {
+                            archiveScheduledRevision = archivePersistedRevision
                         }
                     }
                 }
@@ -896,17 +962,26 @@ class GossipSyncManager(
         }
     }
 
+    private data class ArchivePruneCapture(
+        val gen: Long,
+        val rev: Long,
+        val snapshot: List<BitchatPacket>,
+        val removedMessages: Boolean
+    )
+
     /**
      * Drops all cached public messages (e.g. when the user runs `/clear` on the main mesh timeline)
      * and wipes the public message archive immediately.
      */
     fun removeAllPublicMessages() {
-        val gen = archiveGeneration.incrementAndGet()
-        archiveDirty = false
-        val changed = synchronized(messages) {
+        val (gen, changed) = synchronized(messages) {
+            val nextGen = archiveGeneration.incrementAndGet()
             val hadAny = messages.isNotEmpty()
             messages.clear()
-            hadAny
+            archiveRevision++
+            archiveScheduledRevision = archiveRevision
+            archivePersistedRevision = archiveRevision
+            nextGen to hadAny
         }
         if (changed) {
             invalidateSnapshotCache(clearReferences = true)

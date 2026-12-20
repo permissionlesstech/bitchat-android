@@ -334,6 +334,60 @@ class GossipSyncManagerTest {
         }
     }
 
+    @Test
+    fun `media sync request arriving during active primary response is queued and served`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val sent = mutableListOf<BitchatPacket>()
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, sent = sent)
+
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 3_000L, "primary-1"))
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 2_000L, "primary-2"))
+        manager.onPublicPacketSeen(
+            broadcastPacket(MessageType.FRAGMENT, peerA, baseNowMs - 1_000L, "media-frag-1")
+        )
+
+        // Primary request starts sending primary-1 and suspends at its 20 ms pacing delay.
+        manager.handleRequestSync(
+            requesterA,
+            RequestSyncPacket(8, 1, ByteArray(0), GossipSyncManager.PRIMARY_SYNC_TYPES)
+        )
+        assertEquals(listOf("primary-1"), sent.map { String(it.payload) })
+
+        // Media request arrives immediately while primary response is still active.
+        manager.handleRequestSync(
+            requesterA,
+            RequestSyncPacket(8, 1, ByteArray(0), GossipSyncManager.MEDIA_SYNC_TYPES)
+        )
+
+        scope.advanceUntilIdle()
+        assertEquals(listOf("primary-1", "primary-2", "media-frag-1"), sent.map { String(it.payload) })
+    }
+
+    @Test
+    fun `message added while a persistNow flush is queued remains dirty for the next flush`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/dirty-revision.bin")
+        val archive = GossipMessageArchive(archiveFile)
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, archive = archive)
+
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 2_000L, "first"))
+        assertNotNull(manager.persistNow())
+
+        // Second message arrives before the first save executes on archiveIoScope.
+        manager.onPublicPacketSeen(signedMessage(peerB, baseNowMs - 1_000L, "second"))
+        scope.runCurrent()
+        assertEquals(listOf("first"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+
+        // Because revision incremented atomically with insertion, the next flush persists "second".
+        assertNotNull(manager.persistNow())
+        scope.runCurrent()
+        assertEquals(listOf("first", "second"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+    }
+
     private fun createManager(
         scope: TestScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
