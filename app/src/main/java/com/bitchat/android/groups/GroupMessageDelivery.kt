@@ -75,7 +75,7 @@ internal class GroupMessageDelivery(
             includeNostrBinding = false
         ) ?: return false
         recordOwn(sealed, crew)
-        environment.broadcastMessage(sealed.payload)
+        environment.broadcastMessage(sealed.payload, recordForGossip = false)
         if (viaRelays) sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
         return true
     }
@@ -87,7 +87,8 @@ internal class GroupMessageDelivery(
     fun sendCrewCheckIn(
         conversationID: String,
         status: CrewCheckInStatus,
-        location: CrewLocationBeacon?
+        location: CrewLocationBeacon?,
+        viaRelays: Boolean = true
     ): Boolean {
         // As on iOS, the battery level travels only alongside a pin.
         val checkIn = CrewCheckInPayload(status, location?.batteryPercent)
@@ -101,10 +102,10 @@ internal class GroupMessageDelivery(
             enqueue(sealed)
             return true
         }
-        val relayRecipients = relayRecipients(sealed)
+        val relayRecipients = if (viaRelays) relayRecipients(sealed) else emptyList()
         appendOwn(sealed, text, initialStatus(sealed, canUseRelays = relayRecipients.isNotEmpty()))
-        environment.broadcastMessage(sealed.payload)
-        sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
+        environment.broadcastMessage(sealed.payload, recordForGossip = false)
+        if (viaRelays) sendOnceOverNostr(sealed, relayRecipients, messageHasText = true)
         return true
     }
 

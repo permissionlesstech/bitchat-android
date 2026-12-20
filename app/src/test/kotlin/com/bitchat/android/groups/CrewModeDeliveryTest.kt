@@ -53,6 +53,7 @@ class CrewModeDeliveryTest {
             "Expected silent pin payload <= 460 bytes so it stays unfragmented on BLE, was ${rawBroadcast.size}",
             rawBroadcast.size <= 460
         )
+        assertFalse(alice.environment.gossipRecorded.last())
         assertTrue(alice.texts(group).isEmpty())
         assertNothingStored(writes)
     }
@@ -151,6 +152,7 @@ class CrewModeDeliveryTest {
         network.unlink(alice, bob)
 
         assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SAFE, location = null))
+        assertTrue(alice.environment.gossipRecorded.last())
         network.run()
         assertEquals(DeliveryStatus.Sending, alice.status("✅ Safe"))
         assertEquals(1, alice.outbox.messages.size)
@@ -180,6 +182,7 @@ class CrewModeDeliveryTest {
         assertEquals(pin, received.location?.value)
         assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn?.value)
         assertFalse(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
+        assertFalse(alice.environment.gossipRecorded.last())
         assertNothingStored(writes)
     }
 

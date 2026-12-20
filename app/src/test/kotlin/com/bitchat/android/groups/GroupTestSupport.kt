@@ -216,6 +216,7 @@ internal class TestEnvironment(
     val notifications = mutableListOf<String>()
     val sentStates = mutableListOf<SentState>()
     val broadcasts = mutableListOf<ByteArray>()
+    val gossipRecorded = mutableListOf<Boolean>()
     val nostrMessages = mutableListOf<ByteArray>()
     val requestedSessions = mutableListOf<String>()
     var openConversation: String? = null
@@ -264,8 +265,9 @@ internal class TestEnvironment(
         }
     }
 
-    override fun broadcastMessage(payload: ByteArray) {
+    override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) {
         broadcasts += payload
+        gossipRecorded += recordForGossip
         network.neighbours(phone).filterNot { it in network.lossyLinks }.forEach {
             network.later { it.coordinator.onMessage(payload, viaNostr = false) }
         }

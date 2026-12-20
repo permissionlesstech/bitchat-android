@@ -186,7 +186,8 @@ internal class AndroidGroupEnvironment(
         PendingState.KEY_UPDATE -> mesh.sendGroupKeyUpdate(payload, peerID)
     }
 
-    override fun broadcastMessage(payload: ByteArray) = mesh.broadcastGroupMessage(payload)
+    override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) =
+        mesh.broadcastGroupMessage(payload, recordForGossip)
 
     override val isNostrConnected: Boolean get() = relays.isDirectMessageRelayConnected
 

@@ -790,6 +790,204 @@ def scenario_group(a: Device, b: Device) -> dict:
     return steps
 
 
+def _crew_pins(device: Device, group: str) -> list[dict]:
+    return device.cmd_ok("crew_state").get("pins", {}).get(group, [])
+
+
+def _crew_wait(device: Device, group: str, timeout_s: int = 90, **condition: object) -> dict:
+    result = device.cmd("crew_wait", timeout_s * 1000, group=group, **condition)
+    if not result.get("reached"):
+        raise MeshLabError(f"[{device.alias}] crew radar did not reach {condition}: {result}")
+    return result
+
+
+def _assert_no_device_location_used(a: Device, b: Device) -> None:
+    for dev in (a, b):
+        state = dev.cmd_ok("crew_state")
+        if state.get("locator_initialized") or state.get("app_location_enabled"):
+            raise MeshLabError(f"[{dev.alias}] real device location gate was touched: {state}")
+
+
+def scenario_crew(a: Device, b: Device) -> dict:
+    """Crew Mode over physical BLE using strictly synthetic coordinates near 0°/0°.
+
+    Exercises silent unfragmented live pins, non-queued offline pins vs queued pinless
+    check-ins, bidirectional SOS/At-meetup check-ins with pins, offline check-in with pin
+    failing instead of queuing, live-pin burst resilience without gossip eviction,
+    memory-only wipe on process restart, and removal cleanup. Never reads device GPS.
+    """
+    id_a, id_b = whoami(a), whoami(b)
+    fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Crew Lab", invitees=fp_b)
+    group = created["group"]
+    _group_wait(b, group, epoch=2)
+    _assert_no_device_location_used(a, b)
+    steps: dict[str, object] = {}
+
+    # 1. Silent location pin A -> B: arrives on radar, zero chat messages.
+    a.cmd_ok(
+        "crew_send_pin",
+        group=group,
+        lat="0.001234",
+        lon="-0.005678",
+        accuracy=12,
+        battery=83,
+        ttl=120,
+        via_relays=False,
+    )
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="1234", lon_micro="-5678")
+    pin_on_b = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    assert pin_on_b["accuracy"] == 12 and pin_on_b["battery"] == 83 and pin_on_b["ttl"] == 120, pin_on_b
+    assert "checkin_status" not in pin_on_b, pin_on_b
+    assert len(_group(b, group)["messages"]) == 0, _group(b, group)["messages"]
+    assert len(_group(a, group)["messages"]) == 0, _group(a, group)["messages"]
+    steps["silent_pin_a_to_b"] = True
+
+    # 2. A goes offline: pinless SAFE check-in queues & delivers on return, offline silent pin does NOT.
+    # Disabling BLE on the sender (A) also prevents any nearby third lab relay from caching A's broadcast.
+    a.cmd_ok("ble", enabled=False)
+    time.sleep(3)
+    a.cmd_ok("crew_send_checkin", group=group, status_name="SAFE")
+    a.cmd_ok(
+        "crew_send_pin",
+        group=group,
+        lat="0.002000",
+        lon="-0.002000",
+        accuracy=10,
+        battery=80,
+        ttl=120,
+        via_relays=False,
+    )
+    time.sleep(4)
+    a.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    _group_wait(b, group, timeout_s=180, contains="Safe")
+    _crew_wait(b, group, fingerprint=fp_a, checkin_status="SAFE")
+    pin_after_offline = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    if pin_after_offline.get("lat_micro") == 2000:
+        raise MeshLabError(f"Offline silent pin leaked into outbox/gossip: {pin_after_offline}")
+    steps["offline_pinless_queued_and_pin_dropped"] = True
+
+    # 3. Bidirectional check-ins WITH synthetic pins (SOS A -> B, AT_MEETUP B -> A).
+    a.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="SOS",
+        lat="0.003000",
+        lon="0.004000",
+        accuracy=8,
+        battery=42,
+        ttl=120,
+    )
+    _group_wait(b, group, contains="SOS")
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="3000", lon_micro="4000", checkin_status="SOS")
+    b.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="AT_MEETUP",
+        lat="-0.001500",
+        lon="0.002500",
+        accuracy=15,
+        battery=77,
+        ttl=120,
+    )
+    _group_wait(a, group, contains="At meetup")
+    _crew_wait(a, group, fingerprint=fp_b, lat_micro="-1500", lon_micro="2500", checkin_status="AT_MEETUP")
+    steps["bidirectional_checkin_with_pins"] = True
+
+    # 4. Check-in WITH coordinates while A is offline is marked Failed on A and never delivered on reconnect.
+    a.cmd_ok("ble", enabled=False)
+    # Wait past the 10-second BLE disconnect grace period so A knows B is offline.
+    drop_deadline = time.monotonic() + 30
+    while time.monotonic() < drop_deadline:
+        peers_a = a.cmd_ok("peers").get("peers", [])
+        peer_b_info = next((p for p in peers_a if p.get("id") == id_b["peer_id"]), None)
+        if peer_b_info is None or not peer_b_info.get("connected"):
+            break
+        time.sleep(1.5)
+    a.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="MOVING",
+        lat="0.009000",
+        lon="0.009000",
+        accuracy=9,
+        battery=55,
+        ttl=120,
+        via_relays=False,
+    )
+    moving_on_a = [m for m in _group(a, group)["messages"] if "On the move" in m["content"]]
+    assert moving_on_a and moving_on_a[-1]["status"] == "Failed", moving_on_a
+    time.sleep(3)
+    a.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    ctrl = _group_message(a, b, group, "crew-ctrl")
+    if any("On the move" in m["content"] for m in _group(b, group)["messages"]):
+        raise MeshLabError("Offline check-in with coordinates was queued/gossiped and delivered later")
+    pin_on_b_ctrl = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    if pin_on_b_ctrl.get("lat_micro") == 9000 or pin_on_b_ctrl.get("checkin_status") == "MOVING":
+        raise MeshLabError(f"Offline check-in pin arrived on B after reconnect: {pin_on_b_ctrl}")
+    steps["offline_checkin_with_pin_not_queued"] = ctrl
+
+    # 5. Live-pin burst (15 sequential silent pins) does not pollute chat or disrupt group messaging.
+    msg_count_before = len(_group(b, group)["messages"])
+    for idx in range(1, 16):
+        a.cmd_ok(
+            "crew_send_pin",
+            group=group,
+            lat=f"{idx * 100 / 1_000_000:.6f}",
+            lon="-0.000500",
+            accuracy=7,
+            battery=66,
+            ttl=120,
+            via_relays=False,
+        )
+        time.sleep(0.4)
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="1500", lon_micro="-500")
+    pin_after_burst = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    assert pin_after_burst.get("checkin_status") == "SOS", pin_after_burst
+    assert len(_group(b, group)["messages"]) == msg_count_before, _group(b, group)["messages"]
+    steps["burst_15_silent_pins_and_post_msg"] = _group_message(a, b, group, "post-burst")
+
+    # 6. Process restart on B: group/messages persist from disk, coordinates are never persisted
+    # (nor replayed from A's gossip; only pinless check-ins may re-sync if a relay is in range).
+    time.sleep(2)  # allow async conversation DB flush before SIGKILL
+    b.force_stop()
+    b.launch()
+    b.cmd_ok("start")
+    _group_wait(b, group, timeout_s=30, contains=ctrl)
+    pins_after_restart = _crew_pins(b, group)
+    if any("lat_micro" in p or "lon_micro" in p for p in pins_after_restart):
+        raise MeshLabError(f"Coordinates survived restart or replayed via gossip: {pins_after_restart}")
+    steps["memory_only_across_restart"] = True
+
+    # 7. Removal clears pins on both A (retainMembers) and B (group forgotten).
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    a.cmd_ok("crew_send_pin", group=group, lat="0.000400", lon="0.000400", accuracy=5, battery=70, ttl=120, via_relays=False)
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="400")
+    b.cmd_ok("crew_send_pin", group=group, lat="-0.000400", lon="-0.000400", accuracy=5, battery=70, ttl=120, via_relays=False)
+    _crew_wait(a, group, fingerprint=fp_b, lat_micro="-400")
+
+    a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    _crew_wait(a, group, fingerprint=fp_b, absent=True)
+    a.cmd_ok("group_send", group=group, content=f"after-crew-remove-{uuid.uuid4().hex[:8]}")
+    _group_wait(b, group, absent=True)
+    assert _crew_pins(b, group) == [], _crew_pins(b, group)
+    steps["removal_clears_pins"] = True
+
+    _assert_no_device_location_used(a, b)
+    steps["zero_device_location_access"] = True
+    return steps
+
+
 # MARK: - session / identity churn scenarios
 
 def _dm_roundtrip(a: Device, b: Device, id_a: str, id_b: str) -> dict:
@@ -1129,6 +1327,7 @@ SCENARIOS = {
     "session_recovery": scenario_session_recovery,
     "identity_reset": scenario_identity_reset,
     "group": scenario_group,
+    "crew": scenario_crew,
     "bridge_gateway": scenario_bridge_gateway,
 }
 

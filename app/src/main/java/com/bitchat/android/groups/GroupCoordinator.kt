@@ -234,7 +234,8 @@ internal class GroupCoordinator(
     fun sendCrewCheckIn(
         conversationID: String,
         status: CrewCheckInStatus,
-        location: CrewLocationBeacon?
+        location: CrewLocationBeacon?,
+        viaRelays: Boolean = true
     ): Boolean {
         if (!load()) {
             environment.addGroupSystemMessage(
@@ -242,7 +243,7 @@ internal class GroupCoordinator(
             )
             return false
         }
-        return messages.sendCrewCheckIn(conversationID, status, location)
+        return messages.sendCrewCheckIn(conversationID, status, location, viaRelays)
     }
 
     fun markSeen(conversationID: String) {

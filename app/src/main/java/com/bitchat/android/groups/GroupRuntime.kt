@@ -95,6 +95,11 @@ class GroupRuntime private constructor(private val context: Context) {
     /** How sharing our live location is going. */
     val crewShareHealth: StateFlow<CrewShareHealth> get() = crewSharer.health
 
+    internal val isCrewLocatorInitialized: Boolean get() = crewLocatorDelegate.isInitialized()
+
+    internal suspend fun <T> withCoordinator(action: GroupCoordinator.() -> T): T =
+        withContext(dispatcher) { coordinator.action() }
+
     @Synchronized
     fun start() {
         if (isStarted) return
