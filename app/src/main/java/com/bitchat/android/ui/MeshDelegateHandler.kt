@@ -182,12 +182,22 @@ class MeshDelegateHandler(
     }
     
     override fun didReceiveDeliveryAck(messageID: String, recipientPeerID: String) {
+        runCatching {
+            com.bitchat.android.services.MessageRouter
+                .tryGetInstance()
+                ?.onMessageAcknowledged(messageID, recipientPeerID)
+        }
         coroutineScope.launch {
             messageManager.updateMessageDeliveryStatus(messageID, DeliveryStatus.Delivered(recipientPeerID, Date()))
         }
     }
     
     override fun didReceiveReadReceipt(messageID: String, recipientPeerID: String) {
+        runCatching {
+            com.bitchat.android.services.MessageRouter
+                .tryGetInstance()
+                ?.onMessageAcknowledged(messageID, recipientPeerID)
+        }
         coroutineScope.launch {
             messageManager.updateMessageDeliveryStatus(messageID, DeliveryStatus.Read(recipientPeerID, Date()))
         }

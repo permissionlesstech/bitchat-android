@@ -144,6 +144,17 @@ object AppConstants {
         const val OUTBOX_TICK_MS: Long = 2_000L
         const val OUTBOX_MESSAGE_TTL_MS: Long = 86_400_000L // 24 hours
         const val OUTBOX_MAX_PER_PEER: Int = 100
+        const val OUTBOX_MAX_TOTAL: Int = 1_000
+        const val OUTBOX_MAX_SEND_ATTEMPTS: Int = 8
+        val OUTBOX_RETRY_BACKOFF_MS: LongArray = longArrayOf(
+            10_000L,
+            30_000L,
+            60_000L,
+            120_000L,
+            300_000L,
+            600_000L,
+            1_800_000L
+        )
         val HANDSHAKE_RETRY_BACKOFF_MS: LongArray = longArrayOf(5_000L, 15_000L, 30_000L, 60_000L)
     }
 

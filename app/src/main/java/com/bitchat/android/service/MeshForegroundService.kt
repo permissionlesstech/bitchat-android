@@ -240,6 +240,12 @@ class MeshForegroundService : Service() {
             android.util.Log.d("MeshForegroundService", "Ensuring mesh service is started")
             val service = MeshServiceHolder.getUnifiedOrCreate(applicationContext)
             service.startServices()
+            try {
+                com.bitchat.android.services.ContactDirectory.initialize(applicationContext) { service }
+                com.bitchat.android.services.MessageRouter.getInstance(applicationContext, service)
+            } catch (e: Exception) {
+                android.util.Log.e("MeshForegroundService", "Failed to initialize message router: ${e.message}")
+            }
         } catch (e: Exception) {
             android.util.Log.e("MeshForegroundService", "Failed to start mesh service: ${e.message}")
         }
