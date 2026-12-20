@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.security.KeyStoreException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1182,6 +1183,266 @@ class MessageRouterTest {
 
         FavoritesPersistenceService.shared.updateFavoriteStatus(noiseKey, "peer", true)
         verify(firstMesh, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun `router executes transport and expiry side effects outside monitor preventing AB-BA deadlock`() {
+        val noiseLock = Any()
+        val handshakeEntered = CountDownLatch(1)
+        val allowHandshakeFinish = CountDownLatch(1)
+        val thread2AcquiredNoiseLock = CountDownLatch(1)
+        val heldLockDuringHandshake = AtomicBoolean(true)
+        val heldLockDuringSend = AtomicBoolean(true)
+        val heldLockDuringExpiry = AtomicBoolean(true)
+
+        val concurrentMesh = mock<MeshService>()
+        whenever(concurrentMesh.myPeerID).thenReturn(myPeerID)
+        whenever(concurrentMesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer"))
+        whenever(concurrentMesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = true, key = noiseKey))
+        whenever(concurrentMesh.hasEstablishedSession(peerID)).thenReturn(false)
+
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        ContactDirectory.initialize(context) { concurrentMesh }
+        val concurrentRouter = MessageRouter.getInstance(context, concurrentMesh)
+        concurrentRouter.clock = { fakeTime }
+        concurrentRouter.onMessageExpired = {
+            heldLockDuringExpiry.set(Thread.holdsLock(concurrentRouter))
+        }
+
+        whenever(concurrentMesh.initiateNoiseHandshake(any())).thenAnswer {
+            heldLockDuringHandshake.set(Thread.holdsLock(concurrentRouter))
+            handshakeEntered.countDown()
+            assertTrue(allowHandshakeFinish.await(2, TimeUnit.SECONDS))
+            synchronized(noiseLock) {
+                // Acquires NoiseSessionManager-side lock after MessageRouter released its monitor.
+            }
+            Unit
+        }
+        whenever(concurrentMesh.sendPrivateMessage(any(), any(), any(), anyOrNull())).thenAnswer {
+            heldLockDuringSend.set(Thread.holdsLock(concurrentRouter))
+            Unit
+        }
+
+        // Queue offline first so sendPrivate does not kick handshake yet.
+        whenever(concurrentMesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = false, key = noiseKey))
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            concurrentRouter.sendPrivate("deadlock-check", peerID, "peer", "msg-dl")
+        )
+        // Now peer connects without session.
+        whenever(concurrentMesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = true, key = noiseKey))
+
+        // Thread 1 kicks handshake via tickOutbox() (MessageRouter -> NoiseSessionManager direction).
+        val t1Error = mutableListOf<Throwable>()
+        val t1 = Thread {
+            try {
+                concurrentRouter.tickOutbox(fakeTime)
+            } catch (t: Throwable) {
+                t1Error += t
+            }
+        }
+        // Thread 2 holds noiseLock and calls onSessionEstablished() (NoiseSessionManager -> MessageRouter direction).
+        val t2Error = mutableListOf<Throwable>()
+        val t2 = Thread {
+            try {
+                assertTrue(handshakeEntered.await(2, TimeUnit.SECONDS))
+                synchronized(noiseLock) {
+                    thread2AcquiredNoiseLock.countDown()
+                    whenever(concurrentMesh.hasEstablishedSession(peerID)).thenReturn(true)
+                    concurrentRouter.onSessionEstablished(peerID)
+                }
+            } catch (t: Throwable) {
+                t2Error += t
+            }
+        }
+
+        t1.start()
+        t2.start()
+        assertTrue("Thread 2 must enter noiseLock", thread2AcquiredNoiseLock.await(2, TimeUnit.SECONDS))
+        allowHandshakeFinish.countDown()
+        t1.join(3_000L)
+        t2.join(3_000L)
+
+        assertFalse("Thread 1 deadlocked", t1.isAlive)
+        assertFalse("Thread 2 deadlocked", t2.isAlive)
+        assertTrue("Unexpected error in Thread 1: $t1Error", t1Error.isEmpty())
+        assertTrue("Unexpected error in Thread 2: $t2Error", t2Error.isEmpty())
+        assertFalse("initiateNoiseHandshake must run outside router monitor", heldLockDuringHandshake.get())
+        assertFalse("sendPrivateMessage must run outside router monitor", heldLockDuringSend.get())
+
+        // Also verify onMessageExpired runs outside router monitor during expiration.
+        fakeTime += AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 1_000L
+        concurrentRouter.tickOutbox(fakeTime)
+        assertFalse("onMessageExpired must run outside router monitor", heldLockDuringExpiry.get())
+    }
+
+    @Test
+    fun `deferred recovery does not resurrect concurrently flushed StandardNip17Plaintext or AccountBitChat entries`() {
+        val deferredFile = File(tempFolder.root, "message_outbox/outbox-concurrent-flush.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        val locked = AtomicBoolean(false)
+        val pauseReconcileEncrypt = AtomicBoolean(false)
+        val reconcileEntered = CountDownLatch(1)
+        val releaseReconcile = CountDownLatch(1)
+        val blockingCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                if (pauseReconcileEncrypt.compareAndSet(true, false)) {
+                    reconcileEntered.countDown()
+                    assertTrue(releaseReconcile.await(5, TimeUnit.SECONDS))
+                }
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        // Seed durable disk with one pending mesh message that should be recovered.
+        val durableEntry = PersistedOutboxEntry(peerB, "durable-msg", "peerB", "msg-durable", fakeTime)
+        assertTrue(MessageOutboxStore(deferredFile, blockingCipher).save(listOf(durableEntry)))
+
+        // Setup one StandardNip17Plaintext peer and one AccountBitChat peer.
+        val nip17Identity = NostrIdentity.generate()
+        val nip17Alias = "nostr_${nip17Identity.publicKeyHex.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(nip17Alias, nip17Identity.publicKeyHex)
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            nip17Identity.publicKeyHex
+        )
+
+        val accountIdentity = NostrIdentity.generate()
+        val accountAlias = "nostr_${accountIdentity.publicKeyHex.take(16)}"
+        NostrPeerInteropStore.shared.recordAccountDmAlias(accountAlias, accountIdentity.publicKeyHex)
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.BITCHAT_NIP44_V2,
+            accountIdentity.publicKeyHex
+        )
+
+        // Restart while Keystore is locked -> deferred mode.
+        locked.set(true)
+        var nostrOnline = false
+        val nostrTransport = mock<NostrTransport>()
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(deferredFile, blockingCipher) }
+        MessageRouter.nostrTransportFactory = { nostrTransport }
+        MessageRouter.nostrReadyProvider = { nostrOnline }
+        val deferredRouter = MessageRouter.getInstance(context, mesh)
+        deferredRouter.clock = { fakeTime }
+        deferredRouter.flushPersistenceForTesting()
+
+        // Queue one plain NIP-17 DM and one AccountBitChat DM while Nostr is offline and load is deferred.
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            deferredRouter.sendPrivate("plain-nip17", nip17Alias, "nip17", "msg-nip17")
+        )
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            deferredRouter.sendPrivate("account-bitchat", accountAlias, "acct", "msg-acct")
+        )
+        deferredRouter.flushPersistenceForTesting()
+
+        // Unlock Keystore and start deferred reconciliation, pausing inside encrypt while snapshot holds [msg-nip17, msg-acct].
+        locked.set(false)
+        pauseReconcileEncrypt.set(true)
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS.last()
+        deferredRouter.tickOutbox(fakeTime)
+        assertTrue("Expected reconcile to enter encrypt", reconcileEntered.await(5, TimeUnit.SECONDS))
+
+        // While saveAndReconcile is mid-I/O, Nostr connects and flushes both fire-and-forget messages!
+        nostrOnline = true
+        deferredRouter.onNostrConnected()
+        verify(nostrTransport, times(1)).sendAccountDirectMessage("plain-nip17", nip17Identity.publicKeyHex, "msg-nip17")
+        verify(nostrTransport, times(1)).sendAccountDirectMessage("account-bitchat", accountIdentity.publicKeyHex, "msg-acct")
+
+        // Let reconcile and the follow-up save finish.
+        releaseReconcile.countDown()
+        deferredRouter.flushPersistenceForTesting()
+
+        // Only the durable entry must be in memory and on disk; neither flushed message may resurrect!
+        assertEquals(1, deferredRouter.pendingMessageCount())
+        val reloaded = MessageOutboxStore(deferredFile, backingCipher).load() as MessageOutboxStore.LoadResult.Data
+        assertEquals(listOf("msg-durable"), reloaded.entries.map { it.messageID })
+    }
+
+    @Test
+    fun `deferred recovery does not resurrect concurrently cap-evicted entries`() {
+        val deferredFile = File(tempFolder.root, "message_outbox/outbox-concurrent-evict.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        val locked = AtomicBoolean(false)
+        val pauseReconcileEncrypt = AtomicBoolean(false)
+        val reconcileEntered = CountDownLatch(1)
+        val releaseReconcile = CountDownLatch(1)
+        val blockingCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                if (pauseReconcileEncrypt.compareAndSet(true, false)) {
+                    reconcileEntered.countDown()
+                    assertTrue(releaseReconcile.await(5, TimeUnit.SECONDS))
+                }
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        // Seed durable disk with one message for peerB.
+        val durableEntry = PersistedOutboxEntry(peerB, "durable-b", "peerB", "msg-durable-b", fakeTime)
+        assertTrue(MessageOutboxStore(deferredFile, blockingCipher).save(listOf(durableEntry)))
+
+        locked.set(true)
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(deferredFile, blockingCipher) }
+        val deferredRouter = MessageRouter.getInstance(context, mesh)
+        deferredRouter.clock = { fakeTime }
+        deferredRouter.flushPersistenceForTesting()
+
+        // Fill peerID's outbox to exact per-peer cap while deferred.
+        peerOffline()
+        repeat(AppConstants.Router.OUTBOX_MAX_PER_PEER) { idx ->
+            assertEquals(
+                MessageRouter.RouteResult.QUEUED,
+                deferredRouter.sendPrivate("cap-$idx", peerID, "peer", "msg-cap-$idx")
+            )
+        }
+        deferredRouter.flushPersistenceForTesting()
+
+        // Unlock and start deferred reconciliation (snapshot contains msg-cap-0..msg-cap-99).
+        locked.set(false)
+        pauseReconcileEncrypt.set(true)
+        fakeTime += AppConstants.Router.HANDSHAKE_RETRY_BACKOFF_MS.last()
+        deferredRouter.tickOutbox(fakeTime)
+        assertTrue("Expected reconcile to enter encrypt", reconcileEntered.await(5, TimeUnit.SECONDS))
+
+        // Concurrently enqueue one more message for peerID, evicting msg-cap-0!
+        assertEquals(
+            MessageRouter.RouteResult.QUEUED,
+            deferredRouter.sendPrivate("cap-100", peerID, "peer", "msg-cap-100")
+        )
+
+        releaseReconcile.countDown()
+        deferredRouter.flushPersistenceForTesting()
+
+        // msg-cap-0 must NOT be resurrected in memory or on disk; durable peerB + cap-1..cap-100 survive.
+        val reloaded = MessageOutboxStore(deferredFile, backingCipher).load() as MessageOutboxStore.LoadResult.Data
+        val persistedIds = reloaded.entries.map { it.messageID }.toSet()
+        assertFalse("Evicted msg-cap-0 must not resurrect", "msg-cap-0" in persistedIds)
+        assertTrue("Newest msg-cap-100 must persist", "msg-cap-100" in persistedIds)
+        assertTrue("Durable peerB entry must be recovered", "msg-durable-b" in persistedIds)
+        assertEquals(AppConstants.Router.OUTBOX_MAX_PER_PEER + 1, deferredRouter.pendingMessageCount())
     }
 
     private fun setupMutualFavoriteWithNostr(

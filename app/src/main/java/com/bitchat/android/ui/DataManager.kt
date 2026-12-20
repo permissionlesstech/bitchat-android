@@ -18,6 +18,8 @@ class DataManager(private val context: Context) {
 
     companion object {
         private const val TAG = "DataManager"
+        private const val BLOCKED_USERS_KEY = "blocked_users"
+        private const val GEOHASH_BLOCKED_USERS_KEY = "geohash_blocked_users"
         private val blockListVersion = AtomicLong(0L)
         private val _blockListVersionFlow = MutableStateFlow(0L)
         val blockListVersionFlow: StateFlow<Long> = _blockListVersionFlow.asStateFlow()
@@ -33,6 +35,8 @@ class DataManager(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("bitchat_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
     
+    private val blockedUsersLock = Any()
+
     // Channel-related maps that need to persist state
     private val _channelCreators = mutableMapOf<String, String>()
     private val _favoritePeers = mutableSetOf<String>()
@@ -41,7 +45,7 @@ class DataManager(private val context: Context) {
     
     val channelCreators: Map<String, String> get() = _channelCreators
     val favoritePeers: Set<String> get() = _favoritePeers
-    val blockedUsers: Set<String> get() = _blockedUsers
+    val blockedUsers: Set<String> get() = synchronized(blockedUsersLock) { _blockedUsers.toSet() }
     val channelMembers: Map<String, MutableSet<String>> get() = _channelMembers
     
     // MARK: - Nickname Management
@@ -212,69 +216,96 @@ class DataManager(private val context: Context) {
     
     // MARK: - Blocked Users Management
     
-    @Synchronized
     fun loadBlockedUsers() {
-        val savedBlockedUsers = prefs.getStringSet("blocked_users", emptySet()) ?: emptySet()
-        _blockedUsers.clear()
-        _blockedUsers.addAll(savedBlockedUsers)
+        synchronized(blockedUsersLock) {
+            val savedBlockedUsers = prefs.getStringSet(BLOCKED_USERS_KEY, emptySet()) ?: emptySet()
+            _blockedUsers.clear()
+            _blockedUsers.addAll(savedBlockedUsers)
+        }
     }
     
     fun saveBlockedUsers() {
-        prefs.edit().putStringSet("blocked_users", _blockedUsers).apply()
+        synchronized(blockedUsersLock) {
+            saveBlockedUsersLocked()
+        }
         notifyBlockListChanged()
+    }
+
+    private fun saveBlockedUsersLocked() {
+        // Copy first. putStringSet keeps the set instance, so later mutations would
+        // modify the stored set in-place, causing SharedPreferencesImpl to skip disk
+        // writes and background readers to hit ConcurrentModificationException.
+        prefs.edit().putStringSet(BLOCKED_USERS_KEY, HashSet(_blockedUsers)).apply()
     }
     
     fun addBlockedUser(fingerprint: String) {
-        _blockedUsers.add(fingerprint)
-        saveBlockedUsers()
+        synchronized(blockedUsersLock) {
+            _blockedUsers.add(fingerprint)
+            saveBlockedUsersLocked()
+        }
+        notifyBlockListChanged()
     }
     
     fun removeBlockedUser(fingerprint: String) {
-        _blockedUsers.remove(fingerprint)
-        saveBlockedUsers()
+        synchronized(blockedUsersLock) {
+            _blockedUsers.removeAll { it.equals(fingerprint, ignoreCase = true) }
+            saveBlockedUsersLocked()
+        }
+        notifyBlockListChanged()
     }
     
-    @Synchronized
-    fun isUserBlocked(fingerprint: String): Boolean {
-        return _blockedUsers.contains(fingerprint)
+    fun isUserBlocked(fingerprint: String): Boolean = synchronized(blockedUsersLock) {
+        _blockedUsers.contains(fingerprint) ||
+            _blockedUsers.any { it.equals(fingerprint, ignoreCase = true) }
     }
     
     // MARK: - Geohash Blocked Users Management
     
     private val _geohashBlockedUsers = mutableSetOf<String>() // Set of nostr pubkey hex
-    val geohashBlockedUsers: Set<String> get() = _geohashBlockedUsers.toSet()
+    val geohashBlockedUsers: Set<String> get() = synchronized(blockedUsersLock) { _geohashBlockedUsers.toSet() }
     
-    @Synchronized
     fun loadGeohashBlockedUsers() {
-        val savedGeohashBlockedUsers = prefs.getStringSet("geohash_blocked_users", emptySet()) ?: emptySet()
-        _geohashBlockedUsers.clear()
-        _geohashBlockedUsers.addAll(savedGeohashBlockedUsers.map { it.lowercase() })
+        synchronized(blockedUsersLock) {
+            val savedGeohashBlockedUsers =
+                prefs.getStringSet(GEOHASH_BLOCKED_USERS_KEY, emptySet()) ?: emptySet()
+            _geohashBlockedUsers.clear()
+            _geohashBlockedUsers.addAll(savedGeohashBlockedUsers.map { it.lowercase() })
+        }
     }
     
     fun saveGeohashBlockedUsers() {
+        synchronized(blockedUsersLock) {
+            saveGeohashBlockedUsersLocked()
+        }
+        notifyBlockListChanged()
+    }
+
+    private fun saveGeohashBlockedUsersLocked() {
         // Copy first. putStringSet keeps the set instance, so later adds would
         // mutate the stored set and SharedPreferences would skip the write.
-        prefs.edit().putStringSet("geohash_blocked_users", HashSet(_geohashBlockedUsers)).apply()
+        prefs.edit().putStringSet(GEOHASH_BLOCKED_USERS_KEY, HashSet(_geohashBlockedUsers)).apply()
+    }
+    
+    fun addGeohashBlockedUser(pubkeyHex: String) {
+        synchronized(blockedUsersLock) {
+            _geohashBlockedUsers.add(pubkeyHex.lowercase())
+            saveGeohashBlockedUsersLocked()
+        }
         notifyBlockListChanged()
     }
     
-    @Synchronized
-    fun addGeohashBlockedUser(pubkeyHex: String) {
-        _geohashBlockedUsers.add(pubkeyHex.lowercase())
-        saveGeohashBlockedUsers()
-    }
-    
-    @Synchronized
     fun removeGeohashBlockedUser(pubkeyHex: String) {
-        val lower = pubkeyHex.lowercase()
-        _geohashBlockedUsers.remove(pubkeyHex)
-        _geohashBlockedUsers.remove(lower)
-        saveGeohashBlockedUsers()
+        synchronized(blockedUsersLock) {
+            val lower = pubkeyHex.lowercase()
+            _geohashBlockedUsers.remove(pubkeyHex)
+            _geohashBlockedUsers.remove(lower)
+            saveGeohashBlockedUsersLocked()
+        }
+        notifyBlockListChanged()
     }
     
-    @Synchronized
-    fun isGeohashUserBlocked(pubkeyHex: String): Boolean {
-        return _geohashBlockedUsers.contains(pubkeyHex) || _geohashBlockedUsers.contains(pubkeyHex.lowercase())
+    fun isGeohashUserBlocked(pubkeyHex: String): Boolean = synchronized(blockedUsersLock) {
+        _geohashBlockedUsers.contains(pubkeyHex) || _geohashBlockedUsers.contains(pubkeyHex.lowercase())
     }
     
     // MARK: - Emergency Clear
@@ -282,10 +313,12 @@ class DataManager(private val context: Context) {
     fun clearAllData() {
         _channelCreators.clear()
         _favoritePeers.clear()
-        _blockedUsers.clear()
-        _geohashBlockedUsers.clear()
         _channelMembers.clear()
-        prefs.edit().clear().apply()
+        synchronized(blockedUsersLock) {
+            _blockedUsers.clear()
+            _geohashBlockedUsers.clear()
+            prefs.edit().clear().apply()
+        }
         notifyBlockListChanged()
     }
 }

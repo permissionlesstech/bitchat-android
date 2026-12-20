@@ -6,12 +6,15 @@ import androidx.core.app.NotificationManagerCompat
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,13 +42,24 @@ object AppShutdownCoordinator {
     }
 
     internal suspend fun flushPersistentStateBeforeKill() {
-        try { MeshServiceHolder.sharedGossipSyncManager?.persistNow() } catch (_: Exception) { }
-        try { MeshServiceHolder.awaitArchiveIdle() } catch (_: Exception) { }
+        try {
+            MeshServiceHolder.sharedGossipSyncManager?.persistNow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) { }
+        try {
+            MeshServiceHolder.awaitArchiveIdle()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) { }
+        currentCoroutineContext().ensureActive()
         try {
             com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
                 router.stopOutboxScheduler()
                 router.awaitPersistenceIdle()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) { }
     }
 
@@ -78,12 +92,18 @@ object AppShutdownCoordinator {
             // Stop Tor temporarily (do not change user setting)
             val torProvider = ArtiTorManager.getInstance()
             val torStop = async {
-                try { torProvider.applyMode(app, TorMode.OFF) } catch (_: Exception) { }
+                try {
+                    torProvider.applyMode(app, TorMode.OFF)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
             }
             val conversationFlush = async {
                 try {
                     com.bitchat.android.services.AppStateStore
                         .awaitConversationPersistence()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) { }
             }
             val gossipAndOutboxFlush = async {
@@ -99,9 +119,21 @@ object AppShutdownCoordinator {
 
             // Wait up to 5 seconds for shutdown tasks
             withTimeoutOrNull(5000) {
-                try { torStop.await() } catch (_: Exception) { }
-                try { conversationFlush.await() } catch (_: Exception) { }
-                try { gossipAndOutboxFlush.await() } catch (_: Exception) { }
+                try {
+                    torStop.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
+                try {
+                    conversationFlush.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
+                try {
+                    gossipAndOutboxFlush.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
                 delay(100)
             }
 

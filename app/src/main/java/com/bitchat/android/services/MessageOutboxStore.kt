@@ -61,7 +61,7 @@ class MessageOutboxStore internal constructor(
 
     data class SaveResult(
         val saved: Boolean,
-        val mergedEntries: List<PersistedOutboxEntry>? = null
+        val recoveredDurableEntries: List<PersistedOutboxEntry> = emptyList()
     )
 
     private data class TombstoneSnapshot(
@@ -177,24 +177,26 @@ class MessageOutboxStore internal constructor(
         saveAndReconcile(entries).saved
 
     /**
-     * Saves [entries] atomically and returns the merged entry list when reconciling out of
-     * deferred-load mode so callers can also adopt recovered durable entries in memory.
+     * Saves [entries] atomically and returns ONLY the durable entries recovered from disk when
+     * reconciling out of deferred-load mode (excluding the caller's pre-I/O [entries] snapshot) so
+     * callers can adopt recovered durable entries without resurrecting concurrently flushed or
+     * evicted in-memory entries.
      */
     fun saveAndReconcile(entries: List<PersistedOutboxEntry>): SaveResult = synchronized(ioLock) {
         val isDeferred = synchronized(tombstoneLock) { deferredLoad }
         if (isDeferred) {
             when (val raw = readFromDiskLocked()) {
-                LoadResult.Unavailable -> return SaveResult(saved = false, mergedEntries = null)
+                LoadResult.Unavailable -> return SaveResult(saved = false)
                 LoadResult.Empty -> {
                     if (!writeEntriesLocked(entries)) {
-                        return SaveResult(saved = false, mergedEntries = null)
+                        return SaveResult(saved = false)
                     }
                     synchronized(tombstoneLock) {
                         deferredLoad = false
                         deferredAckedMessages.clear()
                         deferredCancelledScopes.clear()
                     }
-                    return SaveResult(saved = true, mergedEntries = entries)
+                    return SaveResult(saved = true, recoveredDurableEntries = emptyList())
                 }
                 is LoadResult.Data -> {
                     var currentDurable = raw.entries
@@ -207,7 +209,7 @@ class MessageOutboxStore internal constructor(
                         )
                         val merged = mergeEntries(filteredDurable, entries)
                         if (!writeEntriesLocked(merged)) {
-                            return SaveResult(saved = false, mergedEntries = null)
+                            return SaveResult(saved = false)
                         }
                         val done = synchronized(tombstoneLock) {
                             clearAppliedSnapshotLocked(snapshot.epoch)
@@ -232,7 +234,7 @@ class MessageOutboxStore internal constructor(
                             }
                         }
                         if (done) {
-                            return SaveResult(saved = true, mergedEntries = merged)
+                            return SaveResult(saved = true, recoveredDurableEntries = filteredDurable)
                         }
                         currentDurable = filteredDurable
                     }
@@ -240,7 +242,7 @@ class MessageOutboxStore internal constructor(
             }
         }
         val written = writeEntriesLocked(entries)
-        SaveResult(saved = written, mergedEntries = if (written) entries else null)
+        SaveResult(saved = written, recoveredDurableEntries = emptyList())
     }
 
     /**

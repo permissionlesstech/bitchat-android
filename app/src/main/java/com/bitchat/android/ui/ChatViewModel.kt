@@ -544,6 +544,17 @@ class ChatViewModel(
         mesh.initiateNoiseHandshake(peerID)
     }
 
+    private val messageExpiredCallback: (String) -> Unit = { messageID ->
+        viewModelScope.launch {
+            messageManager.updateMessageDeliveryStatus(
+                messageID,
+                com.bitchat.android.model.DeliveryStatus.Failed(
+                    com.bitchat.android.services.MessageRouter.EXPIRED_FAILURE_REASON
+                )
+            )
+        }
+    }
+
     init {
         observeConversationPresenceWithDisconnectGrace()
         closeChatsOfDepartedGroups()
@@ -560,12 +571,8 @@ class ChatViewModel(
         )
         // Mark queued private messages as failed when the router gives up on them
         try {
-            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh).onMessageExpired = { messageID ->
-                messageManager.updateMessageDeliveryStatus(
-                    messageID,
-                    com.bitchat.android.model.DeliveryStatus.Failed("Message expired before delivery")
-                )
-            }
+            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh)
+                .onMessageExpired = messageExpiredCallback
         } catch (_: Exception) { }
         // Hydrate UI state from process-wide AppStateStore to survive Activity recreation
         viewModelScope.launch {
@@ -768,6 +775,13 @@ class ChatViewModel(
     }
     
     override fun onCleared() {
+        runCatching {
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                if (router.onMessageExpired === messageExpiredCallback) {
+                    router.onMessageExpired = null
+                }
+            }
+        }
         if (favoriteRelationshipListenerRegistered) {
             runCatching {
                 FavoritesPersistenceService.shared.removeListener(
@@ -1959,12 +1973,8 @@ class ChatViewModel(
 
     private fun rebindMessageRouterAfterPanic() {
         try {
-            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh).onMessageExpired = { messageID ->
-                messageManager.updateMessageDeliveryStatus(
-                    messageID,
-                    com.bitchat.android.model.DeliveryStatus.Failed("Message expired before delivery")
-                )
-            }
+            com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh)
+                .onMessageExpired = messageExpiredCallback
         } catch (e: Exception) {
             Log.e(TAG, "Failed to rebind MessageRouter after panic: ${e.message}")
         }
