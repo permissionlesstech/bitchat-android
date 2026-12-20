@@ -149,7 +149,11 @@ object NostrBackgroundRuntime {
             sinceMs = System.currentTimeMillis() - 3_600_000L,
             limit = 200,
             id = "geohash-$geohash",
-            handler = { event -> eventProcessor.onGeohashMessage(event, geohash) },
+            handler = { event ->
+                eventProcessor.onGeohashMessage(event, geohash)
+                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
+                    ?.onRelayGeohashEvent(event, geohash)
+            },
             liveLocationToken = liveLocationToken
         )
         subscribeGeohashDm(geohash, "geo-dm-$geohash", liveLocationToken)
@@ -270,5 +274,14 @@ object NostrBackgroundRuntime {
         eventProcessor.displayNameForGeohashConversation(pubkeyHex, sourceGeohash)
     } else {
         null
+    }
+
+    /**
+     * Injects a verified geohash event received via an Internet Gateway carrier (`0x28`) into the
+     * exact same inbound pipeline as relay-received events (blocking, dedup, participant tracking).
+     */
+    fun injectGatewayGeohashEvent(event: NostrEvent, geohash: String) {
+        if (!initialized) return
+        eventProcessor.onGeohashMessage(event, geohash)
     }
 }

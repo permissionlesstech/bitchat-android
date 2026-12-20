@@ -20,6 +20,7 @@ enum class MessageType(val value: UByte) {
     REQUEST_SYNC(0x21u), // GCS-based sync request
     FILE_TRANSFER(0x22u), // New: File transfer packet (BLE voice notes, etc.)
     GROUP_MESSAGE(0x25u), // Opaque private-group ciphertext broadcast
+    NOSTR_CARRIER(0x28u), // Signed Nostr event ferried across mesh for gateway/bridge
     VOICE_FRAME(0x29u); // Ephemeral live push-to-talk frame; never added to gossip sync
 
     companion object {
@@ -33,6 +34,7 @@ enum class MessageType(val value: UByte) {
             0x21u.toUByte() -> REQUEST_SYNC
             0x22u.toUByte() -> FILE_TRANSFER
             0x25u.toUByte() -> GROUP_MESSAGE
+            0x28u.toUByte() -> NOSTR_CARRIER
             0x29u.toUByte() -> VOICE_FRAME
             else -> null
         }

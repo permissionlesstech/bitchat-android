@@ -418,14 +418,23 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 return peerManager.getPeerInfo(peerID)
             }
             
-            override fun updatePeerInfoFromVerifiedAnnouncement(peerID: String, nickname: String, noisePublicKey: ByteArray, signingPublicKey: ByteArray, isVerified: Boolean, capabilities: com.bitchat.android.model.PeerCapabilities?): Boolean {
+            override fun updatePeerInfoFromVerifiedAnnouncement(
+                peerID: String,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                isVerified: Boolean,
+                capabilities: com.bitchat.android.model.PeerCapabilities?,
+                bridgeGeohash: String?
+            ): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(
                     peerID,
                     nickname,
                     noisePublicKey,
                     signingPublicKey,
                     isVerified,
-                    capabilities
+                    capabilities,
+                    bridgeGeohash
                 )
             }
 
@@ -690,6 +699,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 return true
             }
 
+            override suspend fun handleNostrCarrier(
+                routed: RoutedPacket,
+                directedToUs: Boolean
+            ): Boolean = messageHandler.handleNostrCarrier(routed, directedToUs)
+
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
             
@@ -951,6 +965,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         timestampMs: Long = System.currentTimeMillis()
     ) {
         if (content.isEmpty()) return
+        val policyAtSend = if (channel == null) {
+            MeshBridgeTraffic.handler?.captureOutboundPolicy() ?: BridgeOutboundPolicy.DENIED
+        } else {
+            BridgeOutboundPolicy.DENIED
+        }
         
         serviceScope.launch {
             val packet = BitchatPacket(
@@ -969,6 +988,20 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             broadcastRoutedPacket(RoutedPacket(signedPacket))
             // Track our own broadcast message for sync
             try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
+            if (channel == null && policyAtSend == BridgeOutboundPolicy.ALLOWED) {
+                val nickname = try {
+                    com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID)
+                } catch (_: Exception) {
+                    delegate?.getNickname()
+                }
+                MeshBridgeTraffic.handler?.onOutgoingPublicMeshMessage(
+                    content = content,
+                    senderPeerID = myPeerID,
+                    timestampMs = timestampMs,
+                    nickname = nickname,
+                    policyAtSend = policyAtSend
+                )
+            }
         }
     }
 
@@ -1336,6 +1369,34 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
     }
 
+    /**
+     * Sends a `NOSTR_CARRIER` (0x28) packet: directed when [recipientPeerID] is non-null
+     * (`TO_GATEWAY`/`TO_BRIDGE`), broadcast when null (`FROM_GATEWAY`/`FROM_BRIDGE`).
+     * Outer packet is intentionally unsigned; integrity rests on the inner Nostr Schnorr signature.
+     */
+    fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String? = null): Boolean {
+        if (payload.isEmpty()) return false
+        val recipientBytes = if (recipientPeerID != null) {
+            runCatching { hexStringToByteArray(recipientPeerID) }.getOrNull() ?: return false
+        } else {
+            SpecialRecipients.BROADCAST
+        }
+        serviceScope.launch {
+            val packet = BitchatPacket(
+                version = if (payload.size > 0xffff) 2u else 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = hexStringToByteArray(myPeerID),
+                recipientID = recipientBytes,
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = payload,
+                signature = null,
+                ttl = MAX_TTL
+            )
+            broadcastRoutedPacket(RoutedPacket(packet))
+        }
+        return true
+    }
+
     private fun sendNoisePayloadToPeer(payload: NoisePayload, recipientPeerID: String, label: String) {
         serviceScope.launch {
             try {
@@ -1381,7 +1442,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             // Create iOS-compatible IdentityAnnouncement with TLV encoding
-            val announcement = IdentityAnnouncement.forLocalPeer(nickname, staticKey, signingKey)
+            val announcement = IdentityAnnouncement.forLocalPeer(
+                nickname = nickname,
+                noisePublicKey = staticKey,
+                signingPublicKey = signingKey,
+                capabilities = MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+                bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
+            )
             var tlvPayload = announcement.encode()
             if (tlvPayload == null) {
                 Log.e(TAG, "Failed to encode announcement as TLV")
@@ -1443,7 +1510,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         }
         
         // Create iOS-compatible IdentityAnnouncement with TLV encoding
-        val announcement = IdentityAnnouncement.forLocalPeer(nickname, staticKey, signingKey)
+        val announcement = IdentityAnnouncement.forLocalPeer(
+            nickname = nickname,
+            noisePublicKey = staticKey,
+            signingPublicKey = signingKey,
+            capabilities = MeshBridgeTraffic.effectiveCapabilities(PeerCapabilities.LOCAL_SUPPORTED),
+            bridgeGeohash = MeshBridgeTraffic.handler?.advertisedBridgeCell()
+        )
         var tlvPayload = announcement.encode()
         if (tlvPayload == null) {
             Log.e(TAG, "Failed to encode peer announcement as TLV")

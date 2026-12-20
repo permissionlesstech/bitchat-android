@@ -181,6 +181,12 @@ class GeohashViewModel(
                     nRelays = 5,
                     liveLocationToken = liveLocationToken
                 )
+                // If no relay is currently connected, hand the locally signed event to a nearby
+                // mesh gateway peer (still kept in NostrRelayManager's queue; relays dedup by ID).
+                if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                    com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
+                        ?.uplinkGeohashViaMesh(event, channel.geohash, liveLocationToken)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash message: ${e.message}")
             }
@@ -293,6 +299,8 @@ class GeohashViewModel(
         val feedback = if (pubkey != null) {
             dataManager.addGeohashBlockedUser(pubkey)
             messageManager.removeGeohashMessagesFromSender(pubkey)
+            messageManager.removeBridgedMessagesFromSender(pubkey)
+            com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
             // Refresh people list and counts to remove blocked entry immediately
             repo.refreshGeohashPeople()
             repo.updateReactiveParticipantCounts()

@@ -389,6 +389,12 @@ class MessageManager(private val state: ChatState) {
         state.setChannelMessages(com.bitchat.android.services.AppStateStore.channelMessages.value)
     }
 
+    // Drop a blocked sender's bridged messages from the public #mesh timeline
+    fun removeBridgedMessagesFromSender(pubkeyHex: String) {
+        com.bitchat.android.services.AppStateStore.removeBridgedMessagesFromSender(pubkeyHex)
+        state.setMessages(com.bitchat.android.services.AppStateStore.publicMessages.value)
+    }
+
     // Remove a message from all locations (main timeline, private chats, channels)
     fun removeMessageById(messageID: String) {
         // Main timeline

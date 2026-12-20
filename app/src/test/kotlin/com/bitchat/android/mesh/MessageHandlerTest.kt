@@ -65,7 +65,7 @@ class MessageHandlerTest {
         whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(true)
         whenever(
             delegate.updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
             )
         ).thenReturn(true)
     }
@@ -84,7 +84,7 @@ class MessageHandlerTest {
 
             assertTrue("Announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
             )
         }
     }
@@ -98,7 +98,7 @@ class MessageHandlerTest {
 
             assertTrue("Future announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
             )
         }
     }
@@ -120,7 +120,8 @@ class MessageHandlerTest {
                 any(),
                 any(),
                 eq(true),
-                eq(capabilities)
+                eq(capabilities),
+                anyOrNull()
             )
         }
     }
@@ -134,7 +135,7 @@ class MessageHandlerTest {
 
             assertFalse("Announce older than clock skew tolerance should not store peer identity", result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
             )
         }
     }
@@ -149,7 +150,7 @@ class MessageHandlerTest {
 
             assertFalse(result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
             )
         }
     }
@@ -364,7 +365,7 @@ class MessageHandlerTest {
         assertFalse("A valid self-signature cannot bind an attacker key to a victim ID", result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }
@@ -379,7 +380,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }
@@ -394,7 +395,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }
@@ -409,7 +410,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }
@@ -424,7 +425,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }
@@ -438,7 +439,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
         )
         Unit
     }

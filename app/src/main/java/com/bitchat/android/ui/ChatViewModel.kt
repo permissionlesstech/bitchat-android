@@ -168,6 +168,17 @@ class ChatViewModel(
     /** Groups we were added to and have not opened yet. */
     val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
+    private val bridgeRuntime = com.bitchat.android.bridge.BridgeRuntime.getInstance(application)
+    val bridgeUiState: StateFlow<com.bitchat.android.bridge.BridgeUiState> = bridgeRuntime.uiState
+
+    fun setBridgeEnabled(enabled: Boolean) {
+        bridgeRuntime.setEnabled(enabled)
+    }
+
+    fun setBridgeNearbyOnly(nearbyOnly: Boolean) {
+        bridgeRuntime.setNearbyOnly(nearbyOnly)
+    }
+
     // Create Noise session delegate for clean dependency injection
     private val noiseSessionDelegate = object : NoiseSessionDelegate {
         override fun hasEstablishedSession(peerID: String): Boolean = hasEstablishedSessionOnAnyLocalTransport(peerID)
@@ -1745,6 +1756,12 @@ class ChatViewModel(
             wipeComplete = false
         }
 
+        // Clear mesh-bridge & internet-gateway state and preferences
+        if (!bridgeRuntime.wipe()) {
+            Log.e(TAG, "Mesh-bridge panic wipe could not be completed")
+            wipeComplete = false
+        }
+
         // Clear seen message store and MessageRouter outbox
         try {
             com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
@@ -1985,6 +2002,20 @@ class ChatViewModel(
         geohashViewModel.blockUserInGeohash(targetNickname, pubkeyHex)
     }
 
+    /**
+     * Block a bridged `#mesh` author by their authenticated Nostr pubkey so subsequent bridged and
+     * geohash events from that sender are suppressed without touching local mesh peers.
+     */
+    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
+        val pubkey = pubkeyHex.trim().lowercase()
+        if (pubkey.isEmpty()) return
+        dataManager.addGeohashBlockedUser(pubkey)
+        messageManager.removeBridgedMessagesFromSender(pubkey)
+        messageManager.removeGeohashMessagesFromSender(pubkey)
+        bridgeRuntime.onSenderBlocked(pubkey)
+        messageManager.addSystemMessage("blocked $targetNickname")
+    }
+
     fun getBlockedNostrPubkeys(): Set<String> {
         return dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
     }
@@ -1994,6 +2025,8 @@ class ChatViewModel(
         if (normalized.isEmpty()) return
         dataManager.addGeohashBlockedUser(normalized)
         messageManager.removeGeohashMessagesFromSender(normalized)
+        messageManager.removeBridgedMessagesFromSender(normalized)
+        bridgeRuntime.onSenderBlocked(normalized)
     }
 
     fun unblockPlaceFeedAuthor(pubkeyHex: String) {

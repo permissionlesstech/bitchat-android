@@ -415,29 +415,54 @@ class NostrRelayManager internal constructor(
 
     /**
      * Send an event specifically to a geohash's relays (+ optional defaults).
+     *
+     * Set [fallbackToDefaults] to false for bridge/gateway traffic so empty geo-relay lookups
+     * never leak cell-scoped events onto default DM relays.
+     *
+     * Returns true when at least one target relay accepted the event for delivery.
      */
     fun sendEventToGeohash(
         event: NostrEvent,
         geohash: String,
         includeDefaults: Boolean = false,
         nRelays: Int = 5,
-        liveLocationToken: Long? = null
-    ) {
-        if (!isNetworkActionAllowed(liveLocationToken)) return
+        liveLocationToken: Long? = null,
+        fallbackToDefaults: Boolean = true,
+        owner: String? = null,
+        deliveryGuard: (() -> Boolean)? = null
+    ): Boolean {
+        if (!isNetworkActionAllowed(liveLocationToken)) return false
+        if (deliveryGuard?.invoke() == false) return false
         ensureGeohashRelaysConnected(
             geohash,
             nRelays,
             includeDefaults,
             liveLocationToken
         )
-        if (!isNetworkActionAllowed(liveLocationToken)) return
+        if (!isNetworkActionAllowed(liveLocationToken)) return false
+        if (deliveryGuard?.invoke() == false) return false
         val relayUrls = getRelaysForGeohash(geohash)
         if (relayUrls.isEmpty()) {
+            if (!fallbackToDefaults) {
+                Log.w(TAG, "No target geo relays available; skipping publish without default fallback")
+                return false
+            }
             Log.w(TAG, "No target relays for geohash event; falling back to defaults")
-            sendEvent(event, Companion.defaultRelays(), liveLocationToken)
-            return
+            return sendEvent(
+                event = event,
+                relayUrls = Companion.defaultRelays(),
+                liveLocationToken = liveLocationToken,
+                owner = owner,
+                deliveryGuard = deliveryGuard
+            )
         }
-        sendEvent(event, relayUrls, liveLocationToken)
+        return sendEvent(
+            event = event,
+            relayUrls = relayUrls,
+            liveLocationToken = liveLocationToken,
+            owner = owner,
+            deliveryGuard = deliveryGuard
+        )
     }
 
     // --- Internal helpers ---
@@ -676,37 +701,61 @@ class NostrRelayManager internal constructor(
     }
     
     /**
-     * Send an event to specified relays (or all if none specified)
+     * Send an event to specified relays (or all if none specified).
+     * Returns true when accepted for delivery, or false when rejected by consent or empty targets.
      */
     fun sendEvent(
         event: NostrEvent,
         relayUrls: List<String>? = null,
-        liveLocationToken: Long? = null
-    ) {
+        liveLocationToken: Long? = null,
+        owner: String? = null,
+        deliveryGuard: (() -> Boolean)? = null
+    ): Boolean {
         val targetRelays = (relayUrls ?: relaysList.map { it.url })
             .filter { it.isNotBlank() }
             .distinct()
-        if (targetRelays.isEmpty()) return
+        if (targetRelays.isEmpty()) return false
+        if (deliveryGuard?.invoke() == false) return false
 
-        val queued = runNetworkAction(liveLocationToken) {
+        var enqueued = false
+        val allowed = runNetworkAction(liveLocationToken) {
+            if (deliveryGuard?.invoke() == false) return@runNetworkAction
             val queueId = messageQueue.enqueue(
                 event = event,
                 relayUrls = targetRelays,
-                liveLocationToken = liveLocationToken
+                liveLocationToken = liveLocationToken,
+                owner = owner,
+                deliveryGuard = deliveryGuard
             ) ?: return@runNetworkAction
+            enqueued = true
             scope.launch {
-                if (!isNetworkActionAllowed(liveLocationToken)) return@launch
+                if (!isNetworkActionAllowed(liveLocationToken) || deliveryGuard?.invoke() == false) {
+                    messageQueue.remove(queueId)
+                    return@launch
+                }
                 targetRelays.forEach { relayUrl ->
+                    if (deliveryGuard?.invoke() == false) {
+                        messageQueue.remove(queueId)
+                        return@launch
+                    }
                     val webSocket = connections[relayUrl]
                     if (webSocket != null) {
-                        if (sendToRelay(event, webSocket, relayUrl, liveLocationToken)) {
+                        if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) {
                             messageQueue.markDelivered(queueId, relayUrl)
+                        } else if (deliveryGuard?.invoke() == false) {
+                            messageQueue.remove(queueId)
+                            return@launch
                         }
                     }
                 }
             }
         }
-        if (!queued) return
+        return allowed && enqueued
+    }
+
+    /** Cancels all queued unsent relay publications associated with [owner]. */
+    fun cancelPendingEvents(owner: String) {
+        messageQueue.removeByOwner(owner)
     }
     
     /** Whether a relay that carries direct messages is connected. */
@@ -1211,15 +1260,18 @@ class NostrRelayManager internal constructor(
         event: NostrEvent,
         webSocket: WebSocket,
         relayUrl: String,
-        liveLocationToken: Long? = null
+        liveLocationToken: Long? = null,
+        deliveryGuard: (() -> Boolean)? = null
     ): Boolean {
         if (!isNetworkActionAllowed(liveLocationToken)) return false
+        if (deliveryGuard?.invoke() == false) return false
         return try {
             val request = NostrRequest.Event(event)
             val message = gson.toJson(request, NostrRequest::class.java)
 
             var success = false
             runNetworkAction(liveLocationToken) {
+                if (deliveryGuard?.invoke() == false) return@runNetworkAction
                 success = webSocket.send(message)
             }
             if (success) {
@@ -1231,7 +1283,9 @@ class NostrRelayManager internal constructor(
                 }
                 true
             } else {
-                Log.e(TAG, "Failed to send event: WebSocket send failed")
+                if (deliveryGuard?.invoke() != false) {
+                    Log.e(TAG, "Failed to send event: WebSocket send failed")
+                }
                 false
             }
         } catch (e: Exception) {
@@ -1601,16 +1655,24 @@ class NostrRelayManager internal constructor(
             
             // Process only events still pending for this relay, outside the queue lock.
             val queuedForRelay = messageQueue.pendingForRelay(relayUrl)
-                .filter { isNetworkActionAllowed(it.liveLocationToken) }
             queuedForRelay.forEach { delivery ->
+                if (!isNetworkActionAllowed(delivery.liveLocationToken) ||
+                    delivery.deliveryGuard?.invoke() == false
+                ) {
+                    messageQueue.remove(delivery.queueId)
+                    return@forEach
+                }
                 if (sendToRelay(
                         delivery.event,
                         webSocket,
                         relayUrl,
-                        delivery.liveLocationToken
+                        delivery.liveLocationToken,
+                        delivery.deliveryGuard
                     )
                 ) {
                     messageQueue.markDelivered(delivery.queueId, relayUrl)
+                } else if (delivery.deliveryGuard?.invoke() == false) {
+                    messageQueue.remove(delivery.queueId)
                 }
             }
         }
