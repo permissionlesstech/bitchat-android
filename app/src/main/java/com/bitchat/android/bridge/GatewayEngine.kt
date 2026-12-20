@@ -104,6 +104,20 @@ internal class GatewayEngine(
     }
 
     /**
+     * Verifies a directed `TO_GATEWAY` carrier addressed to another gateway peer before relaying.
+     *
+     * Deliberately NOT gated on [isEnabled]: relay phones with Mesh Bridge off still forward valid
+     * uplinks toward a reachable gateway while failing closed on malformed framing, unsupported
+     * kinds, mismatched `#g` tags, stale timestamps, or invalid Schnorr signatures without
+     * depositing, publishing, or injecting locally.
+     */
+    fun verifyDirectedCarrierForRelay(carrier: NostrCarrierPacket): Boolean {
+        if (carrier.direction != NostrCarrierPacket.Direction.TO_GATEWAY) return false
+        val (_, event) = structurallyValidEvent(carrier) ?: return false
+        return relay.allowSignatureAttempt() && verifySignature(event)
+    }
+
+    /**
      * Hands a locally signed geohash event to a reachable mesh gateway peer when no Nostr relay
      * connection is available. Returns true when handed to a gateway peer.
      */
@@ -181,11 +195,12 @@ internal class GatewayEngine(
 
     private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String): Boolean {
         if (!isEnabled) return false
-        // Cheap structural checks first, then dedup, then per-depositor rate limit, then Schnorr.
+        // Cheap structural checks first, then dedup, then Schnorr, then per-depositor rate limit
+        // so spoofed unsigned senderIDs with invalid signatures cannot exhaust a victim's quota.
         val (canonical, event) = structurallyValidEvent(carrier) ?: return false
         if (relay.isAlreadyHandledForUplink(event.id)) return false
-        if (!relay.allowUplinkDeposit(depositor)) return false
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        if (!relay.allowUplinkDeposit(depositor)) return false
 
         val accepted = if (deps.isRelaysConnected()) {
             publishUplink(event, canonical) ||

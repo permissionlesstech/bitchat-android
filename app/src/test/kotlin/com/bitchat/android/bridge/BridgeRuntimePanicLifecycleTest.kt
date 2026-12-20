@@ -289,6 +289,77 @@ class BridgeRuntimePanicLifecycleTest {
             )
         }
 
+    @Test
+    fun `verifyDirectedNostrCarrierForRelay enforces real Schnorr verification without local deposit or injection`(): Unit =
+        runBlocking {
+            val before = runtime.snapshotDiagnostics().telemetry
+            val senderIdentity = NostrIdentity.fromSeed("synthetic-directed-relay-sender")
+
+            val validGatewayEvent = NostrProtocol.createEphemeralGeohashEvent(
+                content = "valid directed gateway uplink",
+                geohash = syntheticCell,
+                senderIdentity = senderIdentity,
+                nickname = "alice"
+            )
+            val validToGateway = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.TO_GATEWAY,
+                    syntheticCell,
+                    validGatewayEvent
+                )
+            )
+            val forgedToGateway = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.TO_GATEWAY,
+                    syntheticCell,
+                    validGatewayEvent.copy(sig = "00".repeat(64))
+                )
+            )
+
+            val validBridgeEvent = NostrProtocol.createBridgeMeshEvent(
+                content = "valid directed bridge uplink",
+                cell = syntheticCell,
+                senderIdentity = senderIdentity,
+                nickname = "alice"
+            )
+            val validToBridge = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.TO_BRIDGE,
+                    syntheticCell,
+                    validBridgeEvent
+                )
+            )
+            val forgedToBridge = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.TO_BRIDGE,
+                    syntheticCell,
+                    validBridgeEvent.copy(sig = "00".repeat(64))
+                )
+            )
+            val broadcastDirection = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.FROM_BRIDGE,
+                    syntheticCell,
+                    validBridgeEvent
+                )
+            )
+
+            // Valid signed directed carriers pass relay verification even while Mesh Bridge is OFF.
+            assertTrue(runtime.verifyDirectedNostrCarrierForRelay(validToGateway.encode(), syntheticGatewayPeer))
+            assertTrue(runtime.verifyDirectedNostrCarrierForRelay(validToBridge.encode(), syntheticBridgePeer))
+
+            // Forged signatures and non-directed carriers fail closed.
+            assertFalse(runtime.verifyDirectedNostrCarrierForRelay(forgedToGateway.encode(), syntheticGatewayPeer))
+            assertFalse(runtime.verifyDirectedNostrCarrierForRelay(forgedToBridge.encode(), syntheticBridgePeer))
+            assertFalse(runtime.verifyDirectedNostrCarrierForRelay(broadcastDirection.encode(), syntheticBridgePeer))
+
+            val after = runtime.snapshotDiagnostics().telemetry
+            // Relay verification must NOT deposit, accept, or inject locally.
+            assertEquals(before.gatewayUplinksAccepted, after.gatewayUplinksAccepted)
+            assertEquals(before.bridgeUplinksAccepted, after.bridgeUplinksAccepted)
+            assertFalse(AppStateStore.hasPublicMessageById(validBridgeEvent.id))
+        }
+
     private fun installMockUnifiedMeshWithGatewayPeer(): UnifiedMeshService {
         constructionStubs += Mockito.mockConstruction(BluetoothMeshService::class.java) { mock, _ ->
             whenever(mock.isReusable()).thenReturn(true)

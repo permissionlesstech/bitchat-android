@@ -653,4 +653,118 @@ class BridgeEngineTest {
         )
         assertTrue(h.engine.handleMeshCarrier(genuineCarrier, "peer-relay", directedToUs = false))
     }
+
+    @Test
+    fun forgedBridgeUplinksWithVictimSenderIdDoNotExhaustVictimRateBudget() {
+        var sigValid = false
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+        h.published.clear()
+
+        // Attacker floods 20 forged TO_BRIDGE packets claiming victim's unsigned senderID.
+        repeat(20) { i ->
+            val forged = h.remoteMeshEvent(content = "forged-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", forged)
+            )
+            assertFalse(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertTrue(h.published.isEmpty())
+
+        // Legitimate victim still has their full 10/min uplink quota intact.
+        sigValid = true
+        repeat(10) { i ->
+            val legit = h.remoteMeshEvent(content = "legit-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", legit)
+            )
+            assertTrue(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertEquals(10, h.published.size)
+
+        // Valid signed burst beyond 10/min is still rate-limited.
+        val eleventh = h.remoteMeshEvent(content = "legit-10")
+        val eleventhCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", eleventh)
+        )
+        assertFalse(h.engine.handleMeshCarrier(eleventhCarrier, "victim-peer", directedToUs = true))
+        assertEquals(10, h.published.size)
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayVerifiesWithoutDepositingEvenWhenDisabled() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        assertFalse(h.engine.isEnabled)
+
+        val validEvent = h.remoteMeshEvent(content = "relay-me-bridge", cell = "u4pruy")
+        val toBridge = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", validEvent)
+        )
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(toBridge))
+        assertTrue(h.published.isEmpty())
+        assertTrue(h.broadcasts.isEmpty())
+        assertTrue(h.timeline.isEmpty())
+        assertEquals(0L, h.engine.uplinksAccepted)
+        assertEquals(0, h.engine.queuedUplinkCount)
+
+        // Invalid signature fails closed.
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(toBridge))
+        sigValid = true
+
+        // Broadcast direction (FROM_BRIDGE) fails closed.
+        val fromBridge = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", validEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(fromBridge))
+
+        // Mismatched #r tag fails closed.
+        val wrongCell = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "ezs42e", validEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(wrongCell))
+
+        // Non-precision-6 cell fails closed.
+        val shortCell = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pru", validEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(shortCell))
+    }
+
+    @Test
+    fun staleDownlinkDrainTimerFromBeforeDisableIsIgnoredAndReenableSchedulesFreshTimer() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        // First session queues a downlink and schedules jitter timer gen=1.
+        h.engine.handleRendezvousEvent(h.remoteMeshEvent(content = "session-1-msg"))
+        assertEquals(1, h.engine.pendingDownlinkCount)
+        val staleDownlinkTimer = h.scheduledTimers.last { it.first == 500L }.second
+
+        // Disable resets downlinkDrainScheduled and increments downlinkDrainGeneration.
+        h.engine.setEnabled(false)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+
+        // Re-enable and queue a new downlink: a fresh timer MUST be scheduled.
+        h.engine.setEnabled(true)
+        val timersBefore = h.scheduledTimers.size
+        h.engine.handleRendezvousEvent(h.remoteMeshEvent(content = "session-2-msg"))
+        assertEquals(1, h.engine.pendingDownlinkCount)
+        assertTrue(
+            "Re-enabled engine must schedule a fresh downlink drain timer",
+            h.scheduledTimers.size > timersBefore
+        )
+        val freshDownlinkTimer = h.scheduledTimers.last { it.first == 500L }.second
+
+        // Firing the stale timer from session 1 must NOT drain session 2's pending downlink.
+        staleDownlinkTimer()
+        assertTrue(h.broadcasts.isEmpty())
+        assertEquals(1, h.engine.pendingDownlinkCount)
+
+        // Firing the fresh timer drains session 2's downlink once.
+        freshDownlinkTimer()
+        assertEquals(1, h.broadcasts.size)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+    }
 }

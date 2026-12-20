@@ -39,12 +39,16 @@ class BridgePacketRoutingTest {
         val otherGatewayId = "3333333333333333"
 
         val handled = CopyOnWriteArrayList<Pair<Boolean, ByteArray>>()
+        val relayVerified = CopyOnWriteArrayList<ByteArray>()
+        val lastSeenCalls = AtomicInteger(0)
         val relayed = CopyOnWriteArrayList<BitchatPacket>()
 
         val processor = PacketProcessor(myPeerID = myPeerId, dispatcher = Dispatchers.Unconfined)
         processor.delegate = object : PacketProcessorDelegate {
             override fun validatePacketSecurity(packet: BitchatPacket, peerID: String): Boolean = true
-            override fun updatePeerLastSeen(peerID: String) = Unit
+            override fun updatePeerLastSeen(peerID: String) {
+                lastSeenCalls.incrementAndGet()
+            }
             override fun getPeerNickname(peerID: String): String? = null
             override fun getNetworkSize(): Int = 2
             override fun getBroadcastRecipient(): ByteArray = SpecialRecipients.BROADCAST
@@ -65,6 +69,10 @@ class BridgePacketRoutingTest {
                 directedToUs: Boolean
             ): Boolean {
                 handled += directedToUs to routed.packet.payload
+                return true
+            }
+            override suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean {
+                relayVerified += routed.packet.payload
                 return true
             }
         }
@@ -141,7 +149,10 @@ class BridgePacketRoutingTest {
         assertEquals(2, handled.size)
         assertTrue(handled[0].first)
         assertFalse(handled[1].first)
+        assertEquals(1, relayVerified.size)
         assertEquals(2, relayed.size)
+        // Unsigned NOSTR_CARRIER outer senderIDs must NEVER refresh peer liveness.
+        assertEquals(0, lastSeenCalls.get())
     }
 
     @Test
@@ -211,7 +222,7 @@ class BridgePacketRoutingTest {
         assertEquals(0, lastSeenCalls.get())
         assertTrue(relayed.isEmpty())
 
-        // 2. Verified broadcast carrier -> updates lastSeen AND relays.
+        // 2. Verified broadcast carrier -> relays WITHOUT refreshing unsigned senderID liveness.
         verifyResult = true
         processor.processPacket(
             RoutedPacket(
@@ -230,17 +241,19 @@ class BridgePacketRoutingTest {
         )
         delay(50)
         processor.shutdown()
-        assertEquals(1, lastSeenCalls.get())
+        assertEquals(0, lastSeenCalls.get())
         assertEquals(1, relayed.size)
     }
 
     @Test
-    fun directedCarrierForAnotherPeerFailsClosedOnInvalidTlvDirectionOrGeohash() = runBlocking {
+    fun directedCarrierForAnotherPeerRequiresDelegateRelayVerificationAndNeverRefreshesLiveness() = runBlocking {
         val myPeerId = "1111111111111111"
         val senderPeerId = "2222222222222222"
         val otherGatewayId = "3333333333333333"
         val lastSeenCalls = AtomicInteger(0)
         val relayed = CopyOnWriteArrayList<BitchatPacket>()
+        val relayChecks = AtomicInteger(0)
+        var relayVerdict = false
 
         val processor = PacketProcessor(myPeerID = myPeerId, dispatcher = Dispatchers.Unconfined)
         processor.delegate = object : PacketProcessorDelegate {
@@ -263,6 +276,11 @@ class BridgePacketRoutingTest {
             override fun relayPacket(routed: RoutedPacket) {
                 relayed += routed.packet
             }
+            override suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean {
+                relayChecks.incrementAndGet()
+                delay(10)
+                return relayVerdict
+            }
         }
 
         fun sendDirected(payload: ByteArray, ts: ULong) {
@@ -283,59 +301,28 @@ class BridgePacketRoutingTest {
             )
         }
 
-        // Garbage bytes -> rejected.
-        sendDirected(byteArrayOf(0x01, 0x02, 0x03), 1_700_000_000_100uL)
-        // Broadcast-direction FROM_GATEWAY sent as directed -> rejected.
-        sendDirected(
-            requireNotNull(
-                NostrCarrierPacket.create(
-                    NostrCarrierPacket.Direction.FROM_GATEWAY,
-                    "u4pruy",
-                    """{"id":"bad-dir"}""".toByteArray(Charsets.UTF_8)
-                )
-            ).encode(),
-            1_700_000_000_101uL
-        )
-        // Invalid uppercase geohash -> rejected.
-        sendDirected(
-            requireNotNull(
-                NostrCarrierPacket.create(
-                    NostrCarrierPacket.Direction.TO_GATEWAY,
-                    "U4PRUY",
-                    """{"id":"bad-gh"}""".toByteArray(Charsets.UTF_8)
-                )
-            ).encode(),
-            1_700_000_000_102uL
-        )
-        // Non-precision-6 TO_BRIDGE -> rejected.
-        sendDirected(
-            requireNotNull(
-                NostrCarrierPacket.create(
-                    NostrCarrierPacket.Direction.TO_BRIDGE,
-                    "u4pru",
-                    """{"id":"bad-bridge-gh"}""".toByteArray(Charsets.UTF_8)
-                )
-            ).encode(),
-            1_700_000_000_103uL
-        )
+        val payload = requireNotNull(
+            NostrCarrierPacket.create(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                """{"id":"forged-directed"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+
+        // 1. Relay verifier rejects (e.g. invalid Schnorr/kind/tag) -> NOT relayed, NO lastSeen.
+        sendDirected(payload, 1_700_000_000_100uL)
         delay(50)
+        assertEquals(1, relayChecks.get())
         assertEquals(0, lastSeenCalls.get())
         assertTrue(relayed.isEmpty())
 
-        // Valid TO_GATEWAY directed to another gateway -> forwarded.
-        sendDirected(
-            requireNotNull(
-                NostrCarrierPacket.create(
-                    NostrCarrierPacket.Direction.TO_GATEWAY,
-                    "u4pruy",
-                    """{"id":"ok-dir"}""".toByteArray(Charsets.UTF_8)
-                )
-            ).encode(),
-            1_700_000_000_104uL
-        )
+        // 2. Relay verifier approves -> relayed, still NO lastSeen.
+        relayVerdict = true
+        sendDirected(payload, 1_700_000_000_104uL)
         delay(50)
         processor.shutdown()
-        assertEquals(1, lastSeenCalls.get())
+        assertEquals(2, relayChecks.get())
+        assertEquals(0, lastSeenCalls.get())
         assertEquals(1, relayed.size)
     }
 

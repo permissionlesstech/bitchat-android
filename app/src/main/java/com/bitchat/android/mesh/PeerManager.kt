@@ -264,30 +264,47 @@ class PeerManager(
         val existingPeer = peers[peerID]
         val isNewPeer = existingPeer == null
         val wasVerified = existingPeer?.isVerifiedNickname == true
-        val nicknameChanged = existingPeer != null && existingPeer.nickname != nickname
         val noiseKeyChanged = existingPeer != null && !keysMatch(existingPeer.noisePublicKey, noisePublicKey)
         val signingKeyChanged = existingPeer != null && !keysMatch(existingPeer.signingPublicKey, signingPublicKey)
+        val isStaleVerifiedAnnouncement =
+            hasVerifiedAnnouncement &&
+                existingPeer?.hasVerifiedAnnouncement == true &&
+                !noiseKeyChanged &&
+                !signingKeyChanged &&
+                verifiedAnnouncementAtMs > 0L &&
+                verifiedAnnouncementAtMs < existingPeer.verifiedAnnouncementAtMs
+
+        val effectiveNickname = if (isStaleVerifiedAnnouncement) existingPeer.nickname else nickname
+        val effectiveCapabilities = if (isStaleVerifiedAnnouncement) existingPeer.capabilities else capabilities
+        val effectiveBridgeGeohash = if (isStaleVerifiedAnnouncement) existingPeer.bridgeGeohash else bridgeGeohash
+        val effectiveVerifiedAnnouncementAtMs = if (isStaleVerifiedAnnouncement) {
+            existingPeer.verifiedAnnouncementAtMs
+        } else {
+            verifiedAnnouncementAtMs
+        }
+
+        val nicknameChanged = existingPeer != null && existingPeer.nickname != effectiveNickname
         val connectedChanged = existingPeer != null && existingPeer.isConnected != true
-        val capabilitiesChanged = existingPeer != null && existingPeer.capabilities != capabilities
+        val capabilitiesChanged = existingPeer != null && existingPeer.capabilities != effectiveCapabilities
         val announcementStateChanged = existingPeer != null &&
             existingPeer.hasVerifiedAnnouncement != hasVerifiedAnnouncement
-        val bridgeCellChanged = existingPeer != null && existingPeer.bridgeGeohash != bridgeGeohash
+        val bridgeCellChanged = existingPeer != null && existingPeer.bridgeGeohash != effectiveBridgeGeohash
         
         // Update or create peer info
         val peerInfo = PeerInfo(
             id = peerID,
-            nickname = nickname,
+            nickname = effectiveNickname,
             isConnected = true,
             isDirectConnection = existingPeer?.isDirectConnection ?: false,
             noisePublicKey = noisePublicKey,
             signingPublicKey = signingPublicKey,
             isVerifiedNickname = isVerified,
             lastSeen = now,
-            capabilities = capabilities,
+            capabilities = effectiveCapabilities,
             hasVerifiedAnnouncement = hasVerifiedAnnouncement,
             verifiedAnnouncementNoisePublicKey = verifiedAnnouncementNoisePublicKey?.copyOf(),
-            bridgeGeohash = bridgeGeohash,
-            verifiedAnnouncementAtMs = verifiedAnnouncementAtMs
+            bridgeGeohash = effectiveBridgeGeohash,
+            verifiedAnnouncementAtMs = effectiveVerifiedAnnouncementAtMs
         )
         
         peers[peerID] = peerInfo

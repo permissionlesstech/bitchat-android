@@ -65,7 +65,7 @@ class MessageHandlerTest {
         whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(true)
         whenever(
             delegate.updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         ).thenReturn(true)
     }
@@ -85,7 +85,7 @@ class MessageHandlerTest {
 
             assertTrue("Announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -99,7 +99,7 @@ class MessageHandlerTest {
 
             assertTrue("Future announce within clock skew tolerance should still store peer identity", result)
             verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
-                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull()
+                eq(peerID), eq(nickname), any(), any(), eq(true), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -122,7 +122,8 @@ class MessageHandlerTest {
                 any(),
                 eq(true),
                 eq(capabilities),
-                anyOrNull()
+                anyOrNull(),
+                eq(packet.timestamp.toLong())
             )
         }
     }
@@ -136,7 +137,7 @@ class MessageHandlerTest {
 
             assertFalse("Announce older than clock skew tolerance should not store peer identity", result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -151,7 +152,7 @@ class MessageHandlerTest {
 
             assertFalse(result)
             verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+                any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
             )
         }
     }
@@ -366,7 +367,7 @@ class MessageHandlerTest {
         assertFalse("A valid self-signature cannot bind an attacker key to a victim ID", result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -381,7 +382,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -396,7 +397,7 @@ class MessageHandlerTest {
         assertFalse(result)
         verify(delegate, never()).verifyEd25519Signature(any(), any(), any())
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -411,7 +412,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -426,7 +427,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -440,7 +441,7 @@ class MessageHandlerTest {
 
         assertFalse(result)
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
         Unit
     }
@@ -750,11 +751,26 @@ class MessageHandlerTest {
         assertFalse(handler.handleNostrCarrier(routedCarrier(badBridgeGeohash), directedToUs = false))
 
         assertFalse(handler.handleNostrCarrier(routedCarrier(byteArrayOf(0x01, 0x00, 0x05)), directedToUs = false))
+
+        // Directed-to-other relay path on Wear OS (handler == null): strict TLV + directed + geohash.
+        val otherGateway = "9999888877776666".hexToBytes()
+        assertTrue(handler.handleNostrCarrierForRelay(routedCarrier(directedInBroadcast, otherGateway)))
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(validBroadcast, otherGateway)))
+        val badDirectedBridge = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_BRIDGE,
+                "u4pru",
+                """{"id":"bad-bridge-gh"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(badDirectedBridge, otherGateway)))
+        assertFalse(handler.handleNostrCarrierForRelay(routedCarrier(byteArrayOf(0x01, 0x00, 0x05), otherGateway)))
     }
 
     @Test
     fun `handleNostrCarrier awaits suspending bridge handler verification verdict`() = runBlocking {
         var verdict = false
+        var relayVerdict = false
         MeshBridgeTraffic.handler = object : MeshBridgeTrafficHandler {
             override fun runtimeCapabilities(): PeerCapabilities = PeerCapabilities.NONE
             override fun advertisedBridgeCell(): String? = null
@@ -775,6 +791,13 @@ class MessageHandlerTest {
             ): Boolean {
                 kotlinx.coroutines.yield()
                 return verdict
+            }
+            override suspend fun verifyDirectedNostrCarrierForRelay(
+                payload: ByteArray,
+                fromPeerID: String
+            ): Boolean {
+                kotlinx.coroutines.yield()
+                return relayVerdict
             }
         }
 
@@ -802,6 +825,67 @@ class MessageHandlerTest {
         assertFalse(handler.handleNostrCarrier(routed, directedToUs = false))
         verdict = true
         assertTrue(handler.handleNostrCarrier(routed, directedToUs = false))
+
+        val directedPayload = requireNotNull(
+            com.bitchat.android.model.NostrCarrierPacket.create(
+                com.bitchat.android.model.NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                """{"id":"evt-dir"}""".toByteArray(Charsets.UTF_8)
+            )
+        ).encode()
+        val directedRouted = RoutedPacket(
+            BitchatPacket(
+                version = 1u,
+                type = MessageType.NOSTR_CARRIER.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = "9999888877776666".hexToBytes(),
+                timestamp = System.currentTimeMillis().toULong(),
+                payload = directedPayload,
+                signature = null,
+                ttl = 5u
+            ),
+            peerID
+        )
+        assertFalse(handler.handleNostrCarrierForRelay(directedRouted))
+        relayVerdict = true
+        assertTrue(handler.handleNostrCarrierForRelay(directedRouted))
+    }
+
+    @Test
+    fun `handleAnnounce plumbs signed packet timestamp as announcementAtMs rather than local clock`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val signedPacketTs = nowMs - 45_000L
+        handler.clockMs = { nowMs }
+        val announce = IdentityAnnouncement(
+            nickname = nickname,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey,
+            capabilities = PeerCapabilities.BRIDGE,
+            bridgeGeohash = "u4pruy"
+        )
+        val packet = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = signedPacketTs.toULong(),
+            payload = announce.encode()!!,
+            signature = signature,
+            ttl = 5u
+        )
+
+        assertTrue(handler.handleAnnounce(RoutedPacket(packet, peerID, "direct-link")))
+        verify(delegate).updatePeerInfoFromVerifiedAnnouncement(
+            eq(peerID),
+            eq(nickname),
+            any(),
+            any(),
+            eq(true),
+            eq(PeerCapabilities.BRIDGE),
+            eq("u4pruy"),
+            eq(signedPacketTs)
+        )
+        Unit
     }
 
     @Test
@@ -840,7 +924,7 @@ class MessageHandlerTest {
             eq(nowMs - twoHoursMs)
         )
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
-            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
         )
 
         // Same 2-hour-old announce with TTL > 0 (relayed/live) must still be rejected.

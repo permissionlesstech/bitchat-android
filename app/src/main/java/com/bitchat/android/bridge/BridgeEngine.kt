@@ -423,6 +423,20 @@ internal class BridgeEngine(
         NostrCarrierPacket.Direction.FROM_GATEWAY -> false
     }
 
+    /**
+     * Verifies a directed `TO_BRIDGE` carrier addressed to another bridge peer before relaying.
+     *
+     * Deliberately NOT gated on [isEnabled]: relay phones with Mesh Bridge off still forward valid
+     * uplinks toward a reachable bridge while failing closed on malformed framing, non-canonical
+     * precision-6 cells, unsupported kinds, mismatched `#r` tags, stale timestamps, or invalid
+     * Schnorr signatures without depositing, publishing, or injecting locally.
+     */
+    fun verifyDirectedCarrierForRelay(carrier: NostrCarrierPacket): Boolean {
+        if (carrier.direction != NostrCarrierPacket.Direction.TO_BRIDGE) return false
+        val (_, event) = structurallyValidEvent(carrier) ?: return false
+        return relay.allowSignatureAttempt() && verifySignature(event)
+    }
+
     fun flushQueuedUplinks() {
         if (!isEnabled || !deps.isRelaysConnected()) return
         relay.drainQueuedUplinks { item ->
@@ -475,10 +489,12 @@ internal class BridgeEngine(
 
     private fun handleUplinkDeposit(carrier: NostrCarrierPacket, depositor: String): Boolean {
         if (!isEnabled) return false
+        // Verify Schnorr before charging the per-depositor rate limit so spoofed unsigned
+        // senderIDs with invalid signatures cannot exhaust a legitimate depositor's quota.
         val (cell, event) = structurallyValidEvent(carrier) ?: return false
         if (relay.isAlreadyHandledForUplink(event.id)) return false
-        if (!relay.allowUplinkDeposit(depositor)) return false
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        if (!relay.allowUplinkDeposit(depositor)) return false
 
         val accepted = if (deps.isRelaysConnected()) {
             // Peer-deposited events belong to the depositor's cell, not our live GPS token.

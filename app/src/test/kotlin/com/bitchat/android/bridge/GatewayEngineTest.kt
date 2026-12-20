@@ -478,4 +478,98 @@ class GatewayEngineTest {
         assertNotNull(validPacket.toNostrEvent())
         assertTrue(h.injected.isEmpty())
     }
+
+    @Test
+    fun forgedUplinksWithVictimSenderIdDoNotExhaustVictimRateBudget() {
+        var sigValid = false
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+
+        // Attacker floods 20 forged TO_GATEWAY packets claiming victim's unsigned senderID.
+        repeat(20) { i ->
+            val forged = h.makeEvent("evt-forged-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", forged)
+            )
+            assertFalse(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertTrue(h.published.isEmpty())
+
+        // Legitimate victim still has their full 10/min uplink quota intact.
+        sigValid = true
+        repeat(10) { i ->
+            val legit = h.makeEvent("evt-legit-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", legit)
+            )
+            assertTrue(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertEquals(10, h.published.size)
+
+        // Valid signed burst beyond 10/min is still rate-limited.
+        val eleventh = h.makeEvent("evt-legit-10")
+        val eleventhCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", eleventh)
+        )
+        assertFalse(h.engine.handleMeshCarrier(eleventhCarrier, "victim-peer", directedToUs = true))
+        assertEquals(10, h.published.size)
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayVerifiesWithoutDepositingEvenWhenDisabled() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        assertFalse(h.engine.isEnabled)
+
+        val validEvent = h.makeEvent("evt-relay-ok")
+        val toGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", validEvent)
+        )
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(toGw))
+        // Must NOT deposit, publish, broadcast, or inject locally.
+        assertTrue(h.published.isEmpty())
+        assertTrue(h.broadcasts.isEmpty())
+        assertTrue(h.injected.isEmpty())
+        assertEquals(0L, h.engine.uplinksAccepted)
+        assertEquals(0, h.engine.queuedUplinkCount)
+
+        // Invalid signature fails closed.
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(toGw))
+        sigValid = true
+
+        // Broadcast direction (FROM_GATEWAY) fails closed.
+        val fromGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", validEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(fromGw))
+
+        // Unsupported kind, mismatched #g tag, and stale event fail closed.
+        val badKind = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-dm", kind = NostrKind.GIFT_WRAP)
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(badKind))
+
+        val wrongTag = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-wrong-tag", geohash = "ezs42e")
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(wrongTag))
+
+        val stale = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-stale", createdAtSec = ((h.nowMs - 20 * 60_000L) / 1000L).toInt())
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(stale))
+    }
 }

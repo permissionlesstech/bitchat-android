@@ -412,6 +412,84 @@ class PeerManagerTest {
     }
 
     @Test
+    fun older_verified_announcement_does_not_roll_back_fresher_state_for_matching_keys() {
+        val peerID = "peer-monotonic-announce"
+        val noiseKey = ByteArray(32) { 0x19 }
+        val signingKey = ByteArray(32) { 0x29 }
+        val bridgeCaps = PeerCapabilities(
+            PeerCapabilities.LOCAL_SUPPORTED.rawValue or
+                PeerCapabilities.GATEWAY.rawValue or
+                PeerCapabilities.BRIDGE.rawValue
+        )
+        var listUpdates = 0
+        peerManager.delegate = object : PeerManagerDelegate {
+            override fun onPeerListUpdated(peerIDs: List<String>) {
+                listUpdates++
+            }
+            override fun onPeerRemoved(peerID: String) = Unit
+        }
+
+        // Apply fresher verified announcement at t = 2_000L.
+        assertTrue(
+            peerManager.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "alice-new",
+                noisePublicKey = noiseKey,
+                signingPublicKey = signingKey,
+                isVerified = true,
+                capabilities = bridgeCaps,
+                bridgeGeohash = "u4pruy",
+                announcementAtMs = 2_000L
+            )
+        )
+        assertEquals(1, listUpdates)
+        val initialLastSeen = peerManager.getPeerInfo(peerID)!!.lastSeen
+
+        // Replayed / delayed older verified announcement at t = 1_000L must NOT roll back
+        // nickname, capabilities, bridgeGeohash, or verifiedAnnouncementAtMs.
+        assertFalse(
+            peerManager.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "alice-old",
+                noisePublicKey = noiseKey,
+                signingPublicKey = signingKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                bridgeGeohash = null,
+                announcementAtMs = 1_000L
+            )
+        )
+        val afterOlder = peerManager.getPeerInfo(peerID)!!
+        assertEquals("alice-new", afterOlder.nickname)
+        assertEquals(bridgeCaps, afterOlder.capabilities)
+        assertEquals("u4pruy", afterOlder.bridgeGeohash)
+        assertEquals(2_000L, afterOlder.verifiedAnnouncementAtMs)
+        assertTrue(afterOlder.isConnected)
+        assertTrue(afterOlder.lastSeen >= initialLastSeen)
+        assertEquals(1, listUpdates)
+
+        // Newer verified announcement at t = 3_000L DOES advance state and notifies.
+        assertFalse(
+            peerManager.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "alice-v3",
+                noisePublicKey = noiseKey,
+                signingPublicKey = signingKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                bridgeGeohash = null,
+                announcementAtMs = 3_000L
+            )
+        )
+        val afterNewer = peerManager.getPeerInfo(peerID)!!
+        assertEquals("alice-v3", afterNewer.nickname)
+        assertEquals(PeerCapabilities.LOCAL_SUPPORTED, afterNewer.capabilities)
+        assertNull(afterNewer.bridgeGeohash)
+        assertEquals(3_000L, afterNewer.verifiedAnnouncementAtMs)
+        assertEquals(2, listUpdates)
+    }
+
+    @Test
     fun authenticated_peer_state_strips_spoofed_bridge_bits_on_ed_key_mismatch() {
         val peerID = "peer-spoofed-bridge"
         val noiseKey = ByteArray(32) { 0x31 }

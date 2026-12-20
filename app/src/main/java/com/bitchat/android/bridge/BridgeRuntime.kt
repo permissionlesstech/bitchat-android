@@ -53,8 +53,11 @@ import java.util.concurrent.atomic.AtomicReference
  * gateway roles, matching iOS's unified Connectivity UX. Passive radio reception (`FROM_GATEWAY`
  * and `FROM_BRIDGE`) and mesh-only gateway uplink (`TO_GATEWAY`) work even while the switch is off.
  */
-class BridgeRuntime private constructor(
-    context: Context
+class BridgeRuntime internal constructor(
+    context: Context,
+    private val relayManagerProvider: () -> NostrRelayManager = {
+        NostrRelayManager.getInstance(context.applicationContext)
+    }
 ) : MeshBridgeTrafficHandler {
 
     private val appContext = context.applicationContext
@@ -83,6 +86,7 @@ class BridgeRuntime private constructor(
         val carrier: NostrCarrierPacket,
         val fromPeerID: String,
         val directedToUs: Boolean,
+        val relayOnly: Boolean,
         val result: CompletableDeferred<Boolean>
     )
     private val carrierQueue = BoundedCarrierQueue<PendingCarrier>(
@@ -95,7 +99,7 @@ class BridgeRuntime private constructor(
     private var relayManagerAccessed = false
     private val relayManager: NostrRelayManager by lazy {
         relayManagerAccessed = true
-        NostrRelayManager.getInstance(appContext)
+        relayManagerProvider()
     }
     private val locationChannels: LocationChannelManager by lazy {
         LocationChannelManager.getInstance(appContext)
@@ -201,6 +205,12 @@ class BridgeRuntime private constructor(
                 if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
                     return false
                 }
+                // Close any previous rendezvous subscription BEFORE replacing the relay lease so
+                // activeSubscriptions no longer pins relays dropped by a directory refresh or
+                // token change when acquireGeohashRelayLease releases unused relays.
+                if (rendezvousSubscription.isOpen) {
+                    rendezvousSubscription.close(relayManager::unsubscribe)
+                }
                 val targetRelays = relayManager.acquireGeohashRelayLease(
                     leaseKey = RENDEZVOUS_RELAY_LEASE_KEY,
                     geohashes = cells,
@@ -208,7 +218,10 @@ class BridgeRuntime private constructor(
                     includeDefaults = false,
                     liveLocationToken = liveLocationToken
                 )
-                if (targetRelays.isEmpty()) return false
+                if (targetRelays.isEmpty()) {
+                    relayManager.releaseRelayLease(RENDEZVOUS_RELAY_LEASE_KEY)
+                    return false
+                }
                 rendezvousSubscription.replace(
                     close = relayManager::unsubscribe,
                     open = { subId ->
@@ -225,7 +238,8 @@ class BridgeRuntime private constructor(
                             },
                             targetRelayUrls = targetRelays,
                             owner = OWNER_BRIDGE,
-                            liveLocationToken = liveLocationToken
+                            liveLocationToken = liveLocationToken,
+                            observeOnly = true
                         )
                     }
                 )
@@ -389,7 +403,13 @@ class BridgeRuntime private constructor(
                     false
                 } else {
                     try {
-                        if (pending.carrier.direction.isBridge) {
+                        if (pending.relayOnly) {
+                            if (pending.carrier.direction.isBridge) {
+                                bridgeEngine.verifyDirectedCarrierForRelay(pending.carrier)
+                            } else {
+                                gatewayEngine.verifyDirectedCarrierForRelay(pending.carrier)
+                            }
+                        } else if (pending.carrier.direction.isBridge) {
                             bridgeEngine.handleMeshCarrier(
                                 pending.carrier,
                                 pending.fromPeerID,
@@ -717,10 +737,43 @@ class BridgeRuntime private constructor(
         val carrier = NostrCarrierPacket.decode(payload) ?: return false
         // Validate addressing mode and canonical geohash synchronously before admission.
         if (carrier.direction.isDirected != directedToUs || !carrier.hasValidGeohash()) return false
+        return enqueueCarrierVerification(
+            carrier = carrier,
+            fromPeerID = fromPeerID,
+            directedToUs = directedToUs,
+            relayOnly = false,
+            payloadBytes = payload.size
+        )
+    }
+
+    override suspend fun verifyDirectedNostrCarrierForRelay(
+        payload: ByteArray,
+        fromPeerID: String
+    ): Boolean {
+        if (panicQuiesced) return false
+        val carrier = NostrCarrierPacket.decode(payload) ?: return false
+        // Directed relay carriers must use a directed mode and canonical geohash.
+        if (!carrier.direction.isDirected || !carrier.hasValidGeohash()) return false
+        return enqueueCarrierVerification(
+            carrier = carrier,
+            fromPeerID = fromPeerID,
+            directedToUs = false,
+            relayOnly = true,
+            payloadBytes = payload.size
+        )
+    }
+
+    private suspend fun enqueueCarrierVerification(
+        carrier: NostrCarrierPacket,
+        fromPeerID: String,
+        directedToUs: Boolean,
+        relayOnly: Boolean,
+        payloadBytes: Int
+    ): Boolean {
         val verification = CompletableDeferred<Boolean>()
         val admitted = carrierQueue.tryEnqueue(
-            PendingCarrier(carrier, fromPeerID, directedToUs, verification),
-            payload.size
+            PendingCarrier(carrier, fromPeerID, directedToUs, relayOnly, verification),
+            payloadBytes
         )
         if (!admitted) {
             Log.w(TAG, "Dropping inbound NOSTR_CARRIER: bounded admission queue saturated")
