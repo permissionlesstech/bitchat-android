@@ -77,6 +77,26 @@ class WearNavigationStateTest {
     }
 
     @Test
+    fun `dm walkie-talkie returns through details and dm and survives recreation`() {
+        val navigation = WearNavigationState()
+        navigation.openDmFromNotification("peer-a")
+        navigation.navigate(WearScreen.UserDetail("peer-a"))
+        navigation.navigate(WearScreen.Walkie("peer-a"))
+        assertEquals(WearScreen.UserDetail("peer-a"), navigation.previousScreen)
+
+        val restored = requireNotNull(WearNavigationState.restore(navigation.toSavedStateValues()))
+        assertEquals(WearScreen.Walkie("peer-a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.UserDetail("peer-a"), restored.screen)
+        assertTrue(restored.goBack())
+        assertEquals(WearScreen.Dm("peer-a"), restored.screen)
+        assertTrue(
+            WearNavigationState.keyOf(WearScreen.Walkie("peer-a")) !=
+                WearNavigationState.keyOf(WearScreen.Dm("peer-a"))
+        )
+    }
+
+    @Test
     fun `navigation state survives activity recreation`() {
         val navigation = WearNavigationState()
         navigation.openDmFromNotification("peer-a")

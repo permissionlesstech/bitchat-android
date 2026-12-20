@@ -410,4 +410,27 @@
     <string name="cd_show_whole_globe">عرض الكرة الأرضية كاملة</string>
     <string name="cd_globe_activity">%1$d محادثات نشطة، %2$d أشخاص متصلون</string>
     <string name="cd_channel_activity">%1$d أشخاص، %2$d رسائل في الساعة الأخيرة</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">اللاسلكي</string>
+    <string name="cd_open_walkie">فتح اللاسلكي</string>
+    <string name="walkie_nearby_count">%1$d بالقرب منك</string>
+    <string name="walkie_encrypted">مشفّر</string>
+    <string name="walkie_hold_to_talk">اضغط مطولاً للتحدث</string>
+    <string name="walkie_on_air">على الهواء</string>
+    <string name="walkie_recording">جارٍ التسجيل</string>
+    <string name="walkie_release_to_cancel">اترك للإلغاء</string>
+    <string name="walkie_sending">جارٍ الإرسال…</string>
+    <string name="walkie_sent">تم الإرسال</string>
+    <string name="walkie_sent_at_limit">تم الإرسال · حد 1 دقيقة</string>
+    <string name="walkie_canceled">تم الإلغاء</string>
+    <string name="walkie_too_short">اضغط لفترة أطول قليلاً</string>
+    <string name="walkie_failed">الميكروفون غير متاح</string>
+    <string name="walkie_talking">%1$s يتحدث</string>
+    <string name="walkie_playing_live">تشغيل مباشر</string>
+    <string name="walkie_ready_live">يُبث مباشرة أثناء حديثك</string>
+    <string name="walkie_ready_voice_note">لا يوجد اتصال مباشر · يرسل مذكرة صوتية</string>
+    <string name="walkie_ready_live_off">الصوت المباشر متوقف · يرسل مذكرة صوتية</string>
+    <string name="walkie_hint_slide_cancel">اسحب بعيداً للإلغاء</string>
+    <string name="walkie_a11y_talk">ابدأ التحدث</string>
+    <string name="walkie_a11y_send">إرسال</string>
 </resources>

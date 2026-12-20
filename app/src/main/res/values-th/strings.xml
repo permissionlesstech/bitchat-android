@@ -409,4 +409,27 @@
     <string name="cd_show_whole_globe">แสดงลูกโลกทั้งใบ</string>
     <string name="cd_globe_activity">แชทที่ใช้งานอยู่ %1$d รายการ ออนไลน์ %2$d คน</string>
     <string name="cd_channel_activity">%1$d คน ข้อความ %2$d รายการในชั่วโมงที่ผ่านมา</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">วิทยุสื่อสาร</string>
+    <string name="cd_open_walkie">เปิดวิทยุสื่อสาร</string>
+    <string name="walkie_nearby_count">ใกล้เคียง %1$d คน</string>
+    <string name="walkie_encrypted">เข้ารหัสแล้ว</string>
+    <string name="walkie_hold_to_talk">กดค้างไว้เพื่อพูด</string>
+    <string name="walkie_on_air">กำลังออกอากาศ</string>
+    <string name="walkie_recording">กำลังบันทึก</string>
+    <string name="walkie_release_to_cancel">ปล่อยเพื่อยกเลิก</string>
+    <string name="walkie_sending">กำลังส่ง…</string>
+    <string name="walkie_sent">ส่งแล้ว</string>
+    <string name="walkie_sent_at_limit">ส่งแล้ว · จำกัด 1 นาที</string>
+    <string name="walkie_canceled">ยกเลิกแล้ว</string>
+    <string name="walkie_too_short">กดค้างนานขึ้นอีกนิด</string>
+    <string name="walkie_failed">ไมโครโฟนใช้งานไม่ได้</string>
+    <string name="walkie_talking">%1$s กำลังพูด</string>
+    <string name="walkie_playing_live">กำลังเล่นสด</string>
+    <string name="walkie_ready_live">ส่งสดขณะที่คุณพูด</string>
+    <string name="walkie_ready_voice_note">ไม่มีการเชื่อมต่อสด · ส่งเป็นข้อความเสียง</string>
+    <string name="walkie_ready_live_off">ปิดเสียงสดอยู่ · ส่งเป็นข้อความเสียง</string>
+    <string name="walkie_hint_slide_cancel">เลื่อนออกเพื่อยกเลิก</string>
+    <string name="walkie_a11y_talk">เริ่มพูด</string>
+    <string name="walkie_a11y_send">ส่ง</string>
 </resources>

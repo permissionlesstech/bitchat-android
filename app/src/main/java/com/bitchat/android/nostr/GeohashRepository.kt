@@ -63,13 +63,12 @@ class GeohashRepository(
      */
     @Synchronized
     fun findPubkeyByNickname(targetNickname: String): String? {
-        val targetBase = targetNickname.substringBefore("#")
-        val targetSuffix = targetNickname.substringAfter("#", "").takeIf { it.isNotEmpty() }
-        val matches = geoNicknames.entries.filter { (pubkey, nickname) ->
-            nickname.substringBefore("#") == targetBase &&
-                (targetSuffix == null || pubkey.endsWith(targetSuffix, ignoreCase = true))
-        }
-        return matches.singleOrNull()?.key
+        // Same unique-or-nil rule as mesh: colliding nicks must use the
+        // people-list suffix (last four hex characters of the pubkey).
+        return com.bitchat.android.ui.uniquePeerIDForNickname(
+            targetNickname,
+            geoNicknames,
+        ) { pubkey -> "#${pubkey.takeLast(4)}" }
     }
 
     /** Resolve a block command within the displayed channel, including anonymous senders. */
@@ -222,18 +221,20 @@ class GeohashRepository(
         }
         participantStore.pruneExpired()
         val participants = geohashParticipants[geohash].orEmpty()
+        val myHex = try {
+            NostrIdentityBridge.deriveIdentity(geohash, application).publicKeyHex
+        } catch (_: Exception) {
+            null
+        }
         // exclude blocked users from people list
         val people = participants.filterKeys { !dataManager.isGeohashUserBlocked(it) }
             .map { (pubkeyHex, lastSeen) ->
             // Use our actual nickname for self; otherwise use cached nickname or anon
-            val base = try {
-                val myHex = currentGeohash?.let { NostrIdentityBridge.deriveIdentity(it, application).publicKeyHex }
-                if (myHex != null && myHex.equals(pubkeyHex, true)) {
-                    state.getNicknameValue() ?: "anon"
-                } else {
-                    getCachedNickname(pubkeyHex) ?: "anon"
-                }
-            } catch (_: Exception) { getCachedNickname(pubkeyHex) ?: "anon" }
+            val base = if (myHex != null && myHex.equals(pubkeyHex, true)) {
+                state.getNicknameValue() ?: "anon"
+            } else {
+                getCachedNickname(pubkeyHex) ?: "anon"
+            }
             GeoPerson(
                 id = pubkeyHex.lowercase(),
                 displayName = base, // UI can add #hash if necessary

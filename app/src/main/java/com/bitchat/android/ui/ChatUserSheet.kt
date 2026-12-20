@@ -172,6 +172,7 @@ internal class MessageUserActions(
             nickname = nickname,
             message = message,
             resolveMeshPeerId = viewModel::getPeerIDForNickname,
+            onStartGeohashDm = viewModel::startGeohashDM,
             onStartGeohashDmByShortId = viewModel::startGeohashDMByShortId,
             onStartGeohashDmByNickname = viewModel::startGeohashDMByNickname,
             onShowMeshPrivateChat = viewModel::showPrivateChatSheet
@@ -204,17 +205,21 @@ internal class MessageUserActions(
             nickname: String,
             message: BitchatMessage?,
             resolveMeshPeerId: (nickname: String) -> String?,
+            onStartGeohashDm: (pubkeyHex: String) -> Unit = {},
             onStartGeohashDmByShortId: (shortId: String) -> Unit,
             onStartGeohashDmByNickname: (nickname: String) -> Unit,
             onShowMeshPrivateChat: (peerId: String) -> Unit
         ) {
             if (!canSendPrivateMessageFor(message)) return
             if (selectedChannel is ChannelID.Location) {
+                // Prefer the Nostr pubkey stamped on the message (#898).
+                // Nickname / short-id fallbacks miss when presence has aged out.
+                val nostrPubkey = message?.senderNostrPubkey?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()
                 val senderPeerID = message?.senderPeerID
-                if (senderPeerID?.startsWith("nostr:") == true) {
-                    onStartGeohashDmByShortId(senderPeerID.substring(6))
-                } else {
-                    onStartGeohashDmByNickname(nickname)
+                when {
+                    nostrPubkey != null -> onStartGeohashDm(nostrPubkey)
+                    senderPeerID?.startsWith("nostr:") == true -> onStartGeohashDmByShortId(senderPeerID.substring(6))
+                    else -> onStartGeohashDmByNickname(nickname)
                 }
             } else {
                 // Mesh chat

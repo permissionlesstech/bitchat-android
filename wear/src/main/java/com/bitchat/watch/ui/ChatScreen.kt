@@ -60,7 +60,6 @@ import java.util.Locale
 
 @Composable
 fun ChatScreen(
-    active: Boolean = true,
     onOpenPeople: () -> Unit,
     onOpenTextInput: () -> Unit,
     onHorizontalGestureActive: (Boolean) -> Unit = {},
@@ -93,15 +92,6 @@ fun ChatScreen(
     // turn them into a page swipe.
     val horizontalGestureActive = voice.recording || viewerPath != null
     LaunchedEffect(horizontalGestureActive) { onHorizontalGestureActive(horizontalGestureActive) }
-
-    // Only the foreground copy claims the conversation; a copy revealed behind a swipe must
-    // not clear the screen it is revealed from when the swipe is cancelled.
-    if (active) {
-        androidx.compose.runtime.DisposableEffect(liveVoiceManager) {
-            liveVoiceManager.showPublicMesh()
-            onDispose { liveVoiceManager.clearVisibleConversation() }
-        }
-    }
 
     ChatScaffold(
         timeline = messages,

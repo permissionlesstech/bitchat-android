@@ -21,6 +21,18 @@ The remaining implementation work and milestone progress are tracked in
 | Remote media | Reference format, AES-256-GCM file layout, private-message TLV `0x02`, download address rules ([REMOTE_MEDIA_V1.md](REMOTE_MEDIA_V1.md)) | `RemoteMediaReferenceTest`, `RemoteMediaCipherTest`, `BlossomClientTest`, `PublicInternetTest` |
 | Application state | Peer unions, canonical private conversations, chronological history, delivery/read behavior, media migration policy | `AppStateStoreTest`, `PrivateChatManagerTest`, `MediaSendingManagerMigrationTest` |
 
+## Nickname resolution
+
+Nickname commands resolve only a unique identity. Case and NFC-normalized
+base names use the same collision policy in command resolution, autocomplete,
+and the people list. An abbreviated identity that still matches multiple
+peers remains ambiguous and cannot select the first match.
+
+A displayed or typed `#xxxx` suffix is derived from the actual mesh peer ID
+(first four hex characters) or Nostr public key (last four). A suffix inside
+an announced nickname is untrusted decoration. It cannot override the identity
+suffix or grant self styling to a remote peer named `You`.
+
 ## Golden-vector policy
 
 Golden vectors compare literal externally visible bytes or hashes. Do not update
@@ -88,3 +100,12 @@ names and values; this exception must not change recipient or address-tag
 matching. Relay-side filtering is unchanged, so this only covers events delivered
 to the client. `LocationNotesCaseAndExpiryTest` covers these boundaries with
 synthetic fixtures.
+
+### Embedded Nostr frame bound
+
+The embedded Base64 decoder bounds the complete wire frame before allocation,
+including v2 headers, identifiers, route hops, signature and padding. The
+binary parser separately enforces the unchanged 10 MiB payload cap. Framing
+allowance must not cause a valid maximum payload to be rejected, or let an
+oversized declared payload through. `NostrEmbeddedPacketDecoderTest` covers
+both cases with synthetic frames.

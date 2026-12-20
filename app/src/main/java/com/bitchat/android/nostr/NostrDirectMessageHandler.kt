@@ -371,7 +371,7 @@ class NostrDirectMessageHandler(
 
     private fun decodeEmbeddedBitChatPacket(content: String): BitchatPacket? {
         val base64Content = content.removePrefix("bitchat1:")
-        val packetData = base64URLDecode(base64Content) ?: return null
+        val packetData = NostrEmbeddedPacketDecoder.decodeBounded(base64Content) ?: return null
         return BitchatPacket.fromBinaryData(packetData)
     }
 
@@ -419,6 +419,8 @@ class NostrDirectMessageHandler(
                     }
                     return
                 }
+
+                if (pm.content.isBlank()) return
 
                 val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
                 if (existingMessages.any { it.id == pm.messageID }) {
@@ -629,21 +631,6 @@ class NostrDirectMessageHandler(
         } catch (e: Exception) {
             Log.w(TAG, "Failed to handle Nostr favorite notification: ${e.message}")
             false
-        }
-    }
-
-    private fun base64URLDecode(input: String): ByteArray? {
-        return try {
-            val padded = input.replace("-", "+")
-                .replace("_", "/")
-                .let { str ->
-                    val padding = (4 - str.length % 4) % 4
-                    str + "=".repeat(padding)
-                }
-            android.util.Base64.decode(padded, android.util.Base64.DEFAULT)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to decode base64url: ${e.message}")
-            null
         }
     }
 }

@@ -41,8 +41,12 @@ class CommandProcessor(
     fun processCommand(command: String, meshService: MeshService, myPeerID: String, onSendMessage: (String, List<String>, String?, Long) -> Unit, viewModel: ChatViewModel? = null): Boolean {
         if (!command.startsWith("/")) return false
         
-        val parts = command.split(" ")
-        val cmd = parts.first().lowercase()
+        val trimmed = command.trim()
+        val cmd = trimmed.split(Regex("\\s+"), limit = 2).first().lowercase()
+        val parts = when (cmd) {
+            "/m", "/msg" -> trimmed.split(Regex("\\s+"), limit = 3)
+            else -> trimmed.split(Regex("\\s+"))
+        }
         when (cmd) {
             "/j", "/join" -> handleJoinCommand(parts, myPeerID)
             "/m", "/msg" -> handleMessageCommand(parts, meshService, viewModel)
@@ -130,45 +134,56 @@ class CommandProcessor(
     private fun handleMessageCommand(parts: List<String>, meshService: MeshService, viewModel: ChatViewModel?) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
-            val peerID = getPeerIDForNickname(targetName, meshService)
-            
-            if (peerID != null) {
-                val success = privateChatManager.startPrivateChat(peerID, meshService)
-                
-                if (success) {
-                    // The selected peer routes composer sends, and private chats are only
-                    // visible in the sheet, so a selection must never exist without it.
-                    state.setPrivateChatSheetPeer(state.getSelectedPrivateChatPeerValue())
-                    if (parts.size > 2) {
-                        val messageContent = parts.drop(2).joinToString(" ")
-                        val recipientNickname = getPeerNickname(peerID, meshService)
-                        sendPrivateMessage(
-                            messageContent, 
-                            peerID, 
-                            recipientNickname,
-                            state.getNicknameValue(),
-                            getMyPeerID(meshService),
-                            meshService,
-                            viewModel
-                        )
-                    } else {
-                        val systemMessage = BitchatMessage(
-                            sender = "system",
-                            content = "started private chat with $targetName",
-                            timestamp = Date(),
-                            isRelay = false
-                        )
-                        messageManager.addCommandReply(systemMessage)
+            when (val resolved = resolvePeerIDForNickname(targetName, meshService.getPeerNicknames())) {
+                is NicknameResolution.Unique -> {
+                    val peerID = resolved.peerID
+                    val success = privateChatManager.startPrivateChat(peerID, meshService)
+
+                    if (success) {
+                        // The selected peer routes composer sends, and private chats are only
+                        // visible in the sheet, so a selection must never exist without it.
+                        state.setPrivateChatSheetPeer(state.getSelectedPrivateChatPeerValue())
+                        if (parts.size > 2) {
+                            val messageContent = parts.drop(2).joinToString(" ")
+                            val recipientNickname = getPeerNickname(peerID, meshService)
+                            sendPrivateMessage(
+                                messageContent,
+                                peerID,
+                                recipientNickname,
+                                state.getNicknameValue(),
+                                getMyPeerID(meshService),
+                                meshService,
+                                viewModel
+                            )
+                        } else {
+                            val systemMessage = BitchatMessage(
+                                sender = "system",
+                                content = "started private chat with $targetName",
+                                timestamp = Date(),
+                                isRelay = false
+                            )
+                            messageManager.addCommandReply(systemMessage)
+                        }
                     }
                 }
-            } else {
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "user '$targetName' not found. they may be offline or using a different nickname.",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
+                NicknameResolution.Ambiguous -> {
+                    val systemMessage = BitchatMessage(
+                        sender = "system",
+                        content = "nickname '$targetName' is used by more than one peer; use the #xxxx suffix from the people list.",
+                        timestamp = Date(),
+                        isRelay = false
+                    )
+                    messageManager.addCommandReply(systemMessage)
+                }
+                NicknameResolution.None -> {
+                    val systemMessage = BitchatMessage(
+                        sender = "system",
+                        content = "user '$targetName' not found. they may be offline or using a different nickname.",
+                        timestamp = Date(),
+                        isRelay = false
+                    )
+                    messageManager.addCommandReply(systemMessage)
+                }
             }
         } else {
             val systemMessage = BitchatMessage(
@@ -642,7 +657,7 @@ class CommandProcessor(
                     geohashPeople.mapNotNull { person ->
                         val baseName = splitSuffix(person.displayName).first
                         val hasNicknameCollision =
-                            baseName.lowercase(Locale.ROOT) in duplicateNames
+                            canonicalNicknameBase(baseName) in duplicateNames
                         val displayName = disambiguatedGeohashDisplayName(person, duplicateNames)
                         // A unique local nickname can be excluded directly. If it collides, the
                         // nickname alone cannot identify which row is self, so keep the suffixed
@@ -695,7 +710,7 @@ class CommandProcessor(
     // MARK: - Utility Functions
     
     private fun getPeerIDForNickname(nickname: String, meshService: MeshService): String? {
-        return meshService.getPeerNicknames().entries.find { it.value == nickname }?.key
+        return uniquePeerIDForNickname(nickname, meshService.getPeerNicknames())
     }
     
     private fun getPeerNickname(peerID: String, meshService: MeshService): String {
@@ -793,20 +808,19 @@ internal fun filterMentionCandidates(
 }
 
 /**
- * Mesh @-mention candidates excluding self and blocked peers (iOS ChatComposerCoordinator parity).
+ * Mesh @-mention candidates excluding self and blocked peers, adding the same
+ * `#xxxx` suffix the people list shows when two peers share a name.
  */
 internal fun meshMentionCandidates(
     peerNicknames: Map<String, String>,
     myPeerID: String,
     isPeerBlocked: (String) -> Boolean
 ): List<String> {
-    val myNickname = peerNicknames[myPeerID]
-    return peerNicknames
-        .filter { (peerID, nick) ->
-            nick != myNickname && !isPeerBlocked(peerID)
-        }
-        .values
-        .toList()
+    val duplicateNames = duplicateMeshBaseNames(peerNicknames)
+    return peerNicknames.mapNotNull { (peerID, name) ->
+        if (peerID == myPeerID || isPeerBlocked(peerID)) null
+        else disambiguatedMeshDisplayName(peerID, name, duplicateNames)
+    }
 }
 
 /**
