@@ -434,4 +434,10 @@
   <string name="walkie_hint_slide_cancel">ரத்துசெய்ய விலக்கி இழுக்கவும்</string>
   <string name="walkie_a11y_talk">பேசத் தொடங்கு</string>
   <string name="walkie_a11y_send">அனுப்பு</string>
+  <string name="walkie_you">நீங்கள்</string>
+  <string name="walkie_now">இப்போது</string>
+  <string name="walkie_channel_number">சேனல் %1$s</string>
+  <string name="walkie_a11y_channel">சேனல் %1$s, %3$d இல் %2$d</string>
+  <string name="walkie_a11y_next_channel">அடுத்த சேனல்</string>
+  <string name="walkie_a11y_previous_channel">முந்தைய சேனல்</string>
 </resources>

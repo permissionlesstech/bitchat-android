@@ -434,4 +434,10 @@
     <string name="walkie_hint_slide_cancel">გასაუქმებლად გაასრიალეთ გვერდზე</string>
     <string name="walkie_a11y_talk">საუბრის დაწყება</string>
     <string name="walkie_a11y_send">გაგზავნა</string>
+    <string name="walkie_you">შენ</string>
+    <string name="walkie_now">ახლა</string>
+    <string name="walkie_channel_number">არხი %1$s</string>
+    <string name="walkie_a11y_channel">არხი %1$s, %2$d / %3$d</string>
+    <string name="walkie_a11y_next_channel">შემდეგი არხი</string>
+    <string name="walkie_a11y_previous_channel">წინა არხი</string>
 </resources>

@@ -663,4 +663,10 @@
     <string name="walkie_hint_slide_cancel">irristatu bertan behera uzteko</string>
     <string name="walkie_a11y_talk">hasi hitz egiten</string>
     <string name="walkie_a11y_send">bidali</string>
+    <string name="walkie_you">zu</string>
+    <string name="walkie_now">orain</string>
+    <string name="walkie_channel_number">KN %1$s</string>
+    <string name="walkie_a11y_channel">%1$s kanala, %2$d / %3$d</string>
+    <string name="walkie_a11y_next_channel">Hurrengo kanala</string>
+    <string name="walkie_a11y_previous_channel">Aurreko kanala</string>
 </resources>

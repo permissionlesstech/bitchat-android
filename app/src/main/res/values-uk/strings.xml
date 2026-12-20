@@ -444,4 +444,10 @@
     <string name="walkie_hint_slide_cancel">зсуньте вбік, щоб скасувати</string>
     <string name="walkie_a11y_talk">почати говорити</string>
     <string name="walkie_a11y_send">надіслати</string>
+    <string name="walkie_you">ви</string>
+    <string name="walkie_now">зараз</string>
+    <string name="walkie_channel_number">КН %1$s</string>
+    <string name="walkie_a11y_channel">Канал %1$s, %2$d з %3$d</string>
+    <string name="walkie_a11y_next_channel">Наступний канал</string>
+    <string name="walkie_a11y_previous_channel">Попередній канал</string>
 </resources>

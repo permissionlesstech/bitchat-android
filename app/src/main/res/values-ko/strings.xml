@@ -434,4 +434,10 @@
     <string name="walkie_hint_slide_cancel">밀어서 취소</string>
     <string name="walkie_a11y_talk">말하기 시작</string>
     <string name="walkie_a11y_send">보내기</string>
+    <string name="walkie_you">나</string>
+    <string name="walkie_now">지금</string>
+    <string name="walkie_channel_number">CH %1$s</string>
+    <string name="walkie_a11y_channel">채널 %1$s, %3$d개 중 %2$d번째</string>
+    <string name="walkie_a11y_next_channel">다음 채널</string>
+    <string name="walkie_a11y_previous_channel">이전 채널</string>
 </resources>

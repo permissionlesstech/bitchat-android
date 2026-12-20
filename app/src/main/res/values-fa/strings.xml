@@ -434,4 +434,10 @@
     <string name="walkie_hint_slide_cancel">برای لغو به کنار بکشید</string>
     <string name="walkie_a11y_talk">شروع صحبت</string>
     <string name="walkie_a11y_send">ارسال</string>
+    <string name="walkie_you">شما</string>
+    <string name="walkie_now">اکنون</string>
+    <string name="walkie_channel_number">کانال %1$s</string>
+    <string name="walkie_a11y_channel">کانال %1$s، %2$d از %3$d</string>
+    <string name="walkie_a11y_next_channel">کانال بعدی</string>
+    <string name="walkie_a11y_previous_channel">کانال قبلی</string>
 </resources>

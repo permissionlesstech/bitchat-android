@@ -444,4 +444,10 @@
     <string name="walkie_hint_slide_cancel">przesuń w bok, aby anulować</string>
     <string name="walkie_a11y_talk">zacznij mówić</string>
     <string name="walkie_a11y_send">wyślij</string>
+    <string name="walkie_you">ty</string>
+    <string name="walkie_now">teraz</string>
+    <string name="walkie_channel_number">KN %1$s</string>
+    <string name="walkie_a11y_channel">Kanał %1$s, %2$d z %3$d</string>
+    <string name="walkie_a11y_next_channel">Następny kanał</string>
+    <string name="walkie_a11y_previous_channel">Poprzedni kanał</string>
 </resources>

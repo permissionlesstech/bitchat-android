@@ -439,4 +439,10 @@
     <string name="walkie_hint_slide_cancel">اسحب بعيداً للإلغاء</string>
     <string name="walkie_a11y_talk">ابدأ التحدث</string>
     <string name="walkie_a11y_send">إرسال</string>
+    <string name="walkie_you">أنت</string>
+    <string name="walkie_now">الآن</string>
+    <string name="walkie_channel_number">قناة %1$s</string>
+    <string name="walkie_a11y_channel">القناة %1$s، %2$d من %3$d</string>
+    <string name="walkie_a11y_next_channel">القناة التالية</string>
+    <string name="walkie_a11y_previous_channel">القناة السابقة</string>
 </resources>

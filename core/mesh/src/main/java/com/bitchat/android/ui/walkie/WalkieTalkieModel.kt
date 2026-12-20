@@ -3,6 +3,7 @@ package com.bitchat.android.ui.walkie
 import com.bitchat.android.features.voice.LiveTalker
 import com.bitchat.android.features.voice.LiveVoiceScope
 import kotlin.math.log10
+import kotlin.math.roundToInt
 
 /** The conversation a walkie-talkie session talks into. It never changes while the screen is open. */
 sealed interface WalkieTarget {
@@ -23,6 +24,16 @@ sealed interface WalkieTarget {
         override val peerIDOrNull: String = peerID
     }
 }
+
+/**
+ * A stable identity for a channel, so the phone's tuner can stay on it while the list around it
+ * changes (people arrive and leave, nicknames change).
+ */
+val WalkieTarget.channelKey: String
+    get() = when (this) {
+        WalkieTarget.PublicMesh -> "#mesh"
+        is WalkieTarget.Direct -> "dm:" + meshPeerID.lowercase()
+    }
 
 /** What a hold on the pad will do right now, before anyone presses it. */
 enum class WalkieReadiness {
@@ -92,6 +103,52 @@ object WalkieTalkieRules {
     fun clockLabel(elapsedMs: Long): String {
         val totalSeconds = (elapsedMs.coerceAtLeast(0L) / 1_000L)
         return String.format(java.util.Locale.ROOT, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    /**
+     * True once the finger has left a rectangular talk key by more than [slopPx] on any side.
+     * The phone's key spans the bottom of the screen, so in practice this means sliding up off
+     * it, into the tape above.
+     */
+    fun isCancelGestureOffKey(x: Float, y: Float, width: Float, height: Float, slopPx: Float): Boolean =
+        x < -slopPx || y < -slopPx || x > width + slopPx || y > height + slopPx
+
+    /**
+     * Every channel the tuner offers, in a fixed order so stations never jump under the needle:
+     * `#mesh` first, then one DM per connected mesh peer, alphabetically. The [selected] channel is
+     * always kept, even after its peer drops off, so the target never vanishes mid-conversation.
+     */
+    fun channels(
+        selected: WalkieTarget,
+        connectedPeerIDs: List<String>,
+        myPeerID: String,
+        nicknames: Map<String, String>
+    ): List<WalkieTarget> {
+        val direct = linkedMapOf<String, WalkieTarget.Direct>()
+        connectedPeerIDs
+            .filter { it.isNotBlank() && !it.equals(myPeerID, ignoreCase = true) }
+            .forEach { peerID ->
+                val name = nicknames[peerID]?.takeIf { it.isNotBlank() } ?: peerID.take(8)
+                val channel = WalkieTarget.Direct(peerID = peerID, meshPeerID = peerID, displayName = name)
+                direct[channel.channelKey] = channel
+            }
+        // The opened DM keeps its own conversation ID, which may differ from the mesh peer ID.
+        if (selected is WalkieTarget.Direct) {
+            direct[selected.channelKey] = direct[selected.channelKey]
+                ?.let { selected.copy(displayName = it.displayName) }
+                ?: selected
+        }
+        val sorted = direct.values.sortedWith(
+            compareBy<WalkieTarget.Direct, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName }
+                .thenBy { it.meshPeerID.lowercase() }
+        )
+        return listOf(WalkieTarget.PublicMesh) + sorted
+    }
+
+    /** The station nearest a tuner scroll offset, where station `i` sits at `i * spacingPx`. */
+    fun nearestStation(offsetPx: Float, spacingPx: Float, count: Int): Int {
+        if (count <= 0 || spacingPx <= 0f) return 0
+        return (offsetPx / spacingPx).roundToInt().coerceIn(0, count - 1)
     }
 
     /** Slide this many pad radii from the centre to arm cancel. */

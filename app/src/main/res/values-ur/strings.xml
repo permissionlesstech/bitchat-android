@@ -435,4 +435,10 @@
     <string name="walkie_hint_slide_cancel">منسوخ کرنے کے لیے ہٹا کر سلائیڈ کریں</string>
     <string name="walkie_a11y_talk">بولنا شروع کریں</string>
     <string name="walkie_a11y_send">بھیجیں</string>
+    <string name="walkie_you">آپ</string>
+    <string name="walkie_now">ابھی</string>
+    <string name="walkie_channel_number">چینل %1$s</string>
+    <string name="walkie_a11y_channel">چینل %1$s، %3$d میں سے %2$d</string>
+    <string name="walkie_a11y_next_channel">اگلا چینل</string>
+    <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
 </resources>

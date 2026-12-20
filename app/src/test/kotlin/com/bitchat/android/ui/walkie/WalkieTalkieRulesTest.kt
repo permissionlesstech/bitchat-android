@@ -93,4 +93,69 @@ class WalkieTalkieRulesTest {
         val negative = ByteArray(64) { if (it % 2 == 0) 0x00 else 0xE0.toByte() }
         assertEquals(PcmLevel.of(loud), PcmLevel.of(negative), 0.001f)
     }
+
+    @Test
+    fun cancelOffTheKeyNeedsTheFingerToLeaveItBeyondTheSlop() {
+        val w = 300f
+        val h = 180f
+        assertFalse(WalkieTalkieRules.isCancelGestureOffKey(150f, 90f, w, h, slopPx = 30f))
+        assertFalse("grazing the top edge must not cancel", WalkieTalkieRules.isCancelGestureOffKey(150f, -20f, w, h, 30f))
+        assertTrue("sliding up into the tape cancels", WalkieTalkieRules.isCancelGestureOffKey(150f, -31f, w, h, 30f))
+        assertTrue(WalkieTalkieRules.isCancelGestureOffKey(-40f, 90f, w, h, 30f))
+        assertTrue(WalkieTalkieRules.isCancelGestureOffKey(340f, 90f, w, h, 30f))
+    }
+
+    @Test
+    fun channelsPutMeshFirstThenPeopleAlphabetically() {
+        val channels = WalkieTalkieRules.channels(
+            selected = WalkieTarget.PublicMesh,
+            connectedPeerIDs = listOf("cccc000000000003", "mine000000000000", "aaaa000000000001", "bbbb000000000002"),
+            myPeerID = "mine000000000000",
+            nicknames = mapOf("aaaa000000000001" to "zed", "bbbb000000000002" to "Amy")
+        )
+        assertEquals(WalkieTarget.PublicMesh, channels.first())
+        // Unnamed peers fall back to their ID prefix; my own ID never becomes a channel.
+        assertEquals(listOf("Amy", "cccc0000", "zed"), channels.drop(1).map { (it as WalkieTarget.Direct).displayName })
+    }
+
+    @Test
+    fun theSelectedDirectChannelStaysAfterItsPeerLeaves() {
+        val opened = WalkieTarget.Direct(peerID = "noisekey", meshPeerID = "dddd000000000004", displayName = "dee")
+        val channels = WalkieTalkieRules.channels(opened, emptyList(), "mine000000000000", emptyMap())
+        assertEquals(listOf(WalkieTarget.PublicMesh, opened), channels)
+    }
+
+    @Test
+    fun theSelectedDirectChannelKeepsItsConversationIdButTakesAFresherName() {
+        val opened = WalkieTarget.Direct(peerID = "noisekey", meshPeerID = "dddd000000000004", displayName = "old")
+        val channels = WalkieTalkieRules.channels(
+            opened,
+            listOf("DDDD000000000004"),
+            "mine000000000000",
+            mapOf("DDDD000000000004" to "new")
+        )
+        assertEquals(2, channels.size)
+        val direct = channels[1] as WalkieTarget.Direct
+        assertEquals("noisekey", direct.peerID)
+        assertEquals("new", direct.displayName)
+        assertEquals(opened.channelKey, direct.channelKey)
+    }
+
+    @Test
+    fun channelKeysIgnoreCaseAndSeparateMeshFromPeople() {
+        assertEquals("#mesh", WalkieTarget.PublicMesh.channelKey)
+        assertEquals(
+            WalkieTarget.Direct("a", "ABCD", "x").channelKey,
+            WalkieTarget.Direct("b", "abcd", "y").channelKey
+        )
+    }
+
+    @Test
+    fun theTunerSnapsToTheNearestStationWithinTheBand() {
+        assertEquals(0, WalkieTalkieRules.nearestStation(-500f, 100f, 5))
+        assertEquals(1, WalkieTalkieRules.nearestStation(149f, 100f, 5))
+        assertEquals(2, WalkieTalkieRules.nearestStation(151f, 100f, 5))
+        assertEquals(4, WalkieTalkieRules.nearestStation(9_000f, 100f, 5))
+        assertEquals(0, WalkieTalkieRules.nearestStation(50f, 100f, 0))
+    }
 }

@@ -437,4 +437,10 @@
   <string name="walkie_hint_slide_cancel">החלק הצידה כדי לבטל</string>
   <string name="walkie_a11y_talk">התחל לדבר</string>
   <string name="walkie_a11y_send">שלח</string>
+  <string name="walkie_you">את/ה</string>
+  <string name="walkie_now">עכשיו</string>
+  <string name="walkie_channel_number">ערוץ %1$s</string>
+  <string name="walkie_a11y_channel">ערוץ %1$s, %2$d מתוך %3$d</string>
+  <string name="walkie_a11y_next_channel">הערוץ הבא</string>
+  <string name="walkie_a11y_previous_channel">הערוץ הקודם</string>
 </resources>
