@@ -803,4 +803,81 @@ class MessageHandlerTest {
         verdict = true
         assertTrue(handler.handleNostrCarrier(routed, directedToUs = false))
     }
+
+    @Test
+    fun `historical TTL-0 sync announce records offline key without marking peer online`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        whenever(
+            delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any())
+        ).thenReturn(true)
+
+        val twoHoursMs = 2 * 60 * 60 * 1_000L
+        val announce = IdentityAnnouncement(
+            nickname = nickname,
+            noisePublicKey = noiseKey,
+            signingPublicKey = signingKey
+        )
+        val syncPacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - twoHoursMs).toULong(),
+            payload = announce.encode()!!,
+            signature = signature,
+            ttl = AppConstants.SYNC_TTL_HOPS
+        )
+
+        val result = handler.handleAnnounceWithResult(RoutedPacket(syncPacket, peerID, "sync-link"))
+
+        assertEquals(AnnounceHandlingResult.HistoricalAccepted, result)
+        verify(delegate).recordHistoricalPeerFromVerifiedAnnouncement(
+            eq(peerID),
+            eq(nickname),
+            any(),
+            any(),
+            eq(nowMs - twoHoursMs)
+        )
+        verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
+            any(), any(), any(), any(), any(), anyOrNull(), anyOrNull()
+        )
+
+        // Same 2-hour-old announce with TTL > 0 (relayed/live) must still be rejected.
+        val relayedStale = syncPacket.copy(ttl = 1u)
+        assertEquals(
+            AnnounceHandlingResult.Rejected,
+            handler.handleAnnounceWithResult(RoutedPacket(relayedStale, peerID, "relay-link"))
+        )
+    }
+
+    @Test
+    fun `broadcast message from departed sender verifies via historical key without promoting peer online`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        handler.clockMs = { nowMs }
+        val historicalInfo = verifiedPeerInfo().copy(isConnected = false, isDirectConnection = false)
+        whenever(delegate.getBroadcastRecipient()).thenReturn(SpecialRecipients.BROADCAST)
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(null)
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(null)
+        whenever(delegate.getHistoricalPeerInfo(peerID)).thenReturn(historicalInfo)
+
+        val msgPacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = peerID.hexToBytes(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - 2 * 60 * 60 * 1_000L).toULong(),
+            payload = "from-departed-peer".toByteArray(),
+            signature = signature,
+            ttl = AppConstants.SYNC_TTL_HOPS
+        )
+
+        assertTrue(handler.handleMessage(RoutedPacket(msgPacket, peerID, "sync-link")))
+        argumentCaptor<com.bitchat.android.model.BitchatMessage>().apply {
+            verify(delegate).onMessageReceived(capture())
+            assertEquals(nickname, firstValue.sender)
+            assertEquals("from-departed-peer", firstValue.content)
+        }
+        verify(delegate, never()).updatePeerNickname(any(), any())
+    }
 }

@@ -121,14 +121,88 @@ class GossipMessageArchiveTest {
         assertFalse(tmpFile.exists())
     }
 
-    private fun signedBroadcastMessage(timestampMs: Long, text: String) = BitchatPacket(
+    @Test
+    fun `v2 snapshot round trips messages with matching sender announcements and drops orphan announces`() {
+        val file = File(tempFolder.root, "sync/v2-archive.bin")
+        val archive = GossipMessageArchive(file)
+
+        val senderA = ByteArray(8) { 0x11 }
+        val senderB = ByteArray(8) { 0x22 }
+        val senderOrphan = ByteArray(8) { 0x33 }
+
+        val msgA = signedBroadcastMessage(nowMs - 20_000L, "hello-A", senderA)
+        val msgB = signedBroadcastMessage(nowMs - 10_000L, "hello-B", senderB)
+        val olderAnnounceA = signedAnnounce(nowMs - 60_000L, senderA, byteArrayOf(1))
+        val newerAnnounceA = signedAnnounce(nowMs - 30_000L, senderA, byteArrayOf(2))
+        val announceB = signedAnnounce(nowMs - BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS - 60_000L, senderB, byteArrayOf(3))
+        val orphanAnnounce = signedAnnounce(nowMs - 5_000L, senderOrphan, byteArrayOf(4))
+
+        assertTrue(
+            archive.saveSnapshot(
+                GossipMessageArchive.ArchiveSnapshot(
+                    messages = listOf(msgA, msgB),
+                    announcements = listOf(olderAnnounceA, newerAnnounceA, announceB, orphanAnnounce)
+                )
+            )
+        )
+
+        val loaded = archive.loadSnapshot(nowMs = nowMs)
+        assertEquals(listOf("hello-A", "hello-B"), loaded.messages.map { String(it.payload) })
+        assertEquals(2, loaded.announcements.size)
+        val restoredA = loaded.announcements.first { it.senderID.contentEquals(senderA) }
+        assertEquals(byteArrayOf(2).toList(), restoredA.payload.toList())
+        assertTrue(loaded.announcements.any { it.senderID.contentEquals(senderB) })
+        assertFalse(loaded.announcements.any { it.senderID.contentEquals(senderOrphan) })
+    }
+
+    @Test
+    fun `v1 archive files remain readable with empty announcements`() {
+        val file = File(tempFolder.root, "sync/legacy-v1.bin")
+        val archive = GossipMessageArchive(file)
+
+        val msg = signedBroadcastMessage(nowMs - 5_000L, "legacy-v1-msg")
+        val encoded = com.bitchat.android.protocol.BinaryProtocol.encode(msg, padding = false)!!
+        file.parentFile?.mkdirs()
+        java.io.DataOutputStream(file.outputStream()).use { out ->
+            out.write(byteArrayOf('B'.code.toByte(), 'C'.code.toByte(), 'G'.code.toByte(), 'A'.code.toByte()))
+            out.writeByte(1) // v1
+            out.writeInt(1)
+            out.writeInt(encoded.size)
+            out.write(encoded)
+        }
+
+        val loaded = archive.loadSnapshot(nowMs = nowMs)
+        assertEquals(listOf("legacy-v1-msg"), loaded.messages.map { String(it.payload) })
+        assertTrue(loaded.announcements.isEmpty())
+    }
+
+    private fun signedBroadcastMessage(
+        timestampMs: Long,
+        text: String,
+        senderID: ByteArray = ByteArray(8) { 0x11 }
+    ) = BitchatPacket(
         version = 1u,
         type = MessageType.MESSAGE.value,
-        senderID = ByteArray(8) { 0x11 },
+        senderID = senderID,
         recipientID = SpecialRecipients.BROADCAST,
         timestamp = timestampMs.toULong(),
         payload = text.toByteArray(Charsets.UTF_8),
         signature = ByteArray(64) { 0x5A },
+        ttl = 7u
+    )
+
+    private fun signedAnnounce(
+        timestampMs: Long,
+        senderID: ByteArray,
+        payload: ByteArray
+    ) = BitchatPacket(
+        version = 1u,
+        type = MessageType.ANNOUNCE.value,
+        senderID = senderID,
+        recipientID = SpecialRecipients.BROADCAST,
+        timestamp = timestampMs.toULong(),
+        payload = payload,
+        signature = ByteArray(64) { 0x6B },
         ttl = 7u
     )
 }

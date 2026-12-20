@@ -338,6 +338,9 @@ class MeshCore(
 
             override fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
 
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
+                peerManager.getHistoricalPeerInfo(peerID)
+
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
         }
@@ -370,6 +373,26 @@ class MeshCore(
 
             override fun getPeerInfo(peerID: String): PeerInfo? {
                 return peerManager.getPeerInfo(peerID)
+            }
+
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? {
+                return peerManager.getHistoricalPeerInfo(peerID)
+            }
+
+            override fun recordHistoricalPeerFromVerifiedAnnouncement(
+                peerID: String,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                announcedAtMs: Long
+            ): Boolean {
+                return peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = nickname,
+                    noisePublicKey = noisePublicKey,
+                    signingPublicKey = signingPublicKey,
+                    announcedAtMs = announcedAtMs
+                )
             }
 
             override fun updatePeerInfoFromVerifiedAnnouncement(
@@ -559,11 +582,18 @@ class MeshCore(
             }
 
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
-                val result = messageHandler.handleAnnounceWithResult(routed)
-                if (result !is AnnounceHandlingResult.Accepted) return false
-                hooks.onAnnounceProcessed?.invoke(routed, result.isFirst)
-                try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
-                return true
+                when (val result = messageHandler.handleAnnounceWithResult(routed)) {
+                    AnnounceHandlingResult.Rejected -> return false
+                    AnnounceHandlingResult.HistoricalAccepted -> {
+                        try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
+                        return false
+                    }
+                    is AnnounceHandlingResult.Accepted -> {
+                        hooks.onAnnounceProcessed?.invoke(routed, result.isFirst)
+                        try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
+                        return true
+                    }
+                }
             }
 
             override suspend fun handleMessage(routed: RoutedPacket) {

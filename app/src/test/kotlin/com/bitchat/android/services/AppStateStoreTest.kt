@@ -441,4 +441,49 @@ class AppStateStoreTest {
             AppStateStore.privateMessages.value.getValue("peer-a")
         )
     }
+
+    @Test
+    fun `restorePublicMessages merges chronologically and deduplicates by id and content key`() {
+        val liveNewer = BitchatMessage(
+            id = "live-3",
+            sender = "alice",
+            content = "latest",
+            senderPeerID = "1111222233334444",
+            timestamp = Date(3_000L)
+        )
+        val liveMiddle = BitchatMessage(
+            id = "local-uuid-2",
+            sender = "me",
+            content = "middle",
+            senderPeerID = "aaaa1111bbbb2222",
+            timestamp = Date(2_000L)
+        )
+        AppStateStore.addPublicMessage(liveMiddle)
+        AppStateStore.addPublicMessage(liveNewer)
+
+        val restoredOldest = BitchatMessage(
+            id = "archive-1",
+            sender = "bob",
+            content = "oldest",
+            senderPeerID = "5555666677778888",
+            timestamp = Date(1_000L)
+        )
+        val restoredDuplicateByKey = BitchatMessage(
+            id = "packet-hash-2",
+            sender = "me",
+            content = "middle",
+            senderPeerID = "aaaa1111bbbb2222",
+            timestamp = Date(2_000L)
+        )
+        val restoredDuplicateById = liveNewer.copy(content = "different-ignored")
+
+        AppStateStore.restorePublicMessages(
+            listOf(restoredDuplicateByKey, restoredOldest, restoredDuplicateById)
+        )
+
+        assertEquals(
+            listOf("oldest", "middle", "latest"),
+            AppStateStore.publicMessages.value.map { it.content }
+        )
+    }
 }

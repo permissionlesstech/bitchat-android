@@ -232,7 +232,27 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             syncIntervalFlow = appPowerManager.profile
                 .map { GossipSyncManager.recommendedSyncIntervalMs(it) }
                 .distinctUntilChanged(),
-            archive = com.bitchat.android.sync.GossipMessageArchive(context)
+            archive = com.bitchat.android.sync.GossipMessageArchive(context),
+            archiveRestoreHandler = com.bitchat.android.sync.GossipArchiveRestoreCoordinator(
+                myPeerID = myPeerID,
+                peerManager = peerManager,
+                localSigningPublicKeyProvider = { encryptionService.getSigningPublicKey() },
+                localNicknameProvider = {
+                    com.bitchat.android.services.AppStateStore.nickname.value.ifBlank {
+                        try {
+                            com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID)
+                        } catch (_: Exception) {
+                            delegate?.getNickname() ?: myPeerID
+                        }
+                    }
+                },
+                verifyEd25519 = encryptionService::verifyEd25519Signature,
+                authenticatedSigningKeyProvider = authenticatedPeerState::persistedSigningKeyFor,
+                blockedFingerprintsProvider = {
+                    com.bitchat.android.sync.GossipArchiveRestoreCoordinator
+                        .loadBlockedFingerprints(context)
+                }
+            )
         )
 
         com.bitchat.android.service.MeshServiceHolder.setGossipManager(gossipSyncManager) { packet ->
@@ -394,6 +414,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 return peerManager.getPeerInfo(peerID)
             }
 
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? {
+                return peerManager.getHistoricalPeerInfo(peerID)
+            }
+
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
         }
@@ -428,6 +452,26 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             
             override fun getPeerInfo(peerID: String): PeerInfo? {
                 return peerManager.getPeerInfo(peerID)
+            }
+
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? {
+                return peerManager.getHistoricalPeerInfo(peerID)
+            }
+
+            override fun recordHistoricalPeerFromVerifiedAnnouncement(
+                peerID: String,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                announcedAtMs: Long
+            ): Boolean {
+                return peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = nickname,
+                    noisePublicKey = noisePublicKey,
+                    signingPublicKey = signingPublicKey,
+                    announcedAtMs = announcedAtMs
+                )
             }
             
             override fun updatePeerInfoFromVerifiedAnnouncement(
@@ -676,8 +720,16 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
-                val result = messageHandler.handleAnnounceWithResult(routed)
-                if (result !is AnnounceHandlingResult.Accepted) return false
+                when (messageHandler.handleAnnounceWithResult(routed)) {
+                    AnnounceHandlingResult.Rejected -> return false
+                    AnnounceHandlingResult.HistoricalAccepted -> {
+                        // Cache verified historical key-bearing announce for 6h gossip sync
+                        // without marking the departed peer online or relaying stale announces.
+                        try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
+                        return false
+                    }
+                    is AnnounceHandlingResult.Accepted -> Unit
+                }
 
                 DirectLinkAnnouncementPolicy.observationFor(routed, MAX_TTL)?.let { observation ->
                     if (connectionManager.observePeerIfCurrent(

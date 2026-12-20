@@ -1,10 +1,12 @@
 package com.bitchat.android.sync
 
 import android.util.Log
+import com.bitchat.android.mesh.AnnouncementIdentityValidator
 import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.mesh.GroupMessagePacketPolicy
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.mesh.PowerManager
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -43,12 +45,30 @@ class GossipSyncManager(
     private val syncIntervalFlow: Flow<Long>? = null,
     private val monotonicClockMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val wallClockMs: () -> Long = { System.currentTimeMillis() },
-    private val archive: GossipMessageArchive? = null
+    private val archive: GossipMessageArchive? = null,
+    private val archiveRestoreHandler: ArchiveRestoreHandler? = null
 ) {
     interface Delegate {
         fun sendPacket(packet: BitchatPacket)
         fun sendPacketToPeer(peerID: String, packet: BitchatPacket)
         fun signPacketForBroadcast(packet: BitchatPacket): BitchatPacket
+    }
+
+    interface ArchiveRestoreHandler {
+        /**
+         * Validates and filters restored archive entries before admission into in-memory sync
+         * caches. Fail-closed implementations must verify Ed25519 signatures, identity bindings,
+         * and blocklists and return only trusted entries.
+         */
+        fun validateRestoredArchive(
+            snapshot: GossipMessageArchive.ArchiveSnapshot
+        ): GossipMessageArchive.ArchiveSnapshot = snapshot
+
+        /**
+         * Projects verified restored public messages into local timeline state (e.g. AppStateStore)
+         * without triggering live notifications, haptics, or sounds.
+         */
+        fun onPublicMessagesRestored(snapshot: GossipMessageArchive.ArchiveSnapshot)
     }
 
     interface ConfigProvider {
@@ -62,6 +82,7 @@ class GossipSyncManager(
         const val PUBLIC_MESSAGE_MAX_AGE_MS: Long = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS
         const val SHORT_PACKET_MAX_AGE_MS: Long = BroadcastPacketPolicy.SHORT_PACKET_MAX_AGE_MS
         const val PUBLIC_PACKET_FUTURE_SKEW_MS: Long = BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
+        const val HISTORICAL_ANNOUNCE_MAX_AGE_MS: Long = AnnouncementIdentityValidator.HISTORICAL_MAX_AGE_MS
 
         const val GROUP_MESSAGE_CAPACITY: Int = 200
         const val GROUP_MESSAGE_MAX_BYTES: Int = 4 * 1024 * 1024
@@ -74,6 +95,9 @@ class GossipSyncManager(
         const val RESPONSE_RATE_LIMIT_WINDOW_MS: Long = 30_000L
         private const val MAX_PENDING_SYNC_RESPONSES: Int = 32
         private const val MEDIA_SYNC_EVERY_N_ROUNDS: Int = 3
+        private const val HISTORICAL_ANNOUNCE_ORPHAN_GRACE_MS: Long = 30_000L
+        private const val MAX_UNANNOUNCED_MESSAGE_RETRIES: Int = 2
+        private const val MAX_UNANNOUNCED_TRACKING_ENTRIES: Int = 2_048
 
         val PRIMARY_SYNC_TYPES: SyncTypeFlags =
             SyncTypeFlags.PUBLIC_MESSAGES.union(SyncTypeFlags.GROUP_MESSAGE)
@@ -116,9 +140,21 @@ class GossipSyncManager(
     private val fileTransfers = LinkedHashMap<String, BitchatPacket>()
     // - announcements: only keep latest per sender peerID within STALE_PEER_TIMEOUT_MS
     private val latestAnnouncementByPeer = ConcurrentHashMap<String, Pair<String, BitchatPacket>>()
+    // - historical key-bearing announcements: retained for senders with fresh 6h MESSAGE packets
+    //   so peers catching up on departed senders' public history can verify Ed25519 signatures.
+    private data class StoredHistoricalAnnouncement(
+        val id: String,
+        val packet: BitchatPacket,
+        val recordedAtMonoMs: Long
+    )
+    private val messageSenderAnnouncements = ConcurrentHashMap<String, StoredHistoricalAnnouncement>()
 
     // Per-requesting-peer response timestamps for rate limiting (max 8 per 30s)
     private val peerResponseTimestamps = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    // Caps repeated sends of an unannounced MESSAGE (e.g. legacy v1 archive lacking sender ANNOUNCE)
+    // to the same requester so missing keys cannot trigger a 6-hour retransmit storm.
+    private val unannouncedServeCounts = LinkedHashMap<Pair<String, String>, Int>()
+    private val unannouncedSenderByKey = HashMap<Pair<String, String>, String>()
 
     // Archive coordination: all file I/O (startup restore, saves, and wipes) runs serialized off
     // the caller/main thread on a SupervisorJob-backed single-threaded IO dispatcher so stop()
@@ -131,8 +167,11 @@ class GossipSyncManager(
 
         sealed class Write(generation: Long, revision: Long) : ArchiveOp(generation, revision)
 
-        class Save(generation: Long, revision: Long, val snapshot: List<BitchatPacket>) :
-            Write(generation, revision)
+        class Save(
+            generation: Long,
+            revision: Long,
+            val snapshot: GossipMessageArchive.ArchiveSnapshot
+        ) : Write(generation, revision)
 
         class Wipe(generation: Long, revision: Long) : Write(generation, revision)
     }
@@ -325,7 +364,12 @@ class GossipSyncManager(
         synchronized(fragments) { fragments.clear() }
         synchronized(fileTransfers) { fileTransfers.clear() }
         latestAnnouncementByPeer.clear()
+        messageSenderAnnouncements.clear()
         peerResponseTimestamps.clear()
+        synchronized(unannouncedServeCounts) {
+            unannouncedServeCounts.clear()
+            unannouncedSenderByKey.clear()
+        }
         invalidateSnapshotCache(clearReferences = true)
         if (wipeJob != null) {
             cleanupWakeup.trySend(Unit)
@@ -363,11 +407,7 @@ class GossipSyncManager(
             val op = if (archivePendingWipe) {
                 ArchiveOp.Wipe(gen, rev)
             } else {
-                ArchiveOp.Save(
-                    gen,
-                    rev,
-                    messages.values.filter { it.signature?.isNotEmpty() == true }
-                )
+                ArchiveOp.Save(gen, rev, buildArchiveSnapshotLocked())
             }
             scheduleArchiveOpLocked(op)
         }
@@ -442,7 +482,11 @@ class GossipSyncManager(
             isBroadcastMessage -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, now)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
+                val sender = packet.senderID.toHexString()
                 val cap = configProvider.seenCapacity().coerceAtLeast(1)
+                latestAnnouncementByPeer[sender]?.let { (announceId, announcePacket) ->
+                    recordHistoricalAnnouncement(sender, announceId, announcePacket, cap)
+                }
                 synchronized(messages) {
                     messages[id] = packet
                     trimMapByCountLocked(messages, cap)
@@ -456,6 +500,9 @@ class GossipSyncManager(
             }
             isBroadcastFragment -> {
                 if (!BroadcastPacketPolicy.isFreshBroadcast(packet, now)) return
+                val fragmentPayload = FragmentPayload.decode(packet.payload) ?: return
+                if (!fragmentPayload.isValid()) return
+                if (!SyncTypeFlags.isSyncableFragmentOriginalType(fragmentPayload.originalType)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                 synchronized(fragments) {
                     fragments[id] = packet
@@ -475,21 +522,55 @@ class GossipSyncManager(
                 cleanupWakeup.trySend(Unit)
             }
             isAnnouncement -> {
+                if (packet.timestamp > Long.MAX_VALUE.toULong()) return
                 val age = now - packet.timestamp.toLong()
-                if (age > AppConstants.Mesh.STALE_PEER_TIMEOUT_MS) {
-                    Log.d(TAG, "Ignoring stale ANNOUNCE (age=${age}ms > ${AppConstants.Mesh.STALE_PEER_TIMEOUT_MS}ms)")
+                if (age < -AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS) {
                     return
                 }
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                 val sender = packet.senderID.toHexString()
-                latestAnnouncementByPeer[sender] = id to packet
                 val cap = configProvider.seenCapacity().coerceAtLeast(1)
-                while (latestAnnouncementByPeer.size > cap) {
-                    val it = latestAnnouncementByPeer.entries.iterator()
-                    if (it.hasNext()) { it.next(); it.remove() } else break
+                if (age <= AppConstants.Mesh.STALE_PEER_TIMEOUT_MS) {
+                    latestAnnouncementByPeer[sender] = id to packet
+                    while (latestAnnouncementByPeer.size > cap) {
+                        val it = latestAnnouncementByPeer.entries.iterator()
+                        if (it.hasNext()) { it.next(); it.remove() } else break
+                    }
+                    clearUnannouncedTrackingForSender(sender)
+                    val hasMessagesFromSender = synchronized(messages) {
+                        val hasAny = messages.values.any { it.senderID.toHexString() == sender }
+                        if (hasAny && archive != null && packet.signature?.isNotEmpty() == true) {
+                            archiveRevision++
+                            archivePendingWipe = false
+                        }
+                        hasAny
+                    }
+                    if (hasMessagesFromSender) {
+                        recordHistoricalAnnouncement(sender, id, packet, cap)
+                    }
+                    invalidateSnapshotCache()
+                    cleanupWakeup.trySend(Unit)
+                } else if (packet.ttl == AppConstants.SYNC_TTL_HOPS &&
+                    age <= HISTORICAL_ANNOUNCE_MAX_AGE_MS
+                ) {
+                    val updated = recordHistoricalAnnouncement(sender, id, packet, cap)
+                    clearUnannouncedTrackingForSender(sender)
+                    if (updated) {
+                        synchronized(messages) {
+                            if (archive != null &&
+                                packet.signature?.isNotEmpty() == true &&
+                                messages.values.any { it.senderID.toHexString() == sender }
+                            ) {
+                                archiveRevision++
+                                archivePendingWipe = false
+                            }
+                        }
+                        cleanupWakeup.trySend(Unit)
+                    }
+                } else {
+                    Log.d(TAG, "Ignoring stale ANNOUNCE (age=${age}ms > ${AppConstants.Mesh.STALE_PEER_TIMEOUT_MS}ms)")
+                    return
                 }
-                invalidateSnapshotCache()
-                cleanupWakeup.trySend(Unit)
             }
         }
     }
@@ -574,6 +655,90 @@ class GossipSyncManager(
         }
     }
 
+    private data class ServableCandidates(
+        val freshAnnouncements: Map<String, Pair<String, BitchatPacket>>,
+        val historicalAnnouncements: Map<String, Pair<String, BitchatPacket>>,
+        val nonAnnouncePackets: List<Pair<String, BitchatPacket>>
+    )
+
+    private fun collectServableCandidates(types: SyncTypeFlags): ServableCandidates {
+        val now = wallClockMs()
+        val maxAnnouncementAgeMs = AppConstants.Mesh.STALE_PEER_TIMEOUT_MS
+        val freshAnnouncements = HashMap<String, Pair<String, BitchatPacket>>()
+        if (types.contains(MessageType.ANNOUNCE)) {
+            for ((peer, pair) in latestAnnouncementByPeer.entries) {
+                if (pair.second.timestamp > Long.MAX_VALUE.toULong()) continue
+                val ts = pair.second.timestamp.toLong()
+                if (now - ts <= maxAnnouncementAgeMs && ts <= now + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS) {
+                    freshAnnouncements[peer] = pair
+                }
+            }
+        }
+
+        val nonAnnouncePackets = ArrayList<Pair<String, BitchatPacket>>()
+        var prunedAny = false
+        if (types.contains(MessageType.MESSAGE)) {
+            synchronized(messages) {
+                val removed = messages.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }
+                if (removed) {
+                    prunedAny = true
+                    if (archive != null) archiveRevision++
+                }
+                for ((id, packet) in messages) {
+                    nonAnnouncePackets.add(id to packet)
+                }
+            }
+        }
+        if (types.contains(MessageType.GROUP_MESSAGE)) {
+            synchronized(groupMessages) {
+                if (groupMessages.values.removeAll { !GroupMessagePacketPolicy.isFresh(it, now) }) {
+                    prunedAny = true
+                }
+                for ((id, packet) in groupMessages) {
+                    nonAnnouncePackets.add(id to packet)
+                }
+            }
+        }
+        if (types.contains(MessageType.FRAGMENT)) {
+            synchronized(fragments) {
+                if (fragments.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }) {
+                    prunedAny = true
+                }
+                for ((id, packet) in fragments) {
+                    nonAnnouncePackets.add(id to packet)
+                }
+            }
+        }
+        if (types.contains(MessageType.FILE_TRANSFER)) {
+            synchronized(fileTransfers) {
+                if (fileTransfers.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }) {
+                    prunedAny = true
+                }
+                for ((id, packet) in fileTransfers) {
+                    nonAnnouncePackets.add(id to packet)
+                }
+            }
+        }
+
+        val historicalAnnouncements = HashMap<String, Pair<String, BitchatPacket>>()
+        if (types.contains(MessageType.ANNOUNCE) && types.contains(MessageType.MESSAGE)) {
+            for ((peer, stored) in messageSenderAnnouncements.entries) {
+                if (stored.packet.timestamp > Long.MAX_VALUE.toULong()) continue
+                val ts = stored.packet.timestamp.toLong()
+                if (now - ts <= HISTORICAL_ANNOUNCE_MAX_AGE_MS &&
+                    ts <= now + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS
+                ) {
+                    historicalAnnouncements[peer] = stored.id to stored.packet
+                }
+            }
+        }
+
+        if (prunedAny) {
+            invalidateSnapshotCache()
+        }
+        return ServableCandidates(freshAnnouncements, historicalAnnouncements, nonAnnouncePackets)
+    }
+
     private suspend fun drainSyncResponses() {
         while (true) {
             val next = synchronized(pendingSyncResponses) {
@@ -596,21 +761,61 @@ class GossipSyncManager(
             }
 
             val since = next.request.sinceTimestamp
-            val missing = buildSyncSnapshot(next.requestedTypes).packets
-                .filter { (id, packet) ->
-                    // Enforce sinceTimestamp for non-announce packets; keep fresh ANNOUNCE
-                    // packets exempt so signing keys are always delivered.
-                    if (since != null &&
-                        packet.type != MessageType.ANNOUNCE.value &&
-                        packet.timestamp < since
-                    ) {
-                        return@filter false
+            val candidates = collectServableCandidates(next.requestedTypes)
+            val includeAnnounces = next.requestedTypes.contains(MessageType.ANNOUNCE)
+            val requesterKey = next.peerID.lowercase()
+
+            val missingNonAnnounce = ArrayList<Pair<String, BitchatPacket>>()
+            val sendersWithMissingMessages = HashSet<String>()
+            for ((id, packet) in candidates.nonAnnouncePackets) {
+                if (since != null && packet.timestamp < since) continue
+                if (mightContain(hexToBytes(id))) continue
+                if (packet.type == MessageType.MESSAGE.value) {
+                    val sender = packet.senderID.toHexString()
+                    val hasSenderAnnounce =
+                        sender in candidates.freshAnnouncements || sender in candidates.historicalAnnouncements
+                    if (includeAnnounces && !hasSenderAnnounce) {
+                        if (!tryConsumeUnannouncedMessageSend(requesterKey, id, sender)) {
+                            continue
+                        }
                     }
-                    !mightContain(hexToBytes(id))
+                    sendersWithMissingMessages.add(sender)
                 }
-                .sortedWith(compareBy<Pair<String, BitchatPacket>> {
-                    if (it.second.type == MessageType.ANNOUNCE.value) 0 else 1
-                }.thenBy { it.second.timestamp }.thenBy { it.first })
+                missingNonAnnounce.add(id to packet)
+            }
+
+            val missingAnnounces = ArrayList<Pair<String, BitchatPacket>>()
+            if (includeAnnounces) {
+                for ((sender, pair) in candidates.freshAnnouncements) {
+                    val (id, packet) = pair
+                    val withinWindow = since == null ||
+                        packet.timestamp >= since ||
+                        sender in sendersWithMissingMessages
+                    if (!withinWindow) continue
+                    if (mightContain(hexToBytes(id))) continue
+                    missingAnnounces.add(pair)
+                }
+                for (sender in sendersWithMissingMessages) {
+                    if (sender in candidates.freshAnnouncements) continue
+                    val historical = candidates.historicalAnnouncements[sender] ?: continue
+                    if (mightContain(hexToBytes(historical.first))) continue
+                    missingAnnounces.add(historical)
+                }
+            }
+
+            missingAnnounces.sortWith(
+                compareBy<Pair<String, BitchatPacket>> { it.second.timestamp }.thenBy { it.first }
+            )
+            missingNonAnnounce.sortWith(
+                compareBy<Pair<String, BitchatPacket>> { it.second.timestamp }.thenBy { it.first }
+            )
+
+            val missing = ArrayList<Pair<String, BitchatPacket>>(
+                missingAnnounces.size + missingNonAnnounce.size
+            ).apply {
+                addAll(missingAnnounces)
+                addAll(missingNonAnnounce)
+            }
             missing.forEachIndexed { index, (_, packet) ->
                 if (index > 0) delay(20L)
                 currentCoroutineContext().ensureActive()
@@ -620,6 +825,95 @@ class GossipSyncManager(
                 )
             }
         }
+    }
+
+    private fun tryConsumeUnannouncedMessageSend(
+        requesterKey: String,
+        packetId: String,
+        senderKey: String
+    ): Boolean = synchronized(unannouncedServeCounts) {
+        val key = requesterKey to packetId
+        val count = unannouncedServeCounts[key] ?: 0
+        if (count >= MAX_UNANNOUNCED_MESSAGE_RETRIES) {
+            return false
+        }
+        unannouncedServeCounts.remove(key)
+        unannouncedServeCounts[key] = count + 1
+        unannouncedSenderByKey[key] = senderKey
+        while (unannouncedServeCounts.size > MAX_UNANNOUNCED_TRACKING_ENTRIES) {
+            val oldest = unannouncedServeCounts.entries.iterator()
+            if (oldest.hasNext()) {
+                val removedKey = oldest.next().key
+                oldest.remove()
+                unannouncedSenderByKey.remove(removedKey)
+            } else {
+                break
+            }
+        }
+        true
+    }
+
+    private fun clearUnannouncedTrackingForSender(senderKey: String) {
+        synchronized(unannouncedServeCounts) {
+            if (unannouncedSenderByKey.isEmpty()) return
+            val it = unannouncedSenderByKey.entries.iterator()
+            while (it.hasNext()) {
+                val entry = it.next()
+                if (entry.value == senderKey) {
+                    unannouncedServeCounts.remove(entry.key)
+                    it.remove()
+                }
+            }
+        }
+    }
+
+    private fun recordHistoricalAnnouncement(
+        sender: String,
+        id: String,
+        packet: BitchatPacket,
+        cap: Int
+    ): Boolean {
+        val existing = messageSenderAnnouncements[sender]
+        if (existing != null && packet.timestamp < existing.packet.timestamp) {
+            return false
+        }
+        if (existing != null && existing.id == id) {
+            return false
+        }
+        messageSenderAnnouncements[sender] = StoredHistoricalAnnouncement(
+            id = id,
+            packet = packet,
+            recordedAtMonoMs = monotonicClockMs()
+        )
+        while (messageSenderAnnouncements.size > cap) {
+            val oldest = messageSenderAnnouncements.entries.minByOrNull { it.value.packet.timestamp }
+                ?: break
+            messageSenderAnnouncements.remove(oldest.key, oldest.value)
+        }
+        return true
+    }
+
+    private fun buildArchiveSnapshotLocked(): GossipMessageArchive.ArchiveSnapshot {
+        val signedMessages = messages.values.filter { it.signature?.isNotEmpty() == true }
+        if (signedMessages.isEmpty()) {
+            return GossipMessageArchive.ArchiveSnapshot(emptyList(), emptyList())
+        }
+        val senders = signedMessages.mapTo(LinkedHashSet()) { it.senderID.toHexString() }
+        val announcements = ArrayList<BitchatPacket>(senders.size)
+        for (sender in senders) {
+            val live = latestAnnouncementByPeer[sender]?.second?.takeIf { it.signature?.isNotEmpty() == true }
+            val historical = messageSenderAnnouncements[sender]?.packet?.takeIf { it.signature?.isNotEmpty() == true }
+            val best = when {
+                live != null && historical != null ->
+                    if (live.timestamp >= historical.timestamp) live else historical
+                live != null -> live
+                else -> historical
+            }
+            if (best != null) {
+                announcements.add(best)
+            }
+        }
+        return GossipMessageArchive.ArchiveSnapshot(signedMessages, announcements)
     }
 
     private fun isPeerRateLimited(peerID: String): Boolean {
@@ -848,30 +1142,57 @@ class GossipSyncManager(
     private fun executeRestoreOp(op: ArchiveOp.Restore) {
         val store = archive ?: return
         val now = wallClockMs()
-        val restored = synchronized(archiveIoLock) {
+        val rawRestored = synchronized(archiveIoLock) {
             if (archiveGeneration.get() != op.generation) return
-            store.load(
+            store.loadSnapshot(
                 nowMs = now,
                 maxAgeMs = PUBLIC_MESSAGE_MAX_AGE_MS,
                 maxFutureSkewMs = PUBLIC_PACKET_FUTURE_SKEW_MS
             )
         }
+        val validated = try {
+            archiveRestoreHandler?.validateRestoredArchive(rawRestored) ?: rawRestored
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed validating restored gossip archive; failing closed: ${e.message}")
+            GossipMessageArchive.ArchiveSnapshot(emptyList(), emptyList())
+        }
         val cap = configProvider.seenCapacity().coerceAtLeast(1)
         var addedToMemory = 0
+        var uiRestoreSnapshot: GossipMessageArchive.ArchiveSnapshot? = null
         synchronized(messages) {
             if (archiveGeneration.get() != op.generation) return
             archiveRestoredComplete = true
-            val filtered = if (excludedRestoreSenders.isEmpty()) {
-                restored
-            } else {
-                restored.filter { it.senderID.toHexString() !in excludedRestoreSenders }
-            }
+            val excluded = HashSet(excludedRestoreSenders)
             excludedRestoreSenders.clear()
-            if (filtered.isEmpty()) return
+
+            val filteredMessages = if (excluded.isEmpty()) {
+                validated.messages
+            } else {
+                validated.messages.filter { it.senderID.toHexString() !in excluded }
+            }
+            val filteredAnnouncements = if (excluded.isEmpty()) {
+                validated.announcements
+            } else {
+                validated.announcements.filter { it.senderID.toHexString() !in excluded }
+            }
+            val filteredSnapshot = GossipMessageArchive.ArchiveSnapshot(
+                messages = filteredMessages,
+                announcements = filteredAnnouncements
+            )
+            val scrubbedInvalidEntries =
+                filteredMessages.size < rawRestored.messages.size ||
+                    filteredAnnouncements.size < rawRestored.announcements.size
+            if (filteredMessages.isEmpty()) {
+                if (scrubbedInvalidEntries && inMemoryClearEpoch == op.clearEpoch) {
+                    archiveRevision++
+                    archivePendingWipe = messages.isEmpty()
+                }
+                return
+            }
             if (inMemoryClearEpoch == op.clearEpoch) {
                 val existing = LinkedHashMap(messages)
                 messages.clear()
-                for (packet in filtered) {
+                for (packet in filteredMessages) {
                     val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                     if (id !in existing) {
                         messages[id] = packet
@@ -880,16 +1201,47 @@ class GossipSyncManager(
                 }
                 messages.putAll(existing)
                 trimMapByCountLocked(messages, cap)
+
+                val retainedSenders = messages.values.mapTo(HashSet()) { it.senderID.toHexString() }
+                val retainedAnnouncements = ArrayList<BitchatPacket>()
+                for (announce in filteredAnnouncements) {
+                    val sender = announce.senderID.toHexString()
+                    if (sender !in retainedSenders) continue
+                    val id = PacketIdUtil.computeIdBytes(announce).toHexString()
+                    recordHistoricalAnnouncement(sender, id, announce, cap)
+                    retainedAnnouncements.add(announce)
+                }
+                val retainedMessageIds = messages.keys
+                val retainedForUiMessages = filteredMessages.filter {
+                    PacketIdUtil.computeIdBytes(it).toHexString() in retainedMessageIds
+                }
+                if (retainedForUiMessages.isNotEmpty()) {
+                    uiRestoreSnapshot = GossipMessageArchive.ArchiveSnapshot(
+                        messages = retainedForUiMessages,
+                        announcements = retainedAnnouncements
+                    )
+                }
+
                 if (addedToMemory > 0) {
-                    mergeRestoredIntoQueuedSaveLocked(op.generation, filtered, cap)
+                    mergeRestoredIntoQueuedSaveLocked(op.generation, filteredSnapshot, cap)
                     if (archivePersistedRevision > 0L) {
                         archiveRevision++
                     }
                 }
+                if (scrubbedInvalidEntries) {
+                    archiveRevision++
+                }
             } else {
                 // Manager was torn down via clear(wipeArchive = false) after stop() queued a Save:
                 // keep in-memory messages empty while preserving restored history in that queued Save.
-                mergeRestoredIntoQueuedSaveLocked(op.generation, filtered, cap)
+                mergeRestoredIntoQueuedSaveLocked(op.generation, filteredSnapshot, cap)
+            }
+        }
+        uiRestoreSnapshot?.let { snapshot ->
+            try {
+                archiveRestoreHandler?.onPublicMessagesRestored(snapshot)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed hydrating restored public messages: ${e.message}")
             }
         }
         if (addedToMemory > 0) {
@@ -901,18 +1253,18 @@ class GossipSyncManager(
 
     private fun mergeRestoredIntoQueuedSaveLocked(
         expectedGeneration: Long,
-        restored: List<BitchatPacket>,
+        restored: GossipMessageArchive.ArchiveSnapshot,
         cap: Int
     ) {
         for (i in archiveOpQueue.indices) {
             val queued = archiveOpQueue[i]
             if (queued is ArchiveOp.Save && queued.generation == expectedGeneration) {
                 val existingById = LinkedHashMap<String, BitchatPacket>()
-                for (packet in queued.snapshot) {
+                for (packet in queued.snapshot.messages) {
                     existingById[PacketIdUtil.computeIdBytes(packet).toHexString()] = packet
                 }
                 val merged = LinkedHashMap<String, BitchatPacket>()
-                for (packet in restored) {
+                for (packet in restored.messages) {
                     val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                     if (id !in existingById) {
                         merged[id] = packet
@@ -920,10 +1272,24 @@ class GossipSyncManager(
                 }
                 merged.putAll(existingById)
                 trimMapByCountLocked(merged, cap)
+
+                val retainedSenders = merged.values.mapTo(HashSet()) { it.senderID.toHexString() }
+                val mergedAnnouncesBySender = LinkedHashMap<String, BitchatPacket>()
+                for (announce in restored.announcements + queued.snapshot.announcements) {
+                    val sender = announce.senderID.toHexString()
+                    if (sender !in retainedSenders) continue
+                    val prev = mergedAnnouncesBySender[sender]
+                    if (prev == null || announce.timestamp >= prev.timestamp) {
+                        mergedAnnouncesBySender[sender] = announce
+                    }
+                }
                 archiveOpQueue[i] = ArchiveOp.Save(
                     queued.generation,
                     queued.revision,
-                    merged.values.toList()
+                    GossipMessageArchive.ArchiveSnapshot(
+                        messages = merged.values.toList(),
+                        announcements = mergedAnnouncesBySender.values.toList()
+                    )
                 )
             }
         }
@@ -935,6 +1301,7 @@ class GossipSyncManager(
     private fun isMaintenanceIdle(): Boolean {
         if (isArchiveDirty()) return false
         if (latestAnnouncementByPeer.isNotEmpty()) return false
+        if (messageSenderAnnouncements.isNotEmpty()) return false
         if (synchronized(messages) { messages.isNotEmpty() }) return false
         if (synchronized(groupMessages) { groupMessages.isNotEmpty() }) return false
         if (synchronized(fragments) { fragments.isNotEmpty() }) return false
@@ -1061,7 +1428,7 @@ class GossipSyncManager(
                 ArchiveWriteOutcome.STALE
             } else {
                 val ok = when (op) {
-                    is ArchiveOp.Save -> store.save(op.snapshot)
+                    is ArchiveOp.Save -> store.saveSnapshot(op.snapshot)
                     is ArchiveOp.Wipe -> store.wipe()
                 }
                 if (ok) {
@@ -1128,15 +1495,29 @@ class GossipSyncManager(
         val now = wallClockMs()
         var changed = false
 
-        val messagesPruned = synchronized(messages) {
+        val (messagesPruned, activeMessageSenders) = synchronized(messages) {
             val pruned = messages.values.removeAll { !BroadcastPacketPolicy.isFreshBroadcast(it, now) }
             if (pruned && archive != null) {
                 archiveRevision++
             }
-            pruned
+            val senders = messages.values.mapTo(HashSet()) { it.senderID.toHexString() }
+            pruned to senders
         }
         if (messagesPruned) {
             changed = true
+        }
+
+        val nowMono = monotonicClockMs()
+        val histIt = messageSenderAnnouncements.entries.iterator()
+        while (histIt.hasNext()) {
+            val (sender, stored) = histIt.next()
+            val expiredByAge = stored.packet.timestamp > Long.MAX_VALUE.toULong() ||
+                (now - stored.packet.timestamp.toLong()) > HISTORICAL_ANNOUNCE_MAX_AGE_MS
+            val orphaned = sender !in activeMessageSenders &&
+                (nowMono - stored.recordedAtMonoMs) > HISTORICAL_ANNOUNCE_ORPHAN_GRACE_MS
+            if (expiredByAge || orphaned) {
+                histIt.remove()
+            }
         }
 
         val groupsPruned = synchronized(groupMessages) {
@@ -1189,6 +1570,8 @@ class GossipSyncManager(
     fun removePublicMessagesFrom(peerID: String) {
         val key = peerID.lowercase()
         val removedAnnouncement = latestAnnouncementByPeer.remove(key) != null
+        val removedHistorical = messageSenderAnnouncements.remove(key) != null
+        clearUnannouncedTrackingForSender(key)
         val (removedMessages, archiveJob) = synchronized(messages) {
             val removed = messages.values.removeAll { it.senderID.toHexString() == key }
             val job = if (archive != null) {
@@ -1203,15 +1586,14 @@ class GossipSyncManager(
                     val nextRev = ++archiveRevision
                     archiveScheduledRevision = nextRev
                     archivePendingWipe = false
-                    val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
-                    scheduleArchiveOpLocked(ArchiveOp.Save(currentGen, nextRev, snap))
+                    scheduleArchiveOpLocked(ArchiveOp.Save(currentGen, nextRev, buildArchiveSnapshotLocked()))
                 } else {
                     val nextGen = archiveGeneration.incrementAndGet()
                     val nextRev = ++archiveRevision
                     archiveScheduledRevision = nextRev
-                    val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
-                    archivePendingWipe = snap.isEmpty()
-                    val op = if (snap.isEmpty()) {
+                    val snap = buildArchiveSnapshotLocked()
+                    archivePendingWipe = snap.messages.isEmpty()
+                    val op = if (snap.messages.isEmpty()) {
                         ArchiveOp.Wipe(nextGen, nextRev)
                     } else {
                         ArchiveOp.Save(nextGen, nextRev, snap)
@@ -1233,7 +1615,7 @@ class GossipSyncManager(
         val removedFiles = synchronized(fileTransfers) {
             fileTransfers.values.removeAll { it.senderID.toHexString() == key }
         }
-        if (removedAnnouncement || removedMessages || removedFragments || removedFiles) {
+        if (removedAnnouncement || removedHistorical || removedMessages || removedFragments || removedFiles) {
             invalidateSnapshotCache()
         }
         if (archiveJob != null) {
@@ -1247,6 +1629,11 @@ class GossipSyncManager(
      * and wipes the public message archive immediately.
      */
     fun removeAllPublicMessages() {
+        messageSenderAnnouncements.clear()
+        synchronized(unannouncedServeCounts) {
+            unannouncedServeCounts.clear()
+            unannouncedSenderByKey.clear()
+        }
         val (changed, wipeJob) = synchronized(messages) {
             val nextGen = archiveGeneration.incrementAndGet()
             archiveRestored.set(true)
@@ -1277,15 +1664,25 @@ class GossipSyncManager(
     }
 
     /**
-     * Explicitly removes only the stored announcement for [peerID]. Does NOT delete 6-hour public
-     * messages from that peer, so public mesh history survives transient disconnects and 3-minute
-     * announcement staleness.
+     * Explicitly removes only the live announcement for [peerID]. Does NOT delete 6-hour public
+     * messages from that peer, and preserves their latest announcement as a historical key-bearing
+     * prerequisite while any fresh 6-hour message from [peerID] remains cached.
      */
     fun removeAnnouncementForPeer(peerID: String) {
         val key = peerID.lowercase()
-        val removedAnnouncement = latestAnnouncementByPeer.remove(key) != null
-        if (removedAnnouncement) {
-            Log.d(TAG, "Removed stored announcement for peer $peerID")
+        val removedPair = latestAnnouncementByPeer.remove(key)
+        if (removedPair != null) {
+            val hasFreshMessages = synchronized(messages) {
+                val now = wallClockMs()
+                messages.values.any {
+                    it.senderID.toHexString() == key && BroadcastPacketPolicy.isFreshBroadcast(it, now)
+                }
+            }
+            if (hasFreshMessages) {
+                val cap = configProvider.seenCapacity().coerceAtLeast(1)
+                recordHistoricalAnnouncement(key, removedPair.first, removedPair.second, cap)
+            }
+            Log.d(TAG, "Removed live announcement for peer $peerID")
             invalidateSnapshotCache()
         }
     }

@@ -1,0 +1,289 @@
+package com.bitchat.android.sync
+
+import com.bitchat.android.mesh.PeerManager
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.IdentityAnnouncement
+import com.bitchat.android.noise.NoisePeerIdentity
+import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
+import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.services.ContactIdentityResolver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Date
+import java.util.concurrent.atomic.AtomicLong
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GossipArchiveRestoreCoordinatorTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val baseNowMs = 1_700_000_000_000L
+    private lateinit var peerManager: PeerManager
+
+    private val localIdentity = syntheticIdentity("me", 0x11, 0x21)
+    private val peerAlice = syntheticIdentity("alice", 0x31, 0x41)
+    private val peerBob = syntheticIdentity("bob", 0x51, 0x61)
+
+    @Before
+    fun setUp() {
+        AppStateStore.clear()
+        peerManager = PeerManager()
+    }
+
+    @After
+    fun tearDown() {
+        peerManager.shutdown()
+        AppStateStore.clear()
+    }
+
+    @Test
+    fun `startup restore hydrates #mesh chronologically, deduplicates live messages, and keeps departed peers offline`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        peerManager.clockMs = { nowMs.get() }
+        val archiveFile = File(tempFolder.root, "sync/public-messages.bin")
+        val archive = GossipMessageArchive(archiveFile)
+
+        // Persist a 2-hour-old message from departed peer Alice + our own 1-hour-old message.
+        val aliceAnnounce = signPacket(
+            announcePacket(peerAlice, baseNowMs - 2 * 60 * 60 * 1_000L - 5_000L),
+            peerAlice.signingPrivateKey
+        )
+        val aliceMessage = signPacket(
+            broadcastMessage(peerAlice.peerID, baseNowMs - 2 * 60 * 60 * 1_000L, "alice-2h-ago"),
+            peerAlice.signingPrivateKey
+        )
+        val ownMessage = signPacket(
+            broadcastMessage(localIdentity.peerID, baseNowMs - 60 * 60 * 1_000L, "my-1h-ago"),
+            localIdentity.signingPrivateKey
+        )
+        assertTrue(
+            archive.saveSnapshot(
+                GossipMessageArchive.ArchiveSnapshot(
+                    messages = listOf(aliceMessage, ownMessage),
+                    announcements = listOf(aliceAnnounce)
+                )
+            )
+        )
+
+        // Simulate a newer live message arriving in AppStateStore before async restore completes,
+        // plus a duplicate of Alice's message already present.
+        val newerLive = BitchatMessage(
+            id = "LIVE-NEW-1",
+            sender = "carol",
+            content = "live-just-now",
+            senderPeerID = "cccc1111cccc1111",
+            timestamp = Date(baseNowMs - 1_000L)
+        )
+        AppStateStore.addPublicMessage(newerLive)
+
+        val coordinator = createCoordinator(nowMs = nowMs)
+        val manager = GossipSyncManager(
+            myPeerID = localIdentity.peerID,
+            scope = scope,
+            configProvider = defaultConfig(),
+            ioDispatcher = dispatcher,
+            wallClockMs = { nowMs.get() },
+            archive = archive,
+            archiveRestoreHandler = coordinator
+        )
+        manager.start()
+        scope.runCurrent()
+
+        val timeline = AppStateStore.publicMessages.value
+        assertEquals(
+            listOf("alice-2h-ago", "my-1h-ago", "live-just-now"),
+            timeline.map { it.content }
+        )
+        assertEquals(listOf("alice", "me", "carol"), timeline.map { it.sender })
+
+        // Re-running hydration with the same messages must not duplicate rows.
+        coordinator.onPublicMessagesRestored(
+            GossipMessageArchive.ArchiveSnapshot(listOf(aliceMessage, ownMessage), listOf(aliceAnnounce))
+        )
+        assertEquals(3, AppStateStore.publicMessages.value.size)
+
+        // Alice must be registered ONLY as an offline historical key, never an online ghost peer.
+        assertTrue(peerManager.getActivePeerIDs().isEmpty())
+        assertNull(peerManager.getPeerInfo(peerAlice.peerID))
+        val historicalAlice = peerManager.getHistoricalPeerInfo(peerAlice.peerID)
+        assertNotNull(historicalAlice)
+        assertEquals("alice", historicalAlice!!.nickname)
+        assertEquals(false, historicalAlice.isConnected)
+        assertTrue(historicalAlice.signingPublicKey!!.contentEquals(peerAlice.signingPublicKey))
+        manager.stop()
+    }
+
+    @Test
+    fun `fails closed on tampered signatures, missing keys, blocked peers, and key conflicts`() {
+        val nowMs = AtomicLong(baseNowMs)
+        peerManager.clockMs = { nowMs.get() }
+        val bobFingerprint = ContactIdentityResolver.fingerprintHex(peerBob.noisePublicKey)
+
+        val validAliceAnnounce = signPacket(announcePacket(peerAlice, baseNowMs - 10_000L), peerAlice.signingPrivateKey)
+        val validAliceMsg = signPacket(
+            broadcastMessage(peerAlice.peerID, baseNowMs - 5_000L, "valid-alice"),
+            peerAlice.signingPrivateKey
+        )
+        val tamperedAliceMsg = validAliceMsg.copy(payload = "tampered-alice".toByteArray())
+
+        val validBobAnnounce = signPacket(announcePacket(peerBob, baseNowMs - 9_000L), peerBob.signingPrivateKey)
+        val validBobMsg = signPacket(
+            broadcastMessage(peerBob.peerID, baseNowMs - 4_000L, "blocked-bob"),
+            peerBob.signingPrivateKey
+        )
+
+        val unknownIdentity = syntheticIdentity("charlie", 0x71, 0x81)
+        val unannouncedCharlieMsg = signPacket(
+            broadcastMessage(unknownIdentity.peerID, baseNowMs - 3_000L, "unannounced-charlie"),
+            unknownIdentity.signingPrivateKey
+        )
+
+        val ownMsg = signPacket(
+            broadcastMessage(localIdentity.peerID, baseNowMs - 2_000L, "own-v1-msg"),
+            localIdentity.signingPrivateKey
+        )
+
+        val coordinator = createCoordinator(
+            nowMs = nowMs,
+            blockedFingerprints = setOf(bobFingerprint)
+        )
+
+        val validated = coordinator.validateRestoredArchive(
+            GossipMessageArchive.ArchiveSnapshot(
+                messages = listOf(validAliceMsg, tamperedAliceMsg, validBobMsg, unannouncedCharlieMsg, ownMsg),
+                announcements = listOf(validAliceAnnounce, validBobAnnounce)
+            )
+        )
+
+        assertEquals(listOf("valid-alice", "own-v1-msg"), validated.messages.map { String(it.payload) })
+        assertEquals(1, validated.announcements.size)
+        assertEquals(peerAlice.peerID, validated.announcements[0].senderID.joinToString("") { "%02x".format(it) })
+
+        // Conflicting persisted authenticated signing key must also reject Alice's archive entries.
+        val conflictingCoordinator = createCoordinator(
+            nowMs = nowMs,
+            authenticatedSigningKey = { key ->
+                if (key.contentEquals(peerAlice.noisePublicKey)) ByteArray(32) { 0x99.toByte() } else null
+            }
+        )
+        val rejected = conflictingCoordinator.validateRestoredArchive(
+            GossipMessageArchive.ArchiveSnapshot(
+                messages = listOf(validAliceMsg),
+                announcements = listOf(validAliceAnnounce)
+            )
+        )
+        assertTrue(rejected.messages.isEmpty())
+        assertTrue(rejected.announcements.isEmpty())
+    }
+
+    private fun createCoordinator(
+        nowMs: AtomicLong,
+        blockedFingerprints: Set<String> = emptySet(),
+        authenticatedSigningKey: (ByteArray) -> ByteArray? = { null }
+    ): GossipArchiveRestoreCoordinator = GossipArchiveRestoreCoordinator(
+        myPeerID = localIdentity.peerID,
+        peerManager = peerManager,
+        localSigningPublicKeyProvider = { localIdentity.signingPublicKey },
+        localNicknameProvider = { localIdentity.nickname },
+        verifyEd25519 = ::verifyEd25519,
+        authenticatedSigningKeyProvider = authenticatedSigningKey,
+        blockedFingerprintsProvider = { blockedFingerprints },
+        spamFilterCheck = { false },
+        clockMs = { nowMs.get() }
+    )
+
+    private fun defaultConfig() = object : GossipSyncManager.ConfigProvider {
+        override fun seenCapacity(): Int = 500
+        override fun gcsMaxBytes(): Int = 400
+        override fun gcsTargetFpr(): Double = 0.01
+    }
+
+    private data class SyntheticIdentity(
+        val nickname: String,
+        val noisePublicKey: ByteArray,
+        val signingPrivateKey: Ed25519PrivateKeyParameters,
+        val signingPublicKey: ByteArray,
+        val peerID: String
+    )
+
+    private fun syntheticIdentity(nickname: String, noiseSeed: Int, signingSeed: Int): SyntheticIdentity {
+        val noiseKey = ByteArray(32) { (noiseSeed + it).toByte() }
+        val signingPriv = Ed25519PrivateKeyParameters(ByteArray(32) { (signingSeed + it).toByte() }, 0)
+        val signingPub = signingPriv.generatePublicKey().encoded
+        val peerID = NoisePeerIdentity.derivePeerID(noiseKey)!!
+        return SyntheticIdentity(nickname, noiseKey, signingPriv, signingPub, peerID)
+    }
+
+    private fun announcePacket(identity: SyntheticIdentity, timestampMs: Long): BitchatPacket {
+        val announcement = IdentityAnnouncement(
+            nickname = identity.nickname,
+            noisePublicKey = identity.noisePublicKey,
+            signingPublicKey = identity.signingPublicKey
+        )
+        return BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = hex(identity.peerID),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = timestampMs.toULong(),
+            payload = announcement.encode()!!,
+            signature = null,
+            ttl = 7u
+        )
+    }
+
+    private fun broadcastMessage(senderHex: String, timestampMs: Long, text: String): BitchatPacket =
+        BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = hex(senderHex),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = timestampMs.toULong(),
+            payload = text.toByteArray(Charsets.UTF_8),
+            signature = null,
+            ttl = 7u
+        )
+
+    private fun signPacket(packet: BitchatPacket, privateKey: Ed25519PrivateKeyParameters): BitchatPacket {
+        val canonical = packet.toBinaryDataForSigning()!!
+        val signer = Ed25519Signer()
+        signer.init(true, privateKey)
+        signer.update(canonical, 0, canonical.size)
+        return packet.copy(signature = signer.generateSignature())
+    }
+
+    private fun verifyEd25519(signature: ByteArray, data: ByteArray, publicKey: ByteArray): Boolean {
+        if (signature.size != 64 || publicKey.size != 32) return false
+        return try {
+            val verifier = Ed25519Signer()
+            verifier.init(false, Ed25519PublicKeyParameters(publicKey, 0))
+            verifier.update(data, 0, data.size)
+            verifier.verifySignature(signature)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun hex(s: String): ByteArray =
+        s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+}

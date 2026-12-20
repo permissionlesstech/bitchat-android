@@ -592,6 +592,7 @@ class BridgeRuntime private constructor(
         enabledSnapshot = false
         activeCellSnapshot = null
         cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
+        releaseEphemeralRelays(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
         carrierQueue.clear()
         _uiState.value = BridgeUiState()
         withContext(serialDispatcher) {
@@ -599,6 +600,7 @@ class BridgeRuntime private constructor(
             stopMaintenanceLoop()
             if (relayManagerAccessed) {
                 rendezvousSubscription.close(relayManager::unsubscribe)
+                relayManager.releaseRelayLease(RENDEZVOUS_RELAY_LEASE_KEY)
             }
             localLocationCell = null
         }
@@ -612,6 +614,7 @@ class BridgeRuntime private constructor(
         enabledSnapshot = false
         activeCellSnapshot = null
         cancelPendingRelayPublications(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
+        releaseEphemeralRelays(OWNER_BRIDGE, OWNER_BRIDGE_OUTBOUND)
         carrierQueue.clear()
         return withContext(serialDispatcher) {
             carrierQueue.clear()

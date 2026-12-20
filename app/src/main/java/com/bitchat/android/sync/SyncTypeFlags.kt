@@ -67,6 +67,22 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
             return SyncTypeFlags(rawValue and knownMask)
         }
 
+        /**
+         * Returns true only for public broadcast packet types that may be fragmented and replayed
+         * through gossip sync. Ephemeral types (`NOSTR_CARRIER`, `VOICE_FRAME`), nested fragments,
+         * local control frames, and directed Noise frames are rejected fail-closed.
+         */
+        fun isSyncableFragmentOriginalType(type: MessageType): Boolean = when (type) {
+            MessageType.ANNOUNCE,
+            MessageType.MESSAGE,
+            MessageType.FILE_TRANSFER,
+            MessageType.GROUP_MESSAGE -> true
+            else -> false
+        }
+
+        fun isSyncableFragmentOriginalType(rawType: UByte): Boolean =
+            MessageType.fromValue(rawType)?.let(::isSyncableFragmentOriginalType) ?: false
+
         private fun bitIndex(type: MessageType): Int? = when (type) {
             MessageType.ANNOUNCE -> 0
             MessageType.MESSAGE -> 1

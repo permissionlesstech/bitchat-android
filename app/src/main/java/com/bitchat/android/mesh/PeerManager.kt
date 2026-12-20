@@ -95,13 +95,27 @@ class PeerManager(
     
     companion object {
         private const val TAG = "PeerManager"
+        internal const val MAX_HISTORICAL_PEERS = 500
+        internal const val HISTORICAL_PEER_MAX_AGE_MS =
+            AnnouncementIdentityValidator.HISTORICAL_MAX_AGE_MS
     }
+
+    private data class HistoricalPeerEntry(
+        val info: PeerInfo,
+        val announcedAtMs: Long
+    )
+
+    // Injectable wall clock for deterministic expiry tests
+    internal var clockMs: () -> Long = { System.currentTimeMillis() }
 
     // Centralized timeout from AppConstants
     private val stalePeerTimeoutMs: Long = com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS
     
     // Peer tracking data - enhanced with verification status
     private val peers = ConcurrentHashMap<String, PeerInfo>() // peerID -> PeerInfo
+    // Offline verified peer identities retained up to 6 hours so departed senders' public messages
+    // can be cryptographically verified without re-introducing ghost online peers.
+    private val historicalPeers = ConcurrentHashMap<String, HistoricalPeerEntry>()
     private val peerRSSI = ConcurrentHashMap<String, Int>()
     private val announcedPeers = CopyOnWriteArrayList<String>()
     private val announcedToPeers = CopyOnWriteArrayList<String>()
@@ -308,6 +322,96 @@ class PeerManager(
     }
 
     /**
+     * Records a verified identity from a historical sync announcement or local archive restore so
+     * departed senders' 6-hour public messages can still be signature-verified without marking the
+     * peer online or mutating the active peer list.
+     */
+    fun recordHistoricalPeerFromVerifiedAnnouncement(
+        peerID: String,
+        nickname: String,
+        noisePublicKey: ByteArray,
+        signingPublicKey: ByteArray,
+        announcedAtMs: Long
+    ): Boolean {
+        if (peerID == "unknown") return false
+        val now = clockMs()
+        if (announcedAtMs > now + AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS ||
+            announcedAtMs < now - HISTORICAL_PEER_MAX_AGE_MS
+        ) {
+            return false
+        }
+
+        val active = peers[peerID]
+        if (active?.noisePublicKey != null && !active.noisePublicKey!!.contentEquals(noisePublicKey)) {
+            return false
+        }
+        if (active?.signingPublicKey != null && !active.signingPublicKey!!.contentEquals(signingPublicKey)) {
+            return false
+        }
+
+        val existing = historicalPeers[peerID]
+        if (existing != null) {
+            if (existing.info.noisePublicKey != null &&
+                !existing.info.noisePublicKey!!.contentEquals(noisePublicKey)
+            ) {
+                return false
+            }
+            if (existing.info.signingPublicKey != null &&
+                !existing.info.signingPublicKey!!.contentEquals(signingPublicKey)
+            ) {
+                return false
+            }
+            if (announcedAtMs < existing.announcedAtMs) {
+                return true
+            }
+        }
+
+        val noiseCopy = noisePublicKey.copyOf()
+        val signingCopy = signingPublicKey.copyOf()
+        historicalPeers[peerID] = HistoricalPeerEntry(
+            info = PeerInfo(
+                id = peerID,
+                nickname = nickname,
+                isConnected = false,
+                isDirectConnection = false,
+                noisePublicKey = noiseCopy,
+                signingPublicKey = signingCopy,
+                isVerifiedNickname = true,
+                lastSeen = announcedAtMs,
+                capabilities = null,
+                hasVerifiedAnnouncement = true,
+                verifiedAnnouncementNoisePublicKey = noiseCopy.copyOf(),
+                bridgeGeohash = null
+            ),
+            announcedAtMs = announcedAtMs
+        )
+        trimHistoricalPeersIfNeeded()
+        cleanupWakeup.trySend(Unit)
+        return true
+    }
+
+    /**
+     * Returns an offline verified [PeerInfo] for signature verification of 6-hour public messages
+     * when the sender is no longer online, or null if absent/expired.
+     */
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? {
+        val entry = historicalPeers[peerID] ?: return null
+        val now = clockMs()
+        if (now - entry.announcedAtMs > HISTORICAL_PEER_MAX_AGE_MS) {
+            historicalPeers.remove(peerID, entry)
+            return null
+        }
+        return entry.info
+    }
+
+    private fun trimHistoricalPeersIfNeeded() {
+        while (historicalPeers.size > MAX_HISTORICAL_PEERS) {
+            val oldest = historicalPeers.entries.minByOrNull { it.value.announcedAtMs } ?: break
+            historicalPeers.remove(oldest.key, oldest.value)
+        }
+    }
+
+    /**
      * Get peer info with dynamic direct connection status
      */
     fun getPeerInfo(peerID: String): PeerInfo? {
@@ -418,6 +522,17 @@ class PeerManager(
         fingerprintManager.removePeer(peerID)
         
         if (removed != null) {
+            val noiseKey = removed.noisePublicKey
+            val signingKey = removed.signingPublicKey
+            if (removed.isVerifiedNickname && noiseKey != null && signingKey != null) {
+                recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = removed.nickname,
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = signingKey,
+                    announcedAtMs = removed.lastSeen
+                )
+            }
             // Lifecycle cleanup must always run. Callers may suppress only the
             // intermediate peer-list update while atomically replacing a peer.
             try { delegate?.onPeerRemoved(peerID) } catch (_: Exception) {}
@@ -503,6 +618,7 @@ class PeerManager(
      */
     fun clearAllPeers() {
         peers.clear()
+        historicalPeers.clear()
         peerRSSI.clear()
         announcedPeers.clear()
         announcedToPeers.clear()
@@ -579,7 +695,7 @@ class PeerManager(
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
-                if (peers.isEmpty()) {
+                if (peers.isEmpty() && historicalPeers.isEmpty()) {
                     cleanupWakeup.receive()
                     continue
                 }
@@ -593,7 +709,7 @@ class PeerManager(
      * Clean up stale peers (same 3-minute threshold as iOS)
      */
     private fun cleanupStalePeers() {
-        val now = System.currentTimeMillis()
+        val now = clockMs()
         
         val peersToRemove = peers.filterValues { (now - it.lastSeen) > stalePeerTimeoutMs }
             .keys
@@ -602,6 +718,13 @@ class PeerManager(
         peersToRemove.forEach { peerID ->
             Log.d(TAG, "Removing stale peer: $peerID")
             removePeer(peerID)
+        }
+
+        val expiredHistorical = historicalPeers.entries
+            .filter { (_, entry) -> (now - entry.announcedAtMs) > HISTORICAL_PEER_MAX_AGE_MS }
+            .map { it.key to it.value }
+        expiredHistorical.forEach { (peerID, entry) ->
+            historicalPeers.remove(peerID, entry)
         }
         
         if (peersToRemove.isNotEmpty()) {

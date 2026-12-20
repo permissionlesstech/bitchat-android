@@ -17,6 +17,7 @@ import java.util.*
 
 sealed class AnnounceHandlingResult {
     data class Accepted(val isFirst: Boolean) : AnnounceHandlingResult()
+    object HistoricalAccepted : AnnounceHandlingResult()
     object Rejected : AnnounceHandlingResult()
 }
 
@@ -359,11 +360,25 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
 
         // Peers use wall-clock packet timestamps; tolerate moderate device clock skew
         // during identity learning, or later signed messages cannot be verified.
-        val now = System.currentTimeMillis()
-        val clockSkewMs = kotlin.math.abs(now - packet.timestamp.toLong())
-        if (clockSkewMs > ANNOUNCE_CLOCK_SKEW_TOLERANCE_MS) {
-            Log.w(TAG, "Ignoring ANNOUNCE from ${peerID.take(8)} with excessive clock skew (${clockSkewMs}ms > ${ANNOUNCE_CLOCK_SKEW_TOLERANCE_MS}ms)")
+        // Local sync responses (TTL = 0) may also carry historical key-bearing announcements
+        // older than STALE_PEER_TIMEOUT_MS (up to 6 hours) so departed senders' public messages
+        // can be verified without marking those peers online.
+        if (packet.timestamp > Long.MAX_VALUE.toULong()) {
             return AnnounceHandlingResult.Rejected
+        }
+        val now = clockMs()
+        val packetTs = packet.timestamp.toLong()
+        val ageMs = now - packetTs
+        val isHistoricalSyncAnnounce =
+            packet.ttl == com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS &&
+                ageMs > com.bitchat.android.util.AppConstants.Mesh.STALE_PEER_TIMEOUT_MS &&
+                ageMs <= AnnouncementIdentityValidator.HISTORICAL_MAX_AGE_MS
+        if (!isHistoricalSyncAnnounce) {
+            val clockSkewMs = kotlin.math.abs(ageMs)
+            if (clockSkewMs > ANNOUNCE_CLOCK_SKEW_TOLERANCE_MS) {
+                Log.w(TAG, "Ignoring ANNOUNCE from ${peerID.take(8)} with excessive clock skew (${clockSkewMs}ms > ${ANNOUNCE_CLOCK_SKEW_TOLERANCE_MS}ms)")
+                return AnnounceHandlingResult.Rejected
+            }
         }
         
         val cached = packet.cachedVerifiedAnnouncement
@@ -377,7 +392,12 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         ) {
             cached.announcement
         } else {
-            AnnouncementIdentityValidator.verify(packet, peerID) { signature, data, key ->
+            AnnouncementIdentityValidator.verify(
+                packet = packet,
+                claimedPeerID = peerID,
+                nowMs = now,
+                allowHistorical = isHistoricalSyncAnnounce
+            ) { signature, data, key ->
                 delegate?.verifyEd25519Signature(signature, data, key) ?: false
             }
         }
@@ -399,6 +419,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         // Check for existing peer with different noise public key
         // If existing peer has a different noise public key, do not consider this verified
         val existingPeer = delegate?.getPeerInfo(peerID)
+            ?: delegate?.getHistoricalPeerInfo(peerID)
         
         if (existingPeer != null && existingPeer.noisePublicKey != null && !existingPeer.noisePublicKey!!.contentEquals(announcement.noisePublicKey)) {
             Log.w(TAG, "Announce key mismatch for ${peerID.take(8)} - keeping unverified")
@@ -425,6 +446,21 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val nickname = announcement.nickname
         val noisePublicKey = announcement.noisePublicKey
         val signingPublicKey = announcement.signingPublicKey
+
+        if (isHistoricalSyncAnnounce) {
+            val recorded = delegate?.recordHistoricalPeerFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = nickname,
+                noisePublicKey = noisePublicKey,
+                signingPublicKey = signingPublicKey,
+                announcedAtMs = packetTs
+            ) ?: false
+            if (!recorded) {
+                return AnnounceHandlingResult.Rejected
+            }
+            Log.d(TAG, "Recorded historical signing key from sync announce for $peerID ($nickname)")
+            return AnnounceHandlingResult.HistoricalAccepted
+        }
         
         // Update peer info with verification status through new method
         val isFirstAnnounce = delegate?.updatePeerInfoFromVerifiedAnnouncement(
@@ -517,8 +553,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
         if (peerID == myPeerID) return false
-        val senderNickname = delegate?.getPeerNickname(peerID)
-        if (senderNickname != null) {
+        val activePeer = delegate?.getPeerInfo(peerID)
+        val senderNickname = activePeer?.nickname ?: delegate?.getPeerNickname(peerID)
+        if (activePeer != null && senderNickname != null) {
             Log.d(TAG, "Received message from $senderNickname")
             delegate?.updatePeerNickname(peerID, senderNickname)
         }
@@ -572,12 +609,16 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             return false
         }
         
-        // Enforce: only accept public messages from verified peers we know
+        // Enforce: only accept public messages from verified peers we know (live or historical 6h)
         val peerInfo = delegate?.getPeerInfo(peerID)
+            ?: delegate?.getHistoricalPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) {
             Log.w(TAG, "Dropping public message from unverified peer ${peerID.take(8)}")
             return false
         }
+        val senderDisplayName = delegate?.getPeerNickname(peerID)
+            ?: peerInfo.nickname.takeIf { it.isNotBlank() }
+            ?: "unknown"
         
         try {
             // Try file packet first (voice, image, etc.) and log outcome for FILE_TRANSFER
@@ -588,7 +629,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
                 val message = BitchatMessage(
                     id = PacketIdUtil.computeIdHex(packet).uppercase(),
-                    sender = delegate?.getPeerNickname(peerID) ?: "unknown",
+                    sender = senderDisplayName,
                     content = savedPath,
                     type = com.bitchat.android.features.file.FileUtils.messageTypeForMime(file.mimeType),
                     senderPeerID = peerID,
@@ -606,7 +647,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             val content = String(packet.payload, Charsets.UTF_8)
             val message = BitchatMessage(
                 id = PacketIdUtil.computeIdHex(packet).uppercase(),
-                sender = delegate?.getPeerNickname(peerID) ?: "unknown",
+                sender = senderDisplayName,
                 content = content,
                 senderPeerID = peerID,
                 timestamp = Date(packet.timestamp.toLong())
@@ -814,6 +855,14 @@ interface MessageHandlerDelegate {
     fun getNetworkSize(): Int
     fun getMyNickname(): String?
     fun getPeerInfo(peerID: String): PeerInfo?
+    fun getHistoricalPeerInfo(peerID: String): PeerInfo? = null
+    fun recordHistoricalPeerFromVerifiedAnnouncement(
+        peerID: String,
+        nickname: String,
+        noisePublicKey: ByteArray,
+        signingPublicKey: ByteArray,
+        announcedAtMs: Long
+    ): Boolean = false
     fun updatePeerInfoFromVerifiedAnnouncement(
         peerID: String,
         nickname: String,
