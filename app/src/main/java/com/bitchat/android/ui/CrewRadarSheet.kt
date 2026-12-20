@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -778,6 +780,10 @@ private fun RadarCanvas(
         stringResource(R.string.crew_direction_w) to 270
     )
     val ringLabels = (1..3).map { formatDistance(scaleMeters * it / 3) }
+    // Where labels went last time, so that they stay put while the radar turns. Plain objects:
+    // updating them while drawing must not redraw.
+    val labelSlots = remember { HashMap<String, RadarLabelSlot>() }
+    val ringLabelAngle = remember { floatArrayOf(Float.NaN) }
     Canvas(modifier = modifier) {
         val turn = heading() ?: 0f
         val center = Offset(size.width / 2, size.height / 2)
@@ -837,65 +843,104 @@ private fun RadarCanvas(
                 topLeft = Offset(point.x - text.size.width / 2, point.y - text.size.height / 2)
             )
         }
-        ringLabels.forEachIndexed { index, label ->
-            val text = textMeasurer.measure(
-                label,
-                TextStyle(fontFamily = BitchatFontFamily, fontSize = 9.sp, color = palette.textTertiary)
+        val disc = 13.dp.toPx()
+        val gap = 3.dp.toPx()
+        val bounds = Rect(Offset.Zero, size)
+
+        // Everything with a place on the radar; the member at the center, if any, comes last.
+        class Marker(
+            val pin: CrewMemberPin,
+            val color: Color,
+            val isUrgent: Boolean,
+            val point: Offset,
+            val distance: Float
+        ) {
+            // Labels clear an urgent member's ring, not only its disc.
+            val reach: Float get() = if (isUrgent) disc * 1.55f else disc + 2.dp.toPx()
+        }
+        val markers = members.map { member ->
+            val distance = (member.vector.distanceMeters / scaleMeters).coerceAtMost(1.0) * radius
+            Marker(
+                member.pin,
+                member.color,
+                member.isUrgent,
+                at(member.vector.bearingDegrees.toFloat(), distance.toFloat()),
+                distance.toFloat()
             )
-            // Along the lower right diagonal of the screen, which never turns.
-            val distance = radius * (index + 1) / 3f
-            val angle = Math.toRadians(135.0)
-            drawText(
-                text,
-                topLeft = Offset(
-                    center.x + (sin(angle) * distance).toFloat() + 3.dp.toPx(),
-                    center.y - (cos(angle) * distance).toFloat() - text.size.height / 2
-                )
-            )
+        } + listOfNotNull(
+            (centerMark as? RadarCenterMark.Member)?.let { Marker(it.pin, it.color, it.isUrgent, center, 0f) }
+        )
+        val obstacles = markers.map { RadarObstacle(it.point, it.reach) } + listOfNotNull(
+            when (centerMark) {
+                is RadarCenterMark.Self -> RadarObstacle(center, 14.dp.toPx())
+                RadarCenterMark.Middle -> RadarObstacle(center, 9.dp.toPx())
+                is RadarCenterMark.Member -> null
+            }
+        ) + cardinals.map { (_, degrees) ->
+            // The compass letters turn with the radar.
+            RadarObstacle(at(degrees.toFloat(), radius + 12.dp.toPx()), 8.dp.toPx())
         }
 
-        val disc = 13.dp.toPx()
-        fun drawMember(pin: CrewMemberPin, color: Color, isUrgent: Boolean, point: Offset) {
-            val fill = if (isUrgent) colors.error else color
-            if (isUrgent) {
-                drawCircle(colors.error.copy(alpha = 0.18f), disc * 2.1f, point)
-                drawCircle(colors.error.copy(alpha = 0.35f), disc * 1.55f, point)
-            }
-            drawCircle(colors.surface, disc + 2.dp.toPx(), point)
-            drawCircle(fill, disc, point)
-            val initial = textMeasurer.measure(
-                pin.nickname.trim().firstOrNull()?.uppercase() ?: "#",
-                TextStyle(
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            )
-            drawText(
-                initial,
-                topLeft = Offset(point.x - initial.size.width / 2, point.y - initial.size.height / 2)
-            )
-            val label = textMeasurer.measure(
-                pin.nickname.take(12),
+        // Urgent names first, then from the crowded middle outwards.
+        val labelOrder = markers.indices.sortedWith(
+            compareByDescending<Int> { markers[it].isUrgent }.thenBy { markers[it].distance }
+        )
+        val nameTexts = markers.map { marker ->
+            textMeasurer.measure(
+                marker.pin.nickname.take(12),
                 TextStyle(
                     fontFamily = BitchatFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (isUrgent) colors.error else colors.onSurface
+                    color = if (marker.isUrgent) colors.error else colors.onSurface
                 ),
                 maxLines = 1
             )
-            drawText(
-                label,
-                topLeft = Offset(
-                    (point.x - label.size.width / 2)
-                        .coerceIn(0f, (size.width - label.size.width).coerceAtLeast(0f)),
-                    (point.y + disc + 3.dp.toPx())
-                        .coerceAtMost((size.height - label.size.height).coerceAtLeast(0f))
+        }
+        val placements = CrewRadarLayout.placeLabels(
+            labels = labelOrder.map { index ->
+                val text = nameTexts[index]
+                RadarLabel(
+                    markers[index].point,
+                    markers[index].reach,
+                    Size(text.size.width.toFloat(), text.size.height.toFloat())
                 )
+            },
+            obstacles = obstacles,
+            bounds = bounds,
+            gap = gap,
+            previous = labelOrder.map { labelSlots[markers[it].pin.fingerprint] }
+        )
+        labelSlots.clear()
+        labelOrder.forEachIndexed { order, index ->
+            labelSlots[markers[index].pin.fingerprint] = placements[order].first
+        }
+
+        val ringTexts = ringLabels.map {
+            textMeasurer.measure(
+                it,
+                TextStyle(fontFamily = BitchatFontFamily, fontSize = 9.sp, color = palette.textTertiary)
             )
         }
+        fun ringRects(angle: Float) = ringTexts.mapIndexed { index, text ->
+            CrewRadarLayout.ringLabelRect(
+                center,
+                radius * (index + 1) / 3f,
+                angle,
+                Size(text.size.width.toFloat(), text.size.height.toFloat()),
+                gap
+            )
+        }
+        // Fixed to the screen, on the diagonal that is clearest of members.
+        val ringAngle = CrewRadarLayout.ringLabelAngle(
+            ::ringRects,
+            obstacles,
+            placements.map { it.second },
+            bounds,
+            ringLabelAngle[0].takeIf { !it.isNaN() }
+        )
+        ringLabelAngle[0] = ringAngle
+        ringRects(ringAngle).forEachIndexed { index, rect -> drawText(ringTexts[index], topLeft = rect.topLeft) }
 
         when (centerMark) {
             is RadarCenterMark.Self -> {
@@ -915,14 +960,35 @@ private fun RadarCanvas(
                 drawLine(tint, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), 1.5.dp.toPx())
             }
         }
-        members.forEach { member ->
-            val distance = (member.vector.distanceMeters / scaleMeters).coerceAtMost(1.0) * radius
-            val point = at(member.vector.bearingDegrees.toFloat(), distance.toFloat())
-            drawMember(member.pin, member.color, member.isUrgent, point)
+        // The member at the center last, on top, so that it stays readable when someone is close.
+        markers.forEach { marker ->
+            val fill = if (marker.isUrgent) colors.error else marker.color
+            if (marker.isUrgent) {
+                drawCircle(colors.error.copy(alpha = 0.18f), disc * 2.1f, marker.point)
+                drawCircle(colors.error.copy(alpha = 0.35f), disc * 1.55f, marker.point)
+            }
+            drawCircle(colors.surface, disc + 2.dp.toPx(), marker.point)
+            drawCircle(fill, disc, marker.point)
+            val initial = textMeasurer.measure(
+                marker.pin.nickname.trim().firstOrNull()?.uppercase() ?: "#",
+                TextStyle(
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            )
+            drawText(
+                initial,
+                topLeft = Offset(
+                    marker.point.x - initial.size.width / 2,
+                    marker.point.y - initial.size.height / 2
+                )
+            )
         }
-        // On top, so that it stays readable when someone is close by.
-        if (centerMark is RadarCenterMark.Member) {
-            drawMember(centerMark.pin, centerMark.color, centerMark.isUrgent, center)
+        // Names on top of every marker.
+        labelOrder.forEachIndexed { order, index ->
+            drawText(nameTexts[index], topLeft = placements[order].second.topLeft)
         }
     }
 }
