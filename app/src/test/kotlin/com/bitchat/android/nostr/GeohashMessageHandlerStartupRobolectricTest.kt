@@ -54,7 +54,7 @@ class GeohashMessageHandlerStartupRobolectricTest {
         var deliveredMessages = 0
         val handler = GeohashMessageHandler(
             application = application,
-            repo = GeohashRepository(application, state, dataManager),
+            repo = GeohashRepository(application, state, dataManager, scope),
             scope = scope,
             dataManager = dataManager,
             addChannelMessage = { _, _ -> deliveredMessages++ },
