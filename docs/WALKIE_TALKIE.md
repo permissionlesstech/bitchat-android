@@ -1,4 +1,4 @@
-# Walkie-talkie mode (Android)
+# Walkie-talkie mode (Android and Wear OS)
 
 A dedicated push-to-talk screen for live voice. It adds no new wire format: every
 transmission uses [Live voice v1](LIVE_VOICE_V1.md) while the finger is down and
@@ -57,3 +57,37 @@ live in that conversation.
 | Active talkers and playback loudness | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel` |
 
 Unit tests live in `app/src/test/java/com/bitchat/android/ui/walkie/`.
+
+## Wear OS
+
+The watch has the same walkie-talkie, built on the same shared code. It
+compiles `WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from `app/` through
+`sharedSourceIncludes` in `wear/build.gradle.kts`, so hold, tail, minimum length,
+60 s cap and cancel distance match the phone exactly. Only the screen is
+watch-specific.
+
+| Conversation | Entry point | Target |
+| --- | --- | --- |
+| Public `#mesh` | Swipe left from the chat (the page after the menu pages) | `#mesh` broadcast |
+| 1:1 private chat | Tap the DM header to open the peer's details, then **Walkie-talkie** | Noise-encrypted DM |
+
+- **Round layout.** A channel line at the top (`#mesh · N` or `@name`, with a dot
+  that pulses while a live link is up) sits above a centred pad. The talker's
+  name replaces the prompt under the pad while someone is talking. The status lines go
+  below it, and the 60 s clock is drawn as an arc along the bezel.
+- **Gestures.** The pad consumes the whole hold, so a slide to cancel never
+  turns into a page swipe or swipe-to-dismiss. The pager and the dismiss gesture
+  are not switched off mid-hold, because doing so restarts the pointer stream
+  and would end the hold.
+- **Haptics.** A knock when going on air, a tick when cancel arms, and a click
+  or reject buzz for sent and cancelled.
+- **Listening.** The open walkie page claims the conversation as visible, so
+  incoming live bursts auto-play exactly as they do in the watch chat.
+- **Safety.** Leaving the page, swiping away from it, or the app stopping
+  mid-hold always closes the microphone and drops the audio. The screen stays
+  awake while the page is showing.
+
+| Piece | File |
+| --- | --- |
+| Watch screen, pad, bezel clock, haptics | `wear/src/main/java/com/bitchat/watch/ui/WalkieTalkieScreen.kt` |
+| `#mesh` page and DM route | `wear/src/main/java/com/bitchat/watch/ui/ChatMenuScreen.kt`, `wear/src/main/java/com/bitchat/watch/MainActivity.kt` |
