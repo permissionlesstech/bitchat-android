@@ -116,8 +116,10 @@ That command:
 2. verifies every canonical unsigned artifact's GitHub attestation against this
    repository, `.github/workflows/release.yml`, the requested tag ref, and a
    GitHub-hosted runner;
-3. requires `BITCHAT_SHA256SUMS` to cover the complete expected release inventory
-   exactly once and verifies every digest;
+3. requires `BITCHAT_SHA256SUMS` and `BITCHAT_SHA256SUMS.unsigned` to cover
+   their complete expected inventories exactly once, verifies their attested
+   digests agree (including `BUILDINFO.json` against `BITCHAT_BUILDINFO.json`),
+   and verifies every asset digest;
 4. verifies the four installable APK signatures with `apksigner` and requires
    each signer to match `BITCHAT_GITHUB_RELEASE_CERT_SHA256` in the checked-out
    `gradle.properties`;
