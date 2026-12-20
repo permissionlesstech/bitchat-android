@@ -212,9 +212,11 @@ object ContactDirectory {
         if (prefix.isBlank()) return null
         return try {
             FavoritesPersistenceService.shared.getAllRelationships()
-                .asSequence()
                 .mapNotNull { it.peerNostrPublicKey?.let { npub -> ContactIdentityResolver.nostrPubkeyHex(npub) } }
-                .firstOrNull { it.startsWith(prefix, ignoreCase = true) }
+                .map { it.lowercase() }
+                .filter { it.startsWith(prefix, ignoreCase = true) }
+                .distinct()
+                .singleOrNull()
         } catch (_: Exception) {
             null
         }
