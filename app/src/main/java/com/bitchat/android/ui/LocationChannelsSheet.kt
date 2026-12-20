@@ -123,6 +123,7 @@ fun LocationChannelsSheet(
     val bookmarkNames by bookmarksStore.bookmarkNames.collectAsStateWithLifecycle()
     val geohashParticipantCounts by viewModel.geohashParticipantCounts.collectAsStateWithLifecycle()
     val wifiAwareEnabled by WifiAwareController.enabled.collectAsStateWithLifecycle()
+    val localMeshEnabled by com.bitchat.android.service.MeshServicePreferences.localMeshEnabled.collectAsStateWithLifecycle()
 
     var customGeohash by remember { mutableStateOf("") }
     var customError by remember { mutableStateOf<String?>(null) }
@@ -228,19 +229,27 @@ fun LocationChannelsSheet(
                             ) {
                                 ChannelOptionRow(
                                     title = meshTitleWithCount(viewModel),
-                                    subtitle = stringResource(
-                                        if (wifiAwareEnabled) {
-                                            R.string.location_bluetooth_wifi_subtitle
-                                        } else {
-                                            R.string.location_bluetooth_subtitle
-                                        },
-                                        meshRangeString()
-                                    ),
+                                    subtitle = if (!localMeshEnabled) {
+                                        stringResource(R.string.location_mesh_disabled_subtitle)
+                                    } else {
+                                        stringResource(
+                                            if (wifiAwareEnabled) {
+                                                R.string.location_bluetooth_wifi_subtitle
+                                            } else {
+                                                R.string.location_bluetooth_subtitle
+                                            },
+                                            meshRangeString()
+                                        )
+                                    },
                                     isSelected = selectedChannel is ChannelID.Mesh,
                                     participantCount = meshCount(viewModel),
                                     titleColor = standardBlue,
                                     titleBold = meshCount(viewModel) > 0,
                                     onClick = {
+                                        if (!localMeshEnabled) {
+                                            com.bitchat.android.service.MeshServicePreferences.ensureInitialized(context)
+                                            com.bitchat.android.service.MeshServicePreferences.setLocalMeshEnabled(true)
+                                        }
                                         locationManager.select(ChannelID.Mesh)
                                         onDismiss()
                                     }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="continue_internet_only">Continue with internet channels</string>
-    <string name="internet_only_explanation">You can skip nearby-device and location permissions and choose internet channels or message contacts over the internet. Nearby mesh will be unavailable. To use nearby mesh later, grant its permissions in Android settings, enable its transports in Debug Settings, and restart the app.</string>
+    <string name="internet_only_explanation">You can skip nearby-device and location permissions and use internet channels or message contacts over the internet. Nearby mesh will be unavailable until you turn on Nearby mesh in Settings.</string>
     <string name="cashu_pay_via">pay via Cashu</string>
     <string name="cashu_payment_description">Cashu payment</string>
     <string name="cashu_copy_token">Copy token</string>
@@ -430,6 +430,8 @@
   <string name="cd_remove_bookmark">Remove bookmark</string>
   <string name="cd_teleport">Teleport</string>
   <string name="notification_action_quit_bitchat">Quit bitchat</string>
+  <string name="about_nearby_mesh_title">Nearby Mesh</string>
+  <string name="about_nearby_mesh_desc">Connect with nearby devices over Bluetooth and Wi-Fi Aware</string>
   <string name="about_background_title">Run in Background</string>
   <string name="about_background_desc">Keep mesh active when app is closed (foreground service)</string>
   <string name="cd_leave_channel">Leave channel</string>
@@ -449,6 +451,7 @@
   <string name="cd_end_to_end_encryption">End-to-End Encryption</string>
   <string name="location_bluetooth_subtitle">Bluetooth • %1$s</string>
   <string name="location_bluetooth_wifi_subtitle">Bluetooth • Wifi • %1$s</string>
+  <string name="location_mesh_disabled_subtitle">Nearby mesh is off • tap to enable</string>
 
   <string name="image_page_of">Image %1$d of %2$d</string>
   <string name="image_unavailable">Image unavailable</string>

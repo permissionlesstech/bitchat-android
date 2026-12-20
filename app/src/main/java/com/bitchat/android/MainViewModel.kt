@@ -38,6 +38,9 @@ class MainViewModel : ViewModel() {
     private val _isBluetoothCheckSkipped = MutableStateFlow(false)
     val isBluetoothCheckSkipped: StateFlow<Boolean> = _isBluetoothCheckSkipped.asStateFlow()
 
+    private val _isLocalTransportsActive = MutableStateFlow(false)
+    val isLocalTransportsActive: StateFlow<Boolean> = _isLocalTransportsActive.asStateFlow()
+
     // Public update functions for MainActivity
     fun updateOnboardingState(state: OnboardingState) {
         _onboardingState.value = state
@@ -73,5 +76,9 @@ class MainViewModel : ViewModel() {
 
     fun skipBluetoothCheck() {
         _isBluetoothCheckSkipped.value = true
+    }
+
+    fun setLocalTransportsActive(active: Boolean) {
+        _isLocalTransportsActive.value = active
     }
 }

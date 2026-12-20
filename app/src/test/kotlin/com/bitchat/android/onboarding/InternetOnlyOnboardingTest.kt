@@ -42,6 +42,8 @@ class InternetOnlyOnboardingTest {
         DebugPreferenceManager.init(application)
         DebugPreferenceManager.setBleEnabled(true)
         DebugPreferenceManager.setWifiAwareEnabled(false)
+        MeshServicePreferences.init(application)
+        MeshServicePreferences.setLocalMeshEnabled(true)
         BackgroundLocationPreferenceManager.setSkipped(application, false)
         permissions = spy(PermissionManager(application))
         // JVM tests do not load app string resources. Keep real permission state
@@ -77,10 +79,12 @@ class InternetOnlyOnboardingTest {
         assertEquals(0, failures)
         assertFalse(permissions.isFirstTimeLaunch())
         assertFalse(permissions.areRequiredPermissionsGranted())
+        assertFalse(MeshServicePreferences.isLocalMeshEnabled())
+        assertTrue(DebugPreferenceManager.getBleEnabled())
     }
 
     @Test
-    fun `skipping disables transports and does not repeat the notification prompt`() {
+    fun `skipping disables local mesh preference without altering debug transport toggles`() {
         coordinator.skipLocalPermissions()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
         assertEquals(1, completed)
@@ -88,7 +92,8 @@ class InternetOnlyOnboardingTest {
         assertEquals(0, failures)
         assertTrue(permissions.getUnrequestedOptionalPermissions().isEmpty())
         assertFalse(permissions.areRequiredPermissionsGranted())
-        assertFalse(DebugPreferenceManager.getBleEnabled())
+        assertFalse(MeshServicePreferences.isLocalMeshEnabled())
+        assertTrue(DebugPreferenceManager.getBleEnabled())
         assertFalse(DebugPreferenceManager.getWifiAwareEnabled())
     }
 

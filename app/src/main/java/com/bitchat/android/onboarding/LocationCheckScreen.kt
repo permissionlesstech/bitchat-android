@@ -206,10 +206,6 @@ private fun LocationNotAvailableContent(
         verticalArrangement = Arrangement.spacedBy(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.continue_internet_only))
-        }
-
         // Error icon
         Icon(
             imageVector = Icons.Filled.ErrorOutline,
@@ -244,6 +240,10 @@ private fun LocationNotAvailableContent(
                 modifier = Modifier.padding(16.dp),
                 textAlign = TextAlign.Center
             )
+        }
+
+        TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.continue_internet_only))
         }
     }
 }

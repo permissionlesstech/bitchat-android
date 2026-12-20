@@ -173,6 +173,7 @@ object WifiAwareController {
     fun startIfPossible() {
         val reusableService = synchronized(lifecycleLock) {
             if (!_enabled.value) return
+            if (!com.bitchat.android.service.MeshServicePreferences.isLocalMeshEnabled(true)) return
             if (heldForHotspot()) {
                 Log.d(TAG, "Not starting Wi-Fi Aware: held down for the hotspot")
                 return

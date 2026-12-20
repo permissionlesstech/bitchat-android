@@ -35,7 +35,8 @@ fun PermissionExplanationScreen(
     modifier: Modifier,
     permissionCategories: List<PermissionCategory>,
     onContinue: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
@@ -156,13 +157,28 @@ fun PermissionExplanationScreen(
                 containerColor = colorScheme.primary
             )
         ) {
+            Text(
+                text = stringResource(R.string.grant_permissions),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = BitchatFontFamily,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+        if (onOpenSettings != null) {
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
                 Text(
-                    text = stringResource(R.string.grant_permissions),
+                    text = stringResource(R.string.open_settings),
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = BitchatFontFamily,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = BitchatFontFamily
                     )
                 )
+            }
         }
         TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.continue_internet_only))

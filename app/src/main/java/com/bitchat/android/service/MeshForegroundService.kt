@@ -82,8 +82,12 @@ class MeshForegroundService : Service() {
         }
 
         private fun localTransportsEnabled(context: Context): Boolean {
-            // Boot and process start can call start() before the activity. Read the
-            // same persisted toggles skip-local-permissions writes.
+            // Boot and process start can call start() before the activity. Respect both
+            // the user-facing Nearby mesh preference and developer transport toggles.
+            MeshServicePreferences.ensureInitialized(context)
+            if (!MeshServicePreferences.isLocalMeshEnabled(true)) {
+                return false
+            }
             try {
                 com.bitchat.android.ui.debug.DebugPreferenceManager.init(context.applicationContext)
             } catch (_: Exception) { }
@@ -240,7 +244,9 @@ class MeshForegroundService : Service() {
     }
 
     private fun canRunInBackground(): Boolean =
-        MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
+        localTransportsEnabled(this) &&
+            MeshServicePreferences.isBackgroundEnabled(true) &&
+            hasAllRequiredPermissions()
 
     private fun ensureMeshStarted() {
         if (isShuttingDown) return
@@ -271,7 +277,7 @@ class MeshForegroundService : Service() {
             return
         }
         val count = getUnifiedActivePeerCount()
-        if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
+        if (localTransportsEnabled(this) && MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
             val nowMs = android.os.SystemClock.elapsedRealtime()
             if (shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)) {
                 pendingNotificationJob?.cancel()

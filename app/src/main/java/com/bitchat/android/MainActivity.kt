@@ -47,8 +47,10 @@ import com.bitchat.android.ui.OrientationAwareActivity
 import com.bitchat.android.ui.theme.BitchatTheme
 import com.bitchat.android.wifiaware.WifiAwareController
 import com.bitchat.android.nostr.PoWPreferenceManager
+import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.services.VerificationService
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class MainActivity : OrientationAwareActivity() {
@@ -196,6 +198,15 @@ class MainActivity : OrientationAwareActivity() {
                 }
             }
         }
+
+        // React immediately when the user toggles Nearby mesh in Settings or Channels.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                MeshServicePreferences.localMeshEnabled.drop(1).collect { enabled ->
+                    handleLocalMeshPreferenceChanged(enabled)
+                }
+            }
+        }
         
         // Only start onboarding process if we're in the initial CHECKING state
         // This prevents restarting onboarding on configuration changes
@@ -310,7 +321,10 @@ class MainActivity : OrientationAwareActivity() {
                     onSkip = {
                         mainViewModel.updateOnboardingState(OnboardingState.PERMISSION_REQUESTING)
                         onboardingCoordinator.skipLocalPermissions()
-                    }
+                    },
+                    onOpenSettings = if (!permissionManager.isFirstTimeLaunch()) {
+                        { onboardingCoordinator.openAppSettings() }
+                    } else null
                 )
             }
 
@@ -745,8 +759,7 @@ class MainActivity : OrientationAwareActivity() {
                 // Internet conversations remain usable without local transport permissions.
                 unifiedMeshService.delegate = chatViewModel
                 if (localTransportsEnabled() && permissionManager.areRequiredPermissionsGranted()) {
-                    unifiedMeshService.startServices()
-                    startMeshForegroundServiceBestEffort()
+                    startLocalTransports()
                 } else {
                     pauseLocalMesh()
                 }
@@ -767,17 +780,70 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
     
-    private fun localTransportsEnabled(): Boolean =
-        com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) ||
-            com.bitchat.android.ui.debug.DebugPreferenceManager.getWifiAwareEnabled(false)
+    private fun localTransportsEnabled(): Boolean {
+        MeshServicePreferences.ensureInitialized(applicationContext)
+        if (!MeshServicePreferences.isLocalMeshEnabled(true)) {
+            return false
+        }
+        return try {
+            com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) ||
+                com.bitchat.android.ui.debug.DebugPreferenceManager.getWifiAwareEnabled(false)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun startLocalTransports() {
+        unifiedMeshService.startServices()
+        startMeshForegroundServiceBestEffort()
+        WifiAwareController.startIfPossible()
+        mainViewModel.setLocalTransportsActive(true)
+    }
 
     private fun pauseLocalMesh() {
         pendingMeshForegroundServiceStart = false
+        mainViewModel.setLocalTransportsActive(false)
         meshService.setBleTransportEnabled(false)
-        com.bitchat.android.wifiaware.WifiAwareController.stop()
+        WifiAwareController.stop()
         // stopService releases the notification/service without the ACTION_STOP
         // handler destroying the shared mesh instance needed by the chat UI.
         stopService(Intent(this, com.bitchat.android.service.MeshForegroundService::class.java))
+    }
+
+    private fun handleLocalMeshPreferenceChanged(enabled: Boolean) {
+        if (mainViewModel.onboardingState.value != OnboardingState.COMPLETE) return
+        if (!enabled) {
+            if (mainViewModel.isLocalTransportsActive.value) {
+                pauseLocalMesh()
+            }
+            return
+        }
+        if (!permissionManager.areRequiredPermissionsGranted()) {
+            mainViewModel.updateOnboardingState(OnboardingState.PERMISSION_EXPLANATION)
+            return
+        }
+        val currentBluetoothStatus = bluetoothStatusManager.checkBluetoothStatus()
+        val bleRequired = try {
+            com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true)
+        } catch (_: Exception) {
+            true
+        }
+        if (bleRequired && currentBluetoothStatus != BluetoothStatus.ENABLED && !mainViewModel.isBluetoothCheckSkipped.value) {
+            mainViewModel.updateBluetoothStatus(currentBluetoothStatus)
+            mainViewModel.updateOnboardingState(OnboardingState.BLUETOOTH_CHECK)
+            mainViewModel.updateBluetoothLoading(false)
+            return
+        }
+        val currentLocationStatus = locationStatusManager.checkLocationStatus()
+        if (currentLocationStatus != LocationStatus.ENABLED) {
+            mainViewModel.updateLocationStatus(currentLocationStatus)
+            mainViewModel.updateOnboardingState(OnboardingState.LOCATION_CHECK)
+            mainViewModel.updateLocationLoading(false)
+            return
+        }
+        if (!mainViewModel.isLocalTransportsActive.value && localTransportsEnabled()) {
+            startLocalTransports()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -805,23 +871,37 @@ class MainActivity : OrientationAwareActivity() {
         // Revoke stale live-location work before any resumed UI can use cached channels.
         LocationChannelManager.getInstance(applicationContext).syncPermissionState()
 
+        if (mainViewModel.onboardingState.value == OnboardingState.PERMISSION_EXPLANATION &&
+            permissionManager.areRequiredPermissionsGranted()
+        ) {
+            handleOnboardingComplete()
+            return
+        }
+
         // Check Bluetooth and Location status on resume and handle accordingly
         if (mainViewModel.onboardingState.value == OnboardingState.COMPLETE) {
             // Reattach mesh delegate to new ChatViewModel instance after Activity recreation
             try { unifiedMeshService.delegate = chatViewModel } catch (_: Exception) { }
             if (!localTransportsEnabled() || !permissionManager.areRequiredPermissionsGranted()) {
-                pauseLocalMesh()
+                if (!permissionManager.areRequiredPermissionsGranted() && MeshServicePreferences.isLocalMeshEnabled(true)) {
+                    MeshServicePreferences.setLocalMeshEnabled(false)
+                }
+                if (mainViewModel.isLocalTransportsActive.value) {
+                    pauseLocalMesh()
+                }
                 return
             }
 
-            // Check radios before restarting BLE or the foreground service. A
+            // Check radios before starting or keeping local transports active. A
             // disabled adapter or location services used to leave them running
             // because the failure branches only switched screens.
             val currentBluetoothStatus = bluetoothStatusManager.checkBluetoothStatus()
             val bleRequired = try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
             if (bleRequired && currentBluetoothStatus != BluetoothStatus.ENABLED && !mainViewModel.isBluetoothCheckSkipped.value) {
                 Log.w("MainActivity", "Bluetooth disabled while app was backgrounded")
-                pauseLocalMesh()
+                if (mainViewModel.isLocalTransportsActive.value) {
+                    pauseLocalMesh()
+                }
                 mainViewModel.updateBluetoothStatus(currentBluetoothStatus)
                 mainViewModel.updateOnboardingState(OnboardingState.BLUETOOTH_CHECK)
                 mainViewModel.updateBluetoothLoading(false)
@@ -831,16 +911,22 @@ class MainActivity : OrientationAwareActivity() {
             val currentLocationStatus = locationStatusManager.checkLocationStatus()
             if (currentLocationStatus != LocationStatus.ENABLED) {
                 Log.w("MainActivity", "Location services disabled while app was backgrounded")
-                pauseLocalMesh()
+                if (mainViewModel.isLocalTransportsActive.value) {
+                    pauseLocalMesh()
+                }
                 mainViewModel.updateLocationStatus(currentLocationStatus)
                 mainViewModel.updateOnboardingState(OnboardingState.LOCATION_CHECK)
                 mainViewModel.updateLocationLoading(false)
                 return
             }
 
-            unifiedMeshService.startServices()
-            startMeshForegroundServiceBestEffort()
-            com.bitchat.android.wifiaware.WifiAwareController.startIfPossible()
+            if (!mainViewModel.isLocalTransportsActive.value) {
+                // Only start local transports when transitioning from skipped/paused/disabled to enabled.
+                startLocalTransports()
+            } else {
+                // Already active: avoid restarting BLE services/foreground service on every resume.
+                WifiAwareController.startIfPossible()
+            }
         }
     }
     

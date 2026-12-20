@@ -136,6 +136,8 @@ class OnboardingCoordinator(
             }
             else -> {
                 Log.d(TAG, "Local permissions denied; continuing with internet channels")
+                com.bitchat.android.service.MeshServicePreferences.ensureInitialized(activity)
+                com.bitchat.android.service.MeshServicePreferences.setLocalMeshEnabled(false)
                 completeOnboarding()
             }
         }
@@ -173,12 +175,10 @@ class OnboardingCoordinator(
     }
 
     fun skipLocalPermissions() {
-        // Use existing transport controls so the choice survives restarts and
-        // identity resets. Users can re-enable them in Debug Settings.
-        com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().apply {
-            setBleEnabled(false)
-            setWifiAwareEnabled(false)
-        }
+        // Persist user-facing Nearby mesh preference so the choice survives restarts
+        // without altering developer transport toggles in Debug Settings.
+        com.bitchat.android.service.MeshServicePreferences.ensureInitialized(activity)
+        com.bitchat.android.service.MeshServicePreferences.setLocalMeshEnabled(false)
         permissionManager.markOptionalPermissionsRequested(
             permissionManager.getUnrequestedOptionalPermissions()
         )

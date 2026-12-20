@@ -512,6 +512,7 @@ fun AboutSheet(
                         val powEnabled by PoWPreferenceManager.powEnabled.collectAsState()
                         val powDifficulty by PoWPreferenceManager.powDifficulty.collectAsState()
                         val spamFilterEnabled by SpamFilterPreferences.enabled.collectAsState()
+                        val localMeshEnabled by com.bitchat.android.service.MeshServicePreferences.localMeshEnabled.collectAsStateWithLifecycle()
                         var backgroundEnabled by remember { mutableStateOf(com.bitchat.android.service.MeshServicePreferences.isBackgroundEnabled(true)) }
                         var liveVoiceEnabled by remember {
                             mutableStateOf(com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context))
@@ -531,12 +532,34 @@ fun AboutSheet(
                                 shape = AboutCardShape
                             ) {
                                 Column {
+                                    // Nearby Mesh Toggle
+                                    SettingsToggleRow(
+                                        icon = Icons.Filled.Bluetooth,
+                                        title = stringResource(R.string.about_nearby_mesh_title),
+                                        subtitle = stringResource(R.string.about_nearby_mesh_desc),
+                                        checked = localMeshEnabled,
+                                        onCheckedChange = { enabled ->
+                                            com.bitchat.android.service.MeshServicePreferences.ensureInitialized(context)
+                                            com.bitchat.android.service.MeshServicePreferences.setLocalMeshEnabled(enabled)
+                                            if (enabled) {
+                                                onDismiss()
+                                            }
+                                        }
+                                    )
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 54.dp),
+                                        thickness = 1.dp,
+                                        color = colorScheme.outlineVariant
+                                    )
+
                                     // Background Mode Toggle
                                     SettingsToggleRow(
                                         icon = Icons.Filled.Bluetooth,
                                         title = stringResource(R.string.about_background_title),
                                         subtitle = stringResource(R.string.about_background_desc),
                                         checked = backgroundEnabled,
+                                        enabled = localMeshEnabled,
                                         onCheckedChange = { enabled ->
                                             backgroundEnabled = enabled
                                             com.bitchat.android.service.MeshServicePreferences.setBackgroundEnabled(enabled)

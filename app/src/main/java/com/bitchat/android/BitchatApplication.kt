@@ -54,8 +54,9 @@ class BitchatApplication : Application() {
         // Initialize chat UI mode (matrix transcript vs bubbles)
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
-        // Initialize debug preference manager (persists debug toggles)
+        // Initialize debug and mesh service preferences before transport controllers
         try { com.bitchat.android.ui.debug.DebugPreferenceManager.init(this) } catch (_: Exception) { }
+        try { com.bitchat.android.service.MeshServicePreferences.init(this) } catch (_: Exception) { }
 
         // Initialize Wi‑Fi Aware controller with persisted default
         try {
@@ -79,9 +80,6 @@ class BitchatApplication : Application() {
         // Own relay connectivity, selected-channel subscriptions, and presence scheduling at the
         // process level so closing the Activity does not disconnect Nostr.
         try { com.bitchat.android.nostr.NostrBackgroundRuntime.initialize(this) } catch (_: Exception) { }
-
-        // Initialize mesh service preferences
-        try { com.bitchat.android.service.MeshServicePreferences.init(this) } catch (_: Exception) { }
 
         // Proactively start the foreground service to keep mesh alive
         try { com.bitchat.android.service.MeshForegroundService.start(this) } catch (_: Exception) { }
