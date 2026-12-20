@@ -18,6 +18,7 @@ import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,6 +28,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -251,6 +253,73 @@ class MessageHandlerTest {
     }
 
     @Test
+    fun `an encrypted private photo takes the ID both ends derive and is acknowledged by it`() {
+        runBlocking {
+            val sharedID = receiveEncryptedPhoto(alreadyHere = false)
+
+            argumentCaptor<com.bitchat.android.model.BitchatMessage>().apply {
+                verify(delegate).onMessageReceived(capture())
+                assertEquals(sharedID, firstValue.id)
+            }
+            verify(delegate).encryptForPeer(eq(deliveryAck(sharedID)), eq(peerID))
+        }
+    }
+
+    @Test
+    fun `a resent photo that is already here is acknowledged again but not stored twice`() {
+        runBlocking {
+            val sharedID = receiveEncryptedPhoto(alreadyHere = true)
+
+            verify(delegate, never()).onMessageReceived(any())
+            verify(delegate).encryptForPeer(eq(deliveryAck(sharedID)), eq(peerID))
+        }
+    }
+
+    private suspend fun receiveEncryptedPhoto(alreadyHere: Boolean): String {
+        val fileName = "img_20260101_000000_11111111-2222-3333-4444-555555555555.jpg"
+        val sharedID = com.bitchat.android.model.PrivateMediaMessageIdentity
+            .stableID(peerID, myPeerID, fileName)!!
+        val file = BitchatFilePacket(
+            fileName = fileName,
+            fileSize = 4,
+            mimeType = "image/jpeg",
+            content = byteArrayOf(1, 2, 3, 4)
+        )
+        val ciphertext = byteArrayOf(0x41, 0x42, 0x43)
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(
+            NoiseDecryptionResult(
+                NoisePayload(NoisePayloadType.FILE_TRANSFER, file.encode()!!).encode(),
+                authenticatedSession
+            )
+        )
+        whenever(delegate.hasMessage(sharedID)).thenReturn(alreadyHere)
+        whenever(delegate.getPeerNickname(peerID)).thenReturn(nickname)
+        whenever(delegate.getMyNickname()).thenReturn("me")
+        whenever(delegate.encryptForPeer(any(), eq(peerID))).thenReturn(byteArrayOf(0x55))
+
+        handler.handleNoiseEncrypted(
+            RoutedPacket(
+                BitchatPacket(
+                    version = 2u,
+                    type = MessageType.NOISE_ENCRYPTED.value,
+                    senderID = peerID.hexToBytes(),
+                    recipientID = myPeerID.hexToBytes(),
+                    timestamp = System.currentTimeMillis().toULong(),
+                    payload = ciphertext,
+                    signature = signature,
+                    ttl = 7u
+                ),
+                peerID,
+                "direct-link"
+            )
+        )
+        return sharedID
+    }
+
+    private fun deliveryAck(messageID: String): ByteArray =
+        NoisePayload(NoisePayloadType.DELIVERED, messageID.toByteArray(Charsets.UTF_8)).encode()
+
+    @Test
     fun `valid encrypted peer state is delivered and malformed state is ignored`() = runBlocking {
         val state = AuthenticatedPeerState(PeerCapabilities.PRIVATE_MEDIA, signingKey)
         val validCiphertext = byteArrayOf(0x31)
@@ -376,6 +445,7 @@ class MessageHandlerTest {
 
     @Test
     fun `repeated decrypt failures reset stale session and re-handshake`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         val packet = encryptedPacket()
@@ -393,6 +463,7 @@ class MessageHandlerTest {
 
     @Test
     fun `successful decrypt resets the failure counter`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         val plaintext = NoisePayload(NoisePayloadType.DELIVERED, "id-1".toByteArray()).encode()
         whenever(delegate.decryptFromPeer(any(), eq(peerID)))
@@ -412,17 +483,70 @@ class MessageHandlerTest {
     }
 
     @Test
-    fun `decrypt failures without an established session never reset`() = runBlocking {
+    fun `decrypt failures without an established session start a handshake for verified peer`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
         whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
         whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
         val packet = encryptedPacket()
 
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        verify(delegate, never()).removeNoiseSession(any())
+        verify(delegate).initiateNoiseHandshake(peerID)
+    }
+
+    @Test
+    fun `decrypt failures from unknown or unverified peers never initiate handshake or reset`() = runBlocking {
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        val packet = encryptedPacket()
+
+        // Unknown peer (getPeerInfo == null)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        // Known but unverified peer
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo(isVerified = false))
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+
+        verify(delegate, never()).removeNoiseSession(any())
+        verify(delegate, never()).initiateNoiseHandshake(any())
+    }
+
+    @Test
+    fun `decrypt failures with invalid packet signature never initiate handshake or reset`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.verifyEd25519Signature(any(), any(), any())).thenReturn(false)
+        val signedPacket = encryptedPacket(signature = signature)
+
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(signedPacket, peerID, "direct-link")))
+
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(true)
         repeat(4) {
-            assertFalse(handler.handleNoiseEncrypted(RoutedPacket(packet, peerID, "direct-link")))
+            assertFalse(handler.handleNoiseEncrypted(RoutedPacket(signedPacket, peerID, "direct-link")))
         }
 
         verify(delegate, never()).removeNoiseSession(any())
         verify(delegate, never()).initiateNoiseHandshake(any())
+    }
+
+    @Test
+    fun `relayed decrypt failure is ignored when another transport holds an established session`() = runBlocking {
+        whenever(delegate.getPeerInfo(peerID)).thenReturn(verifiedPeerInfo())
+        whenever(delegate.decryptFromPeer(any(), eq(peerID))).thenReturn(null)
+        whenever(delegate.hasNoiseSession(peerID)).thenReturn(false)
+        whenever(delegate.hasOtherTransportNoiseSession(peerID)).thenReturn(true)
+        val bridgedPacket = encryptedPacket(ttl = (AppConstants.MESSAGE_TTL_HOPS.toInt() - 1).toUByte())
+
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(bridgedPacket, peerID, "direct-link")))
+
+        verify(delegate, never()).initiateNoiseHandshake(any())
+
+        // Direct packet on this transport (full TTL) still initiates recovery.
+        val directPacket = encryptedPacket(ttl = AppConstants.MESSAGE_TTL_HOPS)
+        assertFalse(handler.handleNoiseEncrypted(RoutedPacket(directPacket, peerID, "direct-link")))
+        verify(delegate).initiateNoiseHandshake(peerID)
     }
 
     @Test
@@ -435,14 +559,29 @@ class MessageHandlerTest {
         assertTrue(handler.handleNoiseEncrypted(RoutedPacket(encryptedPacket(), peerID, "direct-link")))
     }
 
-    private fun encryptedPacket(): BitchatPacket = BitchatPacket(
+    private fun verifiedPeerInfo(isVerified: Boolean = true): PeerInfo = PeerInfo(
+        id = peerID,
+        nickname = nickname,
+        isConnected = true,
+        isDirectConnection = true,
+        noisePublicKey = noiseKey,
+        signingPublicKey = signingKey,
+        isVerifiedNickname = isVerified,
+        lastSeen = System.currentTimeMillis()
+    )
+
+    private fun encryptedPacket(
+        ttl: UByte = AppConstants.MESSAGE_TTL_HOPS,
+        signature: ByteArray? = null
+    ): BitchatPacket = BitchatPacket(
         version = 1u,
         type = MessageType.NOISE_ENCRYPTED.value,
         senderID = peerID.hexToBytes(),
         recipientID = myPeerID.hexToBytes(),
         timestamp = System.currentTimeMillis().toULong(),
         payload = byteArrayOf(0x41, 0x42, 0x43),
-        ttl = 7u
+        signature = signature,
+        ttl = ttl
     )
 
     private fun announcePacket(
@@ -483,4 +622,29 @@ class MessageHandlerTest {
         isVerifiedNickname = true,
         lastSeen = System.currentTimeMillis()
     )
+
+    @Test
+    fun `group messages are delivered only when acceptable`() {
+        val nowMs = 1_700_000_000_000L
+        val envelope = listOf(1 to 16, 2 to 4, 3 to 12, 4 to 17).flatMap { (type, length) ->
+            listOf(type.toByte(), 0, length.toByte()) + List(length) { 0x2A.toByte() }
+        }.toByteArray()
+        fun routed(timestampMs: Long) = RoutedPacket(
+            BitchatPacket(
+                type = MessageType.GROUP_MESSAGE.value,
+                senderID = ByteArray(8) { 0x22 },
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = timestampMs.toULong(),
+                payload = envelope,
+                ttl = 7u
+            ),
+            peerID
+        )
+
+        assertFalse(handler.handleGroupMessage(routed(nowMs + 120_001), nowMs))
+        verify(delegate, never()).onGroupMessageReceived(any(), any())
+
+        assertTrue(handler.handleGroupMessage(routed(nowMs), nowMs))
+        verify(delegate).onGroupMessageReceived(eq(envelope), eq(nowMs))
+    }
 }

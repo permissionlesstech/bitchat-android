@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.features.media.remote.InternetMediaSender
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.PreparedPrivateMediaTransfer
@@ -15,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -43,6 +46,7 @@ class MediaSendingManagerMigrationTest {
     private val peerID = "8877665544332211"
     private lateinit var state: ChatState
     private lateinit var mesh: MeshService
+    private val internetMedia = mock<InternetMediaSender>()
     private lateinit var manager: MediaSendingManager
     private lateinit var file: File
     private lateinit var conversationRepository: ConversationRepository
@@ -69,6 +73,7 @@ class MediaSendingManagerMigrationTest {
             MessageManager(state),
             mock(),
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
             getMeshService = { mesh }
         )
@@ -122,6 +127,7 @@ class MediaSendingManagerMigrationTest {
                 MessageManager(state),
                 mock(),
                 CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+                internetMedia = mock(),
                 mediaWorkDispatcher = dispatcher,
                 getMeshService = { mesh }
             )
@@ -163,7 +169,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -183,6 +190,31 @@ class MediaSendingManagerMigrationTest {
         assertEquals(1, state.privateChats.value[peerID]?.size)
         verify(mesh, times(2)).prepareFilePrivate(eq(peerID), any(), any(), eq(false))
         verify(mesh, never()).sendFilePrivate(any(), any())
+    }
+
+    @Test
+    fun `a sent private photo is named like iOS and stored under the transfer's shared ID`() {
+        val sharedID = "media-00112233445566778899aabbccddeeff"
+        val sentNames = mutableListOf<String>()
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer { invocation ->
+                sentNames += invocation.getArgument<com.bitchat.android.model.BitchatFilePacket>(1).fileName
+                PrivateMediaPreparation.Ready(
+                    PreparedPrivateMediaTransfer(
+                        transferId = invocation.getArgument(2),
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = sharedID
+                    ) { true }
+                )
+            }
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        assertEquals(listOf(sharedID), state.privateChats.value[peerID].orEmpty().map { it.id })
+        assertTrue(
+            sentNames.single(),
+            Regex("img_\\d{8}_\\d{6}_[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\\.jpg").matches(sentNames.single())
+        )
     }
 
     @Test
@@ -208,7 +240,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -261,7 +294,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -308,7 +342,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument<String>(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -336,7 +371,8 @@ class MediaSendingManagerMigrationTest {
                         transferId = transferId,
                         // Simulate the capability becoming authenticated while
                         // the consent dialog was open: recheck must upgrade.
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -368,7 +404,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = "wrong-transfer-id",
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         commits.incrementAndGet()
                         true
@@ -389,7 +426,8 @@ class MediaSendingManagerMigrationTest {
                 PrivateMediaPreparation.Ready(
                     PreparedPrivateMediaTransfer(
                         transferId = invocation.getArgument(2),
-                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20
+                        wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                        messageID = null
                     ) {
                         false
                     }
@@ -457,5 +495,150 @@ class MediaSendingManagerMigrationTest {
 
         assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
         verify(mesh, never()).prepareFilePrivate(eq(peerID), any(), any(), eq(true))
+    }
+
+    @Test
+    fun `contact away from the mesh gets voice notes and photos over the internet`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+
+        manager.sendVoiceNote(peerID, null, file.absolutePath)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        val messages = state.privateChats.value[peerID].orEmpty()
+        assertEquals(
+            listOf(BitchatMessageType.Audio, BitchatMessageType.Image),
+            messages.map { it.type }
+        )
+        messages.forEach { message ->
+            assertEquals(file.absolutePath, message.content)
+            assertEquals(DeliveryStatus.PartiallyDelivered(0, 100), message.deliveryStatus)
+            assertEquals(message.id, message.wireMessageID)
+            verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+        }
+        verify(mesh, never()).prepareFilePrivate(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `nearby contact gets media over the mesh even if the internet would work`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.Rejected("too many fragments"))
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        verify(mesh).prepareFilePrivate(eq(peerID), any(), any(), eq(false))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `media moves to the internet when the contact leaves before the mesh send starts`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenAnswer {
+                peerIsConnected(false)
+                PrivateMediaPreparation.Rejected("peer left")
+            }
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+    }
+
+    @Test
+    fun `media moves to the internet when the secure session times out after the contact left`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+
+        peerIsConnected(false)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals(BitchatMessageType.Image, message.type)
+        verify(internetMedia).send(eq(peerID), any(), eq(message.id), any())
+    }
+
+    @Test
+    fun `secure session timeout while the contact is still nearby stays on the mesh`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+
+        val notice = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals("system", notice.sender)
+        assertTrue(notice.content.contains("secure session setup timed out"))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `file the internet route refuses is explained and not echoed`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        whenever(internetMedia.rejectionReason(any())).thenReturn("unsupported")
+
+        manager.sendFileNote(peerID, null, file.absolutePath)
+
+        val message = state.privateChats.value[peerID].orEmpty().single()
+        assertEquals("system", message.sender)
+        assertTrue(message.content.contains("unsupported"))
+        verify(internetMedia, never()).send(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `cancelling an internet send removes the message only if it was stopped in time`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        val messageID = state.privateChats.value[peerID].orEmpty().single().id
+
+        whenever(internetMedia.cancel(messageID)).thenReturn(false)
+        manager.cancelMediaSend(messageID)
+        assertEquals(1, state.privateChats.value[peerID].orEmpty().size)
+
+        whenever(internetMedia.cancel(messageID)).thenReturn(true)
+        manager.cancelMediaSend(messageID)
+        assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
+    }
+
+    /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
+    private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
+        val dispatcher = UnconfinedTestDispatcher(scheduler)
+        return MediaSendingManager(
+            state,
+            MessageManager(state),
+            mock(),
+            CoroutineScope(SupervisorJob() + dispatcher),
+            internetMedia = internetMedia,
+            mediaWorkDispatcher = dispatcher,
+            getMeshService = { mesh }
+        )
+    }
+
+    private fun peerIsConnected(isConnected: Boolean) {
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(
+            PeerInfo(
+                id = peerID,
+                nickname = "old peer",
+                isConnected = isConnected,
+                isDirectConnection = true,
+                noisePublicKey = null,
+                signingPublicKey = null,
+                isVerifiedNickname = true,
+                lastSeen = 0L
+            )
+        )
     }
 }

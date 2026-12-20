@@ -11,9 +11,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -88,6 +90,7 @@ class MessageRouter private constructor(
 
     private val schedulerScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var schedulerJob: kotlinx.coroutines.Job? = null
+    private val outboxWakeup = Channel<Unit>(Channel.CONFLATED)
 
     // Injectable clock for tests
     internal var clock: () -> Long = { System.currentTimeMillis() }
@@ -149,6 +152,29 @@ class MessageRouter private constructor(
             if (hasMesh) meshTarget?.let { kickHandshake(conversationID, it, immediate = true) }
             return RouteResult.QUEUED
         }
+    }
+
+    /**
+     * Whether private messages reach this contact through Nostr relays. False for geohash DMs,
+     * which are conversations with a throwaway identity rather than with a contact.
+     */
+    fun canReachOverInternet(peerID: String): Boolean {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        return !com.bitchat.android.nostr.GeohashAliasRegistry.contains(conversationID) &&
+            canSendViaNostr(conversationID)
+    }
+
+    /** Sends through Nostr even if the mesh is available. Returns false if there is no such route. */
+    fun sendOverInternet(
+        content: String,
+        toPeerID: String,
+        recipientNickname: String,
+        messageID: String
+    ): Boolean {
+        if (!canReachOverInternet(toPeerID)) return false
+        val nostrTarget = ContactDirectory.resolve(toPeerID).noiseKeyHex ?: toPeerID
+        nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
+        return true
     }
 
     fun sendReadReceipt(receipt: ReadReceipt, toPeerID: String) {
@@ -239,6 +265,7 @@ class MessageRouter private constructor(
             Log.w(TAG, "Outbox full for ${conversationID.take(16)}…; evicting oldest msg_id=${evicted.messageID.take(8)}…")
             notifyExpired(evicted.messageID)
         }
+        outboxWakeup.trySend(Unit)
     }
 
     private fun notifyExpired(messageID: String) {
@@ -273,7 +300,13 @@ class MessageRouter private constructor(
         if (schedulerJob?.isActive == true) return
         schedulerJob = schedulerScope.launch {
             while (isActive) {
-                delay(OUTBOX_TICK_MS)
+                if (outbox.isEmpty()) {
+                    // Suspend with zero CPU wakeups until a message is queued.
+                    outboxWakeup.receive()
+                    continue
+                }
+                withTimeoutOrNull(OUTBOX_TICK_MS) { outboxWakeup.receive() }
+                if (outbox.isEmpty()) continue
                 try { tickOutbox() } catch (e: Exception) {
                     Log.w(TAG, "Outbox scheduler tick failed: ${e.message}")
                 }

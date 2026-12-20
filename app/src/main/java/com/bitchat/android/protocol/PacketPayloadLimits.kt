@@ -11,7 +11,9 @@ package com.bitchat.android.protocol
  * [BinaryProtocol] enforces these caps on every decoded payload, compressed or
  * not. Only the types that carry media keep the framed-file ceiling; every other
  * type is capped at no less than twice the largest payload any shipping iOS or
- * Android encoder produces for it. Receive-side only: senders are unchanged.
+ * Android encoder produces for it. Media-carrying types also use iOS's tighter
+ * 32:1 deflate expansion cap. Other senders are unchanged; media senders leave a
+ * payload uncompressed when compression would exceed that cap.
  *
  * Values match iOS `PacketPayloadLimits` (bitchat#1719), except that media types
  * keep Android's own [com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH].
@@ -38,18 +40,45 @@ internal object PacketPayloadLimits {
      */
     const val MAX_DEFLATE_RATIO = 1032
 
+    /**
+     * Tighter expansion ceiling for media-class frames: legitimate media is
+     * already compressed and Noise ciphertext is incompressible, so a higher
+     * ratio only admits decompression bombs. Matches iOS.
+     */
+    const val MAX_MEDIA_DEFLATE_RATIO = 32
+
+    /** Largest deflate expansion accepted for a packet of [type]. */
+    fun maxDeflateRatio(type: UByte): Int = when (MessageType.fromValue(type)) {
+        MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED -> MAX_MEDIA_DEFLATE_RATIO
+        else -> MAX_DEFLATE_RATIO
+    }
+
     private const val FRAGMENT_BYTES = 1_280
     private const val CONTROL_BYTES = 4 * 1024
     private const val REQUEST_SYNC_BYTES = 8 * 1024
     private const val ENVELOPE_BYTES = 64 * 1024
     private const val TWICE_V1_FRAME_BYTES = 128 * 1024
 
+    /**
+     * Worst-case framed file payload size matching iOS `FileTransferLimits.maxFramedFileBytes`:
+     * 1 MiB file + max fileName/mimeType TLVs (18 + 2 * 65,535) +
+     * v2 header, sender, recipient, and signature (16 + 8 + 8 + 64) = 1,179,760 bytes.
+     */
+    const val MAX_FRAMED_FILE_BYTES =
+        (1 * 1024 * 1024) + (18 + 2 * 65_535) + (16 + 8 + 8 + 64)
+
+    /**
+     * Everything an outer frame can carry besides its payload: v2 header (16),
+     * sender (8), recipient (8), widest route (1 + 255 * 8), compressed-size
+     * field (4), signature (64), and maximum MessagePadding (255). Matches iOS.
+     */
+    const val MAX_FRAME_OVERHEAD_BYTES = 16 + 8 + 8 + (1 + 255 * 8) + 4 + 64 + 255
+
     // iOS-only types this client does not decode yet; capped the same way iOS caps them
     // so they stay relayable without becoming a memory amplifier.
     private const val COURIER_ENVELOPE: UByte = 0x04u
     private const val BOARD_POST: UByte = 0x23u
     private const val PREKEY_BUNDLE: UByte = 0x24u
-    private const val GROUP_MESSAGE: UByte = 0x25u
     private const val PING: UByte = 0x26u
     private const val PONG: UByte = 0x27u
     private const val NOSTR_CARRIER: UByte = 0x28u
@@ -59,7 +88,7 @@ internal object PacketPayloadLimits {
         when (MessageType.fromValue(type)) {
             MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED ->
                 return com.bitchat.android.util.AppConstants.Protocol.MAX_PAYLOAD_LENGTH
-            MessageType.MESSAGE -> return TWICE_V1_FRAME_BYTES
+            MessageType.MESSAGE, MessageType.GROUP_MESSAGE -> return TWICE_V1_FRAME_BYTES
             MessageType.REQUEST_SYNC -> return REQUEST_SYNC_BYTES
             MessageType.FRAGMENT -> return FRAGMENT_BYTES
             MessageType.ANNOUNCE, MessageType.LEAVE, MessageType.NOISE_HANDSHAKE,
@@ -67,10 +96,25 @@ internal object PacketPayloadLimits {
             null -> Unit
         }
         return when (type) {
-            GROUP_MESSAGE -> TWICE_V1_FRAME_BYTES
             COURIER_ENVELOPE, NOSTR_CARRIER -> ENVELOPE_BYTES
             BOARD_POST, PREKEY_BUNDLE, PING, PONG -> CONTROL_BYTES
             else -> TWICE_V1_FRAME_BYTES
         }
+    }
+
+    /**
+     * Largest encoded frame, padding included, that fragment reassembly will
+     * buffer for a stream claiming [type]. Matches iOS `PacketPayloadLimits.maxFrameBytes`.
+     *
+     * Media types (`FILE_TRANSFER`, `NOISE_ENCRYPTED`) use iOS's framed-file
+     * ceiling (`MAX_FRAMED_FILE_BYTES + MAX_FRAME_OVERHEAD_BYTES = 1,182,156 B`)
+     * so mesh reassembly stays bounded and interoperable with iOS.
+     */
+    fun maxFrameBytes(type: UByte): Int {
+        val payloadCap = when (MessageType.fromValue(type)) {
+            MessageType.FILE_TRANSFER, MessageType.NOISE_ENCRYPTED -> MAX_FRAMED_FILE_BYTES
+            else -> maxPayloadBytes(type)
+        }
+        return payloadCap + MAX_FRAME_OVERHEAD_BYTES
     }
 }

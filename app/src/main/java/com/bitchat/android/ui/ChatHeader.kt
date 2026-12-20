@@ -652,7 +652,7 @@ fun ChatHeaderContent(
     onTripleClick: () -> Unit,
     onShowAppInfo: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit
+    onPlaceFeedClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -675,7 +675,7 @@ fun ChatHeaderContent(
                 onTripleTitleClick = onTripleClick,
                 onSidebarClick = onSidebarClick,
                 onLocationChannelsClick = onLocationChannelsClick,
-                onLocationNotesClick = onLocationNotesClick,
+                onPlaceFeedClick = onPlaceFeedClick,
                 viewModel = viewModel
             )
         }
@@ -715,7 +715,7 @@ private fun MainHeader(
     onTripleTitleClick: () -> Unit,
     onSidebarClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit,
+    onPlaceFeedClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -771,7 +771,7 @@ private fun MainHeader(
                 )
             }
 
-            // Order, left to right: unread DMs, notes, channel, people. This cluster is measured
+            // Order, left to right: unread DMs, place feed, channel, people. This cluster is measured
             // before the weighted nickname, so actions cannot be pushed off-screen by identity.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -795,10 +795,7 @@ private fun MainHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    LocationNotesButton(
-                        viewModel = viewModel,
-                        onClick = onLocationNotesClick
-                    )
+                    PlaceFeedButton(onClick = onPlaceFeedClick)
 
                     LocationChannelsButton(
                         viewModel = viewModel,
@@ -819,6 +816,34 @@ private fun MainHeader(
                 )
             }
         }
+    }
+}
+
+/**
+ * Entry point to the Place Feed. Always visible in the main header (mesh and location channels
+ * alike) because the feed is reachable only from here: nothing about it is shown anywhere else
+ * in the app. The glyph is Tor-tinted like the globe, since everything the feed fetches goes
+ * over Tor.
+ */
+@Composable
+private fun PlaceFeedButton(onClick: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    val contentDescription = stringResource(R.string.cd_open_place_feed)
+    val torVisual = rememberTorConnectionVisual(normal = colorScheme.primary)
+
+    Box(
+        modifier = Modifier
+            .size(HeaderTapTarget)
+            .clip(CircleShape)
+            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
+        contentAlignment = Alignment.Center
+    ) {
+        TorAwareHeaderIcon(
+            painter = painterResource(R.drawable.ic_spec_place_feed),
+            tint = torVisual.tint,
+            isProgress = torVisual.isProgress,
+            contentDescription = contentDescription
+        )
     }
 }
 
