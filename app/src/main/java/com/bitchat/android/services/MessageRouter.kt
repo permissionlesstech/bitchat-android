@@ -77,14 +77,50 @@ class MessageRouter private constructor(
         val nextHandshakeAttemptAtMs: Long
     )
 
-    private sealed interface PrivateSendDispatch {
-        data class GeohashNostr(val recipientHex: String, val sourceGeohash: String) : PrivateSendDispatch
-        data class Mesh(val service: MeshService, val target: String) : PrivateSendDispatch
-        data class StandardNip17(val route: NostrRoute.StandardNip17Plaintext) : PrivateSendDispatch
-        data class BitChatNostr(val target: String) : PrivateSendDispatch
-        data class AccountNostr(val accountPubkeyHex: String) : PrivateSendDispatch
-        data object QueuedOnly : PrivateSendDispatch
-        data object Dropped : PrivateSendDispatch
+    private sealed interface RouterSideEffect {
+        data class SendGeohashNostr(
+            val content: String,
+            val recipientHex: String,
+            val messageID: String,
+            val sourceGeohash: String
+        ) : RouterSideEffect
+
+        data class SendMesh(
+            val service: MeshService,
+            val content: String,
+            val target: String,
+            val nickname: String,
+            val messageID: String
+        ) : RouterSideEffect
+
+        data class SendStandardNip17(
+            val route: NostrRoute.StandardNip17Plaintext,
+            val content: String,
+            val nickname: String,
+            val messageID: String
+        ) : RouterSideEffect
+
+        data class SendBitChatNostr(
+            val content: String,
+            val target: String,
+            val nickname: String,
+            val messageID: String
+        ) : RouterSideEffect
+
+        data class SendAccountNostr(
+            val content: String,
+            val accountPubkeyHex: String,
+            val messageID: String
+        ) : RouterSideEffect
+
+        data class KickHandshake(
+            val service: MeshService,
+            val meshTarget: String
+        ) : RouterSideEffect
+
+        data class NotifySent(val messageID: String) : RouterSideEffect
+
+        data class NotifyExpired(val messageID: String) : RouterSideEffect
     }
 
     private sealed interface PersistenceOp {
@@ -286,6 +322,7 @@ class MessageRouter private constructor(
     internal var clock: () -> Long = defaultClock
 
     // Called with the messageID of queued messages that expired or were evicted
+    @Volatile
     var onMessageExpired: ((String) -> Unit)? = null
 
     init {
@@ -328,8 +365,8 @@ class MessageRouter private constructor(
             pendingPreLoadCancelledScopes.clear()
             outbox.clear()
             retryState.clear()
-            nostr.clearForPanic()
         }
+        nostr.clearForPanic()
         if (!persistenceOps.trySend(PersistenceOp.Wipe(deferred)).isSuccess) {
             return runCatching { outboxStore.wipe() }.getOrDefault(false)
         }
@@ -380,30 +417,30 @@ class MessageRouter private constructor(
     }
 
     fun sendPrivate(content: String, toPeerID: String, recipientNickname: String, messageID: String): RouteResult {
-        val dispatch: PrivateSendDispatch = synchronized(this) {
+        val effects = mutableListOf<RouterSideEffect>()
+        val result: RouteResult = synchronized(this) {
             val currentMesh = mesh
             // Check block status BEFORE routing geohash DMs or committing outbox entries.
             if (isPeerBlocked(toPeerID, currentMesh)) {
                 Log.d(TAG, "Dropping PM for blocked peer ${toPeerID.take(16)}… msg_id=${messageID.take(8)}…")
                 cancelOutboxForLocked(toPeerID)
-                return RouteResult.DROPPED
+                return@synchronized RouteResult.DROPPED
             }
 
             // A nostr_<16hex> conversation is a geohash DM iff it has a recorded source geohash.
             val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
             if (sourceGeohash != null) {
                 val recipientHex = GeohashAliasRegistry.get(toPeerID)
-                if (recipientHex == null) {
-                    return RouteResult.DROPPED
-                }
+                    ?: return@synchronized RouteResult.DROPPED
                 if (isPeerBlocked(recipientHex, currentMesh)) {
                     Log.d(TAG, "Dropping geohash PM for blocked recipient ${toPeerID.take(12)}… id=${messageID.take(8)}…")
                     cancelOutboxForLocked(toPeerID)
                     cancelOutboxForLocked(recipientHex)
-                    return RouteResult.DROPPED
+                    return@synchronized RouteResult.DROPPED
                 }
                 Log.d(TAG, "Routing PM via Nostr (geohash) to alias ${toPeerID.take(12)}… id=${messageID.take(8)}…")
-                PrivateSendDispatch.GeohashNostr(recipientHex, sourceGeohash)
+                effects.add(RouterSideEffect.SendGeohashNostr(content, recipientHex, messageID, sourceGeohash))
+                RouteResult.NOSTR
             } else {
                 val now = clock()
                 val resolution = ContactDirectory.resolve(toPeerID)
@@ -411,7 +448,7 @@ class MessageRouter private constructor(
                 if (isPeerBlocked(conversationID, currentMesh)) {
                     Log.d(TAG, "Dropping PM for blocked peer ${conversationID.take(16)}… msg_id=${messageID.take(8)}…")
                     cancelOutboxForLocked(conversationID)
-                    return RouteResult.DROPPED
+                    return@synchronized RouteResult.DROPPED
                 }
                 val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
                 val nostrTarget = resolution.noiseKeyHex ?: toPeerID
@@ -430,9 +467,11 @@ class MessageRouter private constructor(
                             sendAttempts = 1,
                             lastAttemptAtMs = now,
                             lastSentViaNostr = false
-                        )
+                        ),
+                        effects
                     )
-                    PrivateSendDispatch.Mesh(currentMesh, meshTarget)
+                    effects.add(RouterSideEffect.SendMesh(currentMesh, content, meshTarget, recipientNickname, messageID))
+                    RouteResult.MESH
                 } else {
                     val nostrRoute = resolveNostrRoute(toPeerID, conversationID, nostrTarget)
                     when (nostrRoute) {
@@ -441,10 +480,11 @@ class MessageRouter private constructor(
                             // must be refused immediately regardless of relay connectivity.
                             if (!NostrProtocol.fitsStandardNip17Plaintext(content)) {
                                 Log.w(TAG, "Dropped oversized plain NIP-17 message id=${messageID.take(8)}…")
-                                PrivateSendDispatch.Dropped
+                                RouteResult.DROPPED
                             } else if (isNostrReady()) {
                                 Log.d(TAG, "Routing plain NIP-17 PM via Nostr to ${conversationID.take(32)}… msg_id=${messageID.take(8)}…")
-                                PrivateSendDispatch.StandardNip17(nostrRoute)
+                                effects.add(RouterSideEffect.SendStandardNip17(nostrRoute, content, recipientNickname, messageID))
+                                RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued plain NIP-17 PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
                                 enqueueLocked(
@@ -457,12 +497,13 @@ class MessageRouter private constructor(
                                         sendAttempts = 0,
                                         lastAttemptAtMs = 0L,
                                         lastSentViaNostr = false
-                                    )
+                                    ),
+                                    effects
                                 )
                                 if (hasMesh && meshTarget != null) {
-                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true)
+                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
-                                PrivateSendDispatch.QueuedOnly
+                                RouteResult.QUEUED
                             }
                         }
                         is NostrRoute.BitChatAcked -> {
@@ -478,9 +519,11 @@ class MessageRouter private constructor(
                                         sendAttempts = 1,
                                         lastAttemptAtMs = now,
                                         lastSentViaNostr = true
-                                    )
+                                    ),
+                                    effects
                                 )
-                                PrivateSendDispatch.BitChatNostr(nostrRoute.target)
+                                effects.add(RouterSideEffect.SendBitChatNostr(content, nostrRoute.target, recipientNickname, messageID))
+                                RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued mutual-favorite PM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
                                 enqueueLocked(
@@ -493,18 +536,20 @@ class MessageRouter private constructor(
                                         sendAttempts = 0,
                                         lastAttemptAtMs = 0L,
                                         lastSentViaNostr = false
-                                    )
+                                    ),
+                                    effects
                                 )
                                 if (hasMesh && meshTarget != null) {
-                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true)
+                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
-                                PrivateSendDispatch.QueuedOnly
+                                RouteResult.QUEUED
                             }
                         }
                         is NostrRoute.AccountBitChat -> {
                             if (isNostrReady()) {
                                 Log.d(TAG, "Routing account DM via Nostr to ${nostrRoute.accountPubkeyHex.take(16)}… msg_id=${messageID.take(8)}…")
-                                PrivateSendDispatch.AccountNostr(nostrRoute.accountPubkeyHex)
+                                effects.add(RouterSideEffect.SendAccountNostr(content, nostrRoute.accountPubkeyHex, messageID))
+                                RouteResult.NOSTR
                             } else {
                                 Log.d(TAG, "Queued account DM for ${conversationID.take(16)}… (relays offline) msg_id=${messageID.take(8)}…")
                                 enqueueLocked(
@@ -517,12 +562,13 @@ class MessageRouter private constructor(
                                         sendAttempts = 0,
                                         lastAttemptAtMs = 0L,
                                         lastSentViaNostr = false
-                                    )
+                                    ),
+                                    effects
                                 )
                                 if (hasMesh && meshTarget != null) {
-                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true)
+                                    kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                                 }
-                                PrivateSendDispatch.QueuedOnly
+                                RouteResult.QUEUED
                             }
                         }
                         NostrRoute.None -> {
@@ -537,43 +583,22 @@ class MessageRouter private constructor(
                                     sendAttempts = 0,
                                     lastAttemptAtMs = 0L,
                                     lastSentViaNostr = false
-                                )
+                                ),
+                                effects
                             )
                             Log.d(TAG, "Initiating noise handshake after queueing PM for ${conversationID.take(16)}…")
                             if (hasMesh && meshTarget != null) {
-                                kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true)
+                                kickHandshakeLocked(conversationID, meshTarget, currentMesh, immediate = true, nowMs = now, effects = effects)
                             }
-                            PrivateSendDispatch.QueuedOnly
+                            RouteResult.QUEUED
                         }
                     }
                 }
             }
         }
 
-        return when (dispatch) {
-            is PrivateSendDispatch.GeohashNostr -> {
-                nostr.sendPrivateMessageGeohash(content, dispatch.recipientHex, messageID, dispatch.sourceGeohash)
-                RouteResult.NOSTR
-            }
-            is PrivateSendDispatch.Mesh -> {
-                dispatch.service.sendPrivateMessage(content, dispatch.target, recipientNickname, messageID)
-                RouteResult.MESH
-            }
-            is PrivateSendDispatch.StandardNip17 -> {
-                sendStandardNip17Once(dispatch.route, content, recipientNickname, messageID)
-                RouteResult.NOSTR
-            }
-            is PrivateSendDispatch.BitChatNostr -> {
-                nostr.sendPrivateMessage(content, dispatch.target, recipientNickname, messageID)
-                RouteResult.NOSTR
-            }
-            is PrivateSendDispatch.AccountNostr -> {
-                nostr.sendAccountDirectMessage(content, dispatch.accountPubkeyHex, messageID)
-                RouteResult.NOSTR
-            }
-            PrivateSendDispatch.QueuedOnly -> RouteResult.QUEUED
-            PrivateSendDispatch.Dropped -> RouteResult.DROPPED
-        }
+        executeSideEffects(effects)
+        return result
     }
 
     /**
@@ -743,25 +768,33 @@ class MessageRouter private constructor(
     }
 
     // Flush due queued/unacknowledged messages for a specific peerID.
-    // All outbox mutations happen under the router monitor so concurrent enqueues or ACKs
-    // remain consistent with persistence.
-    @Synchronized
+    // All outbox mutations happen under the router monitor, while network/transport and callback
+    // side effects run strictly after releasing the monitor to prevent lock-order inversions.
     fun flushOutboxFor(peerID: String) {
-        flushOutboxForLocked(peerID, clock())
+        val effects = mutableListOf<RouterSideEffect>()
+        synchronized(this) {
+            flushOutboxForLocked(peerID, clock(), effects)
+        }
+        executeSideEffects(effects)
     }
 
-    private fun flushOutboxForLocked(peerID: String, nowMs: Long) {
+    private fun flushOutboxForLocked(
+        peerID: String,
+        nowMs: Long,
+        effects: MutableList<RouterSideEffect>
+    ) {
         val scopes = matchingPeerScopes(peerID)
         val matchingBuckets = outbox.keys.toList().filter { bucketMatchesPeer(it, scopes) }
         if (matchingBuckets.isEmpty()) return
 
+        val currentMesh = mesh
         var mutated = false
         for (bucketKey in matchingBuckets) {
-            if (isPeerBlocked(bucketKey)) {
+            if (isPeerBlocked(bucketKey, currentMesh)) {
                 cancelOutboxForLocked(bucketKey)
                 continue
             }
-            if (expireOldEntries(bucketKey, nowMs)) {
+            if (expireOldEntriesLocked(bucketKey, nowMs, effects)) {
                 mutated = true
             }
             val queued = outbox[bucketKey] ?: continue
@@ -772,10 +805,10 @@ class MessageRouter private constructor(
                 ?: bucketKey.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
                 ?: peerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
             val nostrTarget = resolution.noiseKeyHex ?: bucketKey
-            val meshReady = meshTarget != null && isReady(mesh, meshTarget)
+            val meshReady = meshTarget != null && isReady(currentMesh, meshTarget)
 
             if (meshReady && meshTarget != null) {
-                val toDispatch = mutableListOf<QueuedMessage>()
+                var sentCount = 0
                 for (i in queued.indices) {
                     val entry = queued[i]
                     if (!isDueForSend(entry, nowMs, viaNostr = false)) continue
@@ -784,14 +817,20 @@ class MessageRouter private constructor(
                         lastAttemptAtMs = nowMs,
                         lastSentViaNostr = false
                     )
-                    toDispatch.add(entry)
+                    effects.add(
+                        RouterSideEffect.SendMesh(
+                            service = currentMesh,
+                            content = entry.content,
+                            target = meshTarget,
+                            nickname = entry.nickname,
+                            messageID = entry.messageID
+                        )
+                    )
+                    sentCount++
                     mutated = true
                 }
-                for (entry in toDispatch) {
-                    mesh.sendPrivateMessage(entry.content, meshTarget, entry.nickname, entry.messageID)
-                }
-                if (toDispatch.isNotEmpty()) {
-                    Log.d(TAG, "Flushed ${toDispatch.size} outbox message(s) via mesh for ${bucketKey.take(16)}…")
+                if (sentCount > 0) {
+                    Log.d(TAG, "Flushed $sentCount outbox message(s) via mesh for ${bucketKey.take(16)}…")
                 }
                 continue
             }
@@ -808,13 +847,20 @@ class MessageRouter private constructor(
                         if (!NostrProtocol.fitsStandardNip17Plaintext(entry.content)) {
                             Log.w(TAG, "Dropping oversized queued plain NIP-17 PM for ${bucketKey.take(16)}… msg_id=${entry.messageID.take(8)}…")
                             iterator.remove()
-                            notifyExpired(entry.messageID)
+                            effects.add(RouterSideEffect.NotifyExpired(entry.messageID))
                             mutated = true
                             continue
                         }
                         if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
-                        sendStandardNip17Once(nostrRoute, entry.content, entry.nickname, entry.messageID)
-                        notifySent(entry.messageID)
+                        effects.add(
+                            RouterSideEffect.SendStandardNip17(
+                                route = nostrRoute,
+                                content = entry.content,
+                                nickname = entry.nickname,
+                                messageID = entry.messageID
+                            )
+                        )
+                        effects.add(RouterSideEffect.NotifySent(entry.messageID))
                         iterator.remove()
                         sentCount++
                         mutated = true
@@ -828,7 +874,7 @@ class MessageRouter private constructor(
                     }
                 }
                 is NostrRoute.BitChatAcked -> {
-                    val toDispatch = mutableListOf<QueuedMessage>()
+                    var sentCount = 0
                     for (i in queued.indices) {
                         val entry = queued[i]
                         if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
@@ -837,17 +883,22 @@ class MessageRouter private constructor(
                             lastAttemptAtMs = nowMs,
                             lastSentViaNostr = true
                         )
-                        toDispatch.add(entry)
+                        effects.add(
+                            RouterSideEffect.SendBitChatNostr(
+                                content = entry.content,
+                                target = nostrRoute.target,
+                                nickname = entry.nickname,
+                                messageID = entry.messageID
+                            )
+                        )
+                        if (!entry.lastSentViaNostr) {
+                            effects.add(RouterSideEffect.NotifySent(entry.messageID))
+                        }
+                        sentCount++
                         mutated = true
                     }
-                    for (entry in toDispatch) {
-                        nostr.sendPrivateMessage(entry.content, nostrRoute.target, entry.nickname, entry.messageID)
-                        if (!entry.lastSentViaNostr) {
-                            notifySent(entry.messageID)
-                        }
-                    }
-                    if (toDispatch.isNotEmpty()) {
-                        Log.d(TAG, "Flushed ${toDispatch.size} outbox message(s) via Nostr for ${bucketKey.take(16)}…")
+                    if (sentCount > 0) {
+                        Log.d(TAG, "Flushed $sentCount outbox message(s) via Nostr for ${bucketKey.take(16)}…")
                     }
                 }
                 is NostrRoute.AccountBitChat -> {
@@ -856,8 +907,14 @@ class MessageRouter private constructor(
                     while (iterator.hasNext()) {
                         val entry = iterator.next()
                         if (!isDueForSend(entry, nowMs, viaNostr = true)) continue
-                        nostr.sendAccountDirectMessage(entry.content, nostrRoute.accountPubkeyHex, entry.messageID)
-                        notifySent(entry.messageID)
+                        effects.add(
+                            RouterSideEffect.SendAccountNostr(
+                                content = entry.content,
+                                accountPubkeyHex = nostrRoute.accountPubkeyHex,
+                                messageID = entry.messageID
+                            )
+                        )
+                        effects.add(RouterSideEffect.NotifySent(entry.messageID))
                         iterator.remove()
                         sentCount++
                         mutated = true
@@ -885,11 +942,13 @@ class MessageRouter private constructor(
     fun onNostrConnected() {
         if (!isNostrReady()) return
         val now = clock()
+        val effects = mutableListOf<RouterSideEffect>()
         synchronized(this) {
             outbox.keys.toList().forEach { conversationID ->
-                flushOutboxForLocked(conversationID, now)
+                flushOutboxForLocked(conversationID, now, effects)
             }
         }
+        executeSideEffects(effects)
     }
 
     // Flush everything (rarely used)
@@ -904,6 +963,7 @@ class MessageRouter private constructor(
         if (synchronized(this) { generation != persistenceGeneration }) return
         val loaded = outboxStore.load()
         var shouldSave = false
+        val effects = mutableListOf<RouterSideEffect>()
         synchronized(this) {
             if (generation != persistenceGeneration) return
             initialLoadCompleted = true
@@ -914,7 +974,13 @@ class MessageRouter private constructor(
                     val cancelledScopes = pendingPreLoadCancelledScopes.toList()
                     pendingPreLoadAcks.clear()
                     pendingPreLoadCancelledScopes.clear()
-                    val changed = mergeDurableEntriesLocked(loaded.entries, clock(), acks, cancelledScopes)
+                    val changed = mergeDurableEntriesLocked(
+                        loaded.entries,
+                        clock(),
+                        acks,
+                        cancelledScopes,
+                        effects
+                    )
                     if (changed || hadPreLoadInMemory) {
                         stateRevision++
                         nextPersistenceRetryAtMs = 0L
@@ -946,6 +1012,7 @@ class MessageRouter private constructor(
                 }
             }
         }
+        executeSideEffects(effects)
         if (shouldSave) {
             handleSaveOp(generation)
         }
@@ -959,20 +1026,27 @@ class MessageRouter private constructor(
         val wasDeferred = outboxStore.isLoadDeferred
         val result = outboxStore.saveAndReconcile(snapshot)
         var needsResave = false
+        val effects = mutableListOf<RouterSideEffect>()
         synchronized(this) {
             if (generation != persistenceGeneration) return
             if (result.saved) {
                 if (rev > persistedRevision) persistedRevision = rev
                 persistenceFailureAttempts = 0
                 nextPersistenceRetryAtMs = 0L
-                val merged = result.mergedEntries
-                if (wasDeferred && merged != null) {
+                if (wasDeferred) {
                     val acks = pendingPreLoadAcks.toList()
                     val cancelledScopes = pendingPreLoadCancelledScopes.toList()
                     pendingPreLoadAcks.clear()
                     pendingPreLoadCancelledScopes.clear()
                     deferredRecoveryActive = false
-                    if (mergeDurableEntriesLocked(merged, clock(), acks, cancelledScopes)) {
+                    if (mergeDurableEntriesLocked(
+                            result.recoveredDurableEntries,
+                            clock(),
+                            acks,
+                            cancelledScopes,
+                            effects
+                        )
+                    ) {
                         stateRevision++
                         needsResave = true
                     }
@@ -986,6 +1060,7 @@ class MessageRouter private constructor(
                 outboxWakeup.trySend(Unit)
             }
         }
+        executeSideEffects(effects)
         if (needsResave) {
             persistenceOps.trySend(PersistenceOp.Save(generation))
         }
@@ -999,26 +1074,31 @@ class MessageRouter private constructor(
         }
         val reconciled = outboxStore.saveAndReconcile(snapshot)
         var needsResave = false
+        val effects = mutableListOf<RouterSideEffect>()
         synchronized(this) {
             if (generation != persistenceGeneration) return
             if (reconciled.saved) {
                 if (rev > persistedRevision) persistedRevision = rev
                 persistenceFailureAttempts = 0
                 nextPersistenceRetryAtMs = 0L
-                val merged = reconciled.mergedEntries
-                if (merged != null) {
-                    val acks = pendingPreLoadAcks.toList()
-                    val cancelledScopes = pendingPreLoadCancelledScopes.toList()
-                    pendingPreLoadAcks.clear()
-                    pendingPreLoadCancelledScopes.clear()
-                    deferredRecoveryActive = false
-                    if (mergeDurableEntriesLocked(merged, nowMs, acks, cancelledScopes)) {
-                        stateRevision++
-                        needsResave = true
-                    }
-                    if (outbox.isNotEmpty()) {
-                        outboxWakeup.trySend(Unit)
-                    }
+                val acks = pendingPreLoadAcks.toList()
+                val cancelledScopes = pendingPreLoadCancelledScopes.toList()
+                pendingPreLoadAcks.clear()
+                pendingPreLoadCancelledScopes.clear()
+                deferredRecoveryActive = false
+                if (mergeDurableEntriesLocked(
+                        reconciled.recoveredDurableEntries,
+                        nowMs,
+                        acks,
+                        cancelledScopes,
+                        effects
+                    )
+                ) {
+                    stateRevision++
+                    needsResave = true
+                }
+                if (outbox.isNotEmpty()) {
+                    outboxWakeup.trySend(Unit)
                 }
             } else {
                 persistenceFailureAttempts++
@@ -1026,6 +1106,7 @@ class MessageRouter private constructor(
                 outboxWakeup.trySend(Unit)
             }
         }
+        executeSideEffects(effects)
         if (needsResave) {
             persistenceOps.trySend(PersistenceOp.Save(generation))
         }
@@ -1035,7 +1116,8 @@ class MessageRouter private constructor(
         entries: List<PersistedOutboxEntry>,
         nowMs: Long,
         preLoadAcks: List<Pair<String, Set<String>>>,
-        preLoadCancelledScopes: List<Set<String>> = emptyList()
+        preLoadCancelledScopes: List<Set<String>> = emptyList(),
+        effects: MutableList<RouterSideEffect>
     ): Boolean {
         var mutated = false
         for (persisted in entries) {
@@ -1072,7 +1154,7 @@ class MessageRouter private constructor(
             )
             if (isExpired(queued, nowMs)) {
                 Log.w(TAG, "Expiring persisted PM on startup for ${persisted.conversationID.take(16)}… msg_id=${persisted.messageID.take(8)}…")
-                notifyExpired(persisted.messageID)
+                effects.add(RouterSideEffect.NotifyExpired(persisted.messageID))
                 mutated = true
                 continue
             }
@@ -1080,13 +1162,17 @@ class MessageRouter private constructor(
             queue.add(queued)
             queue.sortBy { it.enqueuedAtMs }
         }
-        if (enforceCapsLocked()) {
+        if (enforceCapsLocked(effects)) {
             mutated = true
         }
         return mutated
     }
 
-    private fun enqueueLocked(conversationID: String, entry: QueuedMessage) {
+    private fun enqueueLocked(
+        conversationID: String,
+        entry: QueuedMessage,
+        effects: MutableList<RouterSideEffect>
+    ) {
         val queue = outbox.getOrPut(conversationID) { mutableListOf() }
         val existingIndex = queue.indexOfFirst { it.messageID == entry.messageID }
         if (existingIndex >= 0) {
@@ -1094,19 +1180,19 @@ class MessageRouter private constructor(
         } else {
             queue.add(entry)
         }
-        enforceCapsLocked()
+        enforceCapsLocked(effects)
         persistOutboxLocked()
         outboxWakeup.trySend(Unit)
     }
 
-    private fun enforceCapsLocked(): Boolean {
+    private fun enforceCapsLocked(effects: MutableList<RouterSideEffect>): Boolean {
         var evictedAny = false
         for (conversationID in outbox.keys.toList()) {
             val queue = outbox[conversationID] ?: continue
             while (queue.size > OUTBOX_MAX_PER_PEER) {
                 val evicted = queue.removeAt(0)
                 Log.w(TAG, "Outbox full for ${conversationID.take(16)}…; evicting oldest msg_id=${evicted.messageID.take(8)}…")
-                notifyExpired(evicted.messageID)
+                effects.add(RouterSideEffect.NotifyExpired(evicted.messageID))
                 evictedAny = true
             }
             if (queue.isEmpty()) {
@@ -1140,7 +1226,7 @@ class MessageRouter private constructor(
             total--
             evictedAny = true
             Log.w(TAG, "Global outbox cap ($OUTBOX_MAX_TOTAL) reached; evicting oldest msg_id=${evicted.messageID.take(8)}…")
-            notifyExpired(evicted.messageID)
+            effects.add(RouterSideEffect.NotifyExpired(evicted.messageID))
         }
         return evictedAny
     }
@@ -1181,6 +1267,55 @@ class MessageRouter private constructor(
             }
         }
         return list
+    }
+
+    private fun executeSideEffects(effects: List<RouterSideEffect>) {
+        for (effect in effects) {
+            when (effect) {
+                is RouterSideEffect.SendGeohashNostr ->
+                    nostr.sendPrivateMessageGeohash(
+                        effect.content,
+                        effect.recipientHex,
+                        effect.messageID,
+                        effect.sourceGeohash
+                    )
+                is RouterSideEffect.SendMesh ->
+                    effect.service.sendPrivateMessage(
+                        effect.content,
+                        effect.target,
+                        effect.nickname,
+                        effect.messageID
+                    )
+                is RouterSideEffect.SendStandardNip17 ->
+                    sendStandardNip17Once(
+                        effect.route,
+                        effect.content,
+                        effect.nickname,
+                        effect.messageID
+                    )
+                is RouterSideEffect.SendBitChatNostr ->
+                    nostr.sendPrivateMessage(
+                        effect.content,
+                        effect.target,
+                        effect.nickname,
+                        effect.messageID
+                    )
+                is RouterSideEffect.SendAccountNostr ->
+                    nostr.sendAccountDirectMessage(
+                        effect.content,
+                        effect.accountPubkeyHex,
+                        effect.messageID
+                    )
+                is RouterSideEffect.KickHandshake ->
+                    try {
+                        effect.service.initiateNoiseHandshake(effect.meshTarget)
+                    } catch (_: Exception) { }
+                is RouterSideEffect.NotifySent ->
+                    notifySent(effect.messageID)
+                is RouterSideEffect.NotifyExpired ->
+                    notifyExpired(effect.messageID)
+            }
+        }
     }
 
     private fun notifySent(messageID: String) {
@@ -1286,33 +1421,29 @@ class MessageRouter private constructor(
     }
 
     /**
-     * Initiate a Noise handshake for a conversation with queued messages, applying
+     * Schedule a Noise handshake initiation for a conversation with queued messages, applying
      * exponential backoff between attempts. [immediate] resets the backoff (peer just
      * appeared or a new message was queued). Kicks are suppressed while a previous
      * attempt is still inside its backoff window, so alias duplicates and frequent
      * peer-list updates cannot spam handshakes.
      */
-    @Synchronized
-    private fun kickHandshake(conversationID: String, meshTarget: String, immediate: Boolean) {
-        kickHandshakeLocked(conversationID, meshTarget, mesh, immediate)
-    }
-
     private fun kickHandshakeLocked(
         conversationID: String,
         meshTarget: String,
         service: MeshService,
-        immediate: Boolean
+        immediate: Boolean,
+        nowMs: Long = clock(),
+        effects: MutableList<RouterSideEffect>
     ) {
-        val now = clock()
         val current = retryState[conversationID]
-        if (current != null && now < current.nextHandshakeAttemptAtMs) return
+        if (current != null && nowMs < current.nextHandshakeAttemptAtMs) return
         val attempts = if (immediate) 0 else (current?.handshakeAttempts ?: 0)
         val backoff = HANDSHAKE_RETRY_BACKOFF_MS[attempts.coerceAtMost(HANDSHAKE_RETRY_BACKOFF_MS.size - 1)]
         retryState[conversationID] = ConversationRetry(
             handshakeAttempts = attempts + 1,
-            nextHandshakeAttemptAtMs = now + backoff
+            nextHandshakeAttemptAtMs = nowMs + backoff
         )
-        try { service.initiateNoiseHandshake(meshTarget) } catch (_: Exception) { }
+        effects.add(RouterSideEffect.KickHandshake(service, meshTarget))
         Log.d(TAG, "Handshake attempt ${attempts + 1} for ${conversationID.take(16)}…, next retry in ${backoff}ms")
     }
 
@@ -1377,68 +1508,83 @@ class MessageRouter private constructor(
      * exhausted entries, flush what is due, and re-initiate handshakes (with backoff) for
      * peers that are connected but have no established session yet.
      */
-    @Synchronized
     internal fun tickOutbox(nowMs: Long = clock()) {
-        if (outboxStore.isLoadDeferred) {
-            if (nowMs >= nextPersistenceRetryAtMs) {
+        val effects = mutableListOf<RouterSideEffect>()
+        synchronized(this) {
+            if (outboxStore.isLoadDeferred) {
+                if (nowMs >= nextPersistenceRetryAtMs) {
+                    nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts + 1)
+                    persistenceOps.trySend(PersistenceOp.ReconcileDeferred(persistenceGeneration, nowMs))
+                }
+            } else if (hasUnsavedChangesLocked() && nowMs >= nextPersistenceRetryAtMs) {
                 nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts + 1)
-                persistenceOps.trySend(PersistenceOp.ReconcileDeferred(persistenceGeneration, nowMs))
+                persistenceOps.trySend(PersistenceOp.Save(persistenceGeneration))
             }
-        } else if (hasUnsavedChangesLocked() && nowMs >= nextPersistenceRetryAtMs) {
-            nextPersistenceRetryAtMs = nowMs + persistenceRetryBackoffMs(persistenceFailureAttempts + 1)
-            persistenceOps.trySend(PersistenceOp.Save(persistenceGeneration))
-        }
 
-        var anyExpired = false
-        outbox.keys.toList().forEach { conversationID ->
-            if (isPeerBlocked(conversationID)) {
-                cancelOutboxForLocked(conversationID)
-                return@forEach
-            }
-            if (expireOldEntries(conversationID, nowMs)) {
-                anyExpired = true
-            }
-            val queued = outbox[conversationID] ?: return@forEach
-            if (queued.isEmpty()) return@forEach
-
-            val resolution = ContactDirectory.resolve(conversationID)
-            val meshTarget = resolution.meshPeerID
-                ?: conversationID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
-            val nostrTarget = resolution.noiseKeyHex ?: conversationID
-
-            if (meshTarget != null && isReady(mesh, meshTarget)) {
-                if (queued.any { isDueForSend(it, nowMs, viaNostr = false) }) {
-                    flushOutboxForLocked(conversationID, nowMs)
-                }
-                return@forEach
-            }
-            val nostrRoute = resolveNostrRoute(conversationID, resolution.conversationID, nostrTarget)
-            if (nostrRoute != NostrRoute.None && isNostrReady()) {
-                val hasWork = when (nostrRoute) {
-                    is NostrRoute.StandardNip17Plaintext -> queued.any {
-                        !NostrProtocol.fitsStandardNip17Plaintext(it.content) ||
-                            isDueForSend(it, nowMs, viaNostr = true)
-                    }
-                    else -> queued.any { isDueForSend(it, nowMs, viaNostr = true) }
-                }
-                if (hasWork) {
-                    flushOutboxForLocked(conversationID, nowMs)
+            val currentMesh = mesh
+            var anyExpired = false
+            outbox.keys.toList().forEach { conversationID ->
+                if (isPeerBlocked(conversationID, currentMesh)) {
+                    cancelOutboxForLocked(conversationID)
                     return@forEach
                 }
+                if (expireOldEntriesLocked(conversationID, nowMs, effects)) {
+                    anyExpired = true
+                }
+                val queued = outbox[conversationID] ?: return@forEach
+                if (queued.isEmpty()) return@forEach
+
+                val resolution = ContactDirectory.resolve(conversationID)
+                val meshTarget = resolution.meshPeerID
+                    ?: conversationID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
+                val nostrTarget = resolution.noiseKeyHex ?: conversationID
+
+                if (meshTarget != null && isReady(currentMesh, meshTarget)) {
+                    if (queued.any { isDueForSend(it, nowMs, viaNostr = false) }) {
+                        flushOutboxForLocked(conversationID, nowMs, effects)
+                    }
+                    return@forEach
+                }
+                val nostrRoute = resolveNostrRoute(conversationID, resolution.conversationID, nostrTarget)
+                if (nostrRoute != NostrRoute.None && isNostrReady()) {
+                    val hasWork = when (nostrRoute) {
+                        is NostrRoute.StandardNip17Plaintext -> queued.any {
+                            !NostrProtocol.fitsStandardNip17Plaintext(it.content) ||
+                                isDueForSend(it, nowMs, viaNostr = true)
+                        }
+                        else -> queued.any { isDueForSend(it, nowMs, viaNostr = true) }
+                    }
+                    if (hasWork) {
+                        flushOutboxForLocked(conversationID, nowMs, effects)
+                        return@forEach
+                    }
+                }
+                // Peer visible but no session: retry the handshake with backoff.
+                if (meshTarget != null && isConnected(currentMesh, meshTarget) &&
+                    queued.any { isDueForSend(it, nowMs, viaNostr = false) }
+                ) {
+                    kickHandshakeLocked(
+                        conversationID = conversationID,
+                        meshTarget = meshTarget,
+                        service = currentMesh,
+                        immediate = false,
+                        nowMs = nowMs,
+                        effects = effects
+                    )
+                }
             }
-            // Peer visible but no session: retry the handshake with backoff.
-            if (meshTarget != null && isConnected(mesh, meshTarget) &&
-                queued.any { isDueForSend(it, nowMs, viaNostr = false) }
-            ) {
-                kickHandshake(conversationID, meshTarget, immediate = false)
+            if (anyExpired) {
+                persistOutboxLocked()
             }
         }
-        if (anyExpired) {
-            persistOutboxLocked()
-        }
+        executeSideEffects(effects)
     }
 
-    private fun expireOldEntries(conversationID: String, nowMs: Long): Boolean {
+    private fun expireOldEntriesLocked(
+        conversationID: String,
+        nowMs: Long,
+        effects: MutableList<RouterSideEffect>
+    ): Boolean {
         val queued = outbox[conversationID] ?: return false
         var expiredAny = false
         val iterator = queued.iterator()
@@ -1447,7 +1593,7 @@ class MessageRouter private constructor(
             if (isExpired(entry, nowMs)) {
                 Log.w(TAG, "Expiring queued PM for ${conversationID.take(16)}… msg_id=${entry.messageID.take(8)}…")
                 iterator.remove()
-                notifyExpired(entry.messageID)
+                effects.add(RouterSideEffect.NotifyExpired(entry.messageID))
                 expiredAny = true
             }
         }
@@ -1560,30 +1706,42 @@ class MessageRouter private constructor(
 
     // Called when mesh peer list changes; attempt to flush any matching outbox entries
     fun onPeersUpdated(peers: List<String>) {
-        peers.forEach { pid ->
-            kickHandshakeIfPending(pid)
-            flushOutboxFor(pid)
-            val noiseHex = try {
-                mesh.getPeerInfo(pid)?.noisePublicKey?.let { ContactIdentityResolver.noiseKeyHex(it) }
-            } catch (_: Exception) { null }
-            noiseHex?.let {
-                kickHandshakeIfPending(it)
-                flushOutboxFor(it)
+        val effects = mutableListOf<RouterSideEffect>()
+        val now = clock()
+        synchronized(this) {
+            val currentMesh = mesh
+            peers.forEach { pid ->
+                kickHandshakeIfPendingLocked(pid, now, currentMesh, effects)
+                flushOutboxForLocked(pid, now, effects)
+                val noiseHex = try {
+                    currentMesh.getPeerInfo(pid)?.noisePublicKey?.let { ContactIdentityResolver.noiseKeyHex(it) }
+                } catch (_: Exception) { null }
+                noiseHex?.let {
+                    kickHandshakeIfPendingLocked(it, now, currentMesh, effects)
+                    flushOutboxForLocked(it, now, effects)
+                }
             }
         }
+        executeSideEffects(effects)
     }
 
     // Called when a Noise session becomes established; flush both the mesh peerID and its noiseHex alias
     fun onSessionEstablished(peerID: String) {
-        resetRetry(peerID)
-        flushOutboxFor(peerID)
-        val noiseHex = try {
-            mesh.getPeerInfo(peerID)?.noisePublicKey?.let { ContactIdentityResolver.noiseKeyHex(it) }
-        } catch (_: Exception) { null }
-        noiseHex?.let {
-            resetRetry(it)
-            flushOutboxFor(it)
+        val effects = mutableListOf<RouterSideEffect>()
+        val now = clock()
+        synchronized(this) {
+            val currentMesh = mesh
+            resetRetry(peerID)
+            flushOutboxForLocked(peerID, now, effects)
+            val noiseHex = try {
+                currentMesh.getPeerInfo(peerID)?.noisePublicKey?.let { ContactIdentityResolver.noiseKeyHex(it) }
+            } catch (_: Exception) { null }
+            noiseHex?.let {
+                resetRetry(it)
+                flushOutboxForLocked(it, now, effects)
+            }
         }
+        executeSideEffects(effects)
     }
 
     /** Reset handshake backoff for a conversation whose session just came up. */
@@ -1596,18 +1754,21 @@ class MessageRouter private constructor(
      * A peer (re)appeared: if we still owe them due queued messages and there is no working
      * session yet, restart the handshake immediately instead of waiting for the backoff.
      */
-    @Synchronized
-    private fun kickHandshakeIfPending(peerID: String) {
-        if (isPeerBlocked(peerID)) {
+    private fun kickHandshakeIfPendingLocked(
+        peerID: String,
+        nowMs: Long,
+        currentMesh: MeshService,
+        effects: MutableList<RouterSideEffect>
+    ) {
+        if (isPeerBlocked(peerID, currentMesh)) {
             cancelOutboxForLocked(peerID)
             return
         }
-        val now = clock()
         val scopes = matchingPeerScopes(peerID)
         val matchingBuckets = outbox.keys.toList().filter { bucketMatchesPeer(it, scopes) }
         if (matchingBuckets.isEmpty()) return
         val hasDue = matchingBuckets.any { key ->
-            outbox[key]?.any { isDueForSend(it, now, viaNostr = false) } == true
+            outbox[key]?.any { isDueForSend(it, nowMs, viaNostr = false) } == true
         }
         if (!hasDue) return
         val conversationID = matchingBuckets.first()
@@ -1615,9 +1776,16 @@ class MessageRouter private constructor(
         val meshTarget = resolution.meshPeerID
             ?: peerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
             ?: return
-        if (isReady(mesh, meshTarget)) return
-        if (!isConnected(mesh, meshTarget)) return
+        if (isReady(currentMesh, meshTarget)) return
+        if (!isConnected(currentMesh, meshTarget)) return
         Log.d(TAG, "Peer ${meshTarget.take(8)}… reappeared with pending PM(s); re-initiating handshake")
-        kickHandshake(conversationID, meshTarget, immediate = true)
+        kickHandshakeLocked(
+            conversationID = conversationID,
+            meshTarget = meshTarget,
+            service = currentMesh,
+            immediate = true,
+            nowMs = nowMs,
+            effects = effects
+        )
     }
 }

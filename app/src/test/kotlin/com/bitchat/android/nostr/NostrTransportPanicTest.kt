@@ -19,6 +19,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.asCoroutineDispatcher
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
@@ -134,5 +140,78 @@ class NostrTransportPanicTest {
         )
         advanceUntilIdle()
         assertEquals(1, outbound.size)
+    }
+
+    @Test
+    fun `panicGeneration aborts in-flight non-suspending read ack and prevents follow-up timer clobber`() {
+        val app = RuntimeEnvironment.getApplication()
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val alias = "nostr_${recipient.publicKeyHex.take(16)}"
+        val executor = Executors.newFixedThreadPool(2)
+        val dispatcher = executor.asCoroutineDispatcher()
+        val outbound = CopyOnWriteArrayList<NostrEvent>()
+        val prePanicEntered = CountDownLatch(1)
+        val releasePrePanic = CountDownLatch(1)
+        val postPanicSent = CountDownLatch(1)
+        val identityCalls = AtomicInteger(0)
+        val noOpResolver = DmRelayListResolver(
+            subscribe = { _, _, _, _ -> },
+            unsubscribe = {},
+            peerInteropStore = NostrPeerInteropStore.shared,
+            relayTargetsProvider = { emptyList() }
+        )
+
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = {
+                if (identityCalls.incrementAndGet() == 1) {
+                    prePanicEntered.countDown()
+                    assertTrue(releasePrePanic.await(5, TimeUnit.SECONDS))
+                }
+                sender
+            },
+            dmRelayResolverProvider = { noOpResolver },
+            accountEventSender = { event, _ ->
+                outbound += event
+                postPanicSent.countDown()
+            },
+            accountInboxEventSender = { _, _ -> },
+            dispatcher = dispatcher
+        )
+        try {
+            NostrPeerInteropStore.shared.recordAccountDmAlias(alias, recipient.publicKeyHex)
+
+            // Start a pre-panic read ack; it blocks inside non-suspending accountIdentityProvider.
+            transport.sendReadReceipt(
+                ReadReceipt(originalMessageID = "pre-msg", readerPeerID = "1122334455667788"),
+                alias
+            )
+            assertTrue("Expected pre-panic read ack to enter worker", prePanicEntered.await(5, TimeUnit.SECONDS))
+
+            // Trigger panic while pre-panic worker is mid-execution (non-suspending!).
+            transport.clearForPanic()
+            transport.senderPeerID = "9988776655443322"
+
+            // Resume pre-panic worker; panicGeneration mismatch must abort dispatch without emitting anything.
+            releasePrePanic.countDown()
+
+            // Enqueue a post-panic read ack; only the post-panic ack may be emitted.
+            transport.sendReadReceipt(
+                ReadReceipt(originalMessageID = "post-msg", readerPeerID = "9988776655443322"),
+                alias
+            )
+            assertTrue("Expected post-panic read ack to be dispatched", postPanicSent.await(5, TimeUnit.SECONDS))
+
+            // Give any stray pre-panic work a moment to settle and verify exactly 1 event was emitted.
+            executor.shutdown()
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+            assertEquals("Only post-panic read ack must be emitted", 1, outbound.size)
+        } finally {
+            transport.cleanup()
+            executor.shutdownNow()
+        }
     }
 }

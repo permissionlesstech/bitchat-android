@@ -164,14 +164,15 @@ class MessageOutboxStoreTest {
         reopened.recordAcknowledgment("shared-id", setOf("peer-a", "alias-a"))
 
         // Keystore unlocks: saveAndReconcile must read durable, drop ONLY peer-a's "shared-id",
-        // keep peer-b's "shared-id" and peer-c's "msg-keep", and merge in-memory "msg-new".
+        // keep peer-b's "shared-id" and peer-c's "msg-keep", return ONLY recovered durable entries
+        // (never echoing the caller's pre-I/O in-memory snapshot), and persist the merged set.
         locked = false
         val reconcile = reopened.saveAndReconcile(listOf(inMemoryNew))
         assertTrue(reconcile.saved)
         assertFalse(reopened.isLoadDeferred)
         assertEquals(
-            listOf(durablePeerB, durableKeep, inMemoryNew),
-            reconcile.mergedEntries
+            listOf(durablePeerB, durableKeep),
+            reconcile.recoveredDurableEntries
         )
 
         // Re-reading from disk confirms the merged set is durably persisted.
@@ -260,12 +261,13 @@ class MessageOutboxStoreTest {
         reopened.recordPeerCancellation(setOf("peer-a", "alias-a"))
         val postClearNew = PersistedOutboxEntry("peer-a", "new after clear", "A", "msg-a-new", 2_000L, 0, 0L)
 
-        // Keystore unlocks: old durable peer-a entries are dropped, peer-b and post-clear peer-a entry survive.
+        // Keystore unlocks: old durable peer-a entries are dropped, only surviving durable entries
+        // are returned in recoveredDurableEntries, and disk persists both durable and post-clear new.
         locked = false
         val reconcile = reopened.saveAndReconcile(listOf(postClearNew))
         assertTrue(reconcile.saved)
         assertFalse(reopened.isLoadDeferred)
-        assertEquals(listOf(durablePeerB, postClearNew), reconcile.mergedEntries)
+        assertEquals(listOf(durablePeerB), reconcile.recoveredDurableEntries)
 
         val verified = MessageOutboxStore(file, flakeyCipher).load()
         assertEquals(MessageOutboxStore.LoadResult.Data(listOf(durablePeerB, postClearNew)), verified)
@@ -356,7 +358,7 @@ class MessageOutboxStoreTest {
         val reconcile = reopened.saveAndReconcile(emptyList())
         assertTrue(reconcile.saved)
         assertFalse(reopened.isLoadDeferred)
-        assertEquals(listOf(durableContactB), reconcile.mergedEntries)
+        assertEquals(listOf(durableContactB), reconcile.recoveredDurableEntries)
     }
 
     @Test
@@ -431,10 +433,55 @@ class MessageOutboxStoreTest {
         val result = requireNotNull(reconcileResult.get())
         assertTrue(result.saved)
         assertFalse(reopened.isLoadDeferred)
-        assertEquals(listOf(durableKeep, inMemoryNew), result.mergedEntries)
+        assertEquals(listOf(durableKeep), result.recoveredDurableEntries)
 
         // Verify disk reflects the mid-save tombstones as well.
         val verified = MessageOutboxStore(file, backingCipher).load()
         assertEquals(MessageOutboxStore.LoadResult.Data(listOf(durableKeep, inMemoryNew)), verified)
+    }
+
+    @Test
+    fun `saveAndReconcile returns empty recoveredDurableEntries when durable file is empty or absent`() {
+        val file = File(tempFolder.root, "outbox-empty-reconcile.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        var locked = true
+        val lockableCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        // Write valid ciphertext with a different key so after unlock decrypt fails closed to Empty.
+        val otherCipher = InMemoryConversationStorageCipher()
+        assertTrue(
+            MessageOutboxStore(file, otherCipher)
+                .save(listOf(PersistedOutboxEntry("peer-old", "old", "O", "m-old", 500L)))
+        )
+
+        val store = MessageOutboxStore(file, lockableCipher)
+        assertEquals(MessageOutboxStore.LoadResult.Unavailable, store.load())
+        assertTrue(store.isLoadDeferred)
+
+        locked = false
+        val inMemory = PersistedOutboxEntry("peer-live", "live", "L", "m-live", 2_000L)
+        val result = store.saveAndReconcile(listOf(inMemory))
+        assertTrue(result.saved)
+        assertFalse(store.isLoadDeferred)
+        assertTrue(
+            "LoadResult.Empty must never echo caller's pre-I/O entries snapshot",
+            result.recoveredDurableEntries.isEmpty()
+        )
+        assertEquals(
+            MessageOutboxStore.LoadResult.Data(listOf(inMemory)),
+            MessageOutboxStore(file, backingCipher).load()
+        )
     }
 }

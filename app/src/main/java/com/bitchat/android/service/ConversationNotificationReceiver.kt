@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 import java.util.UUID
 
@@ -65,13 +66,16 @@ class ConversationNotificationReceiver : BroadcastReceiver() {
                             forceRead = true
                         )
                         if (persisted) {
-                            val route = MessageRouter.getInstance(context.applicationContext, mesh)
-                                .sendPrivate(
-                                    content = reply,
-                                    toPeerID = conversationID,
-                                    recipientNickname = message.recipientNickname.orEmpty(),
-                                    messageID = message.id
-                                )
+                            val router = MessageRouter.getInstance(context.applicationContext, mesh)
+                            val route = router.sendPrivate(
+                                content = reply,
+                                toPeerID = conversationID,
+                                recipientNickname = message.recipientNickname.orEmpty(),
+                                messageID = message.id
+                            )
+                            withTimeoutOrNull(2_000L) {
+                                router.awaitPersistenceIdle()
+                            }
                             when (route) {
                                 MessageRouter.RouteResult.NOSTR ->
                                     AppStateStore.updatePrivateMessageStatus(

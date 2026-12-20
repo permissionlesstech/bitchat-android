@@ -191,6 +191,12 @@ class MessageRouterPanicLifecycleTest {
             )
             verify(freshUnified, times(1)).sendPrivateMessage("fresh dm", remotePeerID, "remote", "msg-fresh")
             verify(oldUnified, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
+
+            // Clearing the ViewModel must detach its onMessageExpired callback so it is not leaked.
+            val onCleared = ChatViewModel::class.java.getDeclaredMethod("onCleared")
+            onCleared.isAccessible = true
+            onCleared.invoke(viewModel)
+            assertTrue("onCleared must detach MessageRouter.onMessageExpired", router.onMessageExpired == null)
         } finally {
             Dispatchers.resetMain()
         }
