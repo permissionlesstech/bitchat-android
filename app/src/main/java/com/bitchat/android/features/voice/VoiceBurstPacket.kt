@@ -73,6 +73,8 @@ class VoiceBurstPacket private constructor(
         const val BURST_ID_SIZE = 8
         const val HEADER_SIZE = BURST_ID_SIZE + 2 + 1
         const val MAX_FRAMES_PER_PACKET = 8
+        /** Matches iOS `ADTSFramer.maxAACFramePayloadBytes` (13-bit ADTS frame limit: 8191 - 7). */
+        const val MAX_FRAME_BYTES = 8_184
         const val MAX_CONTENT_BYTES = 210
         private const val FLAG_START = 0x01
         private const val FLAG_END = 0x02
@@ -85,7 +87,7 @@ class VoiceBurstPacket private constructor(
                 is Kind.Frames -> if (
                     kind.frames.isEmpty() ||
                     kind.frames.size > MAX_FRAMES_PER_PACKET ||
-                    kind.frames.any { it.isEmpty() || it.size > 0xFFFF }
+                    kind.frames.any { it.isEmpty() || it.size > MAX_FRAME_BYTES }
                 ) return null
                 is Kind.End -> if (
                     kind.totalDataPackets !in 0..0xFFFF ||
@@ -103,14 +105,15 @@ class VoiceBurstPacket private constructor(
                 (data[BURST_ID_SIZE + 1].toInt() and 0xFF)
             val flags = data[BURST_ID_SIZE + 2].toInt() and 0xFF
             val offset = HEADER_SIZE
+            val payloadLen = data.size - offset
             val kind: Kind = when (flags) {
                 FLAG_START -> {
-                    if (offset >= data.size) return null
+                    if (payloadLen != 1) return null
                     val codec = VoiceBurstCodec.fromValue(data[offset].toUByte()) ?: return null
                     Kind.Start(codec)
                 }
                 FLAG_END -> {
-                    if (data.size - offset < 6) return null
+                    if (payloadLen != 6) return null
                     val total = ((data[offset].toInt() and 0xFF) shl 8) or
                         (data[offset + 1].toInt() and 0xFF)
                     var duration = 0L
@@ -119,7 +122,10 @@ class VoiceBurstPacket private constructor(
                     }
                     Kind.End(total, duration)
                 }
-                FLAG_CANCELED -> Kind.Canceled
+                FLAG_CANCELED -> {
+                    if (payloadLen != 0) return null
+                    Kind.Canceled
+                }
                 0 -> {
                     val frames = mutableListOf<ByteArray>()
                     var cursor = offset
@@ -128,7 +134,7 @@ class VoiceBurstPacket private constructor(
                         val length = ((data[cursor].toInt() and 0xFF) shl 8) or
                             (data[cursor + 1].toInt() and 0xFF)
                         cursor += 2
-                        if (length <= 0 || data.size - cursor < length) {
+                        if (length <= 0 || length > MAX_FRAME_BYTES || data.size - cursor < length) {
                             return null
                         }
                         frames += data.copyOfRange(cursor, cursor + length)
