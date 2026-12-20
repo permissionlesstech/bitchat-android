@@ -6,16 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,40 +20,37 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PinDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -66,32 +59,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperButton
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperRow
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedValidation
-import com.bitchat.android.ui.AboutHorizontalPadding
 import com.bitchat.android.ui.GeohashPickerActivity
-import com.bitchat.android.ui.SheetCardDivider
-import com.bitchat.android.ui.SheetRowHorizontal
-import com.bitchat.android.ui.SheetRowLeadingGutter
-import com.bitchat.android.ui.SheetRowLeadingSlot
-import com.bitchat.android.ui.SheetRowSelectedDot
-import com.bitchat.android.ui.SheetRowVertical
-import com.bitchat.android.ui.pressScaleClickable
-import com.bitchat.android.ui.rememberPressScale
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
 
 /**
  * Where to read: the active location channel, nearby cells (only when location is on and
  * authorized), bookmarks, or any geohash typed by hand. Nothing here touches location unless the
  * user taps "Use my location".
  *
- * Rows use the location sheet's geometry exactly: 22.dp leading slot (a 12.dp dot when
- * selected), title over a one-line subtitle, grouped in 16.dp cards under uppercase labels.
+ * Rows use the location sheet's Soft Paper geometry: a glyph tile (solid ink once selected), a
+ * sans title over the geohash as a mono value, grouped in white cards under mono labels.
  */
 @Composable
 internal fun PlaceFeedPlacePicker(
@@ -168,7 +159,10 @@ internal fun PlaceFeedPlacePicker(
         ) {
             if (activeChannel != null) {
                 item(key = "active") {
-                    PlaceFeedSection(stringResource(R.string.place_feed_picker_active)) {
+                    PlaceFeedSection(
+                        label = stringResource(R.string.place_feed_picker_active),
+                        modifier = Modifier.selectableGroup()
+                    ) {
                         PlaceRow(
                             title = activeChannel.locationName ?: stringResource(R.string.place_feed_picker_active_channel),
                             subtitle = "#${activeChannel.geohash}",
@@ -181,9 +175,12 @@ internal fun PlaceFeedPlacePicker(
             }
 
             item(key = "nearby") {
-                PlaceFeedSection(stringResource(R.string.place_feed_picker_nearby)) {
+                PlaceFeedSection(
+                    label = stringResource(R.string.place_feed_picker_nearby),
+                    modifier = Modifier.selectableGroup()
+                ) {
                     when {
-                        !locationAvailable -> PlaceRow(
+                        !locationAvailable -> EnableLocationRow(
                             title = stringResource(R.string.place_feed_enable_location),
                             subtitle = stringResource(
                                 when (locationBlocker) {
@@ -192,9 +189,6 @@ internal fun PlaceFeedPlacePicker(
                                     PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF -> R.string.open_location_settings
                                 }
                             ),
-                            iconRes = R.drawable.ic_spec_on_location_person,
-                            selected = false,
-                            titleColor = MaterialTheme.colorScheme.primary,
                             onClick = onEnableLocation
                         )
                         nearby.isEmpty() -> LoadingRow(
@@ -202,15 +196,12 @@ internal fun PlaceFeedPlacePicker(
                             spinning = isLocating
                         )
                         else -> nearby.forEachIndexed { index, channel ->
-                            if (index > 0) SheetCardDivider()
+                            if (index > 0) PlaceFeedRowDivider()
                             val name = locationNames[channel.level]
                             PlaceRow(
                                 title = name ?: levelLabel(channel.level),
-                                subtitle = if (name != null) {
-                                    "${levelLabel(channel.level)} · #${channel.geohash}"
-                                } else {
-                                    "#${channel.geohash}"
-                                },
+                                subtitle = "#${channel.geohash}",
+                                caption = if (name != null) levelLabel(channel.level) else null,
                                 iconRes = R.drawable.ic_spec_on_location_person,
                                 selected = current?.geohash == channel.geohash,
                                 onClick = {
@@ -231,9 +222,12 @@ internal fun PlaceFeedPlacePicker(
 
             if (bookmarks.isNotEmpty()) {
                 item(key = "bookmarks") {
-                    PlaceFeedSection(stringResource(R.string.place_feed_picker_bookmarks)) {
+                    PlaceFeedSection(
+                        label = stringResource(R.string.place_feed_picker_bookmarks),
+                        modifier = Modifier.selectableGroup()
+                    ) {
                         bookmarks.forEachIndexed { index, geohash ->
-                            if (index > 0) SheetCardDivider()
+                            if (index > 0) PlaceFeedRowDivider()
                             val name = bookmarkNames[geohash]
                             PlaceRow(
                                 title = name ?: "#$geohash",
@@ -277,10 +271,9 @@ internal fun PlaceFeedPlacePicker(
                 ) {
                     Text(
                         text = stringResource(R.string.place_feed_picker_invalid),
-                        fontFamily = BitchatFontFamily,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = AboutHorizontalPadding + SheetRowHorizontal, top = 8.dp)
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalBitchatPalette.current.accentRed,
+                        modifier = Modifier.padding(start = PaperSpacing.Screen + 6.dp, end = PaperSpacing.Screen, top = 8.dp)
                     )
                 }
             }
@@ -298,6 +291,10 @@ private fun levelLabel(level: GeohashChannelLevel): String = when (level) {
     GeohashChannelLevel.REGION -> stringResource(R.string.location_level_region)
 }
 
+/**
+ * A place to read: glyph tile, sans title, and the geohash as a mono value. The selected place's
+ * tile turns solid ink, the same mark the location sheet uses for the active channel.
+ */
 @Composable
 private fun PlaceRow(
     title: String,
@@ -305,90 +302,106 @@ private fun PlaceRow(
     @DrawableRes iconRes: Int,
     selected: Boolean,
     onClick: () -> Unit,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface
+    caption: String? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 56.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(SheetRowSelectedDot)
-                        .background(colorScheme.primary, CircleShape)
-                )
-            } else {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(SheetRowLeadingSlot)
-                )
-            }
-        }
-        Spacer(Modifier.width(SheetRowLeadingGutter))
+        PlaceFeedRowIcon(
+            iconRes = iconRes,
+            tint = if (selected) palette.onInk else palette.ink,
+            container = if (selected) palette.ink else palette.sunken
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = titleColor,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (subtitle != null || caption != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = PaperType.monoValue,
+                            color = palette.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (caption != null) MonoLabel(text = caption)
+                }
             }
         }
     }
+}
+
+/** "Use my location": an action row, so it ends in a chevron rather than a selection mark. */
+@Composable
+private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val palette = LocalBitchatPalette.current
+    PaperRow(
+        title = title,
+        subtitle = subtitle,
+        leading = { PlaceFeedRowIcon(R.drawable.ic_spec_on_location_person) },
+        trailing = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = palette.inkFaint,
+                modifier = Modifier.size(20.dp)
+            )
+        },
+        onClick = onClick
+    )
 }
 
 /** The location sheet's "finding nearby channels" row. */
 @Composable
 private fun LoadingRow(text: String, spinning: Boolean) {
-    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBitchatPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = SheetRowHorizontal, vertical = SheetRowVertical),
-        horizontalArrangement = Arrangement.spacedBy(SheetRowLeadingGutter),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.size(PlaceFeedRowIconSize),
+            contentAlignment = Alignment.Center
+        ) {
             if (spinning) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = colorScheme.onSurfaceVariant
+                    color = palette.inkMuted,
+                    trackColor = Color.Transparent
                 )
             }
         }
         Text(
             text = text,
-            fontFamily = BitchatFontFamily,
-            fontSize = 12.sp,
-            color = colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkMuted
         )
     }
 }
 
 /**
- * The location sheet's teleport row: pin, `#`, an inline field, the map button, and a tonal
- * button that arms itself once the input is a valid geohash.
+ * The location sheet's teleport row: pin tile, `#`, an inline mono field, the map button, and an
+ * Open pill that turns solid ink once the input is a valid geohash.
  */
 @Composable
 private fun GeohashRow(
@@ -397,50 +410,31 @@ private fun GeohashRow(
     onSubmit: () -> Unit,
     onOpenMap: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
     val isValid = PlaceFeedValidation.isValidGeohash(value.trim().lowercase())
-    val buttonLabel by animateColorAsState(
-        targetValue = if (isValid) colorScheme.primary else palette.textTertiary,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "placeFeedOpenLabel"
-    )
-    val buttonContainer by animateColorAsState(
-        targetValue = if (isValid) colorScheme.primary.copy(alpha = 0.16f) else colorScheme.surfaceVariant,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "placeFeedOpenContainer"
-    )
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, pressedScale = 0.92f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SheetRowHorizontal, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = 64.dp)
+            .padding(start = PaperSpacing.Card, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(SheetRowLeadingSlot), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.PinDrop,
-                contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(SheetRowLeadingSlot)
-            )
-        }
-        Spacer(Modifier.width(SheetRowLeadingGutter))
+        PaperRowIcon(icon = Icons.Filled.PinDrop)
+        Spacer(Modifier.width(14.dp))
         Text(
             text = stringResource(R.string.hash_symbol),
-            fontFamily = BitchatFontFamily,
-            fontSize = 14.sp,
-            color = palette.textTertiary
+            style = PaperType.monoValue,
+            fontSize = 15.sp,
+            color = palette.inkFaint
         )
         Spacer(Modifier.width(4.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(fontFamily = BitchatFontFamily, fontSize = 14.sp, color = colorScheme.primary),
-            cursorBrush = SolidColor(colorScheme.primary),
+            textStyle = PaperType.monoValue.copy(fontSize = 15.sp, color = palette.ink),
+            cursorBrush = SolidColor(palette.ink),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -454,46 +448,32 @@ private fun GeohashRow(
                     if (value.isEmpty()) {
                         Text(
                             text = stringResource(R.string.geohash_placeholder),
-                            fontFamily = BitchatFontFamily,
-                            fontSize = 14.sp,
-                            color = palette.textTertiary
+                            style = PaperType.monoValue,
+                            fontSize = 15.sp,
+                            color = palette.inkFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     inner()
                 }
             }
         )
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .pressScaleClickable(onClick = onOpenMap),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Map,
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            PaperIconButton(
+                icon = Icons.Filled.Map,
                 contentDescription = stringResource(R.string.cd_open_map),
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
+                onClick = onOpenMap,
+                elevated = false,
+                container = palette.sunken
             )
         }
-        Surface(
+        PaperButton(
+            text = stringResource(R.string.place_feed_picker_open),
             onClick = onSubmit,
             enabled = value.isNotBlank(),
-            shape = RoundedCornerShape(8.dp),
-            color = buttonContainer,
-            interactionSource = interaction,
-            modifier = Modifier.scale(scale)
-        ) {
-            Text(
-                text = stringResource(R.string.place_feed_picker_open).uppercase(),
-                fontFamily = BitchatFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.8.sp,
-                color = buttonLabel,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
-        }
+            style = if (isValid) PaperButtonStyle.Primary else PaperButtonStyle.Tonal,
+            compact = true
+        )
     }
 }

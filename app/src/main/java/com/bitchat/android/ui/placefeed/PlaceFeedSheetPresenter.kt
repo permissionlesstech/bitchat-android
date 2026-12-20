@@ -16,11 +16,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,9 +31,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.geohash.ChannelID
@@ -55,7 +53,6 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedTrustResolver
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.DataManager
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -556,82 +553,52 @@ fun PlaceFeedSheetPresenter(
     }
 
     pendingBlock?.let { (pubkey, label) ->
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = { pendingBlock = null },
-            title = {
-                Text(
-                    text = stringResource(R.string.place_feed_block_confirm_title, label),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.place_feed_block_confirm_body),
-                    fontFamily = BitchatFontFamily
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+            title = stringResource(R.string.place_feed_block_confirm_title, label),
+            text = stringResource(R.string.place_feed_block_confirm_body),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.place_feed_action_block),
+                style = PaperButtonStyle.Destructive,
+                onClick = {
                     viewModel.blockPlaceFeedAuthor(pubkey)
                     pendingBlock = null
                     // Whatever was open was about this author; land back on the feed.
                     popToFeed()
-                }) {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_block),
-                        color = MaterialTheme.colorScheme.error,
-                        fontFamily = BitchatFontFamily
-                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingBlock = null }) {
-                    Text(stringResource(android.R.string.cancel), fontFamily = BitchatFontFamily)
-                }
-            }
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { pendingBlock = null }
+            )
         )
     }
 
     pendingDelete?.let { post ->
-        AlertDialog(
+        PaperAlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = {
-                Text(
-                    text = stringResource(
-                        if (post.isReply) R.string.place_feed_delete_reply_title else R.string.place_feed_delete_post_title
-                    ),
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.place_feed_delete_body),
-                    fontFamily = BitchatFontFamily
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+            title = stringResource(
+                if (post.isReply) R.string.place_feed_delete_reply_title else R.string.place_feed_delete_post_title
+            ),
+            text = stringResource(R.string.place_feed_delete_body),
+            confirm = PaperDialogAction(
+                text = stringResource(R.string.place_feed_action_delete),
+                style = PaperButtonStyle.Destructive,
+                onClick = {
                     manager.deletePost(post)
                     pendingDelete = null
                     if (!post.isReply && (currentRoute as? PlaceFeedRoute.Thread)?.rootId == post.id) pop()
                     threadRootId?.let { drafts.thread(it) }
                         ?.takeIf { it.replyTargetId.equals(post.id, ignoreCase = true) }
                         ?.replyTargetId = null
-                }) {
-                    Text(
-                        text = stringResource(R.string.place_feed_action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                        fontFamily = BitchatFontFamily
-                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(android.R.string.cancel), fontFamily = BitchatFontFamily)
-                }
-            }
+            ),
+            dismiss = PaperDialogAction(
+                text = stringResource(android.R.string.cancel),
+                style = PaperButtonStyle.Text,
+                onClick = { pendingDelete = null }
+            )
         )
     }
 }

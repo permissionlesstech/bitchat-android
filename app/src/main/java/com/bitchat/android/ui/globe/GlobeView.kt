@@ -42,7 +42,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlin.math.min
 
-/** Color palette for the globe, derived from the app theme by the caller. */
+/**
+ * Color palette for the globe, derived from the app theme by the caller.
+ *
+ * [shade] and [shadeStrength] set the sphere's limb darkening and night side: a full black shade
+ * reads as depth on charcoal, but on warm paper the same shading turns muddy, so the day variant
+ * uses a faint ink shade instead. [atmosphereStrength] scales the halo around the sphere the
+ * same way.
+ */
 data class GlobeColors(
     val accent: Color,
     val land: Color,
@@ -55,7 +62,10 @@ data class GlobeColors(
     val grid: Color,
     val label: Color,
     val labelHalo: Color,
-    val star: Color
+    val star: Color,
+    val shade: Color = Color.Black,
+    val shadeStrength: Float = 1f,
+    val atmosphereStrength: Float = 1f
 )
 
 private class Star(val x: Float, val y: Float, val radius: Float, val alpha: Float)
@@ -85,9 +95,10 @@ private class GlobeShading {
         this.cy = cy
         this.r = r
         this.colors = colors
+        val glow = colors.atmosphereStrength
         atmosphere = Brush.radialGradient(
-            0f to colors.atmosphere.copy(alpha = 0.30f),
-            0.75f to colors.atmosphere.copy(alpha = 0.12f),
+            0f to colors.atmosphere.copy(alpha = 0.30f * glow),
+            0.75f to colors.atmosphere.copy(alpha = 0.12f * glow),
             1f to Color.Transparent,
             center = Offset(cx, cy),
             radius = r * ATMOSPHERE_SCALE
@@ -99,18 +110,20 @@ private class GlobeShading {
             center = Offset(cx - r * 0.32f, cy - r * 0.38f),
             radius = r * 1.5f
         )
+        val shade = colors.shade
+        val strength = colors.shadeStrength
         limb = Brush.radialGradient(
             0f to Color.Transparent,
             0.62f to Color.Transparent,
-            0.88f to Color.Black.copy(alpha = 0.34f),
-            1f to Color.Black.copy(alpha = 0.72f),
+            0.88f to shade.copy(alpha = 0.34f * strength),
+            1f to shade.copy(alpha = 0.72f * strength),
             center = Offset(cx - r * 0.25f, cy - r * 0.3f),
             radius = r * 1.35f
         )
         night = Brush.linearGradient(
             0f to Color.Transparent,
             0.55f to Color.Transparent,
-            1f to Color.Black.copy(alpha = 0.42f),
+            1f to shade.copy(alpha = 0.42f * strength),
             start = Offset(cx - r * 0.7f, cy - r * 0.7f),
             end = Offset(cx + r * 0.75f, cy + r * 0.8f)
         )
