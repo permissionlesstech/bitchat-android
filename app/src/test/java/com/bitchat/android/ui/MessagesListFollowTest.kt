@@ -63,7 +63,7 @@ class MessagesListFollowTest {
     private fun setContent() {
         compose.setContent {
             MessagesList(
-                messages = messages,
+                timeline = messages,
                 currentUserNickname = "me",
                 meshService = meshService,
                 modifier = Modifier.size(360.dp, 640.dp),

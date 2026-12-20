@@ -44,6 +44,11 @@ object TransportBridgeService {
          * Send a packet to a specific peer via this transport (optional).
          */
         fun sendToPeer(peerID: String, packet: BitchatPacket) { }
+
+        /**
+         * Whether this transport currently holds an established Noise session with [peerID].
+         */
+        fun hasEstablishedNoiseSession(peerID: String): Boolean = false
     }
 
     private val transports = ConcurrentHashMap<String, TransportLayer>()
@@ -77,6 +82,20 @@ object TransportBridgeService {
         Log.i(TAG, "Unregistering transport layer: $id")
         transports.remove(id)
     }
+
+    /**
+     * Whether any registered transport other than [sourceId] holds an established Noise session
+     * with [peerID]. Prevents a transport that receives a relayed/bridged ciphertext encrypted
+     * for another local transport's session from triggering competing handshake recovery.
+     */
+    fun hasOtherTransportSession(sourceId: String, peerID: String): Boolean =
+        transports.any { (id, layer) ->
+            id != sourceId && try {
+                layer.hasEstablishedNoiseSession(peerID)
+            } catch (_: Exception) {
+                false
+            }
+        }
 
     /**
      * Broadcast a packet from a specific source transport to ALL other registered transports.
