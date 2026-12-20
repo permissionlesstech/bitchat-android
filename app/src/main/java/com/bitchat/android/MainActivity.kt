@@ -45,6 +45,7 @@ import com.bitchat.android.ui.ChatScreen
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.OrientationAwareActivity
 import com.bitchat.android.ui.theme.BitchatTheme
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.wifiaware.WifiAwareController
 import com.bitchat.android.nostr.PoWPreferenceManager
 import com.bitchat.android.services.VerificationService
@@ -165,9 +166,19 @@ class MainActivity : OrientationAwareActivity() {
         
         setContent {
             BitchatTheme {
+                val onboardingState by mainViewModel.onboardingState.collectAsState()
+                // Onboarding pages sit on the grouped background (cards separate by fill);
+                // the chat keeps the plain canvas.
+                val showsChat = onboardingState == OnboardingState.CHECKING ||
+                    onboardingState == OnboardingState.INITIALIZING ||
+                    onboardingState == OnboardingState.COMPLETE
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = if (showsChat) {
+                        MaterialTheme.colorScheme.background
+                    } else {
+                        LocalBitchatPalette.current.groupedBackground
+                    }
                 ) { innerPadding ->
                     OnboardingFlowScreen(modifier = Modifier
                         .fillMaxSize()

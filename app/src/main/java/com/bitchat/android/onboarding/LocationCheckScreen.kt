@@ -1,22 +1,20 @@
 package com.bitchat.android.onboarding
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
+import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.polished.BitchatPrimaryButton
+import com.bitchat.android.core.ui.component.polished.BitchatTextButton
 
 /**
  * Screen shown when checking location services status or requesting location services enable
@@ -29,265 +27,93 @@ fun LocationCheckScreen(
     onRetry: () -> Unit,
     isLoading: Boolean = false
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Box(
-        modifier = modifier.padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        when (status) {
-            LocationStatus.DISABLED -> {
-                LocationDisabledContent(
-                    onEnableLocation = onEnableLocation,
-                    onRetry = onRetry,
-                    colorScheme = colorScheme,
-                    isLoading = isLoading
-                )
-            }
-            LocationStatus.NOT_AVAILABLE -> {
-                LocationNotAvailableContent(
-                    colorScheme = colorScheme
-                )
-            }
-            LocationStatus.ENABLED -> {
-                LocationCheckingContent(
-                    colorScheme = colorScheme
-                )
-            }
-        }
+    when (status) {
+        LocationStatus.DISABLED -> LocationDisabledContent(
+            modifier = modifier,
+            onEnableLocation = onEnableLocation,
+            onRetry = onRetry,
+            isLoading = isLoading
+        )
+        LocationStatus.NOT_AVAILABLE -> LocationNotAvailableContent(modifier = modifier)
+        LocationStatus.ENABLED -> LocationCheckingContent(modifier = modifier)
     }
 }
 
 @Composable
 private fun LocationDisabledContent(
+    modifier: Modifier,
     onEnableLocation: () -> Unit,
     onRetry: () -> Unit,
-    colorScheme: ColorScheme,
     isLoading: Boolean
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Location icon - using LocationOn outlined icon in app's green color
-        Icon(
-            imageVector = Icons.Outlined.LocationOn,
-            contentDescription = stringResource(R.string.cd_location_services),
-            modifier = Modifier.size(64.dp),
-            tint = colorScheme.primary
-        )
-
-        Text(
-            text = stringResource(R.string.location_services_required),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.primary
-            ),
-            textAlign = TextAlign.Center
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.surfaceVariant.copy(alpha = 0.3f)
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Privacy assurance section
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Security,
-                        contentDescription = stringResource(R.string.cd_privacy),
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.privacy_first),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                    )
-                }
-                
-                    Text(
-                        text = stringResource(R.string.location_explanation),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = BitchatFontFamily,
-                        color = colorScheme.onSurface.copy(alpha = 0.8f)
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = stringResource(R.string.location_needs_for),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurface
-                    ),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                
-                    Text(
-                        text = stringResource(R.string.location_needs_bullets),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = BitchatFontFamily,
-                        color = colorScheme.onSurface.copy(alpha = 0.8f)
-                    )
-                )
-            }
-        }
-
-        if (isLoading) {
-            LocationLoadingIndicator()
-        } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Button(
+    OnboardingLayout(
+        modifier = modifier,
+        centerContent = true,
+        actions = {
+            if (isLoading) {
+                OnboardingBusyIndicator()
+            } else {
+                BitchatPrimaryButton(
+                    text = stringResource(R.string.open_location_settings),
                     onClick = onEnableLocation,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary
-                    )
-                ) {
-                        Text(
-                            text = stringResource(R.string.open_location_settings),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = BitchatFontFamily,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-
-                OutlinedButton(
+                )
+                BitchatTextButton(
+                    text = stringResource(R.string.check_again),
                     onClick = onRetry,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                        Text(
-                            text = stringResource(R.string.check_again),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = BitchatFontFamily
-                        )
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        }
+        },
+    ) {
+        OnboardingIllustration(
+            icon = Icons.Rounded.LocationOn,
+            contentDescription = stringResource(R.string.cd_location_services),
+        )
+        Spacer(Modifier.height(28.dp))
+        OnboardingTitleBlock(title = stringResource(R.string.location_services_required))
+        Spacer(Modifier.height(28.dp))
+        OnboardingPromiseCard(
+            icon = Icons.Rounded.Shield,
+            title = stringResource(R.string.privacy_first),
+            body = stringResource(R.string.location_explanation),
+        )
+        Spacer(Modifier.height(24.dp))
+        OnboardingChecklist(
+            title = stringResource(R.string.location_needs_for),
+            bullets = stringResource(R.string.location_needs_bullets),
+        )
     }
 }
 
 @Composable
-private fun LocationNotAvailableContent(
-    colorScheme: ColorScheme
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Error icon
-        Icon(
-            imageVector = Icons.Filled.ErrorOutline,
+private fun LocationNotAvailableContent(modifier: Modifier) {
+    OnboardingLayout(modifier = modifier, centerContent = true) {
+        OnboardingIllustration(
+            icon = Icons.Rounded.LocationOff,
             contentDescription = stringResource(R.string.cd_error),
-            modifier = Modifier.size(64.dp),
-            tint = colorScheme.error
+            tint = MaterialTheme.colorScheme.error,
         )
-
-        Text(
-            text = stringResource(R.string.location_services_unavailable),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.error
-            ),
-            textAlign = TextAlign.Center
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.errorContainer.copy(alpha = 0.1f)
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.location_unavailable_explanation),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = BitchatFontFamily,
-                    color = colorScheme.onSurface
-                ),
-                modifier = Modifier.padding(16.dp),
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-private fun LocationCheckingContent(
-    colorScheme: ColorScheme
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontFamily = BitchatFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.primary
-            ),
-            textAlign = TextAlign.Center
-        )
-
-        LocationLoadingIndicator()
-
-        Text(
-            text = stringResource(R.string.checking_location_services),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurface.copy(alpha = 0.7f)
-            )
+        Spacer(Modifier.height(28.dp))
+        OnboardingTitleBlock(
+            title = stringResource(R.string.location_services_unavailable),
+            body = stringResource(R.string.location_unavailable_explanation),
         )
     }
 }
 
 @Composable
-private fun LocationLoadingIndicator() {
-    // Animated rotation for the loading indicator
-    val infiniteTransition = rememberInfiniteTransition(label = "location_loading")
-    val rotationAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-
-    Box(
-        modifier = Modifier.size(60.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier
-                .fillMaxSize()
-                .rotate(rotationAngle),
-            color = Color(0xFF4CAF50), // Location green
-            strokeWidth = 3.dp
+private fun LocationCheckingContent(modifier: Modifier) {
+    OnboardingLayout(modifier = modifier, centerContent = true) {
+        OnboardingIllustration(
+            icon = Icons.Rounded.LocationOn,
+            contentDescription = null,
+            showProgress = true,
+        )
+        Spacer(Modifier.height(28.dp))
+        OnboardingTitleBlock(
+            title = stringResource(R.string.checking_location_services),
+            titleStyle = MaterialTheme.typography.titleLarge,
         )
     }
 }
