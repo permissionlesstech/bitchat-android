@@ -474,20 +474,20 @@ private fun WalkieTalkieContent(
     val holdLabel = stringResource(R.string.walkie_hold_to_talk)
     val headline: Pair<String, Color>? = when {
         keyMode == KeyMode.CANCEL_ARMED -> stringResource(R.string.walkie_release_to_cancel) to colorScheme.error
-        keyMode == KeyMode.SENDING -> stringResource(R.string.walkie_sending) to colorScheme.primary
+        // The 300 ms tail after release: too short to read, so the screen stays quiet.
+        keyMode == KeyMode.SENDING -> null
         keyMode == KeyMode.ON_AIR -> stringResource(
             if (isLive) R.string.walkie_on_air else R.string.walkie_recording
         ) to colorScheme.onSurface
-        outcome != null -> outcomeText(outcome!!, colorScheme.primary, colorScheme.onSurfaceVariant, colorScheme.error)
+        outcome != null -> outcomeText(outcome!!, colorScheme.primary, colorScheme.error)
         talkerLabel != null -> stringResource(R.string.walkie_talking, talkerLabel) to (talkerColor ?: colorScheme.primary)
         alone -> null
-        else -> stringResource(
-            when (readiness) {
-                WalkieReadiness.LIVE -> R.string.walkie_ready_live
-                WalkieReadiness.VOICE_NOTE -> R.string.walkie_ready_voice_note
-                WalkieReadiness.LIVE_OFF -> R.string.walkie_ready_live_off
-            }
-        ) to colorScheme.onSurfaceVariant
+        // Streaming live is the normal case and needs no words; only say so when it will not.
+        readiness == WalkieReadiness.VOICE_NOTE ->
+            stringResource(R.string.walkie_ready_voice_note) to colorScheme.onSurfaceVariant
+        readiness == WalkieReadiness.LIVE_OFF ->
+            stringResource(R.string.walkie_ready_live_off) to colorScheme.onSurfaceVariant
+        else -> null
     }
     val lamp = when {
         keyMode == KeyMode.ON_AIR -> accent
@@ -496,7 +496,6 @@ private fun WalkieTalkieContent(
     }
     val statusEnd = when {
         keyMode == KeyMode.ON_AIR -> stringResource(R.string.walkie_hint_slide_cancel)
-        !isTransmitting && talker != null -> stringResource(R.string.walkie_playing_live)
         else -> ""
     }
     val locale = LocalConfiguration.current.locales[0]
@@ -505,26 +504,15 @@ private fun WalkieTalkieContent(
         (WalkieTalkieRules.MAX_TRANSMISSION_MS - elapsedSeconds * 1_000L).coerceAtLeast(0L)
     )
     val startReadout = if (isTransmitting) {
-        KeyReadout(
-            value = elapsedLabel,
-            caption = stringResource(
-                when {
-                    keyMode == KeyMode.SENDING -> R.string.walkie_sending
-                    isLive -> R.string.walkie_on_air
-                    else -> R.string.walkie_recording
-                }
-            ).uppercase(locale)
-        )
+        KeyReadout(value = elapsedLabel, caption = "")
     } else {
-        KeyReadout(value = "", caption = holdLabel.uppercase(locale))
+        KeyReadout(value = "", caption = "")
     }
-    val endReadout = if (isTransmitting) {
-        KeyReadout(remainingLabel, stringResource(R.string.walkie_time_left).uppercase(locale))
+    // The countdown appears only for the last ten seconds, when it matters.
+    val endReadout = if (isTransmitting && pastWarning) {
+        KeyReadout(remainingLabel, caption = "")
     } else {
-        KeyReadout(
-            WalkieTalkieRules.clockLabel(WalkieTalkieRules.MAX_TRANSMISSION_MS),
-            stringResource(R.string.walkie_time_max).uppercase(locale)
-        )
+        KeyReadout(value = "", caption = "")
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -562,8 +550,7 @@ private fun WalkieTalkieContent(
             color = colorOf(focus),
             isPrivate = focus is WalkieTarget.Direct,
             detail = when {
-                alone -> stringResource(R.string.walkie_searching)
-                focus is WalkieTarget.Direct -> stringResource(R.string.walkie_encrypted)
+                alone || focus is WalkieTarget.Direct -> ""
                 else -> stringResource(R.string.walkie_nearby_count, nearbyCount)
             },
             lamp = when {
@@ -571,7 +558,9 @@ private fun WalkieTalkieContent(
                 readiness == WalkieReadiness.LIVE -> LinkLamp.LIVE
                 else -> LinkLamp.NOTE
             },
-            showName = !alone
+            // The chip already names the tuned channel; the name only appears while dragging,
+            // previewing where the rail will land.
+            showName = !alone && focus != target
         )
 
         Spacer(Modifier.height(12.dp))
@@ -628,6 +617,7 @@ private fun WalkieTalkieContent(
             progress = { WalkieTalkieRules.progress(elapsedMs) },
             start = startReadout,
             end = endReadout,
+            hint = holdLabel.uppercase(locale),
             sentPulse = { sentPulse.value },
             shakeOffset = { shake.value },
             colors = deck,
@@ -669,17 +659,16 @@ private fun smoothLevel(current: Float, target: Float, dtMs: Float): Float {
 private fun outcomeText(
     outcome: WalkieOutcome,
     good: Color,
-    neutral: Color,
     error: Color
 ): Pair<String, Color>? = when (outcome) {
     WalkieOutcome.SENT -> stringResource(R.string.walkie_sent) to good
     WalkieOutcome.SENT_AT_LIMIT -> stringResource(R.string.walkie_sent_at_limit) to good
-    WalkieOutcome.CANCELED -> stringResource(R.string.walkie_canceled) to neutral
-    WalkieOutcome.TOO_SHORT -> null
+    // The ghosted take says it was thrown away; a hold that was too short leaves no trace.
+    WalkieOutcome.CANCELED, WalkieOutcome.TOO_SHORT -> null
     WalkieOutcome.FAILED -> stringResource(R.string.walkie_failed) to error
 }
 
-/** What pressing the key does when no one is around to hear it live. */
+/** The one line the empty state needs; the radar says the rest. */
 @Composable
 private fun AloneCopy() {
     val colorScheme = MaterialTheme.colorScheme
@@ -692,22 +681,13 @@ private fun AloneCopy() {
             color = colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
-        Text(
-            text = stringResource(R.string.walkie_alone_body, MESH_LABEL),
-            fontFamily = BitchatFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp)
-        )
     }
 }
 
 /**
- * "● name 🔒 · detail" under the rail. The name follows the chip under the centre while the rail
- * moves, so you can read where you will land before letting go. While no one is around it reads
- * only "searching for people nearby", with an amber light.
+ * "● detail" under the rail: a link lamp and, for #mesh, how many people are nearby. While the rail
+ * is dragged the name of the chip under the centre appears, so you can read where you will land
+ * before letting go. While no one is around only the amber lamp shows.
  */
 @Composable
 private fun ChannelLine(
@@ -782,7 +762,9 @@ private fun ChannelLine(
                     }
                 }
             }
-            Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+            if (detail.isNotEmpty()) {
+                Text(" · ", style = style, fontFamily = BitchatFontFamily, color = tertiary)
+            }
         }
         AnimatedContent(
             targetState = detail,

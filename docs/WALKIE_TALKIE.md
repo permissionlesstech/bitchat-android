@@ -35,12 +35,11 @@ The phone screen is laid out like a piece of radio hardware, top to bottom:
    While nobody is in range, dashed placeholder chips pulse on either side of
    `#mesh`. The rail is locked while you are on air. Screen readers get
    "previous channel" and "next channel" actions.
-2. **Channel line.** The station name in its colour (previewing the chip under
-   the centre while you drag), then `encrypted` for a DM or `N nearby` for
-   `#mesh`, with a lamp: steady for a live link, dim for voice notes only, amber
-   while searching. With nobody in range it reads "searching for people nearby".
-3. **Screen.** A recessed panel with a status line ("name is talking", "on air",
-   outcomes) and one **shared waveform** for everyone on the channel. Each voice
+2. **Channel line.** A lamp (pulsing for a live link, dim for voice notes only,
+   amber while nobody is in range) and, on `#mesh`, `N nearby`. The chip already
+   names the channel, so the name appears here only while you drag the rail,
+   previewing the chip under the centre.
+3. **Screen.** A recessed panel with a status line and one **shared waveform** for everyone on the channel. Each voice
    draws in its own colour (yours in the self orange, others in their peer
    colour), scrolling right to left with "now" at the right edge, so who spoke
    when reads at a glance. Overlapping voices add up and glow brighter. Each take
@@ -48,15 +47,28 @@ The phone screen is laid out like a piece of radio hardware, top to bottom:
    with it. Silence is the dotted line used by chat voice notes. The waveform is
    kept per channel while the screen is open and is never stored.
    **Nobody in range:** the screen becomes a slow radar sweep around an orange
-   "you" dot, with "No one in range yet / Talk anyway: it posts to #mesh as a
-   voice note." The radar steps back behind anything on the tape and disappears
+   "you" dot and the single line "No one in range yet". The radar steps back behind anything on the tape and disappears
    as soon as someone is in range.
-4. **Transmit puck.** A round key in a recessed well across the bottom, with a
-   segmented level meter around it (amber at the top of the range) and a thin
-   ring that drains as the 60 s budget runs out (orange for the last 10 s). The
-   face sinks under the thumb and lights in the channel colour while on air.
-   Readouts on either side show elapsed time and state (`HOLD TO TALK`,
-   `ON AIR`, `RECORDING`, `SENDING…`) and the time left (`1:00 MAX` at rest).
+4. **Talk key ("halo").** A flat disc in a flat panel across the bottom, with
+   `HOLD TO TALK` under it at rest. A hairline ring around the disc drains as
+   the 60 s budget runs out (orange for the last 10 s). The disc gives slightly
+   under the thumb and fills with the channel colour while on air; a soft glow
+   behind it swells with your voice, which is the level meter. Elapsed time
+   shows to the left; the time left appears to the right only in the last 10 s.
+
+**Status line.** It says what is happening and nothing else:
+
+| State | Text |
+| --- | --- |
+| Idle, live link up | (nothing) |
+| Idle, no live route | `voice note only` |
+| Idle, live voice off in settings | `live voice off` |
+| Holding | `on air` or `recording` (lamp in the channel colour), `slide up to cancel` on the right |
+| Cancel armed | `release to cancel` (red) |
+| Release tail, cancelled, too short | (nothing) |
+| Sent / sent by the 60 s cap | `sent` / `sent · 1 minute limit` |
+| Microphone failed | `microphone unavailable` (red) |
+| Someone talking | `name is talking` (lamp in their colour) |
 
 Tuning also decides what plays: while the screen is open, only new live bursts
 on the tuned channel auto-play (`LiveVoiceManager.tuneWalkie`); on close, autoplay
@@ -72,15 +84,15 @@ playing mid-way.
   release, after a 300 ms tail so the last syllable is not clipped. The note
   lands in the tuned channel's conversation.
 - **Slide up to cancel.** Moving the finger more than 28 dp off the key (in
-  practice, up into the screen) arms cancel: the puck turns red with up
+  practice, up into the screen) arms cancel: the disc turns red with up
   chevrons and the take on the tape turns red. Releasing there discards the
   audio and sends the live cancel packet; the take becomes a grey, struck-through
   ghost and fades off the tape.
 - **Endings.** A sent take stays on the tape and the screen says "sent", with a
-  ripple from the puck. A cancelled take ghosts out as above.
+  ripple from the disc. A cancelled take ghosts out as above, with no text.
 - **Limits.** Holds under 600 ms (measured before the release tail) are
   discarded as a cancel, so live listeners drop them too. The screen shows no
-  message and the take leaves no trace; the puck shakes and the phone
+  message and the take leaves no trace; the disc shakes and the phone
   double-ticks. A hold is sent automatically at 60 s.
 - **Listening.** Incoming live bursts on the tuned channel auto-play (live voice
   is on by default) and draw onto the waveform at the loudness actually playing.
@@ -89,7 +101,8 @@ playing mid-way.
   never moves under the finger.
 - **Theme changes.** Switching between light and dark keeps the screen open.
 - **Fallbacks.** With no live route, or with "Live push-to-talk" switched off in
-  settings, a hold records an ordinary voice note and the screen says so.
+  settings, a hold records an ordinary voice note and the status line says
+  `voice note only` or `live voice off`.
 - **Safety.** Closing the screen, retuning, the screen leaving composition, or
   the app going to the background (including locking the phone) mid-hold always
   closes the microphone and drops the audio. A touch gesture torn down mid-hold
@@ -126,7 +139,7 @@ gesture.
 | Channel chips | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt` |
 | Empty-state radar | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRadar.kt` |
 | Shared waveform (drawing / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieRiverBuffer.kt` |
-| Transmit puck | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
+| Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
 | Hold lifecycle (start, meter, tail, cap, cancel) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |

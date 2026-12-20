@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -71,7 +72,7 @@ import kotlin.math.sin
 /** What the talk key is doing. */
 internal enum class KeyMode { IDLE, ON_AIR, CANCEL_ARMED, SENDING }
 
-/** A reading beside the puck: a figure over a small caption. */
+/** A reading beside the key: a figure, a small caption, or both. Empty draws nothing. */
 @Immutable
 internal data class KeyReadout(val value: String, val caption: String)
 
@@ -79,40 +80,34 @@ internal data class KeyReadout(val value: String, val caption: String)
 internal val WalkieKeyHeight = 172.dp
 
 private val WellRadius = 34.dp
-private val PuckDiameter = 104.dp
+private val DiscDiameter = 104.dp
 
-/** How far the puck sinks when pressed, and how much of its side shows at rest. */
-private val PuckTravel = 4.dp
-private val PuckSide = 6.dp
+/** The hairline time ring around the disc. */
+private val RingGap = 11.dp
+private val RingThickness = 2.dp
 
-/** The level ring around the puck, and the thin time ring around that. */
-private val MeterGap = 9.dp
-private val MeterThickness = 7.dp
-private val BudgetGap = 5.dp
-private val BudgetThickness = 2.dp
+/** How far the glow reaches past the disc at full voice. */
+private val GlowReach = 30.dp
 
-/** Readouts either side of the puck. */
+/** The disc sits a little above centre to leave room for the hint underneath. */
+private val DiscLift = 9.dp
+
+/** How much the disc gives under the thumb: a flat key presses in, it does not sink. */
+private const val PRESS_SCALE = 0.05f
+
+/** Readouts either side of the key. */
 private val ReadoutWidth = 76.dp
 
 /** Distance the finger may stray off the key before a release discards the audio. */
 private val CancelSlop = 28.dp
 
-private const val METER_SEGMENTS = 36
-
-/** The rings open at the bottom like a gauge: from lower left, clockwise over the top. */
-private const val ARC_START = 120f
-private const val ARC_SWEEP = 300f
-
-/** The top of the level ring runs hot, warning about clipping. */
-private const val HOT_FRACTION = 0.84f
-
 /**
- * The talk key: a round transmit puck in a recessed well across the bottom of the screen, like
- * the PTT button on a handheld radio. The whole well is the touch target. The puck sinks under
- * the thumb and lights in the channel's colour while on air; a segmented ring around it is the
- * level meter, a thin outer ring drains as the minute runs out, and readouts either side show the
- * time on air and the time left. Sliding up off the key turns the puck red with chevrons pointing
- * the way out; letting go there discards the take. A sent note leaves a ripple.
+ * The talk key ("halo"): a flat disc in a panel across the bottom of the screen. The whole panel
+ * is the touch target. The disc gives slightly under the thumb and fills with the channel's colour
+ * while on air; a soft glow behind it breathes with your voice, a hairline ring around it drains
+ * as the minute runs out, and readouts either side show the time on air and, near the end, the time left.
+ * Sliding up off the key turns the disc red with chevrons pointing the way out; letting go there
+ * discards the take. A sent note leaves a ripple.
  */
 @Composable
 internal fun WalkieKey(
@@ -122,6 +117,7 @@ internal fun WalkieKey(
     progress: () -> Float,
     start: KeyReadout,
     end: KeyReadout,
+    hint: String,
     sentPulse: () -> Float,
     shakeOffset: () -> Float,
     colors: WalkieDeckColors,
@@ -179,7 +175,7 @@ internal fun WalkieKey(
         }
     }
 
-    // At rest the puck breathes, inviting a press; when cancel is armed the chevrons climb.
+    // At rest the microphone breathes, inviting a press; when cancel is armed the chevrons climb.
     val clock = rememberInfiniteTransition(label = "walkieKeyClock")
     val breath by clock.animateFloat(
         initialValue = 0f,
@@ -281,8 +277,28 @@ internal fun WalkieKey(
             animationSpec = tween(BitchatMotion.STANDARD_MS),
             label = "walkieKeyReadout"
         )
-        Readout(start, valueColor, colors, Modifier.align(Alignment.CenterStart).padding(start = 10.dp))
-        Readout(end, valueColor, colors, Modifier.align(Alignment.CenterEnd).padding(end = 10.dp))
+        val readoutOffset = Modifier.padding(bottom = DiscLift * 2)
+        Readout(start, valueColor, colors, Modifier.align(Alignment.CenterStart).then(readoutOffset).padding(start = 10.dp))
+        Readout(end, valueColor, colors, Modifier.align(Alignment.CenterEnd).then(readoutOffset).padding(end = 10.dp))
+        val hintAlpha by animateFloatAsState(
+            targetValue = if (transmitting) 0f else 1f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS),
+            label = "walkieKeyHint"
+        )
+        Text(
+            text = hint,
+            fontFamily = BitchatFontFamily,
+            fontSize = 9.sp,
+            letterSpacing = 0.14.em,
+            color = colors.labelDim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 10.dp)
+                .graphicsLayer { alpha = hintAlpha }
+                .clearAndSetSemantics { }
+        )
     }
 }
 
@@ -304,7 +320,7 @@ private fun Readout(readout: KeyReadout, valueColor: Color, colors: WalkieDeckCo
                 maxLines = 1
             )
         }
-        Text(
+        if (readout.caption.isNotEmpty()) Text(
             text = readout.caption,
             fontFamily = BitchatFontFamily,
             fontSize = 9.sp,
@@ -334,28 +350,15 @@ private fun DrawScope.drawKey(
     shake: Float
 ) {
     val wellRadius = CornerRadius(WellRadius.toPx())
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val radius = PuckDiameter.toPx() / 2f
-    val danger = lerp(colors.cancelTop, colors.cancelBottom, 0.3f)
-    val ringColor = lerp(accent, danger, cancel)
+    val center = Offset(size.width / 2f, size.height / 2f - DiscLift.toPx())
+    val radius = DiscDiameter.toPx() / 2f
+    val tint = lerp(accent, colors.cancel, cancel)
 
-    // The well, lit from above: dark at the top lip, a faint highlight on the bottom edge.
-    drawRoundRect(
-        brush = Brush.verticalGradient(listOf(colors.wellTop, colors.wellBottom)),
-        cornerRadius = wellRadius
-    )
+    // The panel: flat, with a hairline rim. Nothing about it pretends to be deep.
+    drawRoundRect(color = colors.well, cornerRadius = wellRadius)
     val wellPath = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, wellRadius)) }
     clipPath(wellPath) {
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to colors.wellShadow,
-                1f to Color.Transparent,
-                startY = 0f,
-                endY = 16.dp.toPx()
-            ),
-            size = Size(size.width, 16.dp.toPx())
-        )
-        // Sent: a ring leaves the puck and fades, like a ripple off a dropped stone.
+        // Sent: a ring leaves the disc and fades, like a ripple off a dropped stone.
         if (sent < 1f) {
             drawCircle(
                 color = accent.copy(alpha = 0.5f * (1f - sent)),
@@ -365,134 +368,68 @@ private fun DrawScope.drawKey(
             )
         }
     }
-    drawRoundRect(
-        brush = Brush.verticalGradient(0.75f to Color.Transparent, 1f to colors.wellHighlight),
-        cornerRadius = wellRadius,
-        style = Stroke(width = 1.dp.toPx())
-    )
+    drawRoundRect(color = colors.wellRim, cornerRadius = wellRadius, style = Stroke(width = 1.dp.toPx()))
 
     translate(left = shake) {
-        // Level ring: segments light from lower left round the top as the voice gets louder.
-        val meterRadius = radius + MeterGap.toPx() + MeterThickness.toPx() / 2f
-        val segmentSweep = ARC_SWEEP / METER_SEGMENTS
-        val litSegments = level.coerceIn(0f, 1f) * METER_SEGMENTS * lit
-        val meterTopLeft = Offset(center.x - meterRadius, center.y - meterRadius)
-        val meterSize = Size(meterRadius * 2f, meterRadius * 2f)
-        for (segment in 0 until METER_SEGMENTS) {
-            val angle = ARC_START + segment * segmentSweep
-            val on = (litSegments - segment).coerceIn(0f, 1f)
-            val hot = segment >= METER_SEGMENTS * HOT_FRACTION
-            val litColor = if (hot && cancel < 0.5f) colors.hot else ringColor
-            val restAlpha = if (colors.isDark) 0.7f else 0.9f
-            val base = colors.tick.copy(alpha = restAlpha * (0.75f + 0.25f * breath))
-            val color = lerp(base, litColor, on)
-            if (on > 0.05f && colors.isDark) {
-                drawArc(
-                    color = litColor.copy(alpha = 0.22f * on),
-                    startAngle = angle,
-                    sweepAngle = segmentSweep * 0.62f,
-                    useCenter = false,
-                    topLeft = meterTopLeft,
-                    size = meterSize,
-                    style = Stroke(width = MeterThickness.toPx() + 5.dp.toPx())
-                )
-            }
-            drawArc(
-                color = if (cancel > 0f && on <= 0.05f) lerp(color, danger.copy(alpha = 0.45f), cancel) else color,
-                startAngle = angle,
-                sweepAngle = segmentSweep * 0.62f,
-                useCenter = false,
-                topLeft = meterTopLeft,
-                size = meterSize,
-                style = Stroke(width = MeterThickness.toPx())
-            )
-        }
-
-        // Time ring: drains clockwise from where the minute started as the budget is spent.
-        if (ringsOn > 0f) {
-            val budgetRadius = meterRadius + MeterThickness.toPx() / 2f + BudgetGap.toPx() + BudgetThickness.toPx() / 2f
-            val budgetTopLeft = Offset(center.x - budgetRadius, center.y - budgetRadius)
-            val budgetSize = Size(budgetRadius * 2f, budgetRadius * 2f)
-            drawArc(
-                color = colors.tick.copy(alpha = 0.6f),
-                startAngle = ARC_START,
-                sweepAngle = ARC_SWEEP,
-                useCenter = false,
-                topLeft = budgetTopLeft,
-                size = budgetSize,
-                style = Stroke(width = BudgetThickness.toPx(), cap = StrokeCap.Round)
-            )
-            val remaining = ARC_SWEEP * (1f - progress)
-            if (remaining > 0.5f) {
-                drawArc(
-                    color = ringColor,
-                    startAngle = ARC_START + ARC_SWEEP * progress,
-                    sweepAngle = remaining,
-                    useCenter = false,
-                    topLeft = budgetTopLeft,
-                    size = budgetSize,
-                    style = Stroke(width = BudgetThickness.toPx(), cap = StrokeCap.Round)
-                )
-            }
-        }
-
-        // The puck: its shadow and side stay put; the face sinks into them when pressed.
-        val base = Offset(center.x, center.y + PuckSide.toPx() / 2f)
-        val face = Offset(center.x, base.y - PuckSide.toPx() + travel * PuckTravel.toPx())
-        val glow = lit * (0.55f + 0.45f * level) + cancel * 0.8f
+        // The glow: light behind the disc that swells with the voice. It is the level meter.
+        val glow = lit * (0.45f + 0.55f * level.coerceIn(0f, 1f)) + cancel * 0.6f
         if (glow > 0.01f) {
+            val reach = radius + GlowReach.toPx() * (0.55f + 0.45f * level.coerceIn(0f, 1f) * lit + 0.2f * cancel)
             drawCircle(
                 brush = Brush.radialGradient(
-                    0f to ringColor.copy(alpha = 0.42f * glow),
+                    0f to tint.copy(alpha = (if (colors.isDark) 0.5f else 0.35f) * glow),
+                    (radius / reach) to tint.copy(alpha = (if (colors.isDark) 0.38f else 0.26f) * glow),
                     1f to Color.Transparent,
-                    center = face,
-                    radius = radius * 1.55f
+                    center = center,
+                    radius = reach
                 ),
-                radius = radius * 1.55f,
-                center = face
+                radius = reach,
+                center = center
             )
         }
-        drawCircle(colors.capShadow, radius = radius, center = Offset(base.x, base.y + 3.dp.toPx()))
-        drawCircle(colors.capSide, radius = radius, center = base)
 
-        val litTop = lerp(accent, Color.White, 0.14f)
-        val litBottom = lerp(accent, Color.Black, 0.5f)
-        val top = lerp(lerp(colors.faceTop, litTop, lit), colors.cancelTop, cancel)
-        val bottom = lerp(lerp(colors.faceBottom, litBottom, lit), colors.cancelBottom, cancel)
+        // Time ring: always there as a hairline; on air the remaining part lights and drains clockwise.
+        val ringRadius = radius + RingGap.toPx()
+        val ringTopLeft = Offset(center.x - ringRadius, center.y - ringRadius)
+        val ringSize = Size(ringRadius * 2f, ringRadius * 2f)
         drawCircle(
-            brush = Brush.radialGradient(
-                0f to top,
-                1f to bottom,
-                center = Offset(face.x - radius * 0.3f, face.y - radius * 0.45f),
-                radius = radius * 1.7f
-            ),
-            radius = radius,
-            center = face
+            color = lerp(colors.ring, colors.cancel.copy(alpha = 0.35f), cancel),
+            radius = ringRadius,
+            center = center,
+            style = Stroke(width = RingThickness.toPx())
         )
-        // Light catching the upper rim, and a fine bevel just inside it.
-        drawCircle(
-            brush = Brush.verticalGradient(
-                0f to colors.faceHighlight,
-                0.45f to Color.Transparent,
-                startY = face.y - radius,
-                endY = face.y + radius
-            ),
-            radius = radius - 0.5.dp.toPx(),
-            center = face,
-            style = Stroke(width = 1.dp.toPx())
-        )
-        drawCircle(
-            color = Color.Black.copy(alpha = if (colors.isDark) 0.22f else 0.06f),
-            radius = radius - 4.dp.toPx(),
-            center = face,
-            style = Stroke(width = 1.dp.toPx())
-        )
+        val remaining = 360f * (1f - progress) * ringsOn * (1f - cancel)
+        if (remaining > 0.5f) {
+            drawArc(
+                color = accent,
+                startAngle = -90f + 360f * progress,
+                sweepAngle = remaining,
+                useCenter = false,
+                topLeft = ringTopLeft,
+                size = ringSize,
+                style = Stroke(width = RingThickness.toPx() + 0.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        // The disc: one flat colour. It gives a little under the thumb and springs back.
+        val discRadius = radius * (1f - PRESS_SCALE * travel)
+        val fill = lerp(lerp(colors.disc, accent, lit), colors.cancel, cancel)
+        drawCircle(color = fill, radius = discRadius, center = center)
+        val rimAlpha = (1f - lit).coerceAtLeast(0f) * (1f - cancel)
+        if (rimAlpha > 0.01f) {
+            drawCircle(
+                color = colors.discRim.copy(alpha = colors.discRim.alpha * rimAlpha),
+                radius = discRadius - 0.5.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
 
         // The glyph: a microphone, which gives way to climbing chevrons when a release would cancel.
-        val litInk = lerp(accent, Color.Black, 0.78f)
-        val ink = lerp(colors.glyph.copy(alpha = 0.7f + 0.3f * breath), litInk, lit)
-        if (cancel < 0.99f) drawMic(ink.copy(alpha = ink.alpha * (1f - cancel)), face)
-        if (cancel > 0.01f) drawChevrons(Color(0xFF2A0503).copy(alpha = 0.85f * cancel), face, climb)
+        val litInk = lerp(accent, Color.Black, 0.8f)
+        val ink = lerp(colors.glyph.copy(alpha = 0.75f + 0.25f * breath), litInk, lit)
+        if (cancel < 0.99f) drawMic(ink.copy(alpha = ink.alpha * (1f - cancel)), center)
+        if (cancel > 0.01f) drawChevrons(Color(0xFF3A0805).copy(alpha = 0.9f * cancel), center, climb)
     }
 }
 
