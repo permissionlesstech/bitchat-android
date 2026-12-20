@@ -148,6 +148,14 @@ class PlaceFeedManager internal constructor(
     private val _ownPublicPubkey = MutableStateFlow<String?>(null)
     val ownPublicPubkey: StateFlow<String?> = _ownPublicPubkey.asStateFlow()
 
+    /**
+     * Our per-cell persona pubkeys (lowercase hex -> cell) for the open place and its 8
+     * neighbors. Content is signed with the persona of the cell it belongs to, so a reply or
+     * reaction to a neighbor-cell post stays recognizably ours from either cell.
+     */
+    private val _ownCellPubkeys = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ownCellPubkeys: StateFlow<Map<String, String>> = _ownCellPubkeys.asStateFlow()
+
     val ownPlaceIdentitySuffix: String?
         get() = _ownPlacePubkey.value?.takeLast(4)?.lowercase()
 
@@ -296,6 +304,7 @@ class PlaceFeedManager internal constructor(
             // the old place's persona key must not be mistaken for ours while the new one loads.
             sessionGeneration++
             _ownPlacePubkey.value = null
+            _ownCellPubkeys.value = emptyMap()
             _isSending.value = false
         }
         activeLiveLocationToken = token
@@ -375,7 +384,7 @@ class PlaceFeedManager internal constructor(
         if (placeOwn != null && lower == placeOwn) return true
         val publicOwn = _ownPublicPubkey.value
         if (publicOwn != null && lower == publicOwn) return true
-        return false
+        return lower in _ownCellPubkeys.value
     }
 
     fun isOwnPost(post: PlaceFeedPost): Boolean = isOwnPubkey(post.pubkey)
@@ -443,7 +452,8 @@ class PlaceFeedManager internal constructor(
             try {
                 val identity = withContext(deps.ioDispatcher) {
                     when (identityMode) {
-                        PostingIdentityMode.PLACE_PERSONA -> deps.deriveIdentity(current.geohash)
+                        // Sign with the persona of the cell the post lands in (a reply's thread cell).
+                        PostingIdentityMode.PLACE_PERSONA -> deps.deriveIdentity(postGeohash)
                         // Fail closed: never fall back to the place persona, which would then be
                         // mirrored to the default relays and recorded as our public key.
                         PostingIdentityMode.PUBLIC_IDENTITY -> deps.publicIdentity()
@@ -466,7 +476,8 @@ class PlaceFeedManager internal constructor(
                 }
 
                 when (identityMode) {
-                    PostingIdentityMode.PLACE_PERSONA -> _ownPlacePubkey.value = identity.publicKeyHex.lowercase()
+                    PostingIdentityMode.PLACE_PERSONA ->
+                        rememberOwnCellPubkey(identity.publicKeyHex, postGeohash, current.geohash)
                     PostingIdentityMode.PUBLIC_IDENTITY -> _ownPublicPubkey.value = identity.publicKeyHex.lowercase()
                 }
 
@@ -601,8 +612,9 @@ class PlaceFeedManager internal constructor(
 
         launchTracked {
             try {
+                // New reactions are signed with the persona of the post's cell.
                 val placeIdentity = withContext(deps.ioDispatcher) {
-                    deps.deriveIdentity(current.geohash)
+                    deps.deriveIdentity(targetGeohash)
                 }
                 val publicIdentity = withContext(deps.ioDispatcher) {
                     runCatching { deps.publicIdentity() }.getOrNull()
@@ -614,16 +626,32 @@ class PlaceFeedManager internal constructor(
                 }
 
                 val ownPlaceHex = placeIdentity.publicKeyHex.lowercase()
-                _ownPlacePubkey.value = ownPlaceHex
-                publicIdentity?.publicKeyHex?.lowercase()?.let { _ownPublicPubkey.value = it }
+                rememberOwnCellPubkey(ownPlaceHex, targetGeohash, current.geohash)
+                val publicHex = publicIdentity?.publicKeyHex?.lowercase()
+                publicHex?.let { _ownPublicPubkey.value = it }
 
                 val actors = reactionActorsByTarget[targetId]?.get(normalizedEmoji).orEmpty()
 
-                val existingSigner: Pair<String, NostrIdentity>? = when {
-                    ownPlaceHex in actors -> ownPlaceHex to placeIdentity
-                    publicIdentity != null && publicIdentity.publicKeyHex.lowercase() in actors ->
-                        publicIdentity.publicKeyHex.lowercase() to publicIdentity
-                    else -> null
+                // Our existing reaction may be signed by any of our cell personas (e.g. reacted
+                // while viewing a neighboring cell) or by the public key: retract with that key.
+                val ownActor = when {
+                    ownPlaceHex in actors -> ownPlaceHex
+                    publicHex != null && publicHex in actors -> publicHex
+                    else -> actors.firstOrNull { it in _ownCellPubkeys.value }
+                }
+                val existingSigner: Pair<String, NostrIdentity>? = when (ownActor) {
+                    null -> null
+                    ownPlaceHex -> ownPlaceHex to placeIdentity
+                    publicHex -> publicIdentity?.let { ownActor to it }
+                    else -> {
+                        val cell = _ownCellPubkeys.value[ownActor]
+                        val signer = cell?.let {
+                            withContext(deps.ioDispatcher) { runCatching { deps.deriveIdentity(it) }.getOrNull() }
+                        }
+                        if (generation != sessionGeneration) return@launchTracked
+                        signer?.takeIf { it.publicKeyHex.equals(ownActor, ignoreCase = true) }
+                            ?.let { ownActor to it }
+                    }
                 }
 
                 if (existingSigner != null) {
@@ -712,11 +740,14 @@ class PlaceFeedManager internal constructor(
         launchTracked {
             try {
                 val usedPublicHandle = _ownPublicPubkey.value?.let { post.pubkey.equals(it, ignoreCase = true) } == true
+                // Our post may be signed by any of our cell personas; derive the one that wrote it.
+                val authorCell = _ownCellPubkeys.value[post.pubkey.lowercase()]
+                    ?: post.geohash.ifEmpty { current.geohash }
                 val identity = withContext(deps.ioDispatcher) {
                     if (usedPublicHandle) {
                         deps.publicIdentity()
                     } else {
-                        deps.deriveIdentity(current.geohash)
+                        deps.deriveIdentity(authorCell)
                     }
                 }
                 if (generation != sessionGeneration) return@launchTracked
@@ -1025,6 +1056,7 @@ class PlaceFeedManager internal constructor(
         pendingDeletionsByTargetId.clear()
         _ownPlacePubkey.value = null
         _ownPublicPubkey.value = null
+        _ownCellPubkeys.value = emptyMap()
         PlaceFeedPreferences.clearAll()
         PlaceFeedMediaService.clearCache()
     }
@@ -1123,6 +1155,15 @@ class PlaceFeedManager internal constructor(
         inboundJob = null
     }
 
+    /** Records our persona for [cell]; it is the displayed persona only for the center cell. */
+    private fun rememberOwnCellPubkey(pubkeyHex: String, cell: String, centerGeohash: String) {
+        val lower = pubkeyHex.lowercase()
+        if (_ownCellPubkeys.value[lower] != cell) {
+            _ownCellPubkeys.value = _ownCellPubkeys.value + (lower to cell)
+        }
+        if (cell == centerGeohash) _ownPlacePubkey.value = lower
+    }
+
     /**
      * The cell of the thread [ref] replies into: the root post's cell, else the direct parent
      * reply's, else null when neither is loaded (the caller falls back to the viewer's center).
@@ -1188,13 +1229,22 @@ class PlaceFeedManager internal constructor(
 
     private fun resolveOwnIdentities(deps: PlaceFeedDependencies, geohash: String) {
         scope.launch {
-            val (placePub, publicPub) = withContext(deps.ioDispatcher) {
-                val p = runCatching { deps.deriveIdentity(geohash).publicKeyHex.lowercase() }.getOrNull()
+            // Center plus all 8 neighbors, regardless of the neighbor-cells setting: our own
+            // replies and reactions can live in any adjacent cell.
+            val cells = computeGeohashCells(geohash, includeNeighbors = true)
+            val (cellPubs, publicPub) = withContext(deps.ioDispatcher) {
+                val byPubkey = LinkedHashMap<String, String>()
+                // Center first, so it wins if two cells ever map to the same key.
+                for (cell in cells) {
+                    runCatching { deps.deriveIdentity(cell).publicKeyHex.lowercase() }
+                        .getOrNull()?.let { byPubkey.putIfAbsent(it, cell) }
+                }
                 val pub = runCatching { deps.publicIdentity()?.publicKeyHex?.lowercase() }.getOrNull()
-                p to pub
+                byPubkey to pub
             }
             if (_target.value?.geohash == geohash) {
-                _ownPlacePubkey.value = placePub
+                _ownPlacePubkey.value = cellPubs.entries.firstOrNull()?.takeIf { it.value == geohash }?.key
+                _ownCellPubkeys.value = cellPubs
                 _ownPublicPubkey.value = publicPub
                 // Our own stored reactions may have arrived before the keys resolved.
                 for ((eventId, meta) in reactionMetaByEventId) {
@@ -1357,13 +1407,15 @@ class PlaceFeedManager internal constructor(
 
         val ownPlace = _ownPlacePubkey.value
         val ownPublic = _ownPublicPubkey.value
+        val ownCells = _ownCellPubkeys.value
         val order = reactionEmojiOrderByTarget[targetId] ?: byEmoji.keys.toList()
         val aggregated = ArrayList<PlaceFeedReaction>(order.size)
         for (emoji in order) {
             val actors = byEmoji[emoji] ?: continue
             if (actors.isEmpty()) continue
             val includesMe = (ownPlace != null && ownPlace in actors) ||
-                (ownPublic != null && ownPublic in actors)
+                (ownPublic != null && ownPublic in actors) ||
+                (ownCells.isNotEmpty() && actors.any { it in ownCells })
             aggregated.add(
                 PlaceFeedReaction(
                     emoji = emoji,
@@ -1442,15 +1494,52 @@ class PlaceFeedManager internal constructor(
         }
     }
 
+    /**
+     * Tracks a reaction event id, bounding the id set and its metadata together. Metadata is
+     * only dropped along with the displayed count it backs: otherwise a later NIP-09 retraction
+     * of a still-shown reaction could not be matched and the count would never go down.
+     */
     private fun recordReactionEventId(id: String) {
         reactionEventIds.add(id)
-        if (reactionEventIds.size > MAX_TRACKED_REACTION_EVENTS) {
-            val ownIds = ownReactionEventIds.values.toSet()
-            reactionEventIds.clear()
-            reactionEventIds.addAll(ownIds)
-            reactionEventIds.add(id)
-            reactionMetaByEventId.keys.retainAll(reactionEventIds)
+        if (reactionEventIds.size <= MAX_TRACKED_REACTION_EVENTS) return
+
+        val ownIds = ownReactionEventIds.values.toSet()
+        // Reactions on posts no longer shown are not displayed: drop them first.
+        val evict = reactionMetaByEventId.entries
+            .filter { (eventId, meta) -> eventId !in ownIds && meta.targetId !in liveNoteIds }
+            .mapTo(mutableListOf()) { it.key }
+        // Still over the cap (a reaction flood on shown posts): evict the oldest others too.
+        var remaining = reactionMetaByEventId.size - evict.size
+        if (remaining > MAX_TRACKED_REACTION_EVENTS) {
+            val evictSet = evict.toHashSet()
+            for (eventId in reactionMetaByEventId.keys) {
+                if (remaining <= MAX_TRACKED_REACTION_EVENTS / 2) break
+                if (eventId in ownIds || eventId in evictSet) continue
+                evict.add(eventId)
+                remaining--
+            }
         }
+        // How many tracked events back each displayed (target, emoji, actor) entry.
+        val backing = HashMap<ReactionMeta, Int>()
+        for (meta in reactionMetaByEventId.values) backing.merge(meta, 1, Int::plus)
+        val touchedTargets = mutableSetOf<String>()
+        for (eventId in evict) {
+            val meta = reactionMetaByEventId.remove(eventId) ?: continue
+            val left = (backing[meta] ?: 1) - 1
+            backing[meta] = left
+            if (left <= 0) {
+                reactionActorsByTarget[meta.targetId]?.get(meta.emoji)?.remove(meta.actorPubkey)
+                touchedTargets.add(meta.targetId)
+            }
+        }
+        for (targetId in touchedTargets) {
+            val byEmoji = reactionActorsByTarget[targetId] ?: continue
+            byEmoji.entries.removeAll { it.value.isEmpty() }
+            if (byEmoji.isEmpty()) reactionActorsByTarget.remove(targetId)
+            rebuildAggregatedReactions(targetId)
+        }
+        reactionEventIds.retainAll(reactionMetaByEventId.keys + ownIds)
+        reactionEventIds.add(id)
     }
 
     private fun recordDeletedEventId(id: String) {

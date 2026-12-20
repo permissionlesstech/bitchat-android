@@ -52,6 +52,8 @@ class PlaceFeedManagerTest {
         /** When set, identity lookups block on it (on [ioOverride]) to hold a publish mid-flight. */
         var identityGate: java.util.concurrent.CountDownLatch? = null
         var ioOverride: CoroutineDispatcher? = null
+        /** When true, each cell gets its own synthetic persona instead of one shared key. */
+        var perCellPersonas: Boolean = false
         var lastEoseHandler: (() -> Unit)? = null
 
         fun createManager(
@@ -69,9 +71,9 @@ class PlaceFeedManagerTest {
                 unsubscribe = { id -> unsubscribedIds.add(id) },
                 sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
-                deriveIdentity = {
+                deriveIdentity = { cell ->
                     identityGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
-                    placeId
+                    if (perCellPersonas) NostrIdentity.fromSeed("synthetic-persona-$cell") else placeId
                 },
                 publicIdentity = { publicId },
                 anyRelayConnected = { relaysConnected },
@@ -458,6 +460,108 @@ class PlaceFeedManagerTest {
         val reply = harness.sentEvents.single { it.first.kind == NostrKind.TEXT_NOTE }.first
         assertEquals(listOf(neighbor), reply.tags.filter { it.firstOrNull() == "g" }.map { it[1] })
         assertEquals(neighbor, manager.repliesForRoot(root.id).single().geohash)
+    }
+
+    @Test
+    fun ownReactionStaysOursAcrossNeighborCells() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = true)
+        harness.perCellPersonas = true
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        val neighbor = com.bitchat.android.geohash.Geohash
+            .neighborsSamePrecision(syntheticGeohash).first().lowercase()
+        val centerPersona = NostrIdentity.fromSeed("synthetic-persona-$syntheticGeohash")
+        val neighborPersona = NostrIdentity.fromSeed("synthetic-persona-$neighbor")
+
+        // Viewing the center, react to a post from the neighbor cell.
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        val neighborPost = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic neighbor-cell post",
+            geohash = neighbor,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(neighborPost)
+        manager.toggleReaction("🔥", manager.posts.value.single())
+        awaitCondition { harness.sentEvents.any { it.first.kind == NostrKind.REACTION } }
+        val reaction = harness.sentEvents.first { it.first.kind == NostrKind.REACTION }.first
+        // Signed by the neighbor cell's persona, not the viewer's center persona.
+        assertEquals(neighborPersona.publicKeyHex.lowercase(), reaction.pubkey.lowercase())
+
+        // Switch the feed to the neighbor cell: the reaction is still ours and retracts.
+        manager.openPlace(neighbor, isLiveDerived = false)
+        harness.lastEventHandler?.invoke(neighborPost)
+        harness.lastEventHandler?.invoke(reaction)
+        awaitCondition { manager.reactionsForPost(neighborPost.id).firstOrNull()?.includesCurrentUser == true }
+        manager.toggleReaction("🔥", manager.posts.value.single())
+        awaitCondition { harness.sentEvents.any { it.first.kind == NostrKind.DELETION } }
+        val deletion = harness.sentEvents.first { it.first.kind == NostrKind.DELETION }.first
+        assertEquals(neighborPersona.publicKeyHex.lowercase(), deletion.pubkey.lowercase())
+        assertEquals(1, harness.sentEvents.count { it.first.kind == NostrKind.REACTION })
+
+        // A reaction signed earlier with another adjacent cell's persona is recognized too.
+        val legacyReaction = NostrProtocol.createGeohashReactionEvent(
+            emoji = "👍",
+            targetEventID = neighborPost.id,
+            targetAuthorPubkey = neighborPost.pubkey,
+            geohash = neighbor,
+            senderIdentity = centerPersona,
+            createdAtSeconds = (harness.nowSec - 10).toInt()
+        )
+        harness.lastEventHandler?.invoke(legacyReaction)
+        awaitCondition {
+            manager.reactionsForPost(neighborPost.id).any { it.emoji == "👍" && it.includesCurrentUser }
+        }
+    }
+
+    @Test
+    fun reactionFloodKeepsDeletionsWorkingForShownReactions() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val post = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic popular post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 60).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(post)
+
+        // Reactor #1500 arrives before the 2,000-event cap is crossed and is still shown after.
+        var midActor: NostrIdentity? = null
+        var midReaction: NostrEvent? = null
+        repeat(2_050) { i ->
+            val actor = NostrIdentity.fromSeed("synthetic-reactor-$i")
+            val reaction = NostrProtocol.createGeohashReactionEvent(
+                emoji = "🔥",
+                targetEventID = post.id,
+                targetAuthorPubkey = post.pubkey,
+                geohash = syntheticGeohash,
+                senderIdentity = actor,
+                createdAtSeconds = (harness.nowSec - 30).toInt()
+            )
+            harness.lastEventHandler?.invoke(reaction)
+            if (i == 1_500) {
+                midActor = actor
+                midReaction = reaction
+            }
+        }
+        val countAfterFlood = manager.totalReactionCount(post.id)
+        assertTrue(countAfterFlood in 1..2_000)
+
+        // Retracting a reaction that is still shown lowers the count.
+        val deletion = NostrProtocol.createDeleteEvent(
+            eventID = midReaction!!.id,
+            senderIdentity = midActor!!,
+            geohash = syntheticGeohash,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        harness.lastEventHandler?.invoke(deletion)
+        assertEquals(countAfterFlood - 1, manager.totalReactionCount(post.id))
     }
 
     @Test

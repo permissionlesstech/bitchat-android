@@ -108,6 +108,7 @@ fun PlaceFeedSheetPresenter(
     val isSending by manager.isSending.collectAsStateWithLifecycle()
     val ownPlacePubkey by manager.ownPlacePubkey.collectAsStateWithLifecycle()
     val ownPublicPubkey by manager.ownPublicPubkey.collectAsStateWithLifecycle()
+    val ownCellPubkeys by manager.ownCellPubkeys.collectAsStateWithLifecycle()
     val isMining by PoWPreferenceManager.isMining.collectAsStateWithLifecycle()
     val autoLoadMedia by PlaceFeedPreferences.autoLoadMedia.collectAsStateWithLifecycle()
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
@@ -310,7 +311,7 @@ fun PlaceFeedSheetPresenter(
 
     fun isOwn(pubkey: String): Boolean {
         val lower = pubkey.lowercase()
-        return lower == ownPlacePubkey || lower == ownPublicPubkey
+        return lower == ownPlacePubkey || lower == ownPublicPubkey || lower in ownCellPubkeys
     }
 
     val nowSeconds = rememberNowSeconds()
