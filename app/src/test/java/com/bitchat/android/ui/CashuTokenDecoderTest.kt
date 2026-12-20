@@ -82,6 +82,80 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `strict v3 rejects a proof that repeats amount`() {
+        val token = v3Token("""{"token":[{"proofs":[{"amount":1,"amount":4}]}]}""")
+
+        assertNull(CashuTokenDecoder.decode(token, strict = true))
+        assertEquals(4L, CashuTokenDecoder.decode(token)?.amount)
+    }
+
+    @Test
+    fun `strict v3 rejects unicode-escaped and duplicate object keys`() {
+        val payloads = listOf(
+            """{"token":[{"proofs":[{"amount":1,"\u0061mount":4}]}]}""",
+            """{"token":[{"proofs":[{"amount":1}],"proofs":[{"amount":4}]}]}""",
+            """{"token":[{"mint":"https://a.example","mint":"https://b.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"proofs":[{"amount":1}]}],"unit":"sat","unit":"usd"}""",
+            """{"token":[{"proofs":[{"amount":1}]}],"token":[{"proofs":[{"amount":2}]}]}"""
+        )
+
+        for (payload in payloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+        }
+    }
+
+    @Test
+    fun `strict v3 rejects malformed or proof-less token entries`() {
+        val payloads = listOf(
+            """{"token":[{"proofs":[{"amount":1}]},123]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"mint":"https://mint.example.com"}]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"proofs":[]}]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"proofs":123}]}"""
+        )
+
+        for (payload in payloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
+    fun `strict v4 rejects a token group that has no proofs`() {
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val token = "cashuB" + base64Url(cborMap(
+            "t" to cborArray(
+                cborMap("p" to cborArray(validProof)),
+                cborMap("i" to cborBytes(byteArrayOf(1, 2, 3)))
+            )
+        ))
+
+        assertNull(CashuTokenDecoder.decode(token, strict = true))
+        assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+    }
+
+    @Test
+    fun `strict v4 rejects non-array and empty p entries even beside a valid group`() {
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val badGroups = listOf(
+            cborMap("p" to cborUnsigned(123)),
+            cborMap("p" to cborArray())
+        )
+
+        for (badGroup in badGroups) {
+            val token = "cashuB" + base64Url(cborMap(
+                "t" to cborArray(
+                    cborMap("p" to cborArray(validProof)),
+                    badGroup
+                )
+            ))
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
     fun `strict decoding rejects missing nonpositive fractional and overflowing amounts`() {
         val values = listOf(
             """{"token":[{"proofs":[]}]}""",
@@ -121,6 +195,66 @@ class CashuTokenDecoderTest {
 
     private fun v3Token(json: String): String =
         "cashuA" + base64Url(json.toByteArray(StandardCharsets.UTF_8))
+
+    @Test
+    fun `strict decoding does not hide invalid proofs behind a valid amount`() {
+        for (amount in listOf("true", "1.5", "-1", "0", "2100000000000001", "\"1\"")) {
+            val token = v3Token("""{"token":[{"proofs":[{"amount":1},{"amount":$amount}]}]}""")
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val invalidProofs = listOf(
+            cborMap("a" to cborText("1")),
+            cborMap("s" to cborText("synthetic-proof")),
+            cborUnsigned(2)
+        )
+        for (invalidProof in invalidProofs) {
+            val token = "cashuB" + base64Url(cborMap(
+                "t" to cborArray(cborMap("p" to cborArray(validProof, invalidProof)))
+            ))
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
+    fun `duplicate cbor fields cannot inflate the amount or replace metadata`() {
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val group = cborMap("p" to cborArray(validProof))
+        val duplicateProof = cborMap("a" to cborUnsigned(1), "a" to cborUnsigned(2))
+        val payloads = listOf(
+            cborMap("t" to cborArray(group), "t" to cborArray(group)),
+            cborMap("t" to cborArray(cborMap("p" to cborArray(duplicateProof)))),
+            cborMap("t" to cborArray(group), "u" to cborText("sat"), "u" to cborText("usd"))
+        )
+        for (payload in payloads) {
+            val token = "cashuB" + base64Url(payload)
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            assertNull(CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
+    fun `malformed utf8 is rejected instead of replaced in json and cbor`() {
+        val json = """{"token":[{"proofs":[{"amount":1}]}],"memo":"""".toByteArray() +
+            byteArrayOf(0xff.toByte()) + "\"}".toByteArray()
+        val proof = cborMap("a" to cborUnsigned(1))
+        val cbor = cborMap(
+            "t" to cborArray(cborMap("p" to cborArray(proof))),
+            "x" to byteArrayOf(0x61, 0xff.toByte())
+        )
+        assertNull(CashuTokenDecoder.decode("cashuA" + base64Url(json), strict = true))
+        assertNull(CashuTokenDecoder.decode("cashuB" + base64Url(cbor), strict = true))
+    }
+
+    @Test
+    fun `base64 padding must have the correct length`() {
+        val token = v3Token("""{"token":[{"proofs":[{"amount":1}]}]}""")
+        assertNull(CashuTokenDecoder.decode(token + "===", strict = true))
+        val padding = "=".repeat((4 - (token.length - 6) % 4) % 4)
+        assertEquals(1L, CashuTokenDecoder.decode(token + padding, strict = true)?.amount)
+    }
 
     private fun validV4Token(): String {
         val proofs = listOf(1L, 4L, 16L).map { amount ->
