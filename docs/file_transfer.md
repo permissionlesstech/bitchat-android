@@ -181,11 +181,20 @@ File transfers reuse the mesh broadcaster’s fragmentation logic:
 - `BluetoothPacketBroadcaster` checks if the serialized envelope exceeds the configured MTU and splits it into fragments via `FragmentManager`.
 - Fragments are sent with a short inter-fragment delay (currently 20 ms).
 - When only one fragment is needed, send as a single packet.
-- Android receivers reject fragment sets declaring more than 256 fragments.
-  Private senders use that same 256-fragment limit and calculate it from the
-  exact final routed, signed, and encrypted packet before creating a local
-  echo. Generic/public outbound planning retains its prior UInt16 count range,
-  so this private-media migration does not silently change public sending.
+- Android receivers reassemble up to **10,000** fragments per stream, matching iOS.
+  Each stream is bounded by `PacketPayloadLimits.maxFrameBytes(originalType)`
+  (`1,182,156` bytes for `FILE_TRANSFER` and `NOISE_ENCRYPTED`, smaller for
+  non-media types; see `PACKET_PAYLOAD_LIMITS.md`), at most **64** sets may be
+  active, and each retained fragment also charges **64 bytes** of map overhead
+  against the **4 MiB** global buffer. Identical duplicates add no extra charge,
+  and assemblies expire **30 seconds** after the last new fragment (or **5 minutes**
+  after the first fragment, on a monotonic clock) so transfers near 1 MiB do not
+  time out mid-stream while slow-loris streams remain bounded.
+- Public outbound sends (`FragmentingPacketSender`) use the same 10,000-fragment
+  and per-type frame-byte limits so files up to ~1 MiB transfer in both
+  directions with iOS. Private-media v1 senders retain the **256**-fragment
+  compatibility limit calculated from the exact final routed, signed, and
+  encrypted packet before creating a local echo.
 
 ### 2.2 Transfer ID and progress events
 

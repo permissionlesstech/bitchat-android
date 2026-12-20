@@ -5,15 +5,22 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.ReadReceipt
+import com.bitchat.android.nostr.AccountNostrConversations
+import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -88,6 +95,7 @@ class MessageRouter private constructor(
 
     private val schedulerScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var schedulerJob: kotlinx.coroutines.Job? = null
+    private val outboxWakeup = Channel<Unit>(Channel.CONFLATED)
 
     // Injectable clock for tests
     internal var clock: () -> Long = { System.currentTimeMillis() }
@@ -117,21 +125,22 @@ class MessageRouter private constructor(
     }
 
     fun sendPrivate(content: String, toPeerID: String, recipientNickname: String, messageID: String): RouteResult {
-        val resolution = ContactDirectory.resolve(toPeerID)
-        val conversationID = resolution.conversationID
-        val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
-        val nostrTarget = resolution.noiseKeyHex ?: toPeerID
-
-        if (com.bitchat.android.nostr.GeohashAliasRegistry.contains(toPeerID)) {
+        // A nostr_<16hex> conversation is a geohash DM iff it has a recorded source geohash.
+        val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
+        if (sourceGeohash != null) {
             Log.d(TAG, "Routing PM via Nostr (geohash) to alias ${toPeerID.take(12)}… id=${messageID.take(8)}…")
-            val recipientHex = com.bitchat.android.nostr.GeohashAliasRegistry.get(toPeerID)
+            val recipientHex = GeohashAliasRegistry.get(toPeerID)
             if (recipientHex != null) {
-                val sourceGeohash = com.bitchat.android.nostr.GeohashConversationRegistry.get(toPeerID)
                 nostr.sendPrivateMessageGeohash(content, recipientHex, messageID, sourceGeohash)
                 return RouteResult.NOSTR
             }
             return RouteResult.DROPPED
         }
+
+        val resolution = ContactDirectory.resolve(toPeerID)
+        val conversationID = resolution.conversationID
+        val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
+        val nostrTarget = resolution.noiseKeyHex ?: toPeerID
 
         val hasMesh = meshTarget?.let { isConnected(mesh, it) } == true
         if (meshTarget != null && isReady(mesh, meshTarget)) {
@@ -143,22 +152,73 @@ class MessageRouter private constructor(
             nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
             return RouteResult.NOSTR
         } else {
+            val accountPubkey = resolveAccountDmPubkey(conversationID, toPeerID)
+            if (accountPubkey != null) {
+                // A plain NIP-17 client would drop it, and it may not fit the envelope at all.
+                if (isStandardNip17PlaintextPeer(toPeerID, conversationID) &&
+                    !NostrProtocol.fitsStandardNip17Plaintext(content)
+                ) {
+                    Log.w(TAG, "Dropped oversized plain NIP-17 message id=${messageID.take(8)}…")
+                    return RouteResult.DROPPED
+                }
+                Log.d(TAG, "Routing account DM via Nostr to ${accountPubkey.take(16)}… msg_id=${messageID.take(8)}…")
+                nostr.sendAccountDirectMessage(content, accountPubkey, messageID)
+                return RouteResult.NOSTR
+            }
             Log.d(TAG, "Queued PM for ${conversationID} (no mesh, no Nostr mapping) msg_id=${messageID.take(8)}…")
             enqueue(conversationID, QueuedMessage(content, recipientNickname, messageID, clock()))
             Log.d(TAG, "Initiating noise handshake after queueing PM for ${conversationID.take(16)}…")
-            if (hasMesh) meshTarget?.let { kickHandshake(conversationID, it, immediate = true) }
+            if (hasMesh) kickHandshake(conversationID, meshTarget, immediate = true)
             return RouteResult.QUEUED
         }
     }
 
+    /**
+     * Whether BitChat private messages (including remote media references) reach this contact
+     * through Nostr relays. False for geohash DMs and for standard NIP-17 plaintext peers so
+     * BitChat-specific `[bitchat-media:v1:...]` envelopes never leak to external Nostr clients.
+     */
+    fun canReachOverInternet(peerID: String): Boolean {
+        val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        if (GeohashConversationRegistry.get(peerID) != null ||
+            GeohashConversationRegistry.get(conversationID) != null
+        ) {
+            return false
+        }
+        if (isStandardNip17PlaintextPeer(peerID, conversationID)) return false
+        return canSendViaNostr(conversationID)
+    }
+
+    /** Sends through Nostr even if the mesh is available. Returns false if there is no such route. */
+    fun sendOverInternet(
+        content: String,
+        toPeerID: String,
+        recipientNickname: String,
+        messageID: String
+    ): Boolean {
+        if (!canReachOverInternet(toPeerID)) return false
+        val nostrTarget = ContactDirectory.resolve(toPeerID).noiseKeyHex ?: toPeerID
+        nostr.sendPrivateMessage(content, nostrTarget, recipientNickname, messageID)
+        return true
+    }
+
     fun sendReadReceipt(receipt: ReadReceipt, toPeerID: String) {
+        val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
+        if (sourceGeohash != null) {
+            val recipientHex = GeohashAliasRegistry.get(toPeerID) ?: return
+            val geoIdentity = runCatching { NostrIdentityBridge.deriveIdentity(sourceGeohash, context) }.getOrNull()
+                ?: return
+            nostr.sendReadReceiptGeohash(receipt.originalMessageID, recipientHex, geoIdentity)
+            return
+        }
+
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         val nostrTarget = resolution.noiseKeyHex ?: toPeerID
         if (meshTarget != null && isReady(mesh, meshTarget)) {
             Log.d(TAG, "Routing READ via mesh to ${meshTarget.take(8)}… id=${receipt.originalMessageID.take(8)}…")
             mesh.sendReadReceipt(receipt.originalMessageID, meshTarget, mesh.getPeerNicknames()[meshTarget] ?: mesh.myPeerID)
-        } else {
+        } else if (!isStandardNip17PlaintextPeer(toPeerID, resolution.conversationID)) {
             Log.d(TAG, "Routing READ via Nostr to ${toPeerID.take(8)}… id=${receipt.originalMessageID.take(8)}…")
             nostr.sendReadReceipt(receipt, nostrTarget)
         }
@@ -166,15 +226,17 @@ class MessageRouter private constructor(
 
     fun sendDeliveryAck(messageID: String, toPeerID: String) {
         // Mesh delivery ACKs are sent by the receiver automatically.
-        // Only route via Nostr when mesh path isn't available or when this is a geohash alias
-        if (com.bitchat.android.nostr.GeohashAliasRegistry.contains(toPeerID)) {
-            val recipientHex = com.bitchat.android.nostr.GeohashAliasRegistry.get(toPeerID)
-            if (recipientHex != null) {
-                nostr.sendDeliveryAckGeohash(messageID, recipientHex, try { com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)!! } catch (_: Exception) { return })
-                return
-            }
+        // Only route via Nostr when mesh path isn't available or when this is a geohash DM.
+        val sourceGeohash = GeohashConversationRegistry.get(toPeerID)
+        if (sourceGeohash != null) {
+            val recipientHex = GeohashAliasRegistry.get(toPeerID) ?: return
+            val geoIdentity = runCatching { NostrIdentityBridge.deriveIdentity(sourceGeohash, context) }.getOrNull()
+                ?: return
+            nostr.sendDeliveryAckGeohash(messageID, recipientHex, geoIdentity)
+            return
         }
         val resolution = ContactDirectory.resolve(toPeerID)
+        if (isStandardNip17PlaintextPeer(toPeerID, resolution.conversationID)) return
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         if (!(meshTarget != null && (mesh.getPeerInfo(meshTarget)?.isConnected == true) && mesh.hasEstablishedSession(meshTarget))) {
             nostr.sendDeliveryAck(messageID, resolution.noiseKeyHex ?: toPeerID)
@@ -239,6 +301,7 @@ class MessageRouter private constructor(
             Log.w(TAG, "Outbox full for ${conversationID.take(16)}…; evicting oldest msg_id=${evicted.messageID.take(8)}…")
             notifyExpired(evicted.messageID)
         }
+        outboxWakeup.trySend(Unit)
     }
 
     private fun notifyExpired(messageID: String) {
@@ -273,7 +336,13 @@ class MessageRouter private constructor(
         if (schedulerJob?.isActive == true) return
         schedulerJob = schedulerScope.launch {
             while (isActive) {
-                delay(OUTBOX_TICK_MS)
+                if (outbox.isEmpty()) {
+                    // Suspend with zero CPU wakeups until a message is queued.
+                    outboxWakeup.receive()
+                    continue
+                }
+                withTimeoutOrNull(OUTBOX_TICK_MS) { outboxWakeup.receive() }
+                if (outbox.isEmpty()) continue
                 try { tickOutbox() } catch (e: Exception) {
                     Log.w(TAG, "Outbox scheduler tick failed: ${e.message}")
                 }
@@ -339,6 +408,12 @@ class MessageRouter private constructor(
             retryState.remove(conversationID)
         }
     }
+
+    private fun resolveAccountDmPubkey(conversationID: String, rawPeerID: String): String? =
+        AccountNostrConversations.pubkeyHex(rawPeerID, conversationID)
+
+    private fun isStandardNip17PlaintextPeer(peerID: String, conversationID: String): Boolean =
+        AccountNostrConversations.isStandardNip17Plaintext(peerID, conversationID)
 
     private fun canSendViaNostr(peerID: String): Boolean {
         return try {

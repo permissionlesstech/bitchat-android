@@ -94,10 +94,10 @@ class UnifiedMeshService(
             }
     }
 
-    override fun sendMessage(content: String, mentions: List<String>, channel: String?) {
+    override fun sendMessage(content: String, mentions: List<String>, channel: String?, timestampMs: Long) {
         when {
-            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel)
-            else -> wifiService()?.sendMessage(content, mentions, channel)
+            isBleEnabled() -> bluetooth.sendMessage(content, mentions, channel, timestampMs)
+            else -> wifiService()?.sendMessage(content, mentions, channel, timestampMs)
         }
     }
 
@@ -147,6 +147,44 @@ class UnifiedMeshService(
         when {
             isBleReady(peerID) -> bluetooth.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
             isWifiReady(peerID) -> wifiService()?.sendVerifyResponse(peerID, noiseKeyHex, nonceA)
+        }
+    }
+
+    override fun sendGroupInvite(payload: ByteArray, recipientPeerID: String) {
+        when {
+            isBleReady(recipientPeerID) -> bluetooth.sendGroupInvite(payload, recipientPeerID)
+            isWifiReady(recipientPeerID) ->
+                wifiService()?.sendGroupInvite(payload, recipientPeerID)
+        }
+    }
+
+    override fun sendGroupKeyUpdate(payload: ByteArray, recipientPeerID: String) {
+        when {
+            isBleReady(recipientPeerID) ->
+                bluetooth.sendGroupKeyUpdate(payload, recipientPeerID)
+            isWifiReady(recipientPeerID) ->
+                wifiService()?.sendGroupKeyUpdate(payload, recipientPeerID)
+        }
+    }
+
+    override fun broadcastGroupMessage(payload: ByteArray) {
+        when {
+            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload)
+            else -> wifiService()?.broadcastGroupMessage(payload)
+        }
+    }
+
+    override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
+        if (recipientPeerID != null) {
+            return when {
+                isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
+                    bluetooth.sendNostrCarrier(payload, recipientPeerID)
+                else -> wifiService()?.sendNostrCarrier(payload, recipientPeerID) == true
+            }
+        }
+        return when {
+            isBleEnabled() -> bluetooth.sendNostrCarrier(payload, null)
+            else -> wifiService()?.sendNostrCarrier(payload, null) == true
         }
     }
 
@@ -327,6 +365,12 @@ class UnifiedMeshService(
         return bluetooth.getStaticNoisePublicKey() ?: wifiService()?.getStaticNoisePublicKey()
     }
 
+    override fun getSigningPublicKey(): ByteArray? =
+        bluetooth.getSigningPublicKey() ?: wifiService()?.getSigningPublicKey()
+
+    override fun signData(data: ByteArray): ByteArray? =
+        bluetooth.signData(data) ?: wifiService()?.signData(data)
+
     override fun shouldShowEncryptionIcon(peerID: String): Boolean {
         return hasEstablishedSession(peerID)
     }
@@ -380,9 +424,10 @@ class UnifiedMeshService(
         try { wifiService()?.clearAllInternalData() } catch (_: Exception) { }
     }
 
-    override fun clearAllEncryptionData() {
-        try { bluetooth.clearAllEncryptionData() } catch (_: Exception) { }
-        try { wifiService()?.clearAllEncryptionData() } catch (_: Exception) { }
+    override fun clearAllEncryptionData(): Boolean {
+        val bluetoothCleared = try { bluetooth.clearAllEncryptionData() } catch (_: Exception) { false }
+        val wifiCleared = try { wifiService()?.clearAllEncryptionData() ?: true } catch (_: Exception) { false }
+        return bluetoothCleared && wifiCleared
     }
 
     override fun didReceiveMessage(message: BitchatMessage) {

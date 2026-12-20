@@ -216,6 +216,59 @@ class AppStateStoreTest {
     }
 
     @Test
+    fun `a message that learns its shared ID keeps its place and read state`() {
+        val before = privateMessage("before")
+        val live = privateMessage("live-note")
+        val after = privateMessage("after")
+        listOf(before, live, after).forEach { AppStateStore.addPrivateMessage("peer-a", it) }
+        AppStateStore.markPrivateMessageRead(live.id)
+        val final = live.copy(id = "media-00112233445566778899aabbccddeeff", content = "final.m4a")
+
+        AppStateStore.replacePrivateMessage("peer-a", live.id, final)
+
+        assertEquals(
+            listOf(before, final, after),
+            AppStateStore.privateMessages.value.values.single()
+        )
+        assertTrue(AppStateStore.isPrivateMessageRead(final.id))
+        assertFalse(AppStateStore.isPrivateMessageRead(live.id))
+        assertTrue(AppStateStore.hasSeenMessage(final.id))
+    }
+
+    @Test
+    fun `replacing a message that is gone adds the replacement`() {
+        val existing = privateMessage("existing")
+        AppStateStore.addPrivateMessage("peer-a", existing)
+        val replacement = privateMessage("replacement")
+
+        AppStateStore.replacePrivateMessage("peer-a", "missing", replacement)
+
+        assertEquals(listOf(existing, replacement), AppStateStore.privateMessages.value.values.single())
+    }
+
+    @Test
+    fun `a published location message records the ID others know it by`() {
+        val echo = BitchatMessage(id = "temp-1", sender = "me", content = "hi", timestamp = Date(1))
+        AppStateStore.addChannelMessage("geo:synthetic", echo)
+
+        AppStateStore.setChannelMessageWireID("geo:synthetic", "temp-1", "event-id")
+        AppStateStore.setChannelMessageWireID("geo:synthetic", "unknown", "other-event")
+
+        assertEquals(
+            listOf(echo.copy(wireMessageID = "event-id")),
+            AppStateStore.channelMessages.value.getValue("geo:synthetic")
+        )
+    }
+
+    private fun privateMessage(id: String) = BitchatMessage(
+        id = id,
+        sender = "alice",
+        content = "content-$id",
+        timestamp = Date(1),
+        isPrivate = true
+    )
+
+    @Test
     fun `background receipt status persists and cannot be downgraded`() {
         val message = BitchatMessage(
             id = "outgoing-message",
