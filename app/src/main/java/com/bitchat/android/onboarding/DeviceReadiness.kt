@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.bitchat.android.ui.debug.DebugPreferenceManager
+import com.bitchat.android.diagnostics.DebugPreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow

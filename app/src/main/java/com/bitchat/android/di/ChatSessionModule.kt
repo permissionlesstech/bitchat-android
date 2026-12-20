@@ -12,12 +12,12 @@ import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.ChatViewModelUtils
 import com.bitchat.android.ui.CommandProcessor
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MeshDelegateHandler
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.VerificationHandler
 import com.bitchat.android.ui.session.ChatSessionScope

@@ -4,7 +4,7 @@ import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.matchingUnreadAliases
 import dagger.hilt.android.scopes.ActivityRetainedScoped

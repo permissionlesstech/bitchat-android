@@ -30,7 +30,7 @@ import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.service.TransportBridgeService
 import com.bitchat.android.services.AppStateStore
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateMediaRecipientResolver
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.Dispatchers

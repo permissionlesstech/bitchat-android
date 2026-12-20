@@ -1,4 +1,4 @@
-package com.bitchat.android.utils
+package com.bitchat.android.util
 
 import android.content.Context
 import android.content.res.Configuration

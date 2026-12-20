@@ -9,6 +9,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import com.bitchat.android.model.BitchatMessage
 import java.util.*
+import com.bitchat.android.services.DataManager
 
 /**
  * Handles channel management including creation, joining, leaving, and encryption

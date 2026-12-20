@@ -25,6 +25,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.bitchat.android.services.DataManager
 
 /**
  * No encrypted channel format exists, so a password-protected channel cannot carry messages and

@@ -96,15 +96,7 @@ open class EncryptionService(private val context: Context) {
         }
     }
     
-    // MARK: - Public API (Maintains backward compatibility)
-    
-    /**
-     * Get our static public key data (32 bytes for Noise)
-     * This replaces the old 96-byte combined key format
-     */
-    fun getCombinedPublicKeyData(): ByteArray {
-        return noiseService.getStaticPublicKeyData()
-    }
+    // MARK: - Public API
     
     /**
      * Get our static public key for Noise protocol (for identity announcements)
@@ -135,29 +127,6 @@ open class EncryptionService(private val context: Context) {
             Log.e(TAG, "❌ Failed to sign data with Ed25519: ${e.message}")
             null
         }
-    }
-    
-    /**
-     * Add peer's public key and start handshake if needed
-     * For backward compatibility with old key exchange packets
-     */
-    @Throws(Exception::class)
-    fun addPeerPublicKey(peerID: String, publicKeyData: ByteArray) {
-        Log.d(TAG, "Legacy addPeerPublicKey called for $peerID with ${publicKeyData.size} bytes")
-        
-        // If this is from old key exchange format, initiate new Noise handshake
-        if (!hasEstablishedSession(peerID)) {
-            Log.d(TAG, "No Noise session with $peerID, initiating handshake")
-            initiateHandshake(peerID)
-        }
-    }
-    
-    /**
-     * Get peer's identity key (fingerprint) for favorites
-     */
-    fun getPeerIdentityKey(peerID: String): ByteArray? {
-        val fingerprint = getPeerFingerprint(peerID) ?: return null
-        return fingerprint.toByteArray()
     }
     
     /**
@@ -223,28 +192,6 @@ open class EncryptionService(private val context: Context) {
     fun decryptWithSession(data: ByteArray, peerID: String): NoiseDecryptionResult {
         return noiseService.decryptWithSession(data, peerID)
             ?: throw Exception("Failed generation-bound decryption from $peerID")
-    }
-    
-    /**
-     * Sign data using our static identity key
-     * Note: This is now done at the packet level, not per-message
-     */
-    @Throws(Exception::class)
-    fun sign(data: ByteArray): ByteArray {
-        // Note: In Noise protocol, authentication is built into the handshake
-        // For compatibility, we return empty signature
-        return ByteArray(0)
-    }
-    
-    /**
-     * Verify signature using peer's identity key
-     * Note: This is now done at the packet level, not per-message
-     */
-    @Throws(Exception::class)
-    fun verify(signature: ByteArray, data: ByteArray, peerID: String): Boolean {
-        // Note: In Noise protocol, authentication is built into the transport
-        // Messages are authenticated automatically when decrypted
-        return hasEstablishedSession(peerID)
     }
     
     // MARK: - Noise Protocol Interface

@@ -158,7 +158,7 @@ class WearMeshService private constructor(private val context: Context) {
                 ingressLinkID: String
             ) {
                 try {
-                    com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().logIncoming(
+                    com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().logIncoming(
                         packet = packet,
                         fromPeerID = peerID,
                         fromNickname = null,

@@ -83,7 +83,7 @@ class BluetoothPacketBroadcaster(
         routeInfo: String? = null
     ) {
         try {
-            val manager = com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
+            val manager = com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
             val verbose = manager.verboseLoggingEnabled.value
             val toNick = if (verbose) toPeer?.let { nicknameResolver?.invoke(it) } else null
             // Always log outgoing for the actual transmission target
@@ -411,7 +411,7 @@ class BluetoothPacketBroadcaster(
         val incomingAddr = routed.relayAddress
         val incomingPeer = incomingAddr?.let { connectionTracker.getObservedPeerForAddress(it) }
         val verbose = try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().verboseLoggingEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().verboseLoggingEnabled.value
         } catch (_: Exception) { false }
         val senderNick = if (verbose) nicknameResolver?.invoke(senderPeerID) else null
         val route = packet.route

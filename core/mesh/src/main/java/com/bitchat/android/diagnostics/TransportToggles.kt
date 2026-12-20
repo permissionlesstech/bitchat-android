@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.debug
+package com.bitchat.android.diagnostics
 
 /**
  * Port allowing [DebugSettingsManager] in :core:mesh to toggle client-owned transports

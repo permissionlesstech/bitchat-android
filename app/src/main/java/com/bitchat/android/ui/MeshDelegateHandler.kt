@@ -16,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import com.bitchat.android.services.PeerConversationReconciler
 import java.util.Date
+import com.bitchat.android.service.notifications.NotificationManager
+import com.bitchat.android.service.notifications.NotificationTextUtils
 
 private val meshMentionPattern = Regex("@([\\p{L}0-9_]+)")
 

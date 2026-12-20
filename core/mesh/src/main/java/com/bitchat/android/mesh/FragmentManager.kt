@@ -49,9 +49,6 @@ class FragmentManager internal constructor(
     private val fragmentStateLock = Any()
     private var globalBufferedBytes: Long = 0L
 
-    // Delegate for callbacks
-    var delegate: FragmentManagerDelegate? = null
-    
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
@@ -491,11 +488,4 @@ class FragmentManager internal constructor(
         managerScope.cancel()
         clearAllFragments()
     }
-}
-
-/**
- * Delegate interface for fragment manager callbacks
- */
-interface FragmentManagerDelegate {
-    fun onPacketReassembled(packet: BitchatPacket)
 }

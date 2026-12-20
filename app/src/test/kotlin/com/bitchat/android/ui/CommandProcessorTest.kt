@@ -29,6 +29,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import java.util.Date
+import com.bitchat.android.services.DataManager
 
 @RunWith(RobolectricTestRunner::class)
 class CommandProcessorTest {

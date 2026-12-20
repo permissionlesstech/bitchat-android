@@ -144,20 +144,20 @@ class BluetoothConnectionManager(
 
     private fun isBleTransportEnabled(): Boolean {
         return try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().bleEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
         } catch (_: Exception) {
-            try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
         }
     }
 
     private fun isGattServerEnabled(): Boolean {
         return isBleTransportEnabled() &&
-            (try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().gattServerEnabled.value } catch (_: Exception) { true })
+            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattServerEnabled.value } catch (_: Exception) { true })
     }
 
     private fun isGattClientEnabled(): Boolean {
         return isBleTransportEnabled() &&
-            (try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
+            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
     }
 
     init {
@@ -182,7 +182,7 @@ class BluetoothConnectionManager(
         }
         // Observe debug settings to enforce role state while active
         try {
-            val dbg = com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
+            val dbg = com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
             // Master transport enable/disable
             connectionScope.launch {
                 dbg.bleEnabled.collect { enabled ->
@@ -231,7 +231,7 @@ class BluetoothConnectionManager(
         if (!isActive) return
         
         try {
-            val dbg = com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
+            val dbg = com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
             val maxOverall = dbg.maxConnectionsOverall.value
             val maxServer = dbg.maxServerConnections.value
             val maxClient = dbg.maxClientConnections.value

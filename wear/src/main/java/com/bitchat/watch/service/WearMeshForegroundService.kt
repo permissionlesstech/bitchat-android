@@ -17,7 +17,7 @@ import androidx.wear.ongoing.Status
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.services.ReactionNotificationPolicy
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.MainActivity
 import com.bitchat.watch.R

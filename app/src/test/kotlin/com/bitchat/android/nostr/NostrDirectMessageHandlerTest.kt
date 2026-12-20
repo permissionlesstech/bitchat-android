@@ -10,10 +10,10 @@ import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
-import com.bitchat.android.ui.NotificationTextUtils
+import com.bitchat.android.service.notifications.NotificationTextUtils
 import com.bitchat.android.ui.PrivateChatManager
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope

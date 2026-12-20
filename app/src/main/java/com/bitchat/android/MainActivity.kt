@@ -70,7 +70,7 @@ import com.bitchat.android.ui.ChatUserSheet
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.LocationChannelsSheet
 import com.bitchat.android.ui.MeshPeerListSheet
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.OrientationAwareActivity
 import com.bitchat.android.ui.PrivateChatSheet
 import com.bitchat.android.ui.SecurityVerificationSheet

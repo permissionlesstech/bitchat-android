@@ -124,44 +124,6 @@ class NoiseSession(
             }
             return extractedNonce
         }
-        
-        /**
-         * Extract nonce from combined payload <nonce><ciphertext> (matching iOS implementation)
-         * Returns Pair of (nonce, ciphertext) or null if invalid
-         */
-        private fun extractNonceFromCiphertextPayload(combinedPayload: ByteArray): Pair<Long, ByteArray>? {
-            if (combinedPayload.size < NONCE_SIZE_BYTES) {
-                Log.w(TAG, "Combined payload too small: ${combinedPayload.size} < $NONCE_SIZE_BYTES")
-                throw Exception("Combined payload too small: ${combinedPayload.size} < $NONCE_SIZE_BYTES")
-            }
-            
-            try {
-                // Extract 4-byte nonce (big-endian)
-                var extractedNonce = 0L
-                for (i in 0 until NONCE_SIZE_BYTES) {
-                    extractedNonce = (extractedNonce shl 8) or (combinedPayload[i].toLong() and 0xFF)
-                }
-                // Extract ciphertext (remaining bytes)
-                val ciphertext = combinedPayload.copyOfRange(NONCE_SIZE_BYTES, combinedPayload.size)
-                return Pair(extractedNonce, ciphertext)
-                
-            } catch (e: Exception) {
-                throw Exception("Failed to extract nonce from payload: ${e.message}")
-            }
-        }
-        
-        /**
-         * Convert nonce to 4-byte array (big-endian) (matching iOS implementation)
-         */
-        private fun nonceToBytes(nonce: Long): ByteArray {
-            val bytes = ByteArray(NONCE_SIZE_BYTES)
-            var value = nonce
-            for (i in (NONCE_SIZE_BYTES - 1) downTo 0) {
-                bytes[i] = (value and 0xFF).toByte()
-                value = value ushr 8
-            }
-            return bytes
-        }
     }
     
     // Noise Protocol objects

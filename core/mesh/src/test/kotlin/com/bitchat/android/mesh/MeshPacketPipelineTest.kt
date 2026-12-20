@@ -7,7 +7,7 @@ import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import com.bitchat.android.services.meshgraph.RoutePlanner
 import com.bitchat.android.sync.GCSFilter
-import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexNibbleOrNegative
 import com.bitchat.android.util.toHexString

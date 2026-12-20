@@ -8,7 +8,7 @@ import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.uniquePeerIDForNickname
 import dagger.hilt.android.scopes.ActivityRetainedScoped

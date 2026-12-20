@@ -38,6 +38,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
  * Text typed into a private-chat sheet is addressed to that sheet's peer. It must reach that
