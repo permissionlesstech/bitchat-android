@@ -60,6 +60,7 @@ BitChat Android supports two distinct private-envelope formats for kind-`1059` g
 ## 3. Account vs. Geohash Identity Isolation
 
 - A `nostr_<16hex>` conversation is routed as a **geohash DM** if and only if `GeohashConversationRegistry.get(convKey)` holds a source geohash.
+- A saved contact's conversation is keyed by its `contact_…` ID. `AccountNostrConversations.pubkeyHex` reaches it through the contact's Nostr key, but only when an account alias was recorded for exactly that key and no geohash conversation claims the alias, so a non-mutual favorite who sent an account DM gets the reply on the account route.
 - Account-mailbox DMs (`geohash.isEmpty()`) never write to `GeohashConversationRegistry` or `GeohashAliasRegistry`. External NIP-17 peers without a local Noise key or favorite entry are stored in `NostrPeerInteropStore` and routed via `NostrTransport.sendAccountDirectMessage` using the account identity.
 - Geohash DMs (`geohash.isNotEmpty()`) accept both `LEGACY_V2` and `NIP44_V2` outer envelopes for `bitchat1:` payloads, drop non-`bitchat1:` plaintext and private-group payloads, always reply with the derived per-geohash identity, and **never** read from or write to `NostrPeerInteropStore`.
 

@@ -15,14 +15,30 @@ object AccountNostrConversations {
     private const val NPUB_HEAD_CHARS = 9 // "npub1" plus four data characters
     private const val NPUB_TAIL_CHARS = 4
 
-    /** The peer's 64-hex pubkey if [peerID] is an account-mailbox conversation, else null. */
+    /**
+     * The peer's 64-hex pubkey if [peerID] is an account-mailbox conversation, else null.
+     *
+     * A saved contact's conversation is keyed by its `contact_…` ID rather than the `nostr_…`
+     * alias, so it is reached through the contact's Nostr key ([contactNostrPubkey]). That key
+     * counts only if this account recorded an account alias for exactly it, and no location
+     * channel claims the alias.
+     */
     fun pubkeyHex(
         peerID: String,
         conversationID: String = ContactDirectory.canonicalConversationId(peerID),
-        store: NostrPeerInteropStore = NostrPeerInteropStore.shared
+        store: NostrPeerInteropStore = NostrPeerInteropStore.shared,
+        contactNostrPubkey: (String) -> String? = { ContactDirectory.resolve(it).nostrPubkey }
     ): String? {
         if (isGeohashConversation(peerID, conversationID)) return null
-        return store.accountDmPubkey(conversationID) ?: store.accountDmPubkey(peerID)
+        store.accountDmPubkey(conversationID)?.let { return it }
+        store.accountDmPubkey(peerID)?.let { return it }
+        if (!ContactDirectory.isContactConversationID(conversationID)) return null
+        val contactKey = runCatching { contactNostrPubkey(conversationID) }.getOrNull()
+            ?.let(ContactIdentityResolver::nostrPubkeyHex)
+            ?: return null
+        val alias = "nostr_${contactKey.take(16)}"
+        if (GeohashConversationRegistry.get(alias) != null) return null
+        return store.accountDmPubkey(alias)?.takeIf { it.equals(contactKey, ignoreCase = true) }
     }
 
     /**

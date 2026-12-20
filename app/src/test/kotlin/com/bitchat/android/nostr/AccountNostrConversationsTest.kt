@@ -49,6 +49,24 @@ class AccountNostrConversationsTest {
     }
 
     @Test
+    fun `saved contact conversation reaches the account alias recorded for its Nostr key`() {
+        // A non-mutual favorite's DM is shown under its contact ID, not the nostr_ alias.
+        val contactID = "contact_" + "ab".repeat(32)
+        val npub = Bech32.encode("npub", pubkeyHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+        val contactKey: (String) -> String? = { id -> npub.takeIf { id == contactID } }
+
+        // Nothing until this account has recorded an alias for that key.
+        assertNull(AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
+
+        store.recordAccountDmAlias(convKey, pubkeyHex)
+        assertEquals(pubkeyHex, AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
+
+        // A location-channel DM on that alias keeps the contact off the account route.
+        GeohashConversationRegistry.set(convKey, "zzzzzz")
+        assertNull(AccountNostrConversations.pubkeyHex(contactID, contactID, store, contactKey))
+    }
+
+    @Test
     fun `short npub keeps the bech32 head and tail`() {
         val full = Bech32.encode("npub", pubkeyHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
 
