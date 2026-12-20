@@ -9,6 +9,7 @@ import com.bitchat.android.noise.NoisePeerIdentity
 import com.bitchat.android.noise.NoiseSessionError
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.runBlocking
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -803,6 +804,43 @@ class SecurityManagerTest {
 
         assertTrue(securityManager.validatePacket(first, otherPeerID))
         assertTrue(securityManager.validatePacket(first, unknownPeerID))
+    }
+
+    @Test
+    fun `video frame dedup drops duplicates without letting forged frames poison the sequence window`() {
+        whenever(mockDelegate.getPeerInfo(otherPeerID)).thenReturn(
+            PeerInfo(
+                id = otherPeerID,
+                nickname = "peer",
+                isConnected = true,
+                isDirectConnection = true,
+                noisePublicKey = otherNoiseKey,
+                signingPublicKey = otherSigningKey,
+                isVerifiedNickname = true,
+                lastSeen = System.currentTimeMillis()
+            )
+        )
+        val payload = ByteArray(14).apply {
+            for (i in 0 until 8) this[i] = (i + 1).toByte()
+            this[8] = 0x00
+            this[9] = 0x05 // seq 5
+            this[10] = 0x04 // CANCELED
+        }
+        val forged = BitchatPacket(
+            version = 1u,
+            type = MessageType.VIDEO_FRAME.value,
+            senderID = otherPeerID.hexToByteArrayForTest(),
+            recipientID = SpecialRecipients.BROADCAST,
+            timestamp = 1_700_000_000_000uL,
+            payload = payload,
+            signature = invalidSignature,
+            ttl = 7u
+        )
+        val genuine = forged.copy(signature = validSignature)
+
+        assertFalse("forged VIDEO_FRAME must be rejected", securityManager.validatePacket(forged, otherPeerID))
+        assertTrue("genuine VIDEO_FRAME with same seq must still be accepted", securityManager.validatePacket(genuine, otherPeerID))
+        assertFalse("duplicate genuine VIDEO_FRAME must be dropped", securityManager.validatePacket(genuine, otherPeerID))
     }
 
     private fun String.hexToByteArrayForTest(): ByteArray =

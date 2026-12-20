@@ -864,6 +864,24 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         return
     }
 
+    // Video (live stream or finished clip) special rendering
+    if (message.type == BitchatMessageType.Video) {
+        com.bitchat.android.ui.media.VideoMessageItem(
+            message = message,
+            currentUserNickname = currentUserNickname,
+            meshService = meshService,
+            colorScheme = colorScheme,
+            timeFormatter = timeFormatter,
+            showSender = showSender,
+            bubbles = bubbles,
+            onNicknameClick = onNicknameClick,
+            onMessageLongPress = onMessageLongPress,
+            onCancelTransfer = onCancelTransfer,
+            modifier = modifier
+        )
+        return
+    }
+
     // File special rendering
     if (message.type == BitchatMessageType.File) {
         val path = message.content.trim()
@@ -1710,6 +1728,8 @@ private fun messagePreviewForAccessibility(context: Context, message: BitchatMes
             getStringOrFallback(context, R.string.a11y_incoming_voice_message, "Voice message")
         BitchatMessageType.Image ->
             getStringOrFallback(context, R.string.cd_image, "Image")
+        BitchatMessageType.Video ->
+            getStringOrFallback(context, R.string.cd_video, "Video")
         BitchatMessageType.File ->
             getStringOrFallback(context, R.string.cd_file, "File")
     }.ifBlank { "…" }

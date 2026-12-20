@@ -65,6 +65,9 @@ class BitchatApplication : Application() {
         // Bind :core:mesh's debug transport toggle port to phone-owned transports.
         debugSettingsManager.get().setTransportToggles(transportToggles.get())
 
+        // Registers the live video player with the shared mesh ingress before any packet arrives.
+        com.bitchat.android.features.video.LiveVideoManager.getInstance(this)
+
         // Initialize Tor first so any early network goes over Tor
         try {
             torManager.get().init(this)

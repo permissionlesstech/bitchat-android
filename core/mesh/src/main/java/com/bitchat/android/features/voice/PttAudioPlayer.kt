@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * [onLevel] receives the loudness (0..1) of each decoded chunk as it is written to the speaker, and
  * a final 0 when playback ends, so a UI can follow the voice it is actually hearing.
  */
-internal class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
+class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
     companion object {
         private const val TAG = "PttAudioPlayer"
         private const val SAMPLE_RATE = 16_000

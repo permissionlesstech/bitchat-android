@@ -52,9 +52,14 @@ class BluetoothConnectionTracker(
         val linkID: String = UUID.randomUUID().toString(),
         /** Peer ID verified via a direct, non-relayed ANNOUNCE on this exact link. */
         val observedPeerID: String? = null,
+        /** Timestamp of the most recent direct, non-relayed ANNOUNCE on this link (0 if none). */
+        val lastObservedAt: Long = 0L,
         /** Server links only: whether the remote central enabled characteristic notifications. */
         val isSubscribed: Boolean = false
     ) {
+        val freshnessAt: Long
+            get() = if (lastObservedAt > 0L) lastObservedAt else connectedAt
+
         val isClient: Boolean
             get() = role == ConnectionRole.CLIENT
 
@@ -239,7 +244,9 @@ class BluetoothConnectionTracker(
      * Records that the exact current link delivered a validated, non-relayed ANNOUNCE for [peerID].
      */
     fun observePeerIfCurrent(deviceAddress: String, linkID: String, peerID: String): Boolean =
-        updateDeviceConnectionIfCurrent(deviceAddress, linkID) { it.copy(observedPeerID = peerID) }
+        updateDeviceConnectionIfCurrent(deviceAddress, linkID) {
+            it.copy(observedPeerID = peerID, lastObservedAt = System.currentTimeMillis())
+        }
 
     /**
      * Bind notification subscription state to a specific server link generation.

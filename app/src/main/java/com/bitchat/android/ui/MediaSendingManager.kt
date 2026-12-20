@@ -150,6 +150,38 @@ class MediaSendingManager(
             originalName to FileUtils.getMimeTypeFromExtension(file.name)
         }
 
+    /**
+     * Send an MP4 video (already sized to [com.bitchat.android.features.video.LiveVideoLimits]).
+     */
+    fun sendVideoNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
+        sendFile(toPeerIDOrNull, channelOrNull, filePath) { file -> file.name to "video/mp4" }
+
+    /**
+     * Shows the sender's own recording of a live stream that is too large to resend reliably;
+     * viewers keep the copy they reconstructed from the live packets.
+     */
+    fun addLocalVideoMessage(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+        val message = BitchatMessage(
+            id = UUID.randomUUID().toString().uppercase(),
+            sender = state.getNicknameValue() ?: meshService.myPeerID,
+            content = filePath,
+            type = BitchatMessageType.Video,
+            timestamp = Date(),
+            isRelay = false,
+            isPrivate = toPeerIDOrNull != null,
+            recipientNickname = toPeerIDOrNull?.let { peer ->
+                runCatching { meshService.getPeerNicknames()[peer] }.getOrNull()
+            },
+            senderPeerID = meshService.myPeerID,
+            channel = channelOrNull
+        )
+        when {
+            toPeerIDOrNull != null -> messageManager.addPrivateMessageNoUnread(toPeerIDOrNull, message)
+            !channelOrNull.isNullOrBlank() -> channelManager.addChannelMessage(channelOrNull, message, meshService.myPeerID)
+            else -> messageManager.addMessage(message)
+        }
+    }
+
     private fun sendFile(
         toPeerIDOrNull: String?,
         channelOrNull: String?,

@@ -13,6 +13,7 @@ import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
+import com.bitchat.android.features.video.LiveVideoTarget
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
@@ -290,6 +291,7 @@ class ChatViewModel @Inject constructor(
                 mediaSendingManager = mediaSendingManager,
                 remoteMediaService = remoteMediaService,
                 liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
+                liveVideoManager = com.bitchat.android.features.video.LiveVideoManager.getInstance(application),
                 geohashSession = geohashSession,
                 meshAccess = meshAccess,
                 messageManager = messageManager,
@@ -426,6 +428,55 @@ class ChatViewModel @Inject constructor(
             toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
                 LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
             else -> null
+        }
+    }
+
+    /**
+     * Live video uses the same routes as live voice: an established Noise session for a DM,
+     * or the public mesh with at least one peer. Returns null when the conversation cannot
+     * carry a live stream (location channels, or no route), in which case only clips apply.
+     */
+    fun createLiveVideoTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVideoTarget? {
+        val mesh = meshAccess.unified
+        val recipientPeerID = toPeerIDOrNull?.let {
+            PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
+        }
+        return when {
+            toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
+                LiveVideoTarget.of(
+                    send = { payload -> mesh.sendVideoFrame(recipientPeerID, payload) },
+                    backlog = { mesh.liveSendBacklog(recipientPeerID) },
+                    packetBudget = { mesh.liveSendPacketBudget(recipientPeerID) }
+                )
+            toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
+                LiveVideoTarget.of(
+                    send = { payload -> mesh.sendVideoFrame(null, payload) },
+                    backlog = { mesh.liveSendBacklog(null) },
+                    packetBudget = { mesh.liveSendPacketBudget(null) }
+                )
+            else -> null
+        }
+    }
+
+    val videoComposerActions = com.bitchat.android.ui.media.VideoComposerActions(
+        createLiveTarget = ::createLiveVideoTarget,
+        onLiveFinished = ::finishLiveVideo,
+        onVideoReady = ::sendVideoNote
+    )
+
+    fun sendVideoNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
+        mediaSendingManager.sendVideoNote(toPeerIDOrNull, channelOrNull, filePath)
+
+    /**
+     * Sends a finished live recording as the reliable final file when it fits one mesh file
+     * transfer; otherwise keeps it as a local message (viewers keep their reconstruction).
+     */
+    fun finishLiveVideo(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+        val size = java.io.File(filePath).length()
+        if (size in 1..com.bitchat.android.features.video.LiveVideoLimits.MAX_VIDEO_FILE_BYTES) {
+            mediaSendingManager.sendVideoNote(toPeerIDOrNull, channelOrNull, filePath)
+        } else if (size > 0) {
+            mediaSendingManager.addLocalVideoMessage(toPeerIDOrNull, channelOrNull, filePath)
         }
     }
 

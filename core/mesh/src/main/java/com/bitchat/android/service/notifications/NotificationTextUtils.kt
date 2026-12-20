@@ -15,6 +15,7 @@ object NotificationTextUtils {
      * Examples:
      * - Image: "📷 sent an image"
      * - Audio: "🎤 sent a voice message"
+     * - Video: "🎥 sent a video"
      * - File (pdf): "📄 file.pdf"
      * - Reaction: "reacted 👍"
  * - Reply: what its author wrote, without the quote
@@ -25,6 +26,7 @@ object NotificationTextUtils {
             when (message.type) {
                 BitchatMessageType.Image -> "📷 sent an image"
                 BitchatMessageType.Audio -> "🎤 sent a voice message"
+                BitchatMessageType.Video -> "🎥 sent a video"
                 BitchatMessageType.File -> {
                     // Show just the filename (not the full path)
                     val name = message.mediaFileName

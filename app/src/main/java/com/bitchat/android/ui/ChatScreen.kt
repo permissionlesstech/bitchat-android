@@ -352,6 +352,7 @@ fun ChatScreen(
             viewModel.sendFileNote(peer, onionOrChannel, path)
         },
         recorderFactory = viewModel::createVoiceRecorder,
+        videoActions = viewModel.videoComposerActions,
         
         showCommandSuggestions = showCommandSuggestions,
         commandSuggestions = commandSuggestions,
@@ -516,6 +517,7 @@ fun ChatInputSection(
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
+    videoActions: com.bitchat.android.ui.media.VideoComposerActions? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onToggleBridgeNearbyOnly: () -> Unit = {},
@@ -634,6 +636,7 @@ fun ChatInputSection(
             showMediaButtons = showMediaButtons,
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
+            videoActions = videoActions,
             activePublicTalker = activePublicTalker,
             showBridgeScopeToggle = showBridgeScopeToggle,
             bridgeNearbyOnly = bridgeNearbyOnly,
