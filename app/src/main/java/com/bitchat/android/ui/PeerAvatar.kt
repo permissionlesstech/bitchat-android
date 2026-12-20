@@ -1,31 +1,59 @@
 package com.bitchat.android.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.ui.theme.BitchatFontFamily
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 internal val PeerAvatarBadgeSize = 18.dp
-private val PeerAvatarStarSize = 16.dp
-private val PeerAvatarVerifiedSize = 16.dp
+private val PeerAvatarSize = 44.dp
+private val PeerAvatarDiscSize = 40.dp
+private val PeerAvatarStarSize = 17.dp
+private val PeerAvatarVerifiedSize = 17.dp
 
+/**
+ * A peer's avatar: a soft paper disc washed in the peer's identity hue with their initial set in
+ * that hue. Offline peers drop to a plain sunken disc so they read as inactive at a glance.
+ *
+ * Status marks sit on small card-coloured buttons around the disc: the transport [badge] at the
+ * bottom end, a favourite star at the top end and the verified seal at the top start.
+ */
 @Composable
 internal fun PeerAvatar(
     name: String,
@@ -38,98 +66,149 @@ internal fun PeerAvatar(
     badge: (@Composable () -> Unit)? = null
 ) {
     val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
     // Offline peers render their badges without accent colours, matching the greyed avatar.
-    val starTint = if (isOffline) palette.textTertiary else palette.accentOrange
-    val verifiedTint = if (isOffline) palette.textTertiary else colorScheme.primary
+    val starTint = if (isOffline) palette.inkFaint else palette.accentOrange
+    val verifiedTint = if (isOffline) palette.inkFaint else palette.accentGreen
+    val discColor = if (isOffline) {
+        palette.sunken
+    } else {
+        color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)
+    }
+    val initialColor = if (isOffline) palette.inkFaint else color
 
     Box(
-        modifier = modifier.size(42.dp),
+        modifier = modifier.size(PeerAvatarSize),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .background(color.copy(alpha = 0.16f), CircleShape),
+                .size(PeerAvatarDiscSize)
+                .background(discColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = name.trim().firstOrNull()?.uppercase() ?: "#",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = BitchatFontFamily,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = color
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = initialColor
             )
         }
 
         if (badge != null) {
-            Surface(
-                modifier = Modifier
-                    .size(PeerAvatarBadgeSize)
-                    .align(Alignment.BottomEnd),
-                shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    badge()
-                }
+            AvatarMark(size = PeerAvatarBadgeSize, modifier = Modifier.align(Alignment.BottomEnd)) {
+                badge()
             }
         }
 
         if (isFavorite || theyFavoritedUs) {
-            Surface(
-                modifier = Modifier
-                    .size(PeerAvatarStarSize)
-                    .align(Alignment.TopEnd),
-                shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(
-                            if (isFavorite) {
-                                R.drawable.ic_spec_star_filled
-                            } else {
-                                R.drawable.ic_spec_star
-                            }
-                        ),
-                        contentDescription = stringResource(
-                            if (isFavorite) {
-                                R.string.cd_favorite
-                            } else {
-                                R.string.cd_favorited_you
-                            }
-                        ),
-                        modifier = Modifier.size(10.dp),
-                        tint = starTint
-                    )
-                }
+            AvatarMark(size = PeerAvatarStarSize, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(
+                    painter = painterResource(
+                        if (isFavorite) R.drawable.ic_spec_star_filled else R.drawable.ic_spec_star
+                    ),
+                    contentDescription = stringResource(
+                        if (isFavorite) R.string.cd_favorite else R.string.cd_favorited_you
+                    ),
+                    modifier = Modifier.size(11.dp),
+                    tint = starTint
+                )
             }
         }
 
         if (isVerified) {
-            Surface(
-                modifier = Modifier
-                    .size(PeerAvatarVerifiedSize)
-                    .align(Alignment.TopStart),
-                shape = CircleShape,
-                color = colorScheme.surface,
-                tonalElevation = 1.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Verified,
-                        contentDescription = stringResource(
-                            R.string.fingerprint_verified_label
-                        ),
-                        modifier = Modifier.size(12.dp),
-                        tint = verifiedTint
-                    )
-                }
+            AvatarMark(size = PeerAvatarVerifiedSize, modifier = Modifier.align(Alignment.TopStart)) {
+                Icon(
+                    imageVector = Icons.Filled.Verified,
+                    contentDescription = stringResource(R.string.fingerprint_verified_label),
+                    modifier = Modifier.size(13.dp),
+                    tint = verifiedTint
+                )
             }
         }
+    }
+}
+
+/** A small card-coloured button that holds one status glyph on the edge of an avatar. */
+@Composable
+private fun AvatarMark(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val palette = LocalBitchatPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(palette.card, CircleShape)
+            .then(
+                if (palette.isDark) Modifier.border(1.dp, palette.hairline, CircleShape) else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
+/**
+ * Unread count on a conversation, peer or channel: a small orange pill (orange is reserved for
+ * things addressed to you). Scales and fades in and out so a badge appearing while the sheet is
+ * open is noticed, and one clearing does not just blink away.
+ */
+@Composable
+internal fun PeerUnreadBadge(
+    count: Int,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalBitchatPalette.current
+    AnimatedVisibility(
+        visible = count > 0,
+        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+            scaleIn(
+                initialScale = 0.5f,
+                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
+            ),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+            scaleOut(
+                targetScale = 0.5f,
+                animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing)
+            ),
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                .background(palette.accentOrange, PaperShapes.Pill)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedCountLabel(
+                count = count,
+                text = if (count > 99) "99+" else count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                fontFamily = BitchatFontFamily,
+                color = palette.onInk
+            )
+        }
+    }
+}
+
+/**
+ * A whispered presence line under a name: a status dot and a mono label (`DIRECT BLUETOOTH`).
+ *
+ * Purely visual. The same facts are announced by the avatar badge or the row description, so this
+ * line is hidden from accessibility services to avoid reading them twice.
+ */
+@Composable
+internal fun PeerPresenceLabel(
+    text: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.clearAndSetSemantics { },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PaperDot(color = dotColor, size = 6.dp)
+        MonoLabel(text = text)
     }
 }

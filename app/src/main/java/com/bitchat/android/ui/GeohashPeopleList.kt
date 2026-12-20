@@ -1,25 +1,42 @@
 package com.bitchat.android.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
 import android.util.Log
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.PaperType
+import com.bitchat.android.ui.theme.colorForPeer
 import java.util.*
 
 /**
@@ -47,7 +64,6 @@ fun GeohashPeopleList(
     val unreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
 
     val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
     val currentGeohash = (selectedLocationChannel as? com.bitchat.android.geohash.ChannelID.Location)
         ?.channel?.geohash
     val derivedSelfIdentity by produceState<Pair<String, String?>?>(
@@ -126,30 +142,16 @@ fun GeohashPeopleList(
         duplicateGeohashBaseNames(displayedPeople)
     }
 
-    Column(modifier = modifier) {
-        SheetIconSectionHeader(
-            iconRes = R.drawable.ic_spec_people,
-            title = stringResource(R.string.people_count_title, displayedPeople.size)
-        )
-
+    PeerSheetSection(
+        title = stringResource(R.string.people),
+        count = displayedPeople.size,
+        modifier = modifier
+    ) {
         if (displayedPeople.isEmpty()) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AboutHorizontalPadding)
-                    .padding(top = 10.dp),
-                color = colorScheme.surface,
-                shape = AboutCardShape
-            ) {
-                Text(
-                    text = stringResource(R.string.nobody_around),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    color = palette.textTertiary,
-                    modifier = Modifier.padding(
-                        horizontal = SheetRowHorizontal,
-                        vertical = SheetRowVertical
-                    )
+            PaperCard(modifier = Modifier.fillMaxWidth()) {
+                PaperEmptyState(
+                    icon = ImageVector.vectorResource(R.drawable.ic_spec_on_location_person),
+                    title = stringResource(R.string.nobody_around)
                 )
             }
         } else {
@@ -178,7 +180,10 @@ fun GeohashPeopleList(
             }
 
             if (sections.onLocation.isNotEmpty()) {
-                AboutSectionLabel(text = stringResource(R.string.section_on_location))
+                PeerSubgroupLabel(
+                    text = stringResource(R.string.section_on_location),
+                    dotColor = palette.accentGreen
+                )
                 PeopleCard(
                     people = sections.onLocation,
                     row = { personRow(it) }
@@ -186,7 +191,11 @@ fun GeohashPeopleList(
             }
 
             if (sections.teleportedIn.isNotEmpty()) {
-                AboutSectionLabel(text = stringResource(R.string.section_teleported_in))
+                if (sections.onLocation.isNotEmpty()) Spacer(Modifier.size(14.dp))
+                PeerSubgroupLabel(
+                    text = stringResource(R.string.section_teleported_in),
+                    dotColor = palette.accentPurple
+                )
                 PeopleCard(
                     people = sections.teleportedIn,
                     row = { personRow(it) }
@@ -195,6 +204,7 @@ fun GeohashPeopleList(
         }
     }
 }
+
 
 internal data class GeohashPeopleSections(
     val onLocation: List<GeoPerson>,
@@ -266,25 +276,17 @@ internal fun sectionGeohashPeople(
     )
 }
 
-/** One uncapped card of people. The enclosing sheet owns scrolling. */
+
+/** One card of people. Long lists scroll inside the card; the enclosing sheet owns the rest. */
 @Composable
 private fun PeopleCard(
     people: List<GeoPerson>,
     row: @Composable (GeoPerson) -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = AboutHorizontalPadding)
-            .padding(top = 10.dp),
-        color = colorScheme.surface,
-        shape = AboutCardShape
-    ) {
+    PaperCard(modifier = Modifier.fillMaxWidth()) {
         AnimatedRowColumn(items = people, key = { it.id }) { index, person ->
             Column {
-                if (index > 0) SheetCardDivider()
+                if (index > 0) PaperDivider(startInset = PeerRowDividerInset)
                 row(person)
             }
         }
@@ -302,7 +304,6 @@ private fun GeohashPersonItem(
     onTap: () -> Unit
 ) {
     val palette = LocalBitchatPalette.current
-    val colorScheme = MaterialTheme.colorScheme
 
     val statusIconRes =
         if (isTeleported) R.drawable.ic_spec_teleport
@@ -315,18 +316,21 @@ private fun GeohashPersonItem(
         viewModel.peerIdentityForNostrPubkey(person.id),
         palette
     )
-    val baseColor = if (isMe) palette.accentOrange else assignedColor
+    // The identity hue lives on the avatar; the name stays ink so it reads first. Orange is self.
+    val avatarColor = if (isMe) palette.accentOrange else assignedColor
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = PeerRowMinHeight)
             .clickable(onClick = onTap)
-            .padding(horizontal = SheetRowHorizontal, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = PaperSpacing.Card, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PeerAvatar(
             name = baseNameRaw,
-            color = baseColor,
+            color = avatarColor,
             badge = {
                 Icon(
                     painter = painterResource(statusIconRes),
@@ -335,13 +339,11 @@ private fun GeohashPersonItem(
                     } else {
                         stringResource(R.string.section_on_location)
                     },
-                    modifier = Modifier.size(13.dp),
-                    tint = if (isTeleported) palette.accentPurple else colorScheme.primary
+                    modifier = Modifier.size(12.dp),
+                    tint = if (isTeleported) palette.accentPurple else palette.accentGreen
                 )
             }
         )
-
-        Spacer(modifier = Modifier.width(12.dp))
 
         Row(
             modifier = Modifier.weight(1f),
@@ -349,30 +351,31 @@ private fun GeohashPersonItem(
         ) {
             Text(
                 text = baseName,
-                fontFamily = BitchatFontFamily,
-                fontSize = 14.sp,
-                fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium,
-                color = baseColor,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isMe || hasUnreadDM) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = if (isMe) palette.accentOrange else palette.ink,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
 
             if (suffix.isNotEmpty()) {
                 Text(
                     text = suffix,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = baseColor.copy(alpha = SUFFIX_ALPHA)
+                    style = PaperType.monoValue,
+                    color = palette.inkFaint,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 2.dp)
                 )
             }
 
             if (isMe) {
                 Text(
                     text = stringResource(R.string.you_suffix),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    color = baseColor
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted,
+                    maxLines = 1
                 )
             }
         }
@@ -381,9 +384,7 @@ private fun GeohashPersonItem(
             Icon(
                 imageVector = Icons.Filled.Email,
                 contentDescription = stringResource(R.string.cd_unread_message),
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(18.dp),
+                modifier = Modifier.size(18.dp),
                 tint = palette.accentOrange
             )
         }
