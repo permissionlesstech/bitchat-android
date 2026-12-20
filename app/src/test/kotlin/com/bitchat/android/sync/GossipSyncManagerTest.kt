@@ -159,8 +159,9 @@ class GossipSyncManagerTest {
 
         // Primary sync payload contains only ANNOUNCE | MESSAGE | GROUP_MESSAGE, never fragments.
         val primaryReq = RequestSyncPacket.decode(manager.buildGcsPayload(GossipSyncManager.PRIMARY_SYNC_TYPES))!!
-        assertTrue(primaryReq.types!!.contains(MessageType.MESSAGE))
-        assertFalse(primaryReq.types.contains(MessageType.FRAGMENT))
+        val primaryTypes = primaryReq.types!!
+        assertTrue(primaryTypes.contains(MessageType.MESSAGE))
+        assertFalse(primaryTypes.contains(MessageType.FRAGMENT))
 
         // Periodic sync emits primary round AND separate FRAGMENTS_AND_FILES round when fragments are cached.
         manager.start()

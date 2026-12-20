@@ -54,16 +54,12 @@ fun ChatUserSheet(
     val userActions = MessageUserActions(viewModel, targetNickname, selectedMessage)
     
     if (isPresented) {
-        BitchatBottomSheet(
-            onDismissRequest = onDismiss,
+        Column(
             modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
                 // Header
                 Text(
                     text = stringResource(R.string.at_nickname, targetNickname),
@@ -153,7 +149,6 @@ fun ChatUserSheet(
                     )
                 }
             }
-        }
     }
 }
 

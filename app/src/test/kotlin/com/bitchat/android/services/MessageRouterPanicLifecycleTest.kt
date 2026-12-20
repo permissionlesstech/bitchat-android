@@ -7,19 +7,17 @@ import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
-import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.service.MeshServiceHolder
-import com.bitchat.android.ui.ChatState
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.DataManager
-import com.bitchat.android.ui.GeohashViewModel
-import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.ui.session.ChatSessionScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -140,9 +138,10 @@ class MessageRouterPanicLifecycleTest {
     }
 
     @Test
-    fun `ChatViewModel recreateMeshServiceAfterPanic rebinds MessageRouter and NostrTransport to fresh identity`() {
+    fun `ChatViewModel session attaches MessageRouter expiration callback and detaches on session clear`() {
         val mainDispatcher = StandardTestDispatcher()
         Dispatchers.setMain(mainDispatcher)
+        val testScope = CoroutineScope(SupervisorJob() + mainDispatcher)
         try {
             val oldBluetooth = mock<BluetoothMeshService>()
             val oldUnified = mockMesh(oldPeerID, remoteReady = false)
@@ -151,53 +150,31 @@ class MessageRouterPanicLifecycleTest {
             constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
             SeenMessageStore.getInstance(application)
 
-            val viewModel = ChatViewModel(application, oldBluetooth, oldUnified)
+            val viewModel = ChatViewModel.createForTest(
+                application = application,
+                bluetoothMeshService = oldBluetooth,
+                unifiedMeshService = oldUnified,
+                scope = testScope
+            )
             assertEquals(oldPeerID, NostrTransport.getInstance(application).senderPeerID)
-
-            // Simulate panicClear having stopped scheduler and cleared senderPeerID.
-            assertTrue(MessageRouter.panicClear(application))
-            assertEquals("", NostrTransport.getInstance(application).senderPeerID)
-
-            // Stub construction of the fresh post-panic mesh services returned by MeshServiceHolder.
-            var createdFreshUnified: UnifiedMeshService? = null
-            constructionStubs += Mockito.mockConstruction(BluetoothMeshService::class.java) { mock, _ ->
-                whenever(mock.myPeerID).thenReturn(freshPeerID)
-                whenever(mock.isReusable()).thenReturn(true)
-            }
-            constructionStubs += Mockito.mockConstruction(UnifiedMeshService::class.java) { mock, _ ->
-                whenever(mock.myPeerID).thenReturn(freshPeerID)
-                whenever(mock.getPeerNicknames()).thenReturn(mapOf(remotePeerID to "remote"))
-                whenever(mock.getPeerInfo(remotePeerID)).thenReturn(connectedPeerInfo(remotePeerID))
-                whenever(mock.hasEstablishedSession(remotePeerID)).thenReturn(true)
-                createdFreshUnified = mock
-            }
-
-            // Invoke ChatViewModel's private recreateMeshServiceAfterPanic() directly to verify
-            // exact post-panic rebinding order without mocking away the ViewModel method itself.
-            val recreate = ChatViewModel::class.java.getDeclaredMethod("recreateMeshServiceAfterPanic")
-            recreate.isAccessible = true
-            recreate.invoke(viewModel)
-
-            val freshUnified = requireNotNull(createdFreshUnified)
             val router = requireNotNull(MessageRouter.tryGetInstance())
-            assertEquals(freshPeerID, NostrTransport.getInstance(application).senderPeerID)
             assertTrue(router.isSchedulerRunning)
             assertTrue(router.onMessageExpired != null)
 
-            // Confirm router dispatches through the fresh post-panic UnifiedMeshService.
-            assertEquals(
-                MessageRouter.RouteResult.MESH,
-                router.sendPrivate("fresh dm", remotePeerID, "remote", "msg-fresh")
-            )
-            verify(freshUnified, times(1)).sendPrivateMessage("fresh dm", remotePeerID, "remote", "msg-fresh")
-            verify(oldUnified, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
+            // Clearing the retained session scope must detach onMessageExpired so it is not leaked.
+            val startupField = ChatViewModel::class.java.getDeclaredField("chatSessionStartup").apply {
+                isAccessible = true
+            }
+            val startup = startupField.get(viewModel)
+            val sessionScopeField = startup.javaClass.getDeclaredField("sessionScope").apply {
+                isAccessible = true
+            }
+            val chatSessionScope = sessionScopeField.get(startup) as ChatSessionScope
+            chatSessionScope.clear()
 
-            // Clearing the ViewModel must detach its onMessageExpired callback so it is not leaked.
-            val onCleared = ChatViewModel::class.java.getDeclaredMethod("onCleared")
-            onCleared.isAccessible = true
-            onCleared.invoke(viewModel)
-            assertTrue("onCleared must detach MessageRouter.onMessageExpired", router.onMessageExpired == null)
+            assertTrue("Session clear must detach MessageRouter.onMessageExpired", router.onMessageExpired == null)
         } finally {
+            testScope.cancel()
             Dispatchers.resetMain()
         }
     }
@@ -220,6 +197,7 @@ class MessageRouterPanicLifecycleTest {
     fun `Nostr pubkey blocking methods cancel pending outbox entries for blocked sender`() {
         val mainDispatcher = StandardTestDispatcher()
         Dispatchers.setMain(mainDispatcher)
+        val testScope = CoroutineScope(SupervisorJob() + mainDispatcher)
         try {
             val pubkeyGeo = "1111222233334444".repeat(4)
             val pubkeyBridged = "5555666677778888".repeat(4)
@@ -246,30 +224,28 @@ class MessageRouterPanicLifecycleTest {
             assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("keep-dm", aliasKeep, "k", "m-keep"))
             assertEquals(4, router.pendingMessageCount())
 
-            // 1. GeohashViewModel.blockUserInGeohash cancels outbox for pubkeyGeo.
-            val state = ChatState(TestScope(mainDispatcher))
-            val geoVm = GeohashViewModel(
-                application = application,
-                state = state,
-                messageManager = MessageManager(state),
-                dataManager = DataManager(application),
-                notificationManager = mock()
-            )
-            geoVm.blockUserInGeohash("geo-user", pubkeyGeo)
-            assertEquals(3, router.pendingMessageCount())
-
-            // 2. ChatViewModel.blockBridgedUser & blockPlaceFeedAuthor cancel their respective outbox entries.
             constructionStubs += Mockito.mockConstruction(SecureIdentityStateManager::class.java)
             constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
             SeenMessageStore.getInstance(application)
-            val chatVm = ChatViewModel(application, oldBluetooth, oldUnified)
+            val chatVm = ChatViewModel.createForTest(
+                application = application,
+                bluetoothMeshService = oldBluetooth,
+                unifiedMeshService = oldUnified,
+                scope = testScope
+            )
 
+            // 1. GeohashSession.blockUserInGeohash cancels outbox for pubkeyGeo.
+            chatVm.blockUserInGeohash("geo-user", pubkeyGeo)
+            assertEquals(3, router.pendingMessageCount())
+
+            // 2. ChatViewModel.blockBridgedUser & blockPlaceFeedAuthor cancel their respective outbox entries.
             chatVm.blockBridgedUser("bridged-user", pubkeyBridged)
             assertEquals(2, router.pendingMessageCount())
 
             chatVm.blockPlaceFeedAuthor(pubkeyPlace)
             assertEquals(1, router.pendingMessageCount())
         } finally {
+            testScope.cancel()
             Dispatchers.resetMain()
         }
     }

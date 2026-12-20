@@ -21,13 +21,33 @@ class GeohashMessageHandler(
     private val application: Application,
     private val repo: GeohashRepository,
     private val scope: CoroutineScope,
-    private val dataManager: com.bitchat.android.ui.DataManager,
+    private val dataManager: com.bitchat.android.services.DataManager,
     private val addChannelMessage: (String, BitchatMessage) -> Unit,
     private val signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     // The foreground handler runs on the main thread; the spam checks are CPU work.
     private val spamFilterDispatcher: CoroutineDispatcher = signatureVerificationDispatcher
 ) {
-    companion object { private const val TAG = "GeohashMessageHandler" }
+    companion object {
+        private const val TAG = "GeohashMessageHandler"
+        internal const val MAX_GEOHASH_MESSAGE_CHARS = 4_000
+
+        internal fun capGeohashContent(
+            content: String,
+            maxChars: Int = MAX_GEOHASH_MESSAGE_CHARS
+        ): String {
+            if (content.length <= maxChars) return content
+            if (content.length <= com.bitchat.android.ui.CashuTokenDecoder.MAX_TOKEN_LENGTH &&
+                com.bitchat.android.ui.CashuTokenDecoder.decode(content, strict = true) != null
+            ) {
+                return content
+            }
+            var end = maxChars.coerceAtLeast(0)
+            if (end > 0 && Character.isHighSurrogate(content[end - 1])) {
+                end--
+            }
+            return content.substring(0, end) + "…"
+        }
+    }
 
     init {
         // A restored channel can receive events before the activity finishes onboarding.
@@ -102,26 +122,32 @@ class GeohashMessageHandler(
                 if (isTeleportPresence) return@launch
 
                 val senderName = repo.displayNameForNostrPubkeyUI(pubkey)
+                val originalSender = repo.displayNameForNostrPubkey(pubkey)
                 val hasNonce = try { NostrProofOfWork.hasNonce(event) } catch (_: Exception) { false }
-                val msg = BitchatMessage(
-                    id = event.id,
-                    sender = senderName,
-                    content = event.content,
-                    timestamp = Date(event.createdAt * 1000L),
-                    isRelay = false,
-                    originalSender = repo.displayNameForNostrPubkey(pubkey),
-                    senderPeerID = "nostr:${pubkey.take(8)}",
-                    senderNostrPubkey = pubkey,
-                    mentions = null,
-                    channel = "#$subscribedGeohash",
-                    powDifficulty = try {
-                        if (hasNonce) NostrProofOfWork.calculateDifficulty(event.id).takeIf { it > 0 } else null
-                    } catch (_: Exception) { null }
-                )
-                val hide = withContext(spamFilterDispatcher) {
-                    SpamFilter.shared.shouldHide(msg, SpamFilter.nostrSenderKey(pubkey))
+                val powDifficulty = try {
+                    if (hasNonce) NostrProofOfWork.calculateDifficulty(event.id).takeIf { it > 0 } else null
+                } catch (_: Exception) { null }
+                val msg = withContext(spamFilterDispatcher) {
+                    val candidate = BitchatMessage(
+                        id = event.id,
+                        sender = senderName,
+                        content = capGeohashContent(event.content),
+                        timestamp = Date(event.createdAt * 1000L),
+                        isRelay = false,
+                        originalSender = originalSender,
+                        senderPeerID = "nostr:$pubkey",
+                        senderNostrPubkey = pubkey,
+                        mentions = null,
+                        channel = "#$subscribedGeohash",
+                        powDifficulty = powDifficulty
+                    )
+                    if (SpamFilter.shared.shouldHide(candidate, SpamFilter.nostrSenderKey(pubkey))) {
+                        null
+                    } else {
+                        candidate
+                    }
                 }
-                if (hide) {
+                if (msg == null) {
                     Log.d(TAG, "Hiding geohash spam ${event.id.take(8)}...")
                     return@launch
                 }

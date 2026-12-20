@@ -82,6 +82,16 @@ object MeshServiceHolder {
         }
     }
 
+    /**
+     * Triggers an immediate archive persist on the active shared gossip manager (if any) without
+     * disposing the underlying mesh transport yet, so callers like `AppShutdownCoordinator` can
+     * await disk completion before process termination even while a leave packet is draining.
+     */
+    fun flushArchive() {
+        val current = synchronized(this) { sharedGossipSyncManager }
+        try { current?.stop() } catch (_: Exception) { }
+    }
+
     @Synchronized
     fun startSharedGossip(owner: String) {
         if (panicSuspended.get()) {
@@ -166,10 +176,11 @@ object MeshServiceHolder {
                     existing
                 } else {
                     android.util.Log.w(TAG, "Existing BluetoothMeshService not reusable; replacing with a fresh instance")
-                    // Best-effort stop before replacing
+                    // Best-effort stop and unconditional dispose before replacing
                     try { existing.stopServices() } catch (e: Exception) {
                         android.util.Log.w(TAG, "Error while stopping non-reusable instance: ${e.message}")
                     }
+                    dispose(existing)
                     val created = BluetoothMeshService(context.applicationContext)
                     android.util.Log.i(TAG, "Created new BluetoothMeshService (replacement)")
                     meshService = created
@@ -178,6 +189,7 @@ object MeshServiceHolder {
                 }
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Error checking service reusability; creating new instance: ${e.message}")
+                dispose(existing)
                 val created = BluetoothMeshService(context.applicationContext)
                 meshService = created
                 unifiedMeshService = null
@@ -216,7 +228,7 @@ object MeshServiceHolder {
         android.util.Log.d(TAG, "Clearing mesh services from holder")
         // Tear down Wi-Fi Aware outside our monitor so it can safely detach from shared gossip.
         try { com.bitchat.android.wifiaware.WifiAwareController.stop() } catch (_: Exception) { }
-        synchronized(this) {
+        val oldMesh = synchronized(this) {
             // Stop first so any dirty public archive is persisted before in-memory teardown,
             // and preserve the persisted archive across ordinary service stop/restarts.
             // Never clear panicSuspended here; only explicit resumeAfterPanic() may lift panic suspension.
@@ -229,9 +241,12 @@ object MeshServiceHolder {
             }
             sharedGossipSyncManager = null
             activeGossipOwners.clear()
+            val previousMesh = meshService
             meshService = null
             unifiedMeshService = null
+            previousMesh
         }
+        oldMesh?.let(::dispose)
     }
 
     /**
@@ -290,6 +305,14 @@ object MeshServiceHolder {
             activeGossipOwners.clear()
             meshService = null
             unifiedMeshService = null
+        }
+    }
+
+    private fun dispose(mesh: BluetoothMeshService) {
+        try {
+            mesh.dispose()
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Error while disposing BluetoothMeshService: ${e.javaClass.simpleName}")
         }
     }
 }

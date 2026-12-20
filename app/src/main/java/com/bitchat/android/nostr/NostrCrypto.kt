@@ -126,31 +126,6 @@ object NostrCrypto {
         
         return result
     }
-
-    /**
-     * Perform ECDH with explicit parity choice for the x-only public key
-     * If preferOddY is true, use the odd-y lift; otherwise even-y lift.
-     */
-    private fun performECDHWithParity(privateKeyHex: String, publicKeyHex: String, preferOddY: Boolean): ByteArray {
-        val privateKeyBytes = privateKeyHex.hexToByteArray()
-        val publicKeyBytes = publicKeyHex.hexToByteArray()
-        val privateKeyBigInt = BigInteger(1, privateKeyBytes)
-        val privateKeyParams = ECPrivateKeyParameters(privateKeyBigInt, secp256k1Params)
-        val point = recoverPublicKeyPointWithParity(publicKeyBytes, preferOddY)
-        val publicKeyParams = ECPublicKeyParameters(point, secp256k1Params)
-        val agreement = ECDHBasicAgreement()
-        agreement.init(privateKeyParams)
-        val sharedSecret = agreement.calculateAgreement(publicKeyParams)
-        val sharedSecretBytes = sharedSecret.toByteArray()
-        val result = ByteArray(32)
-        if (sharedSecretBytes.size <= 32) {
-            System.arraycopy(sharedSecretBytes, maxOf(0, sharedSecretBytes.size - 32), result, maxOf(0, 32 - sharedSecretBytes.size), minOf(sharedSecretBytes.size, 32))
-        } else {
-            // If BigInteger added a leading sign byte, keep the last 32 bytes
-            System.arraycopy(sharedSecretBytes, sharedSecretBytes.size - 32, result, 0, 32)
-        }
-        return result
-    }
     
     /**
      * Recover full EC point from x-only coordinate

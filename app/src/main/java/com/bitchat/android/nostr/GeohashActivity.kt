@@ -218,18 +218,14 @@ class GeohashActivityAggregator(
         channels.remove(stalest)
     }
 
-    private fun normalize(geohash: String): String? {
-        val cell = geohash.trim().lowercase()
-        if (cell.isEmpty() || cell.length > MAX_GEOHASH_LENGTH) return null
-        return cell.takeIf { value -> value.all { it in GEOHASH_ALPHABET } }
-    }
+    private fun normalize(geohash: String): String? =
+        com.bitchat.android.geohash.Geohash.canonicalize(geohash, MAX_GEOHASH_LENGTH)
 
     companion object {
         const val PRESENCE_WINDOW_SECONDS = 300L
         const val CHAT_WINDOW_SECONDS = 3_600L
         private const val MAX_CHANNELS = 600
         private const val MAX_MESSAGES_PER_CHANNEL = 500
-        private const val MAX_GEOHASH_LENGTH = 12
-        private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
+        private const val MAX_GEOHASH_LENGTH = com.bitchat.android.geohash.Geohash.MAX_LENGTH
     }
 }

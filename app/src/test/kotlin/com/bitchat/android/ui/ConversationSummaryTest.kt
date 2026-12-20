@@ -204,6 +204,115 @@ class ConversationSummaryTest {
     }
 
     @Test
+    fun `geohash nickname replaces the name saved from an older message`() {
+        val pubkey = "ab".repeat(32)
+        assertEquals(
+            "renamed",
+            resolveConversationDisplayName(
+                fallbackName = "anon6765",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "anon6765",
+                geohashNicknames = mapOf(pubkey to "renamed"),
+                nostrPubkey = pubkey,
+                identityAliases = setOf("nostr_${pubkey.take(16)}")
+            )
+        )
+    }
+
+    @Test
+    fun `live mesh nickname takes precedence over geohash alias`() {
+        val pubkey = "ab".repeat(32)
+        assertEquals(
+            "Alice Mesh",
+            resolveConversationDisplayName(
+                fallbackName = "anon6765",
+                connectedPeerID = "peer-a",
+                peerNicknames = mapOf("peer-a" to "Alice Mesh"),
+                resolvedContactName = "Alice Contact",
+                persistedDisplayName = "Alice Persisted",
+                geohashNicknames = mapOf(pubkey to "Alice Geo"),
+                nostrPubkey = pubkey,
+                identityAliases = setOf("peer-a", "nostr_${pubkey.take(16)}")
+            )
+        )
+    }
+
+    @Test
+    fun `connected display names put live mesh nicknames after geohash aliases`() {
+        val pubkey = "ab".repeat(32)
+        val geohashAlias = "nostr_${pubkey.take(16)}"
+
+        val names = buildConnectedConversationDisplayNames(
+            peerNicknames = mapOf(
+                "peer-a" to "Alice Mesh",
+                "offline-peer" to "Offline Mesh"
+            ),
+            connectedPeers = listOf("peer-a"),
+            geohashConversationNames = mapOf(pubkey to "Alice Geo")
+        )
+
+        assertEquals(listOf(geohashAlias, "peer-a"), names.keys.toList())
+        assertEquals("Alice Geo", names[geohashAlias])
+        assertEquals("Alice Mesh", names["peer-a"])
+        assertEquals(null, names["offline-peer"])
+    }
+
+    @Test
+    fun `geohash conversation names distinguish colliding nicknames`() {
+        val alice = GeoPerson("ab".repeat(32), "Alice", Date(1))
+        val otherAlice = GeoPerson("cd".repeat(32), "alice#9876", Date(1))
+        val placeholder = GeoPerson("ef".repeat(32), "anon", Date(1))
+
+        val names = projectGeohashConversationNames(listOf(alice, otherAlice, placeholder))
+
+        assertEquals(mapOf(alice.id to "Alice#abab", otherAlice.id to "alice#cdcd"), names)
+        assertEquals(
+            "alice#cdcd",
+            resolveConversationDisplayName(
+                fallbackName = "alice",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "alice#9876",
+                geohashNicknames = names,
+                nostrPubkey = otherAlice.id
+            )
+        )
+    }
+
+    @Test
+    fun `presence heartbeats leave the name projection unchanged`() {
+        val alice = GeoPerson("ab".repeat(32), "Alice", Date(1))
+        val initialNames = projectGeohashConversationNames(listOf(alice))
+        val heartbeat = alice.copy(lastSeen = Date(2))
+
+        assertEquals(initialNames, projectGeohashConversationNames(listOf(heartbeat)))
+        assertEquals(
+            mapOf(alice.id to "Renamed"),
+            projectGeohashConversationNames(listOf(heartbeat.copy(displayName = "Renamed")))
+        )
+    }
+
+    @Test
+    fun `anon geohash placeholder does not hide a saved nickname`() {
+        val pubkey = "cd".repeat(32)
+        assertEquals(
+            "kept",
+            resolveConversationDisplayName(
+                fallbackName = "old",
+                connectedPeerID = null,
+                peerNicknames = emptyMap(),
+                resolvedContactName = null,
+                persistedDisplayName = "kept",
+                geohashNicknames = mapOf(pubkey to "anon"),
+                nostrPubkey = pubkey
+            )
+        )
+    }
+
+    @Test
     fun `persisted nickname is used when no live or contact name remains`() {
         assertEquals(
             "Alice Persisted",

@@ -125,8 +125,10 @@ class NostrRelayManager internal constructor(
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
     
     // Internal state
+    private val sessionLock = Any()
     private val relaysList = mutableListOf<Relay>()
     private val connections = ConcurrentHashMap<String, WebSocket>()
+    private val socketRoutes = ConcurrentHashMap<WebSocket, Long>()
     private val reconnectJobs = ConcurrentHashMap<String, Job>()
     private val backgroundThrottledRelays = ConcurrentHashMap.newKeySet<String>()
     private val desiredConnected = AtomicBoolean(false)
@@ -830,7 +832,7 @@ class NostrRelayManager internal constructor(
             for (subscriptionId in relaySubscriptionIds) {
                 val request = NostrRequest.Close(subscriptionId)
                 val message = gson.toJson(request, NostrRequest::class.java)
-                val closeQueued = runCatching { webSocket.send(message) }
+                val closeQueued = runCatching { sendOnCurrentRoute(relayUrl, webSocket, message) }
                     .getOrDefault(false)
                 if (!closeQueued) {
                     connections.remove(relayUrl, webSocket)
@@ -970,6 +972,11 @@ class NostrRelayManager internal constructor(
             _relays.value = relaysList.map { it.copy() }
             updateConnectionStatus()
             LiveLocationPrivacyGate.addRevocationListener(::revokeLiveLocationAccess)
+            scope.launch {
+                ArtiTorManager.getInstance().routeChanges.collect {
+                    resetAllConnections()
+                }
+            }
             if (backgroundStateFlow != null) {
                 ensureBackgroundObserverRegistered()
             }
@@ -1026,6 +1033,7 @@ class NostrRelayManager internal constructor(
         val sockets = buildList { connections.values.forEach { add(it) } }
         connections.clear()
         sockets.forEach { webSocket ->
+            socketRoutes.remove(webSocket)
             webSocket.close(1000, "Manual disconnect")
         }
         publishConfirmations.failAll()
@@ -1053,7 +1061,7 @@ class NostrRelayManager internal constructor(
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null
     ): Boolean {
-        val targetRelays = (relayUrls ?: relaysList.map { it.url })
+        val targetRelays = (relayUrls ?: synchronized(relaysList) { relaysList.map { it.url } })
             .filter { it.isNotBlank() }
             .distinct()
         if (targetRelays.isEmpty()) return false
@@ -1308,7 +1316,7 @@ class NostrRelayManager internal constructor(
                                 unsubscribedConcurrently = !activeSubscriptions.containsKey(subscriptionInfo.id)
                                 return@runNetworkAction
                             }
-                            success = webSocket.send(message)
+                            success = sendOnCurrentRoute(relayUrl, webSocket, message)
                             if (success) {
                                 subscriptions.compute(relayUrl) { _, current ->
                                     (current ?: emptySet()) + subscriptionInfo.id
@@ -1394,7 +1402,7 @@ class NostrRelayManager internal constructor(
                 if (removed) {
                     try {
                         val sentViaLiveGuard = runNetworkAction(subscriptionInfo.liveLocationToken) {
-                            webSocket.send(message)
+                            sendOnCurrentRoute(relayUrl, webSocket, message)
                         }
                         if (!sentViaLiveGuard) {
                             // Live location was revoked concurrently after activeSubscriptions.remove(id);
@@ -1451,23 +1459,65 @@ class NostrRelayManager internal constructor(
         }
     }
     
+    private fun isOnCurrentRoute(webSocket: WebSocket): Boolean =
+        socketRoutes[webSocket] == ArtiTorManager.getInstance().routeGeneration()
+
+    private fun sendOnCurrentRoute(relayUrl: String, webSocket: WebSocket, message: String): Boolean {
+        if (!isOnCurrentRoute(webSocket)) {
+            Log.w(TAG, "Refused send on relay socket from earlier network route")
+            connections.remove(relayUrl, webSocket)
+            socketRoutes.remove(webSocket)
+            subscriptions.remove(relayUrl)
+            webSocket.cancel()
+            return false
+        }
+        return webSocket.send(message)
+    }
+
+    private fun retireIfRouteChanged(
+        relayUrl: String,
+        webSocket: WebSocket,
+        liveLocationToken: Long?
+    ): Boolean {
+        if (isOnCurrentRoute(webSocket)) return false
+        Log.w(TAG, "Dropped a relay socket of an earlier network route")
+        socketRoutes.remove(webSocket)
+        webSocket.cancel()
+        if (connections.remove(relayUrl, webSocket)) {
+            subscriptions.remove(relayUrl)
+            updateRelayStatus(relayUrl, false)
+            if (desiredConnected.get()) {
+                val job = scope.launch { connectToRelay(relayUrl, liveLocationToken) }
+                if (liveLocationToken != null) {
+                    liveLocationConnectionJobs.add(job)
+                    job.invokeOnCompletion { liveLocationConnectionJobs.remove(job) }
+                }
+            }
+        }
+        return true
+    }
+
     /**
      * Reset all relay connections
      * This will automatically restore all subscriptions when reconnected
      */
     fun resetAllConnections() {
-        val shouldReconnect = desiredConnected.get()
-        disconnect()
-        
-        // Reset all relay states
-        relaysList.forEach { relay ->
-            relay.reconnectAttempts = 0
-            relay.nextReconnectTime = null
-            relay.lastError = null
+        synchronized(sessionLock) {
+            val shouldReconnect = desiredConnected.get()
+            disconnect()
+
+            // Reset all relay states
+            synchronized(relaysList) {
+                relaysList.forEach { relay ->
+                    relay.reconnectAttempts = 0
+                    relay.nextReconnectTime = null
+                    relay.lastError = null
+                }
+            }
+
+            // Reconnect only when connectivity was desired before the controlled reset.
+            if (shouldReconnect) connect()
         }
-        
-        // Reconnect only when connectivity was desired before the controlled reset.
-        if (shouldReconnect) connect()
     }
     
     /**
@@ -1512,20 +1562,22 @@ class NostrRelayManager internal constructor(
      * default relays. Pass false to stay offline when the wipe could not be confirmed.
      */
     fun clearAllOnPanic(reconnect: Boolean) {
-        try {
-            val wantedConnected = desiredConnected.get() || panicReconnectWithheld.get()
-            clearAllSubscriptions()
-            clearDeduplicationCache()
-            disconnect()
-            forgetSessionRelays()
-            // Remembered so a retried wipe that is confirmed can still come back online.
-            panicReconnectWithheld.set(wantedConnected && !reconnect)
-            if (wantedConnected && reconnect) {
-                connect()
+        synchronized(sessionLock) {
+            try {
+                val wantedConnected = desiredConnected.get() || panicReconnectWithheld.get()
+                clearAllSubscriptions()
+                clearDeduplicationCache()
+                disconnect()
+                forgetSessionRelays()
+                // Remembered so a retried wipe that is confirmed can still come back online.
+                panicReconnectWithheld.set(wantedConnected && !reconnect)
+                if (wantedConnected && reconnect) {
+                    connect()
+                }
+                Log.w(TAG, "🚨 Cleared NostrRelayManager subscriptions, cache, and connections for panic mode")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to clear NostrRelayManager on panic: ${e.message}")
             }
-            Log.w(TAG, "🚨 Cleared NostrRelayManager subscriptions, cache, and connections for panic mode")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear NostrRelayManager on panic: ${e.message}")
         }
     }
 
@@ -1732,17 +1784,26 @@ class NostrRelayManager internal constructor(
 
             val started = runNetworkAction(currentToken) {
                 if (!authorizeRelayConnection(urlString, currentToken).first) return@runNetworkAction
-                val webSocket = httpClient.newWebSocket(
+                val route = ArtiTorManager.getInstance().routeGeneration()
+                val client = httpClient
+                if (ArtiTorManager.getInstance().routeGeneration() != route) return@runNetworkAction
+                val webSocket = client.newWebSocket(
                     request,
                     RelayWebSocketListener(urlString, currentToken)
                 )
+                socketRoutes[webSocket] = route
                 val existing = connections.putIfAbsent(urlString, webSocket)
                 when {
-                    existing != null -> webSocket.close(1000, "Duplicate connection")
+                    existing != null -> {
+                        socketRoutes.remove(webSocket)
+                        webSocket.close(1000, "Duplicate connection")
+                    }
                     !desiredConnected.get() || !authorizeRelayConnection(urlString, currentToken).first -> {
                         connections.remove(urlString, webSocket)
+                        socketRoutes.remove(webSocket)
                         webSocket.cancel()
                     }
+                    else -> retireIfRouteChanged(urlString, webSocket, currentToken)
                 }
             }
             if (!started) return
@@ -1769,7 +1830,7 @@ class NostrRelayManager internal constructor(
             var success = false
             runNetworkAction(liveLocationToken) {
                 if (deliveryGuard?.invoke() == false) return@runNetworkAction
-                success = webSocket.send(message)
+                success = sendOnCurrentRoute(relayUrl, webSocket, message)
             }
             if (success) {
                 // Update relay stats without copying and re-emitting _relays on every event
@@ -2131,7 +2192,7 @@ class NostrRelayManager internal constructor(
                     ) {
                         return@runNetworkAction
                     }
-                    success = webSocket.send(message)
+                    success = sendOnCurrentRoute(relayUrl, webSocket, message)
                     if (success) {
                         subscriptions.compute(relayUrl) { _, current ->
                             (current ?: emptySet()) + subscriptionInfo.id
@@ -2179,11 +2240,13 @@ class NostrRelayManager internal constructor(
     ) : WebSocketListener() {
         
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (retireIfRouteChanged(relayUrl, webSocket, liveLocationToken)) return
             if (!desiredConnected.get() ||
                 connections[relayUrl] !== webSocket ||
                 !isNetworkActionAllowed(liveLocationToken)
             ) {
                 connections.remove(relayUrl, webSocket)
+                socketRoutes.remove(webSocket)
                 webSocket.close(1000, "Stale connection")
                 return
             }
@@ -2219,6 +2282,7 @@ class NostrRelayManager internal constructor(
         }
         
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (retireIfRouteChanged(relayUrl, webSocket, liveLocationToken)) return
             if (connections[relayUrl] !== webSocket) return
             handleMessage(text, relayUrl)
         }
@@ -2228,11 +2292,13 @@ class NostrRelayManager internal constructor(
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            socketRoutes.remove(webSocket)
             val error = Exception("WebSocket closed: $code $reason")
             handleDisconnection(relayUrl, webSocket, error, liveLocationToken)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            socketRoutes.remove(webSocket)
             Log.e(TAG, "Nostr WebSocket failure")
             handleDisconnection(relayUrl, webSocket, t, liveLocationToken)
         }

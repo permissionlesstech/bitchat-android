@@ -24,8 +24,8 @@ import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.ui.DataManager
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationManager
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
