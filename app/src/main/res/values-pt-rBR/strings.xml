@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">Handshake falhou</string>
 
     <!-- Diálogo do visualizador de arquivos -->
-    <string name="file_viewer_title">📎 Arquivo recebido</string>
+    <string name="file_viewer_title">Arquivo recebido</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Tamanho: %1$s</string>
     <string name="file_viewer_type">🏷️ Tipo: %1$s</string>
-    <string name="file_viewer_open_save">📂 Abrir / Salvar</string>
+    <string name="file_viewer_open_save">Abrir / Salvar</string>
     <string name="close_with_emoji">❌ Fechar</string>
     <string name="pick_image">Escolher imagem</string>
 

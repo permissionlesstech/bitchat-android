@@ -84,11 +84,11 @@
   <string name="cd_handshake_failed">Jabat tangan gagal</string>
 
   <!-- File viewer dialog -->
-  <string name="file_viewer_title">📎 Fail Diterima</string>
+  <string name="file_viewer_title">Fail Diterima</string>
   <string name="file_viewer_name">📄 %1$s</string>
   <string name="file_viewer_size">📏 Saiz: %1$s</string>
   <string name="file_viewer_type">🏷️ Jenis: %1$s</string>
-  <string name="file_viewer_open_save">📂 Buka / Simpan</string>
+  <string name="file_viewer_open_save">Buka / Simpan</string>
   <string name="close_with_emoji">❌ Tutup</string>
   <string name="pick_image">Pilih imej</string>
   <string name="cd_save_current_image">Simpan imej semasa</string>

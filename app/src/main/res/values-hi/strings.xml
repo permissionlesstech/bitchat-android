@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">हैंडशेक विफल</string>
 
     <!-- फ़ाइल व्यूअर संवाद -->
-    <string name="file_viewer_title">📎 फ़ाइल प्राप्त</string>
+    <string name="file_viewer_title">फ़ाइल प्राप्त</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 आकार: %1$s</string>
     <string name="file_viewer_type">🏷️ प्रकार: %1$s</string>
-    <string name="file_viewer_open_save">📂 खोलें / सहेजें</string>
+    <string name="file_viewer_open_save">खोलें / सहेजें</string>
     <string name="close_with_emoji">❌ बंद करें</string>
     <string name="pick_image">छवि चुनें</string>
 

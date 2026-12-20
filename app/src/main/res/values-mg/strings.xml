@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">Tsy nahomby ny fifampiraharahana</string>
 
     <!-- Fifanakalozan-dresaka momba ny rakitra -->
-    <string name="file_viewer_title">📎 Rakitra Voaray</string>
+    <string name="file_viewer_title">Rakitra Voaray</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Habeny: %1$s</string>
     <string name="file_viewer_type">🏷️ Karazana: %1$s</string>
-    <string name="file_viewer_open_save">📂 Hanokatra / Hitahiry</string>
+    <string name="file_viewer_open_save">Hanokatra / Hitahiry</string>
     <string name="close_with_emoji">❌ Hanakatona</string>
     <string name="pick_image">Hifidy sary</string>
 

@@ -217,11 +217,11 @@
   <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
 
   <!-- File viewer dialog -->
-  <string name="file_viewer_title">📎 File Received</string>
+  <string name="file_viewer_title">File Received</string>
   <string name="file_viewer_name">📄 %1$s</string>
   <string name="file_viewer_size">📏 Size: %1$s</string>
   <string name="file_viewer_type">🏷️ Type: %1$s</string>
-  <string name="file_viewer_open_save">📂 Open / Save</string>
+  <string name="file_viewer_open_save">Open / Save</string>
   <string name="close_with_emoji">❌ Close</string>
   <string name="pick_image">Pick image</string>
   <string name="cd_save_current_image">Save current image</string>

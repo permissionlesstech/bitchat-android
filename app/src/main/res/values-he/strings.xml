@@ -116,11 +116,11 @@
   <string name="cd_handshake_in_progress">לחיצת יד בתהליך</string>
   <string name="cd_encrypted">מוצפן מקצה לקצה</string>
   <string name="cd_handshake_failed">לחיצת היד נכשלה</string>
-  <string name="file_viewer_title">📎 התקבל קובץ</string>
+  <string name="file_viewer_title">התקבל קובץ</string>
   <string name="file_viewer_name">📄 %1$s</string>
   <string name="file_viewer_size">📏 גודל: %1$s</string>
   <string name="file_viewer_type">🏷️ סוג: %1$s</string>
-  <string name="file_viewer_open_save">📂 פתח / שמור</string>
+  <string name="file_viewer_open_save">פתח / שמור</string>
   <string name="close_with_emoji">❌ סגור</string>
   <string name="pick_image">בחר תמונה</string>
   <string name="cd_save_current_image">שמור את התמונה הנוכחית</string>

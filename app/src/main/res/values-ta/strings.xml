@@ -118,11 +118,11 @@
   <string name="cd_handshake_in_progress">ஹேண்ட்ஷேக் நடைபெறுகிறது</string>
   <string name="cd_encrypted">எண்ட்-டு-எண்ட் என்க்ரிப்ட் செய்யப்பட்டது</string>
   <string name="cd_handshake_failed">ஹேண்ட்ஷேக் தோல்வியடைந்தது</string>
-  <string name="file_viewer_title">📎 கோப்பு பெறப்பட்டது</string>
+  <string name="file_viewer_title">கோப்பு பெறப்பட்டது</string>
   <string name="file_viewer_name">📄 %1$s</string>
   <string name="file_viewer_size">📏 அளவு: %1$s</string>
   <string name="file_viewer_type">🏷️ வகை: %1$s</string>
-  <string name="file_viewer_open_save">📂 திற / சேமி</string>
+  <string name="file_viewer_open_save">திற / சேமி</string>
   <string name="close_with_emoji">❌ மூடு</string>
   <string name="pick_image">படத்தைத் தேர்ந்தெடு</string>
   <string name="cd_save_current_image">தற்போதைய படத்தைச் சேமி</string>

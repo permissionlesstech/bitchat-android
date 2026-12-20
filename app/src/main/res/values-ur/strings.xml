@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">ہینڈ شیک ناکام</string>
 
     <!-- فائل ویور ڈائیلاگ -->
-    <string name="file_viewer_title">📎 فائل موصولہ</string>
+    <string name="file_viewer_title">فائل موصولہ</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 سائز: %1$s</string>
     <string name="file_viewer_type">🏷️ قسم: %1$s</string>
-    <string name="file_viewer_open_save">📂 کھولیں / محفوظ کریں</string>
+    <string name="file_viewer_open_save">کھولیں / محفوظ کریں</string>
     <string name="close_with_emoji">❌ بند کریں</string>
     <string name="pick_image">تصویر منتخب کریں</string>
 

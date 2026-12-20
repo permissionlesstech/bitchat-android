@@ -134,10 +134,10 @@
     <string name="private_media_legacy_send_once">Bidali fitxategi hau behin</string>
 
     <!-- File viewer dialog -->
-    <string name="file_viewer_title">📎 Fitxategia jaso da</string>
+    <string name="file_viewer_title">Fitxategia jaso da</string>
     <string name="file_viewer_size">📏 Tamaina: %1$s</string>
     <string name="file_viewer_type">🏷️ Mota: %1$s</string>
-    <string name="file_viewer_open_save">📂 Ireki / Gorde</string>
+    <string name="file_viewer_open_save">Ireki / Gorde</string>
     <string name="close_with_emoji">❌ Itxi</string>
     <string name="pick_image">Aukeratu irudia</string>
     <string name="cd_save_current_image">Gorde uneko irudia</string>

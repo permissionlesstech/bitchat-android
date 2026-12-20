@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">دست‌دهی ناموفق بود</string>
 
     <!-- گفت‌وگوگر نمایش فایل -->
-    <string name="file_viewer_title">📎 فایل دریافت شد</string>
+    <string name="file_viewer_title">فایل دریافت شد</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 اندازه: %1$s</string>
     <string name="file_viewer_type">🏷️ نوع: %1$s</string>
-    <string name="file_viewer_open_save">📂 باز کردن / ذخیره</string>
+    <string name="file_viewer_open_save">باز کردن / ذخیره</string>
     <string name="close_with_emoji">❌ بستن</string>
     <string name="pick_image">انتخاب تصویر</string>
 

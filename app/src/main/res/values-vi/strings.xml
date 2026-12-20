@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">Handshake thất bại</string>
 
     <!-- Dialog xem file -->
-    <string name="file_viewer_title">📎 File đã nhận</string>
+    <string name="file_viewer_title">File đã nhận</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Kích thước: %1$s</string>
     <string name="file_viewer_type">🏷️ Loại: %1$s</string>
-    <string name="file_viewer_open_save">📂 Mở / Lưu</string>
+    <string name="file_viewer_open_save">Mở / Lưu</string>
     <string name="close_with_emoji">❌ Đóng</string>
     <string name="pick_image">Chọn hình ảnh</string>
 

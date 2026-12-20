@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">ハンドシェイク失敗</string>
 
     <!-- ファイルビューア ダイアログ -->
-    <string name="file_viewer_title">📎 ファイルを受信</string>
+    <string name="file_viewer_title">ファイルを受信</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 サイズ: %1$s</string>
     <string name="file_viewer_type">🏷️ 種類: %1$s</string>
-    <string name="file_viewer_open_save">📂 開く / 保存</string>
+    <string name="file_viewer_open_save">開く / 保存</string>
     <string name="close_with_emoji">❌ 閉じる</string>
     <string name="pick_image">画像を選択</string>
 

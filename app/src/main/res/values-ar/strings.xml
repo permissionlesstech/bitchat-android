@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">فشلت المصافحة</string>
 
     <!-- مربع عرض الملفات -->
-    <string name="file_viewer_title">📎 تم استلام ملف</string>
+    <string name="file_viewer_title">تم استلام ملف</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 الحجم: %1$s</string>
     <string name="file_viewer_type">🏷️ النوع: %1$s</string>
-    <string name="file_viewer_open_save">📂 فتح / حفظ</string>
+    <string name="file_viewer_open_save">فتح / حفظ</string>
     <string name="close_with_emoji">❌ إغلاق</string>
     <string name="pick_image">اختيار صورة</string>
 

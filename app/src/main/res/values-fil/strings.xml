@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">Bigo ang handshake</string>
 
     <!-- Dialog ng file -->
-    <string name="file_viewer_title">📎 Nakakuha ng file</string>
+    <string name="file_viewer_title">Nakakuha ng file</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Laki: %1$s</string>
     <string name="file_viewer_type">🏷️ Uri: %1$s</string>
-    <string name="file_viewer_open_save">📂 Buksan / I‑save</string>
+    <string name="file_viewer_open_save">Buksan / I‑save</string>
     <string name="close_with_emoji">❌ Isara</string>
     <string name="pick_image">Pumili ng larawan</string>
 

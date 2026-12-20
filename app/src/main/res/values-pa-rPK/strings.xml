@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">ہینڈشیک فیل ہویا</string>
 
     <!-- فائل ویؤر ڈائیلاگ -->
-    <string name="file_viewer_title">📎 فائل ملی</string>
+    <string name="file_viewer_title">فائل ملی</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 سائز: %1$s</string>
     <string name="file_viewer_type">🏷️ قسم: %1$s</string>
-    <string name="file_viewer_open_save">📂 کھولو / سیو کرو</string>
+    <string name="file_viewer_open_save">کھولو / سیو کرو</string>
     <string name="close_with_emoji">❌ بند کرو</string>
     <string name="pick_image">تصویر چُنو</string>
 

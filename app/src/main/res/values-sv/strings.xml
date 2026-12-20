@@ -74,11 +74,11 @@
     <string name="cd_encrypted">Ända‑till‑ända‑krypterat</string>
     <string name="cd_handshake_failed">Handshake misslyckades</string>
 
-    <string name="file_viewer_title">📎 Fil mottagen</string>
+    <string name="file_viewer_title">Fil mottagen</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Storlek: %1$s</string>
     <string name="file_viewer_type">🏷️ Typ: %1$s</string>
-    <string name="file_viewer_open_save">📂 Öppna / Spara</string>
+    <string name="file_viewer_open_save">Öppna / Spara</string>
     <string name="close_with_emoji">❌ Stäng</string>
     <string name="pick_image">Välj bild</string>
 

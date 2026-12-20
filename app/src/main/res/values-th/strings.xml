@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">การจับมือล้มเหลว</string>
 
     <!-- กล่องโต้ตอบตัวดูไฟล์ -->
-    <string name="file_viewer_title">📎 รับไฟล์แล้ว</string>
+    <string name="file_viewer_title">รับไฟล์แล้ว</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 ขนาด: %1$s</string>
     <string name="file_viewer_type">🏷️ ประเภท: %1$s</string>
-    <string name="file_viewer_open_save">📂 เปิด / บันทึก</string>
+    <string name="file_viewer_open_save">เปิด / บันทึก</string>
     <string name="close_with_emoji">❌ ปิด</string>
     <string name="pick_image">เลือกภาพ</string>
 

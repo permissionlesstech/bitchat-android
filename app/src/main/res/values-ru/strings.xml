@@ -74,11 +74,11 @@
     <string name="cd_encrypted">Сквозное шифрование</string>
     <string name="cd_handshake_failed">Не удалось договориться</string>
 
-    <string name="file_viewer_title">📎 Получен файл</string>
+    <string name="file_viewer_title">Получен файл</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Размер: %1$s</string>
     <string name="file_viewer_type">🏷️ Тип: %1$s</string>
-    <string name="file_viewer_open_save">📂 Открыть / Сохранить</string>
+    <string name="file_viewer_open_save">Открыть / Сохранить</string>
     <string name="close_with_emoji">❌ Закрыть</string>
     <string name="pick_image">Выбрать изображение</string>
 

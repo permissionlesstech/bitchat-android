@@ -83,11 +83,11 @@
     <string name="cd_handshake_failed">Handshake gagal</string>
 
     <!-- Dialog penampil file -->
-    <string name="file_viewer_title">📎 File diterima</string>
+    <string name="file_viewer_title">File diterima</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Ukuran: %1$s</string>
     <string name="file_viewer_type">🏷️ Jenis: %1$s</string>
-    <string name="file_viewer_open_save">📂 Buka / Simpan</string>
+    <string name="file_viewer_open_save">Buka / Simpan</string>
     <string name="close_with_emoji">❌ Tutup</string>
     <string name="pick_image">Pilih gambar</string>
 

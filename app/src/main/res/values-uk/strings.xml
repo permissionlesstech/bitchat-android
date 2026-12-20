@@ -111,11 +111,11 @@
     <string name="cd_handshake_in_progress">Рукостискання триває</string>
     <string name="cd_encrypted">Наскрізне шифрування</string>
     <string name="cd_handshake_failed">Рукостискання не вдалося</string>
-    <string name="file_viewer_title">📎 Файл отримано</string>
+    <string name="file_viewer_title">Файл отримано</string>
     <string name="file_viewer_name">📄 %1$s</string>
     <string name="file_viewer_size">📏 Розмір: %1$s</string>
     <string name="file_viewer_type">🏷️ Тип: %1$s</string>
-    <string name="file_viewer_open_save">📂 Відкрити / Зберегти</string>
+    <string name="file_viewer_open_save">Відкрити / Зберегти</string>
     <string name="close_with_emoji">❌ Закрити</string>
     <string name="pick_image">Вибрати зображення</string>
     <string name="cd_save_current_image">Зберегти поточне зображення</string>
