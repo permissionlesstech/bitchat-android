@@ -26,6 +26,9 @@ import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -35,13 +38,21 @@ fun ImagePickerButton(
 ) {
     val context = LocalContext.current
     var capturedImagePath by remember { mutableStateOf<String?>(null) }
+    // Decoding, rotating and re-encoding a full-size camera photo takes long enough to freeze the
+    // chat for a visible beat, right as the send animation should start: do it off the main thread.
+    val scope = rememberCoroutineScope()
+    val latestOnImageReady by rememberUpdatedState(onImageReady)
     
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            val outPath = ImageUtils.downscaleAndSaveToAppFiles(context, uri)
-            if (!outPath.isNullOrBlank()) onImageReady(outPath)
+            scope.launch {
+                val outPath = withContext(Dispatchers.IO) {
+                    ImageUtils.downscaleAndSaveToAppFiles(context, uri)
+                }
+                if (!outPath.isNullOrBlank()) latestOnImageReady(outPath)
+            }
         }
     }
     
@@ -51,11 +62,13 @@ fun ImagePickerButton(
         val path = capturedImagePath
         if (success && !path.isNullOrBlank()) {
             // Downscale + correct orientation, then send; delete original
-            val outPath = com.bitchat.android.features.media.ImageUtils.downscalePathAndSaveToAppFiles(context, path)
-            if (!outPath.isNullOrBlank()) {
-                onImageReady(outPath)
+            scope.launch {
+                val outPath = withContext(Dispatchers.IO) {
+                    ImageUtils.downscalePathAndSaveToAppFiles(context, path)
+                        .also { runCatching { File(path).delete() } }
+                }
+                if (!outPath.isNullOrBlank()) latestOnImageReady(outPath)
             }
-            runCatching { File(path).delete() }
         } else {
             // Cleanup on cancel/failure
             path?.let { runCatching { File(it).delete() } }
