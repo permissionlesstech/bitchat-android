@@ -299,6 +299,7 @@ class WearMeshService private constructor(private val context: Context) {
     fun stopServices() {
         if (!isActive) return
         isActive = false
+        meshCore.clearDirectPeersForTransportDisable()
         meshCore.stopCore()
         connectionManager.stopServices()
         Log.i(TAG, "Mesh services stopped")

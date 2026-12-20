@@ -205,4 +205,25 @@ class MeshGraphServiceTest {
         assertTrue(boundedService.isFreshAnnouncement("peer-%04d".format(totalPeers - 1)))
         assertEquals(MeshGraphService.MAX_TRACKED_PEERS, boundedService.graphState.value.nodes.size)
     }
+
+    @Test
+    fun updateFromAnnouncement_CapacityEvictionNeverEvictsPinnedLocalPeer() {
+        var nowMs = 1_000L
+        MeshGraphService.resetForTesting { nowMs }
+        val boundedService = MeshGraphService.getInstance()
+
+        val localPeer = "0000000000000001"
+        boundedService.setLocalPeerID(localPeer)
+        boundedService.updateFromAnnouncement(localPeer, "Me", emptyList(), 1UL)
+
+        val floodCount = MeshGraphService.MAX_TRACKED_PEERS + 10
+        for (i in 0 until floodCount) {
+            nowMs += 10L
+            boundedService.updateFromAnnouncement("flood-%04d".format(i), null, emptyList(), (i + 2).toULong())
+        }
+
+        assertTrue("Pinned local peer must survive announce flood eviction", boundedService.isFreshAnnouncement(localPeer))
+        assertFalse("Oldest non-local flood peer should be evicted", boundedService.isFreshAnnouncement("flood-0000"))
+        assertEquals(MeshGraphService.MAX_TRACKED_PEERS, boundedService.graphState.value.nodes.size)
+    }
 }

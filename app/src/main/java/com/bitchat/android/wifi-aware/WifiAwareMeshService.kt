@@ -236,17 +236,22 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     override fun hasEstablishedNoiseSession(peerID: String): Boolean =
         hasEstablishedSession(peerID)
 
-    override fun isIngressLinkCurrent(relayAddress: String?, ingressLinkID: String?): Boolean {
+    override fun isIngressLinkCurrent(
+        relayAddress: String?,
+        ingressLinkID: String?,
+        expectedPeerID: String?
+    ): Boolean {
         val resolved = IngressLinkPolicy.resolve(
             ingressLinkID = ingressLinkID,
             relayAddress = relayAddress,
             links = ingressLinks,
             currentTransportForRelay = connectionTracker::getSocketForPeer
         ) ?: return false
-        return connectionTracker.verifiedCanonicalPeerIdIfSocketCurrent(
+        val verifiedPeer = connectionTracker.verifiedCanonicalPeerIdIfSocketCurrent(
             resolved.relayAddress,
             resolved.transport
-        ) != null
+        ) ?: return false
+        return expectedPeerID == null || verifiedPeer == expectedPeerID
     }
 
     override fun send(packet: RoutedPacket) {
@@ -598,7 +603,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         TransportBridgeService.unregister("WIFI")
         com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("WIFI")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        meshCore.clearDirectPeersForTransportDisable()
 
         if (wasActive) {
             meshCore.sendLeaveAnnouncement()
@@ -660,7 +665,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         TransportBridgeService.unregister("WIFI")
         com.bitchat.android.service.MeshServiceHolder.stopSharedGossip("WIFI")
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
-        try { com.bitchat.android.services.AppStateStore.clearTransportDirectPeers("WIFI") } catch (_: Exception) { }
+        meshCore.clearDirectPeersForTransportDisable()
         val oldPublishSession = publishSession
         val oldSubscribeSession = subscribeSession
         val oldWifiAwareSession = wifiAwareSession

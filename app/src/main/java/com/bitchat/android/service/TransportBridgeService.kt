@@ -52,9 +52,14 @@ object TransportBridgeService {
 
         /**
          * Whether the exact ingress link ([relayAddress], [ingressLinkID]) on this transport is
-         * still active and verified. Used to validate bridged packets before neighbor pruning.
+         * still active and verified for [expectedPeerID] (when provided). Used to validate bridged
+         * packets before neighbor pruning.
          */
-        fun isIngressLinkCurrent(relayAddress: String?, ingressLinkID: String?): Boolean = true
+        fun isIngressLinkCurrent(
+            relayAddress: String?,
+            ingressLinkID: String?,
+            expectedPeerID: String? = null
+        ): Boolean = true
     }
 
     private val transports = ConcurrentHashMap<String, TransportLayer>()
@@ -108,10 +113,13 @@ object TransportBridgeService {
      * current. Fails closed (`false`) if the source transport is unregistered or throws, causing
      * broadcasters to skip neighbor pruning for the bridged packet.
      */
-    fun isBridgedIngressCurrent(origin: RoutedPacket.BridgedIngressOrigin): Boolean {
+    fun isBridgedIngressCurrent(
+        origin: RoutedPacket.BridgedIngressOrigin,
+        expectedPeerID: String? = null
+    ): Boolean {
         val layer = transports[origin.transportId] ?: return false
         return try {
-            layer.isIngressLinkCurrent(origin.relayAddress, origin.ingressLinkID)
+            layer.isIngressLinkCurrent(origin.relayAddress, origin.ingressLinkID, expectedPeerID)
         } catch (_: Exception) {
             false
         }

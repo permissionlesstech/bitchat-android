@@ -160,6 +160,10 @@ class MeshCore(
         }
         messageHandler.packetProcessor = packetProcessor
         peerManager.isPeerDirectlyConnected = { peerID -> directPeers.contains(peerID) }
+        try {
+            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+                .setLocalPeerID(myPeerID)
+        } catch (_: Exception) { }
         setupDelegates()
         // A handshake that owns a retry timed out: retry once while the peer is reachable.
         encryptionService.onHandshakeRecoveryRequired = { request ->
@@ -1084,9 +1088,34 @@ class MeshCore(
         }
     }
 
+    fun clearDirectPeersForTransportDisable() {
+        val previous = directPeers.toSet()
+        directPeers.clear()
+        try {
+            com.bitchat.android.services.AppStateStore.clearTransportDirectPeers(transport.id)
+        } catch (_: Exception) { }
+        val remainingElsewhere = try {
+            com.bitchat.android.services.AppStateStore.getDirectPeers()
+        } catch (_: Exception) { emptySet() }
+        val graph = try {
+            com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
+        } catch (_: Exception) { null }
+        if (graph != null) {
+            previous.forEach { peerID ->
+                if (peerID !in remainingElsewhere) {
+                    try { graph.removeDirectEdge(myPeerID, peerID) } catch (_: Exception) { }
+                }
+            }
+        }
+    }
+
     fun setDirectConnection(peerID: String, isDirect: Boolean) {
         if (isDirect) {
-            directPeers.add(peerID)
+            if (directPeers.add(peerID)) {
+                try {
+                    com.bitchat.android.services.AppStateStore.setTransportDirectPeers(transport.id, directPeers)
+                } catch (_: Exception) { }
+            }
         } else {
             val removed = directPeers.remove(peerID)
             if (removed) {
@@ -1101,7 +1130,10 @@ class MeshCore(
                         com.bitchat.android.services.meshgraph.MeshGraphService.getInstance()
                             .removeDirectEdge(myPeerID, peerID)
                     } catch (_: Exception) { }
-                    if (directPeers.isNotEmpty()) {
+                    val anyDirectRemaining = directPeers.isNotEmpty() || try {
+                        com.bitchat.android.services.AppStateStore.getDirectPeers().isNotEmpty()
+                    } catch (_: Exception) { false }
+                    if (anyDirectRemaining) {
                         scheduleTopologyChangeAnnounce()
                     }
                 }

@@ -17,7 +17,7 @@ internal class WifiAwarePacketBroadcaster(
     private val ingressLinks: Map<String, IngressLinkPolicy.Link<SyncedSocket>>,
     private val meshGraphProvider: () -> MeshGraphService = MeshGraphService::getInstance,
     private val edgeMaxAgeMs: Long = MeshGraphService.DEFAULT_EDGE_MAX_AGE_MS,
-    private val isBridgedIngressCurrent: (RoutedPacket.BridgedIngressOrigin) -> Boolean =
+    private val isBridgedIngressCurrent: (RoutedPacket.BridgedIngressOrigin, String?) -> Boolean =
         TransportBridgeService::isBridgedIngressCurrent
 ) {
     companion object {
@@ -42,7 +42,7 @@ internal class WifiAwarePacketBroadcaster(
 
         val resolvedPreviousHopPeerID = when {
             routed.bridgedIngress != null ->
-                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress) }
+                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress, it) }
             routed.ingressLinkID != null ->
                 resolvedLink?.let {
                     connectionTracker.verifiedCanonicalPeerIdIfSocketCurrent(

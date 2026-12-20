@@ -54,7 +54,7 @@ class BluetoothPacketBroadcaster(
     private val onDeadLink: ((deviceAddress: String, linkID: String) -> Unit)? = null,
     private val meshGraphProvider: () -> MeshGraphService = MeshGraphService::getInstance,
     private val edgeMaxAgeMs: Long = MeshGraphService.DEFAULT_EDGE_MAX_AGE_MS,
-    private val isBridgedIngressCurrent: (RoutedPacket.BridgedIngressOrigin) -> Boolean =
+    private val isBridgedIngressCurrent: (RoutedPacket.BridgedIngressOrigin, String?) -> Boolean =
         TransportBridgeService::isBridgedIngressCurrent
 ) {
     
@@ -317,9 +317,13 @@ class BluetoothPacketBroadcaster(
         val typeName = MessageType.fromValue(packet.type)?.name ?: packet.type.toString()
         val senderPeerID = routed.peerID ?: packet.senderID.toHexString()
         val incomingAddr = routed.relayAddress
+        val ingressLinkStillCurrent = routed.bridgedIngress == null &&
+            incomingAddr != null &&
+            routed.ingressLinkID != null &&
+            connectionTracker.isLinkCurrent(incomingAddr, routed.ingressLinkID)
         val resolvedPreviousHopPeerID = when {
             routed.bridgedIngress != null ->
-                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress) }
+                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress, it) }
             incomingAddr != null && routed.ingressLinkID != null ->
                 connectionTracker.getObservedPeerForLink(incomingAddr, routed.ingressLinkID)
             else -> routed.previousHopPeerID
@@ -425,9 +429,13 @@ class BluetoothPacketBroadcaster(
         val packetSenderHex = packet.senderID.toHexString()
         val senderPeerID = routed.peerID ?: packetSenderHex
         val incomingAddr = routed.relayAddress
+        val ingressLinkStillCurrent = routed.bridgedIngress == null &&
+            incomingAddr != null &&
+            routed.ingressLinkID != null &&
+            connectionTracker.isLinkCurrent(incomingAddr, routed.ingressLinkID)
         val resolvedPreviousHopPeerID = when {
             routed.bridgedIngress != null ->
-                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress) }
+                routed.previousHopPeerID?.takeIf { isBridgedIngressCurrent(routed.bridgedIngress, it) }
             incomingAddr != null && routed.ingressLinkID != null ->
                 connectionTracker.getObservedPeerForLink(incomingAddr, routed.ingressLinkID)
             else -> routed.previousHopPeerID
@@ -490,7 +498,8 @@ class BluetoothPacketBroadcaster(
                     resolvedPreviousHopPeerID = resolvedPreviousHopPeerID,
                     graphService = graphService,
                     edgeMaxAgeMs = edgeMaxAgeMs,
-                    targetLinkID = serverConn.linkID
+                    targetLinkID = serverConn.linkID,
+                    ingressLinkStillCurrent = ingressLinkStillCurrent
                 )
             ) {
                 return@forEach
@@ -521,7 +530,8 @@ class BluetoothPacketBroadcaster(
                     resolvedPreviousHopPeerID = resolvedPreviousHopPeerID,
                     graphService = graphService,
                     edgeMaxAgeMs = edgeMaxAgeMs,
-                    targetLinkID = deviceConn.linkID
+                    targetLinkID = deviceConn.linkID,
+                    ingressLinkStillCurrent = ingressLinkStillCurrent
                 )
             ) {
                 return@forEach

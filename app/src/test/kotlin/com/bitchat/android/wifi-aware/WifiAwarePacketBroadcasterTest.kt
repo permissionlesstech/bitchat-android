@@ -176,13 +176,15 @@ class WifiAwarePacketBroadcasterTest {
         tracker.onClientConnected(unprunedPeer, keptSock)
         assertTrue(tracker.markSocketVerified(unprunedPeer, keptSock))
 
-        var bridgedCurrent = true
+        var currentBridgedPeer: String? = prevHopPeer
         val broadcaster = WifiAwarePacketBroadcaster(
             myPeerID = localPeer,
             connectionTracker = tracker,
             ingressLinks = emptyMap(),
             meshGraphProvider = { graph },
-            isBridgedIngressCurrent = { bridgedCurrent }
+            isBridgedIngressCurrent = { _, expectedPeer ->
+                expectedPeer != null && expectedPeer == currentBridgedPeer
+            }
         )
 
         val routed = RoutedPacket(
@@ -196,9 +198,9 @@ class WifiAwarePacketBroadcasterTest {
         assertEquals(0, neighborOut.size())
         assertTrue(keptOut.size() > 0)
 
-        bridgedCurrent = false
+        currentBridgedPeer = unprunedPeer
         assertTrue(broadcaster.broadcastSinglePacket(routed))
-        assertTrue("Stale bridged ingress must fail open and forward to neighbor", neighborOut.size() > 0)
+        assertTrue("Stale or rebound bridged ingress must fail open and forward to neighbor", neighborOut.size() > 0)
     }
 
     private fun hexToBytes(hex: String): ByteArray {

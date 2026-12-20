@@ -252,19 +252,64 @@ class BluetoothPacketBroadcasterPruningTest {
     }
 
     @Test
+    fun `dual-role unverified peer receiving on server link does not echo back on sibling client link`() {
+        val scope = TestScope(StandardTestDispatcher())
+        val tracker = BluetoothConnectionTracker(scope, mock())
+        val gattServer = mock<BluetoothGattServer>()
+        val serverChar = mock<BluetoothGattCharacteristic>()
+        val broadcaster = BluetoothPacketBroadcaster(
+            connectionScope = scope,
+            connectionTracker = tracker,
+            fragmentManager = null,
+            myPeerID = localPeer,
+            meshGraphProvider = { graph }
+        )
+
+        try {
+            // Neither server nor client role has observed a direct ANNOUNCE yet
+            val serverNotifies = mockServerLink(
+                tracker, "AA:BB:CC:DD:EE:01", "server-1", observedPeerID = null, gattServer, serverChar
+            )
+            val clientWrites = mockClientLink(tracker, "AA:BB:CC:DD:EE:01", "client-1", observedPeerID = null)
+            val otherWrites = mockClientLink(tracker, "AA:BB:CC:DD:EE:03", "other-1", unprunedPeer)
+
+            val routed = RoutedPacket(
+                packet = broadcastPacket(MessageType.MESSAGE),
+                peerID = originPeer,
+                relayAddress = "AA:BB:CC:DD:EE:01",
+                ingressLinkID = "server-1",
+                previousHopPeerID = null
+            )
+
+            runBlocking {
+                assertTrue(broadcaster.broadcastControlPacketAndAwaitAcceptance(routed, gattServer, serverChar))
+            }
+
+            assertEquals("Incoming server link must not be echoed", 0, serverNotifies.get())
+            assertEquals("Live sibling client link on same BLE ACL must not be echoed", 0, clientWrites.get())
+            assertEquals("Other peer must receive relay", 1, otherWrites.get())
+        } finally {
+            broadcaster.shutdown()
+            tracker.stop()
+        }
+    }
+
+    @Test
     fun `bridged packet prunes only while source transport ingress link remains current`() {
         confirmEdge(prevHopPeer, prunedNeighborPeer)
 
         val scope = TestScope(StandardTestDispatcher())
         val tracker = BluetoothConnectionTracker(scope, mock())
-        var bridgedLinkLive = true
+        var currentBridgedPeer: String? = prevHopPeer
         val broadcaster = BluetoothPacketBroadcaster(
             connectionScope = scope,
             connectionTracker = tracker,
             fragmentManager = null,
             myPeerID = localPeer,
             meshGraphProvider = { graph },
-            isBridgedIngressCurrent = { bridgedLinkLive }
+            isBridgedIngressCurrent = { _, expectedPeer ->
+                expectedPeer != null && expectedPeer == currentBridgedPeer
+            }
         )
 
         try {
@@ -287,8 +332,8 @@ class BluetoothPacketBroadcasterPruningTest {
             // Complete the first in-flight GATT write on other-link before enqueueing the second send
             broadcaster.onGattClientWriteComplete("AA:BB:CC:DD:EE:03", "other-link", BluetoothGatt.GATT_SUCCESS)
 
-            // Once source ingress link is no longer current, pruning fails open
-            bridgedLinkLive = false
+            // Once source ingress link is rebound to a different peer or closed, pruning fails open
+            currentBridgedPeer = unprunedPeer
             runBlocking {
                 assertTrue(broadcaster.broadcastControlPacketAndAwaitAcceptance(routed, null, null))
             }

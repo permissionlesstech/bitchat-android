@@ -25,6 +25,16 @@ class MeshGraphService internal constructor(
     private val lastUpdate = ConcurrentHashMap<String, ULong>()
     // Local monotonic receipt time (ms) when each peer's latest accepted announcement arrived
     private val lastReceivedAtMs = ConcurrentHashMap<String, Long>()
+    // Local device peer ID, pinned so announce floods cannot evict our own graph entry
+    @Volatile
+    private var localPeerID: String? = null
+
+    /** Pins [peerID] as the local node so capacity eviction never removes our own entry. */
+    fun setLocalPeerID(peerID: String) {
+        synchronized(this) {
+            localPeerID = peerID
+        }
+    }
 
     private val _graphState = MutableStateFlow(GraphSnapshot(emptyList(), emptyList()))
     val graphState: StateFlow<GraphSnapshot> = _graphState.asStateFlow()
@@ -150,10 +160,11 @@ class MeshGraphService internal constructor(
 
     private fun evictOldestIfOverCapacityLocked(keepPeerID: String): Boolean {
         var evicted = false
+        val pinnedLocal = localPeerID
         while (announcements.size > MAX_TRACKED_PEERS) {
             val oldestPeer = announcements.keys
                 .asSequence()
-                .filter { it != keepPeerID }
+                .filter { it != keepPeerID && it != pinnedLocal }
                 .minByOrNull { lastReceivedAtMs[it] ?: Long.MIN_VALUE }
                 ?: break
             removePeerLocked(oldestPeer)

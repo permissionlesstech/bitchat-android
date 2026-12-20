@@ -1,7 +1,10 @@
 package com.bitchat.android.services.meshgraph
 
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RoutedPacket
+import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.SpecialRecipients
 import com.bitchat.android.util.toHexString
 
 /**
@@ -9,18 +12,25 @@ import com.bitchat.android.util.toHexString
  *
  * Guarantees two invariants:
  * 1. Echo/loopback suppression always skips the incoming transport link (`relayAddress` +
- *    generation-checked `ingressLinkID`), packet origin (`senderID`), and immediate previous hop
- *    (`previousHopPeerID`).
+ *    generation-checked `ingressLinkID`, including any sibling link sharing a still-current BLE
+ *    ACL), packet origin (`senderID`), and immediate previous hop (`previousHopPeerID`).
  * 2. When relaying a non-conservative broadcast packet, skips forwarding to any verified target
  *    peer that is a fresh, mutually confirmed 1-hop neighbor of either `senderID` (origin) or
- *    `previousHopPeerID`. Fails open (does not prune) whenever the previous hop is unknown,
- *    replaced, or expired, whenever the target link is unidentified, or for topology-healing /
- *    conservative traffic.
+ *    `previousHopPeerID`. Fails open (does not prune) whenever the packet is unicast/directed,
+ *    conservative (including fragmented conservative payloads or undecodable fragment headers),
+ *    locally originated, has an unidentified target link, or has an unknown, replaced, or expired
+ *    previous hop.
  */
 object BroadcastPruningPolicy {
 
     /**
      * Returns true if transmitting [routed] to the candidate link/peer should be skipped.
+     *
+     * @param ingressLinkStillCurrent True when the transport has verified that the exact incoming
+     *   link generation (`routed.relayAddress` + `routed.ingressLinkID`) is still live (used on
+     *   dual-role BLE so a live sibling client/server link sharing the same ACL is also treated as
+     *   an echo even before `ANNOUNCE` observation, while a replacement link after disconnect is
+     *   still allowed).
      */
     fun shouldSkipTarget(
         routed: RoutedPacket,
@@ -30,15 +40,21 @@ object BroadcastPruningPolicy {
         resolvedPreviousHopPeerID: String? = routed.previousHopPeerID,
         graphService: MeshGraphService = MeshGraphService.getInstance(),
         edgeMaxAgeMs: Long = MeshGraphService.DEFAULT_EDGE_MAX_AGE_MS,
-        targetLinkID: String? = null
+        targetLinkID: String? = null,
+        ingressLinkStillCurrent: Boolean = false
     ): Boolean {
-        // 1. Never echo back onto the exact link/address the packet arrived on.
-        // When both ingress and target link generations are known, require matching linkID so a
-        // late packet from a replaced connection cannot suppress a replacement peer at the same address.
+        // 1. Never echo back onto the incoming link/ACL the packet arrived on.
+        // When both ingress and target link generations are known, require matching linkID unless
+        // the incoming link itself is still current at that address (dual-role BLE sibling link).
+        // A late packet from a disconnected/replaced connection cannot suppress a new peer at the
+        // same reusable address.
         val sameIncomingAddress =
             targetAddress != null && routed.relayAddress != null && targetAddress == routed.relayAddress
         val sameLinkGeneration =
-            routed.ingressLinkID == null || targetLinkID == null || targetLinkID == routed.ingressLinkID
+            routed.ingressLinkID == null ||
+                targetLinkID == null ||
+                targetLinkID == routed.ingressLinkID ||
+                ingressLinkStillCurrent
         if (sameIncomingAddress && sameLinkGeneration) {
             return true
         }
@@ -63,9 +79,13 @@ object BroadcastPruningPolicy {
             return false
         }
 
-        // 5. Conservative / topology-healing packets skip neighbor pruning so broken links heal
-        // and control/session traffic is never delayed by stale gossip edges.
-        if (routed.skipNeighborPruning || isConservativePacketType(routed.packet.type)) {
+        // 5. Directed/unicast broadcast fallbacks and conservative/topology-healing packets
+        // (including fragmented conservative packets) skip neighbor pruning so broken links heal
+        // and private/control traffic is never delayed by stale gossip edges.
+        if (routed.skipNeighborPruning ||
+            !isBroadcastPacket(routed.packet) ||
+            isConservativePacket(routed.packet)
+        ) {
             return false
         }
 
@@ -95,8 +115,23 @@ object BroadcastPruningPolicy {
         return false
     }
 
-    private fun isConservativePacketType(packetType: UByte): Boolean {
-        return when (MessageType.fromValue(packetType)) {
+    private fun isBroadcastPacket(packet: BitchatPacket): Boolean {
+        val recipientID = packet.recipientID ?: return true
+        return recipientID.contentEquals(SpecialRecipients.BROADCAST)
+    }
+
+    private fun isConservativePacket(packet: BitchatPacket): Boolean {
+        val outerType = MessageType.fromValue(packet.type)
+        if (isConservativePacketType(outerType)) return true
+        if (outerType == MessageType.FRAGMENT) {
+            val originalType = FragmentPayload.decodeOriginalType(packet.payload) ?: return true
+            return isConservativePacketType(MessageType.fromValue(originalType))
+        }
+        return false
+    }
+
+    private fun isConservativePacketType(messageType: MessageType?): Boolean {
+        return when (messageType) {
             MessageType.ANNOUNCE,
             MessageType.LEAVE,
             MessageType.NOISE_HANDSHAKE,

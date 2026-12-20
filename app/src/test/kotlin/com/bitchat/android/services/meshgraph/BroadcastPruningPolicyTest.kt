@@ -1,5 +1,6 @@
 package com.bitchat.android.services.meshgraph
 
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
@@ -28,15 +29,26 @@ class BroadcastPruningPolicyTest {
 
     private fun packet(
         type: MessageType = MessageType.MESSAGE,
-        sender: String = originPeer
+        sender: String = originPeer,
+        recipient: ByteArray? = SpecialRecipients.BROADCAST,
+        payload: ByteArray = "hello".toByteArray()
     ): BitchatPacket = BitchatPacket(
         type = type.value,
         senderID = hexToBytes(sender),
-        recipientID = SpecialRecipients.BROADCAST,
+        recipientID = recipient,
         timestamp = 1_000UL,
-        payload = "hello".toByteArray(),
+        payload = payload,
         ttl = 5u
     )
+
+    private fun fragmentPayload(originalType: MessageType): ByteArray =
+        FragmentPayload(
+            fragmentID = ByteArray(FragmentPayload.FRAGMENT_ID_SIZE) { 0x42 },
+            index = 0,
+            total = 2,
+            originalType = originalType.value,
+            data = "chunk".toByteArray()
+        ).encode()
 
     private fun confirmEdge(a: String, b: String, ts: ULong = 100UL) {
         graph.updateFromAnnouncement(a, null, listOf(b), ts)
@@ -74,7 +86,10 @@ class BroadcastPruningPolicyTest {
         confirmEdge(prevHopPeer, targetPeer)
 
         val routed = RoutedPacket(
-            packet = packet(MessageType.FRAGMENT),
+            packet = packet(
+                type = MessageType.FRAGMENT,
+                payload = fragmentPayload(MessageType.FILE_TRANSFER)
+            ),
             peerID = originPeer,
             previousHopPeerID = prevHopPeer
         )
@@ -86,6 +101,103 @@ class BroadcastPruningPolicyTest {
                 targetPeerID = targetPeer,
                 resolvedPreviousHopPeerID = prevHopPeer,
                 graphService = graph
+            )
+        )
+    }
+
+    @Test
+    fun `never prunes fragmented conservative packets or truncated fragment headers`() {
+        confirmEdge(originPeer, targetPeer)
+        confirmEdge(prevHopPeer, targetPeer)
+
+        val conservativeInnerTypes = listOf(
+            MessageType.NOISE_ENCRYPTED,
+            MessageType.ANNOUNCE,
+            MessageType.NOISE_HANDSHAKE,
+            MessageType.LEAVE,
+            MessageType.REQUEST_SYNC
+        )
+        for (innerType in conservativeInnerTypes) {
+            val routed = RoutedPacket(
+                packet = packet(
+                    type = MessageType.FRAGMENT,
+                    payload = fragmentPayload(innerType)
+                ),
+                peerID = originPeer,
+                previousHopPeerID = prevHopPeer
+            )
+            assertFalse(
+                "Fragmented $innerType must stay conservative and never be neighbor-pruned",
+                BroadcastPruningPolicy.shouldSkipTarget(
+                    routed = routed,
+                    myPeerID = localPeer,
+                    targetPeerID = targetPeer,
+                    resolvedPreviousHopPeerID = prevHopPeer,
+                    graphService = graph
+                )
+            )
+        }
+
+        // Truncated/undecodable fragment header must fail open (never prune)
+        val truncatedRouted = RoutedPacket(
+            packet = packet(
+                type = MessageType.FRAGMENT,
+                payload = ByteArray(FragmentPayload.HEADER_SIZE - 1)
+            ),
+            peerID = originPeer,
+            previousHopPeerID = prevHopPeer
+        )
+        assertFalse(
+            BroadcastPruningPolicy.shouldSkipTarget(
+                routed = truncatedRouted,
+                myPeerID = localPeer,
+                targetPeerID = targetPeer,
+                resolvedPreviousHopPeerID = prevHopPeer,
+                graphService = graph
+            )
+        )
+    }
+
+    @Test
+    fun `never prunes unicast packets falling back to broadcast while keeping echo suppression`() {
+        confirmEdge(originPeer, targetPeer)
+        confirmEdge(prevHopPeer, targetPeer)
+
+        val unicastRecipient = hexToBytes("5555555555555555")
+        val unicastRouted = RoutedPacket(
+            packet = packet(
+                type = MessageType.FILE_TRANSFER,
+                recipient = unicastRecipient
+            ),
+            peerID = originPeer,
+            relayAddress = "AA:BB:CC:DD:EE:01",
+            ingressLinkID = "link-1",
+            previousHopPeerID = prevHopPeer
+        )
+
+        // Neighbor pruning is skipped for directed/unicast fallback packets
+        assertFalse(
+            BroadcastPruningPolicy.shouldSkipTarget(
+                routed = unicastRouted,
+                myPeerID = localPeer,
+                targetPeerID = targetPeer,
+                targetAddress = "AA:BB:CC:DD:EE:02",
+                resolvedPreviousHopPeerID = prevHopPeer,
+                graphService = graph,
+                targetLinkID = "link-2"
+            )
+        )
+
+        // Echo suppression back to previous hop still applies
+        assertTrue(
+            BroadcastPruningPolicy.shouldSkipTarget(
+                routed = unicastRouted,
+                myPeerID = localPeer,
+                targetPeerID = prevHopPeer,
+                targetAddress = "AA:BB:CC:DD:EE:03",
+                resolvedPreviousHopPeerID = prevHopPeer,
+                graphService = graph,
+                targetLinkID = "link-3"
             )
         )
     }
@@ -256,7 +368,7 @@ class BroadcastPruningPolicyTest {
             )
         )
 
-        // Replacement link at the same reusable address is NOT skipped as incoming link
+        // Replacement link at the same reusable address is NOT skipped when ingress link is gone
         assertFalse(
             BroadcastPruningPolicy.shouldSkipTarget(
                 routed = routed,
@@ -265,7 +377,22 @@ class BroadcastPruningPolicyTest {
                 targetAddress = "AA:BB:CC:DD:EE:01",
                 resolvedPreviousHopPeerID = null,
                 graphService = graph,
-                targetLinkID = "gen-2"
+                targetLinkID = "gen-2",
+                ingressLinkStillCurrent = false
+            )
+        )
+
+        // Live sibling link sharing the same active BLE ACL IS skipped for echo suppression
+        assertTrue(
+            BroadcastPruningPolicy.shouldSkipTarget(
+                routed = routed,
+                myPeerID = localPeer,
+                targetPeerID = null,
+                targetAddress = "AA:BB:CC:DD:EE:01",
+                resolvedPreviousHopPeerID = null,
+                graphService = graph,
+                targetLinkID = "client-sibling",
+                ingressLinkStillCurrent = true
             )
         )
 
