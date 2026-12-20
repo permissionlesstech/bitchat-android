@@ -640,3 +640,70 @@ fun PaperEmptyState(
 fun ProvideInk(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalContentColor provides LocalBitchatPalette.current.ink, content = content)
 }
+
+/** One button of a [PaperAlertDialog]. */
+data class PaperDialogAction(
+    val text: String,
+    val onClick: () -> Unit,
+    val style: PaperButtonStyle = PaperButtonStyle.Primary,
+    val enabled: Boolean = true,
+)
+
+/**
+ * The app's dialog: a white card (lifted charcoal at night) with a sans title, muted body and
+ * pill buttons. Use [content] for custom bodies such as text fields; it replaces [text].
+ */
+@Composable
+fun PaperAlertDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    confirm: PaperDialogAction,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    dismiss: PaperDialogAction? = null,
+    icon: ImageVector? = null,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val palette = LocalBitchatPalette.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = palette.card,
+        tonalElevation = 0.dp,
+        iconContentColor = palette.ink,
+        titleContentColor = palette.ink,
+        textContentColor = palette.inkMuted,
+        icon = icon?.let { { PaperRowIcon(it) } },
+        title = { Text(title, style = PaperType.title) },
+        text = if (content != null || text != null) {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (content != null) content() else Text(text!!, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else {
+            null
+        },
+        confirmButton = {
+            PaperButton(
+                text = confirm.text,
+                onClick = confirm.onClick,
+                style = confirm.style,
+                enabled = confirm.enabled,
+                compact = true,
+            )
+        },
+        dismissButton = dismiss?.let {
+            {
+                PaperButton(
+                    text = it.text,
+                    onClick = it.onClick,
+                    style = it.style,
+                    enabled = it.enabled,
+                    compact = true,
+                )
+            }
+        },
+    )
+}
