@@ -85,7 +85,7 @@ class NoiseSessionReplayVectorTest {
     }
 
     private fun withReceiver(block: (NoiseSession) -> Unit) {
-        val session = NoiseSession("synthetic-peer", false, ByteArray(32) { 1 }, ByteArray(32) { 2 })
+        val session = NoiseSession("synthetic-peer", false, ByteArray(32) { 1 }, ByteArray(32) { 2 }, clock = { 0L })
         val receiver = Noise.createCipher("ChaChaPoly").apply {
             initializeKey(ByteArray(32) { it.toByte() }, 0)
         }
