@@ -420,6 +420,8 @@ class NostrDirectMessageHandler(
                     return
                 }
 
+                if (pm.content.isBlank()) return
+
                 val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
                 if (existingMessages.any { it.id == pm.messageID }) {
                     // Duplicate retry after a lost ACK: keep UI/storage idempotent while
