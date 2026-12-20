@@ -1,9 +1,12 @@
 package com.bitchat.android.nostr
 
 import android.app.Application
-import android.util.Log
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.GeoPerson
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Date
 
 /**
@@ -14,16 +17,32 @@ import java.util.Date
 class GeohashRepository(
     private val application: Application,
     private val state: ChatState,
-    private val dataManager: com.bitchat.android.ui.DataManager
+    private val dataManager: com.bitchat.android.ui.DataManager,
+    private val scope: CoroutineScope,
+    private val participantStore: GeohashParticipantStore = GeohashParticipantStore()
 ) {
-    companion object { private const val TAG = "GeohashRepository" }
+    companion object {
+        private const val PRESENCE_REFRESH_INTERVAL_MS = 100L
+    }
 
-    // geohash -> (participant pubkeyHex -> lastSeen)
-    private val geohashParticipants: MutableMap<String, MutableMap<String, Date>> = mutableMapOf()
+    // Shared-store collectors may resume inline while the store's monitor is held.
+    // Scheduling must not acquire the UI projection monitor in that callback.
+    private val presenceRefreshLock = Any()
+    private var presenceRefreshJob: Job? = null
+    private val geohashParticipants get() = participantStore.snapshots.value.participants
+    private val geoNicknames get() = participantStore.snapshots.value.nicknames
 
-
-    // pubkeyHex(lowercase) -> nickname (without #hash)
-    private val geoNicknames: MutableMap<String, String> = mutableMapOf()
+    /** Refresh UI projections for chat events received by the process-owned repository too. */
+    fun observeParticipants(): Job = scope.launch {
+        try {
+            participantStore.snapshots.collect { schedulePresenceRefresh() }
+        } finally {
+            synchronized(presenceRefreshLock) {
+                presenceRefreshJob?.cancel()
+                presenceRefreshJob = null
+            }
+        }
+    }
 
     // conversation key (e.g., "nostr_<pub16>") -> source geohash it belongs to
     private val conversationGeohash: MutableMap<String, String> = mutableMapOf()
@@ -38,12 +57,43 @@ class GeohashRepository(
     @Synchronized
     fun getConversationGeohash(convKey: String): String? = conversationGeohash[convKey]
 
+    /**
+     * Resolve a nickname, optionally with its "#abcd" pubkey suffix, to a single pubkey.
+     * Returns null when the name is ambiguous so callers never act on the wrong user.
+     */
     @Synchronized
     fun findPubkeyByNickname(targetNickname: String): String? {
-        return geoNicknames.entries.firstOrNull { (_, nickname) ->
-            val base = nickname.split("#").firstOrNull() ?: nickname
-            base == targetNickname
-        }?.key
+        // Same unique-or-nil rule as mesh: colliding nicks must use the
+        // people-list suffix (last four hex characters of the pubkey).
+        return com.bitchat.android.ui.uniquePeerIDForNickname(
+            targetNickname,
+            geoNicknames,
+        ) { pubkey -> "#${pubkey.takeLast(4)}" }
+    }
+
+    /** Resolve a block command within the displayed channel, including anonymous senders. */
+    fun findPubkeyForGeohashBlock(geohash: String, targetNickname: String): String? {
+        val base = targetNickname.substringBefore('#')
+        val suffix = targetNickname.substringAfter('#', missingDelimiterValue = "")
+        if (base.isEmpty() || ('#' in targetNickname && suffix.length != 4)) return null
+
+        fun matches(pubkey: String, name: String): Boolean =
+            name.substringBefore('#').equals(base, ignoreCase = true) &&
+                (suffix.isEmpty() || pubkey.endsWith(suffix, ignoreCase = true))
+
+        val snapshot = participantStore.snapshots.value
+        val candidates = mutableSetOf<String>()
+        for (pubkey in snapshot.participants[geohash].orEmpty().keys) {
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
+            if (matches(pubkey, snapshot.nicknames[pubkey] ?: "anon")) candidates.add(pubkey)
+        }
+        // A person can age out of presence while their message is still visible.
+        for (message in state.getChannelMessagesValue()["geo:$geohash"].orEmpty()) {
+            val pubkey = message.senderNostrPubkey?.lowercase() ?: continue
+            if (dataManager.isGeohashUserBlocked(pubkey)) continue
+            if (matches(pubkey, message.originalSender ?: message.sender)) candidates.add(pubkey)
+        }
+        return candidates.singleOrNull()
     }
 
     @Synchronized
@@ -64,16 +114,26 @@ class GeohashRepository(
     // peerID alias -> nostr pubkey mapping for geohash DMs and temp aliases
     private val nostrKeyMapping: MutableMap<String, String> = mutableMapOf()
 
-    // Current geohash in view
+    // Current geohash in view.  Written from the UI thread when the user picks
+    // a channel and read from Nostr handler and timer threads - including from
+    // the @Synchronized methods below, which only see a published write if the
+    // write itself is synchronized.  NotificationManager marks its copy of this
+    // state @Volatile for the same reason.
     private var currentGeohash: String? = null
 
+    @Synchronized
     fun setCurrentGeohash(geo: String?) { currentGeohash = geo }
+
+    @Synchronized
     fun getCurrentGeohash(): String? = currentGeohash
 
     @Synchronized
     fun clearAll() {
-        geohashParticipants.clear()
-        geoNicknames.clear()
+        synchronized(presenceRefreshLock) {
+            presenceRefreshJob?.cancel()
+            presenceRefreshJob = null
+        }
+        participantStore.clear()
         nostrKeyMapping.clear()
         state.setGeohashPeople(emptyList())
         state.setTeleportedGeo(emptySet())
@@ -85,9 +145,9 @@ class GeohashRepository(
     fun cacheNickname(pubkeyHex: String, nickname: String) {
         val lower = pubkeyHex.lowercase()
         val previous = geoNicknames[lower]
-        geoNicknames[lower] = nickname
+        participantStore.cacheNickname(lower, nickname)
         if (previous != nickname && currentGeohash != null) {
-            refreshGeohashPeople()
+            schedulePresenceRefresh()
         }
     }
 
@@ -96,100 +156,101 @@ class GeohashRepository(
 
     @Synchronized
     fun markTeleported(pubkeyHex: String) {
-        val set = state.getTeleportedGeoValue().toMutableSet()
-        val key = pubkeyHex.lowercase()
-        if (!set.contains(key)) {
-            set.add(key)
-            // Background safe update
-            state.postTeleportedGeo(set)
-        }
+        participantStore.markTeleported(pubkeyHex)
+        state.setTeleportedGeo(participantStore.snapshots.value.teleported)
     }
 
     @Synchronized
     fun isPersonTeleported(pubkeyHex: String): Boolean {
-        return state.getTeleportedGeoValue().contains(pubkeyHex.lowercase())
+        return pubkeyHex.lowercase() in participantStore.snapshots.value.teleported
+    }
+
+    /** Counts a geohash chat or heartbeat event under the shared activity rule. */
+    @Synchronized
+    fun recordActivity(geohash: String, event: NostrEvent) {
+        participantStore.recordEvent(
+            geohash = geohash,
+            pubkey = event.pubkey,
+            kind = event.kind,
+            eventId = event.id,
+            createdAtMillis = event.createdAt * 1000L,
+            content = event.content
+        )
+        schedulePresenceRefresh()
     }
 
     @Synchronized
     fun updateParticipant(geohash: String, participantId: String, lastSeen: Date) {
-        val participants = geohashParticipants.getOrPut(geohash) { mutableMapOf() }
-        // Cap to now: prevents future-timestamped events (clock skew / malicious created_at)
-        // from pinning lastSeen and blocking subsequent normal heartbeats.
-        // Also keeps max: relays send events newest-first, so subsequent older events for
-        // the same user must not overwrite a fresher lastSeen.
-        val now = Date()
-        val effective = if (lastSeen.after(now)) now else lastSeen
-        val existing = participants[participantId]
-        if (existing == null || effective.after(existing)) {
-            participants[participantId] = effective
+        participantStore.updateParticipant(geohash, participantId, lastSeen.time)
+        schedulePresenceRefresh()
+    }
+
+    /** Coalesce relay bursts and shared-store updates into one UI snapshot per interval. */
+    private fun schedulePresenceRefresh() {
+        synchronized(presenceRefreshLock) {
+            if (presenceRefreshJob?.isActive == true) return
+            presenceRefreshJob = scope.launch {
+                delay(PRESENCE_REFRESH_INTERVAL_MS)
+                synchronized(presenceRefreshLock) {
+                    presenceRefreshJob = null
+                }
+                // Release the scheduling lock before taking repository or shared-store locks.
+                synchronized(this@GeohashRepository) {
+                    refreshGeohashPeople()
+                    updateReactiveParticipantCounts()
+                }
+            }
         }
-        if (currentGeohash == geohash) refreshGeohashPeople()
-        updateReactiveParticipantCounts()
     }
 
     @Synchronized
     fun geohashParticipantCount(geohash: String): Int {
-        val cutoff = Date(System.currentTimeMillis() - 5 * 60 * 1000)
+        participantStore.pruneExpired()
         val participants = geohashParticipants[geohash] ?: return 0
-        // prune expired
-        val it = participants.iterator()
-        while (it.hasNext()) {
-            val e = it.next()
-            if (e.value.before(cutoff)) it.remove()
-        }
         // exclude blocked users
         return participants.keys.count { !dataManager.isGeohashUserBlocked(it) }
     }
 
     @Synchronized
     fun refreshGeohashPeople() {
+        state.setTeleportedGeo(participantStore.snapshots.value.teleported)
         val geohash = currentGeohash
         if (geohash == null) {
-            // Use postValue for thread safety - this can be called from background threads
             state.setGeohashPeople(emptyList())
             return
         }
-        val cutoff = Date(System.currentTimeMillis() - 5 * 60 * 1000)
-        val participants = geohashParticipants[geohash] ?: mutableMapOf()
-        // prune expired
-        val it = participants.iterator()
-        while (it.hasNext()) {
-            val e = it.next()
-            if (e.value.before(cutoff)) it.remove()
+        participantStore.pruneExpired()
+        val participants = geohashParticipants[geohash].orEmpty()
+        val myHex = try {
+            NostrIdentityBridge.deriveIdentity(geohash, application).publicKeyHex
+        } catch (_: Exception) {
+            null
         }
-        geohashParticipants[geohash] = participants
         // exclude blocked users from people list
         val people = participants.filterKeys { !dataManager.isGeohashUserBlocked(it) }
             .map { (pubkeyHex, lastSeen) ->
             // Use our actual nickname for self; otherwise use cached nickname or anon
-            val base = try {
-                val myHex = currentGeohash?.let { NostrIdentityBridge.deriveIdentity(it, application).publicKeyHex }
-                if (myHex != null && myHex.equals(pubkeyHex, true)) {
-                    state.getNicknameValue() ?: "anon"
-                } else {
-                    getCachedNickname(pubkeyHex) ?: "anon"
-                }
-            } catch (_: Exception) { getCachedNickname(pubkeyHex) ?: "anon" }
+            val base = if (myHex != null && myHex.equals(pubkeyHex, true)) {
+                state.getNicknameValue() ?: "anon"
+            } else {
+                getCachedNickname(pubkeyHex) ?: "anon"
+            }
             GeoPerson(
                 id = pubkeyHex.lowercase(),
                 displayName = base, // UI can add #hash if necessary
-                lastSeen = lastSeen
+                lastSeen = Date(lastSeen)
             )
         }.sortedByDescending { it.lastSeen }
-        // Use postValue for thread safety - this can be called from background threads
         state.setGeohashPeople(people)
     }
 
     @Synchronized
     fun updateReactiveParticipantCounts() {
-        val cutoff = Date(System.currentTimeMillis() - 5 * 60 * 1000)
+        participantStore.pruneExpired()
         val counts = mutableMapOf<String, Int>()
         for ((gh, participants) in geohashParticipants) {
-            val active = participants.filterKeys { !dataManager.isGeohashUserBlocked(it) }
-                .values.count { !it.before(cutoff) }
-            counts[gh] = active
+            counts[gh] = participants.keys.count { !dataManager.isGeohashUserBlocked(it) }
         }
-        // Use postValue for thread safety - this can be called from background threads  
         state.setGeohashParticipantCounts(counts)
     }
 
@@ -234,12 +295,10 @@ class GeohashRepository(
         } catch (_: Exception) { geoNicknames[lower] ?: "anon" }
         if (current == null) return base
         return try {
-            val cutoff = Date(System.currentTimeMillis() - 5 * 60 * 1000)
             val participants = geohashParticipants[current] ?: emptyMap()
             var count = 0
-            for ((k, t) in participants) {
+            for (k in participants.keys) {
                 if (dataManager.isGeohashUserBlocked(k)) continue
-                if (t.before(cutoff)) continue
                 val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: "anon")
                 if (name.equals(base, true)) { count++; if (count > 1) break }
             }
@@ -257,12 +316,10 @@ class GeohashRepository(
         val suffix = pubkeyHex.takeLast(4)
         val base = geoNicknames[lower] ?: "anon"
         return try {
-            val cutoff = Date(System.currentTimeMillis() - 5 * 60 * 1000)
             val participants = geohashParticipants[sourceGeohash] ?: emptyMap()
             var count = 0
-            for ((k, t) in participants) {
+            for (k in participants.keys) {
                 if (dataManager.isGeohashUserBlocked(k)) continue
-                if (t.before(cutoff)) continue
                 val name = if (k.equals(lower, true)) base else (geoNicknames[k.lowercase()] ?: "anon")
                 if (name.equals(base, true)) { count++; if (count > 1) break }
             }

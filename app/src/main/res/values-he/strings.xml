@@ -2,19 +2,7 @@
 <resources>
     <!-- TODO: Hebrew translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review -->
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d הערה</item>
-    <item quantity="other">#%1$s ± 1 • %2$d הערות</item>
-  </plurals>
-  <string name="location_notes_description">הוסף הערות קצרות וקבועות למיקום זה כדי שמבקרים אחרים ימצאו אותן.</string>
-  <string name="location_notes_relays_unavailable">ממסרי מיקום אינם זמינים; ההערות הושהו</string>
-  <string name="location_notes_no_relays_title">אין ממסרי מיקום בקרבת מקום</string>
-  <string name="location_notes_no_relays_desc">ההערות תלויות בממסרי מיקום. בדוק חיבור ונסה שוב.</string>
-  <string name="loading_location_notes">טוען הערות…</string>
-  <string name="location_notes_empty_title">אין עדיין הערות</string>
-  <string name="location_notes_empty_desc">היה הראשון להוסיף הערה למקום זה.</string>
   <string name="dismiss">סגור</string>
-  <string name="location_notes_input_placeholder">הוסף הערה למקום זה</string>
     <string name="skip">דלג</string>
     <string name="bluetooth_recommended">מומלץ Bluetooth</string>
     <string name="mesh_service_notification_content">רשת Mesh פועלת — %1$d עמיתים</string>
@@ -120,7 +108,6 @@
   <string name="cd_add_bookmark">הוסף סימנייה</string>
   <string name="cd_nostr_reachable">נגיש דרך Nostr</string>
   <string name="cd_unread_private_messages">הודעות פרטיות שלא נקראו</string>
-  <string name="cd_location_notes">הערות מיקום</string>
   <string name="cd_teleported">טלפורט</string>
   <string name="cd_open_location_channels">פתיחת הגדרות מיקום וערוצים</string>
   <string name="cd_connected_peers">עמיתים מחוברים</string>
@@ -198,7 +185,6 @@
   <string name="cd_offline_favorite">מועדף לא מקוון</string>
   <string name="cd_decrease_precision">הפחת דיוק</string>
   <string name="cd_increase_precision">הגבר דיוק</string>
-  <string name="cd_select_geohash">בחר geohash</string>
   <string name="cd_scroll_to_bottom">גלול לתחתית</string>
   <string name="cd_file">קובץ</string>
   <string name="cd_image">תמונה</string>
@@ -219,12 +205,17 @@
   <string name="unknown">לא ידוע</string>
   <string name="choose_action_message_or_user">בחר פעולה עבור הודעה או משתמש זה</string>
   <string name="choose_action_user">בחר פעולה עבור משתמש זה</string>
+  <string name="action_reply_title">השב</string>
+  <string name="reply_banner_title">משיב אל @%1$s</string>
+  <string name="cd_cancel_reply">בטל תגובה</string>
+  <string name="cd_quoted_message">תשובה ל-%1$s: %2$s</string>
+  <string name="reply_show_original">הצג את ההודעה המקורית</string>
+  <string name="reply_original_not_loaded">ההודעה המקורית לא נמצאת בצ\'אט הזה</string>
+  <string name="reply_preview_photo">תמונה</string>
+  <string name="reply_preview_voice">הודעה קולית</string>
+  <string name="reply_preview_file">קובץ</string>
   <string name="action_copy_message_title">העתק הודעה</string>
   <string name="action_copy_message_subtitle">העתק הודעה זו ללוח</string>
-  <string name="action_slap_title">סטור ל-%1$s</string>
-  <string name="action_slap_subtitle">שלח הודעת סטירה שובבה</string>
-  <string name="action_hug_title">חבק את %1$s</string>
-  <string name="action_hug_subtitle">שלח הודעת חיבוק ידידותית</string>
   <string name="action_block_title">חסום את %1$s</string>
   <string name="action_block_subtitle">חסום את כל ההודעות ממשתמש זה</string>
   <string name="action_private_message_title">הודעה ל-%1$s</string>
@@ -333,8 +324,6 @@
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">אין אף אחד בסביבה...</string>
   <string name="you_suffix"> (אתה)</string>
-  <string name="pan_zoom_instruction">הזז ושנה תצוגה כדי לבחור geohash</string>
-  <string name="select">בחר</string>
   <string name="type_a_message_placeholder">הקלד הודעה...</string>
   <string name="mention_suggestion_at">@%1$s</string>
   <string name="mention">אזכור</string>
@@ -349,6 +338,24 @@
   <string name="image_star">image/*</string>
   <string name="media_type_image">תמונה</string>
   <string name="media_type_file">קובץ</string>
+  <string name="reaction_preview">תגובה: %1$s</string>
+  <string name="cd_react_with">תגובה עם %1$s</string>
+  <string name="cd_more_emoji">עוד אמוג\'ים</string>
+  <string name="emoji_search_hint">חיפוש אמוג׳י</string>
+  <string name="emoji_search_results">תוצאות</string>
+  <string name="emoji_search_empty">אין אמוג׳י עבור ”%1$s“</string>
+  <string name="cd_clear_search">ניקוי החיפוש</string>
+  <string name="cd_emoji_variants">גווני עור</string>
+  <string name="emoji_category_recent">בשימוש לאחרונה</string>
+  <string name="emoji_category_smileys">פרצופונים ורגשות</string>
+  <string name="emoji_category_people">אנשים</string>
+  <string name="emoji_category_animals">בעלי חיים וטבע</string>
+  <string name="emoji_category_food">אוכל ושתייה</string>
+  <string name="emoji_category_travel">נסיעות ומקומות</string>
+  <string name="emoji_category_activity">פעילויות</string>
+  <string name="emoji_category_objects">חפצים</string>
+  <string name="emoji_category_symbols">סמלים</string>
+  <string name="emoji_category_flags">דגלים</string>
   <string name="notification_sent_image">📷 שלח/ה תמונה</string>
   <string name="notification_sent_voice">🎤 שלח/ה הודעה קולית</string>
   <string name="notification_sent_file">📎 שלח/ה קובץ</string>
@@ -392,4 +399,39 @@
     <string name="about_app_language">שפת האפליקציה</string>
     <string name="about_system_default">ברירת המחדל של המערכת</string>
     <string name="about_select_language">בחירת שפה</string>
+    <string name="about_spam_filter_title">מסנן ספאם</string>
+    <string name="about_spam_filter_desc">הסתר הודעות ציבוריות מאנשים ששולחים מהר מדי, חוזרים על עצמם או מציפים בקישורים.</string>
+  <string name="globe_live">חי</string>
+  <string name="globe_connecting">מתחבר</string>
+  <string name="globe_offline">לא מחובר</string>
+  <string name="globe_hint_drag">סיבוב</string>
+  <string name="globe_hint_pinch">זום</string>
+  <string name="globe_hint_tap">הקש על נקודה</string>
+  <string name="globe_no_activity">אין פעילות אחרונה</string>
+  <string name="cd_show_whole_globe">הצג את כל הגלובוס</string>
+  <string name="cd_globe_activity">%1$d צ׳אטים פעילים, %2$d אנשים מחוברים</string>
+  <string name="cd_channel_activity">%1$d אנשים, %2$d הודעות בשעה האחרונה</string>
+  <!-- Walkie-talkie -->
+  <string name="walkie_title">ווקי-טוקי</string>
+  <string name="cd_open_walkie">פתח ווקי-טוקי</string>
+  <string name="walkie_nearby_count">%1$d בקרבת מקום</string>
+  <string name="walkie_encrypted">מוצפן</string>
+  <string name="walkie_hold_to_talk">החזק כדי לדבר</string>
+  <string name="walkie_on_air">בשידור</string>
+  <string name="walkie_recording">מקליט</string>
+  <string name="walkie_release_to_cancel">שחרר כדי לבטל</string>
+  <string name="walkie_sending">שולח…</string>
+  <string name="walkie_sent">נשלח</string>
+  <string name="walkie_sent_at_limit">נשלח · מגבלה של דקה אחת</string>
+  <string name="walkie_canceled">בוטל</string>
+  <string name="walkie_too_short">החזק עוד קצת</string>
+  <string name="walkie_failed">המיקרופון אינו זמין</string>
+  <string name="walkie_talking">%1$s מדבר</string>
+  <string name="walkie_playing_live">מתנגן בשידור חי</string>
+  <string name="walkie_ready_live">מועבר בשידור חי תוך כדי דיבור</string>
+  <string name="walkie_ready_voice_note">אין חיבור חי · נשלחת הודעה קולית</string>
+  <string name="walkie_ready_live_off">קול חי כבוי · נשלחת הודעה קולית</string>
+  <string name="walkie_hint_slide_cancel">החלק הצידה כדי לבטל</string>
+  <string name="walkie_a11y_talk">התחל לדבר</string>
+  <string name="walkie_a11y_send">שלח</string>
 </resources>

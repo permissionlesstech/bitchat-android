@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">پسندیدہ (آف لائن)</string>
     <string name="cd_decrease_precision">درستگی کم کریں</string>
     <string name="cd_increase_precision">درستگی بڑھائیں</string>
-    <string name="cd_select_geohash">geohash منتخب کریں</string>
     <string name="cd_scroll_to_bottom">نیچے اسکرول کریں</string>
     <string name="cd_file">فائل</string>
     <string name="cd_image">تصویر</string>
@@ -176,12 +175,17 @@
     <!-- صارف ایکشن شیٹ -->
     <string name="choose_action_message_or_user">اس پیغام یا صارف کے لیے ایکشن منتخب کریں</string>
     <string name="choose_action_user">اس صارف کے لیے ایکشن منتخب کریں</string>
+    <string name="action_reply_title">جواب دیں</string>
+    <string name="reply_banner_title">\@%1$s کو جواب دیا جا رہا ہے</string>
+    <string name="cd_cancel_reply">جواب منسوخ کریں</string>
+    <string name="cd_quoted_message">%1$s کو جواب: %2$s</string>
+    <string name="reply_show_original">اصل پیغام دکھائیں</string>
+    <string name="reply_original_not_loaded">اصل پیغام اس چیٹ میں نہیں ہے</string>
+    <string name="reply_preview_photo">تصویر</string>
+    <string name="reply_preview_voice">صوتی پیغام</string>
+    <string name="reply_preview_file">فائل</string>
     <string name="action_copy_message_title">پیغام کاپی کریں</string>
     <string name="action_copy_message_subtitle">اس پیغام کو کلپ بورڈ میں کاپی کریں</string>
-    <string name="action_slap_title">%1$s کو تھپڑ</string>
-    <string name="action_slap_subtitle">مزاحیہ تھپڑ بھیجیں</string>
-    <string name="action_hug_title">%1$s کو گلے لگائیں</string>
-    <string name="action_hug_subtitle">دوستانہ آلنگن بھیجیں</string>
     <string name="action_block_title">%1$s کو بلاک کریں</string>
     <string name="action_block_subtitle">اس صارف کے تمام پیغامات بلاک کریں</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat آپ کا مقام ٹریک نہیں کرتا</string>
     <string name="nobody_around">یہاں کوئی نہیں…</string>
     <string name="you_suffix"> (آپ)</string>
-    <string name="pan_zoom_instruction">geohash منتخب کرنے کے لیے پین/زوم کریں</string>
-    <string name="select">منتخب کریں</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
     <string name="mention">ذکر</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">فائل</string>
 
     <!-- نوٹیفیکیشن ٹیکسٹ ہیلپرز -->
+    <string name="reaction_preview">ردعمل: %1$s</string>
+    <string name="cd_react_with">%1$s کے ساتھ ردعمل دیں</string>
+    <string name="cd_more_emoji">مزید ایموجی</string>
+    <string name="emoji_search_hint">ایموجی تلاش کریں</string>
+    <string name="emoji_search_results">نتائج</string>
+    <string name="emoji_search_empty">“%1$s” کے لیے کوئی ایموجی نہیں</string>
+    <string name="cd_clear_search">تلاش صاف کریں</string>
+    <string name="cd_emoji_variants">جلد کے رنگ</string>
+    <string name="emoji_category_recent">حال ہی میں استعمال شدہ</string>
+    <string name="emoji_category_smileys">مسکراہٹیں اور جذبات</string>
+    <string name="emoji_category_people">لوگ</string>
+    <string name="emoji_category_animals">جانور اور فطرت</string>
+    <string name="emoji_category_food">کھانا پینا</string>
+    <string name="emoji_category_travel">سفر اور مقامات</string>
+    <string name="emoji_category_activity">سرگرمیاں</string>
+    <string name="emoji_category_objects">اشیاء</string>
+    <string name="emoji_category_symbols">علامات</string>
+    <string name="emoji_category_flags">جھنڈے</string>
     <string name="notification_sent_image">📷 تصویر بھیجی</string>
     <string name="notification_sent_voice">🎤 وائس نوٹ بھیجا</string>
     <string name="notification_sent_file">📎 فائل بھیجی</string>
@@ -334,19 +354,7 @@
         <item quantity="other">%d لوگ</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d نوٹ</item>
-    <item quantity="other">#%1$s ± 1 • %2$d نوٹس</item>
-  </plurals>
-  <string name="location_notes_description">دیگر زائرین کے لیے اس جگہ پر مختصر مستقل نوٹس شامل کریں۔</string>
-  <string name="location_notes_relays_unavailable">جغرافیائی ریلے دستیاب نہیں؛ نوٹس معطل</string>
-  <string name="location_notes_no_relays_title">قریب کوئی جغرافیائی ریلے نہیں</string>
-  <string name="location_notes_no_relays_desc">نوٹس جغرافیائی ریلے پر منحصر ہیں۔ کنکشن چیک کریں اور دوبارہ کوشش کریں۔</string>
-  <string name="loading_location_notes">نوٹس لوڈ ہو رہے ہیں…</string>
-  <string name="location_notes_empty_title">ابھی تک کوئی نوٹس نہیں</string>
-  <string name="location_notes_empty_desc">اس جگہ کے لیے پہلا نوٹ شامل کریں۔</string>
   <string name="dismiss">بند کریں</string>
-  <string name="location_notes_input_placeholder">اس جگہ کے لیے ایک نوٹ شامل کریں</string>
     <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">میش چل رہا ہے — %1$d ساتھی</string>
 
@@ -386,11 +394,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">تعارف کھولیں</string>
-  <string name="nearby_notes_reveal">دیکھیں کہ یہاں نوٹ چھوڑے گئے ہیں یا نہیں</string>
-  <string name="nearby_notes_one">یہاں 1 نوٹ چھوڑا گیا ہے — پڑھنے کے لیے تھپتھپائیں</string>
-  <string name="nearby_notes_many">یہاں %d نوٹ چھوڑے گئے ہیں — پڑھنے کے لیے تھپتھپائیں</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">ایپ کی زبان</string>
     <string name="about_system_default">سسٹم ڈیفالٹ</string>
     <string name="about_select_language">زبان منتخب کریں</string>
+    <string name="about_spam_filter_title">اسپام فلٹر</string>
+    <string name="about_spam_filter_desc">ایسے لوگوں کے عوامی پیغامات چھپائیں جو بہت تیزی سے پیغامات بھیجتے ہیں، اپنی بات دہراتے ہیں یا بہت زیادہ لنکس بھیجتے ہیں۔</string>
+    <string name="globe_live">لائیو</string>
+    <string name="globe_connecting">جڑ رہا ہے</string>
+    <string name="globe_offline">آف لائن</string>
+    <string name="globe_hint_drag">گھمائیں</string>
+    <string name="globe_hint_pinch">زوم</string>
+    <string name="globe_hint_tap">کسی نقطے پر ٹیپ کریں</string>
+    <string name="globe_no_activity">کوئی حالیہ سرگرمی نہیں</string>
+    <string name="cd_show_whole_globe">پورا گلوب دکھائیں</string>
+    <string name="cd_globe_activity">%1$d فعال چیٹس، %2$d لوگ آن لائن</string>
+    <string name="cd_channel_activity">%1$d لوگ، پچھلے گھنٹے میں %2$d پیغامات</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">واکی ٹاکی</string>
+    <string name="cd_open_walkie">واکی ٹاکی کھولیں</string>
+    <string name="walkie_nearby_count">%1$d قریب</string>
+    <string name="walkie_encrypted">خفیہ کردہ</string>
+    <string name="walkie_hold_to_talk">بات کرنے کے لیے دبائے رکھیں</string>
+    <string name="walkie_on_air">آن ایئر</string>
+    <string name="walkie_recording">ریکارڈ ہو رہا ہے</string>
+    <string name="walkie_release_to_cancel">منسوخ کرنے کے لیے چھوڑیں</string>
+    <string name="walkie_sending">بھیجا جا رہا ہے…</string>
+    <string name="walkie_sent">بھیج دیا گیا</string>
+    <string name="walkie_sent_at_limit">بھیج دیا گیا · 1 منٹ کی حد</string>
+    <string name="walkie_canceled">منسوخ</string>
+    <string name="walkie_too_short">تھوڑی دیر اور دبائیں</string>
+    <string name="walkie_failed">مائیکروفون دستیاب نہیں</string>
+    <string name="walkie_talking">%1$s بول رہے ہیں</string>
+    <string name="walkie_playing_live">لائیو چل رہا ہے</string>
+    <string name="walkie_ready_live">بولتے ہی لائیو جاتا ہے</string>
+    <string name="walkie_ready_voice_note">کوئی لائیو لنک نہیں · وائس نوٹ بھیجے گا</string>
+    <string name="walkie_ready_live_off">لائیو آواز بند ہے · وائس نوٹ بھیجے گا</string>
+    <string name="walkie_hint_slide_cancel">منسوخ کرنے کے لیے ہٹا کر سلائیڈ کریں</string>
+    <string name="walkie_a11y_talk">بولنا شروع کریں</string>
+    <string name="walkie_a11y_send">بھیجیں</string>
 </resources>

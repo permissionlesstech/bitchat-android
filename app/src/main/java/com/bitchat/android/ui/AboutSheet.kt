@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Public
@@ -77,6 +79,7 @@ import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.nostr.NostrProofOfWork
 import com.bitchat.android.nostr.PoWPreferenceManager
+import com.bitchat.android.spam.SpamFilterPreferences
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.util.ShareableApkVariant
@@ -508,6 +511,7 @@ fun AboutSheet(
                         LaunchedEffect(Unit) { PoWPreferenceManager.init(context) }
                         val powEnabled by PoWPreferenceManager.powEnabled.collectAsState()
                         val powDifficulty by PoWPreferenceManager.powDifficulty.collectAsState()
+                        val spamFilterEnabled by SpamFilterPreferences.enabled.collectAsState()
                         var backgroundEnabled by remember { mutableStateOf(com.bitchat.android.service.MeshServicePreferences.isBackgroundEnabled(true)) }
                         var liveVoiceEnabled by remember {
                             mutableStateOf(com.bitchat.android.features.voice.LiveVoicePreferences.isEnabled(context))
@@ -582,6 +586,21 @@ fun AboutSheet(
                                         color = colorScheme.outlineVariant
                                     )
 
+                                    // Spam Filter Toggle
+                                    SettingsToggleRow(
+                                        icon = Icons.Filled.FilterAlt,
+                                        title = stringResource(R.string.about_spam_filter_title),
+                                        subtitle = stringResource(R.string.about_spam_filter_desc),
+                                        checked = spamFilterEnabled,
+                                        onCheckedChange = { SpamFilterPreferences.setEnabled(it) }
+                                    )
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 54.dp),
+                                        thickness = 1.dp,
+                                        color = colorScheme.outlineVariant
+                                    )
+
                                     // Tor Toggle
                                     SettingsToggleRow(
                                         icon = Icons.Filled.Security,
@@ -610,6 +629,46 @@ fun AboutSheet(
                                             }
                                         } else null
                                     )
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 54.dp),
+                                        thickness = 1.dp,
+                                        color = colorScheme.outlineVariant
+                                    )
+
+                                    // Mesh Bridge & Internet Gateway Toggle (unified, off by default)
+                                    val bridgeRuntime = remember(context) {
+                                        com.bitchat.android.bridge.BridgeRuntime.getInstance(context)
+                                    }
+                                    val bridgeState by bridgeRuntime.uiState.collectAsStateWithLifecycle()
+                                    SettingsToggleRow(
+                                        icon = Icons.Filled.Hub,
+                                        title = stringResource(R.string.about_mesh_bridge_title),
+                                        subtitle = stringResource(R.string.about_mesh_bridge_desc),
+                                        checked = bridgeState.enabled,
+                                        onCheckedChange = { enabled ->
+                                            bridgeRuntime.setEnabled(enabled)
+                                        }
+                                    )
+                                    AnimatedVisibility(
+                                        visible = bridgeState.enabled,
+                                        enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
+                                        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
+                                    ) {
+                                        Text(
+                                            text = bridgeState.activeCell?.let { cell ->
+                                                stringResource(R.string.about_mesh_bridge_cell, cell)
+                                            } ?: stringResource(R.string.about_mesh_bridge_no_cell),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = BitchatFontFamily,
+                                            color = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(
+                                                start = 54.dp,
+                                                end = 16.dp,
+                                                bottom = 12.dp
+                                            )
+                                        )
+                                    }
 
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 56.dp),

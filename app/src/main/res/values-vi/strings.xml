@@ -145,7 +145,6 @@
     <string name="cd_offline_favorite">Yêu thích (ngoại tuyến)</string>
     <string name="cd_decrease_precision">Giảm độ chính xác</string>
     <string name="cd_increase_precision">Tăng độ chính xác</string>
-    <string name="cd_select_geohash">Chọn geohash</string>
     <string name="cd_scroll_to_bottom">Cuộn xuống dưới</string>
     <string name="cd_file">File</string>
     <string name="cd_image">Hình ảnh</string>
@@ -176,12 +175,17 @@
     <!-- Sheet hành động người dùng -->
     <string name="choose_action_message_or_user">Chọn hành động cho tin nhắn hoặc người dùng này</string>
     <string name="choose_action_user">Chọn hành động cho người dùng này</string>
+    <string name="action_reply_title">Trả lời</string>
+    <string name="reply_banner_title">Đang trả lời @%1$s</string>
+    <string name="cd_cancel_reply">Hủy trả lời</string>
+    <string name="cd_quoted_message">Trả lời %1$s: %2$s</string>
+    <string name="reply_show_original">Hiện tin nhắn gốc</string>
+    <string name="reply_original_not_loaded">Tin nhắn gốc không có trong cuộc trò chuyện này</string>
+    <string name="reply_preview_photo">Ảnh</string>
+    <string name="reply_preview_voice">Tin nhắn thoại</string>
+    <string name="reply_preview_file">Tệp</string>
     <string name="action_copy_message_title">Sao chép tin nhắn</string>
     <string name="action_copy_message_subtitle">Sao chép tin nhắn này vào clipboard</string>
-    <string name="action_slap_title">Tát %1$s</string>
-    <string name="action_slap_subtitle">Gửi một cái tát vui nhộn</string>
-    <string name="action_hug_title">Ôm %1$s</string>
-    <string name="action_hug_subtitle">Gửi một cái ôm thân thiện</string>
     <string name="action_block_title">Chặn %1$s</string>
     <string name="action_block_subtitle">Chặn tất cả tin nhắn từ người dùng này</string>
 
@@ -280,8 +284,6 @@
     <string name="location_tracking_warning">bitchat KHÔNG theo dõi vị trí của bạn</string>
     <string name="nobody_around">không có ai xung quanh …</string>
     <string name="you_suffix"> (bạn)</string>
-    <string name="pan_zoom_instruction">di chuyển và zoom để chọn geohash</string>
-    <string name="select">chọn</string>
     <string name="type_a_message_placeholder">Nhập tin nhắn …</string>
     <string name="mention">nhắc đến</string>
     <string name="version_prefix">v%1$s</string>
@@ -290,6 +292,24 @@
     <string name="media_type_file">File</string>
 
     <!-- Trợ giúp văn bản thông báo -->
+    <string name="reaction_preview">Cảm xúc: %1$s</string>
+    <string name="cd_react_with">Bày tỏ cảm xúc bằng %1$s</string>
+    <string name="cd_more_emoji">Thêm biểu tượng cảm xúc</string>
+    <string name="emoji_search_hint">Tìm biểu tượng cảm xúc</string>
+    <string name="emoji_search_results">Kết quả</string>
+    <string name="emoji_search_empty">Không có biểu tượng cảm xúc cho “%1$s”</string>
+    <string name="cd_clear_search">Xóa tìm kiếm</string>
+    <string name="cd_emoji_variants">Màu da</string>
+    <string name="emoji_category_recent">Đã dùng gần đây</string>
+    <string name="emoji_category_smileys">Mặt cười và cảm xúc</string>
+    <string name="emoji_category_people">Con người</string>
+    <string name="emoji_category_animals">Động vật và thiên nhiên</string>
+    <string name="emoji_category_food">Đồ ăn và thức uống</string>
+    <string name="emoji_category_travel">Du lịch và địa điểm</string>
+    <string name="emoji_category_activity">Hoạt động</string>
+    <string name="emoji_category_objects">Đồ vật</string>
+    <string name="emoji_category_symbols">Ký hiệu</string>
+    <string name="emoji_category_flags">Cờ</string>
     <string name="notification_sent_image">📷 đã gửi hình ảnh</string>
     <string name="notification_sent_voice">🎤 đã gửi tin nhắn thoại</string>
     <string name="notification_sent_file">📎 đã gửi file</string>
@@ -373,11 +393,43 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Mở phần Giới thiệu</string>
-  <string name="nearby_notes_reveal">kiểm tra ghi chú để lại ở đây</string>
-  <string name="nearby_notes_one">có 1 ghi chú để lại ở đây — chạm để đọc</string>
-  <string name="nearby_notes_many">có %d ghi chú để lại ở đây — chạm để đọc</string>
     <string name="about_language">Ngôn ngữ</string>
     <string name="about_app_language">Ngôn ngữ ứng dụng</string>
     <string name="about_system_default">Mặc định hệ thống</string>
     <string name="about_select_language">Chọn ngôn ngữ</string>
+    <string name="about_spam_filter_title">Bộ lọc thư rác</string>
+    <string name="about_spam_filter_desc">Ẩn tin nhắn công khai từ những người gửi quá nhanh, lặp lại nội dung hoặc gửi quá nhiều liên kết.</string>
+    <string name="globe_live">trực tiếp</string>
+    <string name="globe_connecting">đang kết nối</string>
+    <string name="globe_offline">ngoại tuyến</string>
+    <string name="globe_hint_drag">xoay</string>
+    <string name="globe_hint_pinch">thu phóng</string>
+    <string name="globe_hint_tap">chạm vào một chấm</string>
+    <string name="globe_no_activity">không có hoạt động gần đây</string>
+    <string name="cd_show_whole_globe">Hiển thị toàn bộ địa cầu</string>
+    <string name="cd_globe_activity">%1$d cuộc trò chuyện đang hoạt động, %2$d người trực tuyến</string>
+    <string name="cd_channel_activity">%1$d người, %2$d tin nhắn trong giờ qua</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Bộ đàm</string>
+    <string name="cd_open_walkie">Mở bộ đàm</string>
+    <string name="walkie_nearby_count">%1$d người gần đây</string>
+    <string name="walkie_encrypted">đã mã hóa</string>
+    <string name="walkie_hold_to_talk">giữ để nói</string>
+    <string name="walkie_on_air">đang phát sóng</string>
+    <string name="walkie_recording">đang ghi âm</string>
+    <string name="walkie_release_to_cancel">thả ra để hủy</string>
+    <string name="walkie_sending">đang gửi…</string>
+    <string name="walkie_sent">đã gửi</string>
+    <string name="walkie_sent_at_limit">đã gửi · giới hạn 1 phút</string>
+    <string name="walkie_canceled">đã hủy</string>
+    <string name="walkie_too_short">giữ lâu hơn một chút</string>
+    <string name="walkie_failed">micrô không khả dụng</string>
+    <string name="walkie_talking">%1$s đang nói</string>
+    <string name="walkie_playing_live">đang phát trực tiếp</string>
+    <string name="walkie_ready_live">truyền trực tiếp khi bạn nói</string>
+    <string name="walkie_ready_voice_note">không có kết nối trực tiếp · gửi tin nhắn thoại</string>
+    <string name="walkie_ready_live_off">giọng nói trực tiếp đang tắt · gửi tin nhắn thoại</string>
+    <string name="walkie_hint_slide_cancel">trượt ra để hủy</string>
+    <string name="walkie_a11y_talk">bắt đầu nói</string>
+    <string name="walkie_a11y_send">gửi</string>
 </resources>
