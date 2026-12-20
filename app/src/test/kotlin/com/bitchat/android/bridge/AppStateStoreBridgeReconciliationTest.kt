@@ -70,4 +70,27 @@ class AppStateStoreBridgeReconciliationTest {
         }
         assertTrue(tracker.trackedKeyCount <= 64)
     }
+
+    @Test
+    fun bridgedMessagesDeduplicateStrictlyByEventIdEvenWithinSameSecondBucket() {
+        val ts = 1_700_000_000_000L
+        val first = BitchatMessage(
+            id = "nostr-event-id-a",
+            sender = "alice#abcd",
+            content = "ping",
+            timestamp = Date(ts),
+            senderPeerID = "bridge:1122334455667788",
+            senderNostrPubkey = "1122334455667788".repeat(4),
+            isBridged = true
+        )
+        val secondDistinctEvent = first.copy(id = "nostr-event-id-b")
+        val duplicateOfFirst = first.copy()
+
+        AppStateStore.addPublicMessage(first)
+        AppStateStore.addPublicMessage(secondDistinctEvent)
+        AppStateStore.addPublicMessage(duplicateOfFirst)
+
+        val timeline = AppStateStore.publicMessages.value
+        assertEquals(listOf("nostr-event-id-a", "nostr-event-id-b"), timeline.map { it.id })
+    }
 }

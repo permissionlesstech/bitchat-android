@@ -212,12 +212,13 @@ object AppStateStore {
                     removeBridgedAliasesLocked(radioStableId)
                 }
             }
-            val publicKey = publicMessageKey(msg)
-            if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id) ||
-                seenPublicMessageKeys.contains(publicKey)
-            ) return
+            if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id)) return
+            val publicKey = if (msg.isBridged) null else publicMessageKey(msg)
+            if (publicKey != null && seenPublicMessageKeys.contains(publicKey)) return
             rememberPublicMessageID(msg.id)
-            rememberPublicMessageKey(publicKey)
+            if (publicKey != null) {
+                rememberPublicMessageKey(publicKey)
+            }
             appendToPublicTimeline(msg)
         }
     }
@@ -247,7 +248,6 @@ object AppStateStore {
         toRemove.forEach { alias ->
             seenMessageIds.remove(alias.id)
             retainedPublicMessageIds.remove(alias.id)
-            seenPublicMessageKeys.remove(publicMessageKey(alias))
         }
     }
 
@@ -259,7 +259,9 @@ object AppStateStore {
                 _publicMessages.value = _publicMessages.value.toMutableList().also { it[index] = msg }
             } else {
                 rememberPublicMessageID(msg.id)
-                rememberPublicMessageKey(publicMessageKey(msg))
+                if (!msg.isBridged) {
+                    rememberPublicMessageKey(publicMessageKey(msg))
+                }
                 appendToPublicTimeline(msg)
             }
         }
@@ -271,7 +273,9 @@ object AppStateStore {
             _publicMessages.value = _publicMessages.value.filterNot { it.id == messageID }
             seenMessageIds.remove(messageID)
             retainedPublicMessageIds.remove(messageID)
-            seenPublicMessageKeys.remove(publicMessageKey(existing))
+            if (!existing.isBridged) {
+                seenPublicMessageKeys.remove(publicMessageKey(existing))
+            }
         }
     }
 

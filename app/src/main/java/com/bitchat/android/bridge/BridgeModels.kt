@@ -85,5 +85,25 @@ fun NostrCarrierPacket.Companion.fromNostrEvent(
     return create(direction, canonicalGeohash, jsonBytes)
 }
 
-fun NostrCarrierPacket.toNostrEvent(): NostrEvent? =
-    NostrEvent.fromJsonString(String(eventJson, Charsets.UTF_8))
+fun NostrCarrierPacket.toNostrEvent(): NostrEvent? {
+    val event = NostrEvent.fromJsonString(String(eventJson, Charsets.UTF_8)) ?: return null
+    val id = asNonNullString(event.id)
+    val pubkey = asNonNullString(event.pubkey)
+    val content = asNonNullString(event.content)
+    val sig = asNonNullString(event.sig)
+    if (id.isNullOrBlank() || pubkey.isNullOrBlank() || content == null || sig.isNullOrBlank()) {
+        return null
+    }
+    if (!hasValidTags(event.tags)) return null
+    return event
+}
+
+private fun asNonNullString(value: Any?): String? = value as? String
+
+private fun hasValidTags(tags: Any?): Boolean {
+    val outer = tags as? List<*> ?: return false
+    return outer.all { entry ->
+        val tag = entry as? List<*> ?: return@all false
+        tag.all { element -> element is String }
+    }
+}

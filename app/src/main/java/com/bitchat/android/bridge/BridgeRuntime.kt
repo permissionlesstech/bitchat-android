@@ -27,6 +27,7 @@ import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -344,18 +345,24 @@ class BridgeRuntime private constructor(
             while (true) {
                 val pending = carrierQueue.receive()
                 if (panicQuiesced) continue
-                if (pending.carrier.direction.isBridge) {
-                    bridgeEngine.handleMeshCarrier(
-                        pending.carrier,
-                        pending.fromPeerID,
-                        pending.directedToUs
-                    )
-                } else {
-                    gatewayEngine.handleMeshCarrier(
-                        pending.carrier,
-                        pending.fromPeerID,
-                        pending.directedToUs
-                    )
+                try {
+                    if (pending.carrier.direction.isBridge) {
+                        bridgeEngine.handleMeshCarrier(
+                            pending.carrier,
+                            pending.fromPeerID,
+                            pending.directedToUs
+                        )
+                    } else {
+                        gatewayEngine.handleMeshCarrier(
+                            pending.carrier,
+                            pending.fromPeerID,
+                            pending.directedToUs
+                        )
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Ignoring malformed inbound NOSTR_CARRIER: ${t.message}")
                 }
                 yield()
             }

@@ -2,10 +2,13 @@ package com.bitchat.android.bridge
 
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -343,5 +346,75 @@ class GatewayEngineTest {
 
         queue.clear()
         assertEquals(0, queue.currentPendingBytes)
+    }
+
+    @Test
+    fun malformedJsonCarriersWithNullRequiredFieldsAreRejectedCleanly() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        val bridgeEngine = BridgeEngine(
+            deps = object : BridgeEngine.Dependencies {
+                override fun publishToCellRelays(event: NostrEvent, cell: String, liveLocationToken: Long?) = true
+                override fun openRendezvousSubscription(cells: Set<String>, liveLocationToken: Long?) = true
+                override fun closeRendezvousSubscription() {}
+                override fun isRelaysConnected() = true
+                override fun ownLocationCell(): Pair<String, Long?>? = "u4pruy" to null
+                override fun requestLocationFix() {}
+                override fun meshAdvertisedCell(): String? = null
+                override fun availableBridgePeers(): List<String> = emptyList()
+                override fun sendCarrierToPeer(payload: ByteArray, peerId: String) = true
+                override fun broadcastCarrierToMesh(payload: ByteArray) {}
+                override fun injectInboundBridgeMessage(message: InboundBridgeMessage) = true
+                override fun removeInjectedBridgeMessage(eventId: String) {}
+                override fun isInjectedBridgeMessagePresent(eventId: String) = false
+                override fun isRadioMessagePresent(stableMessageId: String) = false
+                override fun deriveBridgeIdentity(cell: String): NostrIdentity? = null
+                override fun onStateChanged(state: BridgeUiState) {}
+                override fun onActiveCellChanged(cell: String?) {}
+            },
+            nowMs = { h.nowMs },
+            verifySignature = { true }
+        )
+        bridgeEngine.setEnabled(true)
+
+        val malformedPayloads = listOf(
+            """{"created_at":1700000000}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"content":"hi","sig":"s1"}""",
+            """{"pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[["g","u4pruy"]],"content":"hi","sig":"s1"}""",
+            """{"id":"  ","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[["g","u4pruy"]],"content":"hi","sig":"s1"}""",
+            """{"id":"e1","created_at":1700000000,"kind":20000,"tags":[["g","u4pruy"]],"content":"hi","sig":"s1"}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[["g","u4pruy"]],"sig":"s1"}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[["g","u4pruy"]],"content":"hi"}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":null,"content":"hi","sig":"s1"}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[null],"content":"hi","sig":"s1"}""",
+            """{"id":"e1","pubkey":"p1","created_at":1700000000,"kind":20000,"tags":[["g",null]],"content":"hi","sig":"s1"}"""
+        )
+
+        for (json in malformedPayloads) {
+            val bytes = json.toByteArray(Charsets.UTF_8)
+            val fromGw = requireNotNull(
+                NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", bytes)
+            )
+            val fromBridge = requireNotNull(
+                NostrCarrierPacket.create(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", bytes)
+            )
+            assertNull("Expected null NostrEvent for malformed JSON: $json", fromGw.toNostrEvent())
+            assertFalse(h.engine.handleMeshCarrier(fromGw, "peer-a", directedToUs = false))
+            assertFalse(bridgeEngine.handleMeshCarrier(fromBridge, "peer-a", directedToUs = false))
+        }
+
+        // Empty content string is still allowed (e.g. kind-20001 presence events).
+        val validEmptyContent =
+            """{"id":"e-pres","pubkey":"p1","created_at":1700000000,"kind":20001,"tags":[["r","u4pruy"]],"content":"","sig":"s1"}"""
+        val validPacket = requireNotNull(
+            NostrCarrierPacket.create(
+                NostrCarrierPacket.Direction.FROM_BRIDGE,
+                "u4pruy",
+                validEmptyContent.toByteArray(Charsets.UTF_8)
+            )
+        )
+        assertNotNull(validPacket.toNostrEvent())
+        assertTrue(h.injected.isEmpty())
     }
 }
