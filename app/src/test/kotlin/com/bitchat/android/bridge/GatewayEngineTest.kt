@@ -18,6 +18,7 @@ class GatewayEngineTest {
         var nowMs: Long = 1_700_000_000_000L,
         var relaysConnected: Boolean = true,
         var currentGeohash: String? = "u4pruy",
+        var activePlaceFeedGeohashes: Set<String> = emptySet(),
         var gatewayPeers: List<String> = listOf("aabbccdd11223344"),
         var signatureValid: (NostrEvent) -> Boolean = { true },
         var publishSucceeds: Boolean = true,
@@ -28,6 +29,7 @@ class GatewayEngineTest {
         val broadcasts = mutableListOf<ByteArray>()
         val directedSends = mutableListOf<Pair<String, ByteArray>>()
         val injected = mutableListOf<Pair<NostrEvent, String>>()
+        val injectedPlaceFeed = mutableListOf<Pair<NostrEvent, String>>()
         val scheduledTimers = mutableListOf<Pair<Long, () -> Unit>>()
 
         val engine = GatewayEngine(
@@ -49,6 +51,10 @@ class GatewayEngineTest {
                 override fun currentGeohash(): String? = currentGeohash
                 override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
                     injected += event to geohash
+                }
+                override fun activePlaceFeedGeohashes(): Set<String> = activePlaceFeedGeohashes
+                override fun injectInboundPlaceFeedEvent(event: NostrEvent, geohash: String) {
+                    injectedPlaceFeed += event to geohash
                 }
                 override fun acceptsLiveLocationToken(token: Long): Boolean =
                     token in activeLiveLocationTokens
@@ -75,13 +81,14 @@ class GatewayEngineTest {
             geohash: String = "u4pruy",
             kind: Int = NostrKind.EPHEMERAL_EVENT,
             createdAtSec: Int = (nowMs / 1000L).toInt(),
-            content: String = "hello synthetic"
+            content: String = "hello synthetic",
+            extraTags: List<List<String>> = emptyList()
         ): NostrEvent = NostrEvent(
             id = id,
             pubkey = "11".repeat(32),
             createdAt = createdAtSec,
             kind = kind,
-            tags = listOf(listOf("g", geohash)),
+            tags = listOf(listOf("g", geohash)) + extraTags,
             content = content,
             sig = "22".repeat(64)
         )
@@ -468,5 +475,293 @@ class GatewayEngineTest {
         )
         assertNotNull(validPacket.toNostrEvent())
         assertTrue(h.injected.isEmpty())
+    }
+
+    @Test
+    fun placeFeedNoteReactionAndDeletionUplinkDepositAndInjectIntoOpenPlaceFeed() {
+        val targetHex = "aa".repeat(32)
+        val h = Harness(
+            relaysConnected = true,
+            currentGeohash = null, // User is on #mesh chat, NOT a geohash chat channel
+            activePlaceFeedGeohashes = setOf("u4pruydq", "u4pruydr")
+        )
+        h.engine.setEnabled(true)
+
+        val post = h.makeEvent(
+            id = "pf-post-1",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            content = "Synthetic harbor trail open"
+        )
+        val reaction = h.makeEvent(
+            id = "pf-react-1",
+            geohash = "u4pruydr",
+            kind = NostrKind.REACTION,
+            content = "🔥",
+            extraTags = listOf(listOf("e", targetHex))
+        )
+        val deletion = h.makeEvent(
+            id = "pf-del-1",
+            geohash = "u4pruydq",
+            kind = NostrKind.DELETION,
+            content = "",
+            extraTags = listOf(listOf("e", targetHex))
+        )
+
+        listOf(post to "u4pruydq", reaction to "u4pruydr", deletion to "u4pruydq").forEach { (ev, cell) ->
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, cell, ev)
+            )
+            assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
+        }
+
+        assertEquals(listOf("pf-post-1", "pf-react-1", "pf-del-1"), h.published.map { it.first.id })
+        assertEquals(listOf("u4pruydq", "u4pruydr", "u4pruydq"), h.published.map { it.second })
+        // Injected into Place Feed (never geohash chat), even though currentGeohash == null.
+        assertTrue(h.injected.isEmpty())
+        assertEquals(listOf("pf-post-1", "pf-react-1", "pf-del-1"), h.injectedPlaceFeed.map { it.first.id })
+        assertEquals(3, h.broadcasts.size)
+
+        // Relay echoes of all three published events are suppressed by loop rules.
+        h.engine.rebroadcastRelayEvent(post, "u4pruydq", signatureAlreadyVerified = true)
+        h.engine.rebroadcastRelayEvent(reaction, "u4pruydr", signatureAlreadyVerified = true)
+        h.engine.rebroadcastRelayEvent(deletion, "u4pruydq", signatureAlreadyVerified = true)
+        assertEquals(3, h.broadcasts.size)
+    }
+
+    @Test
+    fun placeFeedPassiveDownlinkInjectsOnlyWhenPlaceFeedIsOpenOnMatchingCell() {
+        val targetHex = "bb".repeat(32)
+        val h = Harness(
+            relaysConnected = false,
+            currentGeohash = "u4pruydq", // Geohash chat open, Place Feed closed
+            activePlaceFeedGeohashes = emptySet()
+        )
+
+        val closedPost = h.makeEvent(
+            id = "pf-closed-1",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            content = "Should not inject while Place Feed closed"
+        )
+        val closedCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydq", closedPost)
+        )
+        assertTrue(h.engine.handleMeshCarrier(closedCarrier, "gw-1", directedToUs = false))
+        assertTrue(h.injected.isEmpty())
+        assertTrue(h.injectedPlaceFeed.isEmpty())
+
+        // Open Place Feed on u4pruydq + neighbor u4pruydr: neighbor-cell reaction injects cleanly.
+        h.activePlaceFeedGeohashes = setOf("u4pruydq", "u4pruydr")
+        val neighborReaction = h.makeEvent(
+            id = "pf-open-react-1",
+            geohash = "u4pruydr",
+            kind = NostrKind.REACTION,
+            content = "+",
+            extraTags = listOf(listOf("e", targetHex))
+        )
+        val reactionCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydr", neighborReaction)
+        )
+        assertTrue(h.engine.handleMeshCarrier(reactionCarrier, "gw-1", directedToUs = false))
+        assertEquals(listOf("pf-open-react-1" to "u4pruydr"), h.injectedPlaceFeed.map { it.first.id to it.second })
+
+        // Loop Rule 1: if gateway mode turns on later, FROM_GATEWAY Place Feed events never rebroadcast.
+        h.engine.setEnabled(true)
+        h.relaysConnected = true
+        h.engine.rebroadcastRelayEvent(neighborReaction, "u4pruydr", signatureAlreadyVerified = true)
+        assertTrue(h.broadcasts.isEmpty())
+    }
+
+    @Test
+    fun placeFeedValidatesStructureFreshnessAndNip40ExpirationAcrossUplinkAndDownlink() {
+        val targetHex = "cc".repeat(32)
+        val h = Harness(
+            relaysConnected = true,
+            activePlaceFeedGeohashes = setOf("u4pruydq")
+        )
+        h.engine.setEnabled(true)
+        val nowSec = (h.nowMs / 1000L).toInt()
+
+        // Invalid reaction (non-emoji text) rejected before signature verification.
+        val badReactionText = h.makeEvent(
+            id = "pf-bad-react-text",
+            geohash = "u4pruydq",
+            kind = NostrKind.REACTION,
+            content = "not-an-emoji",
+            extraTags = listOf(listOf("e", targetHex))
+        )
+        // Invalid reaction (missing e tag) rejected.
+        val badReactionNoE = h.makeEvent(
+            id = "pf-bad-react-no-e",
+            geohash = "u4pruydq",
+            kind = NostrKind.REACTION,
+            content = "🔥"
+        )
+        // Invalid deletion (missing valid 64-hex e tag) rejected.
+        val badDeletionShortE = h.makeEvent(
+            id = "pf-bad-del-short-e",
+            geohash = "u4pruydq",
+            kind = NostrKind.DELETION,
+            content = "",
+            extraTags = listOf(listOf("e", "abcd"))
+        )
+        // Invalid deletion (no g tag) rejected.
+        val badDeletionNoG = NostrEvent(
+            id = "pf-bad-del-no-g",
+            pubkey = "11".repeat(32),
+            createdAt = nowSec,
+            kind = NostrKind.DELETION,
+            tags = listOf(listOf("e", targetHex)),
+            content = "",
+            sig = "22".repeat(64)
+        )
+        // Expired NIP-40 post rejected on both uplink and downlink.
+        val expiredPost = h.makeEvent(
+            id = "pf-expired",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            content = "Already expired",
+            extraTags = listOf(listOf("expiration", (nowSec - 10).toString()))
+        )
+        // 2-hour-old post: rejected on TO_GATEWAY (> 15 min) but accepted on FROM_GATEWAY (<= 24h).
+        val twoHourOldPost = h.makeEvent(
+            id = "pf-2h-old",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            createdAtSec = nowSec - 2 * 3600,
+            content = "Posted two hours ago"
+        )
+        // 25-hour-old post: rejected on FROM_GATEWAY (> 24h).
+        val tooOldPost = h.makeEvent(
+            id = "pf-25h-old",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            createdAtSec = nowSec - 25 * 3600,
+            content = "Too old for downlink"
+        )
+        // 20-minute-future post: rejected on FROM_GATEWAY (> 15m future skew).
+        val futurePost = h.makeEvent(
+            id = "pf-future",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            createdAtSec = nowSec + 20 * 60,
+            content = "Far future"
+        )
+        // Unsupported kind (Blossom auth 24242, presence 20001) rejected.
+        val blossomAuth = h.makeEvent(id = "pf-blossom", geohash = "u4pruydq", kind = NostrKind.BLOSSOM_AUTH)
+        val presence = h.makeEvent(id = "pf-presence", geohash = "u4pruydq", kind = NostrKind.GEOHASH_PRESENCE)
+
+        val rejectedUplinks = listOf(
+            badReactionText, badReactionNoE, badDeletionShortE, badDeletionNoG,
+            expiredPost, twoHourOldPost, blossomAuth, presence
+        )
+        for (ev in rejectedUplinks) {
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruydq", ev)
+            )
+            h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true)
+        }
+        assertTrue(h.published.isEmpty())
+
+        // Downlink rejects expired, >24h old, and >15m future, while accepting 2h-old Place Feed note.
+        h.engine.rebroadcastRelayEvent(expiredPost, "u4pruydq", signatureAlreadyVerified = true)
+        h.engine.rebroadcastRelayEvent(tooOldPost, "u4pruydq", signatureAlreadyVerified = true)
+        h.engine.rebroadcastRelayEvent(futurePost, "u4pruydq", signatureAlreadyVerified = true)
+        assertTrue(h.broadcasts.isEmpty())
+
+        h.engine.rebroadcastRelayEvent(twoHourOldPost, "u4pruydq", signatureAlreadyVerified = true)
+        assertEquals(1, h.broadcasts.size)
+
+        // Receiver accepts the 2h-old FROM_GATEWAY carrier and rejects the expired/too-old ones.
+        val twoHourCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydq", twoHourOldPost)
+        )
+        val expiredCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydq", expiredPost)
+        )
+        val tooOldCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydq", tooOldPost)
+        )
+        assertFalse(h.engine.handleMeshCarrier(expiredCarrier, "gw-1", directedToUs = false))
+        assertFalse(h.engine.handleMeshCarrier(tooOldCarrier, "gw-1", directedToUs = false))
+        assertTrue(h.engine.handleMeshCarrier(twoHourCarrier, "gw-1", directedToUs = false))
+        assertEquals(listOf("pf-2h-old"), h.injectedPlaceFeed.map { it.first.id })
+    }
+
+    @Test
+    fun queuedPlaceFeedUplinkAndDownlinkDropOnNip40ExpiryOrLiveTokenRevocation() {
+        val h = Harness(relaysConnected = false)
+        h.engine.setEnabled(true)
+        val nowSec = (h.nowMs / 1000L).toInt()
+
+        // 1. Queued TO_GATEWAY uplink that expires before relays reconnect is dropped on flush.
+        val expiringPost = h.makeEvent(
+            id = "pf-expire-in-queue",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            content = "Short-lived post",
+            extraTags = listOf(listOf("expiration", (nowSec + 30).toString()))
+        )
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruydq", expiringPost)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
+        assertEquals(1, h.engine.queuedUplinkCount)
+
+        h.nowMs += 45_000L
+        h.relaysConnected = true
+        h.engine.flushQueuedUplinks()
+        assertEquals(0, h.engine.queuedUplinkCount)
+        assertTrue(h.published.isEmpty())
+
+        // 2. Queued live-derived FROM_GATEWAY downlink is suppressed if live consent is revoked before drain.
+        // Saturate the 30/min downlink budget first (1 broadcast already emitted above from the accepted deposit).
+        repeat(29) { i ->
+            h.engine.rebroadcastRelayEvent(
+                h.makeEvent("pf-fill-$i", geohash = "u4pruydq", kind = NostrKind.TEXT_NOTE),
+                "u4pruydq",
+                signatureAlreadyVerified = true
+            )
+        }
+        assertEquals(30, h.broadcasts.size)
+
+        val livePost = h.makeEvent("pf-live-queued", geohash = "u4pruydq", kind = NostrKind.TEXT_NOTE)
+        h.engine.rebroadcastRelayEvent(
+            livePost,
+            "u4pruydq",
+            signatureAlreadyVerified = true,
+            liveLocationToken = 42L
+        )
+        assertEquals(1, h.engine.pendingDownlinkCount)
+
+        // Revoke live location before the drain timer fires.
+        h.activeLiveLocationTokens.clear()
+        h.nowMs += 61_000L
+        h.fireTimers()
+        assertEquals(0, h.engine.pendingDownlinkCount)
+        assertEquals(30, h.broadcasts.size)
+    }
+
+    @Test
+    fun offlinePlaceFeedUplinkRejectsDuplicateReUplinkAndExpiredEvent() {
+        val h = Harness(relaysConnected = false)
+        val nowSec = (h.nowMs / 1000L).toInt()
+
+        val expired = h.makeEvent(
+            id = "pf-local-expired",
+            geohash = "u4pruydq",
+            kind = NostrKind.TEXT_NOTE,
+            extraTags = listOf(listOf("expiration", (nowSec - 1).toString()))
+        )
+        assertFalse(h.engine.uplinkViaMesh(expired, "u4pruydq"))
+        assertTrue(h.directedSends.isEmpty())
+
+        val fresh = h.makeEvent(id = "pf-local-fresh", geohash = "u4pruydq", kind = NostrKind.TEXT_NOTE)
+        assertTrue(h.engine.uplinkViaMesh(fresh, "u4pruydq"))
+        assertEquals(1, h.directedSends.size)
+        // Rule 2: already-uplinked event is never re-uplinked.
+        assertFalse(h.engine.uplinkViaMesh(fresh, "u4pruydq"))
+        assertEquals(1, h.directedSends.size)
     }
 }

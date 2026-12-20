@@ -198,7 +198,7 @@ object NostrBackgroundRuntime {
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
                 com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.onRelayGeohashEvent(event, geohash)
+                    ?.onRelayGeohashEvent(event, geohash, liveLocationToken)
             },
             liveLocationToken = liveLocationToken
         )

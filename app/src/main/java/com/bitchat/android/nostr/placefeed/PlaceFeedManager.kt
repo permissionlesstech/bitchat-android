@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.LinkedHashMap
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * Injectable dependencies for [PlaceFeedManager], mirroring iOS `LocationNotesDependencies`
@@ -54,6 +55,21 @@ data class PlaceFeedDependencies(
     val publicIdentity: () -> NostrIdentity? = { null },
     val anyRelayConnected: (relayUrls: List<String>) -> Boolean = { true },
     val relayConnectedFlow: () -> Flow<Boolean> = { emptyFlow() },
+    /**
+     * True when no Nostr relays are connected and a reachable mesh peer advertises
+     * `PeerCapabilities.GATEWAY`, allowing offline Place Feed uplink without default-relay fallback.
+     */
+    val canUplinkViaMesh: () -> Boolean = { false },
+    /**
+     * Hands a locally signed Place Feed event (`kind 1`, `7`, `5`) to a nearby mesh gateway peer
+     * over a `TO_GATEWAY` carrier when target geo relays are disconnected.
+     */
+    val uplinkViaMesh: (event: NostrEvent, geohash: String, liveLocationToken: Long?) -> Unit = { _, _, _ -> },
+    /**
+     * Forwards a verified inbound relay Place Feed event (or locally published online event) to
+     * the Internet Gateway engine for `FROM_GATEWAY` mesh rebroadcast when gateway mode is enabled.
+     */
+    val onRelayEventForGateway: (event: NostrEvent, geohash: String, liveLocationToken: Long?) -> Unit = { _, _, _ -> },
     val includeNeighborCells: () -> Boolean = { PlaceFeedPreferences.includeNeighborCells.value },
     val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
     val verifySignature: (NostrEvent) -> Boolean = { it.isValidSignature() },
@@ -104,6 +120,7 @@ class PlaceFeedManager internal constructor(
         private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
         private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
+        private const val GATEWAY_BACKFILL_WINDOW_SECONDS = 15L * 60L
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
         private const val EXPIRY_PRUNE_INTERVAL_MS = 60_000L
@@ -116,6 +133,8 @@ class PlaceFeedManager internal constructor(
                 INSTANCE ?: PlaceFeedManager().also { INSTANCE = it }
             }
         }
+
+        fun tryGetInstance(): PlaceFeedManager? = INSTANCE
 
         internal fun reactionTargetKey(targetId: String, emoji: String): String =
             "$targetId\u0000$emoji"
@@ -194,6 +213,11 @@ class PlaceFeedManager internal constructor(
     private var activeRelays: List<String> = emptyList()
     private var validGeohashes: Set<String> = emptySet()
     private var subscribedGeohashList: List<String> = emptyList()
+    private var isPlaceOpen: Boolean = false
+    @Volatile
+    private var activeGatewayCellsSnapshot: Set<String> = emptySet()
+    @Volatile
+    private var activeGatewayLiveTokenSnapshot: Long? = null
 
     private val noteIds = mutableSetOf<String>()
     private val liveRootIds = mutableSetOf<String>()
@@ -356,9 +380,78 @@ class PlaceFeedManager internal constructor(
      * the last target metadata clean.
      */
     fun close() {
+        isPlaceOpen = false
+        activeGatewayLiveTokenSnapshot = null
+        activeGatewayCellsSnapshot = emptySet()
         cancelSubscriptionOnly()
         _state.value = PlaceFeedState.IDLE
         _errorMessage.value = null
+    }
+
+    /**
+     * Returns the canonical lowercase geohash cells currently open in Place Feed (center plus
+     * neighbors when enabled), or an empty set when Place Feed is closed or live-location consent
+     * has been revoked. Thread-safe for cross-dispatcher reads from `BridgeRuntime`.
+     */
+    fun activeGatewayGeohashes(): Set<String> {
+        val cells = activeGatewayCellsSnapshot
+        if (cells.isEmpty()) return emptySet()
+        val token = activeGatewayLiveTokenSnapshot
+        if (token != null) {
+            val deps = dependencies ?: return emptySet()
+            if (!deps.acceptsLiveLocationToken(token)) return emptySet()
+        }
+        return cells
+    }
+
+    /**
+     * Injects a Place Feed event (`kind 1`, `7`, `5`) received over an Internet Gateway carrier
+     * (`FROM_GATEWAY` or accepted local `TO_GATEWAY`) through the exact same validation, dedup,
+     * expiration, and deletion pipeline as relay-received events.
+     *
+     * Safe to call from any thread. No-op when Place Feed is closed, when live-location consent
+     * has been revoked, or when [geohash] does not match the active Place Feed cells.
+     */
+    fun injectGatewayEvent(
+        event: NostrEvent,
+        geohash: String,
+        signatureAlreadyVerified: Boolean = false
+    ) {
+        val deps = dependencies ?: return
+        val normalizedGeohash = geohash.trim().lowercase()
+        if (normalizedGeohash.isEmpty()) return
+        scope.launch {
+            if (!isPlaceOpen || normalizedGeohash !in validGeohashes) return@launch
+            val token = activeLiveLocationToken
+            if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                stopAndClearTarget()
+                return@launch
+            }
+            val generation = sessionGeneration
+            if (!signatureAlreadyVerified) {
+                val valid = withContext(deps.verifyDispatcher) {
+                    runCatching { deps.verifySignature(event) }.getOrDefault(false)
+                }
+                if (!valid) {
+                    deps.logWarn("Rejected gateway Place Feed event with invalid signature")
+                    return@launch
+                }
+            }
+            if (!isPlaceOpen || generation != sessionGeneration || normalizedGeohash !in validGeohashes) {
+                return@launch
+            }
+            val postVerifyToken = activeLiveLocationToken
+            if (postVerifyToken != null && !deps.acceptsLiveLocationToken(postVerifyToken)) {
+                stopAndClearTarget()
+                return@launch
+            }
+            val hasMatchingGeohash = event.tags.any { tag ->
+                tag.size >= 2 && tag[0].equals("g", ignoreCase = true) &&
+                    tag[1].lowercase() == normalizedGeohash
+            }
+            if (!hasMatchingGeohash) return@launch
+            ingestVerifiedEvent(event, fromRelay = false)
+        }
     }
 
     /**
@@ -474,7 +567,7 @@ class PlaceFeedManager internal constructor(
         // neighbor-cell thread subscribe by that cell's `g` tag.
         val postGeohash = replyTo?.let { threadGeohash(it) } ?: current.geohash
         val relays = relaysForTarget(deps, current.geohash, postGeohash)
-        if (relays.isEmpty()) {
+        if (relays.isEmpty() && !deps.canUplinkViaMesh()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
             onComplete?.invoke(false)
@@ -553,7 +646,7 @@ class PlaceFeedManager internal constructor(
                 // no suspension in between: panic wipe runs on the same thread, so a post can
                 // never be queued after the wipe has cleared the relay queue. Enqueueing is an
                 // in-memory, non-blocking call.
-                val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY
+                val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY && relays.isNotEmpty()
                 publishToCell(deps, event, relays, token, cell = postGeohash, centerGeohash = current.geohash)
                 if (mirrorToDefaults) {
                     deps.sendToDefaultRelays(event, token)
@@ -638,7 +731,7 @@ class PlaceFeedManager internal constructor(
         // center: a neighbor-cell post's readers subscribe by that cell's `g` tag.
         val targetGeohash = post.geohash.ifEmpty { current.geohash }
         val relays = relaysForTarget(deps, current.geohash, targetGeohash)
-        if (relays.isEmpty()) {
+        if (relays.isEmpty() && !deps.canUplinkViaMesh()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
             return
@@ -723,8 +816,12 @@ class PlaceFeedManager internal constructor(
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
                         if (generation != sessionGeneration) return@launchTracked
+                        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                            stopAndClearTarget()
+                            return@launchTracked
+                        }
                         publishToCell(deps, deletion, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
-                        if (signedWithPublicKey) {
+                        if (signedWithPublicKey && relays.isNotEmpty()) {
                             deps.sendToDefaultRelays(deletion, token)
                         }
                     }
@@ -756,6 +853,10 @@ class PlaceFeedManager internal constructor(
                     }
                     check(reactionEvent.id.lowercase() !in deletedEventIds) { "reaction toggled too fast" }
                     if (generation != sessionGeneration) return@launchTracked
+                    if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                        stopAndClearTarget()
+                        return@launchTracked
+                    }
                     publishToCell(deps, reactionEvent, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
                     val reactionId = reactionEvent.id.lowercase()
                     recordReactionEventId(reactionId)
@@ -795,7 +896,7 @@ class PlaceFeedManager internal constructor(
         }
 
         val relays = relaysForTarget(deps, current.geohash, post.geohash.ifEmpty { current.geohash })
-        if (relays.isEmpty()) {
+        if (relays.isEmpty() && !deps.canUplinkViaMesh()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
             return
@@ -835,12 +936,16 @@ class PlaceFeedManager internal constructor(
                     createdAtSeconds = deps.nowSeconds().toInt()
                 )
                 if (generation != sessionGeneration) return@launchTracked
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    return@launchTracked
+                }
                 publishToCell(
                     deps, deletion, relays, token,
                     cell = post.geohash.ifEmpty { current.geohash },
                     centerGeohash = current.geohash
                 )
-                if (usedPublicHandle) {
+                if (usedPublicHandle && relays.isNotEmpty()) {
                     deps.sendToDefaultRelays(deletion, token)
                 }
 
@@ -859,7 +964,7 @@ class PlaceFeedManager internal constructor(
     // MARK: - Inbound Event Processing
 
     /** Applies an event whose signature has already been verified. Main thread only. */
-    private fun ingestVerifiedEvent(event: NostrEvent) {
+    private fun ingestVerifiedEvent(event: NostrEvent, fromRelay: Boolean = true) {
         val deps = dependencies ?: return
         val token = activeLiveLocationToken
         if (token != null && !deps.acceptsLiveLocationToken(token)) {
@@ -867,27 +972,40 @@ class PlaceFeedManager internal constructor(
             return
         }
 
-        when (event.kind) {
+        val matchedCell = when (event.kind) {
             NostrKind.TEXT_NOTE -> ingestTextNote(event, deps)
             NostrKind.REACTION -> ingestReaction(event)
             NostrKind.DELETION -> ingestDeletion(event)
-            else -> return
+            else -> null
+        }
+
+        if (fromRelay && matchedCell != null && shouldForwardToGateway(event, deps.nowSeconds())) {
+            val currentToken = activeLiveLocationToken
+            if (currentToken == null || deps.acceptsLiveLocationToken(currentToken)) {
+                runCatching { deps.onRelayEventForGateway(event, matchedCell, currentToken) }
+                    .onFailure { deps.logWarn("Failed to forward Place Feed event to gateway: ${it.message}") }
+            }
         }
     }
 
-    private fun ingestTextNote(event: NostrEvent, deps: PlaceFeedDependencies) {
+    private fun shouldForwardToGateway(event: NostrEvent, nowSeconds: Long): Boolean {
+        if (_initialLoadComplete.value) return true
+        return abs(nowSeconds - event.createdAt.toLong()) <= GATEWAY_BACKFILL_WINDOW_SECONDS
+    }
+
+    private fun ingestTextNote(event: NostrEvent, deps: PlaceFeedDependencies): String? {
         val normalizedId = event.id.lowercase()
         val authorPubkey = event.pubkey.lowercase()
-        if (normalizedId in noteIds || normalizedId in deletedEventIds) return
+        if (normalizedId in noteIds || normalizedId in deletedEventIds) return null
 
         val pendingDeleters = pendingDeletionsByTargetId[normalizedId]
         if (pendingDeleters != null && authorPubkey in pendingDeleters) {
             pendingDeletionsByTargetId.remove(normalizedId)
             recordDeletedEventId(normalizedId)
-            return
+            return null
         }
 
-        if (event.content.length > PlaceFeedValidation.MAX_CONTENT_CHARS) return
+        if (event.content.length > PlaceFeedValidation.MAX_CONTENT_CHARS) return null
 
         // Single pass over tags; ignore untrusted ["t", "urgent"] on public Nostr events
         // so arbitrary remote authors cannot pin spam to the top of Place Feed.
@@ -917,9 +1035,9 @@ class PlaceFeedManager internal constructor(
             }
         }
 
-        val cell = matchedGeohash ?: return
+        val cell = matchedGeohash ?: return null
         val now = deps.nowSeconds()
-        if (expiresAtSeconds != null && expiresAtSeconds <= now) return
+        if (expiresAtSeconds != null && expiresAtSeconds <= now) return null
 
         recordNoteId(normalizedId)
 
@@ -957,26 +1075,30 @@ class PlaceFeedManager internal constructor(
         if (_state.value != PlaceFeedState.READY) {
             _state.value = PlaceFeedState.READY
         }
+        return cell
     }
 
-    private fun ingestReaction(event: NostrEvent) {
+    private fun ingestReaction(event: NostrEvent): String? {
         val normalizedEventId = event.id.lowercase()
         val authorPubkey = event.pubkey.lowercase()
-        if (normalizedEventId in reactionEventIds || normalizedEventId in deletedEventIds) return
+        if (normalizedEventId in reactionEventIds || normalizedEventId in deletedEventIds) return null
 
         val pendingDeleters = pendingDeletionsByTargetId[normalizedEventId]
         if (pendingDeleters != null && authorPubkey in pendingDeleters) {
             pendingDeletionsByTargetId.remove(normalizedEventId)
             recordDeletedEventId(normalizedEventId)
-            return
+            return null
         }
 
-        val matchesCell = event.tags.any { tag ->
-            tag.size >= 2 && tag[0].equals("g", ignoreCase = true) && tag[1].lowercase() in validGeohashes
-        }
-        if (!matchesCell) return
+        val matchedCell = event.tags.firstNotNullOfOrNull { tag ->
+            if (tag.size >= 2 && tag[0].equals("g", ignoreCase = true)) {
+                tag[1].lowercase().takeIf { it in validGeohashes }
+            } else {
+                null
+            }
+        } ?: return null
 
-        val parsed = NostrProtocol.parseReactionTarget(event) ?: return
+        val parsed = NostrProtocol.parseReactionTarget(event) ?: return null
         recordReactionEventId(normalizedEventId)
         applyReaction(
             targetId = parsed.targetEventID,
@@ -984,11 +1106,13 @@ class PlaceFeedManager internal constructor(
             actorPubkey = authorPubkey,
             eventId = normalizedEventId
         )
+        return matchedCell
     }
 
-    private fun ingestDeletion(event: NostrEvent) {
+    private fun ingestDeletion(event: NostrEvent): String? {
         val deleterPubkey = event.pubkey.lowercase()
         var processedTargets = 0
+        var acceptedAny = false
 
         for (tag in event.tags) {
             if (tag.size < 2 || !tag[0].equals("e", ignoreCase = true)) continue
@@ -1001,6 +1125,7 @@ class PlaceFeedManager internal constructor(
             val reactionMeta = reactionMetaByEventId[targetId]
             if (reactionMeta != null) {
                 if (reactionMeta.actorPubkey != deleterPubkey) continue
+                acceptedAny = true
                 recordDeletedEventId(targetId)
                 reactionMetaByEventId.remove(targetId)
                 // The same author may have another undeleted event for this emoji (removed and
@@ -1021,6 +1146,7 @@ class PlaceFeedManager internal constructor(
             val existingPost = _posts.value.firstOrNull { it.id == targetId }
             if (existingPost != null) {
                 if (!existingPost.pubkey.equals(deleterPubkey, ignoreCase = true)) continue
+                acceptedAny = true
                 recordDeletedEventId(targetId)
                 removePostOrReplyLocally(targetId)
                 continue
@@ -1033,6 +1159,7 @@ class PlaceFeedManager internal constructor(
                 if (existingReply != null) {
                     matchedReply = true
                     if (existingReply.pubkey.equals(deleterPubkey, ignoreCase = true)) {
+                        acceptedAny = true
                         recordDeletedEventId(targetId)
                         removePostOrReplyLocally(targetId)
                     }
@@ -1042,7 +1169,19 @@ class PlaceFeedManager internal constructor(
             if (matchedReply) continue
 
             // 4. Target has not arrived yet (descending relay backfill): record author-scoped pending deletion
-            recordPendingDeletion(targetId, deleterPubkey)
+            if (targetId !in deletedEventIds) {
+                acceptedAny = true
+                recordPendingDeletion(targetId, deleterPubkey)
+            }
+        }
+
+        if (!acceptedAny) return null
+        return event.tags.firstNotNullOfOrNull { tag ->
+            if (tag.size >= 2 && tag[0].equals("g", ignoreCase = true)) {
+                tag[1].lowercase().takeIf { it in validGeohashes }
+            } else {
+                null
+            }
         }
     }
 
@@ -1147,6 +1286,11 @@ class PlaceFeedManager internal constructor(
         _state.value = PlaceFeedState.LOADING
         _initialLoadComplete.value = false
         _errorMessage.value = null
+        subscribedGeohashList = cells
+        validGeohashes = cells.toSet()
+        isPlaceOpen = true
+        activeGatewayLiveTokenSnapshot = token
+        activeGatewayCellsSnapshot = validGeohashes
 
         val relays = runCatching { deps.relayLookup(centerGeohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
         if (relays.isEmpty()) {
@@ -1158,8 +1302,6 @@ class PlaceFeedManager internal constructor(
         }
 
         activeRelays = relays
-        subscribedGeohashList = cells
-        validGeohashes = cells.toSet()
 
         // Opaque subscription IDs avoid echoing the geohash in NIP-01 REQ IDs.
         val subId = newSubscriptionId()
@@ -1438,11 +1580,26 @@ class PlaceFeedManager internal constructor(
         cell: String,
         centerGeohash: String
     ) {
-        if (cell != centerGeohash) {
-            runCatching { deps.connectRelaysForCell(cell, token) }
-                .onFailure { deps.logWarn("Failed to connect Place Feed cell relays: ${it.message}") }
+        val hasRelays = relays.isNotEmpty()
+        if (hasRelays) {
+            if (cell != centerGeohash) {
+                runCatching { deps.connectRelaysForCell(cell, token) }
+                    .onFailure { deps.logWarn("Failed to connect Place Feed cell relays: ${it.message}") }
+            }
+            deps.sendEvent(event, relays, token)
         }
-        deps.sendEvent(event, relays, token)
+        val relayConnected = hasRelays && deps.anyRelayConnected(relays)
+        if (!relayConnected) {
+            if (token == null || deps.acceptsLiveLocationToken(token)) {
+                runCatching { deps.uplinkViaMesh(event, cell, token) }
+                    .onFailure { deps.logWarn("Failed to uplink Place Feed event via mesh gateway: ${it.message}") }
+            }
+        } else if (token == null || deps.acceptsLiveLocationToken(token)) {
+            // Our optimistic local echo records our own event ID before relays echo it back;
+            // forward to the gateway so nearby offline peers in this place also receive it.
+            runCatching { deps.onRelayEventForGateway(event, cell, token) }
+                .onFailure { deps.logWarn("Failed to rebroadcast local Place Feed event via gateway: ${it.message}") }
+        }
     }
 
     private fun relaysForTarget(
@@ -1895,6 +2052,9 @@ class PlaceFeedManager internal constructor(
     private fun stopAndClearTarget() {
         sessionGeneration++
         _isSending.value = false
+        isPlaceOpen = false
+        activeGatewayLiveTokenSnapshot = null
+        activeGatewayCellsSnapshot = emptySet()
         cancelSubscriptionOnly()
         activeLiveLocationToken = null
         activeRelays = emptyList()

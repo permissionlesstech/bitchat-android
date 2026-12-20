@@ -2,6 +2,8 @@ package com.bitchat.android.nostr.placefeed
 
 import android.content.Context
 import android.util.Log
+import com.bitchat.android.bridge.BridgeRuntime
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.RelayDirectory
@@ -74,6 +76,21 @@ object PlaceFeedInitializer {
                     },
                     relayConnectedFlow = {
                         NostrRelayManager.getInstance(appContext).isConnected
+                    },
+                    canUplinkViaMesh = {
+                        BridgeRuntime.tryGetInstance()?.canUplinkViaGateway() == true
+                    },
+                    uplinkViaMesh = { event, geohash, liveLocationToken ->
+                        if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                            BridgeRuntime.tryGetInstance()
+                                ?.uplinkGeohashViaMesh(event, geohash, liveLocationToken)
+                        }
+                    },
+                    onRelayEventForGateway = { event, geohash, liveLocationToken ->
+                        if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                            BridgeRuntime.tryGetInstance()
+                                ?.onRelayPlaceFeedEvent(event, geohash, liveLocationToken)
+                        }
                     }
                 )
             )
