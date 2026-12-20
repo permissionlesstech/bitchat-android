@@ -49,6 +49,7 @@ internal class BridgeEngine(
         fun removeInjectedBridgeMessage(eventId: String)
         fun isInjectedBridgeMessagePresent(eventId: String): Boolean
         fun isRadioMessagePresent(stableMessageId: String): Boolean
+        fun isSenderBlocked(pubkeyHex: String): Boolean = false
         fun deriveBridgeIdentity(cell: String): NostrIdentity?
         fun onStateChanged(state: BridgeUiState)
         fun onActiveCellChanged(cell: String?)
@@ -351,6 +352,7 @@ internal class BridgeEngine(
             relay.publishedEventIds.add(event.id)
             return
         }
+        if (deps.isSenderBlocked(event.pubkey)) return
         if (!receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) return
 
         when (classified) {
@@ -429,6 +431,18 @@ internal class BridgeEngine(
         }
     }
 
+    /** Immediately removes a newly blocked sender from the active bridged participant roster. */
+    fun onSenderBlocked(pubkeyHex: String) {
+        val normalized = pubkeyHex.trim()
+        if (normalized.isEmpty()) return
+        val removed = participants.entries.removeAll { (pubkey, _) ->
+            pubkey.equals(normalized, ignoreCase = true)
+        }
+        if (removed) {
+            emitState()
+        }
+    }
+
     fun wipe() {
         isEnabled = false
         nearbyOnly = false
@@ -492,6 +506,7 @@ internal class BridgeEngine(
             relay.publishedEventIds.add(event.id)
             return true
         }
+        if (deps.isSenderBlocked(event.pubkey)) return true
         val classified = classify(event, cell) as? ClassifiedEvent.Message ?: return true
         downlinksReceived++
         if (inject(classified.inbound)) {

@@ -1034,6 +1034,22 @@ object AppStateStore {
         }
     }
 
+    fun removeBridgedMessagesFromSender(pubkeyHex: String) {
+        synchronized(this) {
+            val current = _publicMessages.value
+            val toRemove = current.filter {
+                it.isBridged && it.senderNostrPubkey.equals(pubkeyHex, ignoreCase = true)
+            }
+            if (toRemove.isEmpty()) return
+            val removedIds = toRemove.mapTo(HashSet()) { it.id }
+            _publicMessages.value = current.filterNot { it.id in removedIds }
+            toRemove.forEach { msg ->
+                seenMessageIds.remove(msg.id)
+                retainedPublicMessageIds.remove(msg.id)
+            }
+        }
+    }
+
     // Clear all in-memory state (used for full app shutdown)
     fun clear() {
         synchronized(this) {

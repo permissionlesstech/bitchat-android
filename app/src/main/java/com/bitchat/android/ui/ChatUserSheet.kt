@@ -175,12 +175,41 @@ internal class MessageUserActions(
     }
 
     fun block() {
-        if (viewModel.selectedLocationChannel.value is ChannelID.Location) {
-            // Block the exact sender key; nicknames are not unique
-            viewModel.blockUserInGeohash(nickname, message?.senderNostrPubkey)
-        } else {
-            // Regular mesh blocking
-            viewModel.sendMessage("/block $nickname")
+        dispatchBlockAction(
+            selectedChannel = viewModel.selectedLocationChannel.value,
+            nickname = nickname,
+            message = message,
+            onBlockBridged = viewModel::blockBridgedUser,
+            onBlockGeohash = viewModel::blockUserInGeohash,
+            onBlockMesh = { viewModel.sendMessage("/block $it") }
+        )
+    }
+
+    companion object {
+        internal fun dispatchBlockAction(
+            selectedChannel: ChannelID?,
+            nickname: String,
+            message: BitchatMessage?,
+            onBlockBridged: (nickname: String, pubkeyHex: String) -> Unit,
+            onBlockGeohash: (nickname: String, pubkeyHex: String?) -> Unit,
+            onBlockMesh: (nickname: String) -> Unit
+        ) {
+            when {
+                message?.isBridged == true -> {
+                    val pubkey = message.senderNostrPubkey?.takeIf { it.isNotBlank() }
+                    if (pubkey != null) {
+                        onBlockBridged(nickname, pubkey)
+                    }
+                }
+                selectedChannel is ChannelID.Location -> {
+                    // Block the exact sender key; nicknames are not unique
+                    onBlockGeohash(nickname, message?.senderNostrPubkey)
+                }
+                else -> {
+                    // Regular mesh blocking
+                    onBlockMesh(nickname)
+                }
+            }
         }
     }
 }

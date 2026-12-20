@@ -2002,6 +2002,20 @@ class ChatViewModel(
         geohashViewModel.blockUserInGeohash(targetNickname, pubkeyHex)
     }
 
+    /**
+     * Block a bridged `#mesh` author by their authenticated Nostr pubkey so subsequent bridged and
+     * geohash events from that sender are suppressed without touching local mesh peers.
+     */
+    fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
+        val pubkey = pubkeyHex.trim().lowercase()
+        if (pubkey.isEmpty()) return
+        dataManager.addGeohashBlockedUser(pubkey)
+        messageManager.removeBridgedMessagesFromSender(pubkey)
+        messageManager.removeGeohashMessagesFromSender(pubkey)
+        bridgeRuntime.onSenderBlocked(pubkey)
+        messageManager.addSystemMessage("blocked $targetNickname")
+    }
+
     // MARK: - Navigation Management
     
     fun showAppInfo() {

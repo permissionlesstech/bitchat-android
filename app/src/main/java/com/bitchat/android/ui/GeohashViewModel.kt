@@ -297,6 +297,8 @@ class GeohashViewModel(
         if (pubkey != null) {
             dataManager.addGeohashBlockedUser(pubkey)
             messageManager.removeGeohashMessagesFromSender(pubkey)
+            messageManager.removeBridgedMessagesFromSender(pubkey)
+            com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
             // Refresh people list and counts to remove blocked entry immediately
             repo.refreshGeohashPeople()
             repo.updateReactiveParticipantCounts()

@@ -27,6 +27,7 @@ import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
+import com.bitchat.android.ui.DataManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,11 @@ class BridgeRuntime private constructor(
     private val locationChannels: LocationChannelManager by lazy {
         LocationChannelManager.getInstance(appContext)
     }
+    private val dataManager: DataManager by lazy {
+        DataManager(appContext).apply { loadGeohashBlockedUsers() }
+    }
+    @Volatile
+    private var loadedBlockListGeneration: Long = -1L
 
     private fun currentMesh(): MeshService? = MeshServiceHolder.unifiedMeshService
 
@@ -268,6 +274,9 @@ class BridgeRuntime private constructor(
 
             override fun isRadioMessagePresent(stableMessageId: String): Boolean =
                 AppStateStore.hasPublicRadioMessage(stableMessageId)
+
+            override fun isSenderBlocked(pubkeyHex: String): Boolean =
+                isNostrSenderBlocked(pubkeyHex)
 
             override fun deriveBridgeIdentity(cell: String): NostrIdentity? =
                 runCatching { NostrIdentityBridge.deriveBridgeIdentity(cell, appContext) }.getOrNull()
@@ -459,6 +468,17 @@ class BridgeRuntime private constructor(
         }
     }
 
+    /** Called when a Nostr pubkey is blocked so bridged participants are pruned immediately. */
+    fun onSenderBlocked(pubkeyHex: String) {
+        if (panicQuiesced) return
+        val normalized = pubkeyHex.trim().lowercase()
+        if (normalized.isEmpty()) return
+        scope.launch {
+            if (panicQuiesced) return@launch
+            bridgeEngine.onSenderBlocked(normalized)
+        }
+    }
+
     /** Called by [NostrBackgroundRuntime] when an inbound geohash event arrives from relays. */
     fun onRelayGeohashEvent(event: NostrEvent, geohash: String) {
         if (panicQuiesced || !enabledSnapshot) return
@@ -535,6 +555,7 @@ class BridgeRuntime private constructor(
             carrierQueue.clear()
             stopMaintenanceLoop()
             localLocationCell = null
+            loadedBlockListGeneration = -1L
             gatewayEngine.wipe()
             bridgeEngine.wipe()
             val committed = runCatching {
@@ -619,6 +640,18 @@ class BridgeRuntime private constructor(
             return false
         }
         return true
+    }
+
+    private fun isNostrSenderBlocked(pubkeyHex: String): Boolean {
+        val currentGeneration = DataManager.blockListGeneration()
+        if (loadedBlockListGeneration != currentGeneration) {
+            dataManager.loadGeohashBlockedUsers()
+            loadedBlockListGeneration = currentGeneration
+        }
+        val normalized = pubkeyHex.trim()
+        if (normalized.isEmpty()) return false
+        return dataManager.isGeohashUserBlocked(normalized) ||
+            dataManager.isGeohashUserBlocked(normalized.lowercase())
     }
 
     private fun runWithLiveConsent(

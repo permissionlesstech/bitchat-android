@@ -93,4 +93,51 @@ class AppStateStoreBridgeReconciliationTest {
         val timeline = AppStateStore.publicMessages.value
         assertEquals(listOf("nostr-event-id-a", "nostr-event-id-b"), timeline.map { it.id })
     }
+
+    @Test
+    fun removeBridgedMessagesFromSenderDropsOnlyMatchingBridgedRows() {
+        val blockedPubkey = "aa".repeat(32)
+        val otherPubkey = "bb".repeat(32)
+        val ts = Date(1_700_000_000_000L)
+
+        AppStateStore.addPublicMessage(
+            BitchatMessage(
+                id = "bridged-blocked-1",
+                sender = "alice#aaaa",
+                content = "one",
+                timestamp = ts,
+                senderPeerID = "bridge:${blockedPubkey.take(16)}",
+                senderNostrPubkey = blockedPubkey,
+                isBridged = true
+            )
+        )
+        AppStateStore.addPublicMessage(
+            BitchatMessage(
+                id = "bridged-other-1",
+                sender = "bob#bbbb",
+                content = "two",
+                timestamp = ts,
+                senderPeerID = "bridge:${otherPubkey.take(16)}",
+                senderNostrPubkey = otherPubkey,
+                isBridged = true
+            )
+        )
+        AppStateStore.addPublicMessage(
+            BitchatMessage(
+                id = "radio-same-name-1",
+                sender = "alice",
+                content = "local radio",
+                timestamp = ts,
+                senderPeerID = "1122334455667788",
+                isBridged = false
+            )
+        )
+
+        AppStateStore.removeBridgedMessagesFromSender(blockedPubkey.uppercase())
+
+        assertEquals(
+            listOf("bridged-other-1", "radio-same-name-1"),
+            AppStateStore.publicMessages.value.map { it.id }
+        )
+    }
 }

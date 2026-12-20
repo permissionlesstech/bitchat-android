@@ -43,6 +43,7 @@ class BridgeEngineTest {
         val radioMessages = mutableSetOf<String>()
         val activeCellChanges = mutableListOf<String?>()
         val derivedCells = mutableListOf<String>()
+        val blockedPubkeys = mutableSetOf<String>()
         val scheduledTimers = mutableListOf<Pair<Long, () -> Unit>>()
         var latestState: BridgeUiState = BridgeUiState()
 
@@ -94,6 +95,8 @@ class BridgeEngineTest {
                     timeline.any { it.messageID == eventId }
                 override fun isRadioMessagePresent(stableMessageId: String): Boolean =
                     stableMessageId in radioMessages
+                override fun isSenderBlocked(pubkeyHex: String): Boolean =
+                    blockedPubkeys.any { it.equals(pubkeyHex, ignoreCase = true) }
                 override fun deriveBridgeIdentity(cell: String): NostrIdentity {
                     derivedCells += cell
                     return ownIdentity
@@ -527,5 +530,62 @@ class BridgeEngineTest {
         assertEquals(1, h.timeline.size)
         assertEquals(1, h.latestState.participants.size)
         assertEquals(1L, h.engine.rendezvousInjected)
+    }
+
+    @Test
+    fun blockedSendersAreSuppressedOnRendezvousAndCarrierPathsAndPrunedImmediately() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+
+        // Initially unblocked sender is admitted and tracked as a participant.
+        val initial = h.remoteMeshEvent(content = "hello before block", nickname = "bob")
+        h.engine.handleRendezvousEvent(initial)
+        assertEquals(1, h.timeline.size)
+        assertEquals(1, h.latestState.participants.size)
+        assertEquals(1L, h.engine.rendezvousInjected)
+        h.fireTimers()
+
+        // Block the sender by pubkey and prune immediately (case-insensitive).
+        h.blockedPubkeys += h.remoteIdentity.publicKeyHex
+        h.engine.onSenderBlocked(h.remoteIdentity.publicKeyHex.uppercase())
+        assertTrue(h.latestState.participants.isEmpty())
+
+        // Subsequent rendezvous message is suppressed (not injected, not counted, not recorded, not downlinked).
+        val blockedRendezvousMsg = h.remoteMeshEvent(content = "blocked rendezvous msg", nickname = "bob")
+        h.engine.handleRendezvousEvent(blockedRendezvousMsg)
+        assertEquals(1, h.timeline.size)
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(1L, h.engine.rendezvousInjected)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+
+        // Subsequent rendezvous presence heartbeat is suppressed (not recorded as participant).
+        val blockedPresence = NostrProtocol.createBridgePresenceEvent(
+            cell = "u4pruy",
+            senderIdentity = h.remoteIdentity,
+            createdAtSeconds = (h.nowMs / 1000L).toInt()
+        )
+        h.engine.handleRendezvousEvent(blockedPresence)
+        assertTrue(h.latestState.participants.isEmpty())
+
+        // Subsequent FROM_BRIDGE carrier is suppressed while enabled...
+        val blockedDownlink1 = h.remoteMeshEvent(content = "blocked carrier enabled", nickname = "bob")
+        val carrier1 = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", blockedDownlink1)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier1, "gw-peer", directedToUs = false))
+        assertEquals(1, h.timeline.size)
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(0L, h.engine.downlinksReceived)
+
+        // ...and also suppressed on the passive FROM_BRIDGE path while disabled.
+        h.engine.setEnabled(false)
+        val blockedDownlink2 = h.remoteMeshEvent(content = "blocked carrier disabled", nickname = "bob")
+        val carrier2 = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", blockedDownlink2)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier2, "gw-peer", directedToUs = false))
+        assertEquals(1, h.timeline.size)
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(0L, h.engine.downlinksReceived)
     }
 }
