@@ -38,11 +38,26 @@ object AppConstants {
         const val FRAGMENT_SIZE_THRESHOLD: Int = 512
         const val MAX_FRAGMENT_SIZE: Int = 469
         const val FRAGMENT_TIMEOUT_MS: Long = 30_000L
+        /** Hard upper bound from first fragment so slow-loris drips cannot pin slots indefinitely. */
+        const val MAX_ASSEMBLY_LIFETIME_MS: Long = 5 * 60_000L
         const val CLEANUP_INTERVAL_MS: Long = 10_000L
+        /** Private-media v1 outbound fragment cap, matching iOS BLEOutboundFragmentPlanner. */
         const val MAX_FRAGMENTS_PER_ID: Int = 256
-        const val MAX_FRAGMENT_TOTAL_BYTES: Int = 1_048_576
+        /** Receive-side and public outbound fragment cap, matching iOS BLEFragmentHeader. */
+        const val MAX_REASSEMBLY_FRAGMENTS: Int = 10_000
+        /**
+         * Largest encoded frame buffered for a media fragment stream, matching iOS
+         * PacketPayloadLimits.maxFrameBytes(forType: .fileTransfer)
+         * (FileTransferLimits.maxFramedFileBytes 1,179,760 + 2,396 max frame overhead).
+         */
+        const val MAX_FRAGMENT_TOTAL_BYTES: Int = 1_182_156
         const val MAX_ACTIVE_FRAGMENT_SETS: Int = 64
         const val MAX_GLOBAL_FRAGMENT_TOTAL_BYTES: Long = 4L * 1_048_576L
+        /**
+         * Per-entry map overhead charged against MAX_GLOBAL_FRAGMENT_TOTAL_BYTES so a
+         * burst of tiny fragments cannot fill hundreds of thousands of map entries.
+         */
+        const val FRAGMENT_MAP_ENTRY_OVERHEAD_BYTES: Int = 64
     }
 
     object Security {

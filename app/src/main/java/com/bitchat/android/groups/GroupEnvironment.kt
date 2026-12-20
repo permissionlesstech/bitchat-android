@@ -1,0 +1,144 @@
+package com.bitchat.android.groups
+
+import androidx.annotation.StringRes
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.nostr.NostrIdentity
+
+/** Someone who could be added to a group, with keys proven over an earlier Noise session. */
+data class GroupContact(
+    val fingerprint: String,
+    /** Null until the person's signing key has been authenticated. */
+    val signingKey: ByteArray?,
+    val nickname: String,
+    val groupSupport: GroupSupport,
+    val isOnMesh: Boolean,
+    val nostrPubkeyHex: String?
+) {
+    val isReachable: Boolean get() = isOnMesh || nostrPubkeyHex != null
+
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is GroupContact &&
+                fingerprint == other.fingerprint &&
+                signingKey.contentEquals(other.signingKey) &&
+                nickname == other.nickname &&
+                groupSupport == other.groupSupport &&
+                isOnMesh == other.isOnMesh &&
+                nostrPubkeyHex == other.nostrPubkeyHex)
+
+    override fun hashCode(): Int = fingerprint.hashCode()
+}
+
+/** Whether a person's app can take part in private groups. */
+enum class GroupSupport {
+    SUPPORTED,
+    UNSUPPORTED,
+    UNKNOWN;
+
+    companion object {
+        fun from(capabilities: PeerCapabilities?, hasVerifiedAnnouncement: Boolean) = when {
+            capabilities?.contains(PeerCapabilities.GROUPS) == true -> SUPPORTED
+            capabilities != null || hasVerifiedAnnouncement -> UNSUPPORTED
+            else -> UNKNOWN
+        }
+    }
+}
+
+/**
+ * Everything the group logic needs from the rest of the app.
+ *
+ * All calls, scheduled actions and callbacks run on the one thread that owns the group state.
+ */
+internal interface GroupEnvironment {
+    val nowMs: Long
+    val nickname: String
+    val myPeerID: String
+    fun myFingerprint(): String?
+    fun mySigningKey(): ByteArray?
+    fun sign(data: ByteArray): ByteArray?
+    fun myNostrIdentity(): NostrIdentity?
+
+    fun contacts(): List<GroupContact>
+    /** The member's peer ID if an authenticated Noise session with them is up. */
+    fun connectedPeerID(fingerprint: String): String?
+    /** Starts a session if the member is in range without one. */
+    fun requestSession(fingerprint: String)
+    fun isBlocked(fingerprint: String): Boolean
+    /** Nostr key exchanged directly with a favorite. */
+    fun favoriteNostrPubkeyHex(fingerprint: String): String?
+
+    /** Requires a peer ID from [connectedPeerID]. */
+    fun sendState(payload: ByteArray, kind: PendingState, peerID: String)
+    fun broadcastMessage(payload: ByteArray)
+
+    val isNostrConnected: Boolean
+    /** [onResult] gets true once a relay has accepted the event. */
+    fun sendStateViaNostr(
+        payload: ByteArray,
+        kind: PendingState,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    )
+    fun sendMessageViaNostr(payload: ByteArray, pubkeyHex: String, onResult: (Boolean) -> Unit)
+
+    /** Returns false if the message is already known. */
+    fun appendMessage(conversationID: String, message: BitchatMessage): Boolean
+    /** The messages shown in [conversationID], oldest first. */
+    fun conversation(conversationID: String): List<BitchatMessage>
+    fun setDeliveryStatus(messageID: String, status: DeliveryStatus)
+    fun deleteConversation(conversationID: String)
+    /** Shows a system line on the public timeline. */
+    fun addSystemMessage(text: String)
+    fun isViewing(conversationID: String): Boolean
+    fun notify(conversationID: String, title: String, text: String)
+
+    fun text(@StringRes id: Int, vararg arguments: Any): String
+    fun schedule(delayMs: Long, action: () -> Unit): Cancellable
+
+    fun interface Cancellable {
+        fun cancel()
+    }
+}
+
+/** Adds a system line to a group chat. */
+internal fun GroupEnvironment.addGroupSystemMessage(conversationID: String, text: String) {
+    appendMessage(
+        conversationID,
+        BitchatMessage(
+            sender = "system",
+            content = text,
+            timestamp = java.util.Date(nowMs),
+            isPrivate = true
+        )
+    )
+}
+
+/**
+ * Best known Nostr key of a member. A key exchanged directly with a favorite wins over what the
+ * group roster says.
+ */
+internal fun GroupEnvironment.nostrPubkeyHex(member: GroupMember): String? =
+    favoriteNostrPubkeyHex(member.fingerprint) ?: member.nostrPubkeyHex
+
+/** Fills in our own and every known Nostr key, so that other members learn the routes too. */
+internal fun GroupEnvironment.withKnownRoutes(
+    members: List<GroupMember>,
+    record: GroupRecord?
+): List<GroupMember> {
+    val ownFingerprint = myFingerprint()
+    return members.map { member ->
+        val known = if (member.fingerprint == ownFingerprint) {
+            myNostrIdentity()?.publicKeyHex?.lowercase()
+        } else {
+            favoriteNostrPubkeyHex(member.fingerprint)
+                ?: record?.verifiedRoutes?.get(member.fingerprint)
+                    ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
+                    ?.nostrPubkeyHex
+        }
+        val fallback = member.nostrPubkeyHex
+            ?: record?.group?.member(member.fingerprint)?.nostrPubkeyHex
+        member.copy(nostrPubkeyHex = known ?: fallback)
+    }
+}

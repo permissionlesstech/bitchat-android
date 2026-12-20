@@ -21,6 +21,8 @@ enum class NoisePayloadType(val value: UByte) {
     PRIVATE_MESSAGE(0x01u),     // Private chat message with TLV encoding
     READ_RECEIPT(0x02u),        // Message was read
     DELIVERED(0x03u),           // Message was delivered
+    GROUP_INVITE(0x06u),        // Admin-signed private-group state
+    GROUP_KEY_UPDATE(0x07u),    // Admin-signed roster or key change, or a key request
     VOICE_FRAME(0x08u),         // Ephemeral live push-to-talk frame
     VERIFY_CHALLENGE(0x10u),    // Verification challenge
     VERIFY_RESPONSE(0x11u),     // Verification response
@@ -117,92 +119,91 @@ data class PrivateMessagePacket(
     val content: String
 ) : Parcelable {
 
-    /**
-     * TLV types matching iOS implementation exactly
-     */
-    private enum class TLVType(val value: UByte) {
-        MESSAGE_ID(0x00u),
-        CONTENT(0x01u);
-        
+    private enum class TLVType(val value: Byte, val lengthBytes: Int) {
+        MESSAGE_ID(0x00, lengthBytes = 1),
+        CONTENT(0x01, lengthBytes = 1),
+        /** Content too long for [CONTENT]. Clients that predate it drop the whole message. */
+        EXTENDED_CONTENT(0x02, lengthBytes = 2);
+
         companion object {
-            fun fromValue(value: UByte): TLVType? {
-                return values().find { it.value == value }
-            }
+            fun fromValue(value: Byte): TLVType? = entries.find { it.value == value }
         }
     }
 
     /**
-     * Encode to TLV binary data - exactly like iOS
-     * Format: [type][length][value] for each field
+     * Encode to TLV binary data: `[type][length][value]` for each field, lengths big-endian.
+     *
+     * Returns null if a field does not fit. [allowExtendedContent] opts in to content beyond
+     * 255 bytes, which older clients cannot read.
      */
-    fun encode(): ByteArray? {
+    fun encode(allowExtendedContent: Boolean = false): ByteArray? {
         val messageIDData = messageID.toByteArray(Charsets.UTF_8)
         val contentData = content.toByteArray(Charsets.UTF_8)
-        
-        // Check size limits (TLV length field is 1 byte = max 255)
-        if (messageIDData.size > 255 || contentData.size > 255) {
-            return null
+        if (messageIDData.size > MAX_SHORT_VALUE_BYTES) return null
+        val contentType = when {
+            contentData.size <= MAX_SHORT_VALUE_BYTES -> TLVType.CONTENT
+            allowExtendedContent && contentData.size <= MAX_EXTENDED_CONTENT_BYTES ->
+                TLVType.EXTENDED_CONTENT
+            else -> return null
         }
-        
-        val result = mutableListOf<Byte>()
-        
-        // TLV for messageID
-        result.add(TLVType.MESSAGE_ID.value.toByte())
-        result.add(messageIDData.size.toByte())
-        result.addAll(messageIDData.toList())
-        
-        // TLV for content
-        result.add(TLVType.CONTENT.value.toByte())
-        result.add(contentData.size.toByte())
-        result.addAll(contentData.toList())
-        
-        return result.toByteArray()
+        return field(TLVType.MESSAGE_ID, messageIDData) + field(contentType, contentData)
     }
-    
+
+    private fun field(type: TLVType, value: ByteArray): ByteArray {
+        val length = ByteArray(type.lengthBytes) { index ->
+            (value.size ushr (8 * (type.lengthBytes - 1 - index))).toByte()
+        }
+        return byteArrayOf(type.value) + length + value
+    }
+
     companion object {
-        /**
-         * Decode from TLV binary data - exactly like iOS
-         */
+        private const val MAX_SHORT_VALUE_BYTES = 255
+        const val MAX_EXTENDED_CONTENT_BYTES = 16_000
+
+        /** Longest text every client can read in a private message, in UTF-8 bytes. */
+        const val MAX_PLAIN_CONTENT_BYTES = MAX_SHORT_VALUE_BYTES
+
+        /** Decode from TLV binary data. Unknown, repeated or malformed fields reject the message. */
         fun decode(data: ByteArray): PrivateMessagePacket? {
             var offset = 0
             var messageID: String? = null
             var content: String? = null
-            
+
             while (offset + 2 <= data.size) {
-                // Read TLV type
-                val typeValue = data[offset].toUByte()
-                val type = TLVType.fromValue(typeValue) ?: return null
+                val type = TLVType.fromValue(data[offset]) ?: return null
                 offset += 1
-                
-                // Read TLV length
-                val length = data[offset].toUByte().toInt()
-                offset += 1
-                
-                // Check bounds
+
+                if (offset + type.lengthBytes > data.size) return null
+                var length = 0
+                repeat(type.lengthBytes) { length = (length shl 8) or (data[offset++].toInt() and 0xFF) }
                 if (offset + length > data.size) return null
-                
-                // Read TLV value
-                val value = data.copyOfRange(offset, offset + length)
+
+                val value = try {
+                    data.decodeToString(offset, offset + length, throwOnInvalidSequence = true)
+                } catch (_: CharacterCodingException) {
+                    return null
+                }
                 offset += length
-                
+
                 when (type) {
                     TLVType.MESSAGE_ID -> {
-                        messageID = String(value, Charsets.UTF_8)
+                        if (messageID != null) return null
+                        messageID = value
                     }
-                    TLVType.CONTENT -> {
-                        content = String(value, Charsets.UTF_8)
+                    TLVType.CONTENT, TLVType.EXTENDED_CONTENT -> {
+                        if (content != null || length > MAX_EXTENDED_CONTENT_BYTES) return null
+                        content = value
                     }
                 }
             }
-            
-            return if (messageID != null && content != null) {
-                PrivateMessagePacket(messageID, content)
-            } else {
-                null
-            }
+
+            return PrivateMessagePacket(
+                messageID = messageID ?: return null,
+                content = content ?: return null
+            )
         }
     }
-    
+
     override fun toString(): String {
         return "PrivateMessagePacket(messageID='$messageID', content='${content.take(50)}${if (content.length > 50) "..." else ""}')"
     }

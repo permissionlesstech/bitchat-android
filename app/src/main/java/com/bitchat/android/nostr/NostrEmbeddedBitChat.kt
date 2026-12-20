@@ -5,6 +5,7 @@ import android.util.Log
 import com.bitchat.android.mesh.MeshPacketUtils
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.services.ContactIdentityResolver
@@ -30,14 +31,7 @@ object NostrEmbeddedBitChat {
         senderPeerID: String
     ): String? {
         try {
-            // TLV-encode the private message
-            val pm = PrivateMessagePacket(messageID = messageID, content = content)
-            val tlv = pm.encode() ?: return null
-            
-            // Prefix with NoisePayloadType
-            val payload = ByteArray(1 + tlv.size)
-            payload[0] = NoisePayloadType.PRIVATE_MESSAGE.value.toByte()
-            System.arraycopy(tlv, 0, payload, 1, tlv.size)
+            val payload = privateMessagePayload(content, messageID) ?: return null
             
             // Determine 8-byte recipient ID to embed
             val recipientIDHex = normalizeRecipientPeerID(recipientPeerID)
@@ -147,12 +141,7 @@ object NostrEmbeddedBitChat {
         messageID: String
     ): String? {
         try {
-            val pm = PrivateMessagePacket(messageID = messageID, content = content)
-            val tlv = pm.encode() ?: return null
-            
-            val payload = ByteArray(1 + tlv.size)
-            payload[0] = NoisePayloadType.PRIVATE_MESSAGE.value.toByte()
-            System.arraycopy(tlv, 0, payload, 1, tlv.size)
+            val payload = privateMessagePayload(content, messageID) ?: return null
             
             val packet = BitchatPacket(
                 version = 1u,
@@ -173,6 +162,64 @@ object NostrEmbeddedBitChat {
         }
     }
     
+    /** Wraps a signed private-group state or key request for the member who owns [recipientPubkeyHex]. */
+    fun encodeGroupStateForNostr(
+        type: NoisePayloadType,
+        payload: ByteArray,
+        recipientPubkeyHex: String,
+        senderPeerID: String
+    ): String? {
+        if (type != NoisePayloadType.GROUP_INVITE && type != NoisePayloadType.GROUP_KEY_UPDATE) {
+            return null
+        }
+        return encodeGroupPacket(
+            MessageType.NOISE_ENCRYPTED,
+            byteArrayOf(type.value.toByte()) + payload,
+            recipientPubkeyHex,
+            senderPeerID
+        )
+    }
+
+    /** Wraps an already encrypted private-group message for one member. */
+    fun encodeGroupMessageForNostr(
+        payload: ByteArray,
+        recipientPubkeyHex: String,
+        senderPeerID: String
+    ): String? =
+        encodeGroupPacket(MessageType.GROUP_MESSAGE, payload, recipientPubkeyHex, senderPeerID)
+
+    private fun encodeGroupPacket(
+        type: MessageType,
+        payload: ByteArray,
+        recipientPubkeyHex: String,
+        senderPeerID: String
+    ): String? = try {
+        BitchatPacket(
+            version = if (payload.size > 0xffff) 2u else 1u,
+            type = type.value,
+            senderID = hexStringToByteArray(senderPeerID),
+            recipientID = hexStringToByteArray(recipientPubkeyHex.take(2 * SENDER_ID_SIZE)),
+            timestamp = System.currentTimeMillis().toULong(),
+            payload = payload,
+            signature = null,
+            ttl = com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS
+        ).toBinaryData()?.let { "bitchat1:" + base64URLEncode(it) }
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to encode group payload for Nostr: ${e.message}")
+        null
+    }
+
+    /**
+     * Only media references may exceed 255 bytes. Plain text keeps the old limit, because clients
+     * without extended content would silently drop it.
+     */
+    private fun privateMessagePayload(content: String, messageID: String): ByteArray? {
+        val tlv = PrivateMessagePacket(messageID = messageID, content = content)
+            .encode(allowExtendedContent = RemoteMediaReference.parse(content) != null)
+            ?: return null
+        return byteArrayOf(NoisePayloadType.PRIVATE_MESSAGE.value.toByte()) + tlv
+    }
+
     /**
      * Sender ID for the recipient-less envelopes above. They go out under a
      * per-geohash identity (and as the acks for inbound account DMs), where no
