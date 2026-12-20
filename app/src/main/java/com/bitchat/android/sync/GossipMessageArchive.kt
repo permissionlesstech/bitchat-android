@@ -28,7 +28,7 @@ import java.nio.file.StandardCopyOption
  * - 4-byte uint31 packet count
  * - Repeated: 4-byte length + unpadded [BinaryProtocol.encode] packet bytes
  */
-class GossipMessageArchive internal constructor(
+open class GossipMessageArchive internal constructor(
     private val file: File,
     private val maxPackets: Int = DEFAULT_MAX_PACKETS,
     private val maxTotalBytes: Int = DEFAULT_MAX_TOTAL_BYTES
@@ -41,7 +41,7 @@ class GossipMessageArchive internal constructor(
      * Loads fresh, signed public broadcast MESSAGE packets from disk. Truncated or corrupt
      * files/trailers are safely ignored without throwing.
      */
-    fun load(
+    open fun load(
         nowMs: Long = System.currentTimeMillis(),
         maxAgeMs: Long = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS,
         maxFutureSkewMs: Long = BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
@@ -97,7 +97,7 @@ class GossipMessageArchive internal constructor(
      * Atomically writes the newest archivable (signed broadcast MESSAGE) packets within
      * [maxPackets] and [maxTotalBytes]. Writing an empty set removes the archive file cleanly.
      */
-    fun save(packets: List<BitchatPacket>): Boolean = synchronized(lock) {
+    open fun save(packets: List<BitchatPacket>): Boolean = synchronized(lock) {
         val archivable = packets
             .asSequence()
             .filter(::isArchivable)
@@ -163,7 +163,7 @@ class GossipMessageArchive internal constructor(
     }
 
     /** Removes both the archive file and any temporary staging file. */
-    fun wipe(): Boolean = synchronized(lock) {
+    open fun wipe(): Boolean = synchronized(lock) {
         listOf(file, tempFile()).all { !it.exists() || it.delete() }
     }
 

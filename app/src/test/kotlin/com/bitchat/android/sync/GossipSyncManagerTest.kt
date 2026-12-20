@@ -388,6 +388,68 @@ class GossipSyncManagerTest {
         assertEquals(listOf("first", "second"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
     }
 
+    @Test
+    fun `overlapping persistNow flushes preserve revision order and never overwrite with older snapshot`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/ordered-revisions.bin")
+        val savedSnapshots = mutableListOf<List<String>>()
+        val archive = object : GossipMessageArchive(archiveFile) {
+            override fun save(packets: List<BitchatPacket>): Boolean {
+                savedSnapshots.add(packets.map { String(it.payload) })
+                return super.save(packets)
+            }
+        }
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, archive = archive)
+
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 2_000L, "first"))
+        assertNotNull(manager.persistNow())
+        manager.onPublicPacketSeen(signedMessage(peerB, baseNowMs - 1_000L, "second"))
+        assertNotNull(manager.persistNow())
+
+        scope.runCurrent()
+        assertEquals(listOf(listOf("first", "second")), savedSnapshots)
+        assertEquals(listOf("first", "second"), archive.load(nowMs = nowMs.get()).map { String(it.payload) })
+        assertEquals(null, manager.persistNow())
+    }
+
+    @Test
+    fun `failed archive wipe after clear remains dirty and retries on maintenance until deleted`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val archiveFile = File(tempFolder.root, "sync/retry-wipe.bin")
+        var wipeAttempts = 0
+        val archive = object : GossipMessageArchive(archiveFile) {
+            override fun wipe(): Boolean {
+                wipeAttempts++
+                return if (wipeAttempts == 1) false else super.wipe()
+            }
+        }
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, archive = archive)
+        manager.start()
+
+        manager.onPublicPacketSeen(signedMessage(peerA, baseNowMs - 1_000L, "to-clear"))
+        assertNotNull(manager.persistNow())
+        scope.runCurrent()
+        assertTrue(archiveFile.exists())
+
+        // /clear attempts an immediate wipe, which fails transiently on attempt 1.
+        manager.removeAllPublicMessages()
+        scope.runCurrent()
+        assertEquals(1, wipeAttempts)
+        assertTrue("Archive file should remain present after failed first wipe", archiveFile.exists())
+
+        // Maintenance loop must stay awake and retry the pending wipe on the next interval.
+        scope.advanceTimeBy(com.bitchat.android.util.AppConstants.Sync.CLEANUP_INTERVAL_MS + 1L)
+        scope.runCurrent()
+        assertEquals(2, wipeAttempts)
+        assertFalse("Retried wipe should delete the cleared archive", archiveFile.exists())
+        assertEquals(null, manager.persistNow())
+        manager.stop()
+    }
+
     private fun createManager(
         scope: TestScope,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,

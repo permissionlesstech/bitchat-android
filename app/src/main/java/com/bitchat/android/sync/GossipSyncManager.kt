@@ -122,17 +122,31 @@ class GossipSyncManager(
 
     // Archive coordination: all file I/O runs serialized off the caller/main thread on a
     // SupervisorJob-backed single-threaded IO dispatcher so stop() flushes survive serviceScope
-    // teardown, and every generation check + save/wipe executes atomically under archiveIoLock.
-    // Revision counters are guarded by synchronized(messages) so snapshot capture and dirty-state
-    // tracking are atomic with message mutations.
+    // teardown. Operations are enqueued onto archiveOpQueue inside synchronized(messages) in
+    // exact revision order, and every generation/revision check + save/wipe executes atomically
+    // under archiveIoLock so older snapshots can never overwrite newer revisions or cleared state.
+    private sealed class ArchiveOp(val generation: Long, val revision: Long) {
+        class Save(generation: Long, revision: Long, val snapshot: List<BitchatPacket>) :
+            ArchiveOp(generation, revision)
+
+        class Wipe(generation: Long, revision: Long) : ArchiveOp(generation, revision)
+    }
+
+    private enum class ArchiveWriteOutcome { WRITTEN, STALE, FAILED }
+
     private val archiveRestored = AtomicBoolean(false)
     private val archiveGeneration = AtomicLong(0L)
     private var archiveRevision: Long = 0L
     private var archiveScheduledRevision: Long = 0L
     private var archivePersistedRevision: Long = 0L
+    private var archivePendingWipe: Boolean = false
+    private val archiveOpQueue = ArrayDeque<ArchiveOp>()
+    private var archiveDrainJob: Job? = null
     @OptIn(ExperimentalCoroutinesApi::class)
     private val archiveIoScope = CoroutineScope(SupervisorJob() + ioDispatcher.limitedParallelism(1))
     private val archiveIoLock = Any()
+    private var archiveLastWrittenGeneration: Long = -1L
+    private var archiveLastWrittenRevision: Long = 0L
 
     // Snapshot & GCS payload cache per SyncTypeFlags, invalidated on any packet/config change
     private data class CachedSnapshot(
@@ -256,22 +270,36 @@ class GossipSyncManager(
 
     @Synchronized
     fun clear(wipeArchive: Boolean = false) {
-        var wipeGeneration: Long? = null
         synchronized(pendingSyncResponses) {
             pendingSyncResponses.clear()
             responseJob?.cancel()
             responseJob = null
         }
         restoreJob?.cancel(); restoreJob = null
-        synchronized(messages) {
+        val wipeJob = synchronized(messages) {
             messages.clear()
             if (wipeArchive) {
-                wipeGeneration = archiveGeneration.incrementAndGet()
+                val wipeGen = archiveGeneration.incrementAndGet()
                 archiveRestored.set(true)
+                val nextRev = ++archiveRevision
+                if (archive != null) {
+                    archiveScheduledRevision = nextRev
+                    archivePendingWipe = true
+                    scheduleArchiveOpLocked(ArchiveOp.Wipe(wipeGen, nextRev))
+                } else {
+                    archiveScheduledRevision = nextRev
+                    archivePersistedRevision = nextRev
+                    archivePendingWipe = false
+                    null
+                }
+            } else {
+                if (!archivePendingWipe) {
+                    val nextRev = ++archiveRevision
+                    archiveScheduledRevision = nextRev
+                    archivePersistedRevision = nextRev
+                }
+                null
             }
-            archiveRevision++
-            archiveScheduledRevision = archiveRevision
-            archivePersistedRevision = archiveRevision
         }
         synchronized(groupMessages) { groupMessages.clear() }
         synchronized(fragments) { fragments.clear() }
@@ -279,11 +307,9 @@ class GossipSyncManager(
         latestAnnouncementByPeer.clear()
         peerResponseTimestamps.clear()
         invalidateSnapshotCache(clearReferences = true)
-        if (wipeArchive && archive != null && wipeGeneration != null) {
-            val expectedGen = wipeGeneration
-            archiveIoScope.launch {
-                wipeArchiveIfCurrent(expectedGen)
-            }
+        if (wipeJob != null) {
+            cleanupWakeup.trySend(Unit)
+            wipeJob.start()
         }
         Log.d(TAG, "Cleared gossip sync caches (wipeArchive=$wipeArchive)")
     }
@@ -291,33 +317,42 @@ class GossipSyncManager(
     /** Schedules an off-main-thread flush of the dirty public message archive (e.g. on stop/background). */
     fun persistNow(): Job? {
         if (archive == null) return null
-        val capture = synchronized(messages) {
+        val job = synchronized(messages) {
             if (archiveRevision <= archiveScheduledRevision) return null
             val gen = archiveGeneration.get()
             val rev = archiveRevision
             archiveScheduledRevision = rev
-            Triple(gen, rev, messages.values.filter { it.signature?.isNotEmpty() == true })
-        }
-        val (gen, rev, snapshot) = capture
-        return archiveIoScope.launch {
-            val saved = persistArchiveSnapshotIfCurrent(gen, snapshot)
-            synchronized(messages) {
-                if (archiveGeneration.get() == gen) {
-                    if (saved) {
-                        if (rev > archivePersistedRevision) archivePersistedRevision = rev
-                    } else if (archiveScheduledRevision == rev) {
-                        archiveScheduledRevision = archivePersistedRevision
-                    }
-                }
+            val op = if (archivePendingWipe) {
+                ArchiveOp.Wipe(gen, rev)
+            } else {
+                ArchiveOp.Save(
+                    gen,
+                    rev,
+                    messages.values.filter { it.signature?.isNotEmpty() == true }
+                )
             }
+            scheduleArchiveOpLocked(op)
         }
+        job.start()
+        return job
     }
 
     /** Suspends until all previously queued archive save/wipe tasks have completed on [archiveIoScope]. */
     suspend fun awaitArchiveIdle() {
-        val done = CompletableDeferred<Unit>()
-        archiveIoScope.launch { done.complete(Unit) }
-        done.await()
+        while (true) {
+            val pending = synchronized(messages) { archiveDrainJob }
+            if (pending != null) {
+                pending.start()
+                pending.join()
+                continue
+            }
+            val done = CompletableDeferred<Unit>()
+            archiveIoScope.launch { done.complete(Unit) }
+            done.await()
+            if (synchronized(messages) { archiveOpQueue.isEmpty() && archiveDrainJob == null }) {
+                return
+            }
+        }
     }
 
     fun scheduleInitialSync(delayMs: Long = 5_000L) {
@@ -369,6 +404,7 @@ class GossipSyncManager(
                     trimMapByCountLocked(messages, cap)
                     if (archive != null && packet.signature?.isNotEmpty() == true) {
                         archiveRevision++
+                        archivePendingWipe = false
                     }
                 }
                 invalidateSnapshotCache()
@@ -818,22 +854,96 @@ class GossipSyncManager(
         persistNow()
     }
 
-    private fun persistArchiveSnapshotIfCurrent(
-        expectedGeneration: Long,
-        packets: List<BitchatPacket>
-    ): Boolean {
-        val store = archive ?: return true
-        return synchronized(archiveIoLock) {
-            if (archiveGeneration.get() != expectedGeneration) return@synchronized true
-            store.save(packets)
+    private fun scheduleArchiveOpLocked(op: ArchiveOp): Job {
+        archiveOpQueue.removeAll { existing ->
+            existing.generation < op.generation ||
+                (existing.generation == op.generation && existing.revision <= op.revision)
+        }
+        archiveOpQueue.addLast(op)
+        val existing = archiveDrainJob
+        if (existing != null && !existing.isCompleted && !existing.isCancelled) {
+            return existing
+        }
+        val job = archiveIoScope.launch(start = CoroutineStart.LAZY) {
+            drainArchiveOps()
+        }
+        archiveDrainJob = job
+        return job
+    }
+
+    private suspend fun drainArchiveOps() {
+        val self = currentCoroutineContext()[Job]
+        try {
+            while (true) {
+                val op = synchronized(messages) {
+                    if (archiveOpQueue.isEmpty()) {
+                        if (archiveDrainJob === self) {
+                            archiveDrainJob = null
+                        }
+                        return
+                    }
+                    archiveOpQueue.removeFirst()
+                }
+                executeArchiveOp(op)
+            }
+        } finally {
+            synchronized(messages) {
+                if (archiveDrainJob === self) {
+                    archiveDrainJob = null
+                }
+            }
         }
     }
 
-    private fun wipeArchiveIfCurrent(expectedGeneration: Long): Boolean {
-        val store = archive ?: return true
-        return synchronized(archiveIoLock) {
-            if (archiveGeneration.get() != expectedGeneration) return@synchronized true
-            store.wipe()
+    private fun executeArchiveOp(op: ArchiveOp) {
+        val store = archive ?: return
+        val outcome = synchronized(archiveIoLock) {
+            val currentGen = archiveGeneration.get()
+            if (currentGen != op.generation) {
+                ArchiveWriteOutcome.STALE
+            } else if (op.generation < archiveLastWrittenGeneration ||
+                (op.generation == archiveLastWrittenGeneration && op.revision <= archiveLastWrittenRevision)
+            ) {
+                ArchiveWriteOutcome.STALE
+            } else {
+                val ok = when (op) {
+                    is ArchiveOp.Save -> store.save(op.snapshot)
+                    is ArchiveOp.Wipe -> store.wipe()
+                }
+                if (ok) {
+                    archiveLastWrittenGeneration = op.generation
+                    archiveLastWrittenRevision = op.revision
+                    ArchiveWriteOutcome.WRITTEN
+                } else {
+                    ArchiveWriteOutcome.FAILED
+                }
+            }
+        }
+
+        var shouldWakeMaintenance = false
+        synchronized(messages) {
+            if (archiveGeneration.get() == op.generation) {
+                when (outcome) {
+                    ArchiveWriteOutcome.WRITTEN -> {
+                        if (op.revision > archivePersistedRevision) {
+                            archivePersistedRevision = op.revision
+                        }
+                        if (op is ArchiveOp.Wipe && archiveRevision == op.revision) {
+                            archivePendingWipe = false
+                        }
+                    }
+                    ArchiveWriteOutcome.STALE -> Unit
+                    ArchiveWriteOutcome.FAILED -> {
+                        if (archiveScheduledRevision == op.revision) {
+                            archiveScheduledRevision = archivePersistedRevision
+                        }
+                        shouldWakeMaintenance = true
+                    }
+                }
+            }
+        }
+        if (shouldWakeMaintenance) {
+            cleanupWakeup.trySend(Unit)
         }
     }
 
@@ -925,17 +1035,27 @@ class GossipSyncManager(
     fun removePublicMessagesFrom(peerID: String) {
         val key = peerID.lowercase()
         val removedAnnouncement = latestAnnouncementByPeer.remove(key) != null
-        val (gen, rev, snapshot, removedMessages) = synchronized(messages) {
+        val (removedMessages, archiveJob) = synchronized(messages) {
             val nextGen = archiveGeneration.incrementAndGet()
             val removed = messages.values.removeAll { it.senderID.toHexString() == key }
             val nextRev = ++archiveRevision
-            archiveScheduledRevision = nextRev
-            val snap = if (archive != null) {
-                messages.values.filter { it.signature?.isNotEmpty() == true }
+            val job = if (archive != null) {
+                archiveScheduledRevision = nextRev
+                val snap = messages.values.filter { it.signature?.isNotEmpty() == true }
+                archivePendingWipe = snap.isEmpty()
+                val op = if (snap.isEmpty()) {
+                    ArchiveOp.Wipe(nextGen, nextRev)
+                } else {
+                    ArchiveOp.Save(nextGen, nextRev, snap)
+                }
+                scheduleArchiveOpLocked(op)
             } else {
-                emptyList()
+                archiveScheduledRevision = nextRev
+                archivePersistedRevision = nextRev
+                archivePendingWipe = false
+                null
             }
-            ArchivePruneCapture(nextGen, nextRev, snap, removed)
+            removed to job
         }
         val removedFragments = synchronized(fragments) {
             fragments.values.removeAll { it.senderID.toHexString() == key }
@@ -946,49 +1066,41 @@ class GossipSyncManager(
         if (removedAnnouncement || removedMessages || removedFragments || removedFiles) {
             invalidateSnapshotCache()
         }
-        if (archive != null) {
-            archiveIoScope.launch {
-                val saved = persistArchiveSnapshotIfCurrent(gen, snapshot)
-                synchronized(messages) {
-                    if (archiveGeneration.get() == gen) {
-                        if (saved) {
-                            if (rev > archivePersistedRevision) archivePersistedRevision = rev
-                        } else if (archiveScheduledRevision == rev) {
-                            archiveScheduledRevision = archivePersistedRevision
-                        }
-                    }
-                }
-            }
+        if (archiveJob != null) {
+            cleanupWakeup.trySend(Unit)
+            archiveJob.start()
         }
     }
-
-    private data class ArchivePruneCapture(
-        val gen: Long,
-        val rev: Long,
-        val snapshot: List<BitchatPacket>,
-        val removedMessages: Boolean
-    )
 
     /**
      * Drops all cached public messages (e.g. when the user runs `/clear` on the main mesh timeline)
      * and wipes the public message archive immediately.
      */
     fun removeAllPublicMessages() {
-        val (gen, changed) = synchronized(messages) {
+        val (changed, wipeJob) = synchronized(messages) {
             val nextGen = archiveGeneration.incrementAndGet()
+            archiveRestored.set(true)
             val hadAny = messages.isNotEmpty()
             messages.clear()
-            archiveRevision++
-            archiveScheduledRevision = archiveRevision
-            archivePersistedRevision = archiveRevision
-            nextGen to hadAny
+            val nextRev = ++archiveRevision
+            val job = if (archive != null) {
+                archiveScheduledRevision = nextRev
+                archivePendingWipe = true
+                scheduleArchiveOpLocked(ArchiveOp.Wipe(nextGen, nextRev))
+            } else {
+                archiveScheduledRevision = nextRev
+                archivePersistedRevision = nextRev
+                archivePendingWipe = false
+                null
+            }
+            hadAny to job
         }
         if (changed) {
             invalidateSnapshotCache(clearReferences = true)
         }
-        if (archive == null) return
-        archiveIoScope.launch {
-            wipeArchiveIfCurrent(gen)
+        if (wipeJob != null) {
+            cleanupWakeup.trySend(Unit)
+            wipeJob.start()
         }
     }
 
