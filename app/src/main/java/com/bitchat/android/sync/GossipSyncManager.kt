@@ -1090,8 +1090,26 @@ class GossipSyncManager(
         }
 
         // Stable tie-breaking makes equal caches advertise the same window on different nodes.
-        candidates.sortWith(compareByDescending<Pair<String, BitchatPacket>> { it.second.timestamp }
-            .thenBy { it.first })
+        // Clamp future-dated ANNOUNCE sort timestamps to the broadcast future-skew ceiling so +10m
+        // announces cannot starve legitimate +2m messages out of the primary GCS filter.
+        val maxFutureTimestamp = (
+            if (now > Long.MAX_VALUE - BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS) {
+                Long.MAX_VALUE
+            } else {
+                now + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS
+            }
+            ).coerceAtLeast(0L).toULong()
+        candidates.sortWith(
+            compareByDescending<Pair<String, BitchatPacket>> { (_, packet) ->
+                if (packet.type == MessageType.ANNOUNCE.value) {
+                    minOf(packet.timestamp, maxFutureTimestamp)
+                } else {
+                    packet.timestamp
+                }
+            }
+                .thenBy { if (it.second.type == MessageType.ANNOUNCE.value) 1 else 0 }
+                .thenBy { it.first }
+        )
         val limit = minOf(cap, GCSFilter.estimateMaxElementsForSize(maxBytes, GCSFilter.deriveP(fpr)))
         val selectedById = linkedMapOf<String, BitchatPacket>()
         for ((id, packet) in candidates) {
@@ -1101,7 +1119,14 @@ class GossipSyncManager(
                 announcements[sender]?.takeUnless { it.first in selectedById }
             } else null
             val required = if (announcement == null) 1 else 2
-            if (selectedById.size + required > limit) break
+            if (selectedById.size + required > limit) {
+                if (selectedById.isEmpty() && required > limit && limit >= 1) {
+                    // When limit == 1 cannot fit both a message and its sender announce, admit
+                    // the candidate packet itself rather than emitting an empty GCS filter.
+                    selectedById[id] = packet
+                }
+                break
+            }
             // Keep every prefix dependency-closed: filter encoding may trim its tail.
             if (announcement != null) selectedById[announcement.first] = announcement.second
             selectedById[id] = packet

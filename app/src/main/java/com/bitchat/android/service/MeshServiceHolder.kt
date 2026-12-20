@@ -8,6 +8,7 @@ import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.sync.GossipSyncManager
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Process-wide holder to share a single BluetoothMeshService instance
@@ -16,13 +17,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 object MeshServiceHolder {
     private const val TAG = "MeshServiceHolder"
     private val panicSuspended = AtomicBoolean(false)
+    private val panicGeneration = AtomicLong(0L)
+
+    /** True while panic teardown/wipe is active and services must not be started or recreated. */
+    fun isPanicSuspended(): Boolean = panicSuspended.get()
 
     @VisibleForTesting
-    internal fun isSuspendedForPanic(): Boolean = panicSuspended.get()
+    internal fun isSuspendedForPanic(): Boolean = isPanicSuspended()
+
+    internal fun currentPanicGeneration(): Long = panicGeneration.get()
 
     /** Allows mesh services and shared gossip to be created again after a confirmed panic wipe. */
+    @Synchronized
     fun resumeAfterPanic() {
-        panicSuspended.set(false)
+        if (panicSuspended.compareAndSet(true, false)) {
+            panicGeneration.incrementAndGet()
+        }
     }
 
     @Volatile
@@ -207,9 +217,9 @@ object MeshServiceHolder {
         // Tear down Wi-Fi Aware outside our monitor so it can safely detach from shared gossip.
         try { com.bitchat.android.wifiaware.WifiAwareController.stop() } catch (_: Exception) { }
         synchronized(this) {
-            panicSuspended.set(false)
             // Stop first so any dirty public archive is persisted before in-memory teardown,
             // and preserve the persisted archive across ordinary service stop/restarts.
+            // Never clear panicSuspended here; only explicit resumeAfterPanic() may lift panic suspension.
             val retiring = sharedGossipSyncManager
             try { retiring?.stop() } catch (_: Exception) { }
             try { retiring?.clear(wipeArchive = false) } catch (_: Exception) { }
@@ -228,12 +238,33 @@ object MeshServiceHolder {
      * Panic teardown: immediately stops both Wi-Fi Aware and BLE transports (without leave
      * delays), wipes the shared gossip archive BEFORE stopping it so `persistNow()` cannot
      * resurrect `public-messages.bin`, and clears all holder references.
+     *
+     * When [expectedGeneration] is provided, teardown is aborted if [panicGeneration] has already
+     * advanced (for example after [resumeAfterPanic] recreated fresh post-panic services).
      */
-    fun clearForPanic() {
+    fun clearForPanic(expectedGeneration: Long? = null) {
+        val teardownGen = synchronized(this) {
+            if (expectedGeneration != null && panicGeneration.get() != expectedGeneration) {
+                null
+            } else {
+                if (panicSuspended.compareAndSet(false, true)) {
+                    panicGeneration.incrementAndGet()
+                }
+                panicGeneration.get()
+            }
+        } ?: run {
+            android.util.Log.d(
+                TAG,
+                "Ignoring stale clearForPanic(expectedGeneration=$expectedGeneration, current=${panicGeneration.get()})"
+            )
+            return
+        }
         android.util.Log.w(TAG, "Clearing mesh services and wiping gossip archive for panic")
-        panicSuspended.set(true)
         try { com.bitchat.android.wifiaware.WifiAwareController.stopForPanic() } catch (_: Exception) { }
         val oldBluetooth = synchronized(this) {
+            if (panicGeneration.get() != teardownGen || !panicSuspended.get()) {
+                return
+            }
             val current = meshService
             meshService = null
             unifiedMeshService = null
@@ -241,6 +272,9 @@ object MeshServiceHolder {
         }
         try { oldBluetooth?.stopForPanic() } catch (_: Exception) { }
         synchronized(this) {
+            if (panicGeneration.get() != teardownGen || !panicSuspended.get()) {
+                return
+            }
             val lateBluetooth = meshService?.takeIf { it !== oldBluetooth }
             if (lateBluetooth != null) {
                 try { lateBluetooth.stopForPanic() } catch (_: Exception) { }

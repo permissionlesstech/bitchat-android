@@ -30,11 +30,7 @@ class GossipArchiveRestoreCoordinator(
     private val verifyEd25519: (signature: ByteArray, data: ByteArray, publicKey: ByteArray) -> Boolean,
     private val authenticatedSigningKeyProvider: (noisePublicKey: ByteArray) -> ByteArray?,
     private val blockedFingerprintsProvider: () -> Set<String>,
-    private val spamFilterCheck: (BitchatMessage) -> Boolean = { message ->
-        runCatching {
-            SpamFilter.shared.shouldHide(message, SpamFilter.meshSenderKey(message))
-        }.getOrDefault(false)
-    },
+    private val spamFilterCheck: ((BitchatMessage) -> Boolean)? = null,
     private val hydrateMessages: (List<BitchatMessage>) -> Unit = AppStateStore::restorePublicMessages,
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) : GossipSyncManager.ArchiveRestoreHandler {
@@ -169,6 +165,11 @@ class GossipArchiveRestoreCoordinator(
                 .thenBy { PacketIdUtil.computeIdBytes(it).toHexString() }
         )
 
+        // Evaluate restored 6-hour archive messages against an isolated one-shot filter with a
+        // 6-hour backdate window instead of widening the global live SpamFilter.shared clamp.
+        val effectiveSpamFilterCheck: (BitchatMessage) -> Boolean =
+            spamFilterCheck ?: createArchiveSpamFilterCheck()
+
         val projected = ArrayList<BitchatMessage>(orderedPackets.size)
         for (packet in orderedPackets) {
             if (packet.timestamp > Long.MAX_VALUE.toULong()) continue
@@ -188,12 +189,30 @@ class GossipArchiveRestoreCoordinator(
                 senderPeerID = sender,
                 timestamp = Date(packet.timestamp.toLong())
             )
-            if (sender != myPeerKey && spamFilterCheck(message)) continue
+            if (sender != myPeerKey && effectiveSpamFilterCheck(message)) continue
             projected.add(message)
         }
 
         if (projected.isNotEmpty()) {
             hydrateMessages(projected)
+        }
+    }
+
+    private fun createArchiveSpamFilterCheck(): (BitchatMessage) -> Boolean {
+        if (!SpamFilter.shared.enabled) {
+            return { false }
+        }
+        val archiveFilter = SpamFilter(
+            config = SpamFilter.shared.config.copy(
+                maxBackdateMs = BroadcastPacketPolicy.PUBLIC_MESSAGE_MAX_AGE_MS
+            ),
+            clock = clockMs
+        )
+        archiveFilter.debugBypass = SpamFilter.shared.debugBypass
+        return { message ->
+            runCatching {
+                archiveFilter.shouldHide(message, SpamFilter.meshSenderKey(message))
+            }.getOrDefault(false)
         }
     }
 

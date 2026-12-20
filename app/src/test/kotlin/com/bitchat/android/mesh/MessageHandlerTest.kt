@@ -20,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -893,7 +894,7 @@ class MessageHandlerTest {
         val nowMs = 1_700_000_000_000L
         handler.clockMs = { nowMs }
         whenever(
-            delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any())
+            delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any(), any())
         ).thenReturn(true)
 
         val twoHoursMs = 2 * 60 * 60 * 1_000L
@@ -921,7 +922,8 @@ class MessageHandlerTest {
             eq(nickname),
             any(),
             any(),
-            eq(nowMs - twoHoursMs)
+            eq(nowMs - twoHoursMs),
+            eq(false)
         )
         verify(delegate, never()).updatePeerInfoFromVerifiedAnnouncement(
             any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any()
@@ -963,5 +965,136 @@ class MessageHandlerTest {
             assertEquals("from-departed-peer", firstValue.content)
         }
         verify(delegate, never()).updatePeerNickname(any(), any())
+    }
+
+    @Test
+    fun `authenticated Noise PEER_STATE Ed25519 key overrides stale poisoned historical and live peer end-to-end`() = runBlocking {
+        val nowMs = 1_700_000_000_000L
+        val pm = PeerManager().apply { clockMs = { nowMs } }
+        try {
+            val staleAttackerEdKey = ByteArray(32) { 0xEE.toByte() }
+            val authenticatedEdKey = ByteArray(32) { 0x44 }
+            var persistedAuthKey: ByteArray? = null
+
+            handler.clockMs = { nowMs }
+            whenever(delegate.getPeerInfo(any())).thenAnswer { inv -> pm.getPeerInfo(inv.getArgument(0)) }
+            whenever(delegate.getHistoricalPeerInfo(any())).thenAnswer { inv -> pm.getHistoricalPeerInfo(inv.getArgument(0)) }
+            whenever(delegate.getAuthenticatedSigningKey(any())).thenAnswer { inv ->
+                val key = inv.getArgument<ByteArray>(0)
+                if (key.contentEquals(noiseKey)) persistedAuthKey else null
+            }
+            whenever(
+                delegate.recordHistoricalPeerFromVerifiedAnnouncement(any(), any(), any(), any(), any(), any())
+            ).thenAnswer { inv ->
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = inv.getArgument(0),
+                    nickname = inv.getArgument(1),
+                    noisePublicKey = inv.getArgument(2),
+                    signingPublicKey = inv.getArgument(3),
+                    announcedAtMs = inv.getArgument(4),
+                    forceReplace = inv.getArgument(5)
+                )
+            }
+            whenever(
+                delegate.updatePeerInfoFromVerifiedAnnouncement(any(), any(), any(), any(), any(), anyOrNull(), anyOrNull(), any())
+            ).thenAnswer { inv ->
+                pm.updatePeerInfoFromVerifiedAnnouncement(
+                    peerID = inv.getArgument(0),
+                    nickname = inv.getArgument(1),
+                    noisePublicKey = inv.getArgument(2),
+                    signingPublicKey = inv.getArgument(3),
+                    isVerified = inv.getArgument(4),
+                    capabilities = inv.getArgument(5),
+                    bridgeGeohash = inv.getArgument(6),
+                    announcementAtMs = inv.getArgument(7)
+                )
+            }
+
+            // 1. Poison historicalPeers with an attacker Ed25519 key for peerID.
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = staleAttackerEdKey,
+                    announcedAtMs = nowMs - 2 * 60 * 60 * 1_000L
+                )
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(staleAttackerEdKey))
+
+            val authAnnouncePayload = IdentityAnnouncement(
+                nickname = "real-alice",
+                noisePublicKey = noiseKey,
+                signingPublicKey = authenticatedEdKey
+            ).encode()!!
+            val historicalAuthPacket = BitchatPacket(
+                version = 1u,
+                type = MessageType.ANNOUNCE.value,
+                senderID = peerID.hexToBytes(),
+                recipientID = SpecialRecipients.BROADCAST,
+                timestamp = (nowMs - 60 * 60 * 1_000L).toULong(),
+                payload = authAnnouncePayload,
+                signature = signature,
+                ttl = AppConstants.SYNC_TTL_HOPS
+            )
+            val liveAuthPacket = historicalAuthPacket.copy(
+                timestamp = nowMs.toULong(),
+                ttl = 5u
+            )
+
+            // 2. Without persisted authenticated Noise PEER_STATE proof, replacement is rejected.
+            assertEquals(
+                AnnounceHandlingResult.Rejected,
+                handler.handleAnnounceWithResult(RoutedPacket(historicalAuthPacket, peerID, "sync-link"))
+            )
+            assertEquals(
+                AnnounceHandlingResult.Rejected,
+                handler.handleAnnounceWithResult(RoutedPacket(liveAuthPacket, peerID, "direct-link"))
+            )
+
+            // 3. With persisted authenticated Ed25519 key, historical TTL=0 sync announce overrides
+            // the poisoned historicalPeers entry via forceReplace = true.
+            persistedAuthKey = authenticatedEdKey
+            assertEquals(
+                AnnounceHandlingResult.HistoricalAccepted,
+                handler.handleAnnounceWithResult(RoutedPacket(historicalAuthPacket, peerID, "sync-link"))
+            )
+            assertTrue(pm.getHistoricalPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertEquals("real-alice", pm.getHistoricalPeerInfo(peerID)!!.nickname)
+
+            // 4. Re-poison both historicalPeers and live peers, then deliver a live verified
+            // ANNOUNCE matching persisted authenticated Ed25519 key -> must override live peer,
+            // purge conflicting stale historicalPeers, and retain authenticatedEdKey on removePeer.
+            assertTrue(
+                pm.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = "spoofed-2",
+                    noisePublicKey = noiseKey,
+                    signingPublicKey = staleAttackerEdKey,
+                    announcedAtMs = nowMs - 30 * 60 * 1_000L,
+                    forceReplace = true
+                )
+            )
+            pm.updatePeerInfoFromVerifiedAnnouncement(
+                peerID = peerID,
+                nickname = "spoofed-live",
+                noisePublicKey = noiseKey,
+                signingPublicKey = staleAttackerEdKey,
+                isVerified = true,
+                capabilities = PeerCapabilities.LOCAL_SUPPORTED,
+                announcementAtMs = nowMs - 10_000L
+            )
+            val liveResult = handler.handleAnnounceWithResult(RoutedPacket(liveAuthPacket, peerID, "direct-link"))
+            assertTrue("Expected live authenticated announce to be accepted", liveResult is AnnounceHandlingResult.Accepted)
+            assertTrue(pm.getPeerInfo(peerID)!!.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertNull("Stale conflicting historical entry must be purged on verified live update", pm.getHistoricalPeerInfo(peerID))
+
+            pm.removePeer(peerID)
+            val retained = pm.getHistoricalPeerInfo(peerID)!!
+            assertTrue(retained.signingPublicKey!!.contentEquals(authenticatedEdKey))
+            assertEquals("real-alice", retained.nickname)
+        } finally {
+            pm.shutdown()
+        }
     }
 }

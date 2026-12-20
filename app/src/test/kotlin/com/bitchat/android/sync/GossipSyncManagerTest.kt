@@ -1,5 +1,6 @@
 package com.bitchat.android.sync
 
+import com.bitchat.android.mesh.BroadcastPacketPolicy
 import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RequestSyncPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -918,6 +919,94 @@ class GossipSyncManagerTest {
         scope.advanceUntilIdle()
         assertTrue(
             "Responder must not retransmit msgB or any packet >= sinceTimestamp when requester already holds contiguous prefix",
+            sent.none { it.type == MessageType.MESSAGE.value }
+        )
+    }
+
+    @Test
+    fun `buildSyncSnapshot with limit 1 admits newest message instead of emitting empty filter`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        var dynamicCap = 10
+        val manager = GossipSyncManager(
+            myPeerID = myPeerId,
+            scope = scope,
+            configProvider = object : GossipSyncManager.ConfigProvider {
+                override fun seenCapacity() = dynamicCap
+                override fun gcsMaxBytes() = 400
+                override fun gcsTargetFpr() = 0.01
+            },
+            hasPeersProvider = { true },
+            ioDispatcher = dispatcher,
+            monotonicClockMs = { scope.testScheduler.currentTime },
+            wallClockMs = { nowMs.get() }
+        )
+
+        val annA = announcePacket(peerA, baseNowMs - 10_000L)
+        val msgAOld = signedMessage(peerA, baseNowMs - 5_000L, "older-msg")
+        val msgANew = signedMessage(peerA, baseNowMs - 1_000L, "newest-msg")
+
+        manager.onPublicPacketSeen(annA)
+        manager.onPublicPacketSeen(msgAOld)
+        manager.onPublicPacketSeen(msgANew)
+
+        // Force limit == 1 while cache holds both msgAOld and msgANew plus annA.
+        // Without the limit == 1 fallback, msgANew requires 2 slots (annA + msgANew) > 1 and
+        // breaks immediately with an empty GCS filter and sinceTimestamp == null.
+        dynamicCap = 1
+        val req = RequestSyncPacket.decode(manager.buildGcsPayload(SyncTypeFlags.PUBLIC_MESSAGES))!!
+        assertEquals("sinceTimestamp must anchor at the admitted newest message", msgANew.timestamp, req.sinceTimestamp)
+
+        // Verify the GCS filter actually contains msgANew so a responder holding both messages
+        // does not retransmit msgANew (and skips msgAOld because it is older than sinceTimestamp).
+        val sent = mutableListOf<BitchatPacket>()
+        val responder = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 100, sent = sent)
+        listOf(annA, msgAOld, msgANew).forEach { responder.onPublicPacketSeen(it) }
+        responder.handleRequestSync(requesterA, req)
+        scope.advanceUntilIdle()
+        assertTrue(
+            "GCS filter at limit == 1 must include msgANew rather than emitting an empty filter",
+            sent.none { it.type == MessageType.MESSAGE.value }
+        )
+    }
+
+    @Test
+    fun `buildSyncSnapshot clamps future-dated announces so +10m announces cannot starve +2m messages`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        // Tight capacity of 4 elements: 10 attacker announces stamped +9m into the future must NOT
+        // crowd out 2 legitimate messages stamped +2m into the future (with their sender announces).
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 4, maxBytes = 400)
+
+        val attackerAnnounces = (1..10).map { i ->
+            announcePacket("ff0000000000%04x".format(i), baseNowMs + 9 * 60_000L + i * 1_000L)
+        }
+        val annA = announcePacket(peerA, baseNowMs - 10_000L)
+        val annB = announcePacket(peerB, baseNowMs - 9_000L)
+        val msgA = signedMessage(peerA, baseNowMs + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS, "legit-future-a")
+        val msgB = signedMessage(peerB, baseNowMs + BroadcastPacketPolicy.PUBLIC_PACKET_FUTURE_SKEW_MS, "legit-future-b")
+
+        attackerAnnounces.forEach { manager.onPublicPacketSeen(it) }
+        manager.onPublicPacketSeen(annA)
+        manager.onPublicPacketSeen(annB)
+        manager.onPublicPacketSeen(msgA)
+        manager.onPublicPacketSeen(msgB)
+
+        val req = RequestSyncPacket.decode(manager.buildGcsPayload(SyncTypeFlags.PUBLIC_MESSAGES))!!
+        // Both legitimate +2m messages fit in the 4-element filter (annA+msgA, annB+msgB), so
+        // includedNonAnnounce == totalNonAnnounce (2 == 2) -> sinceTimestamp is null and responder
+        // sends ZERO messages back.
+        assertNull("Both +2m messages must fit ahead of clamped +9m announces", req.sinceTimestamp)
+
+        val sent = mutableListOf<BitchatPacket>()
+        val responder = createManager(scope, dispatcher, nowMs = nowMs, seenCap = 100, sent = sent)
+        (attackerAnnounces + listOf(annA, annB, msgA, msgB)).forEach { responder.onPublicPacketSeen(it) }
+        responder.handleRequestSync(requesterA, req)
+        scope.advanceUntilIdle()
+        assertTrue(
+            "Both legitimate +2m messages must be present in the GCS filter despite +9m announces",
             sent.none { it.type == MessageType.MESSAGE.value }
         )
     }

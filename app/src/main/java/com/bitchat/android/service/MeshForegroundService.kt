@@ -232,7 +232,7 @@ class MeshForegroundService : Service() {
         MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
 
     private fun ensureMeshStarted() {
-        if (isShuttingDown) return
+        if (isShuttingDown || MeshServiceHolder.isPanicSuspended()) return
         try {
             com.bitchat.android.wifiaware.WifiAwareController.startIfPossible()
         } catch (e: Exception) {
