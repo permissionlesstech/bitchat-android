@@ -3,10 +3,12 @@ package com.bitchat.android.services
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -109,5 +111,62 @@ class ConversationRepositoryTest {
         assertTrue(snapshot.get().chats.isEmpty())
         assertTrue(snapshot.get().readMessageIDs.isEmpty())
         assertTrue(snapshot.get().deletedMessageIDs.isEmpty())
+    }
+
+    @Test
+    fun `sends interrupted by the end of the process are failed on the next start`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        val sending = BitchatMessage(
+            id = "uploading",
+            sender = "me",
+            content = "/images/photo.jpg",
+            timestamp = Date(100L),
+            isPrivate = true,
+            deliveryStatus = DeliveryStatus.PartiallyDelivered(40, 100)
+        )
+        val sent = sending.copy(id = "sent", deliveryStatus = DeliveryStatus.Sent)
+        listOf(sending, sent).forEach {
+            repository.upsertMessage("peer-alice", setOf("peer-alice"), "alice", it, isRead = true)
+        }
+
+        val snapshot = AtomicReference<PersistedConversationSnapshot>()
+        repository.initialize(snapshot::set)
+        runBlocking { repository.awaitPendingWrites() }
+
+        val stored = runBlocking { repository.loadConversationAndWait("peer-alice") }!!
+            .chats.values.flatten().associateBy { it.id }
+        assertTrue(stored.getValue("uploading").deliveryStatus is DeliveryStatus.Failed)
+        assertEquals(DeliveryStatus.Sent, stored.getValue("sent").deliveryStatus)
+    }
+
+    @Test
+    fun `replaced content survives a restart`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        val message = BitchatMessage(
+            id = "photo",
+            sender = "alice",
+            content = "[bitchat-media:v1:reference]",
+            timestamp = Date(100L),
+            isPrivate = true,
+            // Must outlive the reference, or reactions lose the message.
+            wireMessageID = "photo"
+        )
+        repository.upsertMessage("peer-alice", setOf("peer-alice"), "alice", message, isRead = true)
+
+        assertTrue(runBlocking { repository.replaceMessageContentAndWait("photo", "/photo.jpg") })
+        assertFalse(runBlocking { repository.replaceMessageContentAndWait("missing", "/x.jpg") })
+
+        val stored = runBlocking { repository.loadConversationAndWait("peer-alice") }!!
+        assertEquals(listOf(message.copy(content = "/photo.jpg")), stored.chats.values.flatten())
     }
 }

@@ -38,7 +38,9 @@ class GeohashViewModel(
 
     companion object { private const val TAG = "GeohashViewModel" }
 
-    private val repo = GeohashRepository(application, state, dataManager)
+    private val repo = GeohashRepository(
+        application, state, dataManager, viewModelScope, NostrBackgroundRuntime.participants
+    )
     private val uiSubscriptionOwner = "geohash-ui-${UUID.randomUUID()}"
     private val subscriptionManager = NostrSubscriptionManager(
         application,
@@ -55,6 +57,7 @@ class GeohashViewModel(
     // Presence heartbeat firehose (kind 20001). High-volume; paused while backgrounded.
     private var currentGeohashPresenceSubId: String? = null
     private var geoTimer: Job? = null
+    private val participantUpdatesJob = repo.observeParticipants()
     private var locationChannelManager: com.bitchat.android.geohash.LocationChannelManager? = null
     private val activeSamplingGeohashes = mutableSetOf<String>()
     private val samplingSubscriptionIds = mutableMapOf<String, String>()
@@ -108,19 +111,34 @@ class GeohashViewModel(
         }
     }
 
-    fun panicReset() {
+    /** Returns true only when the persisted Nostr identity and interop store were wiped. */
+    fun panicReset(reconnectRelays: Boolean): Boolean {
         repo.clearAll()
         GeohashAliasRegistry.clear()
         GeohashConversationRegistry.clear()
+        val interopCleared = try {
+            com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()
+        } catch (_: Exception) {
+            false
+        }
+        try {
+            com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+            com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
+        } catch (_: Exception) { }
         subscriptionManager.unsubscribeAllOwned()
         currentGeohashPresenceSubId = null
         activeChannelGeohash = null
         geoTimer?.cancel()
         geoTimer = null
-        try { NostrIdentityBridge.clearAllAssociations(getApplication()) } catch (_: Exception) {}
+        val identityCleared = try {
+            NostrIdentityBridge.clearAllAssociations(getApplication())
+        } catch (_: Exception) {
+            false
+        }
         NostrBackgroundRuntime.resetSubscriptions()
-        try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic() } catch (_: Exception) {}
-        try { com.bitchat.android.nostr.LocationNotesManager.getInstance().stop() } catch (_: Exception) {}
+        try { com.bitchat.android.nostr.NostrRelayManager.getInstance(getApplication()).clearAllOnPanic(reconnect = reconnectRelays && identityCleared) } catch (_: Exception) {}
+        try { com.bitchat.android.nostr.placefeed.PlaceFeedManager.getInstance().resetForPanic() } catch (_: Exception) {}
+        return identityCleared && interopCleared
     }
 
     fun sendGeohashMessage(content: String, channel: com.bitchat.android.geohash.GeohashChannel, myPeerID: String, nickname: String?) {
@@ -163,6 +181,7 @@ class GeohashViewModel(
                     nickname,
                     teleported
                 )
+                messageManager.setChannelMessageWireID("geo:${channel.geohash}", tempId, event.id)
                 val relayManager = NostrRelayManager.getInstance(getApplication())
                 relayManager.sendEventToGeohash(
                     event,
@@ -171,6 +190,12 @@ class GeohashViewModel(
                     nRelays = 5,
                     liveLocationToken = liveLocationToken
                 )
+                // If no relay is currently connected, hand the locally signed event to a nearby
+                // mesh gateway peer (still kept in NostrRelayManager's queue; relays dedup by ID).
+                if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                    com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
+                        ?.uplinkGeohashViaMesh(event, channel.geohash, liveLocationToken)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send geohash message: ${e.message}")
             }
@@ -275,29 +300,31 @@ class GeohashViewModel(
 
     fun getNostrKeyMapping(): Map<String, String> = repo.getNostrKeyMapping()
 
-    fun blockUserInGeohash(targetNickname: String) {
-        val pubkey = repo.findPubkeyByNickname(targetNickname)
-        if (pubkey != null) {
+    fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {
+        val selected = state.selectedLocationChannel.value as? com.bitchat.android.geohash.ChannelID.Location
+        val geohash = selected?.channel?.geohash
+        val pubkey = pubkeyHex?.takeIf { it.isNotBlank() }?.lowercase()
+            ?: geohash?.let { repo.findPubkeyForGeohashBlock(it, targetNickname) }
+        val feedback = if (pubkey != null) {
             dataManager.addGeohashBlockedUser(pubkey)
+            messageManager.removeGeohashMessagesFromSender(pubkey)
+            messageManager.removeBridgedMessagesFromSender(pubkey)
+            com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)
             // Refresh people list and counts to remove blocked entry immediately
             repo.refreshGeohashPeople()
             repo.updateReactiveParticipantCounts()
-            val sysMsg = com.bitchat.android.model.BitchatMessage(
-                sender = "system",
-                content = "blocked $targetNickname in geohash channels",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addMessage(sysMsg)
+            "blocked $targetNickname in geohash channels"
         } else {
-            val sysMsg = com.bitchat.android.model.BitchatMessage(
-                sender = "system",
-                content = "user '$targetNickname' not found in current geohash",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addMessage(sysMsg)
+            "peer '$targetNickname' not found or ambiguous in this geohash"
         }
+        val message = com.bitchat.android.model.BitchatMessage(
+            sender = "system",
+            content = feedback,
+            timestamp = Date(),
+            isRelay = false
+        )
+        if (geohash != null) messageManager.addChannelMessage("geo:$geohash", message)
+        else messageManager.addMessage(message)
     }
 
     fun selectLocationChannel(channel: com.bitchat.android.geohash.ChannelID) {
@@ -359,13 +386,24 @@ class GeohashViewModel(
                 notificationManager.clearNotificationsForGeohash(channel.channel.geohash)
                 try { messageManager.clearChannelUnreadCount("geo:${channel.channel.geohash}") } catch (_: Exception) { }
 
-                try {
-                    val identity = NostrIdentityBridge.deriveIdentity(channel.channel.geohash, getApplication())
-                    // We don't update participant here anymore; presence loop handles it via Kind 20001
-                    val teleported = locationChannelManager?.teleported?.value
-                        ?: state.isTeleported.value
-                    if (teleported) repo.markTeleported(identity.publicKeyHex)
-                } catch (e: Exception) { Log.w(TAG, "Failed identity setup: ${e.message}") }
+                val targetGeohash = channel.channel.geohash
+                val teleported = locationChannelManager?.teleported?.value
+                    ?: state.isTeleported.value
+                val cachedIdentity = NostrIdentityBridge.getCachedIdentity(targetGeohash)
+                if (cachedIdentity != null) {
+                    if (teleported) repo.markTeleported(cachedIdentity.publicKeyHex)
+                } else {
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        try {
+                            val identity = NostrIdentityBridge.deriveIdentity(targetGeohash, getApplication())
+                            if (teleported && activeChannelGeohash == targetGeohash) {
+                                repo.markTeleported(identity.publicKeyHex)
+                            }
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed identity setup: ${e.message}")
+                        }
+                    }
+                }
 
                 startGeoParticipantsTimer()
                 val liveLocationToken = locationChannelManager
@@ -422,6 +460,7 @@ class GeohashViewModel(
     fun shutdownUiSubscriptions() {
         if (uiSubscriptionsShutdown) return
         uiSubscriptionsShutdown = true
+        participantUpdatesJob.cancel()
         subscriptionManager.unsubscribeAllOwned()
         geoTimer?.cancel()
         geoTimer = null
