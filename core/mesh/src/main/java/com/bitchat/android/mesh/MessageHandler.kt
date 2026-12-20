@@ -467,48 +467,6 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
 
     /**
-     * Handle Noise handshake - SIMPLIFIED iOS-compatible version
-     * Single handshake type (0x10) with response determined by payload analysis
-     */
-    suspend fun handleNoiseHandshake(routed: RoutedPacket) {
-        val packet = routed.packet
-        val peerID = routed.peerID ?: "unknown"
-        
-        // Skip our own handshake messages
-        if (peerID == myPeerID) return
-        
-        // Check if handshake is addressed to us
-        val recipientID = packet.recipientID?.toHexString()
-        if (recipientID != myPeerID) {
-            return
-        }
-        
-        try {
-            // Process handshake message through delegate (simplified approach)
-            val response = delegate?.processNoiseHandshakeMessage(packet.payload, peerID)
-            
-            if (response != null) {
-                // Send response using same packet type (simplified iOS approach)
-                val responsePacket = BitchatPacket(
-                    version = 1u,
-                    type = MessageType.NOISE_HANDSHAKE.value,
-                    senderID = hexStringToByteArray(myPeerID),
-                    recipientID = hexStringToByteArray(peerID),
-                    timestamp = System.currentTimeMillis().toULong(),
-                    payload = response,
-                    signature = null,
-                    ttl = com.bitchat.android.util.AppConstants.MESSAGE_TTL_HOPS // Same TTL as iOS
-                )
-                
-                delegate?.sendPacket(responsePacket)
-            }
-            
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to process Noise handshake from $peerID: ${e.message}")
-        }
-    }
-    
-    /**
      * Handle broadcast or private message.
      * Returns false when the packet was rejected (e.g. stale/future broadcast or unverified sender).
      */
@@ -843,7 +801,6 @@ interface MessageHandlerDelegate {
     fun hasOtherTransportNoiseSession(peerID: String): Boolean = false
     fun initiateNoiseHandshake(peerID: String)
     fun removeNoiseSession(peerID: String) {}
-    fun processNoiseHandshakeMessage(payload: ByteArray, peerID: String): ByteArray?
     fun onAuthenticatedPeerStateReceived(
         peerID: String,
         state: AuthenticatedPeerState,

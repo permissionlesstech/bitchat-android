@@ -12,6 +12,7 @@ import com.bitchat.android.services.ContactIdentityResolver
 
 import java.util.*
 import android.util.Log
+import com.bitchat.android.services.DataManager
 
 /**
  * Interface for Noise session operations needed by PrivateChatManager

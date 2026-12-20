@@ -7,7 +7,7 @@ import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager

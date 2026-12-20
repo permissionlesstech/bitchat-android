@@ -19,8 +19,8 @@ import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
-import com.bitchat.android.ui.debug.DebugSettingsManager
-import com.bitchat.android.ui.debug.DebugScanResult
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugScanResult
 
 /**
  * Manages GATT client operations, scanning, and client-side connections
@@ -51,15 +51,15 @@ class BluetoothGattClientManager(
 
     private fun isBleTransportEnabled(): Boolean {
         return try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().bleEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
         } catch (_: Exception) {
-            try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
         }
     }
 
     private fun isClientRoleEnabled(): Boolean {
         return isBleTransportEnabled() &&
-            (try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
+            (try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().gattClientEnabled.value } catch (_: Exception) { true })
     }
     
     /**

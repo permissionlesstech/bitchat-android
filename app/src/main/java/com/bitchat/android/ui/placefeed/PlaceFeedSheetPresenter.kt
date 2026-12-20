@@ -54,7 +54,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.nostr.placefeed.PlaceFeedTarget
 import com.bitchat.android.nostr.placefeed.PlaceFeedTrustResolver
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.Dispatchers

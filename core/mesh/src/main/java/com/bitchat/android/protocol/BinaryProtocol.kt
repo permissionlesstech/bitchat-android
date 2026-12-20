@@ -168,7 +168,7 @@ data class BitchatPacket(
          * Convert hex string peer ID to binary data (8 bytes) - exactly same as iOS
          */
         private fun hexStringToByteArray(hexString: String): ByteArray =
-            com.bitchat.android.mesh.MeshPacketUtils.hexStringToByteArray(hexString)
+            com.bitchat.android.util.hexPeerIdToByteArray(hexString)
     }
 
     override fun equals(other: Any?): Boolean {

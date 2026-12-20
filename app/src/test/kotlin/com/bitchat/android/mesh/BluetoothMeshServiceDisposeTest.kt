@@ -3,7 +3,7 @@ package com.bitchat.android.mesh
 import android.content.Context
 import com.bitchat.android.crypto.EncryptionService
 import com.bitchat.android.identity.SecureIdentityStateManager
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

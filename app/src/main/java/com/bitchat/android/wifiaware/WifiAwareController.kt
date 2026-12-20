@@ -277,7 +277,7 @@ object WifiAwareController {
             if (published) {
                 try { com.bitchat.android.service.MeshServiceHolder.unifiedMeshService?.refreshDelegates() } catch (_: Exception) { }
                 clearBlockedDebugMessage()
-                try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware started")) } catch (_: Exception) {}
+                try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware started")) } catch (_: Exception) {}
             } else {
                 // stopServices() can block, so keep it out of the lock.
                 val heldForHotspot = heldForHotspot()
@@ -288,12 +288,12 @@ object WifiAwareController {
                     Log.i(TAG, "Abandoned Wi-Fi Aware start: hotspot claimed the radio")
                 }
                 val detail = if (heldForHotspot) "held down for the hotspot" else "did not start"
-                try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware $detail")) } catch (_: Exception) {}
+                try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware $detail")) } catch (_: Exception) {}
             }
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to start WifiAwareMeshService", e)
             _running.value = false
-            try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware failed to start: ${e.message}")) } catch (_: Exception) {}
+            try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware failed to start: ${e.message}")) } catch (_: Exception) {}
         } finally {
             synchronized(lifecycleLock) { starting = false }
         }
@@ -310,7 +310,7 @@ object WifiAwareController {
         try { stopped?.stopServices() } catch (_: Exception) { }
         try { com.bitchat.android.services.AppStateStore.clearTransportPeers("WIFI") } catch (_: Exception) { }
         clearDebugSnapshot()
-        try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
+        try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi‑Fi Aware stopped")) } catch (_: Exception) {}
     }
 
     internal fun onServiceStopped(stoppedService: WifiAwareMeshService) {
@@ -449,8 +449,8 @@ object WifiAwareController {
         if (lastBlockedReason == key) return
         lastBlockedReason = key
         try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance()
-                .addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage(message))
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance()
+                .addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage(message))
         } catch (_: Exception) { }
     }
 

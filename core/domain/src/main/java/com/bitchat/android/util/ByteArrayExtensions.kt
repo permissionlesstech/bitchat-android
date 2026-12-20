@@ -47,3 +47,24 @@ fun hexNibbleOrNegative(c: Char): Int = when (c) {
     in 'A'..'F' -> c.code - 'A'.code + 10
     else -> -1
 }
+
+/**
+ * Convert a hex string peer ID to 8-byte binary representation (matching iOS behavior).
+ */
+fun hexPeerIdToByteArray(hexString: String): ByteArray {
+    val result = ByteArray(8)
+    val len = hexString.length
+    var pos = 0
+    var index = 0
+
+    while (pos + 1 < len && index < 8) {
+        val hi = hexNibbleOrNegative(hexString[pos])
+        val lo = hexNibbleOrNegative(hexString[pos + 1])
+        if (hi >= 0 && lo >= 0) {
+            result[index] = ((hi shl 4) or lo).toByte()
+        }
+        pos += 2
+        index++
+    }
+    return result
+}

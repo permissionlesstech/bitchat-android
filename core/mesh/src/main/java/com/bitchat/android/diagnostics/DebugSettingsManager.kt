@@ -1,4 +1,4 @@
-package com.bitchat.android.ui.debug
+package com.bitchat.android.diagnostics
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +16,7 @@ import com.bitchat.android.util.toHexString
  * Debug settings manager for controlling debug features and collecting debug data
  */
 class DebugSettingsManager private constructor() {
-    // NOTE: This singleton is referenced from mesh layer. Keep in ui.debug but avoid Compose deps.
+    // NOTE: Referenced from mesh and wear layers; keep free of Compose/UI dependencies.
     
     companion object {
         @Volatile

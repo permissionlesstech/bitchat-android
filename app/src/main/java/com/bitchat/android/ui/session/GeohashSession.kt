@@ -26,10 +26,10 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.nostr.placefeed.PlaceFeedPreferences
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.GeoPerson
 import com.bitchat.android.ui.MessageManager
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.PeerIdentity
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped

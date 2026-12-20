@@ -224,18 +224,6 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
-     * Sign packet payload
-     */
-    fun signPacket(payload: ByteArray): ByteArray? {
-        return try {
-            encryptionService.sign(payload)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to sign packet: ${e.message}")
-            null
-        }
-    }
-    
-    /**
      * Encrypt payload for specific peer
      */
     fun encryptForPeer(data: ByteArray, recipientPeerID: String): ByteArray? {
@@ -268,13 +256,6 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             Log.e(TAG, "Failed to decrypt from $senderPeerID: ${e.message}")
             null
         }
-    }
-    
-    /**
-     * Get combined public key data for key exchange
-     */
-    fun getCombinedPublicKeyData(): ByteArray {
-        return encryptionService.getCombinedPublicKeyData()
     }
     
     /** Deduplicates by peer and a hash of packet type, sender, timestamp, and full payload. */
@@ -382,13 +363,6 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             Log.e(TAG, "Signature verification error for $peerID: ${e.message}")
             return false
         }
-    }
-    
-    /**
-     * Check if we have encryption keys for a peer
-     */
-    fun hasKeysForPeer(peerID: String): Boolean {
-        return encryptionService.hasEstablishedSession(peerID)
     }
     
     /**

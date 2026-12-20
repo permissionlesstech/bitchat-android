@@ -26,8 +26,8 @@ import dagger.multibindings.IntoSet
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.SeenMessageStore
-import com.bitchat.android.ui.debug.DebugSettingsManager
-import com.bitchat.android.ui.debug.TransportToggles
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.TransportToggles
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Binds
 import dagger.Module

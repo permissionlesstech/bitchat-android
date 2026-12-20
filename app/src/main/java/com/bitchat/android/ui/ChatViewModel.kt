@@ -39,7 +39,7 @@ import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.spam.SpamFilter
-import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.ui.reactions.emoji.clearEmojiPickerHistory
 import com.bitchat.android.ui.session.ChatMeshDelegate
 import com.bitchat.android.ui.session.ChatSessionScope
@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.random.Random
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
  * Slim Hilt-injected ViewModel facade for the main chat UI.

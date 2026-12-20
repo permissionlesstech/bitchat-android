@@ -16,7 +16,7 @@ import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.ConversationSummary
 import com.bitchat.android.ui.DirectMessageTransport
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.buildConnectedConversationDisplayNames
 import com.bitchat.android.ui.buildConversationSummaries

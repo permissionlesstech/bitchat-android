@@ -105,7 +105,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
     private lateinit var fragmentingSender: FragmentingPacketSender
 
     // Service-level notification manager for background (no-UI) DMs
-    private val serviceNotificationManager = com.bitchat.android.ui.NotificationManager(
+    private val serviceNotificationManager = com.bitchat.android.service.notifications.NotificationManager(
         context.applicationContext,
         androidx.core.app.NotificationManagerCompat.from(context.applicationContext)
     )
@@ -239,7 +239,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 val senderPeerID = message.senderPeerID
                 if (senderPeerID != null) {
                     val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                    val preview = com.bitchat.android.ui.NotificationTextUtils.buildPrivateMessagePreview(message)
+                    val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
                     serviceNotificationManager.setAppBackgroundState(true)
                     serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
                 }
@@ -485,7 +485,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                     }
                     publishSession = pub
                     Log.d(TAG, "Wi-Fi Aware publish started")
-                    try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi-Fi Aware Publish Started")) } catch (_: Exception) {}
+                    try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi-Fi Aware Publish Started")) } catch (_: Exception) {}
                 }
                 override fun onServiceDiscovered(
                     peerHandle: PeerHandle,
@@ -555,7 +555,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                     }
                     subscribeSession = sub
                     Log.d(TAG, "Wi-Fi Aware subscribe started")
-                    try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.ui.debug.DebugMessage.SystemMessage("Wi-Fi Aware Subscribe Started")) } catch (_: Exception) {}
+                    try { com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().addDebugMessage(com.bitchat.android.diagnostics.DebugMessage.SystemMessage("Wi-Fi Aware Subscribe Started")) } catch (_: Exception) {}
                 }
                 override fun onServiceDiscovered(
                     peerHandle: PeerHandle,

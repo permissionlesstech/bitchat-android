@@ -28,7 +28,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -355,6 +355,11 @@ class BridgeRuntime private constructor(
         }
     }
 
+    private val relayGeohashEventListener: (NostrEvent, String, Long?) -> Unit =
+        { event, geohash, liveLocationToken ->
+            onRelayGeohashEvent(event, geohash, liveLocationToken)
+        }
+
     fun start() {
         if (started) return
         synchronized(this) {
@@ -363,6 +368,7 @@ class BridgeRuntime private constructor(
             MeshBridgeTraffic.handler = this
             LiveLocationPrivacyGate.addRevocationListener(liveLocationRevocationListener)
             RelayDirectory.addRefreshListener(relayDirectoryRefreshListener)
+            NostrBackgroundRuntime.addGeohashEventListener(relayGeohashEventListener)
 
             val persistedEnabled = prefs.getBoolean(KEY_ENABLED, false) && !panicQuiesced
             enabledSnapshot = persistedEnabled

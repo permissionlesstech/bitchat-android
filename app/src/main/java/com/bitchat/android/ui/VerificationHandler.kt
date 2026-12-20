@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
  * Handles QR verification logic and state, extracted from ChatViewModel.

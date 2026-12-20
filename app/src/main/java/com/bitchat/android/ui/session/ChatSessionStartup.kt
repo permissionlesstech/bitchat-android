@@ -18,12 +18,12 @@ import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChannelManager
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.MediaSendingManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.VerificationHandler
-import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.util.hexEncodedString
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.Dispatchers

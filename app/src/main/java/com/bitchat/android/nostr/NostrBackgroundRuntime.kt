@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
 
 /**
@@ -47,6 +48,15 @@ object NostrBackgroundRuntime {
     private lateinit var locationChannels: LocationChannelManager
     private lateinit var eventProcessor: NostrBackgroundEventProcessor
     private val dmRelayListRetry = DmRelayListRetry(scope, attempt = { publishDmRelayListIfConnected() })
+    private val geohashEventListeners = CopyOnWriteArraySet<(NostrEvent, String, Long?) -> Unit>()
+
+    fun addGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.add(listener)
+    }
+
+    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.remove(listener)
+    }
 
     fun initialize(app: Application) {
         synchronized(lock) {
@@ -216,8 +226,9 @@ object NostrBackgroundRuntime {
             id = "geohash-$geohash",
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
-                com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()
-                    ?.onRelayGeohashEvent(event, geohash, liveLocationToken)
+                geohashEventListeners.forEach { listener ->
+                    runCatching { listener(event, geohash, liveLocationToken) }
+                }
             },
             liveLocationToken = liveLocationToken
         )

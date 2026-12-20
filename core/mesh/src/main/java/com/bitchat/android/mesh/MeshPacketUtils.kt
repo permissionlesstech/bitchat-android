@@ -1,6 +1,6 @@
 package com.bitchat.android.mesh
 
-import com.bitchat.android.util.hexNibbleOrNegative
+import com.bitchat.android.util.hexPeerIdToByteArray
 import com.bitchat.android.util.toHexString
 import java.security.MessageDigest
 
@@ -13,23 +13,7 @@ object MeshPacketUtils {
     /**
      * Convert hex string peer ID to binary data (8 bytes), matching iOS behavior.
      */
-    fun hexStringToByteArray(hexString: String): ByteArray {
-        val result = ByteArray(8)
-        val len = hexString.length
-        var pos = 0
-        var index = 0
-
-        while (pos + 1 < len && index < 8) {
-            val hi = hexNibbleOrNegative(hexString[pos])
-            val lo = hexNibbleOrNegative(hexString[pos + 1])
-            if (hi >= 0 && lo >= 0) {
-                result[index] = ((hi shl 4) or lo).toByte()
-            }
-            pos += 2
-            index++
-        }
-        return result
-    }
+    fun hexStringToByteArray(hexString: String): ByteArray = hexPeerIdToByteArray(hexString)
 
     /**
      * Hash payloads to a stable hex ID for transfer tracking.

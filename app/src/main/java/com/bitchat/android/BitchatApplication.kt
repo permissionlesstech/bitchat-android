@@ -12,8 +12,8 @@ import com.bitchat.android.nostr.RelayDirectory
 import com.bitchat.android.panic.PanicCleanup
 import com.bitchat.android.panic.PanicOutcome
 import com.bitchat.android.panic.StartupWipe
-import com.bitchat.android.ui.debug.DebugSettingsManager
-import com.bitchat.android.ui.debug.TransportToggles
+import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.diagnostics.TransportToggles
 import com.bitchat.android.ui.theme.ThemePreferenceManager
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -103,11 +103,11 @@ class BitchatApplication : Application() {
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
         // Initialize debug preference manager (persists debug toggles)
-        try { com.bitchat.android.ui.debug.DebugPreferenceManager.init(this) } catch (_: Exception) { }
+        try { com.bitchat.android.diagnostics.DebugPreferenceManager.init(this) } catch (_: Exception) { }
 
         // Initialize Wi‑Fi Aware controller with persisted default
         try {
-            val enabled = com.bitchat.android.ui.debug.DebugPreferenceManager.getWifiAwareEnabled(false)
+            val enabled = com.bitchat.android.diagnostics.DebugPreferenceManager.getWifiAwareEnabled(false)
             com.bitchat.android.wifiaware.WifiAwareController.initialize(this, enabled)
         } catch (_: Exception) { }
 

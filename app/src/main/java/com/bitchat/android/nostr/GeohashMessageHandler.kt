@@ -21,7 +21,7 @@ class GeohashMessageHandler(
     private val application: Application,
     private val repo: GeohashRepository,
     private val scope: CoroutineScope,
-    private val dataManager: com.bitchat.android.ui.DataManager,
+    private val dataManager: com.bitchat.android.services.DataManager,
     private val addChannelMessage: (String, BitchatMessage) -> Unit,
     private val signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     // The foreground handler runs on the main thread; the spam checks are CPU work.

@@ -1,5 +1,6 @@
 package com.bitchat.android.bridge
 
+import com.bitchat.android.geohash.Geohash
 import com.bitchat.android.model.NostrCarrierPacket
 import com.bitchat.android.nostr.NostrEvent
 
@@ -8,17 +9,13 @@ object GeohashValidation {
     const val MAX_LENGTH = NostrCarrierPacket.MAX_GEOHASH_LENGTH
     const val BRIDGE_CELL_PRECISION = 6
 
-    private const val ALLOWED_CHARS = "0123456789bcdefghjkmnpqrstuvwxyz"
-
     /** True when [value] is 1..12 lowercase base32 geohash characters. */
     fun isValidLowercase(value: String): Boolean =
-        value.length in 1..MAX_LENGTH && value.all { it in ALLOWED_CHARS }
+        Geohash.isValidLowercase(value, MAX_LENGTH)
 
     /** Canonicalizes a geohash to lowercase after validating length 1..12 and base32 alphabet. */
-    fun canonicalize(raw: String?): String? {
-        val candidate = raw?.trim()?.lowercase() ?: return null
-        return candidate.takeIf(::isValidLowercase)
-    }
+    fun canonicalize(raw: String?): String? =
+        Geohash.canonicalize(raw, MAX_LENGTH)
 
     /** Canonicalizes a precision-6 bridge rendezvous cell; rejects cells shorter than 6 chars. */
     fun canonicalBridgeCell(raw: String?): String? {

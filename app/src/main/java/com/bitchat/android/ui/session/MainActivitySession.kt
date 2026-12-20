@@ -5,7 +5,7 @@ import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.LaunchIntentState
 import com.bitchat.android.onboarding.AppStartupGate
 import com.bitchat.android.onboarding.ReadinessSource
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import javax.inject.Inject
 
 /**

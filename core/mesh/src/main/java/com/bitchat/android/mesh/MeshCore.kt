@@ -406,14 +406,6 @@ class MeshCore(
                 this@MeshCore.initiateNoiseHandshake(peerID)
             }
 
-            override fun processNoiseHandshakeMessage(payload: ByteArray, peerID: String): ByteArray? {
-                return try {
-                    encryptionService.processHandshakeMessage(payload, peerID)
-                } catch (_: Exception) {
-                    null
-                }
-            }
-
             override fun onAuthenticatedPeerStateReceived(
                 peerID: String,
                 state: AuthenticatedPeerState,

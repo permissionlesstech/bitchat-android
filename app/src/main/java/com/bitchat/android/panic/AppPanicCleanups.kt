@@ -7,7 +7,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.ShortcutManagerCompat
-import com.bitchat.android.ui.debug.DebugSettingsManager
+import com.bitchat.android.diagnostics.DebugSettingsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

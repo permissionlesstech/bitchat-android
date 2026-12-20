@@ -1,4 +1,4 @@
-package com.bitchat.android.ui
+package com.bitchat.android.service.notifications
 
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
