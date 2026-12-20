@@ -190,6 +190,7 @@ internal class CarrierRelayEngine(
     val meshBroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val publishedEventIds = BoundedIdSet(config.maxTrackedEventIds)
     val rebroadcastEventIds = BoundedIdSet(config.maxTrackedEventIds)
+    val relayedDirectedEventIds = BoundedIdSet(config.maxTrackedEventIds)
 
     private val uplinkRate = BoundedRateTracker(
         maxEventsPerWindow = config.uplinkEventsPerMinutePerDepositor,
@@ -333,12 +334,16 @@ internal class CarrierRelayEngine(
         }
     }
 
-    fun clearQueuesAndRateState() {
-        _queuedUplinks.clear()
+    fun clearPendingDownlinks() {
         _pendingDownlinks.clear()
-        uplinkRate.clear()
         downlinkDrainScheduled = false
         downlinkDrainGeneration++
+    }
+
+    fun clearQueuesAndRateState() {
+        _queuedUplinks.clear()
+        clearPendingDownlinks()
+        uplinkRate.clear()
     }
 
     fun resetAll() {
@@ -346,6 +351,7 @@ internal class CarrierRelayEngine(
         meshBroadcastEventIds.clear()
         publishedEventIds.clear()
         rebroadcastEventIds.clear()
+        relayedDirectedEventIds.clear()
         downlinkSendTimes.clear()
         signatureRate.reset()
     }

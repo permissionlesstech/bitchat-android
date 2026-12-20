@@ -1282,30 +1282,62 @@ class NostrRelayManager internal constructor(
      */
     private fun sendSubscriptionToRelays(subscriptionInfo: SubscriptionInfo) {
         if (!isNetworkActionAllowed(subscriptionInfo.liveLocationToken)) return
+        if (!activeSubscriptions.containsKey(subscriptionInfo.id)) return
         val request = NostrRequest.Subscribe(subscriptionInfo.id, listOf(subscriptionInfo.filter))
         val message = gson.toJson(request, NostrRequest::class.java)
 
         scope.launch {
             if (!isNetworkActionAllowed(subscriptionInfo.liveLocationToken)) return@launch
+            if (!activeSubscriptions.containsKey(subscriptionInfo.id)) return@launch
             // A concurrent view can shrink between Collection.size and iterator.next.
             // Build by iteration instead of Kotlin's size-based toList fast paths.
             val targetRelays = subscriptionInfo.targetRelayUrls?.toList()
                 ?: buildList { connections.keys.forEach { add(it) } }
             
             targetRelays.forEach { relayUrl ->
+                if (!activeSubscriptions.containsKey(subscriptionInfo.id)) return@launch
                 val webSocket = connections[relayUrl]
                 if (webSocket != null) {
                     try {
                         var success = false
+                        var unsubscribedConcurrently = false
                         runNetworkAction(subscriptionInfo.liveLocationToken) {
+                            if (connections[relayUrl] !== webSocket ||
+                                !activeSubscriptions.containsKey(subscriptionInfo.id)
+                            ) {
+                                unsubscribedConcurrently = !activeSubscriptions.containsKey(subscriptionInfo.id)
+                                return@runNetworkAction
+                            }
                             success = webSocket.send(message)
                             if (success) {
-                                val currentSubs = subscriptions[relayUrl] ?: emptySet()
-                                subscriptions[relayUrl] =
-                                    currentSubs + subscriptionInfo.id
+                                subscriptions.compute(relayUrl) { _, current ->
+                                    (current ?: emptySet()) + subscriptionInfo.id
+                                }
+                                if (!activeSubscriptions.containsKey(subscriptionInfo.id)) {
+                                    unsubscribedConcurrently = true
+                                    var removed = false
+                                    subscriptions.computeIfPresent(relayUrl) { _, current ->
+                                        if (subscriptionInfo.id in current) {
+                                            removed = true
+                                            current - subscriptionInfo.id
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                    if (removed) {
+                                        runCatching {
+                                            val closeMessage = gson.toJson(
+                                                NostrRequest.Close(subscriptionInfo.id),
+                                                NostrRequest::class.java
+                                            )
+                                            webSocket.send(closeMessage)
+                                        }
+                                    }
+                                }
                             }
                         }
-                        if (!success) {
+                        if (unsubscribedConcurrently) return@launch
+                        if (!success && connections[relayUrl] === webSocket) {
                             Log.w(TAG, "Failed to send subscription: WebSocket send failed")
                         }
                     } catch (e: Exception) {
@@ -1350,13 +1382,30 @@ class NostrRelayManager internal constructor(
                 return@launch
             }
             connections.forEach { (relayUrl, webSocket) ->
-                val currentSubs = subscriptions[relayUrl]
-                if (currentSubs?.contains(id) == true) {
+                var removed = false
+                subscriptions.computeIfPresent(relayUrl) { _, current ->
+                    if (id in current) {
+                        removed = true
+                        current - id
+                    } else {
+                        current
+                    }
+                }
+                if (removed) {
                     try {
-                        runNetworkAction(subscriptionInfo.liveLocationToken) {
+                        val sentViaLiveGuard = runNetworkAction(subscriptionInfo.liveLocationToken) {
                             webSocket.send(message)
                         }
-                        subscriptions[relayUrl] = currentSubs - id
+                        if (!sentViaLiveGuard) {
+                            // Live location was revoked concurrently after activeSubscriptions.remove(id);
+                            // send opaque CLOSE directly so the relay stops streaming.
+                            val closeQueued = runCatching { webSocket.send(message) }.getOrDefault(false)
+                            if (!closeQueued) {
+                                connections.remove(relayUrl, webSocket)
+                                subscriptions.remove(relayUrl)
+                                webSocket.cancel()
+                            }
+                        }
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to unsubscribe from relay")
                     }
@@ -2070,20 +2119,49 @@ class NostrRelayManager internal constructor(
         }
 
         subscriptionsToRestore.forEach { subscriptionInfo ->
+            if (!activeSubscriptions.containsKey(subscriptionInfo.id)) return@forEach
             try {
                 val request = NostrRequest.Subscribe(subscriptionInfo.id, listOf(subscriptionInfo.filter))
                 val message = gson.toJson(request, NostrRequest::class.java)
 
                 var success = false
                 runNetworkAction(subscriptionInfo.liveLocationToken) {
+                    if (connections[relayUrl] !== webSocket ||
+                        !activeSubscriptions.containsKey(subscriptionInfo.id)
+                    ) {
+                        return@runNetworkAction
+                    }
                     success = webSocket.send(message)
                     if (success) {
-                        val currentSubs = subscriptions[relayUrl] ?: emptySet()
-                        subscriptions[relayUrl] =
-                            currentSubs + subscriptionInfo.id
+                        subscriptions.compute(relayUrl) { _, current ->
+                            (current ?: emptySet()) + subscriptionInfo.id
+                        }
+                        if (!activeSubscriptions.containsKey(subscriptionInfo.id)) {
+                            var removed = false
+                            subscriptions.computeIfPresent(relayUrl) { _, current ->
+                                if (subscriptionInfo.id in current) {
+                                    removed = true
+                                    current - subscriptionInfo.id
+                                } else {
+                                    current
+                                }
+                            }
+                            if (removed) {
+                                runCatching {
+                                    val closeMessage = gson.toJson(
+                                        NostrRequest.Close(subscriptionInfo.id),
+                                        NostrRequest::class.java
+                                    )
+                                    webSocket.send(closeMessage)
+                                }
+                            }
+                        }
                     }
                 }
-                if (!success) {
+                if (!success &&
+                    connections[relayUrl] === webSocket &&
+                    activeSubscriptions.containsKey(subscriptionInfo.id)
+                ) {
                     Log.w(TAG, "Failed to restore subscription: WebSocket send failed")
                 }
             } catch (e: Exception) {

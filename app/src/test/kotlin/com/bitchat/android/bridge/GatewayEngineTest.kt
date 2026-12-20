@@ -432,7 +432,11 @@ class GatewayEngineTest {
                 override fun isRadioMessagePresent(stableMessageId: String) = false
                 override fun deriveBridgeIdentity(cell: String): NostrIdentity? = null
                 override fun onStateChanged(state: BridgeUiState) {}
-                override fun onActiveCellChanged(cell: String?) {}
+                override fun onActiveCellChanged(
+                    cell: String?,
+                    liveLocationToken: Long?,
+                    announce: Boolean
+                ) {}
             },
             nowMs = { h.nowMs },
             verifySignature = { true }
@@ -533,10 +537,15 @@ class GatewayEngineTest {
         assertEquals(0L, h.engine.uplinksAccepted)
         assertEquals(0, h.engine.queuedUplinkCount)
 
-        // Invalid signature fails closed.
+        // Invalid signature on a fresh event fails closed without poisoning dedup state.
+        val badSigEvent = h.makeEvent("evt-relay-bad-sig")
+        val badSigCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", badSigEvent)
+        )
         sigValid = false
-        assertFalse(h.engine.verifyDirectedCarrierForRelay(toGw))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
         sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
 
         // Broadcast direction (FROM_GATEWAY) fails closed.
         val fromGw = requireNotNull(
@@ -571,5 +580,48 @@ class GatewayEngineTest {
             )
         )
         assertFalse(h.engine.verifyDirectedCarrierForRelay(stale))
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayDeduplicatesReplaysAndRejectsSeenMeshOrPublishedEvents() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+
+        // 1. Forged carrier fails signature and does NOT poison relayedDirectedEventIds.
+        val replayEvent = h.makeEvent("evt-gw-replay")
+        val replayCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", replayEvent)
+        )
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 2. Genuine carrier relays ONCE; subsequent replay is rejected.
+        sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 3. Event already received via FROM_GATEWAY (meshBroadcastEventIds) is rejected.
+        val broadcastEvent = h.makeEvent("evt-gw-already-broadcast")
+        val fromGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", broadcastEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(fromGw, "gw-peer", directedToUs = false))
+        val toGwDupOfBroadcast = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", broadcastEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(toGwDupOfBroadcast))
+
+        // 4. Event already published via TO_GATEWAY deposit (publishedEventIds) is rejected.
+        val depositEvent = h.makeEvent("evt-gw-already-published")
+        val depositCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", depositEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(depositCarrier, "mesh-peer", directedToUs = true))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(depositCarrier))
+
+        // 5. wipe() resets relayedDirectedEventIds.
+        h.engine.wipe()
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
     }
 }

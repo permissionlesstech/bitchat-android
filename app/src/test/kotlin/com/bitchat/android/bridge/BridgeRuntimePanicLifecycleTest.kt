@@ -344,9 +344,13 @@ class BridgeRuntimePanicLifecycleTest {
                 )
             )
 
-            // Valid signed directed carriers pass relay verification even while Mesh Bridge is OFF.
+            // Valid signed directed carriers pass relay verification once even while Mesh Bridge is OFF.
             assertTrue(runtime.verifyDirectedNostrCarrierForRelay(validToGateway.encode(), syntheticGatewayPeer))
             assertTrue(runtime.verifyDirectedNostrCarrierForRelay(validToBridge.encode(), syntheticBridgePeer))
+
+            // Replaying the same valid directed carriers fails closed (prevents replay amplification).
+            assertFalse(runtime.verifyDirectedNostrCarrierForRelay(validToGateway.encode(), syntheticGatewayPeer))
+            assertFalse(runtime.verifyDirectedNostrCarrierForRelay(validToBridge.encode(), syntheticBridgePeer))
 
             // Forged signatures and non-directed carriers fail closed.
             assertFalse(runtime.verifyDirectedNostrCarrierForRelay(forgedToGateway.encode(), syntheticGatewayPeer))

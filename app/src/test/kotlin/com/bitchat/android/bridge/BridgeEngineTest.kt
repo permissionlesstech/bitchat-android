@@ -107,7 +107,11 @@ class BridgeEngineTest {
                 override fun onStateChanged(state: BridgeUiState) {
                     latestState = state
                 }
-                override fun onActiveCellChanged(cell: String?) {
+                override fun onActiveCellChanged(
+                    cell: String?,
+                    liveLocationToken: Long?,
+                    announce: Boolean
+                ) {
                     activeCellChanges += cell
                 }
                 override fun liveOutboundPolicy(): BridgeOutboundPolicy? = livePolicyOverride
@@ -708,10 +712,15 @@ class BridgeEngineTest {
         assertEquals(0L, h.engine.uplinksAccepted)
         assertEquals(0, h.engine.queuedUplinkCount)
 
-        // Invalid signature fails closed.
+        // Invalid signature on a fresh event fails closed without poisoning dedup state.
+        val badSigEvent = h.remoteMeshEvent(content = "relay-me-bridge-bad-sig", cell = "u4pruy")
+        val badSigCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", badSigEvent)
+        )
         sigValid = false
-        assertFalse(h.engine.verifyDirectedCarrierForRelay(toBridge))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
         sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
 
         // Broadcast direction (FROM_BRIDGE) fails closed.
         val fromBridge = requireNotNull(
@@ -766,5 +775,103 @@ class BridgeEngineTest {
         freshDownlinkTimer()
         assertEquals(1, h.broadcasts.size)
         assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+
+    @Test
+    fun liveLocationRevocationClearsPendingDownlinksAndSuppressesJitteredBroadcasts() {
+        val h = Harness(ownLocation = "u4pruy" to 42L, meshAdvertisedCell = null)
+        h.engine.setEnabled(true)
+
+        // Queue a jittered downlink while subscribed to the live GPS cell.
+        h.engine.handleRendezvousEvent(h.remoteMeshEvent(content = "live-cell-msg"))
+        assertEquals(1, h.engine.pendingDownlinkCount)
+        val pendingTimer = h.scheduledTimers.last { it.first == 500L }.second
+
+        // Revoke live location (even if a peer advertises the exact same cell, old live downlinks
+        // must be cleared and never broadcast).
+        h.ownLocation = null
+        h.meshAdvertisedCell = "u4pruy"
+        h.engine.onLiveLocationRevoked()
+        assertEquals(0, h.engine.pendingDownlinkCount)
+
+        // Firing the captured jitter timer must emit ZERO FROM_BRIDGE broadcasts.
+        pendingTimer()
+        assertTrue(h.broadcasts.isEmpty())
+    }
+
+    @Test
+    fun liveConsentRevocationAtDownlinkSendBoundaryPreventsFromBridgeBroadcast() {
+        val h = Harness(ownLocation = "u4pruy" to 42L, liveConsentActive = true)
+        h.engine.setEnabled(true)
+
+        h.engine.handleRendezvousEvent(h.remoteMeshEvent(content = "racing-revocation-msg"))
+        assertEquals(1, h.engine.pendingDownlinkCount)
+
+        // Simulate live location consent revoked before onLiveLocationRevoked() runs on the
+        // serial dispatcher, while the jitter timer fires first.
+        h.liveConsentActive = false
+        h.fireTimers()
+
+        assertTrue(h.broadcasts.isEmpty())
+        assertEquals(0L, h.engine.downlinksSent)
+    }
+
+    @Test
+    fun closeRendezvousInvokesDependencyUnconditionallyEvenWhenSubscribedCellsEmpty() {
+        val h = Harness(ownLocation = "u4pruy" to 42L, subscriptionOpens = false)
+        h.engine.setEnabled(true)
+        assertEquals("u4pruy", h.engine.activeCell)
+        assertTrue(h.engine.activeSubscribedCells.isEmpty())
+
+        val closesBefore = h.closedSubs
+        h.engine.setEnabled(false)
+        assertTrue(
+            "Disabling must call closeRendezvousSubscription even when subscribedCells was empty",
+            h.closedSubs > closesBefore
+        )
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayDeduplicatesReplaysAndRejectsSeenMeshOrPublishedEvents() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+
+        // 1. Forged event fails signature and does NOT poison relayedDirectedEventIds.
+        val replayEvent = h.remoteMeshEvent(content = "directed-bridge-replay", cell = "u4pruy")
+        val replayCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", replayEvent)
+        )
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 2. Genuine event relays ONCE; subsequent replay (e.g. mutated outer timestamp/senderID)
+        // is rejected to prevent mesh replay amplification.
+        sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 3. Event already received via FROM_BRIDGE (meshBroadcastEventIds) is rejected.
+        val broadcastEvent = h.remoteMeshEvent(content = "already-broadcast", cell = "u4pruy")
+        val fromBridge = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", broadcastEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(fromBridge, "gw-peer", directedToUs = false))
+        val toBridgeDupOfBroadcast = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", broadcastEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(toBridgeDupOfBroadcast))
+
+        // 4. Event already published locally (publishedEventIds) is rejected.
+        val depositEvent = h.remoteMeshEvent(content = "already-published", cell = "u4pruy")
+        val depositCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_BRIDGE, "u4pruy", depositEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(depositCarrier, "mesh-peer", directedToUs = true))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(depositCarrier))
+
+        // 5. wipe() resets relayedDirectedEventIds.
+        h.engine.wipe()
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
     }
 }

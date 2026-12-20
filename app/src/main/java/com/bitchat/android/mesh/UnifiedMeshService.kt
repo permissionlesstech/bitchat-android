@@ -555,8 +555,13 @@ internal fun mergeTransportPeerInfo(primary: PeerInfo?, secondary: PeerInfo?): P
 
     // Primary only has Noise PEER_STATE so far, while secondary already verified a matching ANNOUNCE.
     if (!primary.hasVerifiedAnnouncement) {
-        val mergedCaps = (primary.capabilities ?: PeerCapabilities.NONE)
-            .withDynamicRuntimeFrom(secondary.capabilities)
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .withDynamicRuntimeFrom(secondaryCaps)
+        }
         return primary.copy(
             nickname = if (primary.isVerifiedNickname) primary.nickname else secondary.nickname,
             isVerifiedNickname = primary.isVerifiedNickname || secondary.isVerifiedNickname,
@@ -571,8 +576,13 @@ internal fun mergeTransportPeerInfo(primary: PeerInfo?, secondary: PeerInfo?): P
     // Both transports have verified announcements for the same identity: prefer the fresher
     // announcement's dynamic runtime bridge/gateway bits and rendezvous cell (supports both ON and OFF).
     if (secondary.verifiedAnnouncementAtMs > primary.verifiedAnnouncementAtMs) {
-        val mergedCaps = (primary.capabilities ?: PeerCapabilities.NONE)
-            .replacingDynamicRuntimeFrom(secondary.capabilities)
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .replacingDynamicRuntimeFrom(secondaryCaps)
+        }
         return primary.copy(
             capabilities = mergedCaps,
             bridgeGeohash = secondary.bridgeGeohash,

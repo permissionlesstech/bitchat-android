@@ -114,7 +114,14 @@ internal class GatewayEngine(
     fun verifyDirectedCarrierForRelay(carrier: NostrCarrierPacket): Boolean {
         if (carrier.direction != NostrCarrierPacket.Direction.TO_GATEWAY) return false
         val (_, event) = structurallyValidEvent(carrier) ?: return false
-        return relay.allowSignatureAttempt() && verifySignature(event)
+        if (relay.relayedDirectedEventIds.contains(event.id) ||
+            relay.meshBroadcastEventIds.contains(event.id) ||
+            relay.publishedEventIds.contains(event.id)
+        ) {
+            return false
+        }
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        return relay.relayedDirectedEventIds.add(event.id)
     }
 
     /**

@@ -607,6 +607,95 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         assertEquals(token, liveTokens[replacementRelay])
     }
 
+    @Test
+    fun `rapid subscribe then unsubscribe does not send orphaned REQ or drop sibling subscriptions`() {
+        val manager = newManager()
+        val targetRelay = NostrRelayManager.defaultRelays()[0]
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (ws, _) = openRelay(targetRelay)
+
+        // Rapidly subscribe two subscriptions and immediately unsubscribe one before the IO
+        // coroutines execute on the scheduler.
+        manager.subscribe(
+            filter = NostrFilter(kinds = listOf(NostrKind.EPHEMERAL_EVENT)),
+            id = "sub-keep",
+            handler = {},
+            targetRelayUrls = listOf(targetRelay)
+        )
+        manager.subscribe(
+            filter = NostrFilter(kinds = listOf(NostrKind.EPHEMERAL_EVENT)),
+            id = "sub-churn",
+            handler = {},
+            targetRelayUrls = listOf(targetRelay)
+        )
+        manager.unsubscribe("sub-churn")
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(
+            "sub-keep REQ must be sent",
+            ws.sentTexts.any { it.contains(""""REQ","sub-keep"""") }
+        )
+        assertFalse(
+            "rapidly unsubscribed sub-churn must NOT send an orphaned REQ",
+            ws.sentTexts.any { it.contains(""""REQ","sub-churn"""") }
+        )
+        val report = manager.validateSubscriptionConsistency()
+        assertTrue(
+            "Subscription map must remain consistent: ${report.inconsistencies}",
+            report.isConsistent
+        )
+    }
+
+    @Test
+    fun `concurrent unsubscribe during REQ send closes orphaned subscription without clobbering sibling`() {
+        val manager = newManager()
+        val targetRelay = NostrRelayManager.defaultRelays()[0]
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (ws, _) = openRelay(targetRelay)
+
+        // Establish a sibling subscription first.
+        manager.subscribe(
+            filter = NostrFilter(kinds = listOf(NostrKind.EPHEMERAL_EVENT)),
+            id = "sub-sibling",
+            handler = {},
+            targetRelayUrls = listOf(targetRelay)
+        )
+        dispatcher.scheduler.runCurrent()
+
+        // Hook FakeWebSocket.send so that right as REQ for "sub-race" is transmitted (before
+        // subscriptions.compute runs), unsubscribe("sub-race") executes concurrently.
+        var triggeredRace = false
+        ws.onSend = { text ->
+            if (!triggeredRace && text.contains(""""REQ","sub-race"""")) {
+                triggeredRace = true
+                manager.unsubscribe("sub-race")
+            }
+        }
+
+        manager.subscribe(
+            filter = NostrFilter(kinds = listOf(NostrKind.EPHEMERAL_EVENT)),
+            id = "sub-race",
+            handler = {},
+            targetRelayUrls = listOf(targetRelay)
+        )
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue("Race hook must have triggered", triggeredRace)
+        assertEquals(
+            "Orphaned sub-race REQ must be paired with exactly one CLOSE",
+            1,
+            ws.sentTexts.count { it.contains(""""CLOSE","sub-race"""") }
+        )
+        val report = manager.validateSubscriptionConsistency()
+        assertTrue(
+            "Sibling subscription must be preserved and sub-race removed: ${report.inconsistencies}",
+            report.isConsistent
+        )
+        assertEquals(1, manager.getActiveSubscriptionCount())
+    }
+
     private fun newManager(
         closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
         ephemeralUplinkIdleTimeoutMs: Long = NostrRelayManager.EPHEMERAL_UPLINK_IDLE_RELEASE_MS
@@ -669,6 +758,7 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
     ) : WebSocket {
         val url: String = RELAY_URL_PATTERN.replace(originalRequest.url.toString(), "wss://").trimEnd('/')
         val sentTexts = mutableListOf<String>()
+        var onSend: ((String) -> Unit)? = null
         var closed: Boolean = false
         var cancelled: Boolean = false
 
@@ -676,6 +766,7 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         override fun queueSize(): Long = 0L
         override fun send(text: String): Boolean {
             sentTexts += text
+            onSend?.invoke(text)
             return true
         }
         override fun send(bytes: ByteString): Boolean = true
