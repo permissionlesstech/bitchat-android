@@ -114,10 +114,10 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Share of the display's short side the talk pad takes. */
-private const val PAD_FRACTION = 0.48f
+private const val PAD_FRACTION = 0.44f
 
-/** The pad sits a little above centre, leaving the lower arc for the status lines. */
-private const val PAD_CENTER_Y = 0.47f
+/** Vertical centre of the pad, as a share of the display height; the status lines sit below it. */
+private const val PAD_CENTER_Y = 0.49f
 
 private const val OUTCOME_VISIBLE_MS = 1_400L
 private const val BREATH_MS = 2_800
@@ -378,7 +378,7 @@ fun WalkieTalkieScreen(
             elapsedMs = elapsedSeconds * 1_000L,
             accent = accent,
             modifier = Modifier
-                .offset(y = padCenterY + padDiameter / 2 + (shortSide * 0.045f).dp)
+                .offset(y = padCenterY + padDiameter / 2 + (shortSide * 0.04f).dp)
                 .fillMaxWidth(0.78f),
         )
     }
@@ -682,7 +682,8 @@ private fun WalkiePad(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = animatedAccent,
+                // Red on a red pad reads poorly on a small screen; the cancel mark goes light.
+                tint = if (icon == Icons.Filled.Close) MaterialTheme.colorScheme.onSurface else animatedAccent,
                 modifier = Modifier.size(diameter * 0.34f),
             )
         }
