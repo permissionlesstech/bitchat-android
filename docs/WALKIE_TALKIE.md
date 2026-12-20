@@ -22,30 +22,53 @@ live in that conversation.
 
 The phone screen is laid out like a piece of radio hardware, top to bottom:
 
-1. **Tuning band.** A horizontal frequency band under a fixed needle. It holds
-   `#mesh` first, then one DM station per connected mesh peer, sorted by name.
-   The order is fixed (nobody jumps ahead because they are talking), so stations
-   never move under the needle. The screen opens tuned to the conversation it
-   was opened from; that channel stays on the band even if its peer drops off.
-   Flick the band and it coasts, then springs onto the nearest station; tap a
-   station to tune straight to it. A station with someone talking carries a
-   pulsing dot in their colour. The band is locked while you are on air. Screen
-   readers get "previous channel" and "next channel" actions.
-2. **Channel line.** `CH 03/18 · @name · encrypted` (or `· N nearby` for
-   `#mesh`), with a light that pulses while a live link is up.
-3. **Screen.** A recessed panel with the status line ("@name is talking",
-   "on air" and the clock, outcomes) and one **shared waveform** for everyone on
-   the channel. Each voice draws in its own colour (yours in the self orange,
-   others in their peer colour), scrolling right to left with "now" at the right
-   edge, so who spoke when reads at a glance. Overlapping voices add up and glow
-   brighter. Each stretch of speech carries an `@name` tag that slides with it.
-   Silence is the dotted line used by chat voice notes. The waveform is kept per
-   channel while the screen is open and is never stored.
-4. **Talk key.** A keycap in a recessed well across the bottom of the screen,
-   with an LED strip and grip ridges. It travels down under the thumb, lights
-   green while on air (brighter with your voice), fills from the left as the 60 s
-   budget runs out (orange for the last 10 s), lifts, tilts and turns red when a
-   release would cancel, and springs back with a ripple when the note is sent.
+1. **Channel chips.** A horizontal rail of glass chips under the header. It
+   holds `#mesh` first, then one chip per connected mesh peer (DMs carry a
+   padlock), sorted by name. The order is fixed (nobody jumps ahead because they
+   are talking), so chips never move under your thumb. The tuned chip sits in
+   the middle, a little larger, filled with the channel colour and glowing. The
+   screen opens tuned to the conversation it was opened from; that channel stays
+   on the rail even if its peer drops off, and when the list changes the rail
+   re-centres on the tuned chip. Flick the rail and it coasts, then springs onto
+   the nearest chip; tap a chip to tune straight to it. A chip with someone
+   talking shows animated level bars in their colour. People who arrive pop in.
+   While nobody is in range, dashed placeholder chips pulse on either side of
+   `#mesh`. The rail is locked while you are on air. Screen readers get
+   "previous channel" and "next channel" actions.
+2. **Channel line.** A lamp (pulsing for a live link, dim for voice notes only,
+   amber while nobody is in range) and, on `#mesh`, `N nearby`. The chip already
+   names the channel, so the name appears here only while you drag the rail,
+   previewing the chip under the centre.
+3. **Screen.** A recessed panel with a status line and one **shared waveform** for everyone on the channel. Each voice
+   draws in its own colour (yours in the self orange, others in their peer
+   colour), scrolling right to left with "now" at the right edge, so who spoke
+   when reads at a glance. Overlapping voices add up and glow brighter. Each take
+   carries a small flag (a pill on a stem) with the speaker's name that slides
+   with it. Silence is the dotted line used by chat voice notes. The waveform is
+   kept per channel while the screen is open and is never stored.
+   **Nobody in range:** the screen becomes a slow radar sweep around an orange
+   "you" dot and the single line "No one in range yet". The radar steps back behind anything on the tape and disappears
+   as soon as someone is in range.
+4. **Talk key ("halo").** A flat disc in a flat panel across the bottom, with
+   `HOLD TO TALK` under it at rest. A hairline ring around the disc drains as
+   the 60 s budget runs out (orange for the last 10 s). The disc gives slightly
+   under the thumb and fills with the channel colour while on air; a soft glow
+   behind it swells with your voice, which is the level meter. Elapsed time
+   shows to the left; the time left appears to the right only in the last 10 s.
+
+**Status line.** It says what is happening and nothing else:
+
+| State | Text |
+| --- | --- |
+| Idle, live link up | (nothing) |
+| Idle, no live route | `voice note only` |
+| Idle, live voice off in settings | `live voice off` |
+| Holding | `on air` or `recording` (lamp in the channel colour), `slide up to cancel` on the right |
+| Cancel armed | `release to cancel` (red) |
+| Release tail, cancelled, too short | (nothing) |
+| Sent / sent by the 60 s cap | `sent` / `sent · 1 minute limit` |
+| Microphone failed | `microphone unavailable` (red) |
+| Someone talking | `name is talking` (lamp in their colour) |
 
 Tuning also decides what plays: while the screen is open, only new live bursts
 on the tuned channel auto-play (`LiveVoiceManager.tuneWalkie`); on close, autoplay
@@ -60,19 +83,26 @@ playing mid-way.
   established Noise session for a DM) and is sealed into a voice note on
   release, after a 300 ms tail so the last syllable is not clipped. The note
   lands in the tuned channel's conversation.
-- **Slide off to cancel.** Moving the finger more than 28 dp off the key (in
-  practice, up into the screen) arms cancel; releasing there discards the audio
-  and sends the live cancel packet.
+- **Slide up to cancel.** Moving the finger more than 28 dp off the key (in
+  practice, up into the screen) arms cancel: the disc turns red with up
+  chevrons and the take on the tape turns red. Releasing there discards the
+  audio and sends the live cancel packet; the take becomes a grey, struck-through
+  ghost and fades off the tape.
+- **Endings.** A sent take stays on the tape and the screen says "sent", with a
+  ripple from the disc. A cancelled take ghosts out as above, with no text.
 - **Limits.** Holds under 600 ms (measured before the release tail) are
-  discarded as a cancel, so live listeners drop them too ("hold a little
-  longer"). A hold is sent automatically at 60 s.
+  discarded as a cancel, so live listeners drop them too. The screen shows no
+  message and the take leaves no trace; the disc shakes and the phone
+  double-ticks. A hold is sent automatically at 60 s.
 - **Listening.** Incoming live bursts on the tuned channel auto-play (live voice
   is on by default) and draw onto the waveform at the loudness actually playing.
   Talking over someone is allowed.
 - **Steady key.** Nothing above the key changes size while holding, so the key
   never moves under the finger.
+- **Theme changes.** Switching between light and dark keeps the screen open.
 - **Fallbacks.** With no live route, or with "Live push-to-talk" switched off in
-  settings, a hold records an ordinary voice note and the screen says so.
+  settings, a hold records an ordinary voice note and the status line says
+  `voice note only` or `live voice off`.
 - **Safety.** Closing the screen, retuning, the screen leaving composition, or
   the app going to the background (including locking the phone) mid-hold always
   closes the microphone and drops the audio. A touch gesture torn down mid-hold
@@ -92,9 +122,10 @@ honoured on every path.
 | Cancel armed / disarmed | Quick fall / quick rise |
 | Sent | Thud, then a tick |
 | Too short, cancelled, failed | Double tick |
-| Band passes a station | Low tick (a livelier spin where someone is talking) |
-| Band comes to rest on a station | Thud |
+| Rail passes a chip | Low tick (a livelier spin where someone is talking) |
+| Rail comes to rest on a chip | Thud |
 | Someone starts talking on the tuned channel | Slow rise |
+| Someone new comes into range | Slow rise |
 
 Nothing vibrates continuously while the microphone is open, because the motor is
 audible in the recording; the only haptics on air are the edges of the cancel
@@ -105,22 +136,23 @@ gesture.
 | Piece | File |
 | --- | --- |
 | Screen, channel line, status, tuning | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieSheet.kt` |
-| Tuning band | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt` |
+| Channel chips | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTuner.kt` |
+| Empty-state radar | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRadar.kt` |
 | Shared waveform (drawing / time buffer) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieRiver.kt`, `WalkieRiverBuffer.kt` |
 | Talk key | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieKey.kt` |
 | Haptics | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieHaptics.kt` |
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
-| Hold lifecycle (start, meter, tail, cap, cancel) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
-| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
+| Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
+| Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
 | Active talkers, playback loudness, tuning | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
-Unit tests live in `app/src/test/java/com/bitchat/android/ui/walkie/`.
+Unit tests live in `app/src/test/kotlin/com/bitchat/android/ui/walkie/`.
 
 ## Wear OS
 
-The watch has the same walkie-talkie, built on the same shared code. It
-compiles `WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from `app/` through
-`sharedSourceIncludes` in `wear/build.gradle.kts`, so hold, tail, minimum length,
+The watch has the same walkie-talkie, built on the same shared code. It uses
+`WalkieTransmitter.kt` and `WalkieTalkieModel.kt` from the `:core:mesh` module,
+so hold, tail, minimum length,
 60 s cap and cancel distance match the phone exactly. Only the screen is
 watch-specific.
 

@@ -1,10 +1,12 @@
 package com.bitchat.android.ui.walkie
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -15,11 +17,11 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +38,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -52,92 +57,177 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
-/** One station on the tuner band. */
+/** One station on the tuner rail. */
 @Immutable
 internal data class TunerStation(
     val key: String,
     val label: String,
     val color: Color,
     /** Someone is talking on it right now. */
-    val live: Boolean
+    val live: Boolean,
+    /** A direct, end-to-end encrypted channel: it carries a lock. */
+    val isPrivate: Boolean
 )
 
-/** Distance between neighbouring stations on the band. */
-private val StationSpacing = 104.dp
+/** Where each station rests on the rail, and which one a position is nearest to. */
+internal object TunerStops {
+    /** Centres of chips laid side by side with [gap] between them, the first at 0. */
+    fun centers(widths: FloatArray, gap: Float): FloatArray {
+        val centers = FloatArray(widths.size)
+        for (i in 1 until widths.size) {
+            centers[i] = centers[i - 1] + widths[i - 1] / 2f + gap + widths[i] / 2f
+        }
+        return centers
+    }
 
-/** Ruler ticks between two stations, counting the station's own major tick. */
-private const val TICKS_PER_STATION = 8
+    /** The stop nearest [offset], or 0 when there are none. */
+    fun nearest(offset: Float, stops: FloatArray): Int {
+        var best = 0
+        var bestDistance = Float.MAX_VALUE
+        for (i in stops.indices) {
+            val distance = abs(stops[i] - offset)
+            if (distance < bestDistance) {
+                best = i
+                bestDistance = distance
+            }
+        }
+        return best
+    }
+}
 
-/** How far past either end the band stretches before it resists. */
+private val ChipHeight = 28.dp
+private val ChipGap = 10.dp
+private val ChipPadStart = 9.dp
+private val ChipPadEnd = 12.dp
+private val SignalSlot = 9.dp
+private val SignalGap = 6.dp
+private val LockSlot = 11.dp
+private val LabelMaxWidth = 116.dp
+private val GhostWidth = 42.dp
+
+/** How much the tuned chip swells. */
+private const val TUNED_SCALE = 1.12f
+
+/** How far past either end the rail stretches before it resists. */
 private const val OVERSCROLL_RESISTANCE = 0.32f
 
+/** Empty slots drawn on each side while no one else is around. */
+private const val GHOST_SLOTS = 2
+
 /**
- * The channel switcher: a horizontal frequency band under a fixed needle. Flick it and it coasts,
- * then springs onto the nearest station; tap a station to tune straight to it. Each station passed
- * clicks under the thumb (a livelier click where someone is talking), and coming to rest on a new
- * one lands with a thud. Locked while [enabled] is false, so the target never changes on air.
+ * The channel switcher: a rail of glass chips, `#mesh` first and then everyone in range. Flick it
+ * and it coasts, then springs onto the nearest chip; tap a chip to tune straight to it. The chip
+ * under the centre swells into lit glass in its own colour. Each chip passed clicks under the
+ * thumb (livelier where someone is talking), and coming to rest lands with a thud. Someone talking
+ * shows dancing bars instead of a dot, private channels carry a lock, and while [searching] empty
+ * slots pulse on either side where people will appear. Locked while [enabled] is false, so the
+ * target never changes on air.
  */
 @Composable
 internal fun WalkieTuner(
     stations: List<TunerStation>,
     selectedIndex: Int,
     enabled: Boolean,
+    searching: Boolean,
     haptics: WalkieHaptics,
     colors: WalkieDeckColors,
-    needleColor: Color,
     onSelect: (Int) -> Unit,
+    onFocus: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val spacing = with(density) { StationSpacing.toPx() }
-    val count = stations.size
-    val maxOffset = (count - 1).coerceAtLeast(0) * spacing
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = remember {
+        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+    }
 
-    var offset by remember { mutableFloatStateOf(selectedIndex * spacing) }
+    // Chips are as wide as their names, so the rail is laid out before it is drawn.
+    val labels = stations.map { it.label }
+    val layouts: List<TextLayoutResult> = remember(labels, density) {
+        val maxWidth = with(density) { LabelMaxWidth.roundToPx() }
+        labels.map { label ->
+            textMeasurer.measure(
+                text = label,
+                style = labelStyle,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                maxLines = 1,
+                constraints = Constraints(maxWidth = maxWidth)
+            )
+        }
+    }
+    val privacy = stations.map { it.isPrivate }
+    val widths = remember(layouts, privacy, density) {
+        with(density) {
+            FloatArray(layouts.size) { i ->
+                ChipPadStart.toPx() + SignalSlot.toPx() + SignalGap.toPx() + layouts[i].size.width +
+                    (if (privacy[i]) LockSlot.toPx() else 0f) + ChipPadEnd.toPx()
+            }
+        }
+    }
+    val stops = remember(widths, density) { TunerStops.centers(widths, with(density) { ChipGap.toPx() }) }
+    val maxOffset = stops.lastOrNull() ?: 0f
+
+    var offset by remember { mutableFloatStateOf(stops.getOrElse(selectedIndex) { 0f }) }
     var interacting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val settleJob = remember { arrayOfNulls<Job>(1) }
     val decay = rememberSplineBasedDecay<Float>()
     val latestStations by rememberUpdatedState(stations)
+    val latestStops by rememberUpdatedState(stops)
     val latestSelected by rememberUpdatedState(selectedIndex)
     val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestOnFocus by rememberUpdatedState(onFocus)
 
-    // Follow the selection when it moves for other reasons: people join or leave around it.
-    LaunchedEffect(selectedIndex, spacing) {
-        if (!interacting) offset = selectedIndex * spacing
+    // Glide to the tuned chip whenever it moves for another reason: people join or leave around
+    // it, a name arrives and widens a chip, or the station a settle was heading for dropped out of
+    // the list. Waits for the thumb and re-checks the moment a settle finishes, so the rail always
+    // comes to rest under the channel that is actually tuned.
+    LaunchedEffect(selectedIndex, stops, interacting) {
+        if (interacting) return@LaunchedEffect
+        val goal = stops.getOrElse(selectedIndex) { 0f }
+        if (abs(offset - goal) > 0.5f) {
+            animate(offset, goal, animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f)) { value, _ ->
+                offset = value
+            }
+        }
     }
 
-    // A click for every station the needle crosses while the band is moving.
-    LaunchedEffect(spacing) {
-        var last = WalkieTalkieRules.nearestStation(offset, spacing, latestStations.size)
-        snapshotFlow { offset }.collect { value ->
-            val nearest = WalkieTalkieRules.nearestStation(value, spacing, latestStations.size)
-            if (nearest != last) {
-                last = nearest
-                if (interacting) {
-                    val live = latestStations.getOrNull(nearest)?.live == true
-                    haptics.perform(if (live) WalkieHaptic.DETENT_LIVE else WalkieHaptic.DETENT)
-                }
+    // Name the chip under the centre as it changes, with a click for each one crossed by hand.
+    LaunchedEffect(Unit) {
+        var last = -1
+        snapshotFlow { TunerStops.nearest(offset, latestStops) }.collect { nearest ->
+            if (nearest == last) return@collect
+            val first = last == -1
+            last = nearest
+            latestOnFocus(nearest)
+            if (!first && interacting) {
+                val live = latestStations.getOrNull(nearest)?.live == true
+                haptics.perform(if (live) WalkieHaptic.DETENT_LIVE else WalkieHaptic.DETENT)
             }
         }
     }
 
     fun settle(target: Int, velocity: Float) {
-        val stationsNow = latestStations.size
-        if (stationsNow == 0) return
-        val index = target.coerceIn(0, stationsNow - 1)
-        val goal = index * spacing
+        val count = latestStations.size
+        if (count == 0) return
+        val index = target.coerceIn(0, count - 1)
+        val goal = latestStops.getOrElse(index) { 0f }
         settleJob[0]?.cancel()
         interacting = true
-        // Commit at once, so the channel line and the key answer before the band comes to rest.
+        // Commit at once, so the channel line and the key answer before the rail comes to rest.
         if (index != latestSelected) latestOnSelect(index)
         settleJob[0] = scope.launch {
             var locked = abs(offset - goal) < 1f
@@ -170,31 +260,33 @@ internal fun WalkieTuner(
         animationSpec = tween(220),
         label = "walkieTunerEnabled"
     )
-    val anyLive = stations.any { it.live }
-    val livePulse = if (anyLive) {
-        val pulse = rememberInfiniteTransition(label = "walkieTunerLive")
-        pulse.animateFloat(
-            initialValue = 0.35f,
+
+    // Newcomers pop in; whoever was already here when the sheet opened does not.
+    val opening = remember { booleanArrayOf(true) }
+    val appear = HashMap<String, Float>(stations.size)
+    stations.forEach { station ->
+        key(station.key) {
+            val progress = remember { Animatable(if (opening[0]) 1f else 0f) }
+            LaunchedEffect(Unit) { progress.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f)) }
+            appear[station.key] = progress.value
+        }
+    }
+    LaunchedEffect(Unit) { opening[0] = false }
+
+    val animated = searching || stations.any { it.live }
+    val phase = if (animated) {
+        val transition = rememberInfiniteTransition(label = "walkieTunerPhase")
+        transition.animateFloat(
+            initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-            label = "walkieTunerLivePulse"
+            animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart),
+            label = "walkieTunerPhaseValue"
         )
     } else null
 
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = remember {
-        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-    }
-    val layouts = remember { HashMap<String, TextLayoutResult>() }
-    val tertiary = MaterialTheme.colorScheme.onSurfaceVariant
-
+    val count = stations.size
     val selected = stations.getOrNull(selectedIndex)
-    val a11y = stringResource(
-        R.string.walkie_a11y_channel,
-        selected?.label.orEmpty(),
-        selectedIndex + 1,
-        count
-    )
+    val a11y = stringResource(R.string.walkie_a11y_channel, selected?.label.orEmpty(), selectedIndex + 1, count)
     val a11yNext = stringResource(R.string.walkie_a11y_next_channel)
     val a11yPrevious = stringResource(R.string.walkie_a11y_previous_channel)
 
@@ -224,28 +316,28 @@ internal fun WalkieTuner(
                     interacting = true
                 },
                 onDragStopped = { velocity ->
-                    // Dragging right moves the band right, which tunes to lower stations.
-                    val bandVelocity = -velocity
-                    val target = decay.calculateTargetValue(offset, bandVelocity)
-                    settle(WalkieTalkieRules.nearestStation(target, spacing, latestStations.size), bandVelocity)
+                    // Dragging right moves the rail right, which tunes to earlier stations.
+                    val railVelocity = -velocity
+                    val target = decay.calculateTargetValue(offset, railVelocity)
+                    settle(TunerStops.nearest(target, latestStops), railVelocity)
                 }
             )
-            .pointerInput(enabled, spacing) {
+            .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { position ->
                     val tapped = offset + (position.x - size.width / 2f)
-                    settle(WalkieTalkieRules.nearestStation(tapped, spacing, latestStations.size), 0f)
+                    settle(TunerStops.nearest(tapped, latestStops), 0f)
                 }
             }
-            // The band fades out at both edges, like a dial disappearing behind a bezel.
+            // The rail fades out at both edges, like a dial disappearing behind a bezel.
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithContent {
                 drawContent()
                 drawRect(
                     brush = Brush.horizontalGradient(
                         0f to Color.Transparent,
-                        0.16f to Color.Black,
-                        0.84f to Color.Black,
+                        0.14f to Color.Black,
+                        0.86f to Color.Black,
                         1f to Color.Transparent
                     ),
                     blendMode = BlendMode.DstIn
@@ -253,82 +345,201 @@ internal fun WalkieTuner(
             }
     ) {
         val centerX = size.width / 2f
-        val labelCenter = 16.dp.toPx()
-        val rulerTop = 44.dp.toPx()
-        val rulerHeight = 18.dp.toPx()
-        val tickSpacing = spacing / TICKS_PER_STATION
-        val dim = 0.45f + 0.55f * enabledFraction
-        val lastStationTick = (count - 1).coerceAtLeast(0) * TICKS_PER_STATION
+        val centerY = size.height / 2f
+        val time = phase?.value ?: 0f
+        val reach = 72.dp.toPx()
 
-        // The ruler runs the full width; past the first and last station it fades, so the band's
-        // ends stay visible without the dial ever looking empty.
-        val firstTick = Math.floorDiv((offset - centerX).toInt(), tickSpacing.toInt().coerceAtLeast(1)) - 1
-        val lastTick = Math.floorDiv((offset + centerX).toInt(), tickSpacing.toInt().coerceAtLeast(1)) + 1
-        for (tick in firstTick..lastTick) {
-            val x = centerX + tick * tickSpacing - offset
-            val inBand = tick in 0..lastStationTick
-            val major = inBand && tick % TICKS_PER_STATION == 0
-            val near = (1f - abs(x - centerX) / (spacing * 1.4f)).coerceIn(0f, 1f)
-            val height = if (major) rulerHeight else 9.dp.toPx()
-            val base = if (major) colors.tickMajor else colors.tick
-            val outside = if (inBand) 1f else 0.4f
-            drawRect(
-                color = lerp(base, needleColor, near * 0.35f * enabledFraction).copy(alpha = dim * outside),
-                topLeft = Offset(x - 0.5.dp.toPx(), rulerTop + (rulerHeight - height)),
-                size = Size(1.dp.toPx(), height)
-            )
+        if (searching && count > 0) {
+            drawGhostSlots(colors, centerX + stops[0] - offset, widths[0], centerY, time)
         }
 
-        // Stations: brighter and larger as they near the needle, glowing dots where someone talks.
         stations.forEachIndexed { index, station ->
-            val x = centerX + index * spacing - offset
-            if (x < -spacing || x > size.width + spacing) return@forEachIndexed
-            val proximity = (1f - abs(x - centerX) / (spacing * 1.1f)).coerceIn(0f, 1f)
-            val isSelected = index == selectedIndex
-            val alpha = (0.4f + 0.6f * proximity) * if (isSelected) 1f else dim
-            val scale = 0.86f + 0.24f * proximity
-            val color = lerp(tertiary, station.color, 0.4f + 0.6f * proximity)
-            val layout = layouts.getOrPut(station.label) { textMeasurer.measure(station.label, labelStyle) }
-            val textWidth = layout.size.width * scale
-            val dotGap = if (station.live) 9.dp.toPx() else 0f
-            val startX = x - (textWidth + dotGap) / 2f
-            val textY = labelCenter - layout.size.height * scale / 2f
-            if (station.live) {
-                val pulse = livePulse?.value ?: 1f
-                val dotCenter = Offset(startX + 2.5.dp.toPx(), labelCenter)
-                drawCircle(station.color.copy(alpha = 0.25f * pulse * alpha), radius = 5.dp.toPx(), center = dotCenter)
-                drawCircle(station.color.copy(alpha = alpha), radius = 2.5.dp.toPx(), center = dotCenter)
-            }
-            withTransform({
-                translate(startX + dotGap, textY)
-                scale(scale, scale, Offset.Zero)
-            }) {
-                drawText(layout, color = color.copy(alpha = alpha))
+            val width = widths.getOrNull(index) ?: return@forEachIndexed
+            val layout = layouts.getOrNull(index) ?: return@forEachIndexed
+            val x = centerX + stops[index] - offset
+            if (x + width < 0f || x - width > size.width) return@forEachIndexed
+            val tuned = (1f - abs(x - centerX) / reach).coerceIn(0f, 1f)
+            val shown = appear[station.key] ?: 1f
+            val dim = if (index == selectedIndex) 1f else 0.4f + 0.6f * enabledFraction
+            val scale = (1f + (TUNED_SCALE - 1f) * tuned) * (0.8f + 0.2f * shown)
+            withTransform({ scale(scale, scale, Offset(x, centerY)) }) {
+                drawChip(
+                    station = station,
+                    layout = layout,
+                    left = x - width / 2f,
+                    width = width,
+                    centerY = centerY,
+                    tuned = tuned,
+                    alpha = (dim * shown).coerceIn(0f, 1f),
+                    time = time,
+                    colors = colors
+                )
             }
         }
-
-        // The needle: a lit hairline with a pointer cap, fixed at the centre.
-        val needleTop = 38.dp.toPx()
-        val needleBottom = size.height - 4.dp.toPx()
-        val needleWidth = 2.dp.toPx()
-        drawRoundRect(
-            color = needleColor.copy(alpha = 0.18f),
-            topLeft = Offset(centerX - 4.dp.toPx(), needleTop),
-            size = Size(8.dp.toPx(), needleBottom - needleTop),
-            cornerRadius = CornerRadius(4.dp.toPx())
-        )
-        drawRoundRect(
-            color = needleColor,
-            topLeft = Offset(centerX - needleWidth / 2f, needleTop),
-            size = Size(needleWidth, needleBottom - needleTop),
-            cornerRadius = CornerRadius(needleWidth / 2f)
-        )
-        val cap = Path().apply {
-            moveTo(centerX - 5.dp.toPx(), needleTop - 6.dp.toPx())
-            lineTo(centerX + 5.dp.toPx(), needleTop - 6.dp.toPx())
-            lineTo(centerX, needleTop + 1.dp.toPx())
-            close()
-        }
-        drawPath(cap, needleColor)
     }
 }
+
+private fun DrawScope.drawChip(
+    station: TunerStation,
+    layout: TextLayoutResult,
+    left: Float,
+    width: Float,
+    centerY: Float,
+    tuned: Float,
+    alpha: Float,
+    time: Float,
+    colors: WalkieDeckColors
+) {
+    val height = ChipHeight.toPx()
+    val top = centerY - height / 2f
+    val radius = CornerRadius(height / 2f)
+    val tint = station.color
+    val dark = colors.isDark
+
+    // Light spilling out of the tuned chip.
+    if (tuned > 0.01f) {
+        for (ring in 1..3) {
+            val spread = ring * 3.dp.toPx()
+            drawRoundRect(
+                color = tint.copy(alpha = (if (dark) 0.11f else 0.08f) * tuned * alpha / ring),
+                topLeft = Offset(left - spread, top - spread),
+                size = Size(width + spread * 2f, height + spread * 2f),
+                cornerRadius = CornerRadius(radius.x + spread)
+            )
+        }
+    }
+
+    // Glass: a faint capsule at rest, filled with the station's colour when tuned.
+    val fillTop = lerp(colors.chipFill, tint.copy(alpha = if (dark) 0.36f else 0.24f), tuned)
+    val fillBottom = lerp(colors.chipFill, tint.copy(alpha = if (dark) 0.14f else 0.10f), tuned)
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(fillTop.multiplyAlpha(alpha), fillBottom.multiplyAlpha(alpha)),
+            startY = top,
+            endY = top + height
+        ),
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        cornerRadius = radius
+    )
+    drawRoundRect(
+        color = lerp(colors.chipBorder, tint.copy(alpha = 0.72f), tuned).multiplyAlpha(alpha),
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        cornerRadius = radius,
+        style = Stroke(width = 1.dp.toPx())
+    )
+    if (tuned > 0.01f) {
+        // A glint along the top edge, as on curved glass.
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = (if (dark) 0.28f else 0.7f) * tuned * alpha),
+                0.35f to Color.Transparent,
+                startY = top,
+                endY = top + height
+            ),
+            topLeft = Offset(left + 1.dp.toPx(), top + 1.dp.toPx()),
+            size = Size(width - 2.dp.toPx(), height - 2.dp.toPx()),
+            cornerRadius = CornerRadius(radius.x - 1.dp.toPx()),
+            style = Stroke(width = 1.dp.toPx())
+        )
+    }
+
+    // The signal: a lit dot, or dancing bars while someone is talking.
+    val slotCenter = Offset(left + ChipPadStart.toPx() + SignalSlot.toPx() / 2f, centerY)
+    if (station.live) {
+        val barWidth = 1.8.dp.toPx()
+        for (bar in 0..2) {
+            val wave = abs(sin((time * 6f + bar * 0.37f) * PI.toFloat()))
+            val barHeight = 3.dp.toPx() + 7.dp.toPx() * wave
+            val x = slotCenter.x + (bar - 1) * 3.2.dp.toPx()
+            drawLine(
+                color = tint.copy(alpha = alpha),
+                start = Offset(x, centerY - barHeight / 2f),
+                end = Offset(x, centerY + barHeight / 2f),
+                strokeWidth = barWidth,
+                cap = StrokeCap.Round
+            )
+        }
+    } else {
+        drawCircle(tint.copy(alpha = 0.3f * alpha), radius = 5.dp.toPx(), center = slotCenter)
+        drawCircle(tint.copy(alpha = alpha), radius = 3.dp.toPx(), center = slotCenter)
+    }
+
+    val textLeft = left + ChipPadStart.toPx() + SignalSlot.toPx() + SignalGap.toPx()
+    val textColor = lerp(colors.chipText, colors.chipTextTuned, tuned)
+    drawText(
+        textLayoutResult = layout,
+        color = textColor.copy(alpha = alpha),
+        topLeft = Offset(textLeft, centerY - layout.size.height / 2f)
+    )
+
+    if (station.isPrivate) {
+        drawLock(
+            color = textColor.copy(alpha = 0.75f * alpha),
+            left = textLeft + layout.size.width + 4.dp.toPx(),
+            centerY = centerY
+        )
+    }
+}
+
+/** A small padlock: a shackle over a solid body. */
+internal fun DrawScope.drawLock(color: Color, left: Float, centerY: Float) {
+    val bodyWidth = 7.dp.toPx()
+    val bodyHeight = 5.dp.toPx()
+    val bodyTop = centerY - 0.5.dp.toPx()
+    val shackle = 2.3.dp.toPx()
+    drawArc(
+        color = color,
+        startAngle = 180f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(left + bodyWidth / 2f - shackle, bodyTop - shackle * 1.3f + 0.5.dp.toPx()),
+        size = Size(shackle * 2f, shackle * 2.6f),
+        style = Stroke(width = 1.2.dp.toPx())
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left, bodyTop),
+        size = Size(bodyWidth, bodyHeight),
+        cornerRadius = CornerRadius(1.dp.toPx())
+    )
+}
+
+/** Dashed, softly pulsing slots on both sides of the only station: room for people to arrive. */
+private fun DrawScope.drawGhostSlots(
+    colors: WalkieDeckColors,
+    stationX: Float,
+    stationWidth: Float,
+    centerY: Float,
+    time: Float
+) {
+    val width = GhostWidth.toPx()
+    val height = ChipHeight.toPx() - 2.dp.toPx()
+    val gap = ChipGap.toPx()
+    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+    for (side in intArrayOf(-1, 1)) {
+        for (slot in 0 until GHOST_SLOTS) {
+            val distance = stationWidth / 2f + gap + width / 2f + slot * (width + gap)
+            val x = stationX + side * distance
+            val pulse = 0.5f + 0.5f * sin(((time - slot * 0.12f) * 2f * PI).toFloat())
+            val alpha = 0.3f + 0.5f * pulse
+            drawRoundRect(
+                color = colors.ghost.copy(alpha = alpha),
+                topLeft = Offset(x - width / 2f, centerY - height / 2f),
+                size = Size(width, height),
+                cornerRadius = CornerRadius(height / 2f),
+                style = Stroke(width = 1.dp.toPx(), pathEffect = dash)
+            )
+            for (dot in -1..1) {
+                drawCircle(
+                    color = colors.ghost.copy(alpha = alpha),
+                    radius = 1.2.dp.toPx(),
+                    center = Offset(x + dot * 5.dp.toPx(), centerY)
+                )
+            }
+        }
+    }
+}
+
+private fun Color.multiplyAlpha(factor: Float): Color = copy(alpha = alpha * factor)

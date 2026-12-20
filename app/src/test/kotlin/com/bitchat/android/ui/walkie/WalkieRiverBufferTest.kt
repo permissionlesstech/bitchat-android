@@ -137,4 +137,36 @@ class WalkieRiverBufferTest {
         assertEquals("peer:a", river.voiceKey(first))
         assertEquals(null, river.voiceKey(99))
     }
+
+    @Test
+    fun anErasedTakeLeavesNoTraceAndItsNeighbourKeepsItsPlace() {
+        val river = WalkieRiverBuffer(capacity = 16, columnMs = 100)
+        val take = river.voiceId("self:1")
+        val amy = river.voiceId("peer:a")
+        river.record(500, take, 0.4f)
+        river.record(510, amy, 0.6f)
+        river.record(600, take, 0.5f)
+
+        river.erase(take)
+
+        assertEquals(amy, river.voiceAt(5, 0))
+        assertEquals(0.6f, river.levelAt(5, 0), 0f)
+        assertEquals(none, river.voiceAt(5, 1))
+        assertEquals(none, river.voiceAt(6, 0))
+        assertTrue(river.runs(oldestColumn = 0, mergeGap = 2).none { it.voice == take })
+    }
+
+    @Test
+    fun eachTakeIsItsOwnVoiceSoOnlyTheThrownAwayOneIsErased() {
+        val river = WalkieRiverBuffer(capacity = 16, columnMs = 100)
+        val sent = river.voiceId("self:1")
+        val discarded = river.voiceId("self:2")
+        river.record(200, sent, 0.5f)
+        river.record(800, discarded, 0.5f)
+
+        river.erase(discarded)
+
+        assertEquals(sent, river.voiceAt(2, 0))
+        assertEquals(none, river.voiceAt(8, 0))
+    }
 }
