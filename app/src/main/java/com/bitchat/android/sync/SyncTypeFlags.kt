@@ -34,7 +34,12 @@ class SyncTypeFlags private constructor(val rawValue: Long) {
     override fun hashCode(): Int = rawValue.hashCode()
 
     companion object {
+        val ANNOUNCE = of(MessageType.ANNOUNCE)
+        val MESSAGE = of(MessageType.MESSAGE)
+        val FRAGMENT = of(MessageType.FRAGMENT)
+        val FILE_TRANSFER = of(MessageType.FILE_TRANSFER)
         val PUBLIC_MESSAGES = of(MessageType.ANNOUNCE, MessageType.MESSAGE)
+        val FRAGMENTS_AND_FILES = of(MessageType.FRAGMENT, MessageType.FILE_TRANSFER)
         val GROUP_MESSAGE = of(MessageType.GROUP_MESSAGE)
 
         fun of(vararg types: MessageType): SyncTypeFlags {

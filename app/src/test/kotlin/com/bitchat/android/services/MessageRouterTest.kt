@@ -5,12 +5,17 @@ import android.os.Build
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.mesh.PeerInfo
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.util.AppConstants
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -24,24 +29,35 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.Date
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P], manifest = Config.NONE)
 class MessageRouterTest {
 
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private val myPeerID = "1111222233334444"
     private val peerID = "aaaabbbbccccdddd"
+    private val peerB = "eeff001122334455"
     private val noiseKey = ByteArray(32) { 0x0B }
+    private val noiseKeyB = ByteArray(32) { 0x0C }
 
+    private lateinit var context: Context
     private lateinit var mesh: MeshService
     private lateinit var router: MessageRouter
+    private lateinit var outboxFile: File
+    private lateinit var cipher: InMemoryConversationStorageCipher
     private var fakeTime = 1_000_000L
     private val expired = mutableListOf<String>()
 
     @Before
     fun setup() {
-        val context = RuntimeEnvironment.getApplication()
+        context = RuntimeEnvironment.getApplication()
+        AppStateStore.clear()
         val prefs = context.getSharedPreferences(
             "message-router-test-${UUID.randomUUID()}",
             Context.MODE_PRIVATE
@@ -51,13 +67,18 @@ class MessageRouterTest {
 
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn(myPeerID)
-        whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer"))
+        whenever(mesh.getPeerNicknames()).thenReturn(mapOf(peerID to "peer", peerB to "peerB"))
 
         ContactDirectory.initialize(context) { mesh }
+
+        outboxFile = File(tempFolder.root, "message_outbox/outbox.sealed")
+        cipher = InMemoryConversationStorageCipher()
 
         MessageRouter.disableSchedulerForTesting = true
         MessageRouter.resetForTesting()
         fakeTime = 1_000_000L
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
         expired.clear()
 
         router = MessageRouter.getInstance(context, mesh)
@@ -70,6 +91,7 @@ class MessageRouterTest {
         MessageRouter.resetForTesting()
         MessageRouter.disableSchedulerForTesting = false
         ContactDirectory.identityManagerProvider = { SecureIdentityStateManager(it) }
+        AppStateStore.clear()
     }
 
     @Test
@@ -87,9 +109,12 @@ class MessageRouterTest {
         verify(mesh, times(1)).initiateNoiseHandshake(peerID)
         verify(mesh, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
 
-        // Session established: queued message is sent
+        // Session established: queued message is sent once and does not double-send before backoff
         peerReady()
         router.onSessionEstablished(peerID)
+        verify(mesh, times(1)).sendPrivateMessage("hello", peerID, "peer", "msg-1")
+
+        router.tickOutbox()
         verify(mesh, times(1)).sendPrivateMessage("hello", peerID, "peer", "msg-1")
     }
 
@@ -178,7 +203,7 @@ class MessageRouterTest {
     fun `scheduler stops with the mesh service and restarts on rebind`() {
         MessageRouter.disableSchedulerForTesting = false
         MessageRouter.resetForTesting()
-        val context = RuntimeEnvironment.getApplication()
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
         val running = MessageRouter.getInstance(context, mesh)
         assertTrue(running.isSchedulerRunning)
 
@@ -189,27 +214,197 @@ class MessageRouterTest {
         assertTrue(rebound.isSchedulerRunning)
     }
 
+    @Test
+    fun `persisted queued and unacknowledged messages survive restart and flush on reconnect`() {
+        peerOffline()
+        assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("queued-dm", peerID, "peer", "msg-q1"))
+        assertTrue(outboxFile.exists())
+
+        // Simulate process death & restart with a new MessageRouter instance reading the same store.
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        val restarted = MessageRouter.getInstance(context, mesh)
+        restarted.clock = { fakeTime }
+
+        assertEquals(1, restarted.pendingMessageCount())
+
+        peerReady()
+        restarted.onSessionEstablished(peerID)
+        verify(mesh, times(1)).sendPrivateMessage("queued-dm", peerID, "peer", "msg-q1")
+    }
+
+    @Test
+    fun `acknowledgment removes only matching peer entry and persists removal`() {
+        peerReady()
+        whenever(mesh.getPeerInfo(peerB)).thenReturn(peerInfo(peerB, isConnected = true, key = noiseKeyB))
+        whenever(mesh.hasEstablishedSession(peerB)).thenReturn(true)
+
+        // Same messageID sent to two different peers to test peer-scoped ACK isolation.
+        router.sendPrivate("to A", peerID, "peer", "shared-msg")
+        router.sendPrivate("to B", peerB, "peerB", "shared-msg")
+        assertEquals(2, router.pendingMessageCount())
+
+        // ACK from peerA (via its noiseKeyHex alias) removes ONLY peerA's entry.
+        val peerANoiseHex = ContactIdentityResolver.noiseKeyHex(noiseKey)
+        router.onMessageAcknowledged("shared-msg", peerANoiseHex)
+        assertEquals(1, router.pendingMessageCount())
+
+        // Advance past retry backoff: only peerB's message retries, never peerA's.
+        clearInvocations(mesh)
+        fakeTime += AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS[0]
+        router.tickOutbox()
+        verify(mesh, never()).sendPrivateMessage(eq("to A"), any(), any(), anyOrNull())
+        verify(mesh, times(1)).sendPrivateMessage("to B", peerB, "peerB", "shared-msg")
+
+        // ACK from peerB clears the remaining entry on disk too.
+        router.onMessageAcknowledged("shared-msg", peerB)
+        assertEquals(0, router.pendingMessageCount())
+
+        val reloaded = MessageOutboxStore(outboxFile, cipher).load()
+        assertEquals(MessageOutboxStore.LoadResult.Data(emptyList()), reloaded)
+    }
+
+    @Test
+    fun `unacknowledged send retries with exponential backoff up to max attempts then expires`() {
+        peerReady()
+        assertEquals(MessageRouter.RouteResult.MESH, router.sendPrivate("retry-me", peerID, "peer", "msg-retry"))
+        verify(mesh, times(1)).sendPrivateMessage("retry-me", peerID, "peer", "msg-retry")
+
+        // Advance through attempts 2..8 following OUTBOX_RETRY_BACKOFF_MS.
+        for (attempt in 2..AppConstants.Router.OUTBOX_MAX_SEND_ATTEMPTS) {
+            val backoff = AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS[
+                (attempt - 2).coerceAtMost(AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS.lastIndex)
+            ]
+            // Just before backoff: no retry
+            fakeTime += backoff - 1
+            router.tickOutbox()
+            verify(mesh, times(attempt - 1)).sendPrivateMessage("retry-me", peerID, "peer", "msg-retry")
+
+            // At backoff: retries once
+            fakeTime += 1
+            router.tickOutbox()
+            verify(mesh, times(attempt)).sendPrivateMessage("retry-me", peerID, "peer", "msg-retry")
+        }
+
+        // Still not expired immediately after attempt 8 (gives final ACK window).
+        assertTrue(expired.isEmpty())
+
+        // After final backoff window without ACK: expires and never sends attempt 9.
+        val finalWait = AppConstants.Router.OUTBOX_RETRY_BACKOFF_MS.last()
+        fakeTime += finalWait
+        router.tickOutbox()
+        assertEquals(listOf("msg-retry"), expired)
+        verify(mesh, times(AppConstants.Router.OUTBOX_MAX_SEND_ATTEMPTS))
+            .sendPrivateMessage("retry-me", peerID, "peer", "msg-retry")
+        assertEquals(0, router.pendingMessageCount())
+    }
+
+    @Test
+    fun `global cap of 1000 evicts globally oldest across peers`() {
+        // Queue 100 messages across 10 peers (= 1000), then 1 more for an 11th peer.
+        val peers = (0..10).map { idx -> String.format("%016x", idx + 1) }
+        for (p in peers) {
+            whenever(mesh.getPeerInfo(p)).thenReturn(null)
+            whenever(mesh.hasEstablishedSession(p)).thenReturn(false)
+        }
+
+        var seq = 0
+        for (peerIdx in 0 until 10) {
+            repeat(AppConstants.Router.OUTBOX_MAX_PER_PEER) {
+                fakeTime += 10L
+                router.sendPrivate("c-$seq", peers[peerIdx], "p$peerIdx", "msg-$seq")
+                seq++
+            }
+        }
+        assertEquals(AppConstants.Router.OUTBOX_MAX_TOTAL, router.pendingMessageCount())
+        assertTrue(expired.isEmpty())
+
+        // 1001st entry evicts globally oldest ("msg-0").
+        fakeTime += 10L
+        router.sendPrivate("c-overflow", peers[10], "p10", "msg-overflow")
+        assertEquals(AppConstants.Router.OUTBOX_MAX_TOTAL, router.pendingMessageCount())
+        assertEquals(listOf("msg-0"), expired)
+    }
+
+    @Test
+    fun `startup and tick expiry update AppStateStore even without UI listener`() {
+        val msg = BitchatMessage(
+            id = "msg-headless",
+            sender = "me",
+            content = "offline",
+            timestamp = Date(fakeTime),
+            isPrivate = true,
+            senderPeerID = peerID,
+            deliveryStatus = DeliveryStatus.Sending
+        )
+        AppStateStore.addPrivateMessage(peerID, msg, forceRead = true)
+
+        peerOffline()
+        router.sendPrivate("offline", peerID, "peer", "msg-headless")
+
+        // Simulate restart 25 hours later with NO onMessageExpired UI callback attached.
+        fakeTime += AppConstants.Router.OUTBOX_MESSAGE_TTL_MS + 1_000L
+        MessageRouter.resetForTesting()
+        MessageRouter.defaultClock = { fakeTime }
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+
+        val restarted = MessageRouter.getInstance(context, mesh)
+        assertEquals(0, restarted.pendingMessageCount())
+
+        val storedMsg = AppStateStore.privateMessages.value.values.flatten().first { it.id == "msg-headless" }
+        assertEquals(DeliveryStatus.Failed(MessageRouter.EXPIRED_FAILURE_REASON), storedMsg.deliveryStatus)
+    }
+
+    @Test
+    fun `panicClear wipes live router and also wipes uninstantiated store on disk`() {
+        peerOffline()
+        router.sendPrivate("secret", peerID, "peer", "msg-secret")
+        assertTrue(outboxFile.exists())
+
+        // Case 1: live router present
+        assertTrue(MessageRouter.panicClear(context))
+        assertEquals(0, router.pendingMessageCount())
+        assertFalse(outboxFile.exists())
+
+        // Case 2: router never instantiated in this process (disk file exists from prior run)
+        assertTrue(
+            MessageOutboxStore(outboxFile, cipher).save(
+                listOf(PersistedOutboxEntry(peerID, "secret2", "peer", "msg-secret-2", fakeTime))
+            )
+        )
+        assertTrue(outboxFile.exists())
+
+        MessageRouter.resetForTesting()
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        assertTrue(MessageRouter.tryGetInstance() == null)
+
+        assertTrue(MessageRouter.panicClear(context))
+        assertFalse(outboxFile.exists())
+        assertEquals(MessageOutboxStore.LoadResult.Empty, MessageOutboxStore(outboxFile, cipher).load())
+    }
+
     private fun peerOffline() {
-        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(isConnected = false))
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = false, key = noiseKey))
         whenever(mesh.hasEstablishedSession(peerID)).thenReturn(false)
     }
 
     private fun peerConnectedNoSession() {
-        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(isConnected = true))
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = true, key = noiseKey))
         whenever(mesh.hasEstablishedSession(peerID)).thenReturn(false)
     }
 
     private fun peerReady() {
-        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(isConnected = true))
+        whenever(mesh.getPeerInfo(peerID)).thenReturn(peerInfo(peerID, isConnected = true, key = noiseKey))
         whenever(mesh.hasEstablishedSession(peerID)).thenReturn(true)
     }
 
-    private fun peerInfo(isConnected: Boolean) = PeerInfo(
-        id = peerID,
+    private fun peerInfo(id: String, isConnected: Boolean, key: ByteArray) = PeerInfo(
+        id = id,
         nickname = "peer",
         isConnected = isConnected,
         isDirectConnection = true,
-        noisePublicKey = noiseKey,
+        noisePublicKey = key,
         signingPublicKey = ByteArray(32) { 0x0A },
         isVerifiedNickname = false,
         lastSeen = System.currentTimeMillis()

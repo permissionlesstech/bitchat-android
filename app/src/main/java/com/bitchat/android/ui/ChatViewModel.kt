@@ -1745,15 +1745,18 @@ class ChatViewModel(
             wipeComplete = false
         }
 
-        // Clear seen message store and MessageRouter outbox
+        // Clear seen message store, persistent MessageRouter outbox, and gossip public message archive
         try {
             com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
         } catch (_: Exception) {
             wipeComplete = false
         }
-        try {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.clearAll()
-        } catch (_: Exception) {
+        if (!com.bitchat.android.services.MessageRouter.panicClear(getApplication())) {
+            Log.e(TAG, "Message outbox panic wipe could not be completed")
+            wipeComplete = false
+        }
+        if (!com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())) {
+            Log.e(TAG, "Gossip public message archive panic wipe could not be completed")
             wipeComplete = false
         }
 

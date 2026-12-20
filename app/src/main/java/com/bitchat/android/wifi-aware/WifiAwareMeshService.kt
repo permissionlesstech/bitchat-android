@@ -193,6 +193,25 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                         } catch (_: Exception) { }
                     }
                 },
+                onPeerListUpdated = { peers ->
+                    runCatching {
+                        com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(peers)
+                    }
+                },
+                onDeliveryAckReceived = { messageID, peerID ->
+                    runCatching {
+                        com.bitchat.android.services.MessageRouter
+                            .tryGetInstance()
+                            ?.onMessageAcknowledged(messageID, peerID)
+                    }
+                },
+                onReadReceiptReceived = { messageID, peerID ->
+                    runCatching {
+                        com.bitchat.android.services.MessageRouter
+                            .tryGetInstance()
+                            ?.onMessageAcknowledged(messageID, peerID)
+                    }
+                },
                 announcementNicknameProvider = {
                     try { com.bitchat.android.services.NicknameProvider.getNickname(context, myPeerID) } catch (_: Exception) { null }
                 },

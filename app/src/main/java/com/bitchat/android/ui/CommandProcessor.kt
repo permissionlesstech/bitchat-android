@@ -251,8 +251,12 @@ class CommandProcessor(
                 messageManager.clearChannelMessages(channel)
             }
             else -> {
-                // Clear main messages
+                // Clear main messages and wipe cached public mesh gossip history
                 messageManager.clearMessages()
+                runCatching {
+                    com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
+                        ?.removeAllPublicMessages()
+                }
             }
         }
     }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.Channel
 class PacketProcessor(
     private val myPeerID: String,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     private val debugManager by lazy { try { com.bitchat.android.ui.debug.DebugSettingsManager.getInstance() } catch (e: Exception) { null } }
     
@@ -142,12 +143,33 @@ class PacketProcessor(
         // Handle public packet types (no address check needed)
         when (messageType) {
             MessageType.ANNOUNCE -> validPacket = handleAnnounce(routed)
-            MessageType.MESSAGE -> handleMessage(routed)
-            MessageType.FILE_TRANSFER -> handleMessage(routed) // treat same routing path; parsing happens in handler
+            MessageType.MESSAGE -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast MESSAGE from ${peerID.take(8)}")
+                } else {
+                    handleMessage(routed)
+                }
+            }
+            MessageType.FILE_TRANSFER -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast FILE_TRANSFER from ${peerID.take(8)}")
+                } else {
+                    handleMessage(routed) // treat same routing path; parsing happens in handler
+                }
+            }
             MessageType.GROUP_MESSAGE -> validPacket = handleGroupMessage(routed)
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
-            MessageType.FRAGMENT -> handleFragment(routed)
+            MessageType.FRAGMENT -> {
+                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping stale or future-dated broadcast FRAGMENT from ${peerID.take(8)}")
+                } else {
+                    handleFragment(routed)
+                }
+            }
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
                 // Handle private packet types (address check required)

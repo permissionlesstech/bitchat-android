@@ -270,6 +270,14 @@ class PrivateChatManager(
         val fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
+            runCatching {
+                val gossip = com.bitchat.android.service.MeshServiceHolder.sharedGossipSyncManager
+                gossip?.removePublicMessagesFrom(peerID)
+                val resolvedMeshPeerID = ContactDirectory.resolve(peerID).meshPeerID
+                if (resolvedMeshPeerID != null && !resolvedMeshPeerID.equals(peerID, ignoreCase = true)) {
+                    gossip?.removePublicMessagesFrom(resolvedMeshPeerID)
+                }
+            }
 
             val peerNickname = getPeerNickname(peerID, meshService)
             val systemMessage = BitchatMessage(
