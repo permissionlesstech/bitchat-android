@@ -695,8 +695,8 @@ class MainActivity : OrientationAwareActivity() {
                 // Initialize PoW preferences early in the initialization process
                 PoWPreferenceManager.init(this@MainActivity)
                 
-                // Initialize Location Notes Manager (extracted to separate file)
-                com.bitchat.android.nostr.LocationNotesInitializer.initialize(this@MainActivity)
+                // Initialize Place Feed Manager
+                com.bitchat.android.nostr.placefeed.PlaceFeedInitializer.initialize(this@MainActivity)
                 
                 // Ensure all permissions are still granted (user might have revoked in settings)
                 if (!permissionManager.areAllPermissionsGranted()) {
@@ -717,6 +717,7 @@ class MainActivity : OrientationAwareActivity() {
 
                 // Small delay to ensure mesh service is fully initialized
                 delay(500)
+                LocationChannelManager.getInstance(applicationContext).syncPermissionState()
                 Log.i("MainActivity", "App initialization complete")
                 mainViewModel.updateOnboardingState(OnboardingState.COMPLETE)
             } catch (e: Exception) {

@@ -10,6 +10,7 @@ import com.bitchat.android.noise.AuthenticatedNoiseSession
 import com.bitchat.android.noise.NoiseDecryptionResult
 import com.bitchat.android.util.toHexString
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.util.*
 import kotlin.collections.mutableSetOf
 
@@ -27,6 +28,13 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         private const val MAX_PROCESSED_MESSAGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_MESSAGES
         private const val MAX_PROCESSED_KEY_EXCHANGES = com.bitchat.android.util.AppConstants.Security.MAX_PROCESSED_KEY_EXCHANGES
         private const val KEY_EXCHANGE_DEDUP_TIMEOUT = com.bitchat.android.util.AppConstants.Security.KEY_EXCHANGE_DEDUP_TIMEOUT_MS
+        private val SIGNED_MESSAGE_TYPES = setOf(
+            MessageType.ANNOUNCE,
+            MessageType.MESSAGE,
+            MessageType.FILE_TRANSFER,
+            MessageType.VOICE_FRAME,
+            MessageType.LEAVE
+        )
     }
     
     // Security tracking
@@ -40,6 +48,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     
     // Coroutines
     private val managerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val cleanupWakeup = Channel<Unit>(Channel.CONFLATED)
     
     init {
         startPeriodicCleanup()
@@ -57,6 +66,29 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
         // Replay attack protection (same 5-minute window as iOS)
         val currentTime = System.currentTimeMillis()
         val messageType = MessageType.fromValue(packet.type)
+
+        // A signed packet's timestamp is authenticated as the sender's choice, not sanity-checked,
+        // and it survives into every downstream ordering decision. GossipSyncManager builds its
+        // sync filter from `sortByDescending { it.timestamp }`, so future-dated broadcasts take
+        // every advertised slot and crowd real traffic out of gossip sync across the mesh; the
+        // public timeline orders on the same field. Only ANNOUNCE was bounded, in
+        // AnnouncementIdentityValidator.
+        //
+        // Bound the future direction for every type, at the same allowance that admits the peer's
+        // announcement — a device skewed further than this already cannot be verified, so nothing
+        // that works today starts failing. The past stays open: store-and-forward replays packets
+        // cached for up to twelve hours.
+        val nowForSkew = currentTime.coerceAtLeast(0).toULong()
+        if (packet.timestamp > nowForSkew &&
+            packet.timestamp - nowForSkew >
+            AnnouncementIdentityValidator.MAX_CLOCK_SKEW_MS.toULong()
+        ) {
+            Log.w(
+                TAG,
+                "Dropping future-dated ${messageType?.name ?: packet.type} from $peerID"
+            )
+            return false
+        }
 
         // LEAVE mutates presence immediately and cannot be safely replayed after the in-memory
         // duplicate cache expires (or after an app restart). Bound it to the same five-minute
@@ -101,6 +133,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
             processedMessages.add(messageID)
             messageTimestamps[messageID] = currentTime
         }
+        cleanupWakeup.trySend(Unit)
 
         return true
     }
@@ -142,6 +175,7 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
                 processedKeyExchanges.add(exchangeKey)
                 keyExchangeTimestamps[exchangeKey] = System.currentTimeMillis()
             }
+            cleanupWakeup.trySend(Unit)
             
             if (result.response != null) {
                 // Send handshake response through delegate
@@ -254,26 +288,30 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
      */
     private fun verifyPacketSignature(packet: BitchatPacket, peerID: String): Boolean {
         try {
+            val msgType = MessageType.fromValue(packet.type)
             // Public packets that mutate identity, presence, or user-visible state must prove the
             // signing key learned from a verified announcement. LEAVE is included so an attacker
             // cannot evict a claimed peer or amplify a forged departure through relay.
-            if (MessageType.fromValue(packet.type) !in setOf(
-                    MessageType.ANNOUNCE,
-                    MessageType.MESSAGE,
-                    MessageType.FILE_TRANSFER,
-                    MessageType.VOICE_FRAME,
-                    MessageType.LEAVE
-                )) {
+            if (msgType !in SIGNED_MESSAGE_TYPES) {
                 return true
             }
 
-            if (MessageType.fromValue(packet.type) == MessageType.ANNOUNCE) {
+            if (msgType == MessageType.ANNOUNCE) {
                 val announcement = AnnouncementIdentityValidator.verify(packet, peerID) { signature, data, key ->
                     encryptionService.verifyEd25519Signature(signature, data, key)
                 } ?: run {
                     Log.w(TAG, "Rejecting malformed, unbound, or invalidly signed ANNOUNCE from $peerID")
                     return false
                 }
+                // Cache verified announcement on this exact packet instance so MessageHandler
+                // avoids repeating TLV decoding + binary re-encoding + Ed25519 verification.
+                packet.cachedVerifiedAnnouncement = BitchatPacket.VerifiedAnnouncementCacheEntry(
+                    peerID = peerID,
+                    payloadRef = packet.payload,
+                    signatureRef = packet.signature,
+                    senderIDRef = packet.senderID,
+                    announcement = announcement
+                )
 
                 val persistedSigningKey = delegate?.getAuthenticatedSigningKey(announcement.noisePublicKey)
                 if (persistedSigningKey != null &&
@@ -376,11 +414,15 @@ class SecurityManager(private val encryptionService: EncryptionService, private 
     }
     
     /**
-     * Start periodic cleanup
+     * Demand-driven periodic cleanup: suspends with zero wakeups while tracking maps are empty.
      */
     private fun startPeriodicCleanup() {
         managerScope.launch {
             while (isActive) {
+                if (processedMessages.isEmpty() && processedKeyExchanges.isEmpty()) {
+                    cleanupWakeup.receive()
+                    continue
+                }
                 delay(CLEANUP_INTERVAL)
                 cleanupOldData()
             }

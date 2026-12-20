@@ -1,0 +1,94 @@
+# Nostr NIP-17 / NIP-44 v2 & Kind 10050 Interoperability
+
+This document specifies how BitChat Android interoperates with standard NIP-17 / NIP-44 v2 / NIP-59 Nostr clients (such as Damus, Amethyst, Primal, and 0xchat) while maintaining full backward compatibility with deployed BitChat iOS and Android clients and preserving strict isolation between account and geohash identities.
+
+## 1. Cryptographic Wire Formats
+
+BitChat Android supports two distinct private-envelope formats for kind-`1059` gift wraps and kind-`13` seals:
+
+| Format | Prefix / Detection | Cipher & Key Schedule | Padding | Use Case |
+| --- | --- | --- | --- | --- |
+| `LEGACY_V2` | `v2:` + base64url | Compressed secp256k1 shared point, HKDF-SHA256 (`salt=""`, `info="nip44-v2"`), XChaCha20-Poly1305 (`NostrCrypto.encryptLegacyBitChatEnvelope`) | None | Deployed BitChat clients & geohash DMs |
+| `NIP44_V2` | Standard Base64 starting with version `0x02` (`'A'` + `'g'..'v'`, never `v2:` or `#`) | secp256k1 x-only even-Y ECDH (`shared_x`), `HKDF-Extract(salt="nip44-v2", ikm=shared_x)`, `HKDF-Expand(prk, info=nonce, L=76)` -> ChaCha20 (RFC 8439, 12B nonce, counter 0) + HMAC-SHA256(hmacKey, nonce \|\| ciphertext) (`Nip44v2`) | Exact NIP-44 power-of-two padding (min 32B, max 65536B) | Standard NIP-17 clients & upgraded BitChat peers |
+
+### Strict NIP-59 / NIP-17 Validation (Fail-Closed)
+
+`NostrProtocol.decryptPrivateMessageDetailed` enforces all of the following before returning plaintext:
+
+1. Outer ciphertext UTF-8 length is bounded per format, and the same bound applies to each decrypted inner layer:
+   - `NIP44_V2`: `<= 87,472` bytes, the NIP-44 v2 maximum.
+   - `LEGACY_V2` (`v2:` prefix): `<= 655,360` bytes (640 KiB). The largest legacy envelope the sender produces is a maximum-length private-group message, about 573 KB, so the receiver is never stricter than the sender.
+2. Outer event `kind == 1059` (`GIFT_WRAP`), exclusively addressed to the recipient's x-only public key via `p` tag(s), with a valid BIP-340 Schnorr signature.
+3. Unwrapped inner seal has `kind == 13` (`SEAL`), empty `tags`, and a valid BIP-340 Schnorr signature.
+4. Inner seal encryption format matches the outer gift-wrap encryption format (prevents downgrade or format-confusion attacks).
+5. Decrypted inner rumor has `kind == 14` (`DIRECT_MESSAGE`), `sig == null` (unsigned), `rumor.pubkey == seal.pubkey` (case-insensitive), valid recipient `p` tag rules for its format, and a canonical NIP-01 `id` digest if an `id` field is present.
+6. Inbound rumor timestamp is within the plausible clock/replay window (at most 10 minutes in the future and at most 48 hours + 15 minutes in the past).
+
+## 2. Per-Peer Three-Mode Interoperability State Machine
+
+`NostrPeerInteropStore` tracks each account-level peer's observed wire mode by normalized 64-character lowercase hex pubkey:
+
+| Mode | Wire Value | Outbound Envelope | Outbound Rumor Content | BitChat ACKs / Controls / Remote Media |
+| --- | --- | --- | --- | --- |
+| `BITCHAT_LEGACY_V2` (or unknown/`null`) | `bitchatLegacyV2` | `LEGACY_V2` | `bitchat1:` packet | Enabled |
+| `BITCHAT_NIP44_V2` | `bitchatNIP44v2` | `NIP44_V2` | `bitchat1:` packet | Enabled (in `NIP44_V2`) |
+| `STANDARD_NIP17_PLAINTEXT` | `standardNIP17Plaintext` | `NIP44_V2` | Plain UTF-8 text | Suppressed (`DELIVERED`, `READ_RECEIPT`, favorite controls, and `[bitchat-media:v1:...]` are never sent) |
+
+### Transition Rules
+
+- **Never upgrade without observed evidence:** Unknown peers default to `LEGACY_V2` (`bitchat1:`).
+- **Observed account-mailbox `bitchat1:` traffic (1:1 DM or private group state/message):**
+  - Inside `NIP44_V2` -> records `BITCHAT_NIP44_V2`. Outbound 1:1 DMs, ACKs, and private group deliveries to that peer use `NIP44_V2`.
+    - A BitChat payload too large for a NIP-44 v2 layer (more than 65,535 plaintext bytes, e.g. a maximum-length group message) is sent as `LEGACY_V2` instead, which BitChat receivers still accept. The receiver then records `BITCHAT_LEGACY_V2` for that sender until its next `NIP44_V2` envelope.
+  - Inside `LEGACY_V2` -> records `BITCHAT_LEGACY_V2`. Outbound traffic stays on `LEGACY_V2`.
+- **Observed account-mailbox non-`bitchat1:` plaintext traffic:**
+  - Drops `verify:` prefixes, blank bodies, or bodies exceeding `16,384` UTF-8 bytes.
+  - Records `STANDARD_NIP17_PLAINTEXT` and maps `nostr_<16hex> -> <64hex>` as an account DM alias.
+  - Delivers the message with stable ID (`rumorId` when 64-hex, else deterministic SHA-256 fallback) and sends no BitChat receipts.
+  - Outgoing messages to a `STANDARD_NIP17_PLAINTEXT` peer obey the same `16,384`-byte limit: `MessageRouter` refuses a longer one (`DROPPED`, shown as failed) and `NostrTransport` publishes nothing for it.
+  - Attempting to send private media to a `STANDARD_NIP17_PLAINTEXT` peer is blocked cleanly so BitChat remote-media markers and keys are never leaked to external clients.
+  - BitChat reactions are disabled in that chat (the message menu opens without the emoji bar, and `ChatViewModel.toggleReaction` refuses), since the other client would receive the encoded reaction as a text message.
+- **NIP-17 self-copies (`rumor.pubkey == our account pubkey`):** another client on this account wrapped a copy of its own outgoing DM to us.
+  - Never treated as a DM from a peer, and never records a mode for our own pubkey. Geohash self-copies are dropped.
+  - Plain-text copies are stored as outgoing history (`Sent`, never unread, no receipts) in the conversation with the first `p`-tag recipient that is not us, with this device's peer ID as sender, so they stay outgoing after a nickname change. `bitchat1:` copies are dropped.
+  - Records the recipient's account DM alias and, if the recipient has no mode and is not a BitChat favorite, `STANDARD_NIP17_PLAINTEXT`, so a reply from Android reaches them the way the other client did.
+- **Outgoing self-copies:** every plain-text message to a `STANDARD_NIP17_PLAINTEXT` peer is sent with a copy of the same rumor gift-wrapped to our own account and published to our own inbox (the default relays our kind-`10050` list advertises), so other clients on this account show it as sent.
+  - The rumor ID is recorded in `NostrPeerInteropStore` before publishing. When the relays echo that copy back to this device, it is ignored, because the message is already in the conversation; the record survives restarts and is kept for 72 hours, so the 48-hour history replay does not duplicate it either. Gift wraps are only ever backdated, so a copy cannot be replayed later than that.
+  - BitChat-framed (`bitchat1:`) traffic gets no self-copy.
+- **Distinct rumor IDs:** a rumor ID hashes only author, `created_at` (whole seconds), tags and text, so identical texts sent to the same peer within one second would collide and receivers would drop the repeat. `NostrTransport` remembers the last rumor second per hashed recipient and text (at most `64` entries, in memory) and moves a repeat to the next free second. No extra tags are added.
+
+## 3. Account vs. Geohash Identity Isolation
+
+- A `nostr_<16hex>` conversation is routed as a **geohash DM** if and only if `GeohashConversationRegistry.get(convKey)` holds a source geohash.
+- A saved contact's conversation is keyed by its `contact_…` ID. `AccountNostrConversations.pubkeyHex` reaches it through the contact's Nostr key, but only when an account alias was recorded for exactly that key and no geohash conversation claims the alias, so a non-mutual favorite who sent an account DM gets the reply on the account route.
+- Account-mailbox DMs (`geohash.isEmpty()`) never write to `GeohashConversationRegistry` or `GeohashAliasRegistry`. External NIP-17 peers without a local Noise key or favorite entry are stored in `NostrPeerInteropStore` and routed via `NostrTransport.sendAccountDirectMessage` using the account identity.
+- Geohash DMs (`geohash.isNotEmpty()`) accept both `LEGACY_V2` and `NIP44_V2` outer envelopes for `bitchat1:` payloads, drop non-`bitchat1:` plaintext and private-group payloads, always reply with the derived per-geohash identity, and **never** read from or write to `NostrPeerInteropStore`.
+
+## 4. Kind 10050 DM Relay Lists & Fan-Out
+
+### Publishing Our Own Kind 10050 Event
+
+`DmRelayListPublisher` mirrors iOS `DMRelayListPublisher`:
+
+- Computes `SHA-256("<pubkeyHex>|<relay1,relay2,...>")` over validated public `wss://` default DM relays.
+- Publishes via `NostrRelayManager.sendEventConfirmed` only when the account identity or relay list changes and at least one default DM relay is connected.
+- Persists the digest **only** after a relay confirms NIP-01 `OK` and the account identity is still current (protecting against stale writes across panic wipes). If no relay confirms, nothing is persisted, and `DmRelayListRetry` tries again after 30 seconds, doubling the wait after each further failure up to 15 minutes (reset on success or by `NostrBackgroundRuntime.resetSubscriptions`). Each newly connected default relay also triggers an attempt; a list already confirmed or in flight is not sent again.
+- **Stealth Mode hook:** Publishing is gated by `allowPublish` (`NostrBackgroundRuntime.allowDmRelayListPublish`, wired for Stealth Mode). When `allowPublish()` returns `false`, no kind-`10050` event is published or cached.
+
+### Resolving Recipient Kind 10050 Relays & Fan-Out
+
+- `NostrProtocol.normalizeRelayUrl` validates every relay URL via `PublicInternet.httpsUrl` (converting `wss://` to `https://`), rejecting non-`wss://` schemes, credentials, queries, fragments, localhost, `.local`, `.internal`, `.home.arpa`, `.onion`, and private/link-local/reserved IP addresses, deduplicating, and capping at `8` relays per peer.
+- `DmRelayListResolver` performs a bounded, deduplicated one-shot subscription (`NostrFilter.dmRelayListsFor`) on default relays with a per-pubkey cooldown and short timeout, unsubscribing on the first verified kind-`10050` event newer than any already seen, or on timeout. A repeat of an already-seen version (same or older `created_at`) is ignored and keeps the lookup open, so a slower relay can still deliver the replacement list. Callers that arrive while a lookup is in flight join it, and every waiter is notified once with the stored relay list. Nobody is notified on timeout. At most `8` lookups run at once. Further ones wait, with their waiters, in a queue of at most `128` keys (oldest dropped first) and start as slots free up, so a group send to many members still reaches every advertised inbox.
+- `NostrRelayManager.ensureDirectMessageRelays` and `sendEventToDirectMessageRelays` fan out outbound account DMs to `DEFAULT_RELAYS + verifiedPeerDmRelays` (at most `32` extra inbox relays are held at once; a newly requested inbox relay evicts the least recently used one, which is disconnected unless a geohash route or subscription still needs it; relays still owed queued events are kept until `64` are held, so a large group send drains first) strictly through the existing Tor-aware WebSocket client (`OkHttpProvider.webSocketClient()`), never bypassing Tor.
+- Every `NIP44_V2` account send through `NostrTransport` (messages, delivery ACKs, read receipts and favorite notifications) first goes to the default relays plus the cached inbox relays, then asks the resolver to refresh the recipient's list, even when a cached list exists (the cooldown bounds the traffic). When the refresh finds inbox relays the send missed, `sendEventToInboxRelays` delivers the same events to those relays only. A first message to a peer that reads only its own inbox therefore still arrives, and once a peer moves to new inbox relays, later messages reach the new ones.
+- Private group deliveries (`NostrRelayManager.sendEventConfirmed`) go to the connected default relays plus the recipient's cached inbox relays. An inbox relay that is still connecting gets the event queued until it connects, because the group outbox stops retrying once a default relay accepts the event. For a `BITCHAT_NIP44_V2` member the inbox list is also refreshed, as for direct messages, and the event follows to newly advertised inbox relays.
+
+## 5. Encrypted Persistence & Panic Wipe
+
+- `NostrPeerInteropStore` persists account-level peer modes, account DM aliases, kind-`10050` relay hints, and the rumor IDs of standard NIP-17 messages this device sent in the last `72` hours (the 48-hour history replay plus margin; at most `4096`), encrypted at rest in `noBackupFilesDir/nostr_interop/peer_interop.bin` using AES-256-GCM via Android Keystore (`AndroidConversationStorageCipher("bitchat_nostr_interop_v1")`) with atomic file replacement.
+- `initialize` returns at once and reads the sealed file on an I/O thread, keeping the Keystore decrypt off app startup's main thread. Every accessor, including `resetForPanic`, waits until that read has finished, so nothing observes a half-loaded store and no write can replace entries that were not yet read.
+- During panic wipe (`ChatViewModel.performPanicClearAllData` and `GeohashViewModel.panicReset`):
+  - `NostrPeerInteropStore.shared.resetForPanic()` clears in-memory state, destroys the Android Keystore alias, deletes the sealed file and any temporary file, and reports wipe confirmation into `wipeComplete`.
+  - `DmRelayListPublisher.clear()` clears the confirmed digest and in-flight state.
+  - `DmRelayListResolver.clear()` cancels active lookups and clears query history.
+  - `NostrRelayManager.clearAllOnPanic()` drops all extra DM relays along with session relays.
