@@ -6,9 +6,7 @@ import com.bitchat.android.net.OkHttpProvider
 import com.google.gson.Gson
 import java.io.IOException
 import com.bitchat.android.net.ArtiTorManager
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Request
@@ -140,9 +138,5 @@ class OpenStreetMapGeocoderProvider(
 
 private suspend fun awaitDefaultTorProxy(): Boolean {
     val tor = ArtiTorManager.getInstance()
-    if (tor.isProxyEnabled()) return true
-    return withTimeoutOrNull(30_000) {
-        while (!tor.isProxyEnabled()) delay(200)
-        true
-    } == true
+    return tor.awaitSelectedRoute(30_000L) && tor.isProxyEnabled()
 }

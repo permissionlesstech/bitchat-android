@@ -48,6 +48,10 @@ data class FavoriteRelationship(
     }
 }
 
+/** Whether learning [theyFavoritedUs] would change what we know about the peer. */
+internal fun FavoriteRelationship?.changesPeerFavoritedUs(theyFavoritedUs: Boolean): Boolean =
+    (this?.theyFavoritedUs ?: false) != theyFavoritedUs
+
 internal fun FavoriteRelationship?.withPeerFavoritedUs(
     noisePublicKey: ByteArray,
     theyFavoritedUs: Boolean,
@@ -250,9 +254,14 @@ class FavoritesPersistenceService private constructor(private val context: Conte
     }
 
     /** Update peer favorited-us flag */
-    fun updatePeerFavoritedUs(noisePublicKey: ByteArray, theyFavoritedUs: Boolean) {
+    /**
+     * Records whether the peer favorites us. Returns false when this repeats what we already
+     * knew, e.g. a re-sent or relay-replayed control message, so callers can stay quiet.
+     */
+    fun updatePeerFavoritedUs(noisePublicKey: ByteArray, theyFavoritedUs: Boolean): Boolean {
         val keyHex = ContactIdentityResolver.noiseKeyHex(noisePublicKey)
         val existing = favorites[keyHex]
+        if (!existing.changesPeerFavoritedUs(theyFavoritedUs)) return false
         val updated = existing.withPeerFavoritedUs(noisePublicKey, theyFavoritedUs)
 
         favorites[keyHex] = updated
@@ -260,6 +269,7 @@ class FavoritesPersistenceService private constructor(private val context: Conte
         notifyChanged(keyHex)
 
         Log.d(TAG, "Updated peer favorited us for ${keyHex.take(16)}...: $theyFavoritedUs")
+        return true
     }
 
     fun getMutualFavorites(): List<FavoriteRelationship> = favorites.values.filter { it.isMutual }

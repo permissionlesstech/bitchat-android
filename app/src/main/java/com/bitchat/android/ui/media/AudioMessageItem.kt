@@ -13,17 +13,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import androidx.compose.material3.ColorScheme
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 import java.text.SimpleDateFormat
 import androidx.compose.ui.platform.LocalContext
 
@@ -41,7 +36,6 @@ fun AudioMessageItem(
     showSender: Boolean = true,
     bubbles: Boolean = false
 ) {
-    val palette = LocalBitchatPalette.current
     val context = LocalContext.current
     val liveMessageIDs by com.bitchat.android.features.voice.LiveVoiceManager
         .getInstance(context).liveMessageIDs.collectAsState()
@@ -56,84 +50,18 @@ fun AudioMessageItem(
         }
         else -> null to null
     }
-    // Bubble mode wraps the voice note in the same tinted shell as text bubbles; Matrix mode
-    // keeps the flat header-plus-player layout.
-    if (bubbles) {
-        MediaBubbleShell(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isLive) {
-                    androidx.compose.material3.Text(
-                        text = "LIVE",
-                        color = Color(0xFFFFB300),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                }
-                VoiceNotePlayer(
-                    path = path,
-                    progressOverride = overrideProgress,
-                    progressColor = overrideColor,
-                    modifier = Modifier.widthIn(max = 260.dp)
-                )
-                val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
-                if (showCancel) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .background(Color.Gray.copy(alpha = 0.6f), CircleShape)
-                            .clickable { onCancelTransfer?.invoke(message) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(imageVector = Icons.Filled.Close, contentDescription = stringResource(R.string.cd_cancel), tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start,
+    MediaMessageLayout(
+        message = message,
+        currentUserNickname = currentUserNickname,
+        myPeerID = meshService.myPeerID,
+        colorScheme = colorScheme,
+        timeFormatter = timeFormatter,
+        showSender = showSender,
+        bubbles = bubbles,
+        onNicknameClick = onNicknameClick,
+        onMessageLongPress = onMessageLongPress,
+        modifier = modifier,
     ) {
-        // Header: nickname + timestamp line above the audio note, identical styling to text messages
-        val headerText = com.bitchat.android.ui.formatMessageHeaderAnnotatedString(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            palette = palette,
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-            includeSender = showSender
-        )
-        val haptic = LocalHapticFeedback.current
-        AnnotatedClickableText(
-            text = headerText,
-            annotationTags = listOf("nickname_click"),
-            onAnnotationClick = { tag, item ->
-                if (tag == "nickname_click" && onNicknameClick != null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onNicknameClick.invoke(item)
-                    true
-                } else {
-                    false
-                }
-            },
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            fontFamily = BitchatFontFamily,
-            color = colorScheme.onSurface,
-        )
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isLive) {
                 androidx.compose.material3.Text(
@@ -147,6 +75,7 @@ fun AudioMessageItem(
                 path = path,
                 progressOverride = overrideProgress,
                 progressColor = overrideColor,
+                modifier = if (bubbles) Modifier.widthIn(max = 260.dp) else Modifier
             )
             val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered)
             if (showCancel) {
