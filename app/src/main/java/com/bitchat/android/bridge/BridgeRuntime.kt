@@ -24,6 +24,7 @@ import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.nostr.RelayDirectory
+import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
@@ -138,6 +139,17 @@ class BridgeRuntime private constructor(
 
             override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
                 NostrBackgroundRuntime.injectGatewayGeohashEvent(event, geohash)
+            }
+
+            override fun activePlaceFeedGeohashes(): Set<String> =
+                PlaceFeedManager.tryGetInstance()?.activeGatewayGeohashes().orEmpty()
+
+            override fun injectInboundPlaceFeedEvent(event: NostrEvent, geohash: String) {
+                PlaceFeedManager.tryGetInstance()?.injectGatewayEvent(
+                    event = event,
+                    geohash = geohash,
+                    signatureAlreadyVerified = true
+                )
             }
 
             override fun acceptsLiveLocationToken(token: Long): Boolean =
@@ -474,8 +486,18 @@ class BridgeRuntime private constructor(
     }
 
     /**
-     * Attempts to uplink a locally signed geohash channel event through a nearby mesh gateway
-     * when Nostr relays are unreachable. Works even when this device's own bridge switch is off.
+     * True when this device currently has no Nostr relay connection and has at least one
+     * verified connected mesh peer advertising [PeerCapabilities.GATEWAY].
+     */
+    fun canUplinkViaGateway(): Boolean =
+        !panicQuiesced &&
+            !relayManager.isConnected.value &&
+            connectedPeersWith(PeerCapabilities.GATEWAY).isNotEmpty()
+
+    /**
+     * Attempts to uplink a locally signed geohash channel or Place Feed event through a nearby
+     * mesh gateway when Nostr relays are unreachable. Works even when this device's own bridge
+     * switch is off.
      */
     fun uplinkGeohashViaMesh(
         event: NostrEvent,
@@ -493,6 +515,28 @@ class BridgeRuntime private constructor(
         }
     }
 
+    /**
+     * Suspending variant of [uplinkGeohashViaMesh] that awaits [GatewayEngine.uplinkViaMesh] on
+     * the bridge actor and returns true only when the carrier was handed off to a gateway peer.
+     */
+    suspend fun uplinkGeohashViaMeshSuspend(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ): Boolean {
+        if (panicQuiesced) return false
+        if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+            return false
+        }
+        return withContext(serialDispatcher) {
+            if (panicQuiesced) return@withContext false
+            if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                return@withContext false
+            }
+            gatewayEngine.uplinkViaMesh(event, geohash, liveLocationToken)
+        }
+    }
+
     /** Called when a Nostr pubkey is blocked so bridged participants are pruned immediately. */
     fun onSenderBlocked(pubkeyHex: String) {
         if (panicQuiesced) return
@@ -505,10 +549,48 @@ class BridgeRuntime private constructor(
     }
 
     /** Called by [NostrBackgroundRuntime] when an inbound geohash event arrives from relays. */
-    fun onRelayGeohashEvent(event: NostrEvent, geohash: String) {
+    fun onRelayGeohashEvent(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ) {
         if (panicQuiesced || !enabledSnapshot) return
+        if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) return
         scope.launch {
-            gatewayEngine.rebroadcastRelayEvent(event, geohash)
+            if (panicQuiesced || !enabledSnapshot) return@launch
+            if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                return@launch
+            }
+            gatewayEngine.rebroadcastRelayEvent(
+                event = event,
+                geohash = geohash,
+                liveLocationToken = liveLocationToken
+            )
+        }
+    }
+
+    /**
+     * Called by [PlaceFeedManager] when a verified Place Feed event (`kind 1`, `7`, `5`) is
+     * received from relays (or published locally while online) for an open Place Feed session.
+     */
+    fun onRelayPlaceFeedEvent(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ) {
+        if (panicQuiesced || !enabledSnapshot) return
+        if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) return
+        scope.launch {
+            if (panicQuiesced || !enabledSnapshot) return@launch
+            if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                return@launch
+            }
+            gatewayEngine.rebroadcastRelayEvent(
+                event = event,
+                geohash = geohash,
+                signatureAlreadyVerified = true,
+                liveLocationToken = liveLocationToken
+            )
         }
     }
 
