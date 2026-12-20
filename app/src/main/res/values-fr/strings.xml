@@ -422,4 +422,27 @@
     <string name="cd_show_whole_globe">Afficher tout le globe</string>
     <string name="cd_globe_activity">%1$d discussions actives, %2$d personnes en ligne</string>
     <string name="cd_channel_activity">%1$d personnes, %2$d messages au cours de la dernière heure</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Talkie-walkie</string>
+    <string name="cd_open_walkie">Ouvrir le talkie-walkie</string>
+    <string name="walkie_nearby_count">%1$d à proximité</string>
+    <string name="walkie_encrypted">chiffré</string>
+    <string name="walkie_hold_to_talk">maintenir pour parler</string>
+    <string name="walkie_on_air">à l\'antenne</string>
+    <string name="walkie_recording">enregistrement</string>
+    <string name="walkie_release_to_cancel">relâcher pour annuler</string>
+    <string name="walkie_sending">envoi…</string>
+    <string name="walkie_sent">envoyé</string>
+    <string name="walkie_sent_at_limit">envoyé · limite d\'une minute</string>
+    <string name="walkie_canceled">annulé</string>
+    <string name="walkie_too_short">maintenir un peu plus</string>
+    <string name="walkie_failed">micro indisponible</string>
+    <string name="walkie_talking">%1$s parle</string>
+    <string name="walkie_playing_live">lecture en direct</string>
+    <string name="walkie_ready_live">diffusé en direct pendant que tu parles</string>
+    <string name="walkie_ready_voice_note">pas de lien direct · envoie un message vocal</string>
+    <string name="walkie_ready_live_off">voix en direct désactivée · envoie un message vocal</string>
+    <string name="walkie_hint_slide_cancel">glisser pour annuler</string>
+    <string name="walkie_a11y_talk">commencer à parler</string>
+    <string name="walkie_a11y_send">envoyer</string>
 </resources>

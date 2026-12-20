@@ -91,18 +91,29 @@ class ChatViewModel(
 
     fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
         val context = getApplication<Application>().applicationContext
-        if (!LiveVoicePreferences.isEnabled(context)) return VoiceRecorder(context)
+        return VoiceRecorder(context, liveVoiceTarget(toPeerIDOrNull, channelOrNull))
+    }
+
+    /**
+     * Whether a hold to [toPeerIDOrNull] (or the public mesh, when null) would stream live right
+     * now, rather than only sending a voice note on release.
+     */
+    fun canStreamLiveVoice(toPeerIDOrNull: String?): Boolean =
+        liveVoiceTarget(toPeerIDOrNull, channelOrNull = null) != null
+
+    private fun liveVoiceTarget(toPeerIDOrNull: String?, channelOrNull: String?): LiveVoiceTarget? {
+        val context = getApplication<Application>().applicationContext
+        if (!LiveVoicePreferences.isEnabled(context)) return null
         val recipientPeerID = toPeerIDOrNull?.let {
             PrivateMediaRecipientResolver.resolve(it, mesh)?.meshPeerID
         }
-        val liveTarget = when {
+        return when {
             toPeerIDOrNull != null && recipientPeerID != null && mesh.hasEstablishedSession(recipientPeerID) ->
                 LiveVoiceTarget { payload -> mesh.sendVoiceFrame(recipientPeerID, payload) }
             toPeerIDOrNull == null && channelOrNull == null && mesh.getActivePeerCount() > 0 ->
                 LiveVoiceTarget { payload -> mesh.sendVoiceFrame(null, payload) }
             else -> null
         }
-        return VoiceRecorder(context, liveTarget)
     }
 
     fun sendFileNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {

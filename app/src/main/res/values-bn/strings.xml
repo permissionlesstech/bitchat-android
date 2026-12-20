@@ -409,4 +409,27 @@
     <string name="cd_show_whole_globe">পুরো গ্লোব দেখান</string>
     <string name="cd_globe_activity">%1$dটি সক্রিয় চ্যাট, %2$d জন অনলাইনে</string>
     <string name="cd_channel_activity">%1$d জন, গত এক ঘণ্টায় %2$dটি বার্তা</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">ওয়াকি-টকি</string>
+    <string name="cd_open_walkie">ওয়াকি-টকি খুলুন</string>
+    <string name="walkie_nearby_count">কাছাকাছি %1$d জন</string>
+    <string name="walkie_encrypted">এনক্রিপ্টেড</string>
+    <string name="walkie_hold_to_talk">কথা বলতে চেপে ধরে রাখুন</string>
+    <string name="walkie_on_air">অন এয়ার</string>
+    <string name="walkie_recording">রেকর্ড হচ্ছে</string>
+    <string name="walkie_release_to_cancel">বাতিল করতে ছেড়ে দিন</string>
+    <string name="walkie_sending">পাঠানো হচ্ছে…</string>
+    <string name="walkie_sent">পাঠানো হয়েছে</string>
+    <string name="walkie_sent_at_limit">পাঠানো হয়েছে · 1 মিনিটের সীমা</string>
+    <string name="walkie_canceled">বাতিল হয়েছে</string>
+    <string name="walkie_too_short">আরেকটু বেশি ধরে রাখুন</string>
+    <string name="walkie_failed">মাইক্রোফোন উপলব্ধ নেই</string>
+    <string name="walkie_talking">%1$s কথা বলছেন</string>
+    <string name="walkie_playing_live">লাইভ চলছে</string>
+    <string name="walkie_ready_live">কথা বলার সাথে সাথে লাইভ যায়</string>
+    <string name="walkie_ready_voice_note">লাইভ সংযোগ নেই · ভয়েস বার্তা পাঠাবে</string>
+    <string name="walkie_ready_live_off">লাইভ ভয়েস বন্ধ · ভয়েস বার্তা পাঠাবে</string>
+    <string name="walkie_hint_slide_cancel">বাতিল করতে সরিয়ে স্লাইড করুন</string>
+    <string name="walkie_a11y_talk">কথা বলা শুরু করুন</string>
+    <string name="walkie_a11y_send">পাঠান</string>
 </resources>

@@ -26,6 +26,13 @@ import java.util.UUID
 
 enum class LiveVoiceScope { DIRECT_MESSAGE, PUBLIC_MESH }
 
+/** Someone whose live burst is arriving right now. */
+data class LiveTalker(
+    val peerID: String,
+    val nickname: String,
+    val scope: LiveVoiceScope
+)
+
 sealed interface LiveVoiceEvent {
     val peerID: String
     val burstID: String
@@ -147,13 +154,19 @@ class LiveVoiceManager private constructor(private val context: Context) {
     val liveMessageIDs: StateFlow<Set<String>> = _liveMessageIDs.asStateFlow()
     private val _activePublicTalker = MutableStateFlow<String?>(null)
     val activePublicTalker: StateFlow<String?> = _activePublicTalker.asStateFlow()
+    private val _activeTalkers = MutableStateFlow<List<LiveTalker>>(emptyList())
+    /** Every burst still being received, oldest first, in any scope. */
+    val activeTalkers: StateFlow<List<LiveTalker>> = _activeTalkers.asStateFlow()
+    private val _playbackLevel = MutableStateFlow(0f)
+    /** Loudness (0..1) of the live burst playing aloud right now; 0 when nothing is playing. */
+    val playbackLevel: StateFlow<Float> = _playbackLevel.asStateFlow()
     private val _events = MutableSharedFlow<LiveVoiceEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<LiveVoiceEvent> = _events.asSharedFlow()
 
     @Volatile private var appForeground = false
     @Volatile private var visibleScope: LiveVoiceScope? = null
     @Volatile private var visiblePeerID: String? = null
-    private var activePlayer: PttAudioPlayer? = null
+    @Volatile private var activePlayer: PttAudioPlayer? = null
 
     init {
         liveDirectory().listFiles()
@@ -168,6 +181,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
                 activePlayer?.stop()
                 activePlayer = null
                 assemblies.values.forEach { assembly -> assembly.player?.stop() }
+                _playbackLevel.value = 0f
             }
         }
     }
@@ -294,6 +308,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
         assemblies.values.toList().forEach(::cancelAssembly)
         activePlayer?.stop()
         activePlayer = null
+        _playbackLevel.value = 0f
         finishedBursts.clear()
         publishLiveState()
     }
@@ -323,7 +338,11 @@ class LiveVoiceManager private constructor(private val context: Context) {
         }
         val player = if (canAutoplay(key)) {
             activePlayer?.stop()
-            PttAudioPlayer().also { activePlayer = it }
+            lateinit var created: PttAudioPlayer
+            // Only the newest player may drive the level; a superseded one finishing late
+            // must not zero the meter under the voice now playing.
+            created = PttAudioPlayer { level -> if (activePlayer === created) _playbackLevel.value = level }
+            created.also { activePlayer = it }
         } else null
         return Assembly(key, nickname, message, file, output, System.currentTimeMillis(), player)
     }
@@ -474,6 +493,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
 
     private fun publishLiveState() {
         _liveMessageIDs.value = assemblies.values.mapTo(linkedSetOf()) { it.message.id }
+        _activeTalkers.value = assemblies.values.map { LiveTalker(it.key.peerID, it.nickname, it.key.scope) }
         _activePublicTalker.value = assemblies.values
             .firstOrNull { it.key.scope == LiveVoiceScope.PUBLIC_MESH }
             ?.nickname
