@@ -287,6 +287,7 @@ class ChatViewModel @Inject constructor(
                 bridgeRuntime = bridgeRuntime,
                 mediaSendingManager = mediaSendingManager,
                 remoteMediaService = remoteMediaService,
+                liveVoiceManager = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(application),
                 geohashSession = geohashSession,
                 meshAccess = meshAccess,
                 messageManager = messageManager,

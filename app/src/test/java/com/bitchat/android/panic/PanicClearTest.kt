@@ -25,6 +25,7 @@ class PanicClearTest {
             stopAdmissionAndClearMemory = { events += "stopAdmissionAndClearMemory" },
             clearVisibleState = { events += "clearVisibleState" },
             blankFrame = { events += "blankFrame" },
+            clearSessionScope = { events += "clearSessionScope" },
             stopTransports = { events += "stopTransports" },
             runSandboxWipe = { events += "runSandboxWipe"; WipeResult(confirmed = true) },
             cleanups = setOf(PanicCleanup { events += "cleanup"; true }),
@@ -51,6 +52,7 @@ class PanicClearTest {
                 "stopAdmissionAndClearMemory",
                 "clearVisibleState",
                 "blankFrame",
+                "clearSessionScope",
                 "stopTransports",
                 "runSandboxWipe",
                 "cleanup",
@@ -157,4 +159,35 @@ class PanicClearTest {
         assertTrue("SandboxWipe must finish even when caller scope is cancelled", wiped)
         assertTrue("ProcessRestarter must run even when caller scope is cancelled", restarted)
     }
+
+    @Test
+    fun `initial markPending failure is retried after SandboxWipe frees space and records INCOMPLETE if still failing`() =
+        runTest {
+            var attempts = 0
+            var recordedOutcome: PanicOutcome? = null
+
+            val panicClear = PanicClear(
+                markPending = {
+                    attempts++
+                    false
+                },
+                markSavedScreensStale = {},
+                disableLocationAndConsent = {},
+                releaseRelays = {},
+                stopAdmissionAndClearMemory = {},
+                clearVisibleState = {},
+                blankFrame = {},
+                stopTransports = {},
+                runSandboxWipe = { WipeResult(confirmed = true) },
+                cleanups = setOf(PanicCleanup { true }),
+                recordOutcome = { recordedOutcome = it },
+                restarter = ProcessRestarter {},
+                ioDispatcher = Dispatchers.Unconfined
+            )
+
+            panicClear.execute()
+
+            assertEquals("markPending must retry after SandboxWipe frees disk space", 2, attempts)
+            assertEquals(PanicOutcome.INCOMPLETE, recordedOutcome)
+        }
 }

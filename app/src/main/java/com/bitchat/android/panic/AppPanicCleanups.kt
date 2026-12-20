@@ -21,7 +21,15 @@ class NotificationsPanicCleanup @Inject constructor(
 ) : PanicCleanup {
     override fun clear(): Boolean = runCatching {
         NotificationManagerCompat.from(context).cancelAll()
+        val shortcutFlags = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or
+            ShortcutManagerCompat.FLAG_MATCH_CACHED or
+            ShortcutManagerCompat.FLAG_MATCH_PINNED
+        val shortcutIds = ShortcutManagerCompat.getShortcuts(context, shortcutFlags).map { it.id }
         ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+        if (shortcutIds.isNotEmpty()) {
+            ShortcutManagerCompat.removeLongLivedShortcuts(context, shortcutIds)
+            ShortcutManagerCompat.disableShortcuts(context, shortcutIds, null)
+        }
         true
     }.getOrElse { e ->
         Log.e("NotificationsPanic", "Failed to clear notifications/shortcuts: ${e.javaClass.simpleName}")

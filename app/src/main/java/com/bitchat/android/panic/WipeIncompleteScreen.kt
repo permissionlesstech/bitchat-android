@@ -28,6 +28,7 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 @Composable
 fun WipeIncompleteScreen(
     onRetryWipe: () -> Unit,
+    isRetrying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -51,6 +52,7 @@ fun WipeIncompleteScreen(
             Spacer(modifier = Modifier.height(24.dp))
             Button(
                 onClick = onRetryWipe,
+                enabled = !isRetrying,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError

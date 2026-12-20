@@ -68,6 +68,10 @@ class MainActivityStartupWipeIsolationTest {
             resolutions.incrementAndGet()
             error("processRestarter must stay lazy during Hilt injection")
         }
+        val cleanupsProvider = Provider<Set<PanicCleanup>> {
+            resolutions.incrementAndGet()
+            error("panicCleanups must stay lazy during Hilt injection")
+        }
         val sessionProvider = Provider<MainActivitySession> {
             resolutions.incrementAndGet()
             error("sessionProvider must stay lazy during Hilt injection")
@@ -77,6 +81,7 @@ class MainActivityStartupWipeIsolationTest {
         MainActivity_MembersInjector.create(
             shutdownProvider,
             restarterProvider,
+            cleanupsProvider,
             sessionProvider
         ).injectMembers(activity)
 
@@ -87,6 +92,7 @@ class MainActivityStartupWipeIsolationTest {
         )
         assertNotNull(activity.shutdownCoordinator)
         assertNotNull(activity.processRestarter)
+        assertNotNull(activity.panicCleanups)
         assertNotNull(activity.sessionProvider)
 
         val sessionField = MainActivity::class.java.getDeclaredField("session").apply {

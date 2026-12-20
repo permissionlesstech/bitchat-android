@@ -1,12 +1,15 @@
 package com.bitchat.android.panic
 
 import android.app.Application
+import android.content.Intent
 import android.util.Log
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.identity.SecureIdentityStateManager
+import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.MeshServiceHolder
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.MessageRouter
@@ -62,6 +65,7 @@ class PanicClear internal constructor(
     private val stopAdmissionAndClearMemory: suspend () -> Unit,
     private val clearVisibleState: () -> Unit,
     private val blankFrame: suspend () -> Unit,
+    private val clearSessionScope: () -> Unit = {},
     private val stopTransports: suspend () -> Unit,
     private val runSandboxWipe: () -> WipeResult,
     private val cleanups: Set<PanicCleanup>,
@@ -88,6 +92,7 @@ class PanicClear internal constructor(
         bridgeRuntime: BridgeRuntime,
         mediaSendingManager: MediaSendingManager,
         remoteMediaService: RemoteMediaService,
+        liveVoiceManager: LiveVoiceManager,
         geohashSession: GeohashSession,
         meshAccess: MeshAccess,
         messageManager: MessageManager,
@@ -107,6 +112,7 @@ class PanicClear internal constructor(
             runCatching { bridgeRuntime.wipe() }
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
             runCatching { remoteMediaService.cancelAll() }
+            runCatching { liveVoiceManager.reset() }
         },
         releaseRelays = {
             runCatching { geohashSession.panicReleaseRelays() }
@@ -130,11 +136,18 @@ class PanicClear internal constructor(
             // Yield one main-thread turn so Compose commits the cleared screen before disk teardown.
             kotlinx.coroutines.yield()
         },
-        stopTransports = {
-            // Cancel retained session coroutines (ConversationDirectory, PrivateChatSession, etc.)
-            // before clearing MeshServiceHolder so no late collector can recreate BluetoothMeshService
-            // or EncryptedSharedPreferences in the dying process during/after SandboxWipe.
+        clearSessionScope = {
+            // Cancel retained session coroutines and ProcessLifecycleOwner observers on the main
+            // thread before clearing MeshServiceHolder so no late collector can recreate
+            // BluetoothMeshService or EncryptedSharedPreferences during/after SandboxWipe.
             runCatching { sessionScope.clear() }
+        },
+        stopTransports = {
+            // Stop START_STICKY MeshForegroundService so AMS does not resurrect the process after
+            // a backgrounded panic wipe.
+            runCatching {
+                application.stopService(Intent(application, MeshForegroundService::class.java))
+            }
             runCatching { meshAccess.unified.stopServices() }
             runCatching { MeshServiceHolder.clear() }
             runCatching { MeshServiceHolder.awaitArchiveIdle() }
@@ -170,10 +183,10 @@ class PanicClear internal constructor(
             try {
                 // Step 0: Durable fsynced markers first so an interrupted wipe or any write before
                 // process exit is caught and wiped cleanly on relaunch.
-                markPending()
+                var pendingMarked = markPending()
                 markSavedScreensStale()
 
-                // Step 1: Disable location & cancel in-flight sends/group traffic.
+                // Step 1: Disable location & cancel in-flight sends/group/voice traffic.
                 disableLocationAndConsent()
 
                 // Step 2: Release relays and stop admission BEFORE the blank frame.
@@ -184,6 +197,10 @@ class PanicClear internal constructor(
                 clearVisibleState()
                 blankFrame()
 
+                // Step 3b: Cancel retained session scope on the main thread (ProcessLifecycleOwner
+                // observer removal requires main-thread confinement).
+                clearSessionScope()
+
                 // Step 4-5: Stop transports, run Pass 1 sandbox wipe under exclusive lock, and run
                 // OS cleanups. Leave PanicMarker.pending intact so StartupWipe performs Pass 2 in
                 // the clean restarted process with zero live app threads before confirming COMPLETE.
@@ -193,8 +210,13 @@ class PanicClear internal constructor(
                         Log.e(TAG, "SandboxWipe threw: ${e.javaClass.simpleName}")
                         WipeResult(confirmed = false, keystoreCleared = false)
                     }
+                    // If disk was full before wipe, retry persisting panic_pending now that space
+                    // has been freed so StartupWipe still runs Pass 2 on relaunch.
+                    if (!pendingMarked) {
+                        pendingMarked = markPending()
+                    }
                     val cleanupsConfirmed = StartupWipe.replayCleanups(cleanups)
-                    val ok = wipeResult.confirmed && cleanupsConfirmed
+                    val ok = pendingMarked && wipeResult.confirmed && cleanupsConfirmed
                     if (!ok) {
                         recordOutcome(PanicOutcome.INCOMPLETE)
                     }

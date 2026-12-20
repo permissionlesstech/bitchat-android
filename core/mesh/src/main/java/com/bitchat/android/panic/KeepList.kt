@@ -21,7 +21,6 @@ object KeepList {
         "bitchat_mesh_service_prefs",
         "pow_preferences",
         "spam_filter_preferences",
-        "peer_availability_notifications",
         "relay_directory_prefs",
         "apk_release_metadata",
         "apk_network_cooldowns",
@@ -37,8 +36,9 @@ object KeepList {
 
     /** Relative paths under `dataDir` preserved intact (directories or files). */
     val keptRelativePaths: Set<String> = setOf(
-        "files/arti",
+        "files/arti/cache",
         "files/nostr_relays_latest.csv",
+        "files/profileInstalled",
         "cache/universal_apk",
         "files/${PanicMarker.PENDING_FILE_NAME}",
         "files/${PanicMarker.STALE_SCREENS_FILE_NAME}",
@@ -55,7 +55,7 @@ object KeepList {
     )
 
     fun isKeptPreferenceFile(fileName: String): Boolean {
-        val base = fileName.removeSuffix(".xml")
+        val base = fileName.removeSuffix(".xml.bak").removeSuffix(".xml")
         return base in keptPreferenceFiles
     }
 
@@ -66,6 +66,10 @@ object KeepList {
         val normalized = relativePath.trimStart('/').trimEnd('/')
         if (normalized in keptRelativePaths) return true
         if (keptRelativePaths.any { kept -> normalized.startsWith("$kept/") }) return true
+        if (normalized.startsWith("no_backup/")) {
+            val child = normalized.removePrefix("no_backup/")
+            if (isKeptDatabaseFile(child)) return true
+        }
         if (normalized.startsWith("cache/")) {
             val child = normalized.removePrefix("cache/")
             if (keptCachePrefixes.any { child.startsWith(it) }) return true
@@ -77,7 +81,7 @@ object KeepList {
     fun isAncestorOfKeptPath(relativePath: String): Boolean {
         val normalized = relativePath.trimStart('/').trimEnd('/')
         if (normalized == "shared_prefs" || normalized == "databases" ||
-            normalized == "files" || normalized == "cache"
+            normalized == "no_backup" || normalized == "files" || normalized == "cache"
         ) {
             return true
         }
