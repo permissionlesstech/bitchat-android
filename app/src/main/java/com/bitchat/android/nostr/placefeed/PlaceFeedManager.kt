@@ -91,6 +91,7 @@ class PlaceFeedManager internal constructor(
         private const val NOTES_BACKLOG_LIMIT = 200
         private const val ENGAGEMENT_BACKLOG_LIMIT = 500
         private const val MAX_MISSING_TARGET_FETCH = 100
+        private const val MAX_MISSING_TARGETS_PER_SESSION = 300
         private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
         private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
@@ -172,7 +173,9 @@ class PlaceFeedManager internal constructor(
     /** One-shot by-id fetches -> ids still outstanding. */
     private val missingTargetFetches = mutableMapOf<String, MutableSet<String>>()
     private val missingTargetTimeouts = mutableMapOf<String, Job>()
-    private var missingTargetsRequested = false
+    /** Ids already asked for by id this session: later backlogs only add newly missing ones. */
+    private val missingTargetsRequested = mutableSetOf<String>()
+    private var engagementSubscriptionId: String? = null
     private var activeLiveLocationToken: Long? = null
     private var activeRelays: List<String> = emptyList()
     private var validGeohashes: Set<String> = emptySet()
@@ -563,12 +566,16 @@ class PlaceFeedManager internal constructor(
                     attachments = attachments.take(NostrProtocol.MAX_ATTACHMENTS_PER_NOTE)
                 )
 
-                recordNoteId(normalizedId)
-                if (echo.rootEventId != null) {
-                    insertReplySorted(echo, echo.rootEventId)
-                } else {
-                    insertPostSorted(echo)
-                    enforceMemoryCap()
+                // An identical repost in the same second (no PoW, no expiry) has the same id: the
+                // timeline is keyed by id, so never insert a second copy.
+                if (normalizedId !in noteIds) {
+                    recordNoteId(normalizedId)
+                    if (echo.rootEventId != null) {
+                        insertReplySorted(echo, echo.rootEventId)
+                    } else {
+                        insertPostSorted(echo)
+                        enforceMemoryCap()
+                    }
                 }
                 if (echo.expiresAtSeconds != null) {
                     armExpiryPruneTimerIfNeeded()
@@ -1139,7 +1146,7 @@ class PlaceFeedManager internal constructor(
         // Opaque subscription IDs avoid echoing the geohash in NIP-01 REQ IDs.
         val subId = newSubscriptionId()
         activeSubscriptionId = subId
-        missingTargetsRequested = false
+        missingTargetsRequested.clear()
         val inbound = startInboundConsumer(deps)
 
         try {
@@ -1150,6 +1157,7 @@ class PlaceFeedManager internal constructor(
                 NostrFilter.placeFeedNotes(cells, NOTES_BACKLOG_LIMIT)
             )
             val engagementId = newSubscriptionId()
+            engagementSubscriptionId = engagementId
             auxSubscriptionIds.add(engagementId)
             subscribeInto(
                 deps, inbound, centerGeohash, relays, token, engagementId,
@@ -1201,12 +1209,14 @@ class PlaceFeedManager internal constructor(
     }
 
     /**
-     * After the posts backlog: fetch thread roots and reacted-to posts that are referenced but
-     * fell outside it (e.g. the latest posts are all replies to older ones), once per session.
+     * At each posts or engagement EOSE (one per relay): fetch thread roots and reacted-to posts
+     * that are referenced but fell outside the backlogs (e.g. the latest posts are all replies to
+     * older ones). Only ids not yet requested this session are fetched, within a session budget,
+     * so a relay that answers late still gets its missing roots looked up.
      */
     private fun requestMissingTargets(deps: PlaceFeedDependencies, relays: List<String>) {
-        if (missingTargetsRequested) return
-        missingTargetsRequested = true
+        val budget = MAX_MISSING_TARGETS_PER_SESSION - missingTargetsRequested.size
+        if (budget <= 0) return
         val inbound = inboundChannel ?: return
         val center = _target.value?.geohash ?: return
         val missing = LinkedHashSet<String>()
@@ -1216,9 +1226,12 @@ class PlaceFeedManager internal constructor(
         for (targetId in reactionActorsByTarget.keys) {
             if (targetId !in noteIds && targetId !in deletedEventIds) missing.add(targetId)
         }
-        val ids = missing.filter { it.length == 64 && NostrProtocol.isValidHexIdentifier(it) }
-            .take(MAX_MISSING_TARGET_FETCH)
+        val ids = missing
+            .filter { it !in missingTargetsRequested }
+            .filter { it.length == 64 && NostrProtocol.isValidHexIdentifier(it) }
+            .take(minOf(MAX_MISSING_TARGET_FETCH, budget))
         if (ids.isEmpty()) return
+        missingTargetsRequested.addAll(ids)
         val subId = newSubscriptionId()
         auxSubscriptionIds.add(subId)
         missingTargetFetches[subId] = ids.toMutableSet()
@@ -1229,6 +1242,7 @@ class PlaceFeedManager internal constructor(
             )
         } catch (e: Exception) {
             deps.logWarn("Failed to request missing Place Feed posts: ${e.message}")
+            missingTargetsRequested.removeAll(ids.toSet())
             finishMissingTargetFetch(subId)
             return
         }
@@ -1279,6 +1293,7 @@ class PlaceFeedManager internal constructor(
                             handleEose(deps, item.relays)
                             requestMissingTargets(deps, item.relays)
                         }
+                        engagementSubscriptionId -> requestMissingTargets(deps, item.relays)
                         // By-id fetches close on arrival or timeout, never on one relay's EOSE.
                         else -> Unit
                     }
@@ -1735,6 +1750,8 @@ class PlaceFeedManager internal constructor(
         }
         auxSubscriptionIds.clear()
         missingTargetFetches.clear()
+        missingTargetsRequested.clear()
+        engagementSubscriptionId = null
         missingTargetTimeouts.values.forEach { it.cancel() }
         missingTargetTimeouts.clear()
     }

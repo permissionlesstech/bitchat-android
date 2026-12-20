@@ -622,6 +622,69 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun rootsFromARelayThatAnswersLateAreStillFetched() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        // A fast relay has nothing: its EOSE finds no missing roots and fetches nothing.
+        harness.lastEoseHandler?.invoke()
+        assertTrue(harness.subscribedFilters.none { it.ids != null })
+
+        // A slower relay then delivers a reply whose root is outside its backlog.
+        val root = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic older thread root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 86_400).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(
+            NostrProtocol.createGeohashTextNote(
+                content = "Synthetic late reply",
+                geohash = syntheticGeohash,
+                senderIdentity = peerIdentity,
+                replyTo = NostrProtocol.ThreadReference(root.id, root.id, root.pubkey),
+                createdAtSeconds = (harness.nowSec - 60).toInt(),
+                powDifficulty = 0
+            )
+        )
+        harness.lastEoseHandler?.invoke()
+        val byId = harness.subscribedFilters.single { it.ids != null }
+        assertEquals(listOf(root.id.lowercase()), byId.ids)
+
+        // Further EOSEs do not ask for the same root again.
+        harness.lastEoseHandler?.invoke()
+        assertEquals(1, harness.subscribedFilters.count { it.ids != null })
+    }
+
+    @Test
+    fun postingIdenticalTextTwiceInOneSecondShowsOnePost() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        repeat(2) {
+            val done = CompletableDeferred<Boolean>()
+            manager.sendPost(
+                content = "Synthetic duplicate post",
+                nickname = "maple",
+                expiresAtSeconds = null,
+                identityMode = PostingIdentityMode.PLACE_PERSONA,
+                powDifficulty = 0,
+                onComplete = { done.complete(it) }
+            )
+            assertTrue(awaitReal(done))
+        }
+        val sent = harness.sentEvents.filter { it.first.kind == NostrKind.TEXT_NOTE }.map { it.first.id }
+        assertEquals(2, sent.size)
+        assertEquals(1, sent.toSet().size) // same id, as the finding describes
+        assertEquals(1, manager.posts.value.size)
+    }
+
+    @Test
     fun deletingOneOfTwoReactionEventsKeepsTheReactionShown() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)

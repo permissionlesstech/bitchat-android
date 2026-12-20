@@ -10,7 +10,7 @@ All events use the shared Nostr wire format and are compatible with `permissionl
   - Posts (`NostrFilter.placeFeedNotes`): `kinds: [1]`, `limit: 200`. Its EOSE completes the initial load.
   - Engagement (`NostrFilter.placeFeedEngagement`): `kinds: [7, 5]` (NIP-25 reactions, NIP-09 deletions), `limit: 500`. Separate from posts so a burst of reactions or deletions cannot crowd every post out of the backlog.
   - `#g` for both: `[centerGeohash]` plus its 8 same-precision neighbors when neighbor cells are enabled, or `[centerGeohash]` when disabled.
-  - Missing targets (`NostrFilter.placeFeedNotesById`): after the posts EOSE, thread roots and reacted-to posts that are referenced but not loaded are fetched once by `ids` (at most 100, `kinds: [1]`); the `REQ` stays open across relays and is closed once every requested id has arrived, or after 15 seconds (one relay's EOSE does not close it). Fetched notes still must carry a subscribed `g` cell.
+  - Missing targets (`NostrFilter.placeFeedNotesById`): at each posts or engagement EOSE (one per relay), thread roots and reacted-to posts that are referenced but not loaded are fetched by `ids` (`kinds: [1]`); only ids not yet requested in the session are asked for, at most 100 per request and 300 per session; the `REQ` stays open across relays and is closed once every requested id has arrived, or after 15 seconds (one relay's EOSE does not close it). Fetched notes still must carry a subscribed `g` cell.
   - Opaque subscription IDs (`pfeed-<random>`) to avoid echoing geohashes in `REQ` IDs.
 - **Posts & NIP-10 Threaded Replies (`kind 1`)**:
   - Required tag: `["g", "<lowercase-geohash>"]` (1–12 valid base32 characters).
