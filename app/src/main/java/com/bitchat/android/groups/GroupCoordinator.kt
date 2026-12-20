@@ -221,8 +221,11 @@ internal class GroupCoordinator(
     }
 
     /** Sends our Crew Mode pin. It is never queued, so that it cannot go out late. */
-    fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean =
-        load() && messages.sendCrewLocation(conversationID, location)
+    fun sendCrewLocation(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): Boolean = load() && messages.sendCrewLocation(conversationID, location, viaRelays)
 
     /**
      * Sends a Crew Mode check-in, with our pin if [location] is set. Without a pin it is queued

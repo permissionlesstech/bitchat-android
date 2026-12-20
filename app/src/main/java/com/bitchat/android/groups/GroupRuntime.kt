@@ -4,6 +4,7 @@ import android.content.Context
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.model.NoisePayloadType
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,15 +39,22 @@ class GroupRuntime private constructor(private val context: Context) {
     private val environment: AndroidGroupEnvironment
     private val coordinator: GroupCoordinator
     private val crewRadar = CrewRadarStore(scope)
-    private val crewLocatorDelegate = lazy {
-        CrewPinLocator(context).also { it.setAllowed(crewLocationAllowed()) }
+    private val crewLocatorDelegate: Lazy<CrewPinLocator> = lazy {
+        CrewPinLocator(context).also { it.setAllowed(crewConsent.allowsReading) }
     }
 
     /**
-     * Reads the location for Crew Mode pins. Allowed only while some group shares, so that a fix
-     * is never read or kept for nothing.
+     * Reads the location for Crew Mode. Allowed only while [crewConsent] holds, so that a fix is
+     * never read or kept for nothing.
      */
     internal val crewLocator: CrewPinLocator by crewLocatorDelegate
+    private val crewConsent: CrewLocationConsent = CrewLocationConsent(
+        locator = { if (crewLocatorDelegate.isInitialized()) crewLocator else null },
+        isSharing = { crewRadar.sharing.value.isNotEmpty() },
+        appLocationOn = { LiveLocationPrivacyGate.isEnabled },
+        isSuspended = { isSuspended }
+    )
+    private val crewSharer: CrewPinSharer
 
     /** Work queued before a panic wipe must not run after it. */
     @Volatile
@@ -61,6 +70,16 @@ class GroupRuntime private constructor(private val context: Context) {
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
         // Leaving a group, being removed or a wipe can end the last share as well.
         scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
+        // Turning the app's location setting off, or losing the permission or device location.
+        LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
+        crewSharer = CrewPinSharer(
+            scope = scope,
+            radar = crewRadar,
+            locator = { crewLocator },
+            prepareAccess = ::syncCrewLocationAccess,
+            batteryPercent = { CrewPinLocator.batteryPercent(context) },
+            send = ::sendCrewLocation
+        )
     }
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
@@ -69,8 +88,11 @@ class GroupRuntime private constructor(private val context: Context) {
     /** Crew Mode pins and check-ins by conversation ID. Memory only. */
     val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
 
-    /** Groups in which this device shares its pin when the user updates it. Memory only. */
-    val crewSharing: StateFlow<Set<String>> get() = crewRadar.sharing
+    /** Groups with which this device shares its live location, and until when. Memory only. */
+    val crewSharing: StateFlow<Map<String, CrewShare>> get() = crewRadar.sharing
+
+    /** How sharing our live location is going. */
+    val crewShareHealth: StateFlow<CrewShareHealth> get() = crewSharer.health
 
     @Synchronized
     fun start() {
@@ -115,27 +137,41 @@ class GroupRuntime private constructor(private val context: Context) {
     suspend fun send(content: String, conversationID: String): Boolean =
         withContext(dispatcher) { !isSuspended && coordinator.send(content, conversationID) }
 
-    fun setCrewSharing(conversationID: String, enabled: Boolean) {
-        if (enabled && (isSuspended || !GroupIds.isGroup(conversationID))) return
-        crewRadar.setSharing(conversationID, enabled)
+    /**
+     * Shares our live location with the group for [duration], from now. Starting again while
+     * sharing sets a new end.
+     */
+    fun startCrewSharing(conversationID: String, duration: CrewShareDuration) {
+        if (isSuspended || !GroupIds.isGroup(conversationID)) return
+        crewRadar.startSharing(conversationID, duration)
         syncCrewLocationAccess()
     }
 
-    private fun crewLocationAllowed() = !isSuspended && crewRadar.sharing.value.isNotEmpty()
-
-    private fun syncCrewLocationAccess() {
-        if (crewLocatorDelegate.isInitialized()) crewLocator.setAllowed(crewLocationAllowed())
+    fun stopCrewSharing(conversationID: String) {
+        crewRadar.stopSharing(conversationID)
+        syncCrewLocationAccess()
     }
 
     /**
-     * Sends our pin to the group. Refused unless sharing is on for it, so that a stale screen
-     * cannot send coordinates after the user turned sharing off.
+     * Our own position for the radar while collected, read on this device only and never sent:
+     * while we share with some group, or while the app's location setting is on.
      */
-    suspend fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean =
-        withContext(dispatcher) {
-            !isSuspended && crewRadar.isSharing(conversationID) &&
-                coordinator.sendCrewLocation(conversationID, location)
-        }
+    internal fun crewOwnPosition(): Flow<CrewFix?> = crewConsent.ownPosition { crewLocator }
+
+    private fun syncCrewLocationAccess() = crewConsent.sync()
+
+    /**
+     * Sends our pin to the group, over the relays as well when [viaRelays]. Refused unless
+     * sharing is on for it, so that nothing goes out after sharing stopped or ended.
+     */
+    private suspend fun sendCrewLocation(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean
+    ): Boolean = withContext(dispatcher) {
+        !isSuspended && crewRadar.isSharing(conversationID) &&
+            coordinator.sendCrewLocation(conversationID, location, viaRelays)
+    }
 
     /** Sends a check-in. A [location] is dropped unless sharing is on for the group. */
     suspend fun sendCrewCheckIn(

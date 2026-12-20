@@ -54,8 +54,8 @@ typealias CrewGroupPins = Map<String, CrewMemberPin>
  * the lifetime its author gave it, a check-in after [CHECK_IN_TTL_MS]. A timer on [scope] drops
  * expired entries even while nothing is reading them.
  *
- * Also remembers in which groups this device shares its own pin. That choice is not persisted
- * either, so sharing is off again after a restart.
+ * Also remembers in which groups this device shares its live location, and until when. That
+ * choice is not persisted either, so sharing is off again after a restart.
  *
  * Safe to use from any thread.
  */
@@ -67,9 +67,9 @@ class CrewRadarStore(
     /** Active pins by conversation ID. */
     val pins: StateFlow<Map<String, CrewGroupPins>> = _pins.asStateFlow()
 
-    private val _sharing = MutableStateFlow<Set<String>>(emptySet())
-    /** Conversations in which this device shares its pin when asked to. */
-    val sharing: StateFlow<Set<String>> = _sharing.asStateFlow()
+    private val _sharing = MutableStateFlow<Map<String, CrewShare>>(emptyMap())
+    /** Conversations in which this device shares its live location, and until when. */
+    val sharing: StateFlow<Map<String, CrewShare>> = _sharing.asStateFlow()
 
     private val lock = Any()
     private var expiryJob: Job? = null
@@ -113,10 +113,27 @@ class CrewRadarStore(
         }
     }
 
-    fun isSharing(conversationID: String): Boolean = conversationID in _sharing.value
+    /** Whether we share our location with the group now; a share past its end no longer counts. */
+    fun isSharing(conversationID: String): Boolean =
+        _sharing.value[conversationID]?.isActiveAt(clock()) == true
 
-    fun setSharing(conversationID: String, enabled: Boolean) {
-        _sharing.update { if (enabled) it + conversationID else it - conversationID }
+    /** Shares our location with the group for [duration], from now. */
+    fun startSharing(conversationID: String, duration: CrewShareDuration) {
+        val share = CrewShare(duration, duration.durationMs?.let { clock() + it })
+        _sharing.update { it + (conversationID to share) }
+    }
+
+    fun stopSharing(conversationID: String) {
+        _sharing.update { it - conversationID }
+    }
+
+    /** Ends the shares whose time is up. */
+    fun endExpiredShares() {
+        val nowMs = clock()
+        _sharing.update { shares ->
+            val active = shares.filterValues { it.isActiveAt(nowMs) }
+            if (active.size == shares.size) shares else active
+        }
     }
 
     /** Forgets members who are no longer in the group. */
@@ -150,7 +167,7 @@ class CrewRadarStore(
             expiryJob = null
             expiryAtMs = Long.MAX_VALUE
             _pins.value = emptyMap()
-            _sharing.value = emptySet()
+            _sharing.value = emptyMap()
         }
     }
 
@@ -203,6 +220,24 @@ class CrewRadarStore(
         /** The pins of a group, the most recently updated first. */
         fun byRecency(group: CrewGroupPins?): List<CrewMemberPin> =
             group.orEmpty().values.sortedByDescending { it.updatedAtMs }
+    }
+}
+
+/** Sharing our live location with one group, until [untilMs] or, when null, until stopped. */
+data class CrewShare(val duration: CrewShareDuration, val untilMs: Long?) {
+    fun isActiveAt(nowMs: Long): Boolean = untilMs == null || untilMs > nowMs
+}
+
+/** For how long the user shares their live location. */
+enum class CrewShareDuration(val durationMs: Long?) {
+    TEN_MINUTES(10 * 60_000L),
+    ONE_HOUR(60 * 60_000L),
+    EIGHT_HOURS(8 * 60 * 60_000L),
+    /** As long as the crew is out: until the user stops, leaves the group or the app stops. */
+    UNTIL_STOPPED(null);
+
+    companion object {
+        val DEFAULT = ONE_HOUR
     }
 }
 

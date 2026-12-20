@@ -96,69 +96,94 @@
     <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
     <string name="crew_radar_title" tools:ignore="MissingTranslation">Crew radar</string>
     <string name="cd_crew_radar" tools:ignore="MissingTranslation">Open crew radar</string>
-    <string name="crew_radar_intro" tools:ignore="MissingTranslation">Pins and check-ins are end-to-end encrypted to this group, also work offline over Bluetooth, and are kept in memory only.</string>
-    <string name="crew_radar_scale" tools:ignore="MissingTranslation">North is up. Outer ring: %1$s</string>
-    <string name="crew_radar_no_reference" tools:ignore="MissingTranslation">Update your pin to see how far away everyone is.</string>
-    <string name="crew_radar_no_pins" tools:ignore="MissingTranslation">No one in this group has shared a pin yet.</string>
-    <string name="crew_radar_no_other_pins" tools:ignore="MissingTranslation">No one else in this group has shared a pin yet.</string>
-    <string name="cd_crew_radar_summary" tools:ignore="MissingTranslation">Crew radar, north up. %1$s</string>
+    <plurals name="crew_member_count" tools:ignore="MissingTranslation">
+        <item quantity="one">%d member</item>
+        <item quantity="other">%d members</item>
+    </plurals>
+    <string name="crew_alert_sos" tools:ignore="MissingTranslation">%1$s sent SOS</string>
+    <string name="crew_alert_need_help" tools:ignore="MissingTranslation">%1$s needs help</string>
+    <string name="crew_alert_share_to_see" tools:ignore="MissingTranslation">Share your location to see the way.</string>
+    <string name="crew_alert_battery" tools:ignore="MissingTranslation">battery %1$d%%</string>
+    <string name="crew_section_radar" tools:ignore="MissingTranslation">Radar</string>
+    <string name="crew_radar_scale" tools:ignore="MissingTranslation">North up · ring %1$s</string>
+    <string name="crew_radar_scale_heading" tools:ignore="MissingTranslation">Turns with phone · ring %1$s</string>
+    <string name="crew_follow_phone" tools:ignore="MissingTranslation">Follow phone</string>
+    <string name="cd_crew_follow_phone" tools:ignore="MissingTranslation">Turn the radar with your phone</string>
+    <string name="crew_radar_one_pin" tools:ignore="MissingTranslation">Only %1$s is sharing. Share yours to see distances.</string>
+    <string name="crew_radar_center_local" tools:ignore="MissingTranslation">Centered on you · not shared</string>
+    <string name="crew_radar_center_member" tools:ignore="MissingTranslation">Centered on %1$s</string>
+    <string name="crew_radar_center_middle" tools:ignore="MissingTranslation">Centered on the crew</string>
+    <string name="crew_radar_no_pins" tools:ignore="MissingTranslation">No one is sharing yet.</string>
+    <string name="crew_radar_no_other_pins" tools:ignore="MissingTranslation">No one else is sharing yet.</string>
+    <string name="cd_crew_radar_summary" tools:ignore="MissingTranslation">Crew radar. %1$s</string>
     <string name="cd_crew_radar_member" tools:ignore="MissingTranslation">%1$s, %2$s to the %3$s</string>
-    <string name="crew_your_pin" tools:ignore="MissingTranslation">Your pin</string>
-    <string name="crew_share_title" tools:ignore="MissingTranslation">Share my pin with this group</string>
-    <string name="crew_share_explanation" tools:ignore="MissingTranslation">Your location is read only when you tap Update pin, never in the background. Each pin expires after %1$s.</string>
-    <string name="crew_share_off_note" tools:ignore="MissingTranslation">Pins you already sent stay visible to the group until they expire.</string>
-    <string name="crew_update_pin" tools:ignore="MissingTranslation">Update pin</string>
-    <string name="crew_pin_locating" tools:ignore="MissingTranslation">Getting a fresh location, up to %1$s…</string>
-    <string name="crew_pin_sent" tools:ignore="MissingTranslation">Encrypted pin sent to the group</string>
-    <string name="crew_pin_no_fix" tools:ignore="MissingTranslation">Couldn\'t get a fresh location. Try again with a clear view of the sky.</string>
-    <string name="crew_pin_not_sent" tools:ignore="MissingTranslation">The pin could not be sent.</string>
-    <string name="crew_pin_unavailable" tools:ignore="MissingTranslation">Location is unavailable. Check that location is turned on.</string>
-    <string name="crew_pin_last" tools:ignore="MissingTranslation">Last pin %1$s · %2$s</string>
+    <string name="crew_share_title" tools:ignore="MissingTranslation">Share live location</string>
+    <string name="crew_share_off_hint" tools:ignore="MissingTranslation">Updates every %1$s</string>
+    <string name="crew_share_live" tools:ignore="MissingTranslation">Sharing live</string>
+    <string name="cd_crew_share_duration" tools:ignore="MissingTranslation">%1$s. Change how long to share</string>
+    <string name="crew_share_locating" tools:ignore="MissingTranslation">Finding your location…</string>
+    <string name="crew_share_no_fix" tools:ignore="MissingTranslation">No fix yet. Try outdoors.</string>
+    <string name="crew_share_unavailable" tools:ignore="MissingTranslation">Location unavailable</string>
+    <string name="crew_share_not_sent" tools:ignore="MissingTranslation">Location not sent</string>
+    <string name="crew_share_for" tools:ignore="MissingTranslation">Share for</string>
+    <string name="crew_share_duration_10_min" tools:ignore="MissingTranslation">10 min</string>
+    <string name="crew_share_duration_1_h" tools:ignore="MissingTranslation">1 h</string>
+    <string name="crew_share_duration_8_h" tools:ignore="MissingTranslation">8 h</string>
+    <string name="crew_share_duration_until_stopped" tools:ignore="MissingTranslation">Until I stop</string>
+    <string name="crew_share_note" tools:ignore="MissingTranslation">Encrypted, group only. Gone %1$s after you stop.</string>
     <string name="crew_just_now" tools:ignore="MissingTranslation">just now</string>
     <plurals name="crew_minutes_left" tools:ignore="MissingTranslation">
         <item quantity="one">%d min left</item>
         <item quantity="other">%d min left</item>
     </plurals>
+    <plurals name="crew_hours_left" tools:ignore="MissingTranslation">
+        <item quantity="one">%d h left</item>
+        <item quantity="other">%d h left</item>
+    </plurals>
     <plurals name="crew_duration_minutes" tools:ignore="MissingTranslation">
-        <item quantity="one">%d minute</item>
-        <item quantity="other">%d minutes</item>
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
     </plurals>
     <plurals name="crew_duration_seconds" tools:ignore="MissingTranslation">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <string name="crew_pin_none" tools:ignore="MissingTranslation">You haven\'t sent a pin yet.</string>
-    <string name="crew_location_needed" tools:ignore="MissingTranslation">Sharing a pin needs location permission.</string>
-    <string name="crew_location_permission_blocked" tools:ignore="MissingTranslation">Location permission is denied for bitchat.</string>
-    <string name="crew_location_system_off" tools:ignore="MissingTranslation">Device location is turned off.</string>
+    <string name="crew_location_needed" tools:ignore="MissingTranslation">Needs location permission.</string>
+    <string name="crew_location_permission_blocked" tools:ignore="MissingTranslation">Location permission denied.</string>
+    <string name="crew_location_system_off" tools:ignore="MissingTranslation">Device location is off.</string>
     <string name="crew_allow" tools:ignore="MissingTranslation">Allow</string>
     <string name="crew_open_settings" tools:ignore="MissingTranslation">Open settings</string>
     <string name="crew_check_in" tools:ignore="MissingTranslation">Check in</string>
-    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Everyone in the group sees a check-in as a message.</string>
-    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Everyone in the group sees a check-in as a message. It includes your pin if you updated it in the last %1$s.</string>
+    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Posted to the group as a message.</string>
+    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Posted to the group with your location.</string>
     <string name="crew_status_safe" tools:ignore="MissingTranslation">Safe</string>
     <string name="crew_status_moving" tools:ignore="MissingTranslation">Moving</string>
     <string name="crew_status_at_meetup" tools:ignore="MissingTranslation">At meetup</string>
     <string name="crew_status_need_help" tools:ignore="MissingTranslation">Need help</string>
     <string name="crew_status_sos" tools:ignore="MissingTranslation">SOS</string>
+    <string name="crew_send_sos" tools:ignore="MissingTranslation">Send SOS to crew</string>
     <string name="crew_check_in_sent" tools:ignore="MissingTranslation">Check-in sent: %1$s</string>
-    <string name="crew_check_in_failed" tools:ignore="MissingTranslation">The check-in could not be sent.</string>
+    <string name="crew_check_in_failed" tools:ignore="MissingTranslation">Check-in not sent.</string>
     <string name="crew_confirm_sos_title" tools:ignore="MissingTranslation">Send SOS?</string>
     <string name="crew_confirm_need_help_title" tools:ignore="MissingTranslation">Ask for help?</string>
-    <string name="crew_confirm_urgent_text" tools:ignore="MissingTranslation">Everyone in #%1$s is alerted right away.</string>
-    <string name="crew_confirm_urgent_text_with_pin" tools:ignore="MissingTranslation">Everyone in #%1$s is alerted right away, with your pin if you updated it in the last %2$s.</string>
+    <string name="crew_confirm_urgent_text" tools:ignore="MissingTranslation">Alerts everyone in #%1$s now.</string>
+    <string name="crew_confirm_urgent_text_with_pin" tools:ignore="MissingTranslation">Alerts everyone in #%1$s now, with your location.</string>
     <string name="crew_confirm_send_sos" tools:ignore="MissingTranslation">Send SOS</string>
     <string name="crew_confirm_send_need_help" tools:ignore="MissingTranslation">Ask for help</string>
     <string name="crew_members" tools:ignore="MissingTranslation">Crew</string>
-    <string name="crew_member_pin_age" tools:ignore="MissingTranslation">Pin %1$s</string>
+    <string name="crew_member_pin_age" tools:ignore="MissingTranslation">pin %1$s</string>
     <string name="crew_member_check_in" tools:ignore="MissingTranslation">%1$s · %2$s</string>
-    <string name="crew_member_no_reference" tools:ignore="MissingTranslation">Shared a pin</string>
-    <string name="crew_member_distance" tools:ignore="MissingTranslation">%1$s %2$s</string>
+    <string name="crew_member_is_center" tools:ignore="MissingTranslation">center</string>
+    <string name="crew_member_from" tools:ignore="MissingTranslation">from %1$s</string>
+    <string name="cd_crew_member_from" tools:ignore="MissingTranslation">%1$s, %2$s from %3$s</string>
+    <string name="crew_member_no_reference" tools:ignore="MissingTranslation">sharing</string>
+    <string name="crew_member_no_pin" tools:ignore="MissingTranslation">no pin</string>
     <string name="crew_accuracy" tools:ignore="MissingTranslation">±%1$s</string>
     <string name="crew_distance_meters" tools:ignore="MissingTranslation">%1$d m</string>
     <string name="crew_distance_kilometers" tools:ignore="MissingTranslation">%1$s km</string>
     <string name="crew_battery" tools:ignore="MissingTranslation">%1$d%%</string>
     <string name="cd_crew_battery" tools:ignore="MissingTranslation,PluralsCandidate">Battery %1$d percent</string>
+    <string name="crew_privacy_footer" tools:ignore="MissingTranslation">Encrypted · memory only</string>
     <string name="crew_direction_n" tools:ignore="MissingTranslation">N</string>
     <string name="crew_direction_ne" tools:ignore="MissingTranslation">NE</string>
     <string name="crew_direction_e" tools:ignore="MissingTranslation">E</string>

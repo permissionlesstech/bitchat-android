@@ -179,32 +179,58 @@ If the signature is missing or invalid, both fields are dropped and the message 
 still shown.
 
 - **Pin.** A pin alone has empty text and is not shown in the chat or notified; the
-  envelope says so with `0x05` so that a receiver need not decrypt to decide. Android
-  reads the location only when the user taps *Update pin* with sharing turned on for
-  that group: one fix at most 2 minutes old, waiting up to 30 seconds. There is no
-  background location and no background location permission.
-- **Consent.** Crew Mode has its own consent and does not use or change the app's
-  location channels setting. It needs the location permission and device location,
-  and then the per-group *Share my pin* switch. The location is readable only while
-  at least one group shares. When the last one stops, or on a panic wipe, a pending
-  request is cancelled, a fix that arrives later is refused and the last fix is
+  envelope says so with `0x05` so that a receiver need not decrypt to decide.
+- **Live sharing.** Android shares a live location rather than single pins. The user
+  turns sharing on per group for 10 minutes, 1 hour (the default), 8 hours or until
+  they stop. While a share lasts, the device asks for a location update every 10
+  seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
+  first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
+  lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
+  accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
+  rather than the screen, so it goes on with the radar closed. With the screen off it
+  relies on the mesh foreground service, which holds the location service type when
+  the permission is granted; Android asks for no background location permission. A
+  share ends at its time, when the user stops, on leaving or removal from the group,
+  on a panic wipe and when the app process ends.
+- **Consent.** Sending needs the location permission, device location and the per-group
+  *Share live location* switch; Crew Mode never turns on or changes the app's location
+  channels setting. The location is readable on the device in two cases: while at least
+  one group shares, and while a crew radar is shown and the app's location setting (the
+  one in the location channels sheet) is on, to center the radar on us. A position read
+  for the radar is never sent: only a share sends pins. As soon as neither case holds
+  (the last share ends, the radar closes, the app's location setting is turned off, or
+  the permission or device location goes away) and on a panic wipe, updates and a
+  pending request are cancelled, a fix that arrives later is refused and the last fix is
   forgotten.
 - **Check-in.** Its text is `<emoji> <status>`, plus ` · <battery>%` when a pin is
   attached, in English as on iOS, so clients without Crew Mode show it as a message.
-  It carries the pin of a recent *Update pin* (at most 2 minutes old) if sharing is on.
+  While sharing, it carries our latest fix (at most 2 minutes old) as a pin that, like
+  a live one, does not outlive the share.
   *Need help* and *SOS* are confirmed before they are sent.
-- **Delivery.** Anything with coordinates is sent once, on the mesh and to each
-  member's relay, and is never written to the outbox or retried: a late location is
-  wrong, and a stored one outlives its purpose. A check-in without a pin is queued like
-  any message.
-- **Radar.** Receivers keep the latest pin and check-in of each member in memory only,
+- **Delivery.** Anything with coordinates is sent once and is never written to the
+  outbox or retried: a late location is wrong, and a stored one outlives its purpose.
+  Live pins go out on the mesh every time and to each member's relay at most every 30
+  seconds per group, which keeps relay traffic within limits. A check-in with a pin goes
+  to both at once. A check-in without a pin is queued like any message.
+- **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
+  sharing: a card with the switch and the duration while off, and one slim bar with the
+  time left and the switch while on. The radar follows, centered on our own last pin, or,
+  while we do not share, on our position read on the device if the app's location
+  setting allows it. Without a position of ours it still shows the crew around one
+  another, centered on whoever asked for help (an *SOS* before *Need help*, then the
+  latest), else on a lone located member, else on the middle of the located members; it
+  says what it is centered on, gives distances from that center, and shows no
+  directions to members until we have a position. On phones with a compass the radar
+  turns so that the direction the phone points is up, corrected from magnetic to true
+  north on the device; the user can keep north up instead. The heading is read only
+  while the radar is shown and is never sent.
+- **Radar store.** Receivers keep the latest pin and check-in of each member in memory only,
   by group and fingerprint. A newer one replaces an older one, and a pin and a
   check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
   are cleared when a member leaves the roster, when we leave or are removed, and on a
-  panic wipe. Whether this device shares its pin is in memory only as well, so sharing
-  is off after a restart.
-- The radar is north-up and centered on our own last pin, with distance and direction
-  computed offline (haversine, initial bearing). No map is loaded.
+  panic wipe. Whether and until when this device shares is in memory only as well, so
+  sharing is off after a restart.
+- Distance and direction on the radar are computed offline (haversine, initial bearing). No map is loaded.
 
 ## Delivery
 
@@ -278,5 +304,12 @@ supports groups. Invites are offered only to people with that bit.
   and stripped, forged, moved and malformed telemetry.
 - `CrewRadarStoreTest` and `CrewModeDeliveryTest`: expiry, merging, clearing, and
   that nothing with coordinates is queued.
-- `CrewPinLocatorTest`: one fresh fix on request, its age limit and timeout, and
+- `CrewPinLocatorTest`: the first fix, its age limit and timeout, regular updates, and
   revocation when sharing stops.
+- `CrewLocationConsentTest`: when the radar may read our position, and that it is
+  forgotten when the radar closes, the app's location setting is turned off or access is
+  cut, and after a panic wipe.
+- `CrewRadarCenterTest`: what the radar is centered on with and without our position.
+- `CrewPinSharerTest`: a pin every 10 seconds, relays every 30, share durations and
+  their end, pin lifetimes, and what the user is told without a fix or permission.
+- `CrewHeadingTest`: compass smoothing across north and turning the radar.

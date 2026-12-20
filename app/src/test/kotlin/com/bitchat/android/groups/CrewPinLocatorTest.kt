@@ -123,6 +123,19 @@ class CrewPinLocatorTest {
     }
 
     @Test
+    fun `updates ask again after a timed-out fix cancelled them`() = runTest {
+        val locator = locator().apply { setAllowed(true) }
+        locator.startUpdates(10_000)
+        assertEquals(1, provider.updateRequests)
+        val result = async { locator.freshFix() }
+        advanceTimeBy(CrewPinLocator.FIX_TIMEOUT_MS + 1)
+        result.await()
+
+        locator.startUpdates(10_000)
+        assertEquals(2, provider.updateRequests)
+    }
+
+    @Test
     fun `a fix that arrives after sharing stopped is refused and not kept`() = runTest {
         advanceTimeBy(1_000_000)
         val locator = locator().apply { setAllowed(true) }
@@ -132,6 +145,28 @@ class CrewPinLocatorTest {
         provider.answer(fixTakenAgo(0))
 
         assertSame(CrewFixResult.Unavailable, result.await())
+        locator.setAllowed(true)
+        assertNull(locator.recentFix())
+    }
+
+    @Test
+    fun `updates keep the latest fix and stop when consent is revoked`() = runTest {
+        advanceTimeBy(1_000_000)
+        val locator = locator()
+        locator.startUpdates(10_000)
+        assertEquals(0, provider.updateRequests)
+
+        locator.setAllowed(true)
+        locator.startUpdates(10_000)
+        locator.startUpdates(10_000)
+        assertEquals(1, provider.updateRequests)
+        provider.update(fixTakenAgo(0))
+        assertEquals(0.0001, locator.recentFix()!!.latitude, 0.0)
+
+        locator.setAllowed(false)
+        assertNull(locator.recentFix())
+        // A late update after revoking is not kept.
+        provider.update(fixTakenAgo(0), force = true)
         locator.setAllowed(true)
         assertNull(locator.recentFix())
     }
@@ -156,13 +191,26 @@ class CrewPinLocatorTest {
             pending = callback
         }
 
+        var updateRequests = 0
+        private var updates: ((Location) -> Unit)? = null
+
+        /** Delivers an update; [force] ignores consent, like a callback already in flight. */
+        fun update(location: Location, force: Boolean = false) {
+            if (force || isAllowed()) updates?.invoke(location)
+        }
+
         override fun requestLocationUpdates(
             intervalMs: Long,
             minDistanceMeters: Float,
             callback: (Location) -> Unit
-        ) = Unit
+        ) {
+            updateRequests += 1
+            updates = callback
+        }
 
-        override fun removeLocationUpdates(callback: (Location) -> Unit) = Unit
+        override fun removeLocationUpdates(callback: (Location) -> Unit) {
+            if (updates === callback) updates = null
+        }
 
         override fun cancel() {
             cancels += 1

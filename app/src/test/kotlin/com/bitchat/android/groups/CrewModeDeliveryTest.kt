@@ -92,6 +92,28 @@ class CrewModeDeliveryTest {
     }
 
     @Test
+    fun `a live pin meant for the mesh only stays off the relays`() {
+        listOf(alice, bob).forEach(network::connectRelays)
+        alice.environment.favorites += bob.fingerprint
+        bob.environment.favorites += alice.fingerprint
+        val group = requireNotNull(alice.coordinator.createGroup("Trip").conversationID)
+        assertTrue(alice.coordinator.invite(group, listOf(bob.fingerprint)).success)
+        network.run()
+        // Over the relays when asked: this route works.
+        val before = alice.environment.nostrMessages.size
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin))
+        assertEquals(before + 1, alice.environment.nostrMessages.size)
+        val sent = alice.environment.nostrMessages.size
+        val broadcasts = alice.environment.broadcasts.size
+
+        assertTrue(alice.coordinator.sendCrewLocation(group, pin, viaRelays = false))
+        network.run()
+
+        assertEquals(sent, alice.environment.nostrMessages.size)
+        assertEquals(broadcasts + 1, alice.environment.broadcasts.size)
+    }
+
+    @Test
     fun `a check-in with a pin waiting on relays that drop is marked as not delivered`() {
         listOf(alice, bob).forEach(network::connectRelays)
         alice.environment.favorites += bob.fingerprint
@@ -212,10 +234,10 @@ class CrewModeDeliveryTest {
         alice.coordinator.sendCrewLocation(group, pin)
         network.run()
         assertEquals(setOf(alice.fingerprint, carol.fingerprint), bob.crewRadar.pins.value[group]?.keys)
-        bob.crewRadar.setSharing(group, true)
+        bob.crewRadar.startSharing(group, CrewShareDuration.UNTIL_STOPPED)
 
         // Alice removes Carol: everyone else drops Carol's pin, and Carol loses the group.
-        carol.crewRadar.setSharing(group, true)
+        carol.crewRadar.startSharing(group, CrewShareDuration.UNTIL_STOPPED)
         assertTrue(alice.coordinator.remove(group, carol.fingerprint).success)
         network.run()
         assertEquals(setOf(alice.fingerprint), bob.crewRadar.pins.value[group]?.keys)
@@ -227,7 +249,7 @@ class CrewModeDeliveryTest {
         assertNull(bob.crewRadar.pins.value[group])
         assertFalse(bob.crewRadar.isSharing(group))
 
-        alice.crewRadar.setSharing(group, true)
+        alice.crewRadar.startSharing(group, CrewShareDuration.UNTIL_STOPPED)
         assertTrue(alice.coordinator.wipe())
         assertTrue(alice.crewRadar.pins.value.isEmpty())
         assertTrue(alice.crewRadar.sharing.value.isEmpty())

@@ -59,12 +59,16 @@ internal class GroupMessageDelivery(
     }
 
     /** Sends our pin without text. It updates the radar of each member and shows no message. */
-    fun sendCrewLocation(conversationID: String, location: CrewLocationBeacon): Boolean {
+    fun sendCrewLocation(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): Boolean {
         val crew = CrewTelemetry(location, checkIn = null)
         val sealed = seal(conversationID, "", crew, reportsFailure = false) ?: return false
         recordOwn(sealed, crew)
         environment.broadcastMessage(sealed.payload)
-        sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
+        if (viaRelays) sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
         return true
     }
 

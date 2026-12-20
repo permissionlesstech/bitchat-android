@@ -18,7 +18,7 @@ import com.bitchat.android.ui.placefeed.findActivity
 import com.bitchat.android.ui.placefeed.openAppDetailsSettings
 import com.bitchat.android.ui.placefeed.openLocationSourceSettings
 
-/** What keeps Update pin from reading the location, in the order the user resolves it. */
+/** What keeps live sharing from reading the location, in the order the user resolves it. */
 internal enum class CrewLocationBlocker { NONE, NEEDS_PERMISSION, PERMISSION_BLOCKED, SYSTEM_OFF }
 
 @Immutable
@@ -32,8 +32,9 @@ internal class CrewLocationAccess(
  * Location access for Crew Mode: the runtime permission (or app settings once it is permanently
  * denied), then device location.
  *
- * Crew Mode has its own consent, the per-group share switch, so this never turns on the app's
- * location channels and never reads the location itself. State is re-synced on every resume, so
+ * Sending needs the per-group share switch; the radar may also read our position on the device
+ * while the app's location setting is on (see [com.bitchat.android.groups.CrewLocationConsent]).
+ * This never turns on the app's location channels and never reads the location itself. State is re-synced on every resume, so
  * returning from Settings picks up what changed there.
  */
 @Composable

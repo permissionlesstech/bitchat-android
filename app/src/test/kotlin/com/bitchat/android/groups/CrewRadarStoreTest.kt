@@ -91,13 +91,46 @@ class CrewRadarStoreTest {
     }
 
     @Test
+    fun `a share lasts for its duration, or until stopped`() = runTest {
+        val store = store()
+        store.startSharing(group, CrewShareDuration.TEN_MINUTES)
+        store.startSharing(otherGroup, CrewShareDuration.UNTIL_STOPPED)
+        assertEquals(now() + 10 * 60_000L, store.sharing.value[group]?.untilMs)
+        assertEquals(CrewShareDuration.TEN_MINUTES, store.sharing.value[group]?.duration)
+        assertNull(store.sharing.value[otherGroup]?.untilMs)
+
+        advanceTimeBy(10 * 60_000L - 1)
+        assertTrue(store.isSharing(group))
+        advanceTimeBy(1)
+        // Past its end a share no longer counts, even before it is cleaned up.
+        assertFalse(store.isSharing(group))
+        store.endExpiredShares()
+        assertEquals(setOf(otherGroup), store.sharing.value.keys)
+
+        advanceTimeBy(24 * 60 * 60_000L)
+        store.endExpiredShares()
+        assertTrue(store.isSharing(otherGroup))
+        store.stopSharing(otherGroup)
+        assertTrue(store.sharing.value.isEmpty())
+    }
+
+    @Test
+    fun `starting again while sharing sets a new end from now`() = runTest {
+        val store = store()
+        store.startSharing(group, CrewShareDuration.TEN_MINUTES)
+        advanceTimeBy(5 * 60_000L)
+        store.startSharing(group, CrewShareDuration.EIGHT_HOURS)
+        assertEquals(now() + 8 * 60 * 60_000L, store.sharing.value[group]?.untilMs)
+    }
+
+    @Test
     fun `members who left, groups we left and a wipe take their pins with them`() = runTest {
         val store = store()
         store.record(group, "a", "member-a", CrewTelemetry(pin, null), now())
         store.record(group, "b", "member-b", CrewTelemetry(pin, null), now())
         store.record(otherGroup, "a", "member-a", CrewTelemetry(pin, null), now())
-        store.setSharing(group, true)
-        store.setSharing(otherGroup, true)
+        store.startSharing(group, CrewShareDuration.ONE_HOUR)
+        store.startSharing(otherGroup, CrewShareDuration.UNTIL_STOPPED)
 
         store.retainMembers(group, setOf("a"))
         assertEquals(setOf("a"), store.pins.value[group]?.keys)
