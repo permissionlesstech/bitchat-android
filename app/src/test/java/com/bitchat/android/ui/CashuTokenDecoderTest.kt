@@ -90,6 +90,38 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `strict v3 rejects unicode-escaped and duplicate object keys`() {
+        val payloads = listOf(
+            """{"token":[{"proofs":[{"amount":1,"\u0061mount":4}]}]}""",
+            """{"token":[{"proofs":[{"amount":1}],"proofs":[{"amount":4}]}]}""",
+            """{"token":[{"mint":"https://a.example","mint":"https://b.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"proofs":[{"amount":1}]}],"unit":"sat","unit":"usd"}""",
+            """{"token":[{"proofs":[{"amount":1}]}],"token":[{"proofs":[{"amount":2}]}]}"""
+        )
+
+        for (payload in payloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+        }
+    }
+
+    @Test
+    fun `strict v3 rejects malformed or proof-less token entries`() {
+        val payloads = listOf(
+            """{"token":[{"proofs":[{"amount":1}]},123]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"mint":"https://mint.example.com"}]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"proofs":[]}]}""",
+            """{"token":[{"proofs":[{"amount":1}]},{"proofs":123}]}"""
+        )
+
+        for (payload in payloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
+    }
+
+    @Test
     fun `strict v4 rejects a token group that has no proofs`() {
         val validProof = cborMap("a" to cborUnsigned(1))
         val token = "cashuB" + base64Url(cborMap(
@@ -101,6 +133,26 @@ class CashuTokenDecoderTest {
 
         assertNull(CashuTokenDecoder.decode(token, strict = true))
         assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+    }
+
+    @Test
+    fun `strict v4 rejects non-array and empty p entries even beside a valid group`() {
+        val validProof = cborMap("a" to cborUnsigned(1))
+        val badGroups = listOf(
+            cborMap("p" to cborUnsigned(123)),
+            cborMap("p" to cborArray())
+        )
+
+        for (badGroup in badGroups) {
+            val token = "cashuB" + base64Url(cborMap(
+                "t" to cborArray(
+                    cborMap("p" to cborArray(validProof)),
+                    badGroup
+                )
+            ))
+            assertNull(CashuTokenDecoder.decode(token, strict = true))
+            assertEquals(1L, CashuTokenDecoder.decode(token)?.amount)
+        }
     }
 
     @Test

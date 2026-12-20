@@ -1,6 +1,10 @@
 package com.bitchat.android.ui
 
 import com.google.gson.JsonParser
+import com.google.gson.Strictness
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import java.io.StringReader
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -18,6 +22,7 @@ import java.util.Locale
 object CashuTokenDecoder {
     const val MAX_TOKEN_LENGTH = 60_000
     private const val MAX_AMOUNT = 2_100_000_000_000_000L
+    private const val MAX_JSON_DEPTH = 16
 
     data class TokenInfo(
         val version: Char,
@@ -129,16 +134,24 @@ object CashuTokenDecoder {
 
     private fun decodeV3(payload: ByteArray, strict: Boolean): TokenInfo? = runCatching {
         val json = decodeTokenUtf8(payload) ?: return null
-        if (strict && jsonObjectRepeatsKey(json, "amount")) return null
+        if (strict && hasDuplicateOrInvalidJson(json)) return null
         val root = JsonParser.parseString(json).asJsonObject
         val entries = root.getAsJsonArray("token")?.takeIf { it.size() > 0 } ?: return null
         var total = 0L
         var sawAmount = false
         var mintHost: String? = null
         for (entryElement in entries) {
-            val entry = entryElement.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            val entry = entryElement.takeIf { it.isJsonObject }?.asJsonObject
+            if (entry == null) {
+                if (strict) return null
+                continue
+            }
             if (mintHost == null) mintHost = sanitizeHost(entry.get("mint")?.takeIf { it.isJsonPrimitive }?.asString)
-            val proofs = entry.getAsJsonArray("proofs") ?: continue
+            val proofs = entry.get("proofs")?.takeIf { it.isJsonArray }?.asJsonArray
+            if (proofs == null || proofs.size() == 0) {
+                if (strict) return null
+                continue
+            }
             for (proofElement in proofs) {
                 val amountElement = proofElement.takeIf { it.isJsonObject }?.asJsonObject?.get("amount")
                 val value = amountElement?.takeIf {
@@ -174,31 +187,43 @@ object CashuTokenDecoder {
                 "m" -> mintHost = sanitizeHost((value as? CborValue.Text)?.value)
                 "u" -> unit = sanitizeUnit((value as? CborValue.Text)?.value)
                 "d" -> memo = sanitizeMemo((value as? CborValue.Text)?.value)
-                "t" -> for (group in (value as? CborValue.ArrayValue)?.values.orEmpty()) {
-                    val pairs = (group as? CborValue.MapValue)?.pairs
-                    if (pairs == null) {
+                "t" -> {
+                    val groups = (value as? CborValue.ArrayValue)?.values
+                    if (groups.isNullOrEmpty()) {
                         if (strict) return null
                         continue
                     }
-                    var sawProofs = false
-                    for ((groupKey, groupValue) in pairs) {
-                        if ((groupKey as? CborValue.Text)?.value != "p") continue
-                        sawProofs = true
-                        for (proof in (groupValue as? CborValue.ArrayValue)?.values.orEmpty()) {
-                            val amountField = (proof as? CborValue.MapValue)?.pairs?.firstOrNull { (key, _) ->
-                                (key as? CborValue.Text)?.value == "a"
-                            }?.second
-                            val amount = (amountField as? CborValue.Unsigned)?.value
-                            if (amount == null || amount == 0L || amount > MAX_AMOUNT) {
+                    for (group in groups) {
+                        val pairs = (group as? CborValue.MapValue)?.pairs
+                        if (pairs == null) {
+                            if (strict) return null
+                            continue
+                        }
+                        var sawProofs = false
+                        for ((groupKey, groupValue) in pairs) {
+                            if ((groupKey as? CborValue.Text)?.value != "p") continue
+                            val proofs = (groupValue as? CborValue.ArrayValue)?.values
+                            if (proofs.isNullOrEmpty()) {
                                 if (strict) return null
                                 continue
                             }
-                            if (total > MAX_AMOUNT - amount) return null
-                            total += amount
-                            sawAmount = true
+                            sawProofs = true
+                            for (proof in proofs) {
+                                val amountField = (proof as? CborValue.MapValue)?.pairs?.firstOrNull { (key, _) ->
+                                    (key as? CborValue.Text)?.value == "a"
+                                }?.second
+                                val amount = (amountField as? CborValue.Unsigned)?.value
+                                if (amount == null || amount == 0L || amount > MAX_AMOUNT) {
+                                    if (strict) return null
+                                    continue
+                                }
+                                if (total > MAX_AMOUNT - amount) return null
+                                total += amount
+                                sawAmount = true
+                            }
                         }
+                        if (strict && !sawProofs) return null
                     }
-                    if (strict && !sawProofs) return null
                 }
             }
         }
@@ -206,85 +231,56 @@ object CashuTokenDecoder {
     }
 
     /**
-     * Gson keeps one value when a proof repeats `amount`, so the displayed total and the
-     * bytes `/pay` forwards can disagree. Strict mode rejects that token instead.
+     * Gson keeps only one value when a JSON object repeats a key (including via `\uXXXX`
+     * escapes), so the displayed total or metadata and the bytes `/pay` forwards could
+     * disagree. Strict mode walks the stream with [JsonReader] to reject duplicate object
+     * keys and non-strict JSON syntax.
      */
-    private fun jsonObjectRepeatsKey(json: String, key: String): Boolean {
-        val frames = ArrayDeque<JsonFrame>()
-        var index = 0
-        fun skipWhitespace() {
-            while (index < json.length && json[index].isWhitespace()) index++
+    private fun hasDuplicateOrInvalidJson(json: String): Boolean = runCatching {
+        JsonReader(StringReader(json)).use { reader ->
+            reader.strictness = Strictness.STRICT
+            if (!validateJsonValueNoDuplicateKeys(reader, depth = 0)) return@runCatching true
+            reader.peek() != JsonToken.END_DOCUMENT
         }
-        while (index < json.length) {
-            skipWhitespace()
-            if (index >= json.length) break
-            when (json[index]) {
-                '{' -> {
-                    frames.addLast(JsonFrame(inObject = true, expectKey = true, keys = HashSet()))
-                    index++
+    }.getOrDefault(true)
+
+    private fun validateJsonValueNoDuplicateKeys(reader: JsonReader, depth: Int): Boolean {
+        if (depth >= MAX_JSON_DEPTH) return false
+        return when (reader.peek()) {
+            JsonToken.BEGIN_OBJECT -> {
+                reader.beginObject()
+                val keys = HashSet<String>()
+                while (reader.hasNext()) {
+                    val name = reader.nextName()
+                    if (!keys.add(name)) return false
+                    if (!validateJsonValueNoDuplicateKeys(reader, depth + 1)) return false
                 }
-                '}' -> {
-                    val frame = frames.removeLastOrNull() ?: return false
-                    if (!frame.inObject) return false
-                    index++
-                }
-                '[' -> {
-                    frames.addLast(JsonFrame(inObject = false, expectKey = false, keys = HashSet()))
-                    index++
-                }
-                ']' -> {
-                    val frame = frames.removeLastOrNull() ?: return false
-                    if (frame.inObject) return false
-                    index++
-                }
-                ',' -> {
-                    index++
-                    val frame = frames.lastOrNull() ?: return false
-                    if (frame.inObject) frame.expectKey = true
-                }
-                ':' -> index++
-                '"' -> {
-                    val text = readJsonString(json, index) ?: return false
-                    index = text.end
-                    val frame = frames.lastOrNull()
-                    if (frame != null && frame.inObject && frame.expectKey) {
-                        if (!frame.keys.add(text.value) && text.value == key) return true
-                        frame.expectKey = false
-                    }
-                }
-                else -> index++
+                reader.endObject()
+                true
             }
-        }
-        return false
-    }
-
-    private fun readJsonString(json: String, start: Int): JsonString? {
-        var index = start + 1
-        val out = StringBuilder()
-        while (index < json.length) {
-            when (val char = json[index]) {
-                '"' -> return JsonString(out.toString(), index + 1)
-                '\\' -> {
-                    if (index + 1 >= json.length) return null
-                    out.append(json[index + 1])
-                    index += 2
+            JsonToken.BEGIN_ARRAY -> {
+                reader.beginArray()
+                while (reader.hasNext()) {
+                    if (!validateJsonValueNoDuplicateKeys(reader, depth + 1)) return false
                 }
-                else -> {
-                    out.append(char)
-                    index++
-                }
+                reader.endArray()
+                true
             }
+            JsonToken.STRING, JsonToken.NUMBER -> {
+                reader.nextString()
+                true
+            }
+            JsonToken.BOOLEAN -> {
+                reader.nextBoolean()
+                true
+            }
+            JsonToken.NULL -> {
+                reader.nextNull()
+                true
+            }
+            else -> false
         }
-        return null
     }
-
-    private class JsonFrame(
-        val inObject: Boolean,
-        var expectKey: Boolean,
-        val keys: HashSet<String>
-    )
-
-    private class JsonString(val value: String, val end: Int)
 
     private fun sanitizeHost(value: String?): String? = value
         ?.takeIf { it.length <= 512 }
