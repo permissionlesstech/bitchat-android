@@ -99,7 +99,8 @@ class NostrDirectMessageHandlerTest {
             scope = scope,
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
-            seenStoreProvider = { seenStore }
+            seenStoreProvider = { seenStore },
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
@@ -165,7 +166,8 @@ class NostrDirectMessageHandlerTest {
             scope = scope,
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
-            seenStoreProvider = { seenStore }
+            seenStoreProvider = { seenStore },
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val sender = NostrIdentity.generate()
         val recipient = NostrIdentity.generate()
@@ -276,7 +278,8 @@ class NostrDirectMessageHandlerTest {
             scope = scope,
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
-            seenStoreProvider = { seenStore }
+            seenStoreProvider = { seenStore },
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
         val recipient = NostrIdentity.generate()
         val now = (System.currentTimeMillis() / 1000).toInt()
@@ -338,6 +341,89 @@ class NostrDirectMessageHandlerTest {
         assertEquals("anon", message.sender.substringBefore("#"))
     }
 
+    @Test
+    fun `duplicate Nostr DM retry re-sends delivery ack without duplicating conversation message`() {
+        val application = RuntimeEnvironment.getApplication()
+        val state = ChatState(scope).apply { setNickname("recipient") }
+        val dataManager = DataManager(application)
+        val seenStore = mock<SeenMessageStore>()
+        var deliveredInStore = false
+        whenever(seenStore.hasDelivered(any())).thenAnswer { deliveredInStore }
+        whenever(seenStore.markDelivered(any())).thenAnswer {
+            deliveredInStore = true
+            Unit
+        }
+        whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+
+        val ackedMessageIds = mutableListOf<String>()
+        val nostrTransport = mock<NostrTransport>()
+        whenever(nostrTransport.sendDeliveryAckAccount(any(), any(), any())).thenAnswer { invocation ->
+            ackedMessageIds += invocation.getArgument<String>(0)
+            Unit
+        }
+        whenever(nostrTransport.sendDeliveryAckGeohash(any(), any(), any())).thenAnswer { invocation ->
+            ackedMessageIds += invocation.getArgument<String>(0)
+            Unit
+        }
+        val handler = NostrDirectMessageHandler(
+            application = application,
+            state = state,
+            privateChatManager = PrivateChatManager(
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = dataManager,
+                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+            ),
+            updateDeliveryStatus = { _, _ -> },
+            scope = scope,
+            repo = GeohashRepository(application, state, dataManager, scope),
+            dataManager = dataManager,
+            seenStoreProvider = { seenStore },
+            nostrTransportProvider = { nostrTransport }
+        )
+
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val messageId = "retry-dm-id"
+        val embedded = requireNotNull(
+            NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                content = "hello again",
+                messageID = messageId
+            )
+        )
+
+        // Initial delivery arrives and sends ACK #1.
+        handler.onGiftWrap(
+            privateMessageGiftWrap(embedded, sender, recipient, now - 60, now - 5),
+            "",
+            recipient
+        )
+        waitForMessage(state, messageId)
+        assertEquals(listOf(messageId), ackedMessageIds)
+        assertEquals(1, state.getPrivateChatsValue().values.flatten().count { it.id == messageId })
+
+        // Outbox retry (fresh giftWrap ID, same messageID) while message is still in memory:
+        // stays idempotent in UI state and re-sends ACK #2.
+        handler.onGiftWrap(
+            privateMessageGiftWrap(embedded, sender, recipient, now - 50, now - 3),
+            "",
+            recipient
+        )
+        assertEquals(listOf(messageId, messageId), ackedMessageIds)
+        assertEquals(1, state.getPrivateChatsValue().values.flatten().count { it.id == messageId })
+
+        // Outbox retry after in-memory history is unloaded while seenStore.hasDelivered is true:
+        // still re-sends ACK #3 so the sender's outbox can settle.
+        state.setPrivateChats(emptyMap())
+        handler.onGiftWrap(
+            privateMessageGiftWrap(embedded, sender, recipient, now - 40, now - 1),
+            "",
+            recipient
+        )
+        assertEquals(listOf(messageId, messageId, messageId), ackedMessageIds)
+    }
+
     private fun handlerWithContactNames(
         state: ChatState,
         contactName: (String) -> String?
@@ -361,7 +447,8 @@ class NostrDirectMessageHandlerTest {
             repo = GeohashRepository(application, state, dataManager, scope),
             dataManager = dataManager,
             seenStoreProvider = { seenStore },
-            contactNameProvider = contactName
+            contactNameProvider = contactName,
+            nostrTransportProvider = { mock<NostrTransport>() }
         )
     }
 

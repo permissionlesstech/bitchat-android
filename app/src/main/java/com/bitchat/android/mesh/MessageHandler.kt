@@ -38,6 +38,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     // Reference to PacketProcessor for recursive packet handling
     var packetProcessor: PacketProcessor? = null
 
+    // Injectable wall clock for deterministic freshness tests
+    internal var clockMs: () -> Long = { System.currentTimeMillis() }
+
     // Coroutines
     private val handlerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -506,12 +509,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle broadcast or private message
+     * Handle broadcast or private message.
+     * Returns false when the packet was rejected (e.g. stale/future broadcast or unverified sender).
      */
-    suspend fun handleMessage(routed: RoutedPacket) {
+    suspend fun handleMessage(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
-        if (peerID == myPeerID) return
+        if (peerID == myPeerID) return false
         val senderNickname = delegate?.getPeerNickname(peerID)
         if (senderNickname != null) {
             Log.d(TAG, "Received message from $senderNickname")
@@ -520,12 +524,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         
         val recipientID = packet.recipientID?.takeIf { !it.contentEquals(delegate?.getBroadcastRecipient()) }
         
-        if (recipientID == null) {
+        return if (recipientID == null) {
             // BROADCAST MESSAGE
             handleBroadcastMessage(routed)
         } else if (recipientID.toHexString() == myPeerID) {
             // PRIVATE MESSAGE FOR US
             handlePrivateMessage(packet, peerID)
+            true
+        } else {
+            true
         }
         // Message relay is now handled by centralized PacketRelayManager
     }
@@ -552,17 +559,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle broadcast message with verification enforcement
+     * Handle broadcast message with freshness and verification enforcement
      */
-    private suspend fun handleBroadcastMessage(routed: RoutedPacket) {
+    private suspend fun handleBroadcastMessage(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
+
+        // Enforce 6h MESSAGE / 15m FILE_TRANSFER broadcast age bounds with 2-minute future skew
+        if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+            Log.w(TAG, "Dropping stale or future-dated broadcast packet type=${packet.type} from ${peerID.take(8)}")
+            return false
+        }
         
         // Enforce: only accept public messages from verified peers we know
         val peerInfo = delegate?.getPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) {
             Log.w(TAG, "Dropping public message from unverified peer ${peerID.take(8)}")
-            return
+            return false
         }
         
         try {
@@ -583,7 +596,7 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message)) {
                     delegate?.onMessageReceived(message)
                 }
-                return
+                return true
             } else if (isFileTransfer) {
                 Log.w(TAG, "FILE_TRANSFER decode failed (broadcast) from ${peerID.take(8)}")
             }
@@ -607,8 +620,10 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                     )
                 )
             } catch (_: Exception) { }
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process broadcast message: ${e.message}")
+            return false
         }
     }
     

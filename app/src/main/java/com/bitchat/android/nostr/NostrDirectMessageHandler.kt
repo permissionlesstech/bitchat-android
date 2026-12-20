@@ -402,8 +402,6 @@ class NostrDirectMessageHandler(
         when (payload.type) {
             NoisePayloadType.PRIVATE_MESSAGE -> {
                 val pm = PrivateMessagePacket.decode(payload.data) ?: return
-                val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
-                if (existingMessages.any { it.id == pm.messageID }) return
 
                 val favoriteControl = FavoriteControlMessage.parse(pm.content)
                 if (favoriteControl != null) {
@@ -423,6 +421,17 @@ class NostrDirectMessageHandler(
                 }
 
                 if (pm.content.isBlank()) return
+
+                val existingMessages = state.getPrivateChatsValue()[conversationID] ?: emptyList()
+                if (existingMessages.any { it.id == pm.messageID }) {
+                    // Duplicate retry after a lost ACK: keep UI/storage idempotent while
+                    // re-acknowledging so the sender's persistent outbox can settle.
+                    if (!privateChatManager.isPeerBlocked(conversationID)) {
+                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
+                        seenStore.markDelivered(pm.messageID)
+                    }
+                    return
+                }
 
                 val type = RemoteMediaReference.messageTypeOf(pm.content)
                 val message = BitchatMessage(
@@ -454,12 +463,21 @@ class NostrDirectMessageHandler(
                         origin = PrivateMessageOrigin.NOSTR
                     )
                 }
-                if (!admitted) return
-
-                if (!seenStore.hasDelivered(pm.messageID)) {
-                    sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
-                    seenStore.markDelivered(pm.messageID)
+                if (!admitted) {
+                    // If the message was already delivered previously (e.g. AppStateStore
+                    // deduplicated a retry after UI history was unloaded), still re-ACK unless
+                    // the peer is blocked. A genuine persistence failure on a new message has
+                    // not been marked delivered yet and must not be acknowledged.
+                    if (seenStore.hasDelivered(pm.messageID) && !privateChatManager.isPeerBlocked(conversationID)) {
+                        sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
+                    }
+                    return
                 }
+
+                // Always emit a delivery ACK once admitted, including when seenStore already
+                // recorded an earlier delivery (e.g., retry after history unload and lost ACK).
+                sendDeliveryAck(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
+                seenStore.markDelivered(pm.messageID)
 
                 if (isViewing && !suppressUnread) {
                     sendReadReceipt(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
@@ -469,6 +487,11 @@ class NostrDirectMessageHandler(
             }
             NoisePayloadType.DELIVERED -> {
                 val messageId = String(payload.data, Charsets.UTF_8)
+                runCatching {
+                    com.bitchat.android.services.MessageRouter
+                        .tryGetInstance()
+                        ?.onMessageAcknowledged(messageId, conversationID)
+                }
                 withContext(Dispatchers.Main) {
                     updateDeliveryStatus(
                         messageId,
@@ -478,6 +501,11 @@ class NostrDirectMessageHandler(
             }
             NoisePayloadType.READ_RECEIPT -> {
                 val messageId = String(payload.data, Charsets.UTF_8)
+                runCatching {
+                    com.bitchat.android.services.MessageRouter
+                        .tryGetInstance()
+                        ?.onMessageAcknowledged(messageId, conversationID)
+                }
                 withContext(Dispatchers.Main) {
                     updateDeliveryStatus(
                         messageId,

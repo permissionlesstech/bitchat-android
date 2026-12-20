@@ -1781,15 +1781,25 @@ class ChatViewModel(
             wipeComplete = false
         }
 
-        // Clear seen message store and MessageRouter outbox
+        // Clear seen message store, persistent MessageRouter outbox, and gossip public message archive
         try {
             com.bitchat.android.services.SeenMessageStore.getInstance(getApplication()).clear()
         } catch (_: Exception) {
             wipeComplete = false
         }
-        try {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.clearAll()
-        } catch (_: Exception) {
+        val outboxWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.services.MessageRouter.panicClear(getApplication())
+        }
+        if (!outboxWiped) {
+            Log.e(TAG, "Message outbox panic wipe could not be completed")
+            wipeComplete = false
+        }
+        val archiveWiped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.service.MeshServiceHolder.awaitArchiveIdle()
+            com.bitchat.android.sync.GossipMessageArchive.wipeDefault(getApplication())
+        }
+        if (!archiveWiped) {
+            Log.e(TAG, "Gossip public message archive panic wipe could not be completed")
             wipeComplete = false
         }
 

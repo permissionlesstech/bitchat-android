@@ -221,7 +221,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             },
             syncIntervalFlow = appPowerManager.profile
                 .map { GossipSyncManager.recommendedSyncIntervalMs(it) }
-                .distinctUntilChanged()
+                .distinctUntilChanged(),
+            archive = com.bitchat.android.sync.GossipMessageArchive(context)
         )
 
         com.bitchat.android.service.MeshServiceHolder.setGossipManager(gossipSyncManager) { packet ->
@@ -321,6 +322,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun onPeerListUpdated(peerIDs: List<String>) {
                 // Update process-wide state first
                 try { com.bitchat.android.services.AppStateStore.setTransportPeers("BLE", peerIDs) } catch (_: Exception) { }
+                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(peerIDs) } catch (_: Exception) { }
                 // Then notify UI delegate if attached
                 delegate?.didUpdatePeerList(peerIDs)
             }
@@ -572,6 +574,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             override fun onDeliveryAckReceived(messageID: String, peerID: String) {
+                try {
+                    com.bitchat.android.services.MessageRouter
+                        .tryGetInstance()
+                        ?.onMessageAcknowledged(messageID, peerID)
+                } catch (_: Exception) { }
                 // Status events can arrive while MainActivity has detached the UI delegate.
                 // Persist first so the next UI collector observes the advancement.
                 try {
@@ -584,6 +591,11 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             override fun onReadReceiptReceived(messageID: String, peerID: String) {
+                try {
+                    com.bitchat.android.services.MessageRouter
+                        .tryGetInstance()
+                        ?.onMessageAcknowledged(messageID, peerID)
+                } catch (_: Exception) { }
                 try {
                     com.bitchat.android.services.AppStateStore.updatePrivateMessageStatus(
                         messageID,
@@ -682,12 +694,13 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             override suspend fun handleMessage(routed: RoutedPacket) {
-                messageHandler.handleMessage(routed)
-                // Track broadcast messages for sync
+                val accepted = messageHandler.handleMessage(routed)
+                if (!accepted) return
+                // Track broadcast messages and file transfers for sync
                 try {
                     val pkt = routed.packet
-                    val isBroadcast = (pkt.recipientID == null || pkt.recipientID.contentEquals(SpecialRecipients.BROADCAST))
-                    if (isBroadcast && pkt.type == MessageType.MESSAGE.value) {
+                    val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
+                    if (isBroadcast && (pkt.type == MessageType.MESSAGE.value || pkt.type == MessageType.FILE_TRANSFER.value)) {
                         gossipSyncManager.onPublicPacketSeen(pkt)
                     }
                 } catch (_: Exception) { }
@@ -712,10 +725,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             }
             
             override fun handleFragment(packet: BitchatPacket): BitchatPacket? {
-                // Track broadcast fragments for gossip sync
+                // Track fresh broadcast fragments for gossip sync
                 try {
-                    val isBroadcast = (packet.recipientID == null || packet.recipientID.contentEquals(SpecialRecipients.BROADCAST))
-                    if (isBroadcast && packet.type == MessageType.FRAGMENT.value) {
+                    if (BroadcastPacketPolicy.isBroadcast(packet) &&
+                        packet.type == MessageType.FRAGMENT.value &&
+                        BroadcastPacketPolicy.isFreshBroadcast(packet)
+                    ) {
                         gossipSyncManager.onPublicPacketSeen(packet)
                     }
                 } catch (_: Exception) { }
@@ -1822,7 +1837,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             noiseDirectLink.clearAll()
             peerManager.clearAllPeers()
             peerManager.clearAllFingerprints()
-            try { gossipSyncManager.clear() } catch (_: Exception) { }
+            try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
         } catch (e: Exception) {
             Log.e(TAG, "Error clearing mesh service internal data: ${e.message}")
         }
