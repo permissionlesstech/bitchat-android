@@ -14,7 +14,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
@@ -43,8 +42,9 @@ object AppShutdownCoordinator {
         try { MeshServiceHolder.sharedGossipSyncManager?.persistNow() } catch (_: Exception) { }
         try { MeshServiceHolder.awaitArchiveIdle() } catch (_: Exception) { }
         try {
-            withContext(Dispatchers.IO) {
-                com.bitchat.android.services.MessageRouter.tryGetInstance()?.flushPersistenceForTesting()
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                router.stopOutboxScheduler()
+                router.awaitPersistenceIdle()
             }
         } catch (_: Exception) { }
     }

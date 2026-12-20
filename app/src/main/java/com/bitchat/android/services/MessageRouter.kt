@@ -338,12 +338,17 @@ class MessageRouter private constructor(
         return wiped
     }
 
-    /** Waits until all previously queued persistence operations have finished on the I/O worker. */
-    internal fun flushPersistenceForTesting() {
+    /** Suspends until all previously queued persistence operations have finished on the I/O worker. */
+    suspend fun awaitPersistenceIdle() {
         val done = CompletableDeferred<Unit>()
         if (persistenceOps.trySend(PersistenceOp.Barrier(done)).isSuccess) {
-            runBlocking { done.await() }
+            done.await()
         }
+    }
+
+    /** Waits until all previously queued persistence operations have finished on the I/O worker. */
+    internal fun flushPersistenceForTesting() {
+        runBlocking { awaitPersistenceIdle() }
     }
 
     private fun startPersistenceWorker() {
