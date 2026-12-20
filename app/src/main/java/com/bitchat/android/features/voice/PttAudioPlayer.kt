@@ -26,6 +26,17 @@ internal class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
         private const val JITTER_FRAMES = 6
         private const val JITTER_DEADLINE_MS = 500L
         private const val CODEC_TIMEOUT_US = 10_000L
+
+        /**
+         * Live voice is heard like a walkie-talkie: out loud on the loudspeaker, or on whatever
+         * headphones are connected, at media volume. Voice-call usage would route it to the
+         * earpiece whenever no headset is attached, where it is inaudible unless the phone is
+         * held to the ear.
+         */
+        fun playbackAttributes(): AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
     }
 
     private val frames = LinkedBlockingQueue<ByteArray>(128)
@@ -76,12 +87,7 @@ internal class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
                 AudioFormat.ENCODING_PCM_16BIT
             ).coerceAtLeast(4_096)
             track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                .setAudioAttributes(playbackAttributes())
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setSampleRate(SAMPLE_RATE)
