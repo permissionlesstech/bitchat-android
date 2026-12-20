@@ -1,6 +1,7 @@
 package com.bitchat.android.net
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import com.bitchat.android.mesh.PowerManager
 import com.bitchat.android.util.AppConstants
@@ -114,6 +115,7 @@ class ArtiTorManager internal constructor(
     private var bindRetryAttempts = 0
     private var inactivityJob: Job? = null
     private var retryJob: Job? = null
+    private val circuitHealth = TorCircuitHealthPolicy()
     private val dormantLock = Any()
     private var dormantJob: Job? = null
     private val restartInFlight = AtomicBoolean(false)
@@ -139,6 +141,8 @@ class ArtiTorManager internal constructor(
     )
 
     val statusFlow: StateFlow<TorStatus> = _statusFlow.asStateFlow()
+
+    internal var circuitFailureClock: () -> Long = { SystemClock.elapsedRealtime() }
 
     private val stateChangeDeferred = AtomicReference<CompletableDeferred<TorState>?>(null)
 
@@ -478,6 +482,7 @@ class ArtiTorManager internal constructor(
             }
             stopInactivityMonitoring()
             stopRetryMonitoring()
+            circuitHealth.reset()
         } catch (e: Exception) {
             Log.w(TAG, "Error stopping Arti: ${e.message}")
         }
@@ -603,8 +608,44 @@ class ArtiTorManager internal constructor(
         }
     }
 
+    private fun noteCircuitFailure(currentLifecycle: LifecycleState) {
+        if (_statusFlow.value.state != TorState.RUNNING || currentLifecycle != LifecycleState.RUNNING) {
+            return
+        }
+        if (!circuitHealth.onCircuitFailure(circuitFailureClock())) {
+            return
+        }
+        circuitHealth.reset()
+        var downgraded = false
+        // Drop below 100% rather than to ERROR: callers fail closed instead of leaking
+        // to clearnet, the indicator stops claiming a working Tor, and the existing
+        // watchdog plus retry path get another chance to re-establish the session.
+        _statusFlow.update { current ->
+            if (current.state != TorState.RUNNING || lifecycleState != LifecycleState.RUNNING) {
+                downgraded = false
+                current
+            } else {
+                downgraded = true
+                current.copy(
+                    state = TorState.BOOTSTRAPPING,
+                    bootstrapPercent = 75
+                )
+            }
+        }
+        if (!downgraded) {
+            return
+        }
+        Log.w(TAG, "Tor circuits failing after bootstrap; no longer reporting connected")
+        startInactivityMonitoring()
+        currentApplication?.let { scheduleRetry(it) }
+    }
+
     private fun handleArtiLogLine(s: String, alreadyRunning: Boolean = false) {
         val currentLifecycle = lifecycleState
+        if (circuitHealth.isCircuitFailure(s)) {
+            noteCircuitFailure(currentLifecycle)
+            return
+        }
         if (alreadyRunning && currentLifecycle == LifecycleState.RUNNING) {
             // Fast path when steady-state RUNNING: only check for fatal lock errors.
             if (s.contains("Another process has the lock on our state files", ignoreCase = true)) {
@@ -645,6 +686,7 @@ class ArtiTorManager internal constructor(
                 }
                 retryAttempts = 0
                 bindRetryAttempts = 0
+                circuitHealth.reset()
                 startInactivityMonitoring()
             }
 
@@ -659,6 +701,7 @@ class ArtiTorManager internal constructor(
                         running = true
                     )
                 }
+                circuitHealth.reset()
                 stopInactivityMonitoring()
                 completeWaitersIf(TorState.RUNNING)
                 syncDormantMode()
