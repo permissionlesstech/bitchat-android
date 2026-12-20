@@ -1,6 +1,8 @@
 package com.bitchat.android.services.meshgraph
 
 import android.util.Log
+import com.bitchat.android.util.hexNibbleOrNegative
+import com.bitchat.android.util.hexSlice
 
 /**
  * Gossip TLV helpers for embedding direct neighbor peer IDs in ANNOUNCE payloads.
@@ -15,12 +17,20 @@ object GossipTLV {
      */
     fun encodeNeighbors(peerIDs: List<String>): ByteArray {
         val unique = peerIDs.distinct().take(10)
-        val valueBytes = unique.flatMap { id -> hexStringPeerIdTo8Bytes(id).toList() }.toByteArray()
+        val valueBytes = ByteArray(unique.size * 8)
+        var offset = 0
+        for (id in unique) {
+            writePeerId(id, valueBytes, offset)
+            offset += 8
+        }
         if (valueBytes.size > 255) {
-            // Safety check, though 10*8 = 80 bytes, so well under 255
             Log.w("GossipTLV", "Neighbors value exceeds 255, truncating")
         }
-        return byteArrayOf(DIRECT_NEIGHBORS_TYPE.toByte(), valueBytes.size.toByte()) + valueBytes
+        val tlv = ByteArray(2 + valueBytes.size)
+        tlv[0] = DIRECT_NEIGHBORS_TYPE.toByte()
+        tlv[1] = valueBytes.size.toByte()
+        valueBytes.copyInto(tlv, destinationOffset = 2)
+        return tlv
     }
 
     /**
@@ -35,43 +45,34 @@ object GossipTLV {
             val len = payload[offset + 1].toUByte().toInt()
             offset += 2
             if (offset + len > payload.size) break
-            val value = payload.sliceArray(offset until offset + len)
+            val valueStart = offset
             offset += len
 
             if (type == DIRECT_NEIGHBORS_TYPE) {
-                // Value is N*8 bytes of peer IDs
-                var pos = 0
-                while (pos + 8 <= value.size) {
-                    val idBytes = value.sliceArray(pos until pos + 8)
-                    result.add(bytesToPeerIdHex(idBytes))
+                var pos = valueStart
+                while (pos + 8 <= offset) {
+                    result.add(payload.hexSlice(pos, pos + 8))
                     pos += 8
                 }
-                return result // present (possibly empty)
+                return result
             }
         }
         // Not present
         return null
     }
 
-    private fun hexStringPeerIdTo8Bytes(hexString: String): ByteArray {
-        val clean = hexString.lowercase().take(16)
-        val result = ByteArray(8) { 0 }
+    private fun writePeerId(hexString: String, dest: ByteArray, destOffset: Int) {
+        val end = destOffset + 8
+        for (i in destOffset until end) dest[i] = 0
+        val limit = minOf(hexString.length, 16)
         var idx = 0
-        var out = 0
-        while (idx + 1 < clean.length && out < 8) {
-            val byteStr = clean.substring(idx, idx + 2)
-            val b = byteStr.toIntOrNull(16)?.toByte() ?: 0
-            result[out++] = b
+        var out = destOffset
+        while (idx + 1 < limit && out < end) {
+            val hi = hexNibbleOrNegative(hexString[idx])
+            val lo = hexNibbleOrNegative(hexString[idx + 1])
+            dest[out] = if (hi < 0 || lo < 0) 0 else ((hi shl 4) or lo).toByte()
+            out++
             idx += 2
         }
-        return result
-    }
-
-    private fun bytesToPeerIdHex(bytes: ByteArray): String {
-        val sb = StringBuilder()
-        for (b in bytes.take(8)) {
-            sb.append(String.format("%02x", b))
-        }
-        return sb.toString()
     }
 }
