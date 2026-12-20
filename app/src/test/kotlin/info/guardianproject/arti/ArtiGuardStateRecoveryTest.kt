@@ -87,4 +87,58 @@ class ArtiGuardStateRecoveryTest {
         assertNull(ArtiGuardStateRecovery.quarantineGuardsFile(dataDir))
         assertEquals("outer-file", outerGuards.readText())
     }
+
+    @Test
+    fun `unrelated log lines cannot cross match as corrupt guard state`() {
+        assertFalse(
+            ArtiGuardStateRecovery.isCorruptPersistentGuardState(
+                listOf(
+                    "INFO: inspecting state/guards.json",
+                    "ERROR: Failed to initialize Arti: tor: corrupted data in persistent state: JSON error on state/other.json"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `non guards json files in persistent state do not trigger recovery`() {
+        assertFalse(
+            ArtiGuardStateRecovery.isCorruptPersistentGuardState(
+                listOf(
+                    "ERROR: Failed to initialize Arti: tor: corrupted data in persistent state: JSON error while loading persistent data on state/my_guards.json"
+                )
+            )
+        )
+        assertFalse(
+            ArtiGuardStateRecovery.isCorruptPersistentGuardState(
+                listOf(
+                    "ERROR: Failed to initialize Arti: tor: corrupted data in persistent state: JSON error while loading persistent data on state/guards.json.corrupt-42"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `quarantine adds numeric suffix when backup already exists`() {
+        val dataDir = temporaryFolder.newFolder("arti-suffix")
+        val stateDir = dataDir.resolve("state").resolve("state").apply { mkdirs() }
+        stateDir.resolve("guards.json").writeText("{broken")
+        stateDir.resolve("guards.json.corrupt-42").writeText("older")
+
+        val quarantined = ArtiGuardStateRecovery.quarantineGuardsFile(dataDir, nowMillis = 42L)
+
+        assertEquals("guards.json.corrupt-42-1", quarantined?.name)
+        assertEquals("{broken", quarantined!!.readText())
+        assertEquals("older", stateDir.resolve("guards.json.corrupt-42").readText())
+    }
+
+    @Test
+    fun `quarantine refuses directory named guards json`() {
+        val dataDir = temporaryFolder.newFolder("arti-dir")
+        val stateDir = dataDir.resolve("state").resolve("state").apply { mkdirs() }
+        val guardsDir = stateDir.resolve("guards.json").apply { mkdir() }
+
+        assertNull(ArtiGuardStateRecovery.quarantineGuardsFile(dataDir, nowMillis = 42L))
+        assertTrue(guardsDir.isDirectory)
+    }
 }

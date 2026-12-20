@@ -8,14 +8,21 @@ import java.io.File
  * guard state without touching the rest of the app's data.
  */
 object ArtiGuardStateRecovery {
+    private val GUARDS_FILE_REGEX = Regex("""(?:^|[\s/\\:"'])guards\.json(?:$|[\s:"'),;])""")
+
     fun isCorruptPersistentGuardState(logs: List<String>): Boolean {
-        val text = logs.joinToString("\n").lowercase()
+        return logs.any { isCorruptPersistentGuardEntry(it) }
+    }
+
+    private fun isCorruptPersistentGuardEntry(entry: String): Boolean {
+        val text = entry.lowercase()
         if (text.isBlank()) return false
-        val mentionsGuardsFile = text.contains("guards.json")
-        val jsonLoadFailure = text.contains("json error") ||
-            text.contains("expected value") ||
-            text.contains("corrupted data in persistent state")
-        return mentionsGuardsFile && jsonLoadFailure
+        val mentionsGuardsFile = GUARDS_FILE_REGEX.containsMatchIn(text)
+        val mentionsPersistentGuard =
+            text.contains("persistent") || text.contains("guard manager")
+        val jsonCorruption =
+            text.contains("json error") || text.contains("corrupted data in persistent state")
+        return mentionsGuardsFile && mentionsPersistentGuard && jsonCorruption
     }
 
     /**
@@ -27,8 +34,15 @@ object ArtiGuardStateRecovery {
         // The JNI bridge configures dataDir/state as the root. Arti's persistent-state
         // manager creates its own state directory within that root.
         val stateDir = dataDir.resolve("state").resolve("state")
+        if (!stateDir.isDirectory) return null
         val guards = File(stateDir, "guards.json")
         if (!guards.isFile) return null
+        val canonicalStateDir = runCatching { stateDir.canonicalFile }.getOrNull() ?: return null
+        val canonicalGuards = runCatching { guards.canonicalFile }.getOrNull() ?: return null
+        if (canonicalGuards.parentFile != canonicalStateDir || canonicalGuards.name != "guards.json") {
+            return null
+        }
+
         var dest = File(stateDir, "guards.json.corrupt-$nowMillis")
         var suffix = 0
         while (dest.exists()) {
@@ -36,10 +50,17 @@ object ArtiGuardStateRecovery {
             dest = File(stateDir, "guards.json.corrupt-$nowMillis-$suffix")
         }
         if (!guards.renameTo(dest)) {
-            guards.copyTo(dest, overwrite = false)
-            if (!guards.delete()) {
+            return try {
+                guards.copyTo(dest, overwrite = false)
+                if (!guards.delete()) {
+                    dest.delete()
+                    null
+                } else {
+                    dest
+                }
+            } catch (_: Exception) {
                 dest.delete()
-                return null
+                null
             }
         }
         return dest

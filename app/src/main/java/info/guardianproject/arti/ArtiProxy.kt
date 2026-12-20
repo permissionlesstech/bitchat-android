@@ -4,7 +4,7 @@ import android.app.Application
 import android.util.Log
 import org.torproject.arti.ArtiNative
 import java.io.File
-import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Arti Tor proxy implementation compatible with Guardian Project API.
@@ -33,6 +33,8 @@ class ArtiProxy private constructor(
 ) {
     companion object {
         private const val TAG = "ArtiProxy"
+        private const val MAX_CAPTURED_INIT_LOGS = 256
+        private val initLock = Any()
     }
 
     @Volatile
@@ -151,31 +153,50 @@ class ArtiProxy private constructor(
      * once more. Other init failures are left alone so a network error cannot
      * wipe Tor state.
      */
-    private fun initializeAllowingGuardRecovery(dataDir: File): Int {
-        val initLogs = Collections.synchronizedList(mutableListOf<String>())
-        ArtiNative.setLogCallback { line ->
-            if (!line.isNullOrEmpty()) initLogs.add(line)
+    internal fun initializeAllowingGuardRecovery(
+        dataDir: File,
+        setLogCallback: (ArtiLogListener) -> Unit = { ArtiNative.setLogCallback(it) },
+        initializeNative: (String) -> Int = { ArtiNative.initialize(it) },
+        quarantineGuardsFile: (File) -> File? = { ArtiGuardStateRecovery.quarantineGuardsFile(it) }
+    ): Int = synchronized(initLock) {
+        val initLogs = mutableListOf<String>()
+        val capturing = AtomicBoolean(true)
+        val finalListener = logListener ?: ArtiLogListener {}
+        var callbackRestored = false
+
+        setLogCallback(ArtiLogListener { line ->
+            if (capturing.get() && !line.isNullOrEmpty()) {
+                synchronized(initLogs) {
+                    if (initLogs.size < MAX_CAPTURED_INIT_LOGS) {
+                        initLogs.add(line)
+                    }
+                }
+            }
             logListener?.onLogLine(line)
-        }
+        })
 
         try {
-            val first = ArtiNative.initialize(dataDir.absolutePath)
+            val first = initializeNative(dataDir.absolutePath)
+            capturing.set(false)
             if (first != -3) return first
-            val corruptGuards = synchronized(initLogs) {
-                ArtiGuardStateRecovery.isCorruptPersistentGuardState(initLogs)
-            }
-            if (!corruptGuards) return first
+            val capturedLogs = synchronized(initLogs) { initLogs.toList() }
+            if (!ArtiGuardStateRecovery.isCorruptPersistentGuardState(capturedLogs)) return first
 
-            val quarantined = ArtiGuardStateRecovery.quarantineGuardsFile(dataDir)
+            val quarantined = quarantineGuardsFile(dataDir)
             if (quarantined == null) {
                 Log.w(TAG, "Arti reported corrupt guard state but guards.json could not be moved")
                 return first
             }
 
             Log.w(TAG, "Quarantined corrupt Arti guard state as ${quarantined.name}; retrying init")
-            return ArtiNative.initialize(dataDir.absolutePath)
+            setLogCallback(finalListener)
+            callbackRestored = true
+            return initializeNative(dataDir.absolutePath)
         } finally {
-            ArtiNative.setLogCallback(logListener ?: ArtiLogListener {})
+            capturing.set(false)
+            if (!callbackRestored) {
+                runCatching { setLogCallback(finalListener) }
+            }
         }
     }
 
