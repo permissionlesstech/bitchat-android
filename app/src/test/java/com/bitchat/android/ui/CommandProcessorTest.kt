@@ -198,7 +198,7 @@ class CommandProcessorTest {
   }
 
   private fun execute(command: String) {
-    commandProcessor.processCommand(command, meshService, "self", { _, _, _ -> })
+    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _ -> })
   }
 
   @Ignore // Temporarily disabled due to Mockito final class issues
