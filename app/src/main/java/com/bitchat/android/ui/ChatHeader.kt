@@ -824,8 +824,12 @@ private fun MainHeader(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (hasUnreadPrivateMessages.isNotEmpty()) {
+                    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
                     HeaderIconButton(
-                        onClick = { viewModel.openLatestUnreadPrivateChat() },
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.openLatestUnreadPrivateChat()
+                        },
                         contentDescription = stringResource(R.string.cd_unread_private_messages)
                     ) {
                         Icon(

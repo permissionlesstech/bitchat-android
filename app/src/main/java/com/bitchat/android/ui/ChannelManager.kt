@@ -106,11 +106,13 @@ class ChannelManager(
         saveChannelData()
     }
     
-    fun switchToChannel(channel: String?) {
+    fun switchToChannel(channel: String?, switchToMeshLocation: Boolean = true) {
         state.setCurrentChannel(channel)
         state.setSelectedPrivateChatPeer(null)
-        state.setSelectedLocationChannel(ChannelID.Mesh)
-        onSwitchToMeshLocation()
+        if (switchToMeshLocation) {
+            state.setSelectedLocationChannel(ChannelID.Mesh)
+            onSwitchToMeshLocation()
+        }
         
         // Clear unread count
         channel?.let { ch ->

@@ -181,10 +181,8 @@ fun LocationChannelsSheet(
         locationServicesEnabled
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             // Selection is applied immediately so the active dot snaps to the new row, then the
             // sheet slides away after a beat. Long enough to register the change, short enough

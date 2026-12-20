@@ -2,14 +2,18 @@ package com.bitchat.android.ui
 
 import android.app.Application
 import android.os.Bundle
-import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.nostr.NostrRelayManager
+import com.bitchat.android.nostr.placefeed.PlaceFeedManager
 import com.bitchat.android.services.AppStateStore
+import com.bitchat.android.ui.session.ChatSessionScope
+import com.bitchat.android.ui.session.GeohashSession
 import com.google.android.gms.common.GoogleApiAvailability
+import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,10 +42,12 @@ class GeohashViewModelChannelClearTest {
     private lateinit var application: Application
     private var locationManager: LocationChannelManager? = null
     private lateinit var scope: CoroutineScope
+    private lateinit var sessionScope: ChatSessionScope
     private lateinit var state: ChatState
     private lateinit var messageManager: MessageManager
     private lateinit var dataManager: DataManager
-    private var viewModel: GeohashViewModel? = null
+    private lateinit var channelManager: ChannelManager
+    private var viewModel: GeohashSession? = null
 
     @Before
     fun setUp() {
@@ -63,15 +69,28 @@ class GeohashViewModelChannelClearTest {
         manager.select(ChannelID.Mesh)
 
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        sessionScope = ChatSessionScope.forTest(scope)
         state = ChatState(scope)
         messageManager = MessageManager(state)
         dataManager = DataManager(application)
-        viewModel = GeohashViewModel(
+        channelManager = ChannelManager(
+            state = state,
+            messageManager = messageManager,
+            dataManager = dataManager,
+            coroutineScope = scope,
+            onSwitchToMeshLocation = { manager.select(ChannelID.Mesh) }
+        )
+        viewModel = GeohashSession(
             application = application,
             state = state,
             messageManager = messageManager,
             dataManager = dataManager,
-            notificationManager = mock()
+            notificationManager = mock(),
+            channelManager = channelManager,
+            locationChannelManagerLazy = Lazy { manager },
+            nostrRelayManager = NostrRelayManager.getInstance(application),
+            placeFeedManager = mock<PlaceFeedManager>(),
+            sessionScope = sessionScope
         )
     }
 
@@ -79,7 +98,9 @@ class GeohashViewModelChannelClearTest {
     fun tearDown() {
         locationManager?.select(ChannelID.Mesh)
         viewModel?.shutdownUiSubscriptions()
-        viewModel?.viewModelScope?.cancel()
+        if (::sessionScope.isInitialized) {
+            sessionScope.clear()
+        }
         if (::scope.isInitialized) {
             scope.cancel()
         }

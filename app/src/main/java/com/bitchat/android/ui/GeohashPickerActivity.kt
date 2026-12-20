@@ -102,16 +102,26 @@ class GeohashPickerActivity : OrientationAwareActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
         activityMonitor.start()
     }
 
     override fun onStop() {
-        activityMonitor.stop()
+        if (!com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            activityMonitor.stop()
+        }
         super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.bitchat.android.panic.StartupWipe.isIncompleteOnLaunch) {
+            finish()
+            return
+        }
 
         val initialGeohash = intent.getStringExtra(EXTRA_INITIAL_GEOHASH)?.trim()?.lowercase()
         var initLat = 20.0

@@ -36,7 +36,7 @@ import androidx.wear.compose.material3.Text
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.watch.ui.theme.ChatVisualTokens
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 private const val MENU_PAGE = 0
 private const val CHAT_PAGE = 1

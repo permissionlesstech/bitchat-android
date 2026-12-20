@@ -11,6 +11,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
+ * Session callbacks required by [CommandProcessor] without coupling it to a ViewModel.
+ */
+interface CommandHost {
+    fun sendGroupMessage(content: String, groupPeerID: String, onAccepted: (Boolean) -> Unit = {})
+    fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit)
+    fun routePrivateMessage(content: String, peerID: String, recipientNickname: String, messageId: String)
+    fun onOpenPrivateChat(peerID: String) {}
+    fun onPeerBlocked(peerID: String) {}
+    fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {}
+    fun groupCommandsMeshOnlyMessage(): String
+}
+
+/**
  * Handles processing of IRC-style commands
  */
 class CommandProcessor(
@@ -38,9 +51,14 @@ class CommandProcessor(
     
     // MARK: - Command Processing
     
-    fun processCommand(command: String, meshService: MeshService, myPeerID: String, onSendMessage: (String, List<String>, String?, Long) -> Unit, viewModel: ChatViewModel? = null): Boolean {
+    fun processCommand(
+        command: String,
+        meshService: MeshService,
+        myPeerID: String,
+        onSendMessage: (String, List<String>, String?, Long) -> Unit,
+        host: CommandHost? = null
+    ): Boolean {
         if (!command.startsWith("/")) return false
-        
         val trimmed = command.trim()
         val cmd = trimmed.split(Regex("\\s+"), limit = 2).first().lowercase()
         val parts = when (cmd) {
@@ -49,40 +67,37 @@ class CommandProcessor(
         }
         when (cmd) {
             "/j", "/join" -> handleJoinCommand(parts, myPeerID)
-            "/m", "/msg" -> handleMessageCommand(parts, meshService, viewModel)
-            "/pay" -> handlePayCommand(command, meshService, myPeerID, onSendMessage, viewModel)
-            "/w" -> handleWhoCommand(meshService, viewModel)
+            "/m", "/msg" -> handleMessageCommand(parts, meshService, host)
+            "/pay" -> handlePayCommand(command, meshService, myPeerID, onSendMessage, host)
+            "/w" -> handleWhoCommand(meshService)
             "/clear" -> handleClearCommand()
             "/pass" -> handlePassCommand(parts, myPeerID)
-            "/block", "/ban" -> handleBlockCommand(parts, meshService, viewModel)
+            "/block", "/ban" -> handleBlockCommand(parts, meshService, host)
             "/unblock" -> handleUnblockCommand(parts, meshService)
-            "/hug" -> handleActionCommand(parts, "gives", "a warm hug 🫂", meshService, myPeerID, onSendMessage, viewModel)
-            "/slap" -> handleActionCommand(parts, "slaps", "around a bit with a large trout 🐟", meshService, myPeerID, onSendMessage, viewModel)
+            "/hug" -> handleActionCommand(parts, "gives", "a warm hug 🫂", meshService, myPeerID, onSendMessage, host)
+            "/slap" -> handleActionCommand(parts, "slaps", "around a bit with a large trout 🐟", meshService, myPeerID, onSendMessage, host)
             "/channels" -> handleChannelsCommand()
-            "/group" -> handleGroupCommand(parts, viewModel)
+            "/group" -> handleGroupCommand(parts, host)
             else -> handleUnknownCommand(cmd)
         }
-        
+
         return true
     }
 
-    private fun handleGroupCommand(parts: List<String>, viewModel: ChatViewModel?) {
-        if (viewModel == null) {
+    private fun handleGroupCommand(parts: List<String>, host: CommandHost?) {
+        if (host == null) {
             addCommandOutput("private groups are unavailable")
             return
         }
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
-        if (viewModel.selectedLocationChannel.value is ChannelID.Location ||
+        if (state.selectedLocationChannel.value is ChannelID.Location ||
             selectedPeer?.startsWith("nostr_") == true ||
             selectedPeer?.startsWith("nostr:") == true
         ) {
-            addCommandOutput(
-                viewModel.getApplication<android.app.Application>()
-                    .getString(R.string.group_commands_mesh_only)
-            )
+            addCommandOutput(host.groupCommandsMeshOnlyMessage())
             return
         }
-        viewModel.handleGroupCommand(
+        host.handleGroupCommand(
             parts.drop(1).filter(String::isNotBlank),
             onResult = ::addCommandOutput
         )
@@ -131,7 +146,7 @@ class CommandProcessor(
         }
     }
     
-    private fun handleMessageCommand(parts: List<String>, meshService: MeshService, viewModel: ChatViewModel?) {
+    private fun handleMessageCommand(parts: List<String>, meshService: MeshService, host: CommandHost?) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
             when (val resolved = resolvePeerIDForNickname(targetName, meshService.getPeerNicknames())) {
@@ -140,9 +155,11 @@ class CommandProcessor(
                     val success = privateChatManager.startPrivateChat(peerID, meshService)
 
                     if (success) {
+                        val selectedPeer = state.getSelectedPrivateChatPeerValue() ?: peerID
                         // The selected peer routes composer sends, and private chats are only
-                        // visible in the sheet, so a selection must never exist without it.
-                        state.setPrivateChatSheetPeer(state.getSelectedPrivateChatPeerValue())
+                        // visible on their destination, so notify the host to open it.
+                        state.setPrivateChatSheetPeer(selectedPeer)
+                        host?.onOpenPrivateChat(selectedPeer)
                         if (parts.size > 2) {
                             val messageContent = parts.drop(2).joinToString(" ")
                             val recipientNickname = getPeerNickname(peerID, meshService)
@@ -153,7 +170,7 @@ class CommandProcessor(
                                 state.getNicknameValue(),
                                 getMyPeerID(meshService),
                                 meshService,
-                                viewModel
+                                host
                             )
                         } else {
                             val systemMessage = BitchatMessage(
@@ -195,48 +212,36 @@ class CommandProcessor(
             messageManager.addCommandReply(systemMessage)
         }
     }
-    
-    private fun handleWhoCommand(meshService: MeshService, viewModel: ChatViewModel? = null) {
+
+    private fun handleWhoCommand(meshService: MeshService) {
         // Channel-aware who command (matches iOS behavior)
-        val (peerList, contextDescription) = if (viewModel != null) {
-            when (val selectedChannel = viewModel.selectedLocationChannel.value) {
-                is com.bitchat.android.geohash.ChannelID.Mesh,
-                null -> {
-                    // Mesh channel: show Bluetooth-connected peers
-                    val connectedPeers = state.getConnectedPeersValue()
-                    val peerList = connectedPeers.joinToString(", ") { peerID ->
-                        getPeerNickname(peerID, meshService)
+        val (peerList, contextDescription) = when (val selectedChannel = state.selectedLocationChannel.value) {
+            is com.bitchat.android.geohash.ChannelID.Mesh,
+            null -> {
+                val connectedPeers = state.getConnectedPeersValue()
+                val peerList = connectedPeers.joinToString(", ") { peerID ->
+                    getPeerNickname(peerID, meshService)
+                }
+                Pair(peerList, "online users")
+            }
+
+            is com.bitchat.android.geohash.ChannelID.Location -> {
+                val geohashPeople = state.geohashPeople.value
+                val currentNickname = state.getNicknameValue()
+
+                val participantList = geohashPeople.mapNotNull { person ->
+                    val displayName = person.displayName
+                    if (displayName.startsWith("${currentNickname}#")) {
+                        null
+                    } else {
+                        displayName
                     }
-                    Pair(peerList, "online users")
-                }
-                
-                is com.bitchat.android.geohash.ChannelID.Location -> {
-                    // Location channel: show geohash participants
-                    val geohashPeople = viewModel.geohashPeople.value ?: emptyList()
-                    val currentNickname = state.getNicknameValue()
-                    
-                    val participantList = geohashPeople.mapNotNull { person ->
-                        val displayName = person.displayName
-                        // Exclude self from list
-                        if (displayName.startsWith("${currentNickname}#")) {
-                            null
-                        } else {
-                            displayName
-                        }
-                    }.joinToString(", ")
-                    
-                    Pair(participantList, "participants in ${selectedChannel.channel.geohash}")
-                }
+                }.joinToString(", ")
+
+                Pair(participantList, "participants in ${selectedChannel.channel.geohash}")
             }
-        } else {
-            // Fallback to mesh behavior
-            val connectedPeers = state.getConnectedPeersValue()
-            val peerList = connectedPeers.joinToString(", ") { peerID ->
-                getPeerNickname(peerID, meshService)
-            }
-            Pair(peerList, "online users")
         }
-        
+
         val systemMessage = BitchatMessage(
             sender = "system",
             content = if (peerList.isEmpty()) {
@@ -321,17 +326,19 @@ class CommandProcessor(
         }
     }
     
-    private fun handleBlockCommand(parts: List<String>, meshService: MeshService, viewModel: ChatViewModel?) {
+    private fun handleBlockCommand(parts: List<String>, meshService: MeshService, host: CommandHost?) {
         val targetName = parts.drop(1).joinToString(" ").trim().removePrefix("@").takeIf { it.isNotEmpty() }
         if (!targetName.isNullOrEmpty()) {
             if (state.selectedLocationChannel.value is com.bitchat.android.geohash.ChannelID.Location &&
                 state.getSelectedPrivateChatPeerValue() == null &&
                 state.getCurrentChannelValue() == null
             ) {
-                viewModel?.blockUserInGeohash(targetName)
+                host?.blockUserInGeohash(targetName)
                 return
             }
-            privateChatManager.blockPeerByNickname(targetName, meshService)
+            privateChatManager.blockPeerByNickname(targetName, meshService) { blockedPeerID ->
+                host?.onPeerBlocked(blockedPeerID)
+            }
         } else {
             // List blocked users
             val blockedInfo = privateChatManager.listBlockedUsers()
@@ -361,20 +368,20 @@ class CommandProcessor(
     }
     
     private fun handleActionCommand(
-        parts: List<String>, 
-        verb: String, 
-        object_: String, 
+        parts: List<String>,
+        verb: String,
+        object_: String,
         meshService: MeshService,
         myPeerID: String,
         onSendMessage: (String, List<String>, String?, Long) -> Unit,
-        viewModel: ChatViewModel?
+        host: CommandHost?
     ) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
             val actionMessage = "* ${state.getNicknameValue() ?: "someone"} $verb $targetName $object_ *"
 
             // If we're in a geohash location channel, don't add a local echo here.
-            // GeohashViewModel.sendGeohashMessage() will add the local echo with proper metadata.
+            // GeohashSession.sendGeohashMessage() will add the local echo with proper metadata.
             val isInLocationChannel = state.selectedLocationChannel.value is com.bitchat.android.geohash.ChannelID.Location
 
             // Send as regular message
@@ -387,7 +394,7 @@ class CommandProcessor(
                     state.getNicknameValue(),
                     myPeerID,
                     meshService,
-                    viewModel
+                    host
                 )
             } else if (isInLocationChannel) {
                 // Let the transport layer add the echo; just send it out
@@ -446,7 +453,7 @@ class CommandProcessor(
         meshService: MeshService,
         myPeerID: String,
         onSendMessage: (String, List<String>, String?, Long) -> Unit,
-        viewModel: ChatViewModel?
+        host: CommandHost?
     ) {
         val args = command.trim().split(Regex("\\s+")).drop(1)
         if (args.isEmpty()) {
@@ -465,7 +472,7 @@ class CommandProcessor(
 
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
         if (selectedPeer != null && GroupIds.isGroup(selectedPeer)) {
-            viewModel?.sendGroupMessage(token, selectedPeer) { accepted ->
+            host?.sendGroupMessage(token, selectedPeer) { accepted ->
                 if (accepted) addCashuSentMessage(info)
             }
             return
@@ -477,7 +484,7 @@ class CommandProcessor(
                 state.getNicknameValue(),
                 myPeerID
             ) { content, peerID, recipientNickname, messageId ->
-                sendPrivateMessageVia(meshService, content, peerID, recipientNickname, messageId, viewModel)
+                sendPrivateMessageVia(meshService, content, peerID, recipientNickname, messageId, host)
             }
         } else {
             if (!publicConfirmed) {
@@ -610,7 +617,11 @@ class CommandProcessor(
     
     // MARK: - Mention Autocomplete
     
-    fun updateMentionSuggestions(input: String, meshService: MeshService, viewModel: ChatViewModel? = null) {
+    fun updateMentionSuggestions(
+        input: String,
+        meshService: MeshService,
+        isGeohashPubkeyBlocked: (String) -> Boolean = { false }
+    ) {
         // Check if input contains @ and we're at the end of a word or at the end of input
         val atIndex = input.lastIndexOf('@')
         if (atIndex == -1) {
@@ -618,64 +629,52 @@ class CommandProcessor(
             state.setMentionSuggestions(emptyList())
             return
         }
-        
+
         // Get the text after the @ symbol
         val textAfterAt = input.substring(atIndex + 1)
-        
+
         // If there's a space after @, don't show suggestions
         if (textAfterAt.contains(' ')) {
             state.setShowMentionSuggestions(false)
             state.setMentionSuggestions(emptyList())
             return
         }
-        
+
         // Get peer candidates based on active channel (matches iOS logic exactly)
-        val peerCandidates: List<String> = if (viewModel != null) {
-            when (val selectedChannel = viewModel.selectedLocationChannel.value) {
-                is com.bitchat.android.geohash.ChannelID.Mesh,
-                null -> {
-                    meshMentionCandidates(
-                        peerNicknames = meshService.getPeerNicknames(),
-                        myPeerID = meshService.myPeerID.orEmpty(),
-                        isPeerBlocked = privateChatManager::isPeerBlocked
-                    )
-                }
-                
-                is com.bitchat.android.geohash.ChannelID.Location -> {
-                    // Location channel: use geohash participants with collision-resistant suffixes
-                    val geohashPeople = excludeBlockedGeohashPeople(
-                        people = viewModel.geohashPeople.value,
-                        pubkeyOf = { it.id },
-                        isBlocked = viewModel::isGeohashPubkeyBlocked
-                    )
-                    val currentNickname = state.getNicknameValue()
-                    val duplicateNames = duplicateGeohashBaseNames(geohashPeople)
-                    
-                    geohashPeople.mapNotNull { person ->
-                        val baseName = splitSuffix(person.displayName).first
-                        val hasNicknameCollision =
-                            canonicalNicknameBase(baseName) in duplicateNames
-                        val displayName = disambiguatedGeohashDisplayName(person, duplicateNames)
-                        // A unique local nickname can be excluded directly. If it collides, the
-                        // nickname alone cannot identify which row is self, so keep the suffixed
-                        // rows rather than accidentally hiding the other user.
-                        if (
-                            !hasNicknameCollision &&
-                            baseName.equals(currentNickname, ignoreCase = true)
-                        ) {
-                            null
-                        } else {
-                            displayName
-                        }
+        val peerCandidates: List<String> = when (state.selectedLocationChannel.value) {
+            is com.bitchat.android.geohash.ChannelID.Mesh,
+            null -> {
+                meshMentionCandidates(
+                    peerNicknames = meshService.getPeerNicknames(),
+                    myPeerID = meshService.myPeerID.orEmpty(),
+                    isPeerBlocked = privateChatManager::isPeerBlocked
+                )
+            }
+
+            is com.bitchat.android.geohash.ChannelID.Location -> {
+                val geohashPeople = excludeBlockedGeohashPeople(
+                    people = state.geohashPeople.value,
+                    pubkeyOf = { it.id },
+                    isBlocked = isGeohashPubkeyBlocked
+                )
+                val currentNickname = state.getNicknameValue()
+                val duplicateNames = duplicateGeohashBaseNames(geohashPeople)
+
+                geohashPeople.mapNotNull { person ->
+                    val baseName = splitSuffix(person.displayName).first
+                    val hasNicknameCollision =
+                        canonicalNicknameBase(baseName) in duplicateNames
+                    val displayName = disambiguatedGeohashDisplayName(person, duplicateNames)
+                    if (
+                        !hasNicknameCollision &&
+                        baseName.equals(currentNickname, ignoreCase = true)
+                    ) {
+                        null
+                    } else {
+                        displayName
                     }
                 }
             }
-        } else {
-            meshMentionCandidates(
-                peerNicknames = meshService.getPeerNicknames(),
-                myPeerID = meshService.myPeerID.orEmpty(),
-                isPeerBlocked = privateChatManager::isPeerBlocked
-            )
         }
         
         val filteredNicknames = filterMentionCandidates(peerCandidates, textAfterAt)
@@ -726,10 +725,10 @@ class CommandProcessor(
         senderNickname: String?,
         myPeerID: String,
         meshService: MeshService,
-        viewModel: ChatViewModel?
+        host: CommandHost?
     ) {
         if (GroupIds.isGroup(peerID)) {
-            viewModel?.sendGroupMessage(content, peerID)
+            host?.sendGroupMessage(content, peerID)
             return
         }
         val send: (String, String, String, String) -> Unit =
@@ -740,7 +739,7 @@ class CommandProcessor(
                     peerIdParam,
                     recipientNicknameParam,
                     messageId,
-                    viewModel
+                    host
                 )
             }
         val scope = coroutineScope
@@ -773,12 +772,10 @@ class CommandProcessor(
         peerID: String,
         recipientNickname: String,
         messageId: String,
-        viewModel: ChatViewModel?
+        host: CommandHost?
     ) {
-        if (viewModel != null) {
-            com.bitchat.android.services.MessageRouter
-                .getInstance(viewModel.getApplication(), meshService)
-                .sendPrivate(content, peerID, recipientNickname, messageId)
+        if (host != null) {
+            host.routePrivateMessage(content, peerID, recipientNickname, messageId)
         } else {
             meshService.sendPrivateMessage(content, peerID, recipientNickname, messageId)
         }
@@ -828,4 +825,3 @@ internal fun <T> excludeBlockedGeohashPeople(
     pubkeyOf: (T) -> String,
     isBlocked: (String) -> Boolean
 ): List<T> = people.filterNot { isBlocked(pubkeyOf(it)) }
-

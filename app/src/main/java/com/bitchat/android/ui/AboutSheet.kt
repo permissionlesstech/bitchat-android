@@ -344,9 +344,8 @@ fun AboutSheet(
     var showLanguagePicker by remember { mutableStateOf(false) }
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(

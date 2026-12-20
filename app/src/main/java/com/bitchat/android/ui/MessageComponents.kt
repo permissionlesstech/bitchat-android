@@ -349,9 +349,12 @@ fun MessagesList(
         LazyListState()
     }
 
-    // Track if this is the first time messages are being loaded
-    var hasScrolledToInitialPosition by remember(conversationKey) { mutableStateOf(false) }
-    var followIncomingMessages by remember(conversationKey) { mutableStateOf(true) }
+    // Track if this is the first time messages are being loaded.
+    // Saved across Navigation 3 back-stack disposition so returning from a full-screen
+    // destination restores the reader's exact scroll offset instead of jumping back to bottom.
+    var hasScrolledToInitialPosition by rememberSaveable(conversationKey) { mutableStateOf(false) }
+    var followIncomingMessages by rememberSaveable(conversationKey) { mutableStateOf(true) }
+    var lastHandledForceScroll by rememberSaveable(conversationKey) { mutableStateOf(forceScrollToBottom) }
     
     // Smart scroll: auto-scroll to bottom for initial load, then follow unless user scrolls away.
     //
@@ -374,6 +377,8 @@ fun MessagesList(
     }
     
     // Track whether the viewport is near the latest messages and which message anchors it.
+    // Falls back to listState.firstVisibleItemIndex (restored immediately by LazyListState.Saver)
+    // so the pre-layout frame after returning from another destination never falsely reports "at latest".
     // LazyColumn preserves the anchor key when new items are prepended at index 0, so a burst of
     // >3 messages can shift firstVisibleIndex past 2 before scrollToItem(0) runs without the
     // anchor key changing. Distinguishing that data-prepend shift from any user scroll away
@@ -381,7 +386,8 @@ fun MessagesList(
     // through message floods without breaking non-touch scroll-away (#568).
     val isAtLatest by remember(listState) {
         derivedStateOf {
-            val firstVisibleIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: -1
+            val firstVisibleIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index
+                ?: listState.firstVisibleItemIndex
             firstVisibleIndex <= 2
         }
     }
@@ -413,12 +419,15 @@ fun MessagesList(
         }
     }
     
-    // Force scroll to bottom when requested (e.g., when user sends a message)
+    // Force scroll to bottom only when explicitly toggled after mount (never on initial remount).
     LaunchedEffect(forceScrollToBottom) {
-        if (messages.isNotEmpty()) {
-            // With reverseLayout=true and reversed data, latest is at index 0
-            followIncomingMessages = true
-            listState.scrollToItem(0)
+        if (forceScrollToBottom != lastHandledForceScroll) {
+            lastHandledForceScroll = forceScrollToBottom
+            if (messages.isNotEmpty()) {
+                // With reverseLayout=true and reversed data, latest is at index 0
+                followIncomingMessages = true
+                listState.scrollToItem(0)
+            }
         }
     }
     

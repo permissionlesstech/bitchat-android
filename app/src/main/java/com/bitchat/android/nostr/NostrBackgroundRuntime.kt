@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -76,11 +77,29 @@ object NostrBackgroundRuntime {
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
             delay(100)
+            if (!initialized) return@launch
             subscribeAccountDm()
             activeGeohash?.let { geohash ->
                 subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
             }
         }
+    }
+
+    /**
+     * Permanently silences all background Nostr subscriptions, retry timers, and presence
+     * heartbeats during panic teardown without scheduling a re-subscribe.
+     */
+    fun stopForPanic() {
+        synchronized(lock) {
+            if (!initialized) return
+            initialized = false
+        }
+        dmRelayListRetry.cancel()
+        scope.coroutineContext.cancelChildren()
+        activeGeohash = null
+        activeGeohashLiveToken = null
+        conversationGeohash = null
+        runCatching { subscriptions.unsubscribeAllOwned() }
     }
 
     fun ensureConversationDm(geohash: String) {
