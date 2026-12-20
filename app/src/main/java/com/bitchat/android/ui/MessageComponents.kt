@@ -249,6 +249,16 @@ internal fun MessageArrivalTracker.arrivals(messages: List<BitchatMessage>): Set
     }
 }
 
+/** Collects locally-available image paths for swipe navigation, excluding undownloaded remote media. */
+internal fun buildImageGalleryPaths(messages: List<BitchatMessage>): List<String> =
+    messages.mapNotNull { message ->
+        if (message.type == BitchatMessageType.Image && message.remoteMedia == null) {
+            message.content.trim().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+    }
+
 @Composable
 fun MessagesList(
     /** The conversation as stored, reaction messages included. */
@@ -466,6 +476,9 @@ fun MessagesList(
         }
     }
 
+    val imageGallery = remember(messages) {
+        buildImageGalleryPaths(messages)
+    }
     val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
         state = listState,
@@ -581,6 +594,7 @@ fun MessagesList(
                 },
                 onCancelTransfer = onCancelTransfer,
                 onImageClick = onImageClick,
+                imageGallery = imageGallery,
                 modifier = Modifier
                     // Animates the shift when a neighbour is inserted or removed: this is what
                     // makes the conversation glide up instead of jumping.
@@ -626,6 +640,7 @@ fun MessageItem(
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
+    imageGallery: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -671,6 +686,7 @@ fun MessageItem(
                     onMessageLongPress = onMessageLongPress,
                     onCancelTransfer = onCancelTransfer,
                     onImageClick = onImageClick,
+                    imageGallery = imageGallery,
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = endPad)
@@ -765,6 +781,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         onMessageLongPress: ((BitchatMessage) -> Unit)?,
         onCancelTransfer: ((BitchatMessage) -> Unit)?,
         onImageClick: ((String, List<String>, Int) -> Unit)?,
+        imageGallery: List<String> = emptyList(),
         modifier: Modifier = Modifier
     ) {
     val palette = LocalBitchatPalette.current
@@ -801,6 +818,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             onMessageLongPress = onMessageLongPress,
             onCancelTransfer = onCancelTransfer,
             onImageClick = onImageClick,
+            galleryPaths = imageGallery,
             modifier = modifier
         )
         return
