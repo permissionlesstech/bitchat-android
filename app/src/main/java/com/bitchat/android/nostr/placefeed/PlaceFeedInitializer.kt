@@ -48,6 +48,15 @@ object PlaceFeedInitializer {
                             liveLocationToken = liveLocationToken
                         )
                     },
+                    connectRelaysForCell = { cell, liveLocationToken ->
+                        // Same relay selection as the center's subscription (nearest 5 + defaults).
+                        NostrRelayManager.getInstance(appContext).ensureGeohashRelaysConnected(
+                            geohash = cell,
+                            nRelays = 5,
+                            includeDefaults = true,
+                            liveLocationToken = liveLocationToken
+                        )
+                    },
                     sendToDefaultRelays = { event, liveLocationToken ->
                         NostrRelayManager.getInstance(appContext).sendEventToDefaultRelays(
                             event = event,

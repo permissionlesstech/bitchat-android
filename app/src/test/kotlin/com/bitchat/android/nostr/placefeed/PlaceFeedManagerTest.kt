@@ -46,6 +46,8 @@ class PlaceFeedManagerTest {
         val relayConnectedFlow = MutableStateFlow(relaysConnected)
         val sentEvents = mutableListOf<Pair<NostrEvent, List<String>>>()
         val defaultRelayEvents = mutableListOf<NostrEvent>()
+        /** Cells whose relays were connected before publishing, with the live token used. */
+        val connectedCells = mutableListOf<Pair<String, Long?>>()
         val subscribedFilters = mutableListOf<NostrFilter>()
         val unsubscribedIds = mutableListOf<String>()
         var lastEventHandler: ((NostrEvent) -> Unit)? = null
@@ -81,6 +83,7 @@ class PlaceFeedManagerTest {
                 },
                 unsubscribe = { id -> unsubscribedIds.add(id) },
                 sendEvent = { event, urls, _ -> sentEvents.add(event to urls) },
+                connectRelaysForCell = { cell, token -> connectedCells.add(cell to token) },
                 sendToDefaultRelays = { event, _ -> defaultRelayEvents.add(event) },
                 deriveIdentity = { cell ->
                     identityGate?.await(5, java.util.concurrent.TimeUnit.SECONDS)
@@ -437,6 +440,8 @@ class PlaceFeedManagerTest {
         val reaction = harness.sentEvents.first { it.first.kind == NostrKind.REACTION }.first
         val gTags = reaction.tags.filter { it.firstOrNull() == "g" }.map { it[1] }
         assertEquals(listOf(neighbor), gTags)
+        // The neighbor cell's relays are connected, not just queued for.
+        assertEquals(listOf(neighbor to null as Long?), harness.connectedCells)
     }
 
     @Test
@@ -475,6 +480,19 @@ class PlaceFeedManagerTest {
         val reply = harness.sentEvents.single { it.first.kind == NostrKind.TEXT_NOTE }.first
         assertEquals(listOf(neighbor), reply.tags.filter { it.firstOrNull() == "g" }.map { it[1] })
         assertEquals(neighbor, manager.repliesForRoot(root.id).single().geohash)
+        assertEquals(listOf(neighbor to null as Long?), harness.connectedCells)
+
+        // A post in the center cell needs no extra connections: the session holds them.
+        val centerDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Synthetic center post",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { centerDone.complete(it) }
+        )
+        assertTrue(awaitReal(centerDone))
+        assertEquals(1, harness.connectedCells.size)
     }
 
     @Test

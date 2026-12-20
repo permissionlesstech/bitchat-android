@@ -45,6 +45,11 @@ data class PlaceFeedDependencies(
     val unsubscribe: (id: String) -> Unit,
     val sendEvent: (event: NostrEvent, relayUrls: List<String>, liveLocationToken: Long?) -> Unit,
     val sendToDefaultRelays: (event: NostrEvent, liveLocationToken: Long?) -> Unit = { _, _ -> },
+    /**
+     * Opens connections to a cell's geo relays (keeping live-location gating) so events queued
+     * for a neighboring cell's relays are actually delivered; the session only connects the center.
+     */
+    val connectRelaysForCell: (cell: String, liveLocationToken: Long?) -> Unit = { _, _ -> },
     val deriveIdentity: (geohash: String) -> NostrIdentity,
     val publicIdentity: () -> NostrIdentity? = { null },
     val anyRelayConnected: (relayUrls: List<String>) -> Boolean = { true },
@@ -540,7 +545,7 @@ class PlaceFeedManager internal constructor(
                 // never be queued after the wipe has cleared the relay queue. Enqueueing is an
                 // in-memory, non-blocking call.
                 val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY
-                deps.sendEvent(event, relays, token)
+                publishToCell(deps, event, relays, token, cell = postGeohash, centerGeohash = current.geohash)
                 if (mirrorToDefaults) {
                     deps.sendToDefaultRelays(event, token)
                 }
@@ -709,7 +714,7 @@ class PlaceFeedManager internal constructor(
                             createdAtSeconds = deps.nowSeconds().toInt()
                         )
                         if (generation != sessionGeneration) return@launchTracked
-                        deps.sendEvent(deletion, relays, token)
+                        publishToCell(deps, deletion, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
                         if (signedWithPublicKey) {
                             deps.sendToDefaultRelays(deletion, token)
                         }
@@ -742,7 +747,7 @@ class PlaceFeedManager internal constructor(
                     }
                     check(reactionEvent.id.lowercase() !in deletedEventIds) { "reaction toggled too fast" }
                     if (generation != sessionGeneration) return@launchTracked
-                    deps.sendEvent(reactionEvent, relays, token)
+                    publishToCell(deps, reactionEvent, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
                     val reactionId = reactionEvent.id.lowercase()
                     recordReactionEventId(reactionId)
                     applyReaction(
@@ -821,7 +826,11 @@ class PlaceFeedManager internal constructor(
                     createdAtSeconds = deps.nowSeconds().toInt()
                 )
                 if (generation != sessionGeneration) return@launchTracked
-                deps.sendEvent(deletion, relays, token)
+                publishToCell(
+                    deps, deletion, relays, token,
+                    cell = post.geohash.ifEmpty { current.geohash },
+                    centerGeohash = current.geohash
+                )
                 if (usedPublicHandle) {
                     deps.sendToDefaultRelays(deletion, token)
                 }
@@ -1335,6 +1344,26 @@ class PlaceFeedManager internal constructor(
      * Relays for an event about a post in [targetGeohash]: that cell's closest relays (where its
      * own readers look) plus the viewer's [centerGeohash] relays (where this feed subscribes).
      */
+    /**
+     * Sends [event] to [relays]. The session's subscription only connects the center cell's
+     * relays, and sends queue for relays without a socket, so a neighboring [cell]'s relays are
+     * connected first; its queued deliveries drain once they connect.
+     */
+    private fun publishToCell(
+        deps: PlaceFeedDependencies,
+        event: NostrEvent,
+        relays: List<String>,
+        token: Long?,
+        cell: String,
+        centerGeohash: String
+    ) {
+        if (cell != centerGeohash) {
+            runCatching { deps.connectRelaysForCell(cell, token) }
+                .onFailure { deps.logWarn("Failed to connect Place Feed cell relays: ${it.message}") }
+        }
+        deps.sendEvent(event, relays, token)
+    }
+
     private fun relaysForTarget(
         deps: PlaceFeedDependencies,
         centerGeohash: String,
