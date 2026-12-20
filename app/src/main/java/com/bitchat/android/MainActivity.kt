@@ -19,6 +19,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.geohash.LocationChannelManager
@@ -82,6 +84,13 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (pendingMeshForegroundServiceStart) {
+                    startMeshForegroundServiceBestEffort()
+                }
+            }
+        })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             this.setRecentsScreenshotEnabled(false)
         }
@@ -603,8 +612,8 @@ class MainActivity : OrientationAwareActivity() {
         }
 
         try {
-            com.bitchat.android.service.MeshForegroundService.start(applicationContext)
-            pendingMeshForegroundServiceStart = false
+            pendingMeshForegroundServiceStart =
+                !com.bitchat.android.service.MeshForegroundService.start(applicationContext)
         } catch (e: Exception) {
             pendingMeshForegroundServiceStart = true
             Log.w("MainActivity", "Unable to start foreground mesh service; will retry when activity is started", e)
@@ -686,8 +695,8 @@ class MainActivity : OrientationAwareActivity() {
                 // Initialize PoW preferences early in the initialization process
                 PoWPreferenceManager.init(this@MainActivity)
                 
-                // Initialize Location Notes Manager (extracted to separate file)
-                com.bitchat.android.nostr.LocationNotesInitializer.initialize(this@MainActivity)
+                // Initialize Place Feed Manager
+                com.bitchat.android.nostr.placefeed.PlaceFeedInitializer.initialize(this@MainActivity)
                 
                 // Ensure all permissions are still granted (user might have revoked in settings)
                 if (!permissionManager.areAllPermissionsGranted()) {
@@ -708,6 +717,7 @@ class MainActivity : OrientationAwareActivity() {
 
                 // Small delay to ensure mesh service is fully initialized
                 delay(500)
+                LocationChannelManager.getInstance(applicationContext).syncPermissionState()
                 Log.i("MainActivity", "App initialization complete")
                 mainViewModel.updateOnboardingState(OnboardingState.COMPLETE)
             } catch (e: Exception) {
@@ -737,13 +747,6 @@ class MainActivity : OrientationAwareActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (pendingMeshForegroundServiceStart) {
-            startMeshForegroundServiceBestEffort()
-        }
-    }
-    
     override fun onResume() {
         super.onResume()
         // Revoke stale live-location work before any resumed UI can use cached channels.

@@ -30,6 +30,14 @@ object ContactDirectory {
     internal var identityManagerProvider: (Context) -> SecureIdentityStateManager =
         { SecureIdentityStateManager(it) }
 
+    /**
+     * Optional account-mailbox virtual alias resolver (`nostr_<16hex>` -> 64-hex pubkey).
+     * Wired by the phone app to `NostrPeerInteropStore.shared::accountDmPubkey` so the Wear OS
+     * shared build remains decoupled from phone-only Nostr interop storage.
+     */
+    @Volatile
+    internal var accountDmPubkeyProvider: (String) -> String? = { null }
+
     fun initialize(context: Context, meshProvider: () -> MeshService?) {
         appContext = context.applicationContext
         this.meshProvider = meshProvider
@@ -198,6 +206,7 @@ object ContactDirectory {
         }
 
     private fun nostrPubkeyHexForAlias(alias: String): String? {
+        accountDmPubkeyProvider(alias)?.let { return it.lowercase() }
         GeohashAliasRegistry.get(alias)?.let { return it.lowercase() }
         val prefix = alias.removePrefix("nostr_").removePrefix("nostr:")
         if (prefix.isBlank()) return null

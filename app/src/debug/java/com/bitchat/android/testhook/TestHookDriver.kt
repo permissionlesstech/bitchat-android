@@ -97,7 +97,9 @@ object TestHookDriver {
             "inject_synthetic_peer" -> injectSyntheticPeer(context, intent)
             "state" -> state(context)
             "clear_results" -> clearResults(context)
-            else -> err(cmd, "unknown command: $cmd")
+            else -> GroupTestHook.execute(context, cmd, intent)
+                ?: BridgeTestHook.execute(context, cmd, intent)
+                ?: err(cmd, "unknown command: $cmd")
         }
         return result.put("cmd", cmd)
     }

@@ -7,18 +7,25 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.services.ContactIdentityResolver
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
+import com.bitchat.android.services.AppStateStore
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import java.util.Date
@@ -45,6 +52,7 @@ class CommandProcessorTest {
 
   @Before
   fun setup() {
+    AppStateStore.clear()
     commandProcessor = CommandProcessor(
       state = chatState,
       messageManager = messageManager,
@@ -58,6 +66,141 @@ class CommandProcessorTest {
     )
   }
 
+  @After
+  fun tearDown() {
+    AppStateStore.clear()
+  }
+
+  @Test
+  fun `clear geohash removes only selected history from state and store`() {
+    val selected = "s000"
+    val other = "s001"
+    val message = BitchatMessage(sender = "synthetic", content = "history", timestamp = Date(1))
+    messageManager.addMessage(message.copy(id = "public"))
+    messageManager.addChannelMessage("geo:$selected", message.copy(id = "selected"))
+    messageManager.addChannelMessage("geo:$other", message.copy(id = "other"))
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, selected))
+    )
+
+    execute("/clear")
+
+    assertTrue(chatState.getChannelMessagesValue()["geo:$selected"].orEmpty().isEmpty())
+    assertTrue(AppStateStore.channelMessages.value["geo:$selected"].orEmpty().isEmpty())
+    assertEquals(1, chatState.getMessagesValue().size)
+    assertEquals(1, AppStateStore.publicMessages.value.size)
+    assertEquals(1, chatState.getChannelMessagesValue()["geo:$other"]?.size)
+    assertEquals(1, AppStateStore.channelMessages.value["geo:$other"]?.size)
+  }
+
+  @Test
+  fun `clear targets visible classic channel when a geohash selection remains`() {
+    val message = BitchatMessage(sender = "synthetic", content = "history", timestamp = Date(1))
+    messageManager.addChannelMessage("#synthetic", message.copy(id = "classic"))
+    messageManager.addChannelMessage("geo:000000", message.copy(id = "geohash"))
+    chatState.setCurrentChannel("#synthetic")
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "000000"))
+    )
+
+    execute("/clear")
+
+    assertTrue(chatState.getChannelMessagesValue()["#synthetic"].orEmpty().isEmpty())
+    assertTrue(AppStateStore.channelMessages.value["#synthetic"].orEmpty().isEmpty())
+    assertEquals(1, chatState.getChannelMessagesValue()["geo:000000"]?.size)
+    assertEquals(1, AppStateStore.channelMessages.value["geo:000000"]?.size)
+    assertEquals("#synthetic", chatState.getCurrentChannelValue())
+  }
+
+  @Test
+  fun `command replies target visible classic channel when a geohash selection remains`() {
+    chatState.setCurrentChannel("#synthetic")
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "000000"))
+    )
+
+    execute("/unknown")
+
+    assertEquals("unknown command: /unknown. type / to see available commands.", chatState.getChannelMessagesValue()["#synthetic"]?.single()?.content)
+    assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
+    assertTrue(chatState.getMessagesValue().isEmpty())
+  }
+
+  @Test
+  fun `private command replies keep precedence over both channel selections`() {
+    val peer = "0102030405060708"
+    chatState.setCurrentChannel("#synthetic")
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "000000"))
+    )
+    chatState.setSelectedPrivateChatPeer(peer)
+
+    execute("/unknown")
+
+    assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
+    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
+    assertTrue(chatState.getChannelMessagesValue()["#synthetic"].orEmpty().isEmpty())
+    assertTrue(chatState.getChannelMessagesValue()["geo:000000"].orEmpty().isEmpty())
+  }
+
+  @Test
+  fun `clear mesh preserves joined channels and prevents snapshot resurrection`() {
+    val message = BitchatMessage(sender = "synthetic", content = "history", timestamp = Date(1))
+    messageManager.addMessage(message.copy(id = "mesh"))
+    messageManager.addChannelMessage("#kept", message.copy(id = "kept"))
+
+    execute("/clear")
+
+    assertTrue(chatState.getMessagesValue().isEmpty())
+    assertTrue(AppStateStore.publicMessages.value.isEmpty())
+    assertEquals(1, chatState.getChannelMessagesValue()["#kept"]?.size)
+    assertEquals(1, AppStateStore.channelMessages.value["#kept"]?.size)
+  }
+
+  @Test
+  fun `command feedback stays in selected classic channel`() {
+    chatState.setCurrentChannel("#synthetic")
+    execute("/channels")
+    execute("/unknown")
+    execute("/msg")
+    execute("/unblock")
+    assertEquals(4, chatState.getChannelMessagesValue()["#synthetic"]?.size)
+    assertTrue(chatState.getMessagesValue().isEmpty())
+  }
+
+  @Test
+  fun `command feedback stays in selected geohash`() {
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "s000"))
+    )
+    execute("/w")
+    execute("/unknown")
+    assertEquals(2, chatState.getChannelMessagesValue()["geo:s000"]?.size)
+    assertTrue(chatState.getMessagesValue().isEmpty())
+  }
+
+  @Test
+  fun `command feedback stays in selected private chat without marking unread`() {
+    val peer = "0102030405060708"
+    chatState.setSelectedPrivateChatPeer(peer)
+    execute("/unknown")
+    assertEquals(1, chatState.getPrivateChatsValue()[peer]?.size)
+    assertTrue(chatState.getUnreadPrivateMessagesValue().isEmpty())
+    assertTrue(chatState.getMessagesValue().isEmpty())
+  }
+
+  @Test
+  fun `join help includes optional password in usage and suggestions`() {
+    execute("/join")
+    assertEquals("usage: /join <channel> [password]", chatState.getMessagesValue().single().content)
+    commandProcessor.updateCommandSuggestions("/j")
+    assertEquals("<channel> [password]", chatState.getCommandSuggestionsValue().first().syntax)
+  }
+
+  private fun execute(command: String) {
+    commandProcessor.processCommand(command, meshService, "self", { _, _, _, _ -> })
+  }
+
   @Ignore // Temporarily disabled due to Mockito final class issues
   @Test
   fun `when using lower case join command, command returns true`() {
@@ -67,7 +210,7 @@ class CommandProcessorTest {
       command = "/j $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -83,7 +226,7 @@ class CommandProcessorTest {
       command = "/JOIN $channel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -97,7 +240,7 @@ class CommandProcessorTest {
 
     val result = commandProcessor.processCommand(
       command = "/wtfjoin $channel", meshService = meshService, myPeerID = "peer-id",
-      onSendMessage = { a, b, c -> { } }, viewModel = null
+      onSendMessage = { _, _, _, _ -> }, viewModel = null
     )
 
     assertEquals(result, true)
@@ -135,11 +278,128 @@ class CommandProcessorTest {
       command = "/msg alice",
       meshService = meshService,
       myPeerID = "self",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
     assertTrue(locallyRead.contains(message.id))
+  }
+
+  @Test
+  fun `msg command presents the conversation it selects for private sending`() {
+    val peerID = "0102030405060708"
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(peerID to "alice"))
+
+    processMessageCommand("/msg alice")
+
+    assertEquals(peerID, chatState.getSelectedPrivateChatPeerValue())
+    assertEquals(peerID, chatState.getPrivateChatSheetPeerValue())
+  }
+
+  @Test
+  fun `msg command with text sends privately and presents the conversation`() {
+    val peerID = "0102030405060708"
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(peerID to "alice"))
+    whenever(meshService.myPeerID).thenReturn("self")
+
+    processMessageCommand("/msg alice hello there")
+
+    verify(meshService).sendPrivateMessage(eq("hello there"), eq(peerID), eq("alice"), any())
+    assertEquals(peerID, chatState.getSelectedPrivateChatPeerValue())
+    assertEquals(peerID, chatState.getPrivateChatSheetPeerValue())
+  }
+
+  @Test
+  fun `msg command from an open private chat moves the sheet to the new recipient`() {
+    val alice = "0102030405060708"
+    val bob = "1112131415161718"
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(alice to "alice", bob to "bob"))
+    chatState.setSelectedPrivateChatPeer(alice)
+    chatState.setPrivateChatSheetPeer(alice)
+
+    processMessageCommand("/msg bob")
+
+    assertEquals(bob, chatState.getSelectedPrivateChatPeerValue())
+    assertEquals(bob, chatState.getPrivateChatSheetPeerValue())
+  }
+
+  @Test
+  fun `msg command to a blocked peer neither selects nor presents the conversation`() {
+    val blockedPeerID =
+      ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 9 })
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(blockedPeerID to "mallory"))
+    val dataManager = DataManager(context = context)
+    dataManager.addBlockedUser(
+      ContactIdentityResolver.fingerprintFromContactConversationId(blockedPeerID)!!
+    )
+    commandProcessor = CommandProcessor(
+      state = chatState,
+      messageManager = messageManager,
+      channelManager = channelManager,
+      privateChatManager = PrivateChatManager(
+        state = chatState,
+        messageManager = messageManager,
+        dataManager = dataManager,
+        noiseSessionDelegate = mock<NoiseSessionDelegate>()
+      )
+    )
+
+    processMessageCommand("/msg mallory")
+
+    assertNull(chatState.getSelectedPrivateChatPeerValue())
+    assertNull(chatState.getPrivateChatSheetPeerValue())
+  }
+
+  private fun processMessageCommand(command: String) {
+    commandProcessor.processCommand(
+      command = command,
+      meshService = meshService,
+      myPeerID = "self",
+      onSendMessage = { _, _, _, _ -> },
+      viewModel = null
+    )
+  }
+
+  @Test
+  fun `block and ban in a geohash use the geohash block handler`() {
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "0000"))
+    )
+    val viewModel: ChatViewModel = mock()
+    for (command in listOf("/block", "/ban")) {
+      assertTrue(commandProcessor.processCommand(
+        command = "$command @anon#a1b2",
+        meshService = meshService,
+        myPeerID = "self",
+        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        viewModel = viewModel
+      ))
+    }
+    verify(viewModel, Mockito.times(2)).blockUserInGeohash("anon#a1b2", null)
+    verify(meshService, Mockito.never()).getPeerNicknames()
+  }
+
+  @Test
+  fun `block and ban use the named mesh timeline when a geohash is also selected`() {
+    chatState.setCurrentChannel("backchannel")
+    chatState.setSelectedLocationChannel(
+      ChannelID.Location(GeohashChannel(GeohashChannelLevel.PROVINCE, "0000"))
+    )
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf("mesh-peer" to "anon#a1b2"))
+    val viewModel: ChatViewModel = mock()
+
+    for (command in listOf("/block", "/ban")) {
+      assertTrue(commandProcessor.processCommand(
+        command = "$command @anon#a1b2",
+        meshService = meshService,
+        myPeerID = "self",
+        onSendMessage = { _, _, _, _ -> error("blocking must not publish a message") },
+        viewModel = viewModel
+      ))
+    }
+
+    verify(viewModel, Mockito.never()).blockUserInGeohash("anon#a1b2", null)
+    verify(meshService, Mockito.times(2)).getPeerNicknames()
   }
 
   @Test
@@ -153,7 +413,7 @@ class CommandProcessorTest {
       command = "/pay invalid",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 
@@ -174,7 +434,7 @@ class CommandProcessorTest {
       command = "/join backchannel",
       meshService = meshService,
       myPeerID = "peer-id",
-      onSendMessage = { _, _, _ -> },
+      onSendMessage = { _, _, _, _ -> },
       viewModel = null
     )
 

@@ -309,6 +309,8 @@ internal fun ComposerActionSurface(
 fun MessageInput(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    /** Each new non-null value focuses the field and raises the keyboard, as when a reply starts. */
+    focusRequestKey: Any? = null,
     onSend: () -> Unit,
     onSendVoiceNote: (String?, String?, String) -> Unit,
     onSendImageNote: (String?, String?, String) -> Unit,
@@ -320,6 +322,9 @@ fun MessageInput(
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
+    showBridgeScopeToggle: Boolean = false,
+    bridgeNearbyOnly: Boolean = false,
+    onToggleBridgeNearbyOnly: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
@@ -327,6 +332,13 @@ fun MessageInput(
     val isFocused = remember { mutableStateOf(false) }
     val hasText = value.text.isNotBlank()
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequestKey) {
+        if (focusRequestKey != null) {
+            runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
     var isRecording by remember { mutableStateOf(false) }
     var isLiveRecording by remember { mutableStateOf(false) }
     var elapsedMs by remember { mutableStateOf(0L) }
@@ -419,10 +431,40 @@ fun MessageInput(
                 .border(borderWidth, borderColor, ComposerShape),
             verticalAlignment = Alignment.Bottom
         ) {
+            if (showBridgeScopeToggle && !isRecording) {
+                val bridgeCyan = Color(0xFF00BCD4)
+                val scopeDescription = stringResource(
+                    if (bridgeNearbyOnly) R.string.cd_bridge_scope_nearby_only
+                    else R.string.cd_bridge_scope_bridged
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(start = 6.dp, bottom = 6.dp)
+                        .clickable(onClick = onToggleBridgeNearbyOnly)
+                ) {
+                    ComposerActionSurface(
+                        isActive = !bridgeNearbyOnly,
+                        activeColor = bridgeCyan,
+                        contentDescription = scopeDescription
+                    ) { tint ->
+                        Icon(
+                            imageVector = if (bridgeNearbyOnly) Icons.Filled.Sensors else Icons.Filled.Hub,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 18.dp, end = 4.dp, top = 15.dp, bottom = 15.dp)
+                    .padding(
+                        start = if (showBridgeScopeToggle && !isRecording) 6.dp else 18.dp,
+                        end = 4.dp,
+                        top = 15.dp,
+                        bottom = 15.dp
+                    )
             ) {
                 // Always keep the text field mounted to retain focus and avoid IME collapse
                 BasicTextField(
