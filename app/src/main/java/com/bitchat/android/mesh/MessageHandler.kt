@@ -38,6 +38,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     // Reference to PacketProcessor for recursive packet handling
     var packetProcessor: PacketProcessor? = null
 
+    // Injectable wall clock for deterministic freshness tests
+    internal var clockMs: () -> Long = { System.currentTimeMillis() }
+
     // Coroutines
     private val handlerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -102,19 +105,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         }
                         
                         // Create BitchatMessage - preserve source packet timestamp
+                        val type = com.bitchat.android.model.RemoteMediaReference
+                            .messageTypeOf(privateMessage.content)
                         val message = BitchatMessage(
                             id = privateMessage.messageID,
                             sender = delegate?.getPeerNickname(peerID) ?: "Unknown",
                             content = privateMessage.content,
-                            type = com.bitchat.android.model.RemoteMediaReference
-                                .messageTypeOf(privateMessage.content),
+                            type = type,
                             timestamp = java.util.Date(packet.timestamp.toLong()),
                             isRelay = false,
                             originalSender = null,
                             isPrivate = true,
                             recipientNickname = delegate?.getMyNickname(),
                             senderPeerID = peerID,
-                            mentions = null
+                            mentions = null,
+                            // A reference keeps its shared ID once the content becomes a local path.
+                            wireMessageID = privateMessage.messageID
+                                .takeIf { type != com.bitchat.android.model.BitchatMessageType.Message }
                         )
                         
                         // Notify delegate
@@ -126,11 +133,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 }
                 
                 com.bitchat.android.model.NoisePayloadType.FILE_TRANSFER -> {
-                    // Handle encrypted file transfer; generate unique message ID
+                    // Handle encrypted file transfer. Photos and voice notes get the ID the sender
+                    // derives too (as on iOS); anything else a unique one.
                     val file = com.bitchat.android.model.BitchatFilePacket.decode(noisePayload.data)
                     if (file != null) {
                         Log.d(TAG, "Encrypted file from $peerID: ${file.fileSize} bytes")
-                        val uniqueMsgId = java.util.UUID.randomUUID().toString().uppercase()
+                        val sharedId = privateMediaMessageID(
+                            wireMode = PrivateMediaWireMode.ENCRYPTED_NOISE_0X20,
+                            senderPeerID = peerID,
+                            recipientPeerID = myPeerID,
+                            fileName = file.fileName
+                        )
+                        if (sharedId != null && delegate?.hasMessage(sharedId) == true) {
+                            // A resend of something already here: confirm it again, keep one copy.
+                            sendDeliveryAck(sharedId, peerID)
+                            return true
+                        }
+                        val uniqueMsgId = sharedId ?: java.util.UUID.randomUUID().toString().uppercase()
                         val savedPath = com.bitchat.android.features.file.FileUtils.saveIncomingFile(appContext, file)
                         val message = BitchatMessage(
                             id = uniqueMsgId,
@@ -201,6 +220,20 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 com.bitchat.android.model.NoisePayloadType.VERIFY_RESPONSE -> {
                     delegate?.onVerifyResponseReceived(peerID, noisePayload.data, packet.timestamp.toLong())
                 }
+                com.bitchat.android.model.NoisePayloadType.GROUP_INVITE -> {
+                    delegate?.onGroupInviteReceived(
+                        peerID,
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data
+                    )
+                }
+                com.bitchat.android.model.NoisePayloadType.GROUP_KEY_UPDATE -> {
+                    delegate?.onGroupKeyUpdateReceived(
+                        peerID,
+                        decryption.authenticatedSession.remoteStaticKey.copyOf(),
+                        noisePayload.data
+                    )
+                }
             }
             
         } catch (e: Exception) {
@@ -261,6 +294,17 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         } else {
             consecutiveDecryptFailures[peerID] = failures
         }
+    }
+
+    /** Returns false for packets that must be neither stored, relayed nor counted as liveness. */
+    fun handleGroupMessage(
+        routed: RoutedPacket,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val packet = routed.packet
+        if (!GroupMessagePacketPolicy.isAcceptable(packet, nowMs)) return false
+        delegate?.onGroupMessageReceived(packet.payload, packet.timestamp.toLong())
+        return true
     }
     
     /**
@@ -389,8 +433,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             noisePublicKey = noisePublicKey,
             signingPublicKey = signingPublicKey,
             isVerified = true,
-            capabilities = announcement.capabilities
+            capabilities = announcement.capabilities,
+            bridgeGeohash = announcement.bridgeGeohash
         ) ?: false
+
+        try {
+            MeshBridgeTraffic.handler?.onVerifiedAnnouncement(peerID, announcement)
+        } catch (_: Exception) { }
 
         // Update mesh graph from gossip neighbors (only if TLV present)
         try {
@@ -403,6 +452,20 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         return AnnounceHandlingResult.Accepted(isFirstAnnounce)
     }
     
+    /** Validates and dispatches a `NOSTR_CARRIER` (0x28) payload to the bridge/gateway runtime. */
+    fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean {
+        val peerID = routed.peerID ?: return false
+        if (peerID == myPeerID) return false
+        val handler = MeshBridgeTraffic.handler
+        // Builds without bridge/gateway (e.g. Wear OS) still relay valid broadcast carriers.
+        if (handler == null) {
+            val carrier = com.bitchat.android.model.NostrCarrierPacket.decode(routed.packet.payload)
+                ?: return false
+            return !directedToUs && !carrier.direction.isDirected
+        }
+        return handler.onNostrCarrier(routed.packet.payload, peerID, directedToUs)
+    }
+
     /**
      * Handle Noise handshake - SIMPLIFIED iOS-compatible version
      * Single handshake type (0x10) with response determined by payload analysis
@@ -446,12 +509,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle broadcast or private message
+     * Handle broadcast or private message.
+     * Returns false when the packet was rejected (e.g. stale/future broadcast or unverified sender).
      */
-    suspend fun handleMessage(routed: RoutedPacket) {
+    suspend fun handleMessage(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
-        if (peerID == myPeerID) return
+        if (peerID == myPeerID) return false
         val senderNickname = delegate?.getPeerNickname(peerID)
         if (senderNickname != null) {
             Log.d(TAG, "Received message from $senderNickname")
@@ -460,12 +524,15 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         
         val recipientID = packet.recipientID?.takeIf { !it.contentEquals(delegate?.getBroadcastRecipient()) }
         
-        if (recipientID == null) {
+        return if (recipientID == null) {
             // BROADCAST MESSAGE
             handleBroadcastMessage(routed)
         } else if (recipientID.toHexString() == myPeerID) {
             // PRIVATE MESSAGE FOR US
             handlePrivateMessage(packet, peerID)
+            true
+        } else {
+            true
         }
         // Message relay is now handled by centralized PacketRelayManager
     }
@@ -492,17 +559,23 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
     }
     
     /**
-     * Handle broadcast message with verification enforcement
+     * Handle broadcast message with freshness and verification enforcement
      */
-    private suspend fun handleBroadcastMessage(routed: RoutedPacket) {
+    private suspend fun handleBroadcastMessage(routed: RoutedPacket): Boolean {
         val packet = routed.packet
         val peerID = routed.peerID ?: "unknown"
+
+        // Enforce 6h MESSAGE / 15m FILE_TRANSFER broadcast age bounds with 2-minute future skew
+        if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+            Log.w(TAG, "Dropping stale or future-dated broadcast packet type=${packet.type} from ${peerID.take(8)}")
+            return false
+        }
         
         // Enforce: only accept public messages from verified peers we know
         val peerInfo = delegate?.getPeerInfo(peerID)
         if (peerInfo == null || !peerInfo.isVerifiedNickname) {
             Log.w(TAG, "Dropping public message from unverified peer ${peerID.take(8)}")
-            return
+            return false
         }
         
         try {
@@ -523,22 +596,34 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 if (!LiveVoiceManager.getInstance(appContext).absorbFinalizedVoiceNote(message)) {
                     delegate?.onMessageReceived(message)
                 }
-                return
+                return true
             } else if (isFileTransfer) {
                 Log.w(TAG, "FILE_TRANSFER decode failed (broadcast) from ${peerID.take(8)}")
             }
 
             // Fallback: plain text
+            val content = String(packet.payload, Charsets.UTF_8)
             val message = BitchatMessage(
                 id = PacketIdUtil.computeIdHex(packet).uppercase(),
                 sender = delegate?.getPeerNickname(peerID) ?: "unknown",
-                content = String(packet.payload, Charsets.UTF_8),
+                content = content,
                 senderPeerID = peerID,
                 timestamp = Date(packet.timestamp.toLong())
             )
             delegate?.onMessageReceived(message)
+            try {
+                MeshBridgeTraffic.handler?.onAuthenticatedRadioMessage(
+                    com.bitchat.android.model.MeshMessageIdentity.stableID(
+                        peerID,
+                        packet.timestamp.toLong(),
+                        content
+                    )
+                )
+            } catch (_: Exception) { }
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process broadcast message: ${e.message}")
+            return false
         }
     }
     
@@ -734,7 +819,8 @@ interface MessageHandlerDelegate {
         noisePublicKey: ByteArray,
         signingPublicKey: ByteArray,
         isVerified: Boolean,
-        capabilities: com.bitchat.android.model.PeerCapabilities? = null
+        capabilities: com.bitchat.android.model.PeerCapabilities? = null,
+        bridgeGeohash: String? = null
     ): Boolean
     
     // Packet operations
@@ -767,6 +853,9 @@ interface MessageHandlerDelegate {
     // Message operations
     fun decryptChannelMessage(encryptedContent: ByteArray, channel: String): String?
 
+    /** Whether a message with this ID has already been received or sent here. */
+    fun hasMessage(messageID: String): Boolean
+
     // Callbacks
     fun onMessageReceived(message: BitchatMessage)
     fun onChannelLeave(channel: String, fromPeer: String)
@@ -774,4 +863,15 @@ interface MessageHandlerDelegate {
     fun onReadReceiptReceived(messageID: String, peerID: String)
     fun onVerifyChallengeReceived(peerID: String, payload: ByteArray, timestampMs: Long)
     fun onVerifyResponseReceived(peerID: String, payload: ByteArray, timestampMs: Long)
+    fun onGroupInviteReceived(
+        peerID: String,
+        authenticatedRemoteStaticKey: ByteArray,
+        payload: ByteArray
+    ) {}
+    fun onGroupKeyUpdateReceived(
+        peerID: String,
+        authenticatedRemoteStaticKey: ByteArray,
+        payload: ByteArray
+    ) {}
+    fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
 }

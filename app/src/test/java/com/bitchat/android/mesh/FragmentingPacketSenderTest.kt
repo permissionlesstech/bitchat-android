@@ -39,11 +39,11 @@ class FragmentingPacketSenderTest {
     }
 
     @Test
-    fun `oversized packet exceeding receiver fragment cap is rejected with fail event`() = runBlocking {
+    fun `oversized packet exceeding receiver frame ceiling is rejected with fail event`() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         val sender = FragmentingPacketSender(scope, FragmentManager(), "test")
-        // ~256 * 469 bytes fit; 1 MiB clearly exceeds MAX_FRAGMENTS_PER_ID
-        val packet = packetWithPayload(1024 * 1024)
+        // 2 MiB exceeds iOS/Android framed-file ceiling (1,182,156 B)
+        val packet = packetWithPayload(2 * 1024 * 1024)
         var sent = false
 
         val failed = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -67,6 +67,26 @@ class FragmentingPacketSenderTest {
     }
 
     @Test
+    fun `1 MiB public file transfer above 256 fragments is accepted and fragmented`() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val sender = FragmentingPacketSender(scope, FragmentManager(), "test", interFragmentDelayMs = 0L)
+        val packet = packetWithPayload(1024 * 1024)
+        val writes = java.util.concurrent.atomic.AtomicInteger(0)
+
+        val accepted = sender.send(RoutedPacket(packet, transferId = "1mb-fits-test"), "test") {
+            writes.incrementAndGet()
+            true
+        }
+        assertTrue(accepted)
+        withTimeout(10_000) {
+            while (writes.get() <= AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID) {
+                kotlinx.coroutines.delay(10)
+            }
+        }
+        assertTrue(writes.get() > AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID)
+    }
+
+    @Test
     fun `packet within fragment cap is accepted`() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         val sender = FragmentingPacketSender(scope, FragmentManager(), "test", interFragmentDelayMs = 0L)
@@ -84,7 +104,7 @@ class FragmentingPacketSenderTest {
     }
 
     @Test
-    fun `fragment count at cap boundary is not rejected`() {
+    fun `fragment count at private media cap boundary is not rejected`() {
         val manager = FragmentManager()
         val packet = packetWithPayload(AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID * 400)
         val fragments = manager.createFragments(packet, AppConstants.Fragmentation.MAX_FRAGMENTS_PER_ID)

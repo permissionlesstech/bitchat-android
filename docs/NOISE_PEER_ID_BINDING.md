@@ -48,6 +48,32 @@ share the Noise manager lock. A same-static replacement therefore cannot reuse
 the previous generation's proof or destroy a session while a bound mutation is
 in progress.
 
+## Transport replay protection
+
+Each established Noise direction sends a four-byte unsigned big-endian nonce
+followed by ChaCha20-Poly1305 ciphertext and its 16-byte tag. The cipher nonce
+is four zero bytes followed by that nonce encoded as an eight-byte
+little-endian integer. Associated data is empty.
+
+The receiver retains a 1024-nonce sliding window per session generation. Bit
+zero is the highest successfully authenticated nonce; increasing it by `d`
+moves every retained bit from offset `o` to `o + d`, dropping offsets at or
+above 1024. A jump of at least 1024 clears the bitmap. A nonce at most
+`highest - 1024` is too old. Within the window, an unseen reordered nonce is
+eligible once; a seen nonce is rejected. Nonce zero is eligible in a fresh
+session. Authentication must succeed before the watermark or bitmap changes.
+A new authenticated session resets both; replay state is not inherited.
+
+`NoiseSessionReplayVectorTest` supplies independent literal transport frames
+using synthetic key bytes `00..1f`, UTF-8 plaintext `synthetic`, and no
+associated data, generated with JDK ChaCha20-Poly1305. It drives
+`NoiseSession.decrypt`, not just the bitmap helper: first delivery, bit/byte
+shifts, reordered delivery, duplicate rejection, offsets 1023/1024, and a bad
+tag followed by the valid frame. For example nonce zero's complete frame is
+`000000006bc12c45c583d2b8708b09291e7287cde40d0d3f5f16eb8ca5`.
+These synthetic transport fixtures do not claim a physical interoperability
+run or replace the separate Noise handshake vectors.
+
 ## Session recovery
 
 All three behaviours follow the iOS client and use the ordinary XX wire messages.
@@ -70,11 +96,27 @@ All three behaviours follow the iOS client and use the ordinary XX wire messages
   belonging to any previous session generation. When a verified direct announce
   arrives on a link that no current link proof covers and an established
   session exists, the session is revalidated with a fresh handshake. The
-  replacement initiator produces message 1 before the cached transport is
-  retired, so no new traffic is encrypted under keys the reconnected peer may
-  have lost. Revalidation runs at most once per link per minute; skipped,
-  deferred, or unsent attempts release the cooldown reservation, and link IDs
-  are unique per connection.
+  replacement runs as a candidate beside the established session, which keeps
+  encrypting and decrypting, and keeps its link proofs, until the replacement
+  completes. A replacement that stalls expires after 10 seconds and leaves the
+  established session in place.
+  Revalidation runs at most once per link per minute; skipped, deferred, or
+  unsent attempts release the cooldown reservation, and an attempt whose
+  message 1 could not be sent is withdrawn so the next one can start at once.
+  Link IDs are unique per connection.
+- Whenever a completed handshake replaces an established session, on either
+  side, the replaced session is kept for 30 seconds to decrypt packets that were
+  already in flight under it, like WireGuard's "previous" session. Nothing is
+  encrypted under it. A packet it decrypts carries the replaced generation's
+  binding, so generation-bound state (authenticated peer state) rejects it.
+  Removing a peer's session also removes the replaced one.
+- When both peers start a handshake at once, the lower peer ID keeps its own and
+  refuses the other's message 1, unless its own has already made no progress
+  for 10 seconds: a timed-out handshake always yields, even before the sweep
+  removes it.
+- Handshake timeouts, the replaced session's lifetime and rekey age are measured
+  on the monotonic elapsed-realtime clock, so a wall-clock change neither
+  extends nor shortens how long a handshake or key is kept.
 - Because local transports (`BLE`, `WIFI`) hold independent Noise session
   managers under the same peer ID, a transport does not forward bridged locally
   originated `NOISE_HANDSHAKE` or `NOISE_ENCRYPTED` packets directly to a peer

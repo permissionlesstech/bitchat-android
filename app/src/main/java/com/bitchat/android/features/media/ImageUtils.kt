@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.collection.LruCache
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileOutputStream
@@ -68,6 +69,48 @@ object ImageUtils {
         }
     }
 
+    /** Cache key for decoded chat image thumbnails. `reqHeight == 0` denotes aspect-derived height. */
+    data class ThumbnailCacheKey(
+        val path: String,
+        val reqWidth: Int,
+        val reqHeight: Int = 0,
+    )
+
+    internal class ChatThumbnailCache(
+        maxBytes: Int = DEFAULT_THUMBNAIL_CACHE_BYTES,
+    ) {
+        private val cache = object : LruCache<ThumbnailCacheKey, Bitmap>(maxBytes.coerceAtLeast(1)) {
+            override fun sizeOf(key: ThumbnailCacheKey, value: Bitmap): Int =
+                runCatching { value.allocationByteCount }.getOrDefault(1).coerceAtLeast(1)
+        }
+
+        fun get(key: ThumbnailCacheKey): Bitmap? {
+            val bitmap = cache[key] ?: return null
+            if (bitmap.isRecycled) {
+                cache.remove(key)
+                return null
+            }
+            return bitmap
+        }
+
+        fun put(key: ThumbnailCacheKey, bitmap: Bitmap) {
+            if (!bitmap.isRecycled) {
+                cache.put(key, bitmap)
+            }
+        }
+
+        fun clear() {
+            cache.evictAll()
+        }
+    }
+
+    private val DEFAULT_THUMBNAIL_CACHE_BYTES: Int =
+        (Runtime.getRuntime().maxMemory() / 16L)
+            .coerceIn(4L * 1024L * 1024L, 16L * 1024L * 1024L)
+            .toInt()
+
+    private val chatThumbnailCache = ChatThumbnailCache()
+
     /**
      * Largest power-of-two sample that still keeps both dimensions at or above the request.
      * A zero or negative request means "do not subsample".
@@ -92,17 +135,52 @@ object ImageUtils {
         return cardWidthPx to height
     }
 
-    fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
-        return try {
+    fun getCachedChatThumbnail(path: String, cardWidthPx: Int, reqHeight: Int = 0): Bitmap? {
+        if (path.isBlank() || cardWidthPx <= 0) return null
+        return chatThumbnailCache.get(ThumbnailCacheKey(path, cardWidthPx, reqHeight))
+    }
+
+    /**
+     * Decodes a chat-card thumbnail in a single bounds pass plus a single sampled decode pass,
+     * caching the decoded bitmap in a bounded in-memory LRU cache to prevent scroll-back flicker.
+     */
+    fun decodeChatThumbnail(path: String, cardWidthPx: Int): Bitmap? {
+        if (path.isBlank() || cardWidthPx <= 0) return null
+        val key = ThumbnailCacheKey(path, cardWidthPx, 0)
+        chatThumbnailCache.get(key)?.let { return it }
+        val decoded = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            val (reqWidth, reqHeight) = chatThumbnailRequest(
+                bounds.outWidth,
+                bounds.outHeight,
+                cardWidthPx,
+            )
             val options = BitmapFactory.Options().apply {
                 inSampleSize = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
             }
             BitmapFactory.decodeFile(path, options)
-        } catch (_: Exception) {
-            null
-        }
+        }.getOrNull() ?: return null
+        chatThumbnailCache.put(key, decoded)
+        return decoded
+    }
+
+    fun clearChatThumbnailCache() {
+        chatThumbnailCache.clear()
+    }
+
+    fun decodeSampledFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+        if (path.isBlank()) return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = bitmapInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+            }
+            BitmapFactory.decodeFile(path, options)
+        }.getOrNull()
     }
 
     fun loadBitmapWithExifOrientation(path: String): Bitmap? {

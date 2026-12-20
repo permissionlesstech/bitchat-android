@@ -33,7 +33,6 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.platform.LocalDensity
-import android.graphics.BitmapFactory
 import java.text.SimpleDateFormat
 
 private val CHAT_IMAGE_CARD_WIDTH = 300.dp
@@ -58,28 +57,32 @@ fun ImageMessageItem(
     val path = message.content.trim()
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
     val cardWidthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
-    var bmp by remember(path, cardWidthPx) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(false) }
+    val cachedBmp = remember(path, cardWidthPx) {
+        ImageUtils.getCachedChatThumbnail(path, cardWidthPx)
+    }
+    var bmp by remember(path, cardWidthPx) { mutableStateOf(cachedBmp) }
+    var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(cachedBmp != null) }
     LaunchedEffect(path, cardWidthPx) {
-        bmp = null
+        if (bmp != null) {
+            decodeSettled = true
+            return@LaunchedEffect
+        }
         decodeSettled = false
-        val decoded = withContext(Dispatchers.Default) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            val (reqWidth, reqHeight) = ImageUtils.chatThumbnailRequest(
-                bounds.outWidth,
-                bounds.outHeight,
-                cardWidthPx
-            )
-            ImageUtils.decodeSampledFile(path, reqWidth, reqHeight)
+        val decoded = withContext(Dispatchers.IO) {
+            ImageUtils.decodeChatThumbnail(path, cardWidthPx)
         }
         bmp = decoded
         decodeSettled = true
     }
 
     val imagePaths = galleryPaths ?: remember(messages) {
-        messages.filter { it.type == BitchatMessageType.Image && it.remoteMedia == null }
-            .map { it.content.trim() }
+        messages.mapNotNull { candidate ->
+            if (candidate.type == BitchatMessageType.Image && candidate.remoteMedia == null) {
+                candidate.content.trim().takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        }
     }
     val haptic = LocalHapticFeedback.current
 

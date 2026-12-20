@@ -76,7 +76,7 @@ Use JDK 21 and the Android SDK versions in `gradle/libs.versions.toml`.
 tools/arti-build/verify-checksums.sh
 ```
 
-CI runs `testDebugUnitTest lintDebug`; instrumented tests require a device.
+CI runs `testDebugUnitTest lintDebug`; instrumented tests require a device or emulator.
 Follow `docs/reproducible-builds.md` and `docs/maintainer-release-guide.md` for
 dependency and release work.
 
@@ -97,21 +97,17 @@ Tests use JUnit 4, Robolectric, Mockito, and coroutine test utilities. Name file
 relays, live user data, and nondeterministic completion. See
 `docs/testing-conventions.md`.
 
-Changes affecting discovery, routing, transports, Noise/crypto, identity,
-foreground-service power, messaging, transfers, packets, or fragmentation
-require Mesh Lab validation on physical devices. Debug-only hooks live in
-`app/src/debug/` and `wear/src/debug/`; never move them into release sources.
+Mesh Lab validation on physical devices is required only for changes touching
+hardware-dependent features—such as mesh discovery/routing, Bluetooth/BLE,
+Wi-Fi Aware, foreground-service radio/power behavior, or audio/Wear hardware.
+For non-hardware or internet-only features (e.g., Nostr, geohash, Tor, or UI),
+unit and emulator tests are recommended instead.
 
-```sh
-python3 tools/release_gate/mesh_lab.py setup \
-  --serial-a <device-a> --serial-b <device-b> --apk <debug-apk>
-python3 tools/release_gate/mesh_lab.py scenario all \
-  --serial-a <device-a> --serial-b <device-b> --out /tmp/mesh-evidence
-```
-
-For phone-to-watch interop, replace `--serial-b` with `--serial-watch` and add
-`--watch-apk`. Keep devices unlocked and awake. Follow the Mesh Lab appendix in
-`docs/release-gate-runbook.md`; raw evidence and logcat must remain local.
+Debug-only hooks live in `app/src/debug/` and `wear/src/debug/`; never move
+them into release sources. Follow the Mesh Lab appendix in
+`docs/release-gate-runbook.md` for `tools/release_gate/mesh_lab.py` setup,
+phone-to-watch interop, and scenarios; keep devices unlocked/awake and raw
+evidence/logcat local.
 
 ## Commits, Pull Requests & Privacy
 
