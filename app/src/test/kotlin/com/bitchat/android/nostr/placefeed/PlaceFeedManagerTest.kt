@@ -423,6 +423,44 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun replyToANeighborCellPostIsPublishedInThatCell() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = true)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+
+        val neighbor = com.bitchat.android.geohash.Geohash
+            .neighborsSamePrecision(syntheticGeohash).first().lowercase()
+        val root = NostrProtocol.createGeohashTextNote(
+            content = "Synthetic thread root in the next cell",
+            geohash = neighbor,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+        harness.lastEventHandler?.invoke(root)
+
+        val done = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Synthetic reply",
+            nickname = "maple",
+            replyTo = NostrProtocol.ThreadReference(
+                rootEventID = root.id,
+                replyEventID = root.id,
+                replyAuthorPubkey = root.pubkey
+            ),
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { done.complete(it) }
+        )
+        assertTrue(awaitReal(done))
+
+        val reply = harness.sentEvents.single { it.first.kind == NostrKind.TEXT_NOTE }.first
+        assertEquals(listOf(neighbor), reply.tags.filter { it.firstOrNull() == "g" }.map { it[1] })
+        assertEquals(neighbor, manager.repliesForRoot(root.id).single().geohash)
+    }
+
+    @Test
     fun reopeningAPlaceAcceptsEventsTheRelaysReplay() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher)

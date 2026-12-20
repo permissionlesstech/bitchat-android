@@ -98,6 +98,13 @@ internal class PlaceFeedDraft(
     var isUploading by mutableStateOf(false)
     var uploadError by mutableStateOf<String?>(null)
 
+    /**
+     * Thread drafts only: id of the reply being answered, or null to answer the thread's root.
+     * Kept with the text so it comes back with it; resolved against the thread's current replies
+     * when shown or sent, so a reply that was deleted or hidden falls back to the root.
+     */
+    var replyTargetId by mutableStateOf<String?>(null)
+
     val canSend: Boolean
         get() = text.isNotBlank() && !isUploading
 
@@ -105,15 +112,47 @@ internal class PlaceFeedDraft(
         text = ""
         attachments.clear()
         uploadError = null
+        replyTargetId = null
     }
 }
 
+/**
+ * Every draft of one open Place Feed sheet for one place: the top-level post draft plus a reply
+ * draft per thread root. Held by the sheet, so moving between the feed, a thread, an author or
+ * settings never loses what the user was typing or the photos already uploaded for it.
+ *
+ * Thread drafts are kept for the [MAX_THREAD_DRAFTS] most recently opened threads. Entries are
+ * created lazily on first use; this is a plain cache (each draft's own fields are the observable
+ * state), and creating an entry twice would be harmless.
+ */
+internal class PlaceFeedDrafts(private val newDraft: () -> PlaceFeedDraft) {
+    val feed: PlaceFeedDraft = newDraft()
+
+    private val threads = object : LinkedHashMap<String, PlaceFeedDraft>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlaceFeedDraft>?): Boolean =
+            size > MAX_THREAD_DRAFTS
+    }
+
+    fun thread(rootId: String): PlaceFeedDraft = threads.getOrPut(rootId.lowercase(), newDraft)
+
+    companion object {
+        const val MAX_THREAD_DRAFTS = 20
+    }
+}
+
+/**
+ * Drafts for the sheet's current place. Keyed by [placeGeohash], so a draft written for one place
+ * never shows up in another: changing place, or losing it (location revoked, panic reset), starts
+ * over with empty drafts. Like the rest of the sheet's state they end when the sheet closes.
+ */
 @Composable
-internal fun rememberPlaceFeedDraft(key: Any? = Unit): PlaceFeedDraft = remember(key) {
-    PlaceFeedDraft(
-        initialIdentity = PlaceFeedPreferences.postingIdentityMode.value,
-        initialExpiry = PlaceFeedPreferences.defaultExpiry.value
-    )
+internal fun rememberPlaceFeedDrafts(placeGeohash: String?): PlaceFeedDrafts = remember(placeGeohash) {
+    PlaceFeedDrafts {
+        PlaceFeedDraft(
+            initialIdentity = PlaceFeedPreferences.postingIdentityMode.value,
+            initialExpiry = PlaceFeedPreferences.defaultExpiry.value
+        )
+    }
 }
 
 /**

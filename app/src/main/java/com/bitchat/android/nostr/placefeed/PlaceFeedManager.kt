@@ -424,7 +424,10 @@ class PlaceFeedManager internal constructor(
             null
         }
 
-        val relays = runCatching { deps.relayLookup(current.geohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
+        // A reply belongs to its thread's cell, not the viewer's center: readers of a
+        // neighbor-cell thread subscribe by that cell's `g` tag.
+        val postGeohash = replyTo?.let { threadGeohash(it) } ?: current.geohash
+        val relays = relaysForTarget(deps, current.geohash, postGeohash)
         if (relays.isEmpty()) {
             _state.value = PlaceFeedState.NO_RELAYS
             _errorMessage.value = "No geo relays available nearby"
@@ -476,7 +479,7 @@ class PlaceFeedManager internal constructor(
 
                 val event = NostrProtocol.createGeohashTextNote(
                     content = trimmed,
-                    geohash = current.geohash,
+                    geohash = postGeohash,
                     senderIdentity = identity,
                     nickname = PlaceFeedValidation.sanitizeNickname(nickname),
                     expiresAtSeconds = expiresAtSeconds,
@@ -519,7 +522,7 @@ class PlaceFeedManager internal constructor(
                     content = trimmed,
                     createdAtSeconds = event.createdAt.toLong(),
                     nickname = PlaceFeedValidation.sanitizeNickname(nickname),
-                    geohash = current.geohash,
+                    geohash = postGeohash,
                     expiresAtSeconds = expiresAtSeconds,
                     isUrgent = urgent,
                     rootEventId = normalizedRoot,
@@ -1118,6 +1121,18 @@ class PlaceFeedManager internal constructor(
         inboundChannel = null
         inboundJob?.cancel()
         inboundJob = null
+    }
+
+    /**
+     * The cell of the thread [ref] replies into: the root post's cell, else the direct parent
+     * reply's, else null when neither is loaded (the caller falls back to the viewer's center).
+     */
+    private fun threadGeohash(ref: NostrProtocol.ThreadReference): String? {
+        val rootId = ref.rootEventID.lowercase()
+        _posts.value.firstOrNull { it.id == rootId }?.geohash?.takeIf { it.isNotEmpty() }?.let { return it }
+        val parentId = ref.replyEventID?.lowercase() ?: return null
+        return _repliesByRootId.value[rootId]?.firstOrNull { it.id == parentId }
+            ?.geohash?.takeIf { it.isNotEmpty() }
     }
 
     /**

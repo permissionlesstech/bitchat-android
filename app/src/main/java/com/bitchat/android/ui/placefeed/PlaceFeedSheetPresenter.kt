@@ -162,8 +162,10 @@ fun PlaceFeedSheetPresenter(
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
-    // Drafts survive navigation; a thread draft is per root.
-    val feedDraft = rememberPlaceFeedDraft()
+    // Drafts survive navigation between routes; a thread draft is per root. They belong to the
+    // current place and are dropped when it changes or is cleared (including by a panic reset).
+    val drafts = rememberPlaceFeedDrafts(place?.geohash)
+    val feedDraft = drafts.feed
     // Changing a default in settings mid-session applies to the open feed draft too.
     val defaultIdentity by PlaceFeedPreferences.postingIdentityMode.collectAsStateWithLifecycle()
     val defaultExpiry by PlaceFeedPreferences.defaultExpiry.collectAsStateWithLifecycle()
@@ -171,8 +173,6 @@ fun PlaceFeedSheetPresenter(
     LaunchedEffect(defaultExpiry) { feedDraft.expiry = defaultExpiry }
     val currentRoute = backStack.last()
     val threadRootId = (currentRoute as? PlaceFeedRoute.Thread)?.rootId
-    val threadDraft = rememberPlaceFeedDraft(threadRootId)
-    var replyTarget by remember(threadRootId) { mutableStateOf<PlaceFeedPost?>(null) }
 
     // Pull-to-refresh: ends when the re-requested backlog completes (EOSE, the manager's bounded
     // fallback, or an immediate no-relay result), never later than PULL_REFRESH_TIMEOUT_MS.
@@ -361,9 +361,7 @@ fun PlaceFeedSheetPresenter(
         )
     }
 
-    fun sendReply(root: PlaceFeedPost) {
-        val draft = threadDraft
-        val replyingTo = replyTarget
+    fun sendReply(root: PlaceFeedPost, draft: PlaceFeedDraft, replyingTo: PlaceFeedPost?) {
         manager.sendPost(
             content = draft.text,
             nickname = nickname,
@@ -375,12 +373,7 @@ fun PlaceFeedSheetPresenter(
                 replyEventID = replyingTo?.id,
                 replyAuthorPubkey = (replyingTo ?: root).pubkey
             ),
-            onComplete = { ok ->
-                if (ok) {
-                    draft.clear()
-                    replyTarget = null
-                }
-            }
+            onComplete = { ok -> if (ok) draft.clear() }
         )
     }
 
@@ -488,14 +481,22 @@ fun PlaceFeedSheetPresenter(
                     is PlaceFeedRoute.Thread -> {
                         val root = posts.firstOrNull { it.id.equals(route.rootId, ignoreCase = true) }
                             ?.takeIf { it.pubkey.lowercase() !in blocked }
+                        // Looked up by this route's root (not the current route), so the view stays
+                        // bound to its own draft while animating out.
+                        val threadDraft = drafts.thread(route.rootId)
+                        val replies = visibleReplies(route.rootId)
+                        // The chosen reply, if it is still in the thread; otherwise reply to the root.
+                        val replyTarget = threadDraft.replyTargetId?.let { id ->
+                            replies.firstOrNull { it.id.equals(id, ignoreCase = true) }
+                        }
                         PlaceFeedThreadView(
                             root = root,
-                            replies = visibleReplies(route.rootId),
+                            replies = replies,
                             ui = ui,
                             draft = threadDraft,
                             replyTarget = replyTarget,
-                            onReplyTargetChange = { replyTarget = it },
-                            onSend = { root?.let(::sendReply) },
+                            onReplyTargetChange = { threadDraft.replyTargetId = it?.id },
+                            onSend = { root?.let { sendReply(it, threadDraft, replyTarget) } },
                             onBack = ::pop,
                             onClose = dismiss
                         )
@@ -614,7 +615,9 @@ fun PlaceFeedSheetPresenter(
                     manager.deletePost(post)
                     pendingDelete = null
                     if (!post.isReply && (currentRoute as? PlaceFeedRoute.Thread)?.rootId == post.id) pop()
-                    if (replyTarget?.id == post.id) replyTarget = null
+                    threadRootId?.let { drafts.thread(it) }
+                        ?.takeIf { it.replyTargetId.equals(post.id, ignoreCase = true) }
+                        ?.replyTargetId = null
                 }) {
                     Text(
                         text = stringResource(R.string.place_feed_action_delete),
