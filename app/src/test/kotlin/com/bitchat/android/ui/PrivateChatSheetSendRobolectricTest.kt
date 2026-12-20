@@ -9,9 +9,16 @@ import com.bitchat.android.mesh.PeerFingerprintManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationRepository
 import com.bitchat.android.services.InMemoryConversationStorageCipher
+import com.bitchat.android.services.MessageOutboxStore
+import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
+import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertNotNull
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -35,6 +42,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.UUID
+import com.bitchat.android.services.DataManager
+import com.bitchat.android.service.notifications.NotificationManager
 
 /**
  * Text typed into a private-chat sheet is addressed to that sheet's peer. It must reach that
@@ -45,6 +54,7 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateChatSheetSendRobolectricTest {
     private val dispatcher = StandardTestDispatcher()
+    private lateinit var sessionScope: CoroutineScope
     private val application: Application = RuntimeEnvironment.getApplication()
     private val blockedPeerID = "1111111111111111"
     private val otherPeerID = "2222222222222222"
@@ -63,6 +73,14 @@ class PrivateChatSheetSendRobolectricTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         AppStateStore.clear()
+        MessageRouter.disableSchedulerForTesting = true
+        MessageRouter.resetForTesting()
+        MessageRouter.outboxStoreFactory = {
+            MessageOutboxStore(
+                File(application.cacheDir, "sheet-send-outbox-${UUID.randomUUID()}.sealed"),
+                InMemoryConversationStorageCipher()
+            )
+        }
         mesh = mock()
         whenever(mesh.myPeerID).thenReturn("aaaaaaaaaaaaaaaa")
         whenever(mesh.getPeerNicknames()).thenReturn(emptyMap())
@@ -72,7 +90,13 @@ class PrivateChatSheetSendRobolectricTest {
         notificationConstruction = Mockito.mockConstruction(NotificationManager::class.java)
         // Built lazily on an IO thread otherwise, where the thread-scoped stub above does not apply.
         SeenMessageStore.getInstance(application)
-        viewModel = ChatViewModel(application, mock<BluetoothMeshService>(), mesh)
+        sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        viewModel = ChatViewModel.createForTest(
+            application = application,
+            bluetoothMeshService = mock<BluetoothMeshService>(),
+            unifiedMeshService = mesh,
+            scope = sessionScope
+        )
         // Set after construction, which installs the keystore-backed repository.
         conversationRepository = ConversationRepository(
             context = application,
@@ -90,6 +114,7 @@ class PrivateChatSheetSendRobolectricTest {
 
     @After
     fun tearDown() {
+        sessionScope.cancel()
         AppStateStore.setConversationRepositoryForTest(null)
         conversationRepository.closeForTest()
         application.deleteDatabase(conversationDatabaseName)
@@ -97,6 +122,8 @@ class PrivateChatSheetSendRobolectricTest {
         identityConstruction.close()
         PeerFingerprintManager.getInstance().clearAllFingerprints()
         DataManager(application).removeBlockedUser(blockedFingerprint)
+        MessageRouter.resetForTesting()
+        MessageRouter.disableSchedulerForTesting = false
         AppStateStore.clear()
         Dispatchers.resetMain()
     }
@@ -180,6 +207,80 @@ class PrivateChatSheetSendRobolectricTest {
 
         assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
     }
+
+    @Test
+    fun `deletePrivateConversation cancels pending outbox messages for deleted peer only`() = runTest(dispatcher) {
+        viewModel.showPrivateChatSheet(otherPeerID)
+        viewModel.sendPrivateChatSheetMessage(otherPeerID, "pending delete me")
+        viewModel.showPrivateChatSheet(previousPeerID)
+        viewModel.sendPrivateChatSheetMessage(previousPeerID, "pending keep me")
+        runCurrent()
+
+        val router = MessageRouter.tryGetInstance()
+        assertNotNull(router)
+        assertEquals(2, router!!.pendingMessageCount())
+
+        val deletion = viewModel.deletePrivateConversation(otherPeerID)
+        assertNotNull(deletion)
+        assertEquals(1, router.pendingMessageCount())
+    }
+
+    @Test
+    fun `opening chat B via showPrivateChatSheet while chat A is open clears current peer when B closes`() =
+        runTest(dispatcher) {
+            viewModel.showPrivateChatSheet(previousPeerID)
+            viewModel.startPrivateChat(previousPeerID)
+            runCurrent()
+
+            // Simulates notification intent switching directly to chat B while chat A is open.
+            viewModel.showPrivateChatSheet(otherPeerID)
+            viewModel.startPrivateChat(otherPeerID)
+            runCurrent()
+
+            // Disposing stale chat A must not clear newly opened chat B.
+            viewModel.endPrivateChatIfShowing(previousPeerID)
+            assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
+            assertEquals(otherPeerID, viewModel.selectedPrivateChatPeer.value)
+
+            // Closing chat B must clear both sheetPeer and notificationManager current peer.
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            assertEquals(null, viewModel.privateChatSheetPeer.value)
+            assertEquals(null, viewModel.selectedPrivateChatPeer.value)
+            val notificationManager = notificationConstruction.constructed().single()
+            verify(notificationManager).setCurrentPrivateChatPeer(null)
+        }
+
+    @Test
+    fun `startPrivateChat without prior showPrivateChatSheet syncs sheetPeer so closing clears current peer`() =
+        runTest(dispatcher) {
+            viewModel.startPrivateChat(otherPeerID)
+            runCurrent()
+            assertEquals(otherPeerID, viewModel.privateChatSheetPeer.value)
+
+            viewModel.endPrivateChatIfShowing(otherPeerID)
+            assertNull(viewModel.privateChatSheetPeer.value)
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+            val notificationManager = notificationConstruction.constructed().single()
+            verify(notificationManager).setCurrentPrivateChatPeer(null)
+        }
+
+    @Test
+    fun `startPrivateChat for restored blocked peer without sheetPeer still triggers close callback`() =
+        runTest(dispatcher) {
+            var closedConversationID: String? = null
+            val sessionField = ChatViewModel::class.java.getDeclaredField("privateChatSession").apply {
+                isAccessible = true
+            }
+            val privateChatSession = sessionField.get(viewModel) as com.bitchat.android.ui.session.PrivateChatSession
+            privateChatSession.onClosePrivateChat = { closedConversationID = it }
+
+            viewModel.startPrivateChat(blockedPeerID)
+            runCurrent()
+
+            assertEquals(blockedPeerID, closedConversationID)
+            assertNull(viewModel.privateChatSheetPeer.value)
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+        }
 
     private fun sentTextIn(conversationID: String): List<String> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()

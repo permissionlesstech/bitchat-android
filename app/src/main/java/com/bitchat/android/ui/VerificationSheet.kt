@@ -94,7 +94,8 @@ fun VerificationSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    targetPeerID: String? = null
 ) {
     if (!isPresented) return
 
@@ -108,9 +109,8 @@ fun VerificationSheet(
         viewModel.buildMyQRString(nickname, npub)
     }
 
-    BitchatBottomSheet(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
+    BitchatScreenContainer(
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
@@ -188,15 +188,15 @@ fun VerificationSheet(
             }
             
             // Unverify Action
-            val peerID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+            val peerID = targetPeerID
             val fingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
             
             if (peerID != null) {
-                val fingerprint = viewModel.getMeshPeerFingerprint(peerID!!)
+                val fingerprint = viewModel.getMeshPeerFingerprint(peerID)
                 if (fingerprint != null && fingerprints.contains(fingerprint)) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = { viewModel.unverifyFingerprint(peerID!!) },
+                        onClick = { viewModel.unverifyFingerprint(peerID) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer

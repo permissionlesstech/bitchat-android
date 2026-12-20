@@ -10,7 +10,7 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.ui.NotificationManager
+import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

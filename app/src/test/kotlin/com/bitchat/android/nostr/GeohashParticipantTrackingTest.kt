@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.ui.ChatState
-import com.bitchat.android.ui.DataManager
+import com.bitchat.android.services.DataManager
 import com.bitchat.android.ui.sectionGeohashPeople
 import java.util.Date
 import java.util.concurrent.Executors

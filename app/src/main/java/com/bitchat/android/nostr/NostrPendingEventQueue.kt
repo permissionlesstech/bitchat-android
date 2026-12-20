@@ -106,6 +106,22 @@ internal class NostrPendingEventQueue(
         }
     }
 
+    /** Removes [relayUrl] from pending deliveries owned by any owner in [owners]. */
+    fun removeRelayForOwners(relayUrl: String, owners: Set<String>) {
+        if (owners.isEmpty()) return
+        synchronized(lock) {
+            val iterator = entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                val entryOwner = entry.owner ?: ""
+                if (entryOwner in owners) {
+                    entry.pendingRelayUrls.remove(relayUrl)
+                    if (entry.pendingRelayUrls.isEmpty()) iterator.remove()
+                }
+            }
+        }
+    }
+
     fun removeLiveLocationEvents() {
         synchronized(lock) {
             entries.removeAll { it.liveLocationToken != null }

@@ -5,6 +5,7 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoriteControlMessage
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.PeerCapabilities
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.wifiaware.WifiAwareController
 import kotlinx.coroutines.CoroutineScope
@@ -330,13 +331,14 @@ class UnifiedMeshService(
     override fun getPeerInfo(peerID: String): PeerInfo? {
         val ble = try { bluetooth.getPeerInfo(peerID) } catch (_: Exception) { null }
         val wifi = try { wifiService()?.getPeerInfo(peerID) } catch (_: Exception) { null }
-        return when {
-            ble?.isConnected == true && hasEstablishedSessionOnBluetooth(peerID) -> ble
-            wifi?.isConnected == true && wifiService()?.hasEstablishedSession(peerID) == true -> wifi
-            ble?.isConnected == true -> ble
-            wifi?.isConnected == true -> wifi
-            else -> ble ?: wifi
+        val (primary, secondary) = when {
+            ble?.isConnected == true && hasEstablishedSessionOnBluetooth(peerID) -> ble to wifi
+            wifi?.isConnected == true && wifiService()?.hasEstablishedSession(peerID) == true -> wifi to ble
+            ble?.isConnected == true -> ble to wifi
+            wifi?.isConnected == true -> wifi to ble
+            else -> (ble ?: wifi) to (if (ble != null) wifi else null)
         }
+        return mergeTransportPeerInfo(primary, secondary)
     }
 
     override fun updatePeerInfo(
@@ -420,8 +422,12 @@ class UnifiedMeshService(
     }
 
     override fun clearAllInternalData() {
+        announcementJob?.cancel()
+        announcementJob = null
+        delegate = null
+        try { WifiAwareController.stopForPanic() } catch (_: Exception) { }
         try { bluetooth.clearAllInternalData() } catch (_: Exception) { }
-        try { wifiService()?.clearAllInternalData() } catch (_: Exception) { }
+        try { com.bitchat.android.service.MeshServiceHolder.clearForPanic() } catch (_: Exception) { }
     }
 
     override fun clearAllEncryptionData(): Boolean {
@@ -492,9 +498,9 @@ class UnifiedMeshService(
 
     private fun isBleEnabled(): Boolean {
         return try {
-            com.bitchat.android.ui.debug.DebugSettingsManager.getInstance().bleEnabled.value
+            com.bitchat.android.diagnostics.DebugSettingsManager.getInstance().bleEnabled.value
         } catch (_: Exception) {
-            try { com.bitchat.android.ui.debug.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
+            try { com.bitchat.android.diagnostics.DebugPreferenceManager.getBleEnabled(true) } catch (_: Exception) { true }
         }
     }
 
@@ -522,4 +528,81 @@ class UnifiedMeshService(
     private fun hasEstablishedSessionOnBluetooth(peerID: String): Boolean {
         return try { bluetooth.hasEstablishedSession(peerID) } catch (_: Exception) { false }
     }
+}
+
+/**
+ * Reconciles peer state across BLE and Wi-Fi Aware when both transports know the same peer.
+ *
+ * [primary] keeps ownership of static/Noise-authenticated capabilities and connection preference.
+ * When [secondary] is connected and holds a verified announcement proving the exact same Noise
+ * and Ed25519 keys, fresher dynamic bridge/gateway state (GATEWAY | BRIDGE bits and TLV 0x06
+ * rendezvous cell) is folded into the returned [PeerInfo] so neither transport silently hides
+ * runtime bridge/gateway toggles.
+ */
+internal fun mergeTransportPeerInfo(primary: PeerInfo?, secondary: PeerInfo?): PeerInfo? {
+    if (primary == null) return secondary
+    if (secondary == null || !secondary.isConnected || !secondary.hasVerifiedAnnouncement) {
+        return primary
+    }
+    val primaryNoise = primary.noisePublicKey
+    val secondaryNoise = secondary.noisePublicKey
+    val primarySigning = primary.signingPublicKey
+    val secondarySigning = secondary.signingPublicKey
+    val sameVerifiedIdentity =
+        primaryNoise != null && secondaryNoise != null && primaryNoise.contentEquals(secondaryNoise) &&
+            primarySigning != null && secondarySigning != null && primarySigning.contentEquals(secondarySigning)
+    if (!sameVerifiedIdentity) return primary
+
+    // Primary only has Noise PEER_STATE so far, while secondary already verified a matching ANNOUNCE.
+    if (!primary.hasVerifiedAnnouncement) {
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .withDynamicRuntimeFrom(secondaryCaps)
+        }
+        return primary.copy(
+            nickname = if (primary.isVerifiedNickname) primary.nickname else secondary.nickname,
+            isVerifiedNickname = primary.isVerifiedNickname || secondary.isVerifiedNickname,
+            capabilities = mergedCaps,
+            hasVerifiedAnnouncement = true,
+            verifiedAnnouncementNoisePublicKey = secondary.verifiedAnnouncementNoisePublicKey?.copyOf(),
+            bridgeGeohash = secondary.bridgeGeohash,
+            verifiedAnnouncementAtMs = secondary.verifiedAnnouncementAtMs
+        )
+    }
+
+    // Both transports have verified announcements for the same identity: prefer the fresher
+    // announcement's dynamic runtime bridge/gateway bits and rendezvous cell (supports both ON and OFF).
+    if (secondary.verifiedAnnouncementAtMs > primary.verifiedAnnouncementAtMs) {
+        val primaryCaps = primary.capabilities
+        val secondaryCaps = secondary.capabilities
+        val mergedCaps = when {
+            primaryCaps == null && secondaryCaps == null -> null
+            else -> (primaryCaps ?: PeerCapabilities.NONE)
+                .replacingDynamicRuntimeFrom(secondaryCaps)
+        }
+        return primary.copy(
+            capabilities = mergedCaps,
+            bridgeGeohash = secondary.bridgeGeohash,
+            verifiedAnnouncementAtMs = secondary.verifiedAnnouncementAtMs
+        )
+    }
+
+    // Equal/unset timestamps (e.g. legacy callers): preserve dynamic runtime bits and cell if primary lacks them.
+    if (primary.verifiedAnnouncementAtMs == 0L && secondary.verifiedAnnouncementAtMs == 0L) {
+        val primaryCaps = primary.capabilities
+        val mergedCaps = primaryCaps?.withDynamicRuntimeFrom(secondary.capabilities)
+            ?: secondary.capabilities
+        val mergedCell = primary.bridgeGeohash ?: secondary.bridgeGeohash
+        if (mergedCaps != primaryCaps || mergedCell != primary.bridgeGeohash) {
+            return primary.copy(
+                capabilities = mergedCaps,
+                bridgeGeohash = mergedCell
+            )
+        }
+    }
+
+    return primary
 }
