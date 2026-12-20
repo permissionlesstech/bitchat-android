@@ -406,7 +406,8 @@ class MeshCore(
                 signingPublicKey: ByteArray,
                 isVerified: Boolean,
                 capabilities: com.bitchat.android.model.PeerCapabilities?,
-                bridgeGeohash: String?
+                bridgeGeohash: String?,
+                announcementAtMs: Long
             ): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(
                     peerID,
@@ -415,7 +416,8 @@ class MeshCore(
                     signingPublicKey,
                     isVerified,
                     capabilities,
-                    bridgeGeohash
+                    bridgeGeohash,
+                    announcementAtMs
                 )
             }
 
@@ -622,6 +624,10 @@ class MeshCore(
                 routed: RoutedPacket,
                 directedToUs: Boolean
             ): Boolean = messageHandler.handleNostrCarrier(routed, directedToUs)
+
+            override suspend fun handleNostrCarrierForRelay(
+                routed: RoutedPacket
+            ): Boolean = messageHandler.handleNostrCarrierForRelay(routed)
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)

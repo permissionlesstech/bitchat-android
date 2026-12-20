@@ -205,6 +205,7 @@ internal class CarrierRelayEngine(
 
     private val downlinkSendTimes = ArrayDeque<Long>()
     private var downlinkDrainScheduled = false
+    private var downlinkDrainGeneration = 0L
 
     fun isFresh(event: NostrEvent): Boolean {
         val eventMs = event.createdAt.toLong() * 1000L
@@ -324,7 +325,9 @@ internal class CarrierRelayEngine(
             (60_000L - (nowMs() - oldest)).coerceAtLeast(50L)
         }
         downlinkDrainScheduled = true
+        val gen = ++downlinkDrainGeneration
         scheduleTimer(delayMs) {
+            if (gen != downlinkDrainGeneration) return@scheduleTimer
             downlinkDrainScheduled = false
             drainPendingDownlinks(shouldSuppressAtSend, emitBroadcast)
         }
@@ -334,6 +337,8 @@ internal class CarrierRelayEngine(
         _queuedUplinks.clear()
         _pendingDownlinks.clear()
         uplinkRate.clear()
+        downlinkDrainScheduled = false
+        downlinkDrainGeneration++
     }
 
     fun resetAll() {
@@ -342,7 +347,6 @@ internal class CarrierRelayEngine(
         publishedEventIds.clear()
         rebroadcastEventIds.clear()
         downlinkSendTimes.clear()
-        downlinkDrainScheduled = false
         signatureRate.reset()
     }
 }

@@ -470,7 +470,8 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             signingPublicKey = signingPublicKey,
             isVerified = true,
             capabilities = announcement.capabilities,
-            bridgeGeohash = announcement.bridgeGeohash
+            bridgeGeohash = announcement.bridgeGeohash,
+            announcementAtMs = packetTs
         ) ?: false
 
         try {
@@ -501,6 +502,26 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
             return !directedToUs && !carrier.direction.isDirected && carrier.hasValidGeohash()
         }
         return handler.onNostrCarrier(routed.packet.payload, peerID, directedToUs)
+    }
+
+    /**
+     * Verifies a directed `NOSTR_CARRIER` (0x28) addressed to another peer before relaying.
+     *
+     * Phones run full structural, kind, geohash, freshness, tag-matching, and Schnorr signature
+     * verification through the bounded runtime queue without depositing or injecting locally.
+     * Builds without the Nostr/secp256k1 stack (Wear OS) fail closed on TLV framing, directed
+     * addressing mode, and canonical geohash.
+     */
+    suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean {
+        val peerID = routed.peerID ?: return false
+        if (peerID == myPeerID) return false
+        val handler = MeshBridgeTraffic.handler
+        if (handler == null) {
+            val carrier = com.bitchat.android.model.NostrCarrierPacket.decode(routed.packet.payload)
+                ?: return false
+            return carrier.direction.isDirected && carrier.hasValidGeohash()
+        }
+        return handler.verifyDirectedNostrCarrierForRelay(routed.packet.payload, peerID)
     }
 
     /**
@@ -870,7 +891,8 @@ interface MessageHandlerDelegate {
         signingPublicKey: ByteArray,
         isVerified: Boolean,
         capabilities: com.bitchat.android.model.PeerCapabilities? = null,
-        bridgeGeohash: String? = null
+        bridgeGeohash: String? = null,
+        announcementAtMs: Long = System.currentTimeMillis()
     ): Boolean
     
     // Packet operations

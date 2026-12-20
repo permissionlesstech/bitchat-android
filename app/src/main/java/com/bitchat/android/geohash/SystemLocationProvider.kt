@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.ActivityCompat
 
@@ -20,7 +21,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
     }
 
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val handler = android.os.Handler(Looper.getMainLooper())
     
     // Map to keep track of listeners to unregister them later
     private val activeListeners = mutableMapOf<(Location) -> Unit, LocationListener>()
@@ -146,7 +147,7 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
                             activeOneShotRunnables[callback] = timeoutRunnable
                         }
                         
-                        locationManager.requestSingleUpdate(provider, listener, null)
+                        locationManager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
                         handler.postDelayed(timeoutRunnable, 30000L) // 30s timeout
                     }
                     providerFound = true
@@ -196,7 +197,8 @@ internal class SystemLocationProvider(private val context: Context) : LocationPr
                         provider,
                         intervalMs,
                         minDistanceMeters,
-                        listener
+                        listener,
+                        Looper.getMainLooper()
                     )
                     registered = true
                     Log.d(TAG, "Registered updates for $provider")

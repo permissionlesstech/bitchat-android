@@ -524,6 +524,89 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         )
     }
 
+    @Test
+    fun `closing rendezvous subscription before lease replacement releases dropped relay and observeOnly avoids dedup poisoning`() {
+        val sharedRelay = "wss://geo-rv-shared.example"
+        val droppedRelay = "wss://geo-rv-dropped.example"
+        val replacementRelay = "wss://geo-rv-new.example"
+        var activeCellRelays = listOf(sharedRelay, droppedRelay)
+        val manager = newManager(
+            closestRelaysForGeohash = { _, n -> activeCellRelays.take(n) }
+        )
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+
+        LiveLocationPrivacyGate.update(true)
+        val token = requireNotNull(LiveLocationPrivacyGate.captureToken())
+
+        // 1. Acquire live rendezvous lease and open an observeOnly subscription targeting both relays.
+        val firstLease = manager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruy"),
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = token
+        )
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf(sharedRelay, droppedRelay), firstLease)
+        val (sharedWs, sharedListener) = openRelay(sharedRelay)
+        val (droppedWs, _) = openRelay(droppedRelay)
+
+        val receivedEvents = mutableListOf<NostrEvent>()
+        val firstSubId = "mesh-bridge-rendezvous-1"
+        manager.subscribe(
+            filter = NostrFilter.bridgeRendezvous(cells = setOf("u4pruy")),
+            id = firstSubId,
+            handler = { receivedEvents += it },
+            targetRelayUrls = firstLease,
+            owner = "mesh-bridge",
+            liveLocationToken = token,
+            observeOnly = true
+        )
+        dispatcher.scheduler.runCurrent()
+
+        // 2. Verify observeOnly = true prevents a malicious relay from poisoning NostrEventDeduplicator
+        //    with a forged event reusing a genuine event's ID.
+        val forgedFrame =
+            """["EVENT","$firstSubId",{"id":"dup-id-1","pubkey":"${"aa".repeat(32)}","created_at":1700000000,"kind":20000,"tags":[["r","u4pruy"]],"content":"forged","sig":"${"00".repeat(64)}"}]"""
+        val genuineFrame =
+            """["EVENT","$firstSubId",{"id":"dup-id-1","pubkey":"${"bb".repeat(32)}","created_at":1700000000,"kind":20000,"tags":[["r","u4pruy"]],"content":"genuine","sig":"${"11".repeat(64)}"}]"""
+        sharedListener.onMessage(sharedWs, forgedFrame)
+        sharedListener.onMessage(sharedWs, genuineFrame)
+        assertEquals(listOf("forged", "genuine"), receivedEvents.map { it.content })
+
+        // 3. Directory refresh drops droppedRelay and introduces replacementRelay.
+        //    Closing the previous rendezvous subscription BEFORE replacing the lease ensures
+        //    droppedRelay is not pinned by activeSubscriptions and is immediately closed + removed
+        //    from relaysList and liveLocationRelayTokens.
+        activeCellRelays = listOf(sharedRelay, replacementRelay)
+        manager.unsubscribe(firstSubId)
+        val secondLease = manager.acquireGeohashRelayLease(
+            leaseKey = "mesh-bridge-rendezvous",
+            geohashes = listOf("u4pruy"),
+            nRelays = 5,
+            includeDefaults = false,
+            liveLocationToken = token
+        )
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(sharedRelay, replacementRelay), secondLease)
+        assertTrue("droppedRelay WebSocket must be closed on lease replacement", droppedWs.closed)
+        assertFalse(
+            "droppedRelay must be removed from relaysList",
+            droppedRelay in manager.getRelayStatuses().map { it.url }
+        )
+        assertFalse("sharedRelay must stay open", sharedWs.closed)
+
+        val liveTokensField = NostrRelayManager::class.java.getDeclaredField("liveLocationRelayTokens")
+        liveTokensField.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val liveTokens = liveTokensField.get(manager) as Map<String, Long>
+        assertFalse("droppedRelay must be removed from liveLocationRelayTokens", droppedRelay in liveTokens)
+        assertEquals(token, liveTokens[sharedRelay])
+        assertEquals(token, liveTokens[replacementRelay])
+    }
+
     private fun newManager(
         closestRelaysForGeohash: (String, Int) -> List<String> = RelayDirectory::closestRelaysForGeohash,
         ephemeralUplinkIdleTimeoutMs: Long = NostrRelayManager.EPHEMERAL_UPLINK_IDLE_RELEASE_MS

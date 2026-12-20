@@ -59,9 +59,18 @@ interface MeshBridgeTrafficHandler {
      *
      * Suspends through bounded structural, kind, canonical geohash, freshness, and Schnorr
      * signature verification and returns true only when verification succeeds so the packet
-     * processor never refreshes peer liveness or relays forged/malformed carriers.
+     * processor never relays forged/malformed carriers.
      */
     suspend fun onNostrCarrier(payload: ByteArray, fromPeerID: String, directedToUs: Boolean): Boolean
+
+    /**
+     * Verifies a directed `NOSTR_CARRIER` (0x28) addressed to another peer before mesh relay.
+     *
+     * Suspends through the same bounded queue, structural, kind, canonical geohash, freshness,
+     * tag-matching, and Schnorr verification checks as [onNostrCarrier], without depositing,
+     * publishing, or injecting locally.
+     */
+    suspend fun verifyDirectedNostrCarrierForRelay(payload: ByteArray, fromPeerID: String): Boolean
 }
 
 object MeshBridgeTraffic {

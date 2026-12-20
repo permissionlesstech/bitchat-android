@@ -485,7 +485,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 signingPublicKey: ByteArray,
                 isVerified: Boolean,
                 capabilities: com.bitchat.android.model.PeerCapabilities?,
-                bridgeGeohash: String?
+                bridgeGeohash: String?,
+                announcementAtMs: Long
             ): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(
                     peerID,
@@ -494,7 +495,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                     signingPublicKey,
                     isVerified,
                     capabilities,
-                    bridgeGeohash
+                    bridgeGeohash,
+                    announcementAtMs
                 )
             }
 
@@ -782,6 +784,10 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
                 routed: RoutedPacket,
                 directedToUs: Boolean
             ): Boolean = messageHandler.handleNostrCarrier(routed, directedToUs)
+
+            override suspend fun handleNostrCarrierForRelay(
+                routed: RoutedPacket
+            ): Boolean = messageHandler.handleNostrCarrierForRelay(routed)
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
