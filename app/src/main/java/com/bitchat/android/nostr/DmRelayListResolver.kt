@@ -39,6 +39,8 @@ class DmRelayListResolver internal constructor(
         const val DEFAULT_QUERY_COOLDOWN_MS = 10 * 60 * 1000L
         private const val MAX_TRACKED_PUBKEYS = 1024
         private const val MAX_CONCURRENT_LOOKUPS = 8
+        /** A group send needs up to one lookup per member; groups hold at most 64. */
+        private const val MAX_PENDING_LOOKUPS = 128
         private val HEX_64_REGEX = Regex("^[0-9a-f]{64}$")
 
         @Volatile
@@ -79,18 +81,10 @@ class DmRelayListResolver internal constructor(
     private val lastQueriedAtMs = LinkedHashMap<String, Long>()
     private val bestCreatedAtByPubkey = LinkedHashMap<String, Int>()
     private val inFlight = ConcurrentHashMap<String, ActiveLookup>()
+    /** Lookups waiting for a free slot, oldest first, with their waiters. Guarded by [lock]. */
+    private val pendingLookups = LinkedHashMap<String, MutableList<(List<String>) -> Unit>>()
     private val generation = AtomicLong(0L)
 
-    /**
-     * Triggers a bounded one-shot kind-10050 lookup for [pubkeyHex] unless one was performed
-     * within [queryCooldownMs].
-     *
-     * [onResolved] receives the stored (sanitized) relay list once, when a newer list is found.
-     * If a lookup for [pubkeyHex] is already in flight, [onResolved] joins it instead of being
-     * dropped. It is not called when the lookup is skipped, times out or finds nothing.
-     *
-     * Returns `true` if a new subscription was started, `false` if skipped or joined.
-     */
     /**
      * Refreshes [pubkeyHex]'s kind-10050 list (subject to the cooldown) and passes the inbox
      * relays that [alreadySentTo] lacks to [deliver], so events already published to the default
@@ -107,38 +101,90 @@ class DmRelayListResolver internal constructor(
         }
     }
 
+    /**
+     * Triggers a bounded one-shot kind-10050 lookup for [pubkeyHex] unless one was performed
+     * within [queryCooldownMs].
+     *
+     * [onResolved] receives the stored (sanitized) relay list once, when a newer list is found.
+     * If a lookup for [pubkeyHex] is already in flight or waiting, [onResolved] joins it instead
+     * of being dropped. While [MAX_CONCURRENT_LOOKUPS] lookups run, new ones wait in a queue of
+     * at most [MAX_PENDING_LOOKUPS] keys and start as slots free up; past that, the oldest waiting
+     * key is dropped. [onResolved] is not called when the lookup is skipped, dropped, times out
+     * or finds nothing.
+     *
+     * Returns `true` if a new subscription was started, `false` if skipped, queued or joined.
+     */
     fun resolveIfStale(
         pubkeyHex: String,
         onResolved: ((List<String>) -> Unit)? = null
     ): Boolean {
         val normalized = pubkeyHex.trim().lowercase()
         if (!HEX_64_REGEX.matches(normalized)) return false
+        if (relayTargetsProvider().isEmpty()) return false
 
-        val targets = relayTargetsProvider()
-        if (targets.isEmpty()) return false
-
-        val now = clockMs()
-        val currentGen = generation.get()
-        val lookup: ActiveLookup
-        synchronized(lock) {
+        val lookup = synchronized(lock) {
             inFlight[normalized]?.let { active ->
                 onResolved?.let(active.waiters::add)
                 return false
             }
-            if (inFlight.size >= MAX_CONCURRENT_LOOKUPS) return false
-            val lastQueried = lastQueriedAtMs[normalized]
-            if (lastQueried != null && now - lastQueried < queryCooldownMs) return false
-
-            putBounded(lastQueriedAtMs, normalized, now)
-            lookup = ActiveLookup(
-                subscriptionId = "dm-relays-${normalized.take(12)}-${UUID.randomUUID().toString().take(8)}",
-                generation = currentGen,
-                waiters = listOfNotNull(onResolved).toMutableList()
-            )
-            inFlight[normalized] = lookup
+            pendingLookups[normalized]?.let { waiters ->
+                onResolved?.let(waiters::add)
+                return false
+            }
+            if (isCoolingDownLocked(normalized)) return false
+            if (inFlight.size >= MAX_CONCURRENT_LOOKUPS) {
+                while (pendingLookups.size >= MAX_PENDING_LOOKUPS) {
+                    val oldest = pendingLookups.keys.firstOrNull() ?: break
+                    pendingLookups.remove(oldest)
+                }
+                pendingLookups[normalized] = listOfNotNull(onResolved).toMutableList()
+                return false
+            }
+            beginLookupLocked(normalized, listOfNotNull(onResolved))
         }
-        val subscriptionId = lookup.subscriptionId
+        runLookup(normalized, lookup)
+        return true
+    }
 
+    private fun isCoolingDownLocked(normalizedPubkey: String): Boolean {
+        val lastQueried = lastQueriedAtMs[normalizedPubkey] ?: return false
+        return clockMs() - lastQueried < queryCooldownMs
+    }
+
+    private fun beginLookupLocked(
+        normalizedPubkey: String,
+        waiters: List<(List<String>) -> Unit>
+    ): ActiveLookup {
+        putBounded(lastQueriedAtMs, normalizedPubkey, clockMs())
+        val lookup = ActiveLookup(
+            subscriptionId = "dm-relays-${normalizedPubkey.take(12)}-${UUID.randomUUID().toString().take(8)}",
+            generation = generation.get(),
+            waiters = waiters.toMutableList()
+        )
+        inFlight[normalizedPubkey] = lookup
+        return lookup
+    }
+
+    /** Starts queued lookups while slots are free. Returns them to be run outside [lock]. */
+    private fun startQueuedLookupsLocked(): List<Pair<String, ActiveLookup>> {
+        val started = mutableListOf<Pair<String, ActiveLookup>>()
+        while (inFlight.size < MAX_CONCURRENT_LOOKUPS) {
+            val next = pendingLookups.keys.firstOrNull() ?: break
+            val waiters = pendingLookups.remove(next) ?: continue
+            if (inFlight.containsKey(next) || isCoolingDownLocked(next)) continue
+            started += next to beginLookupLocked(next, waiters)
+        }
+        return started
+    }
+
+    private fun runLookup(normalized: String, lookup: ActiveLookup) {
+        val subscriptionId = lookup.subscriptionId
+        val lookupGeneration = lookup.generation
+        val targets = relayTargetsProvider()
+        if (targets.isEmpty()) {
+            finishLookup(normalized, subscriptionId)
+            return
+        }
         val filter = NostrFilter.dmRelayListsFor(listOf(normalized), limit = 1)
 
         lookup.job = scope.launch {
@@ -148,13 +194,13 @@ class DmRelayListResolver internal constructor(
 
         runCatching {
             subscribe(filter, subscriptionId, targets) { event ->
-                if (generation.get() != currentGen) return@subscribe
+                if (generation.get() != lookupGeneration) return@subscribe
                 if (!event.pubkey.equals(normalized, ignoreCase = true)) return@subscribe
                 val parsedRelays = NostrProtocol.parseDmRelayList(event)
                 if (parsedRelays.isEmpty()) return@subscribe
 
                 val isNewer = synchronized(lock) {
-                    if (generation.get() != currentGen) return@synchronized false
+                    if (generation.get() != lookupGeneration) return@synchronized false
                     val previousCreatedAt = bestCreatedAtByPubkey[normalized]
                     // A repeat of the version already seen must not end the lookup: another
                     // relay may still deliver the replacement list within the timeout.
@@ -176,8 +222,6 @@ class DmRelayListResolver internal constructor(
         }.onFailure {
             finishLookup(normalized, subscriptionId)
         }
-
-        return true
     }
 
     /** Cancels all active lookups and clears cached query state (called during panic wipe). */
@@ -186,6 +230,7 @@ class DmRelayListResolver internal constructor(
         val active = synchronized(lock) {
             lastQueriedAtMs.clear()
             bestCreatedAtByPubkey.clear()
+            pendingLookups.clear()
             val snapshot = inFlight.values.toList()
             inFlight.clear()
             snapshot
@@ -201,15 +246,17 @@ class DmRelayListResolver internal constructor(
         normalizedPubkey: String,
         subscriptionId: String
     ): List<(List<String>) -> Unit> {
-        val (removed, waiters) = synchronized(lock) {
+        val (removed, waiters, started) = synchronized(lock) {
             val current = inFlight[normalizedPubkey]
                 ?.takeIf { it.subscriptionId == subscriptionId }
                 ?: return emptyList()
             inFlight.remove(normalizedPubkey)
-            current to current.waiters.toList().also { current.waiters.clear() }
+            val waiters = current.waiters.toList().also { current.waiters.clear() }
+            Triple(current, waiters, startQueuedLookupsLocked())
         }
         removed.job?.cancel()
         runCatching { unsubscribe(removed.subscriptionId) }
+        started.forEach { (pubkey, lookup) -> runLookup(pubkey, lookup) }
         return waiters
     }
 

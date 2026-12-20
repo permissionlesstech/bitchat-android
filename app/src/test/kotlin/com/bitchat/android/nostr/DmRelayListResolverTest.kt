@@ -298,4 +298,61 @@ class DmRelayListResolverTest {
         assertEquals(1, delivered.size)
         resolver.clear()
     }
+
+    @Test
+    fun `lookups beyond the concurrency limit wait and still deliver`() {
+        val dispatcher = StandardTestDispatcher()
+        val testScope = TestScope(dispatcher)
+        val store = NostrPeerInteropStore()
+        val subscribed = mutableListOf<Pair<List<String>, (NostrEvent) -> Unit>>()
+        val resolver = DmRelayListResolver(
+            subscribe = { filter, _, _, handler -> subscribed += filter.authors.orEmpty() to handler },
+            unsubscribe = {},
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { 4_000_000L },
+            lookupTimeoutMs = 4_000L,
+            queryCooldownMs = 60_000L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+        // A group send to ten members who each advertise their own inbox.
+        val members = List(10) { NostrIdentity.generate() }
+        val delivered = mutableMapOf<String, List<String>>()
+        fun inboxOf(member: NostrIdentity) = "wss://inbox-${member.publicKeyHex.take(8)}.example.org"
+        members.forEach { member ->
+            resolver.deliverToMissedInboxRelays(member.publicKeyHex, alreadySentTo = emptyList()) {
+                delivered[member.publicKeyHex] = it
+            }
+        }
+        assertEquals(8, subscribed.size)
+        // A second send to a waiting member joins its queued lookup.
+        var joined: List<String>? = null
+        resolver.deliverToMissedInboxRelays(members[9].publicKeyHex, alreadySentTo = emptyList()) {
+            joined = it
+        }
+
+        fun answer(index: Int) {
+            val member = members[index]
+            subscribed.single { it.first == listOf(member.publicKeyHex) }.second(
+                NostrProtocol.createDmRelayListEvent(listOf(inboxOf(member)), member)
+            )
+        }
+        // An answered lookup hands its slot to the first waiting member.
+        answer(0)
+        assertEquals(9, subscribed.size)
+        answer(8)
+        assertEquals(10, subscribed.size)
+        answer(9)
+        // The unanswered ones time out and nothing else is waiting.
+        testScope.advanceTimeBy(4_001)
+        testScope.runCurrent()
+        assertEquals(10, subscribed.size)
+
+        listOf(0, 8, 9).forEach { index ->
+            val member = members[index]
+            assertEquals(listOf(inboxOf(member)), delivered[member.publicKeyHex])
+        }
+        assertEquals(listOf(inboxOf(members[9])), joined)
+        resolver.clear()
+    }
 }
