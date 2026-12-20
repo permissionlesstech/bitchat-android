@@ -65,4 +65,30 @@ class NostrPeerInteropStoreLoadTest {
         assertFalse(store.isOwnOutgoingRumor(rumorId))
         assertNull(store.mode(knownPeer))
     }
+
+    @Test
+    fun `own outgoing rumors are kept for the whole replay window, not by count`() {
+        val file = folder.newFile("peer_interop.bin").also { it.delete() }
+        val cipher = InMemoryConversationStorageCipher()
+        var now = 1_700_000_000L
+        val store = NostrPeerInteropStore(file, cipher, nowSeconds = { now })
+        fun id(index: Int) = "%064x".format(index)
+
+        // A busy day: more rumors than the old count-based limit of 512.
+        repeat(600) { store.recordOwnOutgoingRumor(id(it)) }
+        now += 47L * 60 * 60
+        store.recordOwnOutgoingRumor(id(600))
+
+        val reloaded = NostrPeerInteropStore(file, cipher, nowSeconds = { now })
+        assertTrue((0..600).all { reloaded.isOwnOutgoingRumor(id(it)) })
+
+        // Past the retention, the first day's rumors can no longer be replayed and are dropped.
+        now += 26L * 60 * 60
+        store.recordOwnOutgoingRumor(id(601))
+        assertFalse(store.isOwnOutgoingRumor(id(0)))
+        assertTrue(store.isOwnOutgoingRumor(id(600)))
+        val afterExpiry = NostrPeerInteropStore(file, cipher, nowSeconds = { now })
+        assertFalse(afterExpiry.isOwnOutgoingRumor(id(599)))
+        assertTrue(afterExpiry.isOwnOutgoingRumor(id(601)))
+    }
 }

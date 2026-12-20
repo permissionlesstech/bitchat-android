@@ -22,6 +22,7 @@ import com.bitchat.android.ui.DataManager
 import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NoiseSessionDelegate
 import com.bitchat.android.ui.PrivateChatManager
+import com.bitchat.android.ui.isFromSelf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,6 +41,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -601,7 +603,9 @@ class NostrNip17InteropSimulationTest {
                 state = state,
                 messageManager = MessageManager(state),
                 dataManager = dataManager,
-                noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                noiseSessionDelegate = mock<NoiseSessionDelegate> {
+                    on { getMyPeerID() } doReturn "1122334455667788"
+                }
             ),
             updateDeliveryStatus = { _, _ -> },
             scope = scope,
@@ -632,6 +636,9 @@ class NostrNip17InteropSimulationTest {
         assertNotNull(mirrored)
         assertEquals("Sent from my other client", mirrored!!.content)
         assertEquals("AndroidUser", mirrored.sender)
+        // It stays outgoing after a nickname change, like messages sent from this device.
+        assertEquals("1122334455667788", mirrored.senderPeerID)
+        assertTrue(mirrored.isFromSelf("RenamedUser", "1122334455667788"))
         assertEquals(DeliveryStatus.Sent, mirrored.deliveryStatus)
         assertTrue(state.getUnreadPrivateMessagesValue().isEmpty())
         assertTrue(accountOutbound.isEmpty())

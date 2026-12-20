@@ -255,4 +255,47 @@ class DmRelayListResolverTest {
         assertEquals(2, unsubscribed.size)
         resolver.clear()
     }
+
+    @Test
+    fun `events follow only to inbox relays the earlier send missed`() {
+        val testScope = TestScope(StandardTestDispatcher())
+        val store = NostrPeerInteropStore()
+        val handlers = mutableListOf<(NostrEvent) -> Unit>()
+        val resolver = DmRelayListResolver(
+            subscribe = { _, _, _, handler -> handlers += handler },
+            unsubscribe = {},
+            peerInteropStore = store,
+            scope = testScope,
+            clockMs = { 4_000_000L },
+            queryCooldownMs = 0L,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+        val peer = NostrIdentity.generate()
+        val delivered = mutableListOf<List<String>>()
+
+        resolver.deliverToMissedInboxRelays(
+            peer.publicKeyHex,
+            alreadySentTo = listOf("wss://cached-inbox.example.org")
+        ) { delivered += it }
+        val firstList = NostrProtocol.createDmRelayListEvent(
+            listOf("wss://cached-inbox.example.org", "wss://member-inbox.example.org"),
+            peer
+        )
+        handlers.single()(firstList)
+        assertEquals(listOf(listOf("wss://member-inbox.example.org")), delivered)
+
+        // Nothing follows when every advertised inbox already had the event.
+        resolver.deliverToMissedInboxRelays(
+            peer.publicKeyHex,
+            alreadySentTo = listOf("wss://cached-inbox.example.org", "wss://member-inbox.example.org")
+        ) { delivered += it }
+        handlers.last()(
+            NostrProtocol.createDmRelayListEvent(
+                listOf("wss://member-inbox.example.org"),
+                peer
+            ).copy(createdAt = firstList.createdAt + 10).sign(peer.privateKeyHex)
+        )
+        assertEquals(1, delivered.size)
+        resolver.clear()
+    }
 }

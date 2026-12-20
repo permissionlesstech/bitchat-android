@@ -59,13 +59,22 @@ enum class NostrPeerWireMode(val wireValue: String) {
  */
 class NostrPeerInteropStore internal constructor(
     file: File? = null,
-    cipher: ConversationStorageCipher? = null
+    cipher: ConversationStorageCipher? = null,
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
 ) {
     companion object {
         private const val TAG = "NostrPeerInteropStore"
         const val MAX_TRACKED_PEERS = 1024
         const val MAX_RELAYS_PER_PEER = 8
-        const val MAX_OWN_OUTGOING_RUMORS = 512
+        /**
+         * How long a sent rumor ID is kept. Gift wraps are only ever backdated, and the account
+         * subscription replays the last 48 hours, so a self-copy cannot come back later than
+         * 48 hours after it was sent; the rest is margin for clock changes.
+         */
+        const val OWN_OUTGOING_RUMOR_RETENTION_SECONDS = 72L * 60 * 60
+
+        /** Bounds memory and file size; far above what a person sends within the retention. */
+        const val MAX_OWN_OUTGOING_RUMORS = 4096
 
         private const val KEY_ALIAS = "bitchat_nostr_interop_v1"
         private const val STORAGE_DIR = "nostr_interop"
@@ -86,7 +95,8 @@ class NostrPeerInteropStore internal constructor(
     private val modesByPubkey = LinkedHashMap<String, NostrPeerWireMode>()
     private val dmRelaysByPubkey = LinkedHashMap<String, List<String>>()
     private val accountAliases = LinkedHashMap<String, String>()
-    private val ownOutgoingRumors = LinkedHashSet<String>()
+    /** Rumor ID -> send time in epoch seconds, oldest first. */
+    private val ownOutgoingRumors = LinkedHashMap<String, Long>()
 
     /** Open while the sealed file is still being read; accessors wait on it. */
     @Volatile
@@ -164,10 +174,9 @@ class NostrPeerInteropStore internal constructor(
         val normalized = normalizePubkey(rumorId) ?: return
         awaitLoaded()
         synchronized(lock) {
-            if (!ownOutgoingRumors.add(normalized)) return
-            while (ownOutgoingRumors.size > MAX_OWN_OUTGOING_RUMORS) {
-                ownOutgoingRumors.remove(ownOutgoingRumors.first())
-            }
+            if (ownOutgoingRumors.containsKey(normalized)) return
+            ownOutgoingRumors[normalized] = nowSeconds()
+            pruneOwnOutgoingRumorsLocked()
             persistLocked()
         }
     }
@@ -175,7 +184,18 @@ class NostrPeerInteropStore internal constructor(
     fun isOwnOutgoingRumor(rumorId: String): Boolean {
         val normalized = normalizePubkey(rumorId) ?: return false
         awaitLoaded()
-        return synchronized(lock) { normalized in ownOutgoingRumors }
+        return synchronized(lock) { ownOutgoingRumors.containsKey(normalized) }
+    }
+
+    /** Drops rumors past the retention, then the oldest beyond [MAX_OWN_OUTGOING_RUMORS]. */
+    private fun pruneOwnOutgoingRumorsLocked() {
+        val cutoff = nowSeconds() - OWN_OUTGOING_RUMOR_RETENTION_SECONDS
+        ownOutgoingRumors.entries.removeAll { it.value < cutoff }
+        val iterator = ownOutgoingRumors.keys.iterator()
+        while (ownOutgoingRumors.size > MAX_OWN_OUTGOING_RUMORS && iterator.hasNext()) {
+            iterator.next()
+            iterator.remove()
+        }
     }
 
     /**
@@ -372,11 +392,14 @@ class NostrPeerInteropStore internal constructor(
             }
 
             // Absent in files written before this field existed.
-            obj.getAsJsonArray("ownOutgoingRumors")?.forEach { element ->
-                val id = element.takeIf { it.isJsonPrimitive }?.asString?.let(::normalizePubkey)
-                    ?: return@forEach
-                if (ownOutgoingRumors.size < MAX_OWN_OUTGOING_RUMORS) ownOutgoingRumors.add(id)
-            }
+            obj.get("ownOutgoingRumors")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet()
+                ?.sortedBy { (_, sentAt) -> sentAt.takeIf { it.isJsonPrimitive }?.asLong ?: 0L }
+                ?.forEach { (key, sentAt) ->
+                    val id = normalizePubkey(key) ?: return@forEach
+                    val seconds = sentAt.takeIf { it.isJsonPrimitive }?.asLong ?: return@forEach
+                    ownOutgoingRumors[id] = seconds
+                }
+            pruneOwnOutgoingRumorsLocked()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to parse interop store payload: ${e.message}")
         } finally {
@@ -400,7 +423,9 @@ class NostrPeerInteropStore internal constructor(
             add("accountAliases", JsonObject().apply {
                 accountAliases.forEach { (alias, pub) -> addProperty(alias, pub) }
             })
-            add("ownOutgoingRumors", gson.toJsonTree(ownOutgoingRumors.toList()))
+            add("ownOutgoingRumors", JsonObject().apply {
+                ownOutgoingRumors.forEach { (id, sentAt) -> addProperty(id, sentAt) }
+            })
         }
         val plaintext = gson.toJson(payload).toByteArray(Charsets.UTF_8)
         return try {

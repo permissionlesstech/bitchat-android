@@ -91,6 +91,22 @@ class DmRelayListResolver internal constructor(
      *
      * Returns `true` if a new subscription was started, `false` if skipped or joined.
      */
+    /**
+     * Refreshes [pubkeyHex]'s kind-10050 list (subject to the cooldown) and passes the inbox
+     * relays that [alreadySentTo] lacks to [deliver], so events already published to the default
+     * and cached relays also reach an inbox the recipient only just advertised.
+     */
+    fun deliverToMissedInboxRelays(
+        pubkeyHex: String,
+        alreadySentTo: List<String>,
+        deliver: (missedRelays: List<String>) -> Unit
+    ) {
+        resolveIfStale(pubkeyHex) { resolvedRelays ->
+            val missedRelays = resolvedRelays.filterNot { it in alreadySentTo }
+            if (missedRelays.isNotEmpty()) deliver(missedRelays)
+        }
+    }
+
     fun resolveIfStale(
         pubkeyHex: String,
         onResolved: ((List<String>) -> Unit)? = null

@@ -623,9 +623,7 @@ class NostrTransport internal constructor(
         // above missed. A first message to a peer that reads only its own inbox relays would
         // otherwise never arrive. The default relays already carry the events as a fallback.
         runCatching {
-            dmRelayResolverProvider().resolveIfStale(recipientHex) { resolvedRelays ->
-                val missedRelays = resolvedRelays.filterNot { it in cachedRelays }
-                if (missedRelays.isEmpty()) return@resolveIfStale
+            dmRelayResolverProvider().deliverToMissedInboxRelays(recipientHex, cachedRelays) { missedRelays ->
                 events.forEach { event -> accountInboxEventSender(event, missedRelays) }
             }
         }
