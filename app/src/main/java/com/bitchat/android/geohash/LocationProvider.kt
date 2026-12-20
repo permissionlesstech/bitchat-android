@@ -1,6 +1,9 @@
 package com.bitchat.android.geohash
 
+import android.content.Context
 import android.location.Location
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 
 /**
  * Abstraction for location providers to support both
@@ -38,3 +41,13 @@ internal interface LocationProvider {
      */
     fun cancel()
 }
+
+/** Fused location where Google Play services are available, the platform's otherwise. */
+internal fun createLocationProvider(context: Context): LocationProvider =
+    if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
+        ConnectionResult.SUCCESS
+    ) {
+        FusedLocationProvider(context)
+    } else {
+        SystemLocationProvider(context)
+    }
