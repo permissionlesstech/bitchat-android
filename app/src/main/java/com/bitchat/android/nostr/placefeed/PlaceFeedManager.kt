@@ -91,6 +91,7 @@ class PlaceFeedManager internal constructor(
         private const val NOTES_BACKLOG_LIMIT = 200
         private const val ENGAGEMENT_BACKLOG_LIMIT = 500
         private const val MAX_MISSING_TARGET_FETCH = 100
+        private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
@@ -167,7 +168,9 @@ class PlaceFeedManager internal constructor(
     private var activeSubscriptionId: String? = null
     /** Engagement and one-shot missing-post subscriptions belonging to the same session. */
     private val auxSubscriptionIds = mutableSetOf<String>()
-    private val missingTargetSubscriptionIds = mutableSetOf<String>()
+    /** One-shot by-id fetches -> ids still outstanding. */
+    private val missingTargetFetches = mutableMapOf<String, MutableSet<String>>()
+    private val missingTargetTimeouts = mutableMapOf<String, Job>()
     private var missingTargetsRequested = false
     private var activeLiveLocationToken: Long? = null
     private var activeRelays: List<String> = emptyList()
@@ -1191,7 +1194,7 @@ class PlaceFeedManager internal constructor(
         if (ids.isEmpty()) return
         val subId = newSubscriptionId()
         auxSubscriptionIds.add(subId)
-        missingTargetSubscriptionIds.add(subId)
+        missingTargetFetches[subId] = ids.toMutableSet()
         try {
             subscribeInto(
                 deps, inbound, center, relays, activeLiveLocationToken, subId,
@@ -1199,9 +1202,28 @@ class PlaceFeedManager internal constructor(
             )
         } catch (e: Exception) {
             deps.logWarn("Failed to request missing Place Feed posts: ${e.message}")
-            auxSubscriptionIds.remove(subId)
-            missingTargetSubscriptionIds.remove(subId)
+            finishMissingTargetFetch(subId)
+            return
         }
+        // EOSE arrives once per relay, and a fast relay without the posts must not end the fetch
+        // for the others: close when every id has arrived, or after a bounded wait.
+        missingTargetTimeouts[subId] = scope.launch {
+            delay(MISSING_TARGET_FETCH_TIMEOUT_MS)
+            finishMissingTargetFetch(subId)
+        }
+    }
+
+    private fun noteMissingTargetArrived(subId: String, eventId: String) {
+        val outstanding = missingTargetFetches[subId] ?: return
+        outstanding.remove(eventId.lowercase())
+        if (outstanding.isEmpty()) finishMissingTargetFetch(subId)
+    }
+
+    private fun finishMissingTargetFetch(subId: String) {
+        missingTargetFetches.remove(subId) ?: return
+        missingTargetTimeouts.remove(subId)?.cancel()
+        auxSubscriptionIds.remove(subId)
+        runCatching { dependencies?.unsubscribe?.invoke(subId) }
     }
 
     private fun startInboundConsumer(deps: PlaceFeedDependencies): Channel<Inbound> {
@@ -1220,19 +1242,17 @@ class PlaceFeedManager internal constructor(
                             deps.logWarn("Rejected Place Feed event with invalid signature")
                             continue
                         }
-                        if (isLiveSubscription(item.subId)) ingestVerifiedEvent(item.event)
+                        if (isLiveSubscription(item.subId)) {
+                            ingestVerifiedEvent(item.event)
+                            noteMissingTargetArrived(item.subId, item.event.id)
+                        }
                     }
                     is Inbound.Eose -> when (item.subId) {
                         activeSubscriptionId -> {
                             handleEose(deps, item.relays)
                             requestMissingTargets(deps, item.relays)
                         }
-                        in missingTargetSubscriptionIds -> {
-                            // One-shot fetch: close it once the relays have answered.
-                            missingTargetSubscriptionIds.remove(item.subId)
-                            auxSubscriptionIds.remove(item.subId)
-                            runCatching { deps.unsubscribe(item.subId) }
-                        }
+                        // By-id fetches close on arrival or timeout, never on one relay's EOSE.
                         else -> Unit
                     }
                 }
@@ -1687,7 +1707,9 @@ class PlaceFeedManager internal constructor(
             runCatching { dependencies?.unsubscribe?.invoke(subId) }
         }
         auxSubscriptionIds.clear()
-        missingTargetSubscriptionIds.clear()
+        missingTargetFetches.clear()
+        missingTargetTimeouts.values.forEach { it.cancel() }
+        missingTargetTimeouts.clear()
     }
 
     private fun clearTimelineData() {

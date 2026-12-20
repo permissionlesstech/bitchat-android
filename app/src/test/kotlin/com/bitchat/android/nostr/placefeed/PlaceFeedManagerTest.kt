@@ -605,13 +605,16 @@ class PlaceFeedManagerTest {
 
         val byId = harness.subscribedFilters.single { it.ids != null }
         assertEquals(listOf(root.id.lowercase()), byId.ids)
+        val byIdSub = harness.subscribedIds[harness.subscribedFilters.indexOf(byId)]
+
+        // A relay answering first with nothing (EOSE) must not end the fetch for the others.
+        harness.lastEoseHandler?.invoke()
+        assertFalse(byIdSub in harness.unsubscribedIds)
+
         harness.lastEventHandler?.invoke(root)
         assertEquals(listOf(root.id.lowercase()), manager.posts.value.map { it.id })
         assertEquals(1, manager.replyCount(root.id))
-
-        // The one-shot fetch closes at its EOSE.
-        val byIdSub = harness.subscribedIds[harness.subscribedFilters.indexOf(byId)]
-        harness.lastEoseHandler?.invoke()
+        // Every requested id arrived: the one-shot fetch is closed.
         assertTrue(byIdSub in harness.unsubscribedIds)
     }
 

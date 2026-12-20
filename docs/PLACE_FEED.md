@@ -10,7 +10,7 @@ All events use the shared Nostr wire format and are compatible with `permissionl
   - Posts (`NostrFilter.placeFeedNotes`): `kinds: [1]`, `limit: 200`. Its EOSE completes the initial load.
   - Engagement (`NostrFilter.placeFeedEngagement`): `kinds: [7, 5]` (NIP-25 reactions, NIP-09 deletions), `limit: 500`. Separate from posts so a burst of reactions or deletions cannot crowd every post out of the backlog.
   - `#g` for both: `[centerGeohash]` plus its 8 same-precision neighbors when neighbor cells are enabled, or `[centerGeohash]` when disabled.
-  - Missing targets (`NostrFilter.placeFeedNotesById`): after the posts EOSE, thread roots and reacted-to posts that are referenced but not loaded are fetched once by `ids` (at most 100, `kinds: [1]`); the `REQ` is closed at its EOSE. Fetched notes still must carry a subscribed `g` cell.
+  - Missing targets (`NostrFilter.placeFeedNotesById`): after the posts EOSE, thread roots and reacted-to posts that are referenced but not loaded are fetched once by `ids` (at most 100, `kinds: [1]`); the `REQ` stays open across relays and is closed once every requested id has arrived, or after 15 seconds (one relay's EOSE does not close it). Fetched notes still must carry a subscribed `g` cell.
   - Opaque subscription IDs (`pfeed-<random>`) to avoid echoing geohashes in `REQ` IDs.
 - **Posts & NIP-10 Threaded Replies (`kind 1`)**:
   - Required tag: `["g", "<lowercase-geohash>"]` (1–12 valid base32 characters).
@@ -20,7 +20,7 @@ All events use the shared Nostr wire format and are compatible with `permissionl
     - `["t", "teleport"]` when published remotely
     - `["e", "<root-id>", "", "root"]`, `["e", "<reply-id>", "", "reply"]`, `["p", "<author-pubkey>"]` (NIP-10)
     - `["nonce", "<nonce>", "<target-bits>"]` (NIP-13 Proof of Work; `>= 8` committed & achieved leading zero bits qualifies for the verified PoW badge/filter)
-    - `["imeta", "url https://...", "m image/...", "x <sha256-hex>", ...]` (NIP-92 Blossom image attachments, max 4 per post; public HTTPS + 64-hex SHA-256 + `image/*` MIME required)
+    - `["imeta", "url https://...", "m image/...", "x <sha256-hex>", ...]` (NIP-92 Blossom image attachments, max 4 per post; public HTTPS + 64-hex SHA-256 + `image/*` MIME required; an optional `dim` is kept only as plain integers `WxH`, each 1–100000)
   - Inbound safety: Schnorr signature required, `content.length <= 16_000`, untrusted `["t", "urgent"]` ignored on public Nostr events, future `created_at` clamped to `now + 300s`, expired NIP-40 events dropped on ingest and pruned lazily every 60s.
 - **Reactions (`kind 7`, NIP-25)**:
   - Tags: `["g", "<geohash>"]`, `["e", "<target-id>"]`, optional `["p", "<target-author-pubkey>"]`.

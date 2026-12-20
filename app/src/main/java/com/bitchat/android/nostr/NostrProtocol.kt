@@ -17,6 +17,8 @@ class PoWMiningFailedException(val difficulty: Int) :
     IllegalStateException("Proof of work at difficulty $difficulty did not finish")
 
 object NostrProtocol {
+
+    private val DIMENSIONS_REGEX = Regex("^[0-9]{1,6}x[0-9]{1,6}$")
     
     private const val TAG = "NostrProtocol"
     private val gson = Gson()
@@ -482,7 +484,9 @@ object NostrProtocol {
                         }
                     }
                     "size" -> value.toIntOrNull()?.takeIf { it > 0 }?.let { sizeBytes = it }
-                    "dim" -> if (value.length <= 24) dimensions = value
+                    // Untrusted layout input: keep only plain "WxH" positive integers.
+                    "dim" -> dimensions = value.lowercase().takeIf { DIMENSIONS_REGEX.matches(it) }
+                        ?.takeIf { dim -> dim.split('x').all { (it.toIntOrNull() ?: 0) in 1..100_000 } }
                 }
             }
 

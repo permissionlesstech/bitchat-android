@@ -625,12 +625,28 @@ private fun PhotoPlaceholderLabel(title: String, subtitle: String?, tint: Color)
     }
 }
 
+private const val DEFAULT_IMAGE_ASPECT = 4f / 3f
+private const val MAX_IMAGE_DIMENSION = 100_000
+
+/**
+ * Aspect ratio from an untrusted remote `dim` value ("WxH"). Only plain
+ * positive integers in 1..[MAX_IMAGE_DIMENSION] are accepted; anything else
+ * (exponents, signs, decimals, NaN/Infinity, extra parts) falls back to the
+ * default so `Modifier.aspectRatio` never receives a non-finite value.
+ */
 private fun aspectRatioOf(dimensions: String?): Float {
-    val parts = dimensions?.lowercase()?.split('x')
-    val w = parts?.getOrNull(0)?.toFloatOrNull()
-    val h = parts?.getOrNull(1)?.toFloatOrNull()
-    if (w == null || h == null || w <= 0f || h <= 0f) return 4f / 3f
-    return (w / h).coerceIn(0.75f, 1.9f)
+    val parts = dimensions?.trim()?.lowercase()?.split('x') ?: return DEFAULT_IMAGE_ASPECT
+    if (parts.size != 2) return DEFAULT_IMAGE_ASPECT
+    val w = parseImageDimension(parts[0]) ?: return DEFAULT_IMAGE_ASPECT
+    val h = parseImageDimension(parts[1]) ?: return DEFAULT_IMAGE_ASPECT
+    val ratio = w.toFloat() / h.toFloat()
+    if (!ratio.isFinite() || ratio <= 0f) return DEFAULT_IMAGE_ASPECT
+    return ratio.coerceIn(0.75f, 1.9f)
+}
+
+private fun parseImageDimension(raw: String): Int? {
+    if (raw.isEmpty() || raw.length > 6 || !raw.all { it in '0'..'9' }) return null
+    return raw.toIntOrNull()?.takeIf { it in 1..MAX_IMAGE_DIMENSION }
 }
 
 private fun decodeSampled(bytes: ByteArray, maxDimension: Int): Bitmap? {

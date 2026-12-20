@@ -226,6 +226,22 @@ class PlaceFeedProtocolTest {
     }
 
     @Test
+    fun parseMediaAttachmentsDropsUnsafeDimensions() {
+        fun tag(dim: String, hash: Char) = listOf(
+            "imeta",
+            "url https://cdn.example.com/$hash.jpg",
+            "m image/jpeg",
+            "x ${hash.toString().repeat(64)}",
+            "dim $dim"
+        )
+        val parsed = NostrProtocol.parseMediaAttachments(
+            listOf(tag("1e99x1e99", '7'), tag("0x480", '8'), tag("-5x5", '9'), tag("640x480", 'a'))
+        )
+        // Attachments are kept; only the unsafe dimension strings are dropped.
+        assertEquals(listOf(null, null, null, "640x480"), parsed.map { it.dimensions })
+    }
+
+    @Test
     fun normalizePubkeyHexAcceptsHexAndNpub() {
         val identity = NostrIdentity.fromSeed("synthetic-npub-test")
         assertEquals(identity.publicKeyHex.lowercase(), NostrProtocol.normalizePubkeyHex(identity.publicKeyHex.uppercase()))
