@@ -228,4 +228,39 @@ class MessageUserActionsBlockTest {
         assertEquals(listOf("deadbeef"), geohashShortIds)
         assertTrue(geohashNicknames.isEmpty())
     }
+
+    @Test
+    fun privateMessageActionPrefersSenderNostrPubkeyInGeohash() {
+        val pubkey = "A".repeat(64)
+        val geoMsg = BitchatMessage(
+            id = "geo-dm-pubkey",
+            sender = "bob#1234",
+            content = "geohash hello",
+            timestamp = Date(1_700_000_000_000L),
+            senderPeerID = "nostr:deadbeef",
+            senderNostrPubkey = " $pubkey ",
+            isBridged = false
+        )
+
+        val directPubkeys = mutableListOf<String>()
+        val geohashShortIds = mutableListOf<String>()
+        val geohashNicknames = mutableListOf<String>()
+
+        MessageUserActions.dispatchPrivateMessageAction(
+            selectedChannel = ChannelID.Location(
+                GeohashChannel(GeohashChannelLevel.NEIGHBORHOOD, "u4pruy")
+            ),
+            nickname = "bob",
+            message = geoMsg,
+            resolveMeshPeerId = { null },
+            onStartGeohashDm = { directPubkeys += it },
+            onStartGeohashDmByShortId = { geohashShortIds += it },
+            onStartGeohashDmByNickname = { geohashNicknames += it },
+            onShowMeshPrivateChat = {}
+        )
+
+        assertEquals(listOf("a".repeat(64)), directPubkeys)
+        assertTrue(geohashShortIds.isEmpty())
+        assertTrue(geohashNicknames.isEmpty())
+    }
 }
