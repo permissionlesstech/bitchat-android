@@ -9,6 +9,7 @@ import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.nostr.NostrIdentityBridge
+import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.util.AppConstants
 import kotlinx.coroutines.CoroutineScope
@@ -153,6 +154,13 @@ class MessageRouter private constructor(
         } else {
             val accountPubkey = resolveAccountDmPubkey(conversationID, toPeerID)
             if (accountPubkey != null) {
+                // A plain NIP-17 client would drop it, and it may not fit the envelope at all.
+                if (isStandardNip17PlaintextPeer(toPeerID, conversationID) &&
+                    !NostrProtocol.fitsStandardNip17Plaintext(content)
+                ) {
+                    Log.w(TAG, "Dropped oversized plain NIP-17 message id=${messageID.take(8)}…")
+                    return RouteResult.DROPPED
+                }
                 Log.d(TAG, "Routing account DM via Nostr to ${accountPubkey.take(16)}… msg_id=${messageID.take(8)}…")
                 nostr.sendAccountDirectMessage(content, accountPubkey, messageID)
                 return RouteResult.NOSTR

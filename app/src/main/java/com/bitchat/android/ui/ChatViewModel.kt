@@ -1307,11 +1307,18 @@ class ChatViewModel(
                     recipientNicknameParam,
                     messageId
                 )
-                if (route == com.bitchat.android.services.MessageRouter.RouteResult.NOSTR) {
-                    messageManager.updateMessageDeliveryStatus(
-                        messageId,
-                        com.bitchat.android.model.DeliveryStatus.Sent
-                    )
+                when (route) {
+                    com.bitchat.android.services.MessageRouter.RouteResult.NOSTR ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Sent
+                        )
+                    com.bitchat.android.services.MessageRouter.RouteResult.DROPPED ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent")
+                        )
+                    else -> Unit
                 }
             }
             onAccepted(accepted)

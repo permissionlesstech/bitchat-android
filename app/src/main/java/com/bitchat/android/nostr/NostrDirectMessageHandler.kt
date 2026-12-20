@@ -59,7 +59,6 @@ class NostrDirectMessageHandler(
         private const val TAG = "NostrDirectMessageHandler"
         private const val MAX_RUMOR_FUTURE_SKEW_SECONDS = 600L // 10 minutes
         private const val MAX_RUMOR_PAST_AGE_SECONDS = 173_700L // 48 hours + 15 minutes
-        private const val MAX_NIP17_PLAINTEXT_BYTES = 16_384
         private val HEX_64_REGEX = Regex("^[0-9a-f]{64}$")
 
         internal fun isPlausibleRumorTimestamp(rumorTimestampSec: Int, nowSec: Long): Boolean {
@@ -210,7 +209,7 @@ class NostrDirectMessageHandler(
         !content.startsWith("bitchat1:") &&
             !content.startsWith("verify:") &&
             content.isNotBlank() &&
-            content.toByteArray(Charsets.UTF_8).size <= MAX_NIP17_PLAINTEXT_BYTES
+            NostrProtocol.fitsStandardNip17Plaintext(content)
 
     private suspend fun handleAccountDm(
         decrypted: NostrProtocol.DecryptedPrivateMessage,

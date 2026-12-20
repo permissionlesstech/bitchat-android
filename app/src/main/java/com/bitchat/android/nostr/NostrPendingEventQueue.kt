@@ -77,6 +77,10 @@ internal class NostrPendingEventQueue(
             .toList()
     }
 
+    fun hasPendingFor(relayUrl: String): Boolean = synchronized(lock) {
+        entries.any { relayUrl in it.pendingRelayUrls }
+    }
+
     fun markDelivered(queueId: Long, relayUrl: String) {
         synchronized(lock) {
             val iterator = entries.iterator()

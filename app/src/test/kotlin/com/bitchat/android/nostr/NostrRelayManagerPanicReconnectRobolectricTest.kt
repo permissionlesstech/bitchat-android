@@ -459,6 +459,41 @@ class NostrRelayManagerPanicReconnectRobolectricTest {
         assertTrue(inboxSocket.sent.any { event.id in it })
     }
 
+    @Test
+    fun `inbox relays still owed queued events are not evicted by a large send`() {
+        connectAndForgetInitialSockets()
+        val (privateKey, publicKey) = NostrCrypto.generateKeyPair()
+        // One member inbox each, more than the usual cap of 32, all still connecting.
+        val inboxes = (1..40).map { "wss://member-$it.example.org" }
+        val events = inboxes.map { inbox ->
+            NostrEvent(
+                pubkey = publicKey,
+                createdAt = 1_700_000_000,
+                kind = NostrKind.GIFT_WRAP,
+                tags = emptyList(),
+                content = inbox
+            ).sign(privateKey).also { manager.sendEventToInboxRelays(it, listOf(inbox)) }
+        }
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(factory.openedSinceReset.none { it.closed })
+        assertTrue(inboxes.all { inbox -> manager.getRelayStatuses().any { it.url == inbox } })
+
+        // Each one still gets its event once it connects.
+        inboxes.zip(events).forEach { (inbox, event) ->
+            val (socket, listener) = factory.openedWithListeners.single { it.first.url == inbox }
+            listener.onOpen(socket, switchingProtocols(socket))
+            dispatcher.scheduler.runCurrent()
+            assertTrue(socket.sent.any { event.id in it })
+        }
+
+        // Once drained, the next request trims the held inbox relays back to the cap.
+        manager.ensureDirectMessageRelays(listOf("wss://member-41.example.org"))
+        dispatcher.scheduler.runCurrent()
+        val heldInboxes = manager.getRelayStatuses().count { it.url.startsWith("wss://member-") }
+        assertEquals(32, heldInboxes)
+    }
+
     private fun switchingProtocols(socket: WebSocket): okhttp3.Response =
         okhttp3.Response.Builder()
             .request(socket.request())

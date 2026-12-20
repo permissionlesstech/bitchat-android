@@ -60,6 +60,8 @@ class NostrRelayManager internal constructor(
         private const val BACKGROUND_DEAD_RELAY_MIN_ATTEMPTS = 4
         private const val PUBLISH_CONFIRMATION_TIMEOUT_MS = 10_000L
         private const val MAX_DIRECT_MESSAGE_EXTRA_RELAYS = 32
+        /** Inbox relays still owed queued events may stay beyond the cap, up to this many. */
+        private const val MAX_DIRECT_MESSAGE_EXTRA_RELAYS_WITH_PENDING = 2 * MAX_DIRECT_MESSAGE_EXTRA_RELAYS
         const val OWNER_LEGACY = "legacy"
         const val OWNER_BACKGROUND = "background"
         
@@ -770,7 +772,9 @@ class NostrRelayManager internal constructor(
      *
      * A requested inbox relay always gets a slot: once [MAX_DIRECT_MESSAGE_EXTRA_RELAYS] inbox
      * relays are held, the least recently requested ones are evicted and released, unless a
-     * geohash route or subscription still needs them.
+     * geohash route or subscription still needs them. Relays requested by this call are never
+     * evicted, and relays still owed queued events are kept until
+     * [MAX_DIRECT_MESSAGE_EXTRA_RELAYS_WITH_PENDING] are held, so a large group send can drain.
      *
      * Returns the normalized public relay URLs that are eligible for DM fan-out.
      */
@@ -787,9 +791,17 @@ class NostrRelayManager internal constructor(
         synchronized(directMessageExtraRelayUrls) {
             // put() also marks an already-held relay as most recently used.
             eligibleExtras.forEach { directMessageExtraRelayUrls[it] = Unit }
+            val requested = eligibleExtras.toSet()
             val iterator = directMessageExtraRelayUrls.keys.iterator()
-            while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS) {
-                evicted += iterator.next()
+            while (directMessageExtraRelayUrls.size > MAX_DIRECT_MESSAGE_EXTRA_RELAYS && iterator.hasNext()) {
+                val relayUrl = iterator.next()
+                if (relayUrl in requested) continue
+                if (directMessageExtraRelayUrls.size <= MAX_DIRECT_MESSAGE_EXTRA_RELAYS_WITH_PENDING &&
+                    messageQueue.hasPendingFor(relayUrl)
+                ) {
+                    continue
+                }
+                evicted += relayUrl
                 iterator.remove()
             }
         }

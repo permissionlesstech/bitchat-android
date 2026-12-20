@@ -64,6 +64,15 @@ object NostrProtocol {
         val emoji: String
     )
     
+    /**
+     * Largest plain NIP-17 message body, in UTF-8 bytes, that BitChat sends or accepts. It keeps
+     * every NIP-44 v2 layer within its 65,535-byte plaintext limit.
+     */
+    const val MAX_STANDARD_NIP17_PLAINTEXT_BYTES = 16_384
+
+    fun fitsStandardNip17Plaintext(content: String): Boolean =
+        content.toByteArray(Charsets.UTF_8).size <= MAX_STANDARD_NIP17_PLAINTEXT_BYTES
+
     enum class EnvelopeFormat {
         LEGACY_V2,
         NIP44_V2

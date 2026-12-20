@@ -814,4 +814,44 @@ class NostrNip17InteropSimulationTest {
         assertEquals(4, accountOutbound.size)
         assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
     }
+
+    @Test
+    fun `plain NIP-17 messages over the size limit are refused instead of reported as sent`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val externalPeer = NostrIdentity.generate()
+        val convKey = "nostr_${externalPeer.publicKeyHex.take(16)}"
+        NostrPeerInteropStore.shared.recordMode(
+            NostrPeerWireMode.STANDARD_NIP17_PLAINTEXT,
+            externalPeer.publicKeyHex
+        )
+        NostrPeerInteropStore.shared.recordAccountDmAlias(convKey, externalPeer.publicKeyHex)
+        val limit = NostrProtocol.MAX_STANDARD_NIP17_PLAINTEXT_BYTES
+        val atLimit = "a".repeat(limit)
+        // Two UTF-8 bytes per character: one character short of the limit in length, over it in bytes.
+        val overLimit = "\u00e9".repeat(limit / 2 + 1)
+
+        val mesh = mock<MeshService>()
+        whenever(mesh.myPeerID).thenReturn("1122334455667788")
+        val router = MessageRouter.getInstance(app, mesh)
+        assertEquals(MessageRouter.RouteResult.DROPPED, router.sendPrivate(overLimit, convKey, "External", "msg-big"))
+        assertEquals(MessageRouter.RouteResult.NOSTR, router.sendPrivate(atLimit, convKey, "External", "msg-ok"))
+
+        // The transport refuses too, and a message at the limit still fits every NIP-44 v2 layer.
+        val accountOutbound = mutableListOf<NostrEvent>()
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { androidAccount },
+            accountEventSender = { event, _ -> accountOutbound += event },
+            accountInboxEventSender = { _, _ -> },
+            dispatcher = Dispatchers.Unconfined
+        )
+        transport.sendAccountDirectMessage(overLimit, externalPeer.publicKeyHex, "msg-big")
+        assertTrue(accountOutbound.isEmpty())
+        transport.sendAccountDirectMessage(atLimit, externalPeer.publicKeyHex, "msg-ok")
+        val toPeer = accountOutbound.single { NostrProtocol.isGiftWrapAddressed(it, externalPeer.publicKeyHex) }
+        assertEquals(atLimit, NostrProtocol.decryptPrivateMessageDetailed(toPeer, externalPeer)!!.content)
+    }
 }

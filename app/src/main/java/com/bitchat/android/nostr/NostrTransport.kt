@@ -593,6 +593,11 @@ class NostrTransport internal constructor(
         recipientHex: String,
         senderIdentity: NostrIdentity
     ) {
+        // MessageRouter refuses these first; nothing is published if one gets here anyway.
+        if (!NostrProtocol.fitsStandardNip17Plaintext(content)) {
+            Log.w(TAG, "Plain NIP-17 message exceeds ${NostrProtocol.MAX_STANDARD_NIP17_PLAINTEXT_BYTES} bytes; not sent")
+            return
+        }
         val outgoing = NostrProtocol.createNip17PrivateMessageWithSelfCopy(
             content = content,
             recipientPubkey = recipientHex,
