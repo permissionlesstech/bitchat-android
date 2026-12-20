@@ -270,7 +270,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
+                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
                 scheduleNextReadAck()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send read receipt via Nostr: ${e.message}")
@@ -327,7 +327,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
+                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send favorite notification via Nostr: ${e.message}")
             }
@@ -373,7 +373,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
+                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send delivery ack via Nostr: ${e.message}")
             }
@@ -407,7 +407,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
+                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account delivery ack: ${e.message}")
             }
@@ -441,7 +441,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = false)
+                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account read receipt: ${e.message}")
             }

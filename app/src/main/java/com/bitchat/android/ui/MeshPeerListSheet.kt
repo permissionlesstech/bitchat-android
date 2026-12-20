@@ -1938,7 +1938,8 @@ fun PrivateChatSheet(
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },
                         reactionPicker = reactionPicker,
-                        onToggleReaction = { message, emoji ->
+                        // Plain NIP-17 clients would get BitChat's reaction text as a message.
+                        onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
                             viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                         },
                         onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
@@ -2133,7 +2134,8 @@ fun PrivateChatSheet(
                     },
                     onReact = { message, emoji ->
                         viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
-                    }
+                    },
+                    reactionsEnabled = !isStandardNostrContact
                 )
             }
         }

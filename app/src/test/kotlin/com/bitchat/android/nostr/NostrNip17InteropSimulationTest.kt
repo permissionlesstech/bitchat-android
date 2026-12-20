@@ -750,4 +750,61 @@ class NostrNip17InteropSimulationTest {
         assertEquals(received.map { it.rumorId }, ownCopies.map { it.rumorId })
         received.forEach { assertTrue(NostrPeerInteropStore.shared.isOwnOutgoingRumor(it.rumorId)) }
     }
+
+    @Test
+    fun `receipts to a NIP-44 v2 peer reach its inbox relays and legacy peers trigger no lookup`() {
+        val app = RuntimeEnvironment.getApplication()
+        val androidAccount = NostrIdentity.generate()
+        val nip44Peer = NostrIdentity.generate()
+        val legacyPeer = NostrIdentity.generate()
+        val accountOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val inboxOutbound = mutableListOf<Pair<NostrEvent, List<String>>>()
+        val lookedUp = mutableListOf<String>()
+        val relayList = NostrProtocol.createDmRelayListEvent(
+            relayUrls = listOf("wss://peer-inbox.example.org"),
+            senderIdentity = nip44Peer
+        )
+        val resolver = DmRelayListResolver(
+            subscribe = { filter, _, _, handler ->
+                lookedUp += filter.authors.orEmpty()
+                if (filter.authors.orEmpty().contains(nip44Peer.publicKeyHex)) handler(relayList)
+            },
+            unsubscribe = {},
+            peerInteropStore = NostrPeerInteropStore.shared,
+            scope = scope,
+            relayTargetsProvider = { listOf("wss://default.example.org") }
+        )
+        val transport = NostrTransport(
+            context = app,
+            senderPeerID = "1122334455667788",
+            peerInteropStore = NostrPeerInteropStore.shared,
+            accountIdentityProvider = { androidAccount },
+            dmRelayResolverProvider = { resolver },
+            accountEventSender = { event, extra -> accountOutbound += event to extra },
+            accountInboxEventSender = { event, relays -> inboxOutbound += event to relays },
+            dispatcher = Dispatchers.Unconfined
+        )
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_NIP44_V2, nip44Peer.publicKeyHex)
+        NostrPeerInteropStore.shared.recordMode(NostrPeerWireMode.BITCHAT_LEGACY_V2, legacyPeer.publicKeyHex)
+
+        transport.sendDeliveryAckAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
+        // The first receipt went out before the inbox was known, so it follows there once found.
+        assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
+        assertEquals(1, accountOutbound.size)
+        assertTrue(accountOutbound[0].second.isEmpty())
+        assertEquals(
+            listOf(accountOutbound[0].first.id to listOf("wss://peer-inbox.example.org")),
+            inboxOutbound.map { (event, relays) -> event.id to relays }
+        )
+
+        transport.sendReadReceiptAccount("msg-1", nip44Peer.publicKeyHex, androidAccount)
+        assertEquals(2, accountOutbound.size)
+        assertEquals(listOf("wss://peer-inbox.example.org"), accountOutbound[1].second)
+        assertEquals(1, inboxOutbound.size)
+
+        transport.sendDeliveryAckAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
+        transport.sendReadReceiptAccount("msg-2", legacyPeer.publicKeyHex, androidAccount)
+        assertEquals(4, accountOutbound.size)
+        assertEquals(listOf(nip44Peer.publicKeyHex), lookedUp)
+    }
 }

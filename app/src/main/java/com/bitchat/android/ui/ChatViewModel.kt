@@ -31,6 +31,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.ReactionSendPacer
 import com.bitchat.android.ui.replies.privateComposerKey
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -1200,6 +1201,10 @@ class ChatViewModel(
     ) {
         val targetID = ReactionTargets.targetID(message) ?: return
         if (message.isPrivate != (conversationPeerID != null)) return
+        // Plain NIP-17 clients have no BitChat reactions; they would see the encoded text.
+        if (conversationPeerID != null &&
+            AccountNostrConversations.isStandardNip17Plaintext(conversationPeerID)
+        ) return
         val payload = MessageReactionCodec.encode(emoji, targetID)
         if (MessageReactionCodec.parse(payload) == null) return
 
