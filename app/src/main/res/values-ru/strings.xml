@@ -412,4 +412,27 @@
     <string name="cd_show_whole_globe">Показать весь глобус</string>
     <string name="cd_globe_activity">Активных чатов: %1$d, людей онлайн: %2$d</string>
     <string name="cd_channel_activity">Людей: %1$d, сообщений за последний час: %2$d</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Рация</string>
+    <string name="cd_open_walkie">Открыть рацию</string>
+    <string name="walkie_nearby_count">рядом: %1$d</string>
+    <string name="walkie_encrypted">зашифровано</string>
+    <string name="walkie_hold_to_talk">удерживайте, чтобы говорить</string>
+    <string name="walkie_on_air">в эфире</string>
+    <string name="walkie_recording">запись</string>
+    <string name="walkie_release_to_cancel">отпустите для отмены</string>
+    <string name="walkie_sending">отправка…</string>
+    <string name="walkie_sent">отправлено</string>
+    <string name="walkie_sent_at_limit">отправлено · лимит 1 минута</string>
+    <string name="walkie_canceled">отменено</string>
+    <string name="walkie_too_short">удерживайте чуть дольше</string>
+    <string name="walkie_failed">микрофон недоступен</string>
+    <string name="walkie_talking">%1$s говорит</string>
+    <string name="walkie_playing_live">воспроизведение в прямом эфире</string>
+    <string name="walkie_ready_live">голос передаётся в реальном времени</string>
+    <string name="walkie_ready_voice_note">нет прямой связи · отправит голосовое сообщение</string>
+    <string name="walkie_ready_live_off">живой голос выключен · отправит голосовое сообщение</string>
+    <string name="walkie_hint_slide_cancel">сдвиньте в сторону для отмены</string>
+    <string name="walkie_a11y_talk">начать говорить</string>
+    <string name="walkie_a11y_send">отправить</string>
 </resources>

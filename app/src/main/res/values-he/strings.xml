@@ -424,4 +424,27 @@
   <string name="cd_show_whole_globe">הצג את כל הגלובוס</string>
   <string name="cd_globe_activity">%1$d צ׳אטים פעילים, %2$d אנשים מחוברים</string>
   <string name="cd_channel_activity">%1$d אנשים, %2$d הודעות בשעה האחרונה</string>
+  <!-- Walkie-talkie -->
+  <string name="walkie_title">ווקי-טוקי</string>
+  <string name="cd_open_walkie">פתח ווקי-טוקי</string>
+  <string name="walkie_nearby_count">%1$d בקרבת מקום</string>
+  <string name="walkie_encrypted">מוצפן</string>
+  <string name="walkie_hold_to_talk">החזק כדי לדבר</string>
+  <string name="walkie_on_air">בשידור</string>
+  <string name="walkie_recording">מקליט</string>
+  <string name="walkie_release_to_cancel">שחרר כדי לבטל</string>
+  <string name="walkie_sending">שולח…</string>
+  <string name="walkie_sent">נשלח</string>
+  <string name="walkie_sent_at_limit">נשלח · מגבלה של דקה אחת</string>
+  <string name="walkie_canceled">בוטל</string>
+  <string name="walkie_too_short">החזק עוד קצת</string>
+  <string name="walkie_failed">המיקרופון אינו זמין</string>
+  <string name="walkie_talking">%1$s מדבר</string>
+  <string name="walkie_playing_live">מתנגן בשידור חי</string>
+  <string name="walkie_ready_live">מועבר בשידור חי תוך כדי דיבור</string>
+  <string name="walkie_ready_voice_note">אין חיבור חי · נשלחת הודעה קולית</string>
+  <string name="walkie_ready_live_off">קול חי כבוי · נשלחת הודעה קולית</string>
+  <string name="walkie_hint_slide_cancel">החלק הצידה כדי לבטל</string>
+  <string name="walkie_a11y_talk">התחל לדבר</string>
+  <string name="walkie_a11y_send">שלח</string>
 </resources>

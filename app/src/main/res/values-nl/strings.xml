@@ -450,4 +450,27 @@
     <string name="cd_show_whole_globe">Hele wereldbol tonen</string>
     <string name="cd_globe_activity">%1$d actieve chats, %2$d mensen online</string>
     <string name="cd_channel_activity">%1$d mensen, %2$d berichten in het afgelopen uur</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkietalkie</string>
+    <string name="cd_open_walkie">Walkietalkie openen</string>
+    <string name="walkie_nearby_count">%1$d in de buurt</string>
+    <string name="walkie_encrypted">versleuteld</string>
+    <string name="walkie_hold_to_talk">ingedrukt houden om te praten</string>
+    <string name="walkie_on_air">in de lucht</string>
+    <string name="walkie_recording">opname</string>
+    <string name="walkie_release_to_cancel">loslaten om te annuleren</string>
+    <string name="walkie_sending">verzenden…</string>
+    <string name="walkie_sent">verzonden</string>
+    <string name="walkie_sent_at_limit">verzonden · limiet van 1 minuut</string>
+    <string name="walkie_canceled">geannuleerd</string>
+    <string name="walkie_too_short">iets langer ingedrukt houden</string>
+    <string name="walkie_failed">microfoon niet beschikbaar</string>
+    <string name="walkie_talking">%1$s praat</string>
+    <string name="walkie_playing_live">live afspelen</string>
+    <string name="walkie_ready_live">wordt live verzonden tijdens het spreken</string>
+    <string name="walkie_ready_voice_note">geen live verbinding · verstuurt een spraaknotitie</string>
+    <string name="walkie_ready_live_off">live spraak staat uit · verstuurt een spraaknotitie</string>
+    <string name="walkie_hint_slide_cancel">wegschuiven om te annuleren</string>
+    <string name="walkie_a11y_talk">beginnen met praten</string>
+    <string name="walkie_a11y_send">verzenden</string>
 </resources>

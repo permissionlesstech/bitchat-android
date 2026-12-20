@@ -1749,6 +1749,7 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
+    var showWalkieTalkie by remember(peerID) { mutableStateOf(false) }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -1874,6 +1875,26 @@ fun PrivateChatSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
+
+    // Live voice runs over a Noise session on the Bluetooth mesh: one person, reached by mesh.
+    val walkieTarget = if (!isGroupConversation && !isNostrPeer && !isNostrReachableFavorite) {
+        com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+            peerID = peerID,
+            meshPeerID = activeMeshPeerID ?: peerID,
+            displayName = displayName
+        )
+    } else null
+    val context = LocalContext.current
+    val liveTalkers by remember(context) {
+        com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
+    }.collectAsStateWithLifecycle()
+    if (isPresented && showWalkieTalkie && walkieTarget != null) {
+        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
+            target = walkieTarget,
+            viewModel = viewModel,
+            onDismiss = { showWalkieTalkie = false }
+        )
+    }
 
     if (isPresented) {
         BitchatBottomSheet(
@@ -2020,6 +2041,13 @@ fun PrivateChatSheet(
                                     tint = colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                        if (walkieTarget != null) {
+                            WalkieTalkieHeaderButton(
+                                onClick = { showWalkieTalkie = true },
+                                isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                    .talkerFor(walkieTarget, liveTalkers) != null
+                            )
                         }
                         // Favorites, verification and the Noise session belong to one peer.
                         if (!isGroupConversation) {

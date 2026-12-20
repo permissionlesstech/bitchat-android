@@ -423,4 +423,27 @@
     <string name="cd_show_whole_globe">Ipakita ang buong globo</string>
     <string name="cd_globe_activity">%1$d aktibong chat, %2$d tao ang online</string>
     <string name="cd_channel_activity">%1$d tao, %2$d mensahe sa nakaraang oras</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Buksan ang walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d malapit</string>
+    <string name="walkie_encrypted">naka-encrypt</string>
+    <string name="walkie_hold_to_talk">pindutin nang matagal para magsalita</string>
+    <string name="walkie_on_air">on air</string>
+    <string name="walkie_recording">nagre-record</string>
+    <string name="walkie_release_to_cancel">bitawan para kanselahin</string>
+    <string name="walkie_sending">ipinapadala…</string>
+    <string name="walkie_sent">naipadala</string>
+    <string name="walkie_sent_at_limit">naipadala · 1 minutong limit</string>
+    <string name="walkie_canceled">kinansela</string>
+    <string name="walkie_too_short">pindutin nang mas matagal</string>
+    <string name="walkie_failed">hindi available ang mikropono</string>
+    <string name="walkie_talking">nagsasalita si %1$s</string>
+    <string name="walkie_playing_live">live na nagpe-play</string>
+    <string name="walkie_ready_live">live na ipinapadala habang nagsasalita ka</string>
+    <string name="walkie_ready_voice_note">walang live na link · magpapadala ng voice note</string>
+    <string name="walkie_ready_live_off">naka-off ang live voice · magpapadala ng voice note</string>
+    <string name="walkie_hint_slide_cancel">i-slide palayo para kanselahin</string>
+    <string name="walkie_a11y_talk">magsimulang magsalita</string>
+    <string name="walkie_a11y_send">ipadala</string>
 </resources>

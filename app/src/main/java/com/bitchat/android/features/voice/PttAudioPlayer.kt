@@ -12,8 +12,13 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Small jitter-buffered AAC player for foreground live bursts. */
-internal class PttAudioPlayer {
+/**
+ * Small jitter-buffered AAC player for foreground live bursts.
+ *
+ * [onLevel] receives the loudness (0..1) of each decoded chunk as it is written to the speaker, and
+ * a final 0 when playback ends, so a UI can follow the voice it is actually hearing.
+ */
+internal class PttAudioPlayer(private val onLevel: ((Float) -> Unit)? = null) {
     companion object {
         private const val TAG = "PttAudioPlayer"
         private const val SAMPLE_RATE = 16_000
@@ -133,6 +138,7 @@ internal class PttAudioPlayer {
                                 output.limit(info.offset + info.size)
                                 val pcm = ByteArray(info.size)
                                 output.get(pcm)
+                                onLevel?.invoke(PcmLevel.of(pcm))
                                 track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
                             }
                         }
@@ -147,10 +153,31 @@ internal class PttAudioPlayer {
             Log.w(TAG, "Live playback stopped: ${error.message}")
         } finally {
             stopped.set(true)
+            onLevel?.invoke(0f)
             runCatching { track?.stop() }
             runCatching { track?.release() }
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
         }
+    }
+}
+
+/** Loudness of 16-bit little-endian mono PCM, mapped to 0..1 for display. */
+internal object PcmLevel {
+    /** RMS that reads as a full-scale level; ordinary speech sits well under 16-bit full scale. */
+    private const val FULL_SCALE_RMS = 9_000.0
+
+    fun of(pcm: ByteArray): Float {
+        val samples = pcm.size / 2
+        if (samples == 0) return 0f
+        var sumSquares = 0.0
+        for (i in 0 until samples) {
+            val lo = pcm[2 * i].toInt() and 0xFF
+            val hi = pcm[2 * i + 1].toInt()
+            val sample = (hi shl 8) or lo
+            sumSquares += sample.toDouble() * sample
+        }
+        val rms = kotlin.math.sqrt(sumSquares / samples)
+        return (rms / FULL_SCALE_RMS).coerceIn(0.0, 1.0).toFloat()
     }
 }

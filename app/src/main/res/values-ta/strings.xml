@@ -422,4 +422,27 @@
         <string name="cd_show_whole_globe">முழு உலக உருண்டையைக் காட்டு</string>
         <string name="cd_globe_activity">%1$d செயலில் உள்ள அரட்டைகள், %2$d பேர் ஆன்லைனில்</string>
         <string name="cd_channel_activity">%1$d பேர், கடந்த ஒரு மணி நேரத்தில் %2$d செய்திகள்</string>
+  <!-- Walkie-talkie -->
+  <string name="walkie_title">வாக்கி-டாக்கி</string>
+  <string name="cd_open_walkie">வாக்கி-டாக்கியைத் திற</string>
+  <string name="walkie_nearby_count">அருகில் %1$d</string>
+  <string name="walkie_encrypted">மறைகுறியாக்கப்பட்டது</string>
+  <string name="walkie_hold_to_talk">பேச அழுத்திப் பிடிக்கவும்</string>
+  <string name="walkie_on_air">ஒலிபரப்பில்</string>
+  <string name="walkie_recording">பதிவாகிறது</string>
+  <string name="walkie_release_to_cancel">ரத்துசெய்ய விடுவிக்கவும்</string>
+  <string name="walkie_sending">அனுப்புகிறது…</string>
+  <string name="walkie_sent">அனுப்பப்பட்டது</string>
+  <string name="walkie_sent_at_limit">அனுப்பப்பட்டது · 1 நிமிட வரம்பு</string>
+  <string name="walkie_canceled">ரத்துசெய்யப்பட்டது</string>
+  <string name="walkie_too_short">இன்னும் சற்று நேரம் பிடிக்கவும்</string>
+  <string name="walkie_failed">மைக்ரோஃபோன் கிடைக்கவில்லை</string>
+  <string name="walkie_talking">%1$s பேசுகிறார்</string>
+  <string name="walkie_playing_live">நேரலையில் இயங்குகிறது</string>
+  <string name="walkie_ready_live">பேசும்போதே நேரலையாக அனுப்பப்படும்</string>
+  <string name="walkie_ready_voice_note">நேரலை இணைப்பு இல்லை · குரல் குறிப்பு அனுப்பப்படும்</string>
+  <string name="walkie_ready_live_off">நேரலைக் குரல் முடக்கப்பட்டுள்ளது · குரல் குறிப்பு அனுப்பப்படும்</string>
+  <string name="walkie_hint_slide_cancel">ரத்துசெய்ய விலக்கி இழுக்கவும்</string>
+  <string name="walkie_a11y_talk">பேசத் தொடங்கு</string>
+  <string name="walkie_a11y_send">அனுப்பு</string>
 </resources>

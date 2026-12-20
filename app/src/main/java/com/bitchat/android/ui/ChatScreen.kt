@@ -90,6 +90,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var messageText by remember { mutableStateOf(TextFieldValue("")) }
     var showLocationChannelsSheet by remember { mutableStateOf(false) }
     var showLocationNotesSheet by remember { mutableStateOf(false) }
+    var showWalkieTalkie by remember { mutableStateOf(false) }
     // Triple-tapping the logo asks first: the same logo opens App Info on a
     // single tap, so a fumbled tap must never be able to wipe the device.
     var showPanicConfirmation by remember { mutableStateOf(false) }
@@ -481,7 +482,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
             onLocationNotesClick = {
                 nearbyNotesController.reveal()
                 showLocationNotesSheet = true
-            }
+            },
+            onWalkieTalkieClick = { showWalkieTalkie = true }
         )
 
         // Scroll-to-bottom floating button
@@ -575,6 +577,17 @@ fun ChatScreen(viewModel: ChatViewModel) {
         showMeshPeerListSheet = showMeshPeerListSheet,
         onMeshPeerListDismiss = viewModel::hideMeshPeerList,
     )
+
+    // Only while the mesh timeline is the conversation behind it: that is where its voices go.
+    if (showWalkieTalkie && isMeshTimeline) {
+        com.bitchat.android.ui.walkie.WalkieTalkieSheet(
+            target = com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh,
+            viewModel = viewModel,
+            onDismiss = { showWalkieTalkie = false }
+        )
+    } else if (showWalkieTalkie) {
+        LaunchedEffect(Unit) { showWalkieTalkie = false }
+    }
 
     if (showPanicConfirmation) {
         AlertDialog(
@@ -839,7 +852,8 @@ private fun ChatFloatingHeader(
     onShowAppInfo: () -> Unit,
     onPanicClear: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onLocationNotesClick: () -> Unit
+    onLocationNotesClick: () -> Unit,
+    onWalkieTalkieClick: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val locationManager = remember { com.bitchat.android.geohash.LocationChannelManager.getInstance(context) }
@@ -884,7 +898,8 @@ private fun ChatFloatingHeader(
                 // Ensure location is loaded before showing sheet
                 locationManager.refreshChannels()
                 onLocationNotesClick()
-            }
+            },
+            onWalkieTalkieClick = onWalkieTalkieClick
         )
     }
 }
