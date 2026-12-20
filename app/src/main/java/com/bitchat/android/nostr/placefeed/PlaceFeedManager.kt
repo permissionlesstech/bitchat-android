@@ -92,6 +92,7 @@ class PlaceFeedManager internal constructor(
         private const val ENGAGEMENT_BACKLOG_LIMIT = 500
         private const val MAX_MISSING_TARGET_FETCH = 100
         private const val MISSING_TARGET_FETCH_TIMEOUT_MS = 15_000L
+        private const val MAX_REACTION_ID_RETRIES = 8
         private const val CLOCK_SKEW_ALLOWANCE_SECONDS = 300L
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
@@ -211,6 +212,10 @@ class PlaceFeedManager internal constructor(
     private val inFlightJobs = mutableSetOf<Job>()
     private val inFlightReactionKeys = mutableSetOf<String>()
 
+    /** Test hook: whether a reaction toggle is still being published (repeat taps are ignored meanwhile). */
+    @androidx.annotation.VisibleForTesting
+    internal fun hasReactionInFlight(): Boolean = inFlightReactionKeys.isNotEmpty()
+
     private var initialLoadFallbackJob: Job? = null
     private var connectivityRetryJob: Job? = null
     private var relayObserverJob: Job? = null
@@ -295,7 +300,11 @@ class PlaceFeedManager internal constructor(
         val desiredCells = computeGeohashCells(normalized, includeNeighbors)
 
         val tokenStillValid = !isLiveDerived || (activeLiveLocationToken != null && deps.acceptsLiveLocationToken(activeLiveLocationToken!!))
+        // Reuse only when the provenance matches too: a live-derived session's subscriptions carry
+        // the live-location token and are dropped on revocation, which must not hit a place the
+        // user picked explicitly (and vice versa).
         if (currentTarget?.geohash == normalized &&
+            currentTarget.isLiveDerived == isLiveDerived &&
             subscribedGeohashList == desiredCells &&
             activeSubscriptionId != null &&
             tokenStillValid
@@ -699,14 +708,32 @@ class PlaceFeedManager internal constructor(
                         }
                     }
                 } else {
-                    val reactionEvent = NostrProtocol.createGeohashReactionEvent(
+                    // Re-adding within the same second as a retracted reaction would rebuild the
+                    // exact same event (same id) that our deletion already covers: move the
+                    // timestamp forward until the id is one no deletion of ours targets.
+                    var createdAt = deps.nowSeconds().toInt()
+                    var reactionEvent = NostrProtocol.createGeohashReactionEvent(
                         emoji = normalizedEmoji,
                         targetEventID = targetId,
                         targetAuthorPubkey = post.pubkey,
                         geohash = targetGeohash,
                         senderIdentity = placeIdentity,
-                        createdAtSeconds = deps.nowSeconds().toInt()
+                        createdAtSeconds = createdAt
                     )
+                    var attempts = 0
+                    while (reactionEvent.id.lowercase() in deletedEventIds && attempts < MAX_REACTION_ID_RETRIES) {
+                        attempts++
+                        createdAt++
+                        reactionEvent = NostrProtocol.createGeohashReactionEvent(
+                            emoji = normalizedEmoji,
+                            targetEventID = targetId,
+                            targetAuthorPubkey = post.pubkey,
+                            geohash = targetGeohash,
+                            senderIdentity = placeIdentity,
+                            createdAtSeconds = createdAt
+                        )
+                    }
+                    check(reactionEvent.id.lowercase() !in deletedEventIds) { "reaction toggled too fast" }
                     if (generation != sessionGeneration) return@launchTracked
                     deps.sendEvent(reactionEvent, relays, token)
                     val reactionId = reactionEvent.id.lowercase()

@@ -59,6 +59,8 @@ class PlaceFeedManagerTest {
         val lastEoseHandler: (() -> Unit)?
             get() = if (eoseHandlers.isEmpty()) null else ({ eoseHandlers.toList().forEach { it() } })
         val subscribedIds = mutableListOf<String>()
+        /** Live-location token each subscription was opened with, by subscription id. */
+        val subscriptionTokens = mutableMapOf<String, Long?>()
         /** Filters of the place's feed subscriptions (posts), excluding engagement and by-id fetches. */
         val feedFilters: List<NostrFilter>
             get() = subscribedFilters.filter { it.kinds == listOf(NostrKind.TEXT_NOTE) && it.ids == null }
@@ -69,9 +71,10 @@ class PlaceFeedManagerTest {
         ): PlaceFeedManager {
             val deps = PlaceFeedDependencies(
                 relayLookup = { _, _ -> relays },
-                subscribe = { _, filter, id, _, _, handler, onEose ->
+                subscribe = { _, filter, id, _, token, handler, onEose ->
                     subscribedFilters.add(filter)
                     subscribedIds.add(id)
+                    subscriptionTokens[id] = token
                     lastEventHandler = handler
                     eoseHandlers.add(onEose)
                     id
@@ -733,6 +736,59 @@ class PlaceFeedManagerTest {
         assertTrue(harness.subscribedFilters.size > subsBefore)
         harness.lastEoseHandler?.invoke()
         assertEquals(PlaceFeedState.READY, manager.state.value)
+    }
+
+    @Test
+    fun reAddingAReactionWithinOneSecondPublishesADistinctEvent() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        harness.lastEventHandler?.invoke(
+            NostrProtocol.createGeohashTextNote(
+                content = "Bench by the pond is free",
+                geohash = syntheticGeohash,
+                senderIdentity = peerIdentity,
+                nickname = "cedar",
+                createdAtSeconds = (harness.nowSec - 60).toInt(),
+                powDifficulty = 0
+            )
+        )
+        val post = manager.posts.value.single()
+
+        // Add, remove, add again without the clock moving.
+        manager.toggleReaction("🔥", post)
+        awaitCondition { manager.reactionsForPost(post.id).isNotEmpty() && !manager.hasReactionInFlight() }
+        manager.toggleReaction("🔥", post)
+        awaitCondition { manager.reactionsForPost(post.id).isEmpty() && !manager.hasReactionInFlight() }
+        manager.toggleReaction("🔥", post)
+        awaitCondition { harness.sentEvents.count { it.first.kind == NostrKind.REACTION } == 2 }
+
+        val reactions = harness.sentEvents.filter { it.first.kind == NostrKind.REACTION }.map { it.first }
+        val deletedIds = harness.sentEvents.filter { it.first.kind == NostrKind.DELETION }
+            .flatMap { (event, _) -> event.tags.filter { it.firstOrNull() == "e" }.map { it[1] } }
+        assertEquals(listOf(reactions[0].id), deletedIds)
+        assertFalse(reactions[1].id in deletedIds)
+        assertEquals(1, manager.reactionsForPost(post.id).single().count)
+    }
+
+    @Test
+    fun switchingTheSamePlaceFromLiveToPickedResubscribesWithoutTheLiveToken() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+
+        manager.openPlace(syntheticGeohash, isLiveDerived = true)
+        val liveSub = harness.subscribedIds.first()
+
+        // Same cell, now picked explicitly: the live-token subscriptions must be replaced.
+        manager.openPlace(syntheticGeohash, isLiveDerived = false)
+        assertEquals(42L, harness.subscriptionTokens[liveSub])
+        assertTrue(liveSub in harness.unsubscribedIds)
+        val pickedSubs = harness.subscribedIds.filter { it !in harness.unsubscribedIds }
+        assertTrue(pickedSubs.isNotEmpty())
+        assertTrue(pickedSubs.all { harness.subscriptionTokens[it] == null })
+        assertFalse(manager.target.value!!.isLiveDerived)
     }
 
     @Test
