@@ -515,6 +515,28 @@ class BridgeRuntime private constructor(
         }
     }
 
+    /**
+     * Suspending variant of [uplinkGeohashViaMesh] that awaits [GatewayEngine.uplinkViaMesh] on
+     * the bridge actor and returns true only when the carrier was handed off to a gateway peer.
+     */
+    suspend fun uplinkGeohashViaMeshSuspend(
+        event: NostrEvent,
+        geohash: String,
+        liveLocationToken: Long? = null
+    ): Boolean {
+        if (panicQuiesced) return false
+        if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+            return false
+        }
+        return withContext(serialDispatcher) {
+            if (panicQuiesced) return@withContext false
+            if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
+                return@withContext false
+            }
+            gatewayEngine.uplinkViaMesh(event, geohash, liveLocationToken)
+        }
+    }
+
     /** Called when a Nostr pubkey is blocked so bridged participants are pruned immediately. */
     fun onSenderBlocked(pubkeyHex: String) {
         if (panicQuiesced) return

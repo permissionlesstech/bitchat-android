@@ -54,10 +54,11 @@ bytes, and no expired NIP-40 `["expiration", <epoch-seconds>]` tag:
 | `7` | Place Feed NIP-25 reaction | Valid normalized single emoji grapheme (`""` / `"+"` / emoji `<= 16` UTF-8 bytes) and valid `e` tag; same age bounds as `kind 1` |
 | `5` | Place Feed NIP-09 deletion | At least one valid 64-hex `e` tag plus matching lowercase `g` tag (non-geohash deletions are excluded); same age bounds as `kind 1` |
 
-On gateways with Place Feed open, historical backfill older than 15 minutes is not rebroadcast during
-initial load so opening a busy feed cannot flood BLE airtime; live post-EOSE events (and fetched
-missing thread roots within 24h) rebroadcast within the shared 30/min downlink budget. All other
-event kinds (DMs, metadata, presence, Blossom auth, etc.) fail closed.
+On gateways with Place Feed open, feed/engagement relay events older than 15 minutes are not
+rebroadcast (preventing slow-relay historical backfill from flooding BLE airtime even after a faster
+relay's EOSE), while fresh events (`<= 15m`) and live missing-target root fetches (within `24h`)
+rebroadcast within the shared 30/min downlink budget. All other event kinds (DMs, metadata,
+presence, Blossom auth, etc.) fail closed.
 
 ### Announcement TLV `0x06`
 

@@ -83,7 +83,9 @@ object PlaceFeedInitializer {
                     uplinkViaMesh = { event, geohash, liveLocationToken ->
                         if (liveLocationToken == null || LiveLocationPrivacyGate.accepts(liveLocationToken)) {
                             BridgeRuntime.tryGetInstance()
-                                ?.uplinkGeohashViaMesh(event, geohash, liveLocationToken)
+                                ?.uplinkGeohashViaMeshSuspend(event, geohash, liveLocationToken) == true
+                        } else {
+                            false
                         }
                     },
                     onRelayEventForGateway = { event, geohash, liveLocationToken ->

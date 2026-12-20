@@ -43,6 +43,7 @@ class PlaceFeedManagerTest {
         var relays: List<String> = listOf("wss://relay-a.example", "wss://relay-b.example"),
         var relaysConnected: Boolean = true,
         var canUplinkViaMesh: Boolean = false,
+        var meshUplinkSucceeds: Boolean = true,
         var liveTokenValid: Boolean = true
     ) {
         val relayConnectedFlow = MutableStateFlow(relaysConnected)
@@ -99,6 +100,7 @@ class PlaceFeedManagerTest {
                 canUplinkViaMesh = { canUplinkViaMesh },
                 uplinkViaMesh = { event, geohash, token ->
                     meshUplinks.add(Triple(event, geohash, token))
+                    meshUplinkSucceeds
                 },
                 onRelayEventForGateway = { event, geohash, token ->
                     gatewayDownlinks.add(Triple(event, geohash, token))
@@ -1195,6 +1197,72 @@ class PlaceFeedManagerTest {
     }
 
     @Test
+    fun failedMeshOnlyUplinkDoesNotInsertOptimisticPostOrMutateReactionsAndDeletions() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(
+            backgroundScope,
+            dispatcher,
+            relays = emptyList(),
+            relaysConnected = false,
+            canUplinkViaMesh = true,
+            meshUplinkSucceeds = false
+        )
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        manager.openPlace(syntheticGeohash, isLiveDerived = false, isTeleported = true)
+
+        // 1. Failed mesh-only post fails cleanly with no phantom local echo.
+        val failedPostDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Should fail cleanly when mesh handoff fails",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { failedPostDone.complete(it) }
+        )
+        assertFalse(awaitReal(failedPostDone))
+        assertTrue(manager.posts.value.isEmpty())
+        assertEquals("Failed to send post", manager.errorMessage.value)
+
+        // 2. Seed a post via successful mesh handoff, then fail reaction add/retract and post delete.
+        harness.meshUplinkSucceeds = true
+        val okPostDone = CompletableDeferred<Boolean>()
+        manager.sendPost(
+            content = "Seeded via gateway",
+            nickname = "maple",
+            identityMode = PostingIdentityMode.PLACE_PERSONA,
+            powDifficulty = 0,
+            onComplete = { okPostDone.complete(it) }
+        )
+        assertTrue(awaitReal(okPostDone))
+        val seededPost = manager.posts.value.single()
+
+        // Metadata-only locationName refresh while relays remain empty preserves received/seeded posts.
+        manager.openPlace(syntheticGeohash, locationName = "Synthetic Harbor", isLiveDerived = false, isTeleported = true)
+        assertEquals(1, manager.posts.value.size)
+        assertEquals("Synthetic Harbor", manager.target.value?.locationName)
+
+        // Failed reaction add does not apply locally.
+        harness.meshUplinkSucceeds = false
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { manager.errorMessage.value == "Failed to update reaction" }
+        assertTrue(manager.reactionsForPost(seededPost.id).isEmpty())
+
+        // Succeed adding reaction, then fail retracting it -> reaction remains shown.
+        harness.meshUplinkSucceeds = true
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { manager.reactionsForPost(seededPost.id).isNotEmpty() }
+        harness.meshUplinkSucceeds = false
+        manager.toggleReaction("🔥", seededPost)
+        awaitCondition { !manager.hasReactionInFlight() }
+        assertEquals(1, manager.reactionsForPost(seededPost.id).single().count)
+
+        // Failed post deletion keeps the post locally.
+        manager.deletePost(seededPost)
+        awaitCondition { manager.errorMessage.value == "Failed to delete post" }
+        assertEquals(1, manager.posts.value.size)
+    }
+
+    @Test
     fun relayEventsForwardToGatewayForLiveAndFreshBackfillAndSkipStaleBackfill() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
@@ -1216,11 +1284,26 @@ class PlaceFeedManagerTest {
             createdAtSeconds = (harness.nowSec - 120).toInt(),
             powDifficulty = 0
         )
-        val livePost = NostrProtocol.createGeohashTextNote(
-            content = "Live post after EOSE",
+        val slowRelayBackfill = NostrProtocol.createGeohashTextNote(
+            content = "Late slow-relay historical post",
             geohash = syntheticGeohash,
             senderIdentity = peerIdentity,
-            createdAtSeconds = (harness.nowSec - 3600).toInt(),
+            createdAtSeconds = (harness.nowSec - 3 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val liveMissingRoot = NostrProtocol.createGeohashTextNote(
+            content = "Six-hour-old thread root fetched for live reply",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = (harness.nowSec - 6 * 3600).toInt(),
+            powDifficulty = 0
+        )
+        val liveReply = NostrProtocol.createGeohashTextNote(
+            content = "Live reply to older root",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            replyTo = NostrProtocol.ThreadReference(rootEventID = liveMissingRoot.id, replyAuthorPubkey = liveMissingRoot.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
             powDifficulty = 0
         )
         val afterRevoke = NostrProtocol.createGeohashTextNote(
@@ -1233,18 +1316,32 @@ class PlaceFeedManagerTest {
 
         manager.openPlace(syntheticGeohash, isLiveDerived = true)
         assertFalse(manager.initialLoadComplete.value)
+        val feedHandler = harness.lastEventHandler!!
 
         // Pre-EOSE backfill: stale (2 hours old) is NOT forwarded, fresh (2 min old) IS forwarded.
-        harness.lastEventHandler?.invoke(staleBackfill)
-        harness.lastEventHandler?.invoke(freshBackfill)
+        feedHandler.invoke(staleBackfill)
+        feedHandler.invoke(freshBackfill)
         assertEquals(listOf(freshBackfill.id), harness.gatewayDownlinks.map { it.first.id })
         assertEquals(42L, harness.gatewayDownlinks.single().third)
 
-        // After EOSE, live events (and fetched older thread roots) ARE forwarded.
+        // After first relay's EOSE: a slow second relay's 3-hour-old backfill is STILL skipped!
         harness.lastEoseHandler?.invoke()
         assertTrue(manager.initialLoadComplete.value)
-        harness.lastEventHandler?.invoke(livePost)
-        assertEquals(listOf(freshBackfill.id, livePost.id), harness.gatewayDownlinks.map { it.first.id })
+        feedHandler.invoke(slowRelayBackfill)
+        assertEquals(listOf(freshBackfill.id), harness.gatewayDownlinks.map { it.first.id })
+
+        // A live reply IS forwarded, and its live missing-target sweep fetches the 6h-old root and forwards it too.
+        feedHandler.invoke(liveReply)
+        assertEquals(listOf(freshBackfill.id, liveReply.id), harness.gatewayDownlinks.map { it.first.id })
+
+        advanceTimeBy(2_500L)
+        runCurrent()
+        // lastEventHandler now points to the live missing-target by-id subscription.
+        harness.lastEventHandler?.invoke(liveMissingRoot)
+        assertEquals(
+            listOf(freshBackfill.id, liveReply.id, liveMissingRoot.id),
+            harness.gatewayDownlinks.map { it.first.id }
+        )
 
         // Live-location revocation immediately empties activeGatewayGeohashes and blocks gateway injection.
         harness.liveTokenValid = false

@@ -551,8 +551,14 @@ class GatewayEngineTest {
         assertTrue(h.injected.isEmpty())
         assertTrue(h.injectedPlaceFeed.isEmpty())
 
-        // Open Place Feed on u4pruydq + neighbor u4pruydr: neighbor-cell reaction injects cleanly.
+        // Open Place Feed on u4pruydq + neighbor u4pruydr: a replayed copy of closedPost now injects
+        // even though meshBroadcastEventIds already tracks it for Rule 1 loop prevention.
         h.activePlaceFeedGeohashes = setOf("u4pruydq", "u4pruydr")
+        val receivedBeforeReplay = h.engine.downlinksReceived
+        assertTrue(h.engine.handleMeshCarrier(closedCarrier, "gw-2", directedToUs = false))
+        assertEquals(receivedBeforeReplay, h.engine.downlinksReceived)
+        assertEquals(listOf("pf-closed-1" to "u4pruydq"), h.injectedPlaceFeed.map { it.first.id to it.second })
+
         val neighborReaction = h.makeEvent(
             id = "pf-open-react-1",
             geohash = "u4pruydr",
@@ -564,11 +570,15 @@ class GatewayEngineTest {
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruydr", neighborReaction)
         )
         assertTrue(h.engine.handleMeshCarrier(reactionCarrier, "gw-1", directedToUs = false))
-        assertEquals(listOf("pf-open-react-1" to "u4pruydr"), h.injectedPlaceFeed.map { it.first.id to it.second })
+        assertEquals(
+            listOf("pf-closed-1" to "u4pruydq", "pf-open-react-1" to "u4pruydr"),
+            h.injectedPlaceFeed.map { it.first.id to it.second }
+        )
 
         // Loop Rule 1: if gateway mode turns on later, FROM_GATEWAY Place Feed events never rebroadcast.
         h.engine.setEnabled(true)
         h.relaysConnected = true
+        h.engine.rebroadcastRelayEvent(closedPost, "u4pruydq", signatureAlreadyVerified = true)
         h.engine.rebroadcastRelayEvent(neighborReaction, "u4pruydr", signatureAlreadyVerified = true)
         assertTrue(h.broadcasts.isEmpty())
     }

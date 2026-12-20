@@ -62,9 +62,10 @@ data class PlaceFeedDependencies(
     val canUplinkViaMesh: () -> Boolean = { false },
     /**
      * Hands a locally signed Place Feed event (`kind 1`, `7`, `5`) to a nearby mesh gateway peer
-     * over a `TO_GATEWAY` carrier when target geo relays are disconnected.
+     * over a `TO_GATEWAY` carrier when target geo relays are disconnected. Returns true only when
+     * handed off to a gateway peer.
      */
-    val uplinkViaMesh: (event: NostrEvent, geohash: String, liveLocationToken: Long?) -> Unit = { _, _, _ -> },
+    val uplinkViaMesh: suspend (event: NostrEvent, geohash: String, liveLocationToken: Long?) -> Boolean = { _, _, _ -> false },
     /**
      * Forwards a verified inbound relay Place Feed event (or locally published online event) to
      * the Internet Gateway engine for `FROM_GATEWAY` mesh rebroadcast when gateway mode is enabled.
@@ -146,6 +147,12 @@ class PlaceFeedManager internal constructor(
         val actorPubkey: String
     )
 
+    /** Atomic cross-thread snapshot read by `BridgeRuntime` for passive gateway injection. */
+    private data class GatewaySessionSnapshot(
+        val cells: Set<String> = emptySet(),
+        val liveLocationToken: Long? = null
+    )
+
     private var dependencies: PlaceFeedDependencies? = initialDependencies
     private val scope: CoroutineScope = scopeOverride ?: CoroutineScope(
         (initialDependencies?.mainDispatcher ?: Dispatchers.Main.immediate) + SupervisorJob()
@@ -200,6 +207,8 @@ class PlaceFeedManager internal constructor(
     private val auxSubscriptionIds = mutableSetOf<String>()
     /** One-shot by-id fetches -> ids still outstanding. */
     private val missingTargetFetches = mutableMapOf<String, MutableSet<String>>()
+    /** By-id fetches triggered by live post-EOSE replies/reactions (eligible for historical gateway forward). */
+    private val liveMissingTargetSubIds = mutableSetOf<String>()
     private val missingTargetTimeouts = mutableMapOf<String, Job>()
     /** Ids already asked for by id this session: later backlogs only add newly missing ones. */
     private val missingTargetsRequested = mutableSetOf<String>()
@@ -215,9 +224,7 @@ class PlaceFeedManager internal constructor(
     private var subscribedGeohashList: List<String> = emptyList()
     private var isPlaceOpen: Boolean = false
     @Volatile
-    private var activeGatewayCellsSnapshot: Set<String> = emptySet()
-    @Volatile
-    private var activeGatewayLiveTokenSnapshot: Long? = null
+    private var gatewaySessionSnapshot: GatewaySessionSnapshot = GatewaySessionSnapshot()
 
     private val noteIds = mutableSetOf<String>()
     private val liveRootIds = mutableSetOf<String>()
@@ -341,13 +348,16 @@ class PlaceFeedManager internal constructor(
         val desiredCells = computeGeohashCells(normalized, includeNeighbors)
 
         val tokenStillValid = !isLiveDerived || (activeLiveLocationToken != null && deps.acceptsLiveLocationToken(activeLiveLocationToken!!))
+        val hasActiveSession = activeSubscriptionId != null ||
+            (isPlaceOpen && activeRelays.isEmpty() &&
+                runCatching { deps.relayLookup(normalized, GEO_RELAY_COUNT) }.getOrDefault(emptyList()).isEmpty())
         // Reuse only when the provenance matches too: a live-derived session's subscriptions carry
         // the live-location token and are dropped on revocation, which must not hit a place the
         // user picked explicitly (and vice versa).
         if (currentTarget?.geohash == normalized &&
             currentTarget.isLiveDerived == isLiveDerived &&
             subscribedGeohashList == desiredCells &&
-            activeSubscriptionId != null &&
+            hasActiveSession &&
             tokenStillValid
         ) {
             _target.value = newTarget
@@ -381,8 +391,7 @@ class PlaceFeedManager internal constructor(
      */
     fun close() {
         isPlaceOpen = false
-        activeGatewayLiveTokenSnapshot = null
-        activeGatewayCellsSnapshot = emptySet()
+        gatewaySessionSnapshot = GatewaySessionSnapshot()
         cancelSubscriptionOnly()
         _state.value = PlaceFeedState.IDLE
         _errorMessage.value = null
@@ -394,14 +403,14 @@ class PlaceFeedManager internal constructor(
      * has been revoked. Thread-safe for cross-dispatcher reads from `BridgeRuntime`.
      */
     fun activeGatewayGeohashes(): Set<String> {
-        val cells = activeGatewayCellsSnapshot
-        if (cells.isEmpty()) return emptySet()
-        val token = activeGatewayLiveTokenSnapshot
+        val snapshot = gatewaySessionSnapshot
+        if (snapshot.cells.isEmpty()) return emptySet()
+        val token = snapshot.liveLocationToken
         if (token != null) {
             val deps = dependencies ?: return emptySet()
             if (!deps.acceptsLiveLocationToken(token)) return emptySet()
         }
-        return cells
+        return snapshot.cells
     }
 
     /**
@@ -643,11 +652,27 @@ class PlaceFeedManager internal constructor(
                 }
 
                 // Enqueue on the manager's (main) thread, right after the generation check, with
-                // no suspension in between: panic wipe runs on the same thread, so a post can
-                // never be queued after the wipe has cleared the relay queue. Enqueueing is an
-                // in-memory, non-blocking call.
+                // no suspension before relay enqueueing: panic wipe runs on the same thread, so a
+                // post can never be queued after the wipe has cleared the relay queue. Mesh
+                // gateway handoff may suspend, so re-check generation and live consent after.
                 val mirrorToDefaults = identityMode == PostingIdentityMode.PUBLIC_IDENTITY && relays.isNotEmpty()
-                publishToCell(deps, event, relays, token, cell = postGeohash, centerGeohash = current.geohash)
+                val published = publishToCell(
+                    deps, event, relays, token, cell = postGeohash, centerGeohash = current.geohash
+                )
+                if (generation != sessionGeneration) {
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
+                if (!published) {
+                    _errorMessage.value = "Failed to send post"
+                    onComplete?.invoke(false)
+                    return@launchTracked
+                }
                 if (mirrorToDefaults) {
                     deps.sendToDefaultRelays(event, token)
                 }
@@ -790,14 +815,12 @@ class PlaceFeedManager internal constructor(
 
                 if (existingSigner != null) {
                     val (actorHex, signer) = existingSigner
-                    removeReaction(targetId, normalizedEmoji, actorHex)
                     // Fall back to the reaction metadata in case our own stored reaction arrived
                     // before our keys for this place resolved.
                     // Retract every event of ours behind this reaction (e.g. removed and re-added
-                    // earlier), or a surviving one would bring it back on the next load. Also
-                    // covers our own stored reaction arriving before our keys resolved.
+                    // earlier), or a surviving one would bring it back on the next load.
                     val reactionEventIds = LinkedHashSet<String>()
-                    ownReactionEventIds.remove(key)?.let { reactionEventIds.add(it) }
+                    ownReactionEventIds[key]?.let { reactionEventIds.add(it) }
                     reactionMetaByEventId.entries
                         .filter { (_, meta) ->
                             meta.targetId == targetId && meta.emoji == normalizedEmoji &&
@@ -806,9 +829,8 @@ class PlaceFeedManager internal constructor(
                         .mapTo(reactionEventIds) { it.key }
                     val signedWithPublicKey = publicIdentity != null &&
                         actorHex == publicIdentity.publicKeyHex.lowercase()
+                    var allPublished = true
                     for (reactionEventId in reactionEventIds) {
-                        reactionMetaByEventId.remove(reactionEventId)
-                        recordDeletedEventId(reactionEventId)
                         val deletion = NostrProtocol.createDeleteEvent(
                             eventID = reactionEventId,
                             senderIdentity = signer,
@@ -820,10 +842,32 @@ class PlaceFeedManager internal constructor(
                             stopAndClearTarget()
                             return@launchTracked
                         }
-                        publishToCell(deps, deletion, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
+                        val published = publishToCell(
+                            deps, deletion, relays, token, cell = targetGeohash, centerGeohash = current.geohash
+                        )
+                        if (generation != sessionGeneration) return@launchTracked
+                        if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                            stopAndClearTarget()
+                            return@launchTracked
+                        }
+                        if (!published) {
+                            allPublished = false
+                            continue
+                        }
                         if (signedWithPublicKey && relays.isNotEmpty()) {
                             deps.sendToDefaultRelays(deletion, token)
                         }
+                        reactionMetaByEventId.remove(reactionEventId)
+                        recordDeletedEventId(reactionEventId)
+                        if (ownReactionEventIds[key] == reactionEventId) {
+                            ownReactionEventIds.remove(key)
+                        }
+                    }
+                    if (allPublished) {
+                        ownReactionEventIds.remove(key)
+                        removeReaction(targetId, normalizedEmoji, actorHex)
+                    } else {
+                        _errorMessage.value = "Failed to update reaction"
                     }
                 } else {
                     // Re-adding within the same second as a retracted reaction would rebuild the
@@ -857,7 +901,18 @@ class PlaceFeedManager internal constructor(
                         stopAndClearTarget()
                         return@launchTracked
                     }
-                    publishToCell(deps, reactionEvent, relays, token, cell = targetGeohash, centerGeohash = current.geohash)
+                    val published = publishToCell(
+                        deps, reactionEvent, relays, token, cell = targetGeohash, centerGeohash = current.geohash
+                    )
+                    if (generation != sessionGeneration) return@launchTracked
+                    if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                        stopAndClearTarget()
+                        return@launchTracked
+                    }
+                    if (!published) {
+                        _errorMessage.value = "Failed to update reaction"
+                        return@launchTracked
+                    }
                     val reactionId = reactionEvent.id.lowercase()
                     recordReactionEventId(reactionId)
                     applyReaction(
@@ -940,11 +995,20 @@ class PlaceFeedManager internal constructor(
                     stopAndClearTarget()
                     return@launchTracked
                 }
-                publishToCell(
+                val published = publishToCell(
                     deps, deletion, relays, token,
                     cell = post.geohash.ifEmpty { current.geohash },
                     centerGeohash = current.geohash
                 )
+                if (generation != sessionGeneration) return@launchTracked
+                if (token != null && !deps.acceptsLiveLocationToken(token)) {
+                    stopAndClearTarget()
+                    return@launchTracked
+                }
+                if (!published) {
+                    _errorMessage.value = "Failed to delete post"
+                    return@launchTracked
+                }
                 if (usedPublicHandle && relays.isNotEmpty()) {
                     deps.sendToDefaultRelays(deletion, token)
                 }
@@ -964,7 +1028,11 @@ class PlaceFeedManager internal constructor(
     // MARK: - Inbound Event Processing
 
     /** Applies an event whose signature has already been verified. Main thread only. */
-    private fun ingestVerifiedEvent(event: NostrEvent, fromRelay: Boolean = true) {
+    private fun ingestVerifiedEvent(
+        event: NostrEvent,
+        fromRelay: Boolean = true,
+        allowHistoricalGatewayForward: Boolean = false
+    ) {
         val deps = dependencies ?: return
         val token = activeLiveLocationToken
         if (token != null && !deps.acceptsLiveLocationToken(token)) {
@@ -979,7 +1047,10 @@ class PlaceFeedManager internal constructor(
             else -> null
         }
 
-        if (fromRelay && matchedCell != null && shouldForwardToGateway(event, deps.nowSeconds())) {
+        if (fromRelay &&
+            matchedCell != null &&
+            shouldForwardToGateway(event, deps.nowSeconds(), allowHistoricalGatewayForward)
+        ) {
             val currentToken = activeLiveLocationToken
             if (currentToken == null || deps.acceptsLiveLocationToken(currentToken)) {
                 runCatching { deps.onRelayEventForGateway(event, matchedCell, currentToken) }
@@ -988,8 +1059,12 @@ class PlaceFeedManager internal constructor(
         }
     }
 
-    private fun shouldForwardToGateway(event: NostrEvent, nowSeconds: Long): Boolean {
-        if (_initialLoadComplete.value) return true
+    private fun shouldForwardToGateway(
+        event: NostrEvent,
+        nowSeconds: Long,
+        allowHistoricalGatewayForward: Boolean
+    ): Boolean {
+        if (allowHistoricalGatewayForward) return true
         return abs(nowSeconds - event.createdAt.toLong()) <= GATEWAY_BACKFILL_WINDOW_SECONDS
     }
 
@@ -1289,8 +1364,7 @@ class PlaceFeedManager internal constructor(
         subscribedGeohashList = cells
         validGeohashes = cells.toSet()
         isPlaceOpen = true
-        activeGatewayLiveTokenSnapshot = token
-        activeGatewayCellsSnapshot = validGeohashes
+        gatewaySessionSnapshot = GatewaySessionSnapshot(cells = validGeohashes, liveLocationToken = token)
 
         val relays = runCatching { deps.relayLookup(centerGeohash, GEO_RELAY_COUNT) }.getOrDefault(emptyList())
         if (relays.isEmpty()) {
@@ -1374,7 +1448,11 @@ class PlaceFeedManager internal constructor(
      * older ones). Only ids not yet requested this session are fetched, within a session budget,
      * so a relay that answers late still gets its missing roots looked up.
      */
-    private fun requestMissingTargets(deps: PlaceFeedDependencies, relays: List<String>) {
+    private fun requestMissingTargets(
+        deps: PlaceFeedDependencies,
+        relays: List<String>,
+        isLiveSweep: Boolean = false
+    ) {
         val budget = MAX_MISSING_TARGETS_PER_SESSION - missingTargetsRequested.size
         if (budget <= 0) return
         val inbound = inboundChannel ?: return
@@ -1395,6 +1473,9 @@ class PlaceFeedManager internal constructor(
         val subId = newSubscriptionId()
         auxSubscriptionIds.add(subId)
         missingTargetFetches[subId] = ids.toMutableSet()
+        if (isLiveSweep) {
+            liveMissingTargetSubIds.add(subId)
+        }
         try {
             subscribeInto(
                 deps, inbound, center, relays, activeLiveLocationToken, subId,
@@ -1429,7 +1510,7 @@ class PlaceFeedManager internal constructor(
         val relays = activeRelays
         liveMissingTargetSweepJob = scope.launch {
             delay(LIVE_MISSING_TARGET_SWEEP_DELAY_MS)
-            if (activeSubscriptionId == subId) requestMissingTargets(deps, relays)
+            if (activeSubscriptionId == subId) requestMissingTargets(deps, relays, isLiveSweep = true)
         }
     }
 
@@ -1491,6 +1572,7 @@ class PlaceFeedManager internal constructor(
 
     private fun finishMissingTargetFetch(subId: String) {
         missingTargetFetches.remove(subId) ?: return
+        liveMissingTargetSubIds.remove(subId)
         missingTargetTimeouts.remove(subId)?.cancel()
         auxSubscriptionIds.remove(subId)
         runCatching { dependencies?.unsubscribe?.invoke(subId) }
@@ -1513,7 +1595,12 @@ class PlaceFeedManager internal constructor(
                             continue
                         }
                         if (isLiveSubscription(item.subId)) {
-                            ingestVerifiedEvent(item.event)
+                            val isLiveMissingTarget = item.subId in liveMissingTargetSubIds
+                            ingestVerifiedEvent(
+                                item.event,
+                                fromRelay = true,
+                                allowHistoricalGatewayForward = isLiveMissingTarget
+                            )
                             noteMissingTargetArrived(item.subId, item.event.id)
                             scheduleLiveMissingTargetSweep(deps, item.event)
                             if (item.event.kind != NostrKind.DELETION) scheduleDeletionWatch(deps)
@@ -1572,14 +1659,14 @@ class PlaceFeedManager internal constructor(
      * relays, and sends queue for relays without a socket, so a neighboring [cell]'s relays are
      * connected first; its queued deliveries drain once they connect.
      */
-    private fun publishToCell(
+    private suspend fun publishToCell(
         deps: PlaceFeedDependencies,
         event: NostrEvent,
         relays: List<String>,
         token: Long?,
         cell: String,
         centerGeohash: String
-    ) {
+    ): Boolean {
         val hasRelays = relays.isNotEmpty()
         if (hasRelays) {
             if (cell != centerGeohash) {
@@ -1590,16 +1677,22 @@ class PlaceFeedManager internal constructor(
         }
         val relayConnected = hasRelays && deps.anyRelayConnected(relays)
         if (!relayConnected) {
-            if (token == null || deps.acceptsLiveLocationToken(token)) {
+            val uplinked = if (token == null || deps.acceptsLiveLocationToken(token)) {
                 runCatching { deps.uplinkViaMesh(event, cell, token) }
                     .onFailure { deps.logWarn("Failed to uplink Place Feed event via mesh gateway: ${it.message}") }
+                    .getOrDefault(false)
+            } else {
+                false
             }
-        } else if (token == null || deps.acceptsLiveLocationToken(token)) {
+            return hasRelays || uplinked
+        }
+        if (token == null || deps.acceptsLiveLocationToken(token)) {
             // Our optimistic local echo records our own event ID before relays echo it back;
             // forward to the gateway so nearby offline peers in this place also receive it.
             runCatching { deps.onRelayEventForGateway(event, cell, token) }
                 .onFailure { deps.logWarn("Failed to rebroadcast local Place Feed event via gateway: ${it.message}") }
         }
+        return true
     }
 
     private fun relaysForTarget(
@@ -2017,6 +2110,7 @@ class PlaceFeedManager internal constructor(
         }
         auxSubscriptionIds.clear()
         missingTargetFetches.clear()
+        liveMissingTargetSubIds.clear()
         missingTargetsRequested.clear()
         engagementSubscriptionId = null
         liveMissingTargetSweepJob?.cancel()
@@ -2053,8 +2147,7 @@ class PlaceFeedManager internal constructor(
         sessionGeneration++
         _isSending.value = false
         isPlaceOpen = false
-        activeGatewayLiveTokenSnapshot = null
-        activeGatewayCellsSnapshot = emptySet()
+        gatewaySessionSnapshot = GatewaySessionSnapshot()
         cancelSubscriptionOnly()
         activeLiveLocationToken = null
         activeRelays = emptyList()

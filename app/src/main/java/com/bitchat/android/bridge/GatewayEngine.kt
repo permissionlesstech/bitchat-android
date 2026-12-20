@@ -251,9 +251,15 @@ internal class GatewayEngine(
         val (canonical, event) = structurallyValidEvent(carrier) ?: return false
         if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         // Mark AFTER signature verification so a forged packet cannot poison the loop cache.
-        if (!relay.meshBroadcastEventIds.add(event.id)) return true
-        downlinksReceived++
-        injectIfRelevant(event, canonical)
+        val newlySeen = relay.meshBroadcastEventIds.add(event.id)
+        if (newlySeen) {
+            downlinksReceived++
+        }
+        // Keep meshBroadcastEventIds strictly for loop prevention; Place Feed sessions clear
+        // their timeline on close/reopen and rely on their own per-session dedup sets.
+        if (newlySeen || event.kind in PLACE_FEED_CARRIED_KINDS) {
+            injectIfRelevant(event, canonical)
+        }
         return true
     }
 
