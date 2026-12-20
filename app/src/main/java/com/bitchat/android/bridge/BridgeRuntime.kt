@@ -138,8 +138,9 @@ class BridgeRuntime private constructor(
 
             override fun isRelaysConnected(): Boolean = relayManager.isConnected.value
 
-            override fun currentGeohash(): String? =
+            override fun currentGeohash(): String? = runCatching {
                 (locationChannels.selectedChannel.value as? ChannelID.Location)?.channel?.geohash
+            }.getOrNull()
 
             override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
                 NostrBackgroundRuntime.injectGatewayGeohashEvent(event, geohash)
@@ -196,6 +197,7 @@ class BridgeRuntime private constructor(
                 cells: Set<String>,
                 liveLocationToken: Long?
             ): Boolean {
+                if (panicQuiesced || !enabledSnapshot) return false
                 if (liveLocationToken != null && !LiveLocationPrivacyGate.accepts(liveLocationToken)) {
                     return false
                 }
@@ -231,8 +233,8 @@ class BridgeRuntime private constructor(
             }
 
             override fun closeRendezvousSubscription() {
-                rendezvousSubscription.close(relayManager::unsubscribe)
                 if (relayManagerAccessed) {
+                    rendezvousSubscription.close(relayManager::unsubscribe)
                     relayManager.releaseRelayLease(RENDEZVOUS_RELAY_LEASE_KEY)
                 }
             }
@@ -273,6 +275,7 @@ class BridgeRuntime private constructor(
             }
 
             override fun injectInboundBridgeMessage(message: InboundBridgeMessage): Boolean {
+                if (panicQuiesced) return false
                 val chatMessage = BitchatMessage(
                     id = message.messageID,
                     sender = message.senderNickname,
@@ -311,8 +314,10 @@ class BridgeRuntime private constructor(
             }
 
             override fun onActiveCellChanged(cell: String?) {
-                activeCellSnapshot = cell
-                currentMesh()?.sendBroadcastAnnounce()
+                activeCellSnapshot = if (panicQuiesced) null else cell
+                if (!panicQuiesced) {
+                    currentMesh()?.sendBroadcastAnnounce()
+                }
             }
 
             override fun liveOutboundPolicy(): BridgeOutboundPolicy =
@@ -336,7 +341,9 @@ class BridgeRuntime private constructor(
             if (localLocationCell?.second != null) {
                 localLocationCell = null
             }
-            bridgeEngine.onLiveLocationRevoked()
+            if (!panicQuiesced) {
+                bridgeEngine.onLiveLocationRevoked()
+            }
         }
     }
 
@@ -411,6 +418,7 @@ class BridgeRuntime private constructor(
         // Observe live neighborhood geohash cell from LocationChannelManager.
         scope.launch {
             locationChannels.availableChannels.collect { channels ->
+                if (panicQuiesced) return@collect
                 if (!LiveLocationPrivacyGate.isEnabled) {
                     if (localLocationCell?.second != null) {
                         localLocationCell = null
@@ -598,6 +606,8 @@ class BridgeRuntime private constructor(
         withContext(serialDispatcher) {
             carrierQueue.clear()
             stopMaintenanceLoop()
+            gatewayEngine.setEnabled(false)
+            bridgeEngine.setEnabled(false)
             if (relayManagerAccessed) {
                 rendezvousSubscription.close(relayManager::unsubscribe)
                 relayManager.releaseRelayLease(RENDEZVOUS_RELAY_LEASE_KEY)

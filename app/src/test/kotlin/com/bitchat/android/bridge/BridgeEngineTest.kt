@@ -625,4 +625,32 @@ class BridgeEngineTest {
         assertTrue(h.engine.handleMeshCarrier(carrier, "peer-mesh", directedToUs = true))
         assertEquals(listOf(false, true, false), h.publishedLocalOutboundFlags)
     }
+
+    @Test
+    fun forgedDownlinkReusingPublishedEventIdIsRejectedBeforeRelay() {
+        val h = Harness(
+            relaysConnected = true,
+            signatureValid = { it.isValidSignature() }
+        )
+        h.engine.setEnabled(true)
+
+        val policy = h.engine.currentOutboundPolicy()
+        assertTrue(
+            h.engine.bridgeOutgoing("legit bridge msg", "aabbccdd11223344", h.nowMs, "alice", policy)
+        )
+        val published = h.published.last().first
+
+        // Attacker reuses the published event ID with forged content and bogus signature.
+        val forged = published.copy(content = "forged payload", sig = "00".repeat(64))
+        val forgedCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", forged)
+        )
+        assertFalse(h.engine.handleMeshCarrier(forgedCarrier, "peer-attacker", directedToUs = false))
+
+        // The genuine signed event itself is still accepted cleanly (and suppressed from re-injecting).
+        val genuineCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", published)
+        )
+        assertTrue(h.engine.handleMeshCarrier(genuineCarrier, "peer-relay", directedToUs = false))
+    }
 }

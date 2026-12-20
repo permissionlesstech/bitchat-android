@@ -1238,10 +1238,12 @@ class GossipSyncManager(
             }
         }
         uiRestoreSnapshot?.let { snapshot ->
-            try {
-                archiveRestoreHandler?.onPublicMessagesRestored(snapshot)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed hydrating restored public messages: ${e.message}")
+            if (archiveGeneration.get() == op.generation) {
+                try {
+                    archiveRestoreHandler?.onPublicMessagesRestored(snapshot)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed hydrating restored public messages: ${e.message}")
+                }
             }
         }
         if (addedToMemory > 0) {

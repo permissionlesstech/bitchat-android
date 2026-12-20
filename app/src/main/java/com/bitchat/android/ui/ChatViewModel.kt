@@ -1762,6 +1762,11 @@ class ChatViewModel(
         lastCachedPeerIdentities = null
         lastCachedPeerGeneration = -1L
         clearAllMeshServiceData()
+        // Drain any in-flight gossip archive restore before clearing timelines so a startup
+        // restore cannot re-inject pre-panic public messages after AppStateStore.clear().
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.bitchat.android.service.MeshServiceHolder.awaitArchiveIdle()
+        }
         val conversationsCleared =
             com.bitchat.android.services.AppStateStore
                 .panicClearPrivateConversations()

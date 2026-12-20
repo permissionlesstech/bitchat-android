@@ -498,10 +498,12 @@ internal class BridgeEngine(
     private fun handleDownlinkBroadcast(carrier: NostrCarrierPacket): Boolean {
         // Passive radio reception: deliberately NOT gated on isEnabled.
         val (cell, event) = structurallyValidEvent(carrier) ?: return false
+        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
+        // Check publishedEventIds AFTER Schnorr verification so an attacker reusing a known
+        // published event ID with bogus content/signature cannot be relayed across the mesh.
         if (relay.publishedEventIds.contains(event.id)) {
             return true
         }
-        if (!relay.allowSignatureAttempt() || !verifySignature(event)) return false
         // Mark AFTER signature verification so forged copies never poison loop suppression.
         val firstMeshArrival = relay.meshBroadcastEventIds.add(event.id)
         if (!firstMeshArrival || !receivedEventIds.add(event.id) || !allowInbound(event.pubkey)) {
