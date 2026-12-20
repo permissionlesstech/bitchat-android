@@ -44,7 +44,15 @@ class CrewModeDeliveryTest {
         assertEquals(notifications, bob.environment.notifications.size)
         // Our own radar shows what we sent.
         assertEquals(pin, alice.crewRadar.activePins(group).single().location?.value)
-        assertTrue(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
+        val rawBroadcast = alice.environment.broadcasts.last()
+        val envelope = GroupMessageEnvelope.decode(rawBroadcast)!!
+        assertTrue(envelope.isSilentTelemetry)
+        // Live pins omit the 169-byte Nostr binding so the full BLE packet fits below 512 bytes.
+        assertNull(GroupCrypto.openMessage(envelope, alice.record.key.bytes).senderNostrPubkeyHex)
+        assertTrue(
+            "Expected silent pin payload <= 460 bytes so it stays unfragmented on BLE, was ${rawBroadcast.size}",
+            rawBroadcast.size <= 460
+        )
         assertTrue(alice.texts(group).isEmpty())
         assertNothingStored(writes)
     }

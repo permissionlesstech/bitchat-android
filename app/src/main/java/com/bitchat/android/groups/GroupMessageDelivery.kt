@@ -65,7 +65,15 @@ internal class GroupMessageDelivery(
         viaRelays: Boolean = true
     ): Boolean {
         val crew = CrewTelemetry(location, checkIn = null)
-        val sealed = seal(conversationID, "", crew, reportsFailure = false) ?: return false
+        // Omit the 169-byte Nostr binding on frequent live pins so the packet stays under the
+        // 512-byte BLE MTU and never fragments into cached gossip fragments.
+        val sealed = seal(
+            conversationID,
+            "",
+            crew,
+            reportsFailure = false,
+            includeNostrBinding = false
+        ) ?: return false
         recordOwn(sealed, crew)
         environment.broadcastMessage(sealed.payload)
         if (viaRelays) sendOnceOverNostr(sealed, relayRecipients(sealed), messageHasText = false)
@@ -225,7 +233,8 @@ internal class GroupMessageDelivery(
         conversationID: String,
         content: String,
         crew: CrewTelemetry?,
-        reportsFailure: Boolean = true
+        reportsFailure: Boolean = true,
+        includeNostrBinding: Boolean = true
     ): SealedMessage? {
         val record = store.record(conversationID)
         val ownFingerprint = environment.myFingerprint()
@@ -247,7 +256,7 @@ internal class GroupMessageDelivery(
                 messageID = messageID,
                 senderNickname = environment.nickname,
                 senderSigningKey = signingKey,
-                senderNostrBinding = nostrBinding(signingKey),
+                senderNostrBinding = if (includeNostrBinding) nostrBinding(signingKey) else null,
                 timestampMs = nowMs,
                 groupID = group.groupID,
                 epoch = group.epoch,

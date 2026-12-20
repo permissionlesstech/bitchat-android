@@ -657,7 +657,7 @@ private fun RadarSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 14.dp),
+            .padding(top = if (state.hasCompass) 2.dp else 6.dp, bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (state.hasCompass) {
@@ -719,6 +719,7 @@ private fun FollowPhoneChip(isOn: Boolean, onChange: (Boolean) -> Unit) {
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(50))
             .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
             .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center
@@ -1253,6 +1254,7 @@ private fun DurationChip(share: CrewShare, nowMs: Long, onSelect: (CrewShareDura
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(50))
                 .clickable { isOpen = true }
                 .clearAndSetSemantics {
                     contentDescription = description

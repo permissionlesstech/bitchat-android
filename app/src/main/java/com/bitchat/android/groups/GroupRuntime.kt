@@ -163,25 +163,28 @@ class GroupRuntime private constructor(private val context: Context) {
 
     /**
      * Sends our pin to the group, over the relays as well when [viaRelays]. Refused unless
-     * sharing is on for it, so that nothing goes out after sharing stopped or ended.
+     * sharing is on for it and location access still holds, so nothing goes out after sharing
+     * stopped, ended, or lost permission/device location.
      */
     private suspend fun sendCrewLocation(
         conversationID: String,
         location: CrewLocationBeacon,
         viaRelays: Boolean
     ): Boolean = withContext(dispatcher) {
-        !isSuspended && crewRadar.isSharing(conversationID) &&
+        !isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID) &&
             coordinator.sendCrewLocation(conversationID, location, viaRelays)
     }
 
-    /** Sends a check-in. A [location] is dropped unless sharing is on for the group. */
+    /** Sends a check-in. A [location] is dropped unless sharing and location access still hold. */
     suspend fun sendCrewCheckIn(
         conversationID: String,
         status: CrewCheckInStatus,
         location: CrewLocationBeacon?
     ): Boolean = withContext(dispatcher) {
         !isSuspended && coordinator.sendCrewCheckIn(
-            conversationID, status, location?.takeIf { crewRadar.isSharing(conversationID) }
+            conversationID,
+            status,
+            location?.takeIf { crewConsent.allowsReading && crewRadar.isSharing(conversationID) }
         )
     }
 
