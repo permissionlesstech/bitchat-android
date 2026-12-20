@@ -225,6 +225,10 @@
   <string name="panic_confirm_action" tools:ignore="MissingTranslation">Wipe</string>
   <string name="system_panic_completed" tools:ignore="MissingTranslation">all data wiped — new identity created</string>
   <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
+  <string name="wipe_incomplete_title" tools:ignore="MissingTranslation">Wipe didn\'t finish</string>
+  <string name="wipe_incomplete_body" tools:ignore="MissingTranslation">Some data may still be on this device. bitchat won\'t start until the wipe completes.</string>
+  <string name="wipe_incomplete_retry" tools:ignore="MissingTranslation">Finish wipe</string>
+  <string name="wipe_incomplete_retrying" tools:ignore="MissingTranslation">Wiping…</string>
 
   <!-- File viewer dialog -->
   <string name="file_viewer_title">📎 File Received</string>

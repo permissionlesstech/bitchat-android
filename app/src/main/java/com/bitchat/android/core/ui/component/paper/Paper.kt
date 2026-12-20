@@ -353,7 +353,12 @@ fun PaperButton(
         PaperButtonStyle.Primary -> Triple(palette.ink, palette.onInk, null)
         PaperButtonStyle.Secondary -> Triple(Color.Transparent, palette.ink, BorderStroke(1.5.dp, palette.ink))
         PaperButtonStyle.Tonal -> Triple(palette.sunken, palette.ink, null)
-        PaperButtonStyle.Destructive -> Triple(palette.accentRed, Color.White, null)
+        // The night red is a light coral: white on it is too faint, so it takes dark ink instead.
+        PaperButtonStyle.Destructive -> Triple(
+            palette.accentRed,
+            if (palette.isDark) palette.onInk else Color.White,
+            null,
+        )
         PaperButtonStyle.Text -> Triple(Color.Transparent, palette.ink, null)
     }
     val interaction = remember { MutableInteractionSource() }
