@@ -65,6 +65,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -101,10 +102,12 @@ import com.bitchat.android.ui.walkie.WalkieTransmitState
 import com.bitchat.android.ui.walkie.WalkieTransmitter
 import com.bitchat.android.ui.walkie.asWalkieRecorder
 import com.bitchat.watch.mesh.WearMeshService
+import com.bitchat.watch.notification.WearNotificationCoordinator
 import com.bitchat.watch.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.ChatVisualTokens
 import com.bitchat.watch.ui.theme.LocalBitchatPalette
 import com.bitchat.watch.ui.theme.colorForPeer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -156,17 +159,21 @@ fun WalkieTalkieScreen(
     val peers by AppStateStore.peers.collectAsState()
     // Re-read on (re)activation: the switch lives on the menu page beside this one.
     val liveEnabled = remember(active) { LiveVoicePreferences.isEnabled(context) }
-    var sessionEstablished by remember {
+    var sessionEstablished by remember(target.peerIDOrNull) {
         mutableStateOf((target as? WalkieTarget.Direct)?.let { mesh?.hasEstablishedSession(it.peerID) } == true)
     }
     if (target is WalkieTarget.Direct) {
         LaunchedEffect(target.peerID, active) {
             if (!active) return@LaunchedEffect
-            if (mesh?.hasEstablishedSession(target.peerID) != true) {
-                runCatching { mesh?.initiateNoiseHandshake(target.peerID) }
-            }
+            var handshakeRequested = false
             while (isActive) {
-                sessionEstablished = mesh?.hasEstablishedSession(target.peerID) == true
+                val currentMesh = WearMeshService.peek()
+                val established = currentMesh?.hasEstablishedSession(target.peerID) == true
+                sessionEstablished = established
+                if (!established && !handshakeRequested && currentMesh != null) {
+                    handshakeRequested = true
+                    runCatching { currentMesh.initiateNoiseHandshake(target.peerID) }
+                }
                 delay(2_000)
             }
         }
@@ -181,21 +188,34 @@ fun WalkieTalkieScreen(
     val talkerLabel = talker?.let { "@" + ((target as? WalkieTarget.Direct)?.displayName ?: it.nickname) }
 
     val scope = rememberCoroutineScope()
-    val latestCanStream = rememberUpdatedState(canStreamLive)
-    val transmitter = remember(target) {
+    val latestPeersNotEmpty = rememberUpdatedState(peers.isNotEmpty())
+    val peerIDOrNull = target.peerIDOrNull
+    val transmitter = remember(peerIDOrNull) {
         WalkieTransmitter(
             scope = scope,
             recorderFactory = {
+                val currentMesh = WearMeshService.peek()
+                val canLiveNow = canStreamWalkieLive(
+                    peerIDOrNull = peerIDOrNull,
+                    mesh = currentMesh,
+                    hasPeers = latestPeersNotEmpty.value,
+                )
                 val liveTarget = if (
-                    mesh != null && LiveVoicePreferences.isEnabled(context) && latestCanStream.value
+                    currentMesh != null && LiveVoicePreferences.isEnabled(context) && canLiveNow
                 ) {
-                    LiveVoiceTarget { payload -> mesh.sendVoiceFrame(target.peerIDOrNull, payload) }
+                    LiveVoiceTarget { payload -> currentMesh.sendVoiceFrame(peerIDOrNull, payload) }
                 } else {
                     null
                 }
                 VoiceRecorder(context, liveTarget).asWalkieRecorder()
             },
-            onSend = { path -> mesh?.let { sendVoiceNote(it, target.peerIDOrNull, path) } },
+            onSend = { path ->
+                WearMeshService.peek()?.let { currentMesh ->
+                    currentMesh.serviceScope.launch(Dispatchers.IO) {
+                        sendVoiceNote(currentMesh, peerIDOrNull, path)
+                    }
+                }
+            },
         )
     }
     val transmitState by transmitter.state.collectAsState()
@@ -221,12 +241,19 @@ fun WalkieTalkieScreen(
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = previous }
         }
-        // A DM's radio claims its conversation so its incoming voice auto-plays here. The mesh
-        // radio shares the home screen's claim instead (see WearScreenContent).
+        // A DM's radio claims its conversation so its incoming voice auto-plays here and
+        // incoming notes from this peer do not raise unread counts or notifications over the
+        // radio. The mesh radio shares the home screen's claim instead (see WearScreenContent).
         if (target is WalkieTarget.Direct) {
             DisposableEffect(target.peerID) {
-                liveVoice.showDirectMessage(target.peerID)
-                onDispose { liveVoice.clearVisibleConversation() }
+                claimDirectWalkieConversation(
+                    peerID = target.peerID,
+                    liveVoice = liveVoice,
+                    clearNotifications = {
+                        WearNotificationCoordinator.getInstance(context).clearConversation(it)
+                    },
+                )
+                onDispose { releaseDirectWalkieConversation(liveVoice) }
             }
         }
     }
@@ -323,6 +350,7 @@ fun WalkieTalkieScreen(
         val padCenterY = maxHeight * PAD_CENTER_Y
 
         WalkieStage(
+            active = active,
             mode = mode,
             accent = accent,
             micLevel = transmitter.micLevel,
@@ -338,33 +366,45 @@ fun WalkieTalkieScreen(
             target = target,
             peerCount = peers.size,
             live = readiness == WalkieReadiness.LIVE,
+            active = active,
             showCancelHint = mode == WalkieMode.ON_AIR,
             modifier = Modifier.padding(top = (shortSide * 0.15f).dp),
         )
 
         WalkiePad(
+            active = active,
             mode = mode,
             accent = accent,
             diameter = padDiameter,
             showSentGlyph = outcome == WalkieOutcome.SENT || outcome == WalkieOutcome.SENT_AT_LIMIT,
             shakeOffset = { shake.value },
             onPress = {
-                val granted = ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-                if (!granted) {
-                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                if (!active) {
                     false
                 } else {
-                    outcome = null
-                    transmitter.press()
+                    val granted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        false
+                    } else {
+                        cancelArmed = false
+                        outcome = null
+                        transmitter.press()
+                    }
                 }
             },
             onCancelArmedChange = { armed ->
-                cancelArmed = armed
-                WearHaptics.tick(context)
+                if (canArmWalkieCancel(transmitter.state.value)) {
+                    cancelArmed = armed
+                    WearHaptics.tick(context)
+                }
             },
-            onRelease = { cancel -> transmitter.release(cancel) },
+            onRelease = { cancel ->
+                cancelArmed = false
+                transmitter.release(cancel)
+            },
             modifier = Modifier.offset(y = padCenterY - padDiameter / 2),
         )
 
@@ -390,6 +430,7 @@ private fun ChannelLine(
     target: WalkieTarget,
     peerCount: Int,
     live: Boolean,
+    active: Boolean,
     showCancelHint: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -418,13 +459,16 @@ private fun ChannelLine(
                 animationSpec = tween(BitchatMotion.STANDARD_MS),
                 label = "walkieLinkDot",
             )
-            val pulse = rememberInfiniteTransition(label = "walkieLinkPulse")
-            val dotAlpha by pulse.animateFloat(
-                initialValue = 1f,
-                targetValue = if (live) 0.35f else 1f,
-                animationSpec = infiniteRepeatable(tween(1_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "walkieLinkDotAlpha",
-            )
+            val dotAlphaState = if (live && active) {
+                rememberInfiniteTransition(label = "walkieLinkPulse").animateFloat(
+                    initialValue = 1f,
+                    targetValue = 0.35f,
+                    animationSpec = infiniteRepeatable(tween(1_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "walkieLinkDotAlpha",
+                )
+            } else {
+                null
+            }
             val (name, nameColor) = when (target) {
                 WalkieTarget.PublicMesh -> "#mesh" to colors.primary
                 is WalkieTarget.Direct ->
@@ -434,8 +478,9 @@ private fun ChannelLine(
                 Box(
                     Modifier
                         .size(5.dp)
+                        .graphicsLayer { alpha = dotAlphaState?.value ?: 1f }
                         .clip(CircleShape)
-                        .background(dotColor.copy(alpha = dotColor.alpha * dotAlpha))
+                        .background(dotColor)
                 )
                 Text(
                     text = name,
@@ -466,6 +511,7 @@ private fun ChannelLine(
  */
 @Composable
 private fun WalkieStage(
+    active: Boolean,
     mode: WalkieMode,
     accent: Color,
     micLevel: kotlinx.coroutines.flow.StateFlow<Float>,
@@ -492,9 +538,9 @@ private fun WalkieStage(
     val outward by animateFloatAsState(if (mode == WalkieMode.ON_AIR) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieOut")
     val inward by animateFloatAsState(if (mode == WalkieMode.RECEIVING) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieIn")
     val bezel by animateFloatAsState(if (transmitting) 1f else 0f, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieBezel")
-    val infinite = rememberInfiniteTransition(label = "walkieStage")
-    val breathPhase by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing)), label = "walkieBreathPhase")
-    val wavePhase by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(WAVE_MS, easing = LinearEasing)), label = "walkieWavePhase")
+    val infinite = if (active) rememberInfiniteTransition(label = "walkieStage") else null
+    val breathPhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing)), label = "walkieBreathPhase")
+    val wavePhaseState = infinite?.animateFloat(0f, 1f, infiniteRepeatable(tween(WAVE_MS, easing = LinearEasing)), label = "walkieWavePhase")
     val trackColor = palette.inputButton
 
     Canvas(Modifier.fillMaxSize()) {
@@ -503,6 +549,8 @@ private fun WalkieStage(
         // Waves run to the display edge, measured from the pad's (slightly raised) centre.
         val reach = min(size.width, size.height) / 2f + (size.height / 2f - center.y)
         val currentLevel = level.value
+        val breathPhase = breathPhaseState?.value ?: 0f
+        val wavePhase = wavePhaseState?.value ?: 0f
 
         if (breathing > 0f) {
             drawCircle(
@@ -586,6 +634,7 @@ private fun WalkieStage(
 /** The talk pad: a tinted disc whose touch target is the disc itself. */
 @Composable
 private fun WalkiePad(
+    active: Boolean,
     mode: WalkieMode,
     accent: Color,
     diameter: androidx.compose.ui.unit.Dp,
@@ -617,6 +666,7 @@ private fun WalkiePad(
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "walkiePadFill",
     )
+    val latestActive = rememberUpdatedState(active)
     val latestOnPress = rememberUpdatedState(onPress)
     val latestOnArmed = rememberUpdatedState(onCancelArmedChange)
     val latestOnRelease = rememberUpdatedState(onRelease)
@@ -632,15 +682,18 @@ private fun WalkiePad(
                 role = Role.Button
                 contentDescription = "Hold to talk"
                 if (transmitting) stateDescription = "On air"
-                // Screen readers cannot hold: a double-tap starts, the next one sends.
-                onClick(label = if (transmitting) "Send" else "Start talking") {
-                    if (transmitting) latestOnRelease.value(false) else latestOnPress.value()
-                    true
+                if (active) {
+                    // Screen readers cannot hold: a double-tap starts, the next one sends.
+                    onClick(label = if (transmitting) "Send" else "Start talking") {
+                        if (transmitting) latestOnRelease.value(false) else latestOnPress.value()
+                        true
+                    }
                 }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!latestActive.value) return@awaitEachGesture
                     down.consume()
                     val started = latestOnPress.value()
                     val center = Offset(size.width / 2f, size.height / 2f)
@@ -779,4 +832,37 @@ private fun OnAirDot(visible: Boolean, color: Color) {
             .clip(CircleShape)
             .background(color.copy(alpha = alpha * width))
     )
+}
+
+/**
+ * Cancel can only be armed while the user is actively holding a transmission (opening the mic or
+ * on air). Once the hold finishes at the 60 s cap, moves into its release tail, or fails back to
+ * idle, dragging the finger away before lifting must not arm cancel or buzz.
+ */
+internal fun canArmWalkieCancel(state: WalkieTransmitState): Boolean =
+    state is WalkieTransmitState.Starting || state is WalkieTransmitState.OnAir
+
+internal fun canStreamWalkieLive(
+    peerIDOrNull: String?,
+    mesh: WearMeshService?,
+    hasPeers: Boolean,
+): Boolean = if (peerIDOrNull == null) {
+    mesh != null && hasPeers
+} else {
+    mesh?.hasEstablishedSession(peerIDOrNull) == true
+}
+
+internal fun claimDirectWalkieConversation(
+    peerID: String,
+    liveVoice: LiveVoiceManager,
+    clearNotifications: (String) -> Unit,
+) {
+    liveVoice.showDirectMessage(peerID)
+    WearChatState.openDm(peerID)
+    clearNotifications(peerID)
+}
+
+internal fun releaseDirectWalkieConversation(liveVoice: LiveVoiceManager) {
+    WearChatState.closeDm()
+    liveVoice.clearVisibleConversation()
 }
