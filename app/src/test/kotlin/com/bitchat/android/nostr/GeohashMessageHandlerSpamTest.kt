@@ -76,4 +76,47 @@ class GeohashMessageHandlerSpamTest {
 
         assertEquals(3, chatState.getChannelMessagesValue()["geo:$geohash"]?.size)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `spoofed cashuB payload is truncated on spamFilterDispatcher before delivery`() {
+        val queuedOnSpamDispatcher = ArrayDeque<Runnable>()
+        val spamDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                queuedOnSpamDispatcher.addLast(block)
+            }
+        }
+        val dataManager = DataManager(context = application)
+        val localState = ChatState(scope = testScope)
+        val localHandler = GeohashMessageHandler(
+            application = application,
+            repo = GeohashRepository(application, localState, dataManager, testScope),
+            scope = testScope,
+            dataManager = dataManager,
+            addChannelMessage = MessageManager(state = localState)::addChannelMessage,
+            signatureVerificationDispatcher = testDispatcher,
+            spamFilterDispatcher = spamDispatcher
+        )
+
+        val previousEnabled = SpamFilter.shared.enabled
+        SpamFilter.shared.enabled = false
+        try {
+            val spoofed = "cashuB" + "A".repeat(12_000)
+            localHandler.onEvent(event(NostrIdentity.generate(), spoofed), geohash)
+
+            // Capping and filtering have not run yet because spamFilterDispatcher has not drained.
+            assertEquals(1, queuedOnSpamDispatcher.size)
+            assertEquals(null, localState.getChannelMessagesValue()["geo:$geohash"])
+
+            while (queuedOnSpamDispatcher.isNotEmpty()) {
+                queuedOnSpamDispatcher.removeFirst().run()
+            }
+
+            val delivered = localState.getChannelMessagesValue()["geo:$geohash"]?.single()
+            assertEquals(GeohashMessageHandler.MAX_GEOHASH_MESSAGE_CHARS + 1, delivered?.content?.length)
+            assertEquals("…", delivered?.content?.takeLast(1))
+        } finally {
+            SpamFilter.shared.enabled = previousEnabled
+        }
+    }
 }
