@@ -31,6 +31,7 @@ import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.ReactionTargets
 import com.bitchat.android.ui.reactions.ReactionSendPacer
 import com.bitchat.android.ui.replies.privateComposerKey
+import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.NostrIdentityBridge
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.protocol.BitchatPacket
@@ -304,7 +305,8 @@ class ChatViewModel(
         messageManager,
         channelManager,
         viewModelScope,
-        RemoteMediaService.getInstance(application)
+        RemoteMediaService.getInstance(application),
+        getString = application::getString
     ) { mesh }
     
     // Delegate handler for mesh callbacks
@@ -1041,7 +1043,10 @@ class ChatViewModel(
                 selectedPeerID = targetKey,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
                 )
                 canonical ?: targetKey
@@ -1196,6 +1201,10 @@ class ChatViewModel(
     ) {
         val targetID = ReactionTargets.targetID(message) ?: return
         if (message.isPrivate != (conversationPeerID != null)) return
+        // Plain NIP-17 clients have no BitChat reactions; they would see the encoded text.
+        if (conversationPeerID != null &&
+            AccountNostrConversations.isStandardNip17Plaintext(conversationPeerID)
+        ) return
         val payload = MessageReactionCodec.encode(emoji, targetID)
         if (MessageReactionCodec.parse(payload) == null) return
 
@@ -1261,7 +1270,10 @@ class ChatViewModel(
                 selectedPeerID = targetPeerID,
                 connectedPeers = state.getConnectedPeersValue(),
                 meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                nostrPubHexForAlias = { alias ->
+                    com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
+                        ?: com.bitchat.android.nostr.GeohashAliasRegistry.get(alias)
+                },
                 findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
             )
         )
@@ -1295,11 +1307,18 @@ class ChatViewModel(
                     recipientNicknameParam,
                     messageId
                 )
-                if (route == com.bitchat.android.services.MessageRouter.RouteResult.NOSTR) {
-                    messageManager.updateMessageDeliveryStatus(
-                        messageId,
-                        com.bitchat.android.model.DeliveryStatus.Sent
-                    )
+                when (route) {
+                    com.bitchat.android.services.MessageRouter.RouteResult.NOSTR ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Sent
+                        )
+                    com.bitchat.android.services.MessageRouter.RouteResult.DROPPED ->
+                        messageManager.updateMessageDeliveryStatus(
+                            messageId,
+                            com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent")
+                        )
+                    else -> Unit
                 }
             }
             onAccepted(accepted)
@@ -1806,6 +1825,17 @@ class ChatViewModel(
             try {
                 val locationManager = com.bitchat.android.geohash.LocationChannelManager.getInstance(getApplication())
                 locationManager.clearPersistedChannel()
+            } catch (_: Exception) {
+                wipeComplete = false
+            }
+
+            if (!com.bitchat.android.nostr.NostrPeerInteropStore.shared.resetForPanic()) {
+                Log.e(TAG, "Nostr peer interop store panic wipe could not be completed")
+                wipeComplete = false
+            }
+            try {
+                com.bitchat.android.nostr.DmRelayListPublisher.getInstance(getApplication()).clear()
+                com.bitchat.android.nostr.DmRelayListResolver.getInstance(getApplication()).clear()
             } catch (_: Exception) {
                 wipeComplete = false
             }
