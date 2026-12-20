@@ -2100,6 +2100,12 @@ class ChatViewModel(
         val pubkey = pubkeyHex.trim().lowercase()
         if (pubkey.isEmpty()) return
         dataManager.addGeohashBlockedUser(pubkey)
+        runCatching {
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                router.cancelOutboxFor(pubkey)
+                router.cancelOutboxFor("nostr_${pubkey.take(16)}")
+            }
+        }
         messageManager.removeBridgedMessagesFromSender(pubkey)
         messageManager.removeGeohashMessagesFromSender(pubkey)
         bridgeRuntime.onSenderBlocked(pubkey)
@@ -2114,6 +2120,12 @@ class ChatViewModel(
         val normalized = pubkeyHex.trim().lowercase()
         if (normalized.isEmpty()) return
         dataManager.addGeohashBlockedUser(normalized)
+        runCatching {
+            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                router.cancelOutboxFor(normalized)
+                router.cancelOutboxFor("nostr_${normalized.take(16)}")
+            }
+        }
         messageManager.removeGeohashMessagesFromSender(normalized)
         messageManager.removeBridgedMessagesFromSender(normalized)
         bridgeRuntime.onSenderBlocked(normalized)

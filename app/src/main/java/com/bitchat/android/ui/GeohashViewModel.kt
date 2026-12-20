@@ -307,6 +307,12 @@ class GeohashViewModel(
             ?: geohash?.let { repo.findPubkeyForGeohashBlock(it, targetNickname) }
         val feedback = if (pubkey != null) {
             dataManager.addGeohashBlockedUser(pubkey)
+            runCatching {
+                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                    router.cancelOutboxFor(pubkey)
+                    router.cancelOutboxFor("nostr_${pubkey.take(16)}")
+                }
+            }
             messageManager.removeGeohashMessagesFromSender(pubkey)
             messageManager.removeBridgedMessagesFromSender(pubkey)
             com.bitchat.android.bridge.BridgeRuntime.tryGetInstance()?.onSenderBlocked(pubkey)

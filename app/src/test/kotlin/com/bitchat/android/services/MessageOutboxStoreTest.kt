@@ -14,6 +14,11 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 import java.security.KeyStoreException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.AEADBadTagException
 
 @RunWith(RobolectricTestRunner::class)
@@ -308,5 +313,128 @@ class MessageOutboxStoreTest {
         val decoded = MessageOutboxStore(file, cipher).load() as MessageOutboxStore.LoadResult.Data
         assertEquals(1, decoded.entries.size)
         assertFalse(decoded.entries.single().lastSentViaNostr)
+    }
+
+    @Test
+    fun `deferred tombstones match contact conversation IDs and deterministic 16-hex peer IDs symmetrically`() {
+        val file = File(tempFolder.root, "outbox-contact-scope.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        var locked = false
+        val lockableCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        val keyA = ByteArray(32) { 0x41 }
+        val keyB = ByteArray(32) { 0x42 }
+        val contactA = ContactIdentityResolver.contactConversationIdForNoiseKey(keyA)
+        val meshA = ContactIdentityResolver.peerIdForNoiseKey(keyA)
+        val contactB = ContactIdentityResolver.contactConversationIdForNoiseKey(keyB)
+
+        val durableContactA = PersistedOutboxEntry(contactA, "cancel via 16-hex", "A", "msg-a", 1_000L)
+        val durableContactB = PersistedOutboxEntry(contactB, "keep B", "B", "msg-b", 1_100L)
+        assertTrue(MessageOutboxStore(file, lockableCipher).save(listOf(durableContactA, durableContactB)))
+
+        locked = true
+        val reopened = MessageOutboxStore(file, lockableCipher)
+        assertEquals(MessageOutboxStore.LoadResult.Unavailable, reopened.load())
+        assertTrue(reopened.isLoadDeferred)
+
+        // Cancel using only the deterministic 16-hex mesh peer ID while offline/deferred.
+        reopened.recordPeerCancellation(setOf(meshA))
+
+        locked = false
+        val reconcile = reopened.saveAndReconcile(emptyList())
+        assertTrue(reconcile.saved)
+        assertFalse(reopened.isLoadDeferred)
+        assertEquals(listOf(durableContactB), reconcile.mergedEntries)
+    }
+
+    @Test
+    fun `recordAcknowledgment and recordPeerCancellation do not block on slow IO and apply mid-save tombstones`() {
+        val file = File(tempFolder.root, "outbox-concurrent-tombstones.sealed")
+        val backingCipher = InMemoryConversationStorageCipher()
+        val locked = AtomicBoolean(false)
+        val encryptCalls = AtomicInteger(0)
+        val firstEncryptEntered = CountDownLatch(1)
+        val releaseFirstEncrypt = CountDownLatch(1)
+        val slowCipher = object : ConversationStorageCipher {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                if (encryptCalls.incrementAndGet() == 2) {
+                    // Pause during the first saveAndReconcile encrypt pass while ioLock is held.
+                    firstEncryptEntered.countDown()
+                    assertTrue(releaseFirstEncrypt.await(5, TimeUnit.SECONDS))
+                }
+                return backingCipher.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray {
+                if (locked.get()) throw KeyStoreException("Keystore locked")
+                return backingCipher.decrypt(envelope, associatedData)
+            }
+
+            override fun destroyKey() = backingCipher.destroyKey()
+        }
+
+        val durableCancel = PersistedOutboxEntry("peer-a", "old A", "A", "msg-a1", 1_000L)
+        val durableAck = PersistedOutboxEntry("peer-b", "old B", "B", "msg-b1", 1_100L)
+        val durableKeep = PersistedOutboxEntry("peer-c", "keep C", "C", "msg-c1", 1_200L)
+        assertTrue(
+            MessageOutboxStore(file, slowCipher).save(listOf(durableCancel, durableAck, durableKeep))
+        )
+
+        locked.set(true)
+        val reopened = MessageOutboxStore(file, slowCipher)
+        assertEquals(MessageOutboxStore.LoadResult.Unavailable, reopened.load())
+        assertTrue(reopened.isLoadDeferred)
+
+        locked.set(false)
+        val inMemoryNew = PersistedOutboxEntry("peer-d", "new D", "D", "msg-d1", 2_000L)
+        val reconcileResult = AtomicReference<MessageOutboxStore.SaveResult>()
+        val worker = Thread {
+            reconcileResult.set(reopened.saveAndReconcile(listOf(inMemoryNew)))
+        }
+        worker.start()
+
+        assertTrue(
+            "Expected saveAndReconcile to enter encrypt",
+            firstEncryptEntered.await(5, TimeUnit.SECONDS)
+        )
+
+        // While ioLock is held inside encrypt/IO, both tombstone calls MUST return immediately!
+        val tombstonesRecorded = CountDownLatch(1)
+        val caller = Thread {
+            reopened.recordPeerCancellation(setOf("peer-a"))
+            reopened.recordAcknowledgment("msg-b1", setOf("peer-b"))
+            tombstonesRecorded.countDown()
+        }
+        caller.start()
+        assertTrue(
+            "Tombstone recording must not block on Keystore/file I/O",
+            tombstonesRecorded.await(2, TimeUnit.SECONDS)
+        )
+
+        releaseFirstEncrypt.countDown()
+        worker.join(5_000L)
+        assertFalse("Worker thread must finish cleanly", worker.isAlive)
+
+        val result = requireNotNull(reconcileResult.get())
+        assertTrue(result.saved)
+        assertFalse(reopened.isLoadDeferred)
+        assertEquals(listOf(durableKeep, inMemoryNew), result.mergedEntries)
+
+        // Verify disk reflects the mid-save tombstones as well.
+        val verified = MessageOutboxStore(file, backingCipher).load()
+        assertEquals(MessageOutboxStore.LoadResult.Data(listOf(durableKeep, inMemoryNew)), verified)
     }
 }

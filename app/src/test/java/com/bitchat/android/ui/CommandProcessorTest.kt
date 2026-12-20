@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.bitchat.android.geohash.ChannelID
@@ -7,6 +8,10 @@ import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.DeliveryStatus
+import com.bitchat.android.nostr.GeohashAliasRegistry
+import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.services.ContactIdentityResolver
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
@@ -75,6 +80,8 @@ class CommandProcessorTest {
   fun tearDown() {
     MessageRouter.resetForTesting()
     MessageRouter.disableSchedulerForTesting = false
+    GeohashConversationRegistry.clear()
+    GeohashAliasRegistry.clear()
     AppStateStore.clear()
   }
 
@@ -508,5 +515,59 @@ class CommandProcessorTest {
     assertFalse(chatState.getShowMentionSuggestionsValue())
     assertTrue(chatState.getMentionSuggestionsValue().isEmpty())
 
+  }
+
+  @Test
+  fun `msg command via MessageRouter updates delivery status for NOSTR and DROPPED routes`() {
+    val pubkeyHex = "1234567890abcdef".repeat(4)
+    val nostrAlias = "nostr_${pubkeyHex.take(16)}"
+    GeohashConversationRegistry.set(nostrAlias, "s000")
+    GeohashAliasRegistry.put(nostrAlias, pubkeyHex)
+    whenever(meshService.myPeerID).thenReturn("1111222233334444")
+    whenever(meshService.getPeerNicknames()).thenReturn(mapOf(nostrAlias to "alice"))
+
+    val viewModel: ChatViewModel = mock()
+    whenever(viewModel.getApplication<Application>()).thenReturn(context as Application)
+    val nostrTransport: NostrTransport = mock()
+    val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")
+    try {
+      MessageRouter.disableSchedulerForTesting = true
+      MessageRouter.resetForTesting()
+      MessageRouter.outboxStoreFactory = {
+        MessageOutboxStore(outboxFile, InMemoryConversationStorageCipher())
+      }
+      MessageRouter.nostrTransportFactory = { nostrTransport }
+      var blocked = false
+      MessageRouter.blockedPeerChecker = { _, _, _ -> blocked }
+
+      // RouteResult.NOSTR -> DeliveryStatus.Sent
+      commandProcessor.processCommand(
+        command = "/msg alice over nostr",
+        meshService = meshService,
+        myPeerID = "1111222233334444",
+        onSendMessage = { _, _, _, _ -> },
+        viewModel = viewModel
+      )
+      val nostrMsg = chatState.getPrivateChatsValue()[nostrAlias]?.single()
+      assertEquals(DeliveryStatus.Sent, nostrMsg?.deliveryStatus)
+
+      // RouteResult.DROPPED -> DeliveryStatus.Failed
+      blocked = true
+      commandProcessor.processCommand(
+        command = "/msg alice blocked drop",
+        meshService = meshService,
+        myPeerID = "1111222233334444",
+        onSendMessage = { _, _, _, _ -> },
+        viewModel = viewModel
+      )
+      val droppedMsg = chatState.getPrivateChatsValue()[nostrAlias]?.last()
+      assertEquals(
+        DeliveryStatus.Failed("Message could not be sent"),
+        droppedMsg?.deliveryStatus
+      )
+    } finally {
+      outboxFile.delete()
+      File(outboxFile.path + ".tmp").delete()
+    }
   }
 }

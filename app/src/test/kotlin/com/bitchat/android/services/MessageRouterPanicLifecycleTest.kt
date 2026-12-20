@@ -10,11 +10,16 @@ import com.bitchat.android.mesh.PeerInfo
 import com.bitchat.android.mesh.UnifiedMeshService
 import com.bitchat.android.nostr.NostrTransport
 import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.ChatViewModel
+import com.bitchat.android.ui.DataManager
+import com.bitchat.android.ui.GeohashViewModel
+import com.bitchat.android.ui.MessageManager
 import com.bitchat.android.ui.NotificationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -89,6 +94,7 @@ class MessageRouterPanicLifecycleTest {
         constructionStubs.forEach { it.close() }
         constructionStubs.clear()
         AppStateStore.clear()
+        DataManager(application).clearAllData()
     }
 
     @Test
@@ -185,6 +191,78 @@ class MessageRouterPanicLifecycleTest {
             )
             verify(freshUnified, times(1)).sendPrivateMessage("fresh dm", remotePeerID, "remote", "msg-fresh")
             verify(oldUnified, never()).sendPrivateMessage(any(), any(), any(), anyOrNull())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `panicClear clears NostrTransport even when MessageRouter was never instantiated`() {
+        MessageRouter.resetForTesting()
+        MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+        assertTrue(MessageRouter.tryGetInstance() == null)
+
+        val transport = NostrTransport.getInstance(application)
+        transport.senderPeerID = oldPeerID
+        assertEquals(oldPeerID, transport.senderPeerID)
+
+        assertTrue(MessageRouter.panicClear(application))
+        assertEquals("", transport.senderPeerID)
+    }
+
+    @Test
+    fun `Nostr pubkey blocking methods cancel pending outbox entries for blocked sender`() {
+        val mainDispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(mainDispatcher)
+        try {
+            val pubkeyGeo = "1111222233334444".repeat(4)
+            val pubkeyBridged = "5555666677778888".repeat(4)
+            val pubkeyPlace = "9999aaaabbbbcccc".repeat(4)
+            val pubkeyKeep = "ddddeeeeffff0000".repeat(4)
+
+            val aliasGeo = "nostr_${pubkeyGeo.take(16)}"
+            val aliasBridged = "nostr_${pubkeyBridged.take(16)}"
+            val aliasPlace = "nostr_${pubkeyPlace.take(16)}"
+            val aliasKeep = "nostr_${pubkeyKeep.take(16)}"
+
+            val oldBluetooth = mock<BluetoothMeshService>()
+            val oldUnified = mockMesh(oldPeerID, remoteReady = false)
+            ContactDirectory.initialize(application) { oldUnified }
+            MessageRouter.disableSchedulerForTesting = true
+            MessageRouter.resetForTesting()
+            MessageRouter.outboxStoreFactory = { MessageOutboxStore(outboxFile, cipher) }
+            val router = MessageRouter.getInstance(application, oldUnified)
+
+            // Enqueue pending outbox entries keyed by nostr_<pub16> aliases.
+            assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("geo-dm", aliasGeo, "g", "m-geo"))
+            assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("bridged-dm", aliasBridged, "b", "m-br"))
+            assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("place-dm", aliasPlace, "p", "m-pl"))
+            assertEquals(MessageRouter.RouteResult.QUEUED, router.sendPrivate("keep-dm", aliasKeep, "k", "m-keep"))
+            assertEquals(4, router.pendingMessageCount())
+
+            // 1. GeohashViewModel.blockUserInGeohash cancels outbox for pubkeyGeo.
+            val state = ChatState(TestScope(mainDispatcher))
+            val geoVm = GeohashViewModel(
+                application = application,
+                state = state,
+                messageManager = MessageManager(state),
+                dataManager = DataManager(application),
+                notificationManager = mock()
+            )
+            geoVm.blockUserInGeohash("geo-user", pubkeyGeo)
+            assertEquals(3, router.pendingMessageCount())
+
+            // 2. ChatViewModel.blockBridgedUser & blockPlaceFeedAuthor cancel their respective outbox entries.
+            constructionStubs += Mockito.mockConstruction(SecureIdentityStateManager::class.java)
+            constructionStubs += Mockito.mockConstruction(NotificationManager::class.java)
+            SeenMessageStore.getInstance(application)
+            val chatVm = ChatViewModel(application, oldBluetooth, oldUnified)
+
+            chatVm.blockBridgedUser("bridged-user", pubkeyBridged)
+            assertEquals(2, router.pendingMessageCount())
+
+            chatVm.blockPlaceFeedAuthor(pubkeyPlace)
+            assertEquals(1, router.pendingMessageCount())
         } finally {
             Dispatchers.resetMain()
         }

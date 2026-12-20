@@ -7,11 +7,13 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.ReadReceipt
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
@@ -69,6 +71,8 @@ class NostrTransport internal constructor(
         @Volatile
         private var INSTANCE: NostrTransport? = null
 
+        fun tryGetInstance(): NostrTransport? = INSTANCE
+
         fun getInstance(context: Context): NostrTransport {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: NostrTransport(context.applicationContext).also { INSTANCE = it }
@@ -82,6 +86,7 @@ class NostrTransport internal constructor(
     )
 
     private val readQueue = ConcurrentLinkedQueue<QueuedRead>()
+    @Volatile
     private var isSendingReadAcks = false
     private val transportScope = CoroutineScope(dispatcher + SupervisorJob())
 
@@ -272,6 +277,8 @@ class NostrTransport internal constructor(
                 )
                 dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
                 scheduleNextReadAck()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send read receipt via Nostr: ${e.message}")
                 scheduleNextReadAck()
@@ -663,9 +670,14 @@ class NostrTransport internal constructor(
         }
     }
 
-    /** Clears queued receipts and pre-panic peer identity during panic wipe. */
+    /** Clears queued receipts, rumor timestamps, in-flight sends, and pre-panic peer identity during panic wipe. */
     fun clearForPanic() {
+        transportScope.coroutineContext.cancelChildren()
         readQueue.clear()
+        isSendingReadAcks = false
+        synchronized(lastRumorCreatedAt) {
+            lastRumorCreatedAt.clear()
+        }
         senderPeerID = ""
     }
 

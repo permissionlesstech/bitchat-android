@@ -779,9 +779,22 @@ class CommandProcessor(
         viewModel: ChatViewModel?
     ) {
         if (viewModel != null) {
-            com.bitchat.android.services.MessageRouter
+            val route = com.bitchat.android.services.MessageRouter
                 .getInstance(viewModel.getApplication(), meshService)
                 .sendPrivate(content, peerID, recipientNickname, messageId)
+            when (route) {
+                com.bitchat.android.services.MessageRouter.RouteResult.NOSTR ->
+                    messageManager.updateMessageDeliveryStatus(
+                        messageId,
+                        com.bitchat.android.model.DeliveryStatus.Sent
+                    )
+                com.bitchat.android.services.MessageRouter.RouteResult.DROPPED ->
+                    messageManager.updateMessageDeliveryStatus(
+                        messageId,
+                        com.bitchat.android.model.DeliveryStatus.Failed("Message could not be sent")
+                    )
+                else -> Unit
+            }
         } else {
             meshService.sendPrivateMessage(content, peerID, recipientNickname, messageId)
         }
