@@ -106,7 +106,14 @@ data class BitchatMessage(
      * private message ID of a photo or voice note sent over the internet, which outlives the
      * reference that [content] holds until the file is downloaded. Local metadata, never sent.
      */
-    val wireMessageID: String? = null
+    val wireMessageID: String? = null,
+    /** True when this `#mesh` message arrived via a mesh bridge rather than direct radio. */
+    val isBridged: Boolean = false,
+    /**
+     * Untrusted radio-copy hint recomputed from a bridged event's `m` tag. Used only to replace
+     * a bridged row once the matching authenticated radio packet arrives; never owns bridge dedup.
+     */
+    val bridgeRadioMessageIdHint: String? = null
 ) : Parcelable {
 
     /**

@@ -174,6 +174,20 @@ class UnifiedMeshService(
         }
     }
 
+    override fun sendNostrCarrier(payload: ByteArray, recipientPeerID: String?): Boolean {
+        if (recipientPeerID != null) {
+            return when {
+                isBleConnected(recipientPeerID) || (isBleEnabled() && !isWifiConnected(recipientPeerID)) ->
+                    bluetooth.sendNostrCarrier(payload, recipientPeerID)
+                else -> wifiService()?.sendNostrCarrier(payload, recipientPeerID) == true
+            }
+        }
+        return when {
+            isBleEnabled() -> bluetooth.sendNostrCarrier(payload, null)
+            else -> wifiService()?.sendNostrCarrier(payload, null) == true
+        }
+    }
+
     override fun sendFileBroadcast(file: BitchatFilePacket) {
         when {
             isBleEnabled() -> bluetooth.sendFileBroadcast(file)

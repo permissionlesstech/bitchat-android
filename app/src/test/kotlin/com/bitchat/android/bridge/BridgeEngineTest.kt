@@ -1,0 +1,335 @@
+package com.bitchat.android.bridge
+
+import com.bitchat.android.geohash.Geohash
+import com.bitchat.android.mesh.BridgeOutboundPolicy
+import com.bitchat.android.model.MeshMessageIdentity
+import com.bitchat.android.model.NostrCarrierPacket
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrIdentity
+import com.bitchat.android.nostr.NostrKind
+import com.bitchat.android.nostr.NostrProtocol
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BridgeEngineTest {
+
+    private class Harness(
+        var nowMs: Long = 1_700_000_000_000L,
+        var relaysConnected: Boolean = true,
+        var ownLocation: Pair<String, Long?>? = "u4pruy" to 42L,
+        var meshAdvertisedCell: String? = null,
+        var bridgePeers: List<String> = listOf("1122334455667788"),
+        var subscriptionOpens: Boolean = true,
+        var signatureValid: (NostrEvent) -> Boolean = { true }
+    ) {
+        val ownIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-own-test-seed")
+        val remoteIdentity: NostrIdentity = NostrIdentity.fromSeed("bridge-remote-test-seed")
+
+        val published = mutableListOf<Triple<NostrEvent, String, Long?>>()
+        val openedSubs = mutableListOf<Pair<Set<String>, Long?>>()
+        var closedSubs = 0
+        var locationFixRequests = 0
+        val directedSends = mutableListOf<Pair<String, ByteArray>>()
+        val broadcasts = mutableListOf<ByteArray>()
+        val timeline = mutableListOf<InboundBridgeMessage>()
+        val removedIds = mutableListOf<String>()
+        val radioMessages = mutableSetOf<String>()
+        val activeCellChanges = mutableListOf<String?>()
+        val scheduledTimers = mutableListOf<Pair<Long, () -> Unit>>()
+        var latestState: BridgeUiState = BridgeUiState()
+
+        val engine = BridgeEngine(
+            deps = object : BridgeEngine.Dependencies {
+                override fun publishToCellRelays(
+                    event: NostrEvent,
+                    cell: String,
+                    liveLocationToken: Long?
+                ): Boolean {
+                    published += Triple(event, cell, liveLocationToken)
+                    return true
+                }
+                override fun openRendezvousSubscription(
+                    cells: Set<String>,
+                    liveLocationToken: Long?
+                ): Boolean {
+                    openedSubs += cells to liveLocationToken
+                    return subscriptionOpens
+                }
+                override fun closeRendezvousSubscription() {
+                    closedSubs++
+                }
+                override fun isRelaysConnected(): Boolean = relaysConnected
+                override fun ownLocationCell(): Pair<String, Long?>? = ownLocation
+                override fun requestLocationFix() {
+                    locationFixRequests++
+                }
+                override fun meshAdvertisedCell(): String? = meshAdvertisedCell
+                override fun availableBridgePeers(): List<String> = bridgePeers
+                override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean {
+                    directedSends += peerId to payload
+                    return true
+                }
+                override fun broadcastCarrierToMesh(payload: ByteArray) {
+                    broadcasts += payload
+                }
+                override fun injectInboundBridgeMessage(message: InboundBridgeMessage) {
+                    timeline += message
+                }
+                override fun removeInjectedBridgeMessage(eventId: String) {
+                    removedIds += eventId
+                    timeline.removeAll { it.messageID == eventId }
+                }
+                override fun isInjectedBridgeMessagePresent(eventId: String): Boolean =
+                    timeline.any { it.messageID == eventId }
+                override fun isRadioMessagePresent(stableMessageId: String): Boolean =
+                    stableMessageId in radioMessages
+                override fun deriveBridgeIdentity(cell: String): NostrIdentity = ownIdentity
+                override fun onStateChanged(state: BridgeUiState) {
+                    latestState = state
+                }
+                override fun onActiveCellChanged(cell: String?) {
+                    activeCellChanges += cell
+                }
+            },
+            nowMs = { nowMs },
+            verifySignature = { signatureValid(it) },
+            scheduleTimer = { delayMs, action -> scheduledTimers += delayMs to action },
+            jitterDelayMs = { 500L }
+        )
+
+        fun remoteMeshEvent(
+            content: String = "hello from remote island",
+            cell: String = "u4pruy",
+            nickname: String? = "bob",
+            meshSenderId: String? = null,
+            meshTimestampMs: Long? = null
+        ): NostrEvent = NostrProtocol.createBridgeMeshEvent(
+            content = content,
+            cell = cell,
+            senderIdentity = remoteIdentity,
+            nickname = nickname,
+            meshSenderId = meshSenderId,
+            meshTimestampMs = meshTimestampMs,
+            createdAtSeconds = (nowMs / 1000L).toInt()
+        )
+
+        fun fireTimers() {
+            val pending = scheduledTimers.toList()
+            scheduledTimers.clear()
+            pending.forEach { it.second() }
+        }
+    }
+
+    @Test
+    fun enableOpensNeighborRingAndPublishesPresence() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+
+        assertEquals("u4pruy", h.engine.activeCell)
+        val expectedRing = setOf("u4pruy") + Geohash.neighborsSamePrecision("u4pruy")
+        assertEquals(expectedRing, h.engine.activeSubscribedCells)
+        assertEquals(1, h.openedSubs.size)
+        assertEquals(42L, h.openedSubs.first().second)
+        // Presence heartbeat published once.
+        assertEquals(1, h.published.size)
+        assertEquals(NostrKind.GEOHASH_PRESENCE, h.published.first().first.kind)
+    }
+
+    @Test
+    fun sendTimePolicyPreventsLateOptInLeakAndLateOptOutBlocksPublication() {
+        val h = Harness()
+        // Case 1: Composed while disabled, then enabled before bridgeOutgoing executes.
+        val deniedAtSend = h.engine.currentOutboundPolicy()
+        h.engine.setEnabled(true)
+        h.published.clear()
+        assertFalse(
+            h.engine.bridgeOutgoing("secret nearby", "aabbccdd11223344", h.nowMs, "alice", deniedAtSend)
+        )
+        assertTrue(h.published.isEmpty())
+
+        // Case 2: Composed while nearbyOnly = true, then nearbyOnly turned off.
+        h.engine.setNearbyOnly(true)
+        val nearbySnapshot = h.engine.currentOutboundPolicy()
+        h.engine.setNearbyOnly(false)
+        assertFalse(
+            h.engine.bridgeOutgoing("radio only", "aabbccdd11223344", h.nowMs, "alice", nearbySnapshot)
+        )
+        assertTrue(h.published.isEmpty())
+
+        // Case 3: Composed while allowed, then disabled before bridgeOutgoing executes.
+        val allowedSnapshot = h.engine.currentOutboundPolicy()
+        h.engine.setEnabled(false)
+        assertFalse(
+            h.engine.bridgeOutgoing("cancelled", "aabbccdd11223344", h.nowMs, "alice", allowedSnapshot)
+        )
+        assertTrue(h.published.isEmpty())
+    }
+
+    @Test
+    fun offlineOutgoingMessageUplinksViaToBridgeCarrier() {
+        val h = Harness(relaysConnected = false, ownLocation = null, meshAdvertisedCell = "u4pruy")
+        h.engine.setEnabled(true)
+
+        val policy = h.engine.currentOutboundPolicy()
+        assertTrue(
+            h.engine.bridgeOutgoing("cross the bridge", "aabbccdd11223344", h.nowMs, "alice", policy)
+        )
+        assertEquals(1, h.directedSends.size)
+        val decoded = requireNotNull(NostrCarrierPacket.decode(h.directedSends.first().second))
+        assertEquals(NostrCarrierPacket.Direction.TO_BRIDGE, decoded.direction)
+        assertEquals("u4pruy", decoded.geohash)
+        assertEquals("cross the bridge", decoded.toNostrEvent()?.content)
+    }
+
+    @Test
+    fun radioWinsReconciliationHandlesBothArrivalOrdersAndCancelsPendingDownlink() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+        h.published.clear()
+
+        val senderId = "0011223344556677"
+        val ts = h.nowMs
+        val content = "same message over radio and bridge"
+        val stableId = MeshMessageIdentity.stableID(senderId, ts, content)
+
+        // Bridge copy wins race first.
+        val bridgedEvent = h.remoteMeshEvent(
+            content = content,
+            meshSenderId = senderId,
+            meshTimestampMs = ts
+        )
+        h.engine.handleRendezvousEvent(bridgedEvent)
+        assertEquals(1, h.timeline.size)
+        assertEquals(1, h.engine.pendingDownlinkCount)
+
+        // Authenticated radio copy arrives during the jitter window: removes bridge alias AND
+        // cancels the pending downlink so no BLE airtime is wasted!
+        h.engine.onAuthenticatedRadioMessage(stableId)
+        assertTrue(h.timeline.isEmpty())
+        assertEquals(listOf(bridgedEvent.id), h.removedIds)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+        h.fireTimers()
+        assertTrue(h.broadcasts.isEmpty())
+
+        // Radio first, bridge second: bridge copy is suppressed immediately.
+        val secondTs = h.nowMs + 1_000L
+        val secondStable = MeshMessageIdentity.stableID(senderId, secondTs, "radio first")
+        h.engine.onAuthenticatedRadioMessage(secondStable)
+        val secondBridged = h.remoteMeshEvent(
+            content = "radio first",
+            meshSenderId = senderId,
+            meshTimestampMs = secondTs
+        )
+        h.engine.handleRendezvousEvent(secondBridged)
+        assertTrue(h.timeline.isEmpty())
+        assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+
+    @Test
+    fun multiGatewayJitterSuppressesDuplicateBroadcastWhenPeerBroadcastLandsFirst() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+
+        val remote = h.remoteMeshEvent("across town")
+        h.engine.handleRendezvousEvent(remote)
+        assertEquals(1, h.engine.pendingDownlinkCount)
+        assertEquals(1, h.scheduledTimers.size)
+        assertEquals(500L, h.scheduledTimers.first().first)
+
+        // Another gateway's FROM_BRIDGE broadcast arrives before our jitter timer fires.
+        val peerCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", remote)
+        )
+        assertTrue(h.engine.handleMeshCarrier(peerCarrier, "gw-peer", directedToUs = false))
+
+        // When our jitter timer fires, our downlink stands down.
+        h.fireTimers()
+        assertTrue(h.broadcasts.isEmpty())
+    }
+
+    @Test
+    fun passiveFromBridgeReceptionWorksWhileToggleIsOff() {
+        val h = Harness(relaysConnected = false, ownLocation = null)
+        assertFalse(h.engine.isEnabled)
+
+        val remote = h.remoteMeshEvent("hello offline observer", nickname = "carol")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_BRIDGE, "u4pruy", remote)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "gw-peer", directedToUs = false))
+        assertEquals(1, h.timeline.size)
+        assertEquals("carol#${h.remoteIdentity.publicKeyHex.takeLast(4)}", h.timeline.first().senderNickname)
+        assertEquals(1, h.latestState.participants.size)
+    }
+
+    @Test
+    fun liveLocationRevocationClosesLiveSubscriptionImmediately() {
+        val h = Harness(ownLocation = "u4pruy" to 99L, meshAdvertisedCell = null)
+        h.engine.setEnabled(true)
+        assertEquals("u4pruy", h.engine.activeCell)
+        assertEquals(1, h.openedSubs.size)
+
+        h.ownLocation = null
+        h.engine.onLiveLocationRevoked()
+        assertNull(h.engine.activeCell)
+        assertTrue(h.engine.activeSubscribedCells.isEmpty())
+        assertTrue(h.closedSubs >= 1)
+    }
+
+    @Test
+    fun emptyGeoRelayLookupRecoversOnRelayDirectoryRefresh() {
+        val h = Harness(subscriptionOpens = false)
+        h.engine.setEnabled(true)
+        assertEquals("u4pruy", h.engine.activeCell)
+        assertTrue(h.engine.activeSubscribedCells.isEmpty())
+
+        h.subscriptionOpens = true
+        h.engine.onRelayDirectoryRefreshed()
+        assertTrue("u4pruy" in h.engine.activeSubscribedCells)
+    }
+
+    @Test
+    fun rejectsShortAndInvalidGeohashCells() {
+        assertNull(GeohashValidation.canonicalBridgeCell("u4pr")) // < 6 chars
+        assertNull(GeohashValidation.canonicalBridgeCell("u4prua")) // 'a' invalid base32
+        assertEquals("u4pruy", GeohashValidation.canonicalBridgeCell("U4PRUY99"))
+    }
+
+    @Test
+    fun ownEventRecognizedByDerivedPubkeyEvenAfterRestart() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+        h.published.clear()
+
+        // Event signed by our own derived key (simulating relay backfill after app restart).
+        val ownBackfill = NostrProtocol.createBridgeMeshEvent(
+            content = "my own pre-restart message",
+            cell = "u4pruy",
+            senderIdentity = h.ownIdentity,
+            nickname = "me",
+            createdAtSeconds = (h.nowMs / 1000L).toInt()
+        )
+        h.engine.handleRendezvousEvent(ownBackfill)
+        assertTrue(h.timeline.isEmpty())
+        assertTrue(h.latestState.participants.isEmpty())
+        assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+
+    @Test
+    fun wipeClearsStateParticipantsAndClosesSubscriptions() {
+        val h = Harness()
+        h.engine.setEnabled(true)
+        h.engine.handleRendezvousEvent(h.remoteMeshEvent("hi"))
+        assertEquals(1, h.latestState.participants.size)
+
+        h.engine.wipe()
+        assertFalse(h.engine.isEnabled)
+        assertNull(h.engine.activeCell)
+        assertTrue(h.latestState.participants.isEmpty())
+        assertTrue(h.engine.activeSubscribedCells.isEmpty())
+        assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+}

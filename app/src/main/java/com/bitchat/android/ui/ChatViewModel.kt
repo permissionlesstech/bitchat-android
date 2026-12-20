@@ -168,6 +168,17 @@ class ChatViewModel(
     /** Groups we were added to and have not opened yet. */
     val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
+    private val bridgeRuntime = com.bitchat.android.bridge.BridgeRuntime.getInstance(application)
+    val bridgeUiState: StateFlow<com.bitchat.android.bridge.BridgeUiState> = bridgeRuntime.uiState
+
+    fun setBridgeEnabled(enabled: Boolean) {
+        bridgeRuntime.setEnabled(enabled)
+    }
+
+    fun setBridgeNearbyOnly(nearbyOnly: Boolean) {
+        bridgeRuntime.setNearbyOnly(nearbyOnly)
+    }
+
     // Create Noise session delegate for clean dependency injection
     private val noiseSessionDelegate = object : NoiseSessionDelegate {
         override fun hasEstablishedSession(peerID: String): Boolean = hasEstablishedSessionOnAnyLocalTransport(peerID)
@@ -1742,6 +1753,12 @@ class ChatViewModel(
         // Clear private-group keys, rosters and queued messages
         if (!groupRuntime.wipe()) {
             Log.e(TAG, "Private-group panic wipe could not be completed")
+            wipeComplete = false
+        }
+
+        // Clear mesh-bridge & internet-gateway state and preferences
+        if (!bridgeRuntime.wipe()) {
+            Log.e(TAG, "Mesh-bridge panic wipe could not be completed")
             wipeComplete = false
         }
 

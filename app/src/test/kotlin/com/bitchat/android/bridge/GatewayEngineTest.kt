@@ -1,0 +1,250 @@
+package com.bitchat.android.bridge
+
+import com.bitchat.android.model.NostrCarrierPacket
+import com.bitchat.android.nostr.NostrEvent
+import com.bitchat.android.nostr.NostrKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GatewayEngineTest {
+
+    private class Harness(
+        var nowMs: Long = 1_700_000_000_000L,
+        var relaysConnected: Boolean = true,
+        var currentGeohash: String? = "u4pruy",
+        var gatewayPeers: List<String> = listOf("aabbccdd11223344"),
+        var signatureValid: (NostrEvent) -> Boolean = { true }
+    ) {
+        val published = mutableListOf<Pair<NostrEvent, String>>()
+        val broadcasts = mutableListOf<ByteArray>()
+        val directedSends = mutableListOf<Pair<String, ByteArray>>()
+        val injected = mutableListOf<Pair<NostrEvent, String>>()
+        val scheduledTimers = mutableListOf<Pair<Long, () -> Unit>>()
+
+        val engine = GatewayEngine(
+            deps = object : GatewayEngine.Dependencies {
+                override fun publishToGeohashRelays(event: NostrEvent, geohash: String): Boolean {
+                    published += event to geohash
+                    return true
+                }
+                override fun broadcastCarrierToMesh(payload: ByteArray) {
+                    broadcasts += payload
+                }
+                override fun sendCarrierToPeer(payload: ByteArray, peerId: String): Boolean {
+                    directedSends += peerId to payload
+                    return true
+                }
+                override fun availableGatewayPeers(): List<String> = gatewayPeers
+                override fun isRelaysConnected(): Boolean = relaysConnected
+                override fun currentGeohash(): String? = currentGeohash
+                override fun injectInboundGeohashEvent(event: NostrEvent, geohash: String) {
+                    injected += event to geohash
+                }
+            },
+            nowMs = { nowMs },
+            verifySignature = { signatureValid(it) },
+            scheduleTimer = { delayMs, action -> scheduledTimers += delayMs to action }
+        )
+
+        fun makeEvent(
+            id: String,
+            geohash: String = "u4pruy",
+            kind: Int = NostrKind.EPHEMERAL_EVENT,
+            createdAtSec: Int = (nowMs / 1000L).toInt(),
+            content: String = "hello synthetic"
+        ): NostrEvent = NostrEvent(
+            id = id,
+            pubkey = "11".repeat(32),
+            createdAt = createdAtSec,
+            kind = kind,
+            tags = listOf(listOf("g", geohash)),
+            content = content,
+            sig = "22".repeat(64)
+        )
+
+        fun fireTimers() {
+            val pending = scheduledTimers.toList()
+            scheduledTimers.clear()
+            pending.forEach { it.second() }
+        }
+    }
+
+    @Test
+    fun offlineMeshPeerUplinksToGatewayEvenWhenOwnToggleIsOff() {
+        val h = Harness(relaysConnected = false)
+        assertFalse(h.engine.isEnabled)
+
+        val event = h.makeEvent("evt-uplink-1")
+        assertTrue(h.engine.uplinkViaMesh(event, "u4pruy"))
+        assertEquals(1, h.directedSends.size)
+        assertEquals("aabbccdd11223344", h.directedSends.first().first)
+        val decoded = requireNotNull(NostrCarrierPacket.decode(h.directedSends.first().second))
+        assertEquals(NostrCarrierPacket.Direction.TO_GATEWAY, decoded.direction)
+        assertEquals("u4pruy", decoded.geohash)
+        assertEquals("evt-uplink-1", decoded.toNostrEvent()?.id)
+    }
+
+    @Test
+    fun uplinkSkippedWhenRelaysAreAlreadyConnected() {
+        val h = Harness(relaysConnected = true)
+        assertFalse(h.engine.uplinkViaMesh(h.makeEvent("evt-online"), "u4pruy"))
+        assertTrue(h.directedSends.isEmpty())
+    }
+
+    @Test
+    fun gatewayPublishesDepositAndAvoidsSelfEchoDownlink() {
+        val h = Harness(relaysConnected = true, currentGeohash = "u4pruy")
+        h.engine.setEnabled(true)
+
+        val event = h.makeEvent("evt-deposit-1")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", event)
+        )
+        assertTrue(h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true))
+        assertEquals(1, h.published.size)
+        assertEquals(1, h.injected.size)
+
+        // Relay echoes our own uplink back: Loop rule 2 must suppress downlink rebroadcast.
+        h.engine.rebroadcastRelayEvent(event, "u4pruy")
+        assertTrue(h.broadcasts.isEmpty())
+    }
+
+    @Test
+    fun replayedDepositDoesNotConsumeDepositorRateQuota() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        val first = h.makeEvent("evt-first")
+        val firstCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", first)
+        )
+        assertTrue(h.engine.handleMeshCarrier(firstCarrier, "peer-a", directedToUs = true))
+        // Replay the same event 20 times (exceeding 10/min limit if rate-limited before dedup).
+        repeat(20) {
+            h.engine.handleMeshCarrier(firstCarrier, "peer-a", directedToUs = true)
+        }
+        // Depositor should still have 9 remaining slots in this minute.
+        val second = h.makeEvent("evt-second")
+        val secondCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", second)
+        )
+        assertTrue(h.engine.handleMeshCarrier(secondCarrier, "peer-a", directedToUs = true))
+        assertEquals(2, h.published.size)
+    }
+
+    @Test
+    fun queuedUplinksRespectPerDepositorQuotaAndFlushOnReconnect() {
+        val h = Harness(relaysConnected = false)
+        h.engine.setEnabled(true)
+
+        repeat(7) { i ->
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(
+                    NostrCarrierPacket.Direction.TO_GATEWAY,
+                    "u4pruy",
+                    h.makeEvent("evt-q-$i")
+                )
+            )
+            h.engine.handleMeshCarrier(carrier, "peer-a", directedToUs = true)
+        }
+        // Per-depositor queue cap is 5.
+        assertEquals(5, h.engine.queuedUplinkCount)
+        assertEquals(5, h.injected.size)
+
+        h.relaysConnected = true
+        h.engine.flushQueuedUplinks()
+        assertEquals(0, h.engine.queuedUplinkCount)
+        assertEquals(5, h.published.size)
+    }
+
+    @Test
+    fun passiveFromGatewayReceivesWhenDisabledAndRejectsForgedPoisoning() {
+        var allowSig = false
+        val h = Harness(relaysConnected = false, currentGeohash = "u4pruy", signatureValid = { allowSig })
+        assertFalse(h.engine.isEnabled)
+
+        val event = h.makeEvent("evt-downlink-1")
+        val carrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", event)
+        )
+
+        // Forged copy fails signature and must NOT poison meshBroadcastEventIds.
+        assertFalse(h.engine.handleMeshCarrier(carrier, "gw-1", directedToUs = false))
+        assertTrue(h.injected.isEmpty())
+
+        // Genuine copy arrives later and is accepted.
+        allowSig = true
+        assertTrue(h.engine.handleMeshCarrier(carrier, "gw-1", directedToUs = false))
+        assertEquals(1, h.injected.size)
+
+        // Loop rule 1: if gateway mode is later enabled, a FROM_GATEWAY event is never republished
+        // or rebroadcast.
+        h.engine.setEnabled(true)
+        h.relaysConnected = true
+        h.engine.rebroadcastRelayEvent(event, "u4pruy")
+        assertTrue(h.broadcasts.isEmpty())
+    }
+
+    @Test
+    fun downlinkRespectsPerMinuteBudgetAndDrainsBacklogOnTimer() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        repeat(35) { i ->
+            h.engine.rebroadcastRelayEvent(h.makeEvent("evt-dl-$i"), "u4pruy")
+        }
+        assertEquals(30, h.broadcasts.size)
+        assertEquals(5, h.engine.pendingDownlinkCount)
+        assertEquals(1, h.scheduledTimers.size)
+
+        // Advance past the 60-second window and fire the drain timer.
+        h.nowMs += 61_000L
+        h.fireTimers()
+        assertEquals(35, h.broadcasts.size)
+        assertEquals(0, h.engine.pendingDownlinkCount)
+    }
+
+    @Test
+    fun rejectsMalformedAddressingWrongKindStaleAndMismatchedGeohash() {
+        val h = Harness(relaysConnected = true)
+        h.engine.setEnabled(true)
+
+        val good = h.makeEvent("evt-good")
+        val toGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", good)
+        )
+        // Broadcast TO_GATEWAY is malformed.
+        assertFalse(h.engine.handleMeshCarrier(toGw, "peer-a", directedToUs = false))
+
+        // Directed FROM_GATEWAY is malformed.
+        val fromGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", good)
+        )
+        assertFalse(h.engine.handleMeshCarrier(fromGw, "peer-a", directedToUs = true))
+
+        // Unsupported kind (e.g. kind 1059 gift wrap) is rejected.
+        val dmKind = h.makeEvent("evt-dm", kind = NostrKind.GIFT_WRAP)
+        val dmCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", dmKind)
+        )
+        h.engine.handleMeshCarrier(dmCarrier, "peer-a", directedToUs = true)
+
+        // Stale event (> 15 min) is rejected.
+        val stale = h.makeEvent("evt-stale", createdAtSec = ((h.nowMs - 20 * 60_000L) / 1000L).toInt())
+        val staleCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", stale)
+        )
+        h.engine.handleMeshCarrier(staleCarrier, "peer-a", directedToUs = true)
+
+        // Mismatched #g tag is rejected.
+        val wrongTag = h.makeEvent("evt-wrong-tag", geohash = "ezs42e")
+        val wrongTagCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", wrongTag)
+        )
+        h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true)
+
+        assertTrue(h.published.isEmpty())
+    }
+}

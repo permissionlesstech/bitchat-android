@@ -571,7 +571,8 @@ fun PeerCounter(
     geohashPeople: List<GeoPerson>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showJoinedChannelCount: Boolean = true
+    showJoinedChannelCount: Boolean = true,
+    bridgedPeerCount: Int = 0
 ) {
     val palette = LocalBitchatPalette.current
     val colorScheme = MaterialTheme.colorScheme
@@ -627,6 +628,25 @@ fun PeerCounter(
             color = animatedCountColor,
             fontWeight = FontWeight.Medium
         )
+
+        if (selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location &&
+            bridgedPeerCount > 0
+        ) {
+            val bridgeCyan = Color(0xFF00BCD4)
+            Icon(
+                imageVector = Icons.Filled.Hub,
+                contentDescription = stringResource(R.string.cd_bridged_peers, bridgedPeerCount),
+                modifier = Modifier.size(15.dp),
+                tint = bridgeCyan
+            )
+            AnimatedCount(
+                count = bridgedPeerCount,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = HeaderTextSize,
+                color = bridgeCyan,
+                fontWeight = FontWeight.Medium
+            )
+        }
 
         if (showJoinedChannelCount && joinedChannels.isNotEmpty()) {
             AnimatedCount(
@@ -727,6 +747,7 @@ private fun MainHeader(
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val crowdingMode = headerCrowdingMode(maxWidth)
@@ -814,6 +835,7 @@ private fun MainHeader(
                     isConnected = isConnected,
                     selectedLocationChannel = selectedLocationChannel,
                     geohashPeople = geohashPeople,
+                    bridgedPeerCount = bridgeUiState.participants.size,
                     onClick = onSidebarClick,
                     showJoinedChannelCount = crowdingMode == HeaderCrowdingMode.Full
                 )

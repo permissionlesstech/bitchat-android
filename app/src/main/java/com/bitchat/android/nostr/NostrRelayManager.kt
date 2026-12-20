@@ -404,29 +404,40 @@ class NostrRelayManager internal constructor(
 
     /**
      * Send an event specifically to a geohash's relays (+ optional defaults).
+     *
+     * Set [fallbackToDefaults] to false for bridge/gateway traffic so empty geo-relay lookups
+     * never leak cell-scoped events onto default DM relays.
+     *
+     * Returns true when at least one target relay accepted the event for delivery.
      */
     fun sendEventToGeohash(
         event: NostrEvent,
         geohash: String,
         includeDefaults: Boolean = false,
         nRelays: Int = 5,
-        liveLocationToken: Long? = null
-    ) {
-        if (!isNetworkActionAllowed(liveLocationToken)) return
+        liveLocationToken: Long? = null,
+        fallbackToDefaults: Boolean = true
+    ): Boolean {
+        if (!isNetworkActionAllowed(liveLocationToken)) return false
         ensureGeohashRelaysConnected(
             geohash,
             nRelays,
             includeDefaults,
             liveLocationToken
         )
-        if (!isNetworkActionAllowed(liveLocationToken)) return
+        if (!isNetworkActionAllowed(liveLocationToken)) return false
         val relayUrls = getRelaysForGeohash(geohash)
         if (relayUrls.isEmpty()) {
+            if (!fallbackToDefaults) {
+                Log.w(TAG, "No target geo relays available; skipping publish without default fallback")
+                return false
+            }
             Log.w(TAG, "No target relays for geohash event; falling back to defaults")
             sendEvent(event, Companion.defaultRelays(), liveLocationToken)
-            return
+            return true
         }
         sendEvent(event, relayUrls, liveLocationToken)
+        return true
     }
 
     // --- Internal helpers ---

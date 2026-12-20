@@ -212,6 +212,57 @@ object NostrProtocol {
         
         return@withContext senderIdentity.signEvent(event)
     }
+
+    /**
+     * Create an iOS-compatible public `#mesh` rendezvous event (kind 20000) tagged with `r`
+     * (precision-6 cell), optional `n` (nickname), and optional `m` (`[stableId, meshSenderId,
+     * timestampMs]`) for radio/bridge duplicate reconciliation.
+     */
+    fun createBridgeMeshEvent(
+        content: String,
+        cell: String,
+        senderIdentity: NostrIdentity,
+        nickname: String? = null,
+        meshSenderId: String? = null,
+        meshTimestampMs: Long? = null,
+        createdAtSeconds: Int = (System.currentTimeMillis() / 1000L).toInt()
+    ): NostrEvent {
+        val tags = mutableListOf(listOf("r", cell))
+        nickname?.trim()?.takeIf { it.isNotEmpty() }?.let { tags += listOf("n", it) }
+        val sender = meshSenderId?.trim()?.takeIf { it.isNotEmpty() }
+        if (sender != null && meshTimestampMs != null) {
+            val stableId = com.bitchat.android.model.MeshMessageIdentity.stableID(
+                sender,
+                meshTimestampMs,
+                content
+            )
+            tags += listOf("m", stableId, sender, meshTimestampMs.toString())
+        }
+        val event = NostrEvent(
+            pubkey = senderIdentity.publicKeyHex,
+            createdAt = createdAtSeconds,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = tags,
+            content = content
+        )
+        return senderIdentity.signEvent(event)
+    }
+
+    /** Create an iOS-compatible mesh-bridge presence heartbeat (kind 20001) tagged with `r`. */
+    fun createBridgePresenceEvent(
+        cell: String,
+        senderIdentity: NostrIdentity,
+        createdAtSeconds: Int = (System.currentTimeMillis() / 1000L).toInt()
+    ): NostrEvent {
+        val event = NostrEvent(
+            pubkey = senderIdentity.publicKeyHex,
+            createdAt = createdAtSeconds,
+            kind = NostrKind.GEOHASH_PRESENCE,
+            tags = listOf(listOf("r", cell)),
+            content = ""
+        )
+        return senderIdentity.signEvent(event)
+    }
     
     // MARK: - Private Methods
     

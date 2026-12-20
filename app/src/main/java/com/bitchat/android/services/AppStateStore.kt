@@ -196,6 +196,22 @@ object AppStateStore {
 
     fun addPublicMessage(msg: BitchatMessage) {
         synchronized(this) {
+            if (!msg.isBridged) {
+                val radioStableId = msg.senderPeerID?.let { sender ->
+                    if (sender.length == 16) {
+                        com.bitchat.android.model.MeshMessageIdentity.stableID(
+                            sender,
+                            msg.timestamp.time,
+                            msg.content
+                        )
+                    } else {
+                        null
+                    }
+                }
+                if (radioStableId != null) {
+                    removeBridgedAliasesLocked(radioStableId)
+                }
+            }
             val publicKey = publicMessageKey(msg)
             if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id) ||
                 seenPublicMessageKeys.contains(publicKey)
@@ -203,6 +219,35 @@ object AppStateStore {
             rememberPublicMessageID(msg.id)
             rememberPublicMessageKey(publicKey)
             appendToPublicTimeline(msg)
+        }
+    }
+
+    fun hasPublicMessageById(messageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { it.id == messageID }
+    }
+
+    fun hasPublicRadioMessage(stableMessageID: String): Boolean = synchronized(this) {
+        _publicMessages.value.any { existing ->
+            !existing.isBridged &&
+                existing.senderPeerID?.length == 16 &&
+                com.bitchat.android.model.MeshMessageIdentity.stableID(
+                    existing.senderPeerID,
+                    existing.timestamp.time,
+                    existing.content
+                ) == stableMessageID
+        }
+    }
+
+    private fun removeBridgedAliasesLocked(radioStableId: String) {
+        val current = _publicMessages.value
+        val toRemove = current.filter { it.isBridged && it.bridgeRadioMessageIdHint == radioStableId }
+        if (toRemove.isEmpty()) return
+        val removedIds = toRemove.mapTo(HashSet()) { it.id }
+        _publicMessages.value = current.filterNot { it.id in removedIds }
+        toRemove.forEach { alias ->
+            seenMessageIds.remove(alias.id)
+            retainedPublicMessageIds.remove(alias.id)
+            seenPublicMessageKeys.remove(publicMessageKey(alias))
         }
     }
 

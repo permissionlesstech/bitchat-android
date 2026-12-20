@@ -107,6 +107,7 @@ fun MeshPeerListSheet(
     val peerRSSI by viewModel.peerRSSI.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
+    val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val conversationStoreState by viewModel.conversationStoreState.collectAsStateWithLifecycle()
     val peerDirect by viewModel.peerDirect.collectAsStateWithLifecycle()
@@ -452,6 +453,17 @@ fun MeshPeerListSheet(
                                     }
                                 )
                             }
+                        }
+                    }
+
+                    if (selectedLocationChannel !is ChannelID.Location &&
+                        bridgeUiState.participants.isNotEmpty()
+                    ) {
+                        item(key = "bridged_people_section") {
+                            BridgedPeopleSection(
+                                participants = bridgeUiState.participants,
+                                modifier = Modifier.padding(top = 20.dp)
+                            )
                         }
                     }
 
@@ -2103,6 +2115,62 @@ fun PrivateChatSheet(
                     onReact = { message, emoji ->
                         viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                     }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BridgedPeopleSection(
+    participants: List<com.bitchat.android.bridge.BridgedParticipant>,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bridgeCyan = Color(0xFF00BCD4)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AboutHorizontalPadding, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Hub,
+                contentDescription = null,
+                tint = bridgeCyan,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = stringResource(R.string.bridge_people_section_title).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = BitchatFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+        participants.forEach { person ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AboutHorizontalPadding, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Hub,
+                    contentDescription = null,
+                    tint = bridgeCyan.copy(alpha = 0.85f),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = person.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = BitchatFontFamily,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

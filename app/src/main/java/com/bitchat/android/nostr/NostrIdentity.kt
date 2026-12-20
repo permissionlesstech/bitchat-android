@@ -152,6 +152,13 @@ object NostrIdentityBridge {
     }
 
     /**
+     * Derive a deterministic, unlinkable Nostr identity for a mesh-bridge rendezvous cell.
+     * Matches iOS `deriveIdentity(forBridgeRendezvous:)`: `"bridge|" + cell`.
+     */
+    fun deriveBridgeIdentity(cell: String, context: Context): NostrIdentity =
+        deriveIdentity("bridge|${cell.lowercase()}", context)
+
+    /**
      * Derive a deterministic, unlinkable Nostr identity for a given geohash
      * Uses HMAC-SHA256(deviceSeed, geohash) as private key material with fallback rehashing
      * if the candidate is not a valid secp256k1 private key.

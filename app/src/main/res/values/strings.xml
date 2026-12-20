@@ -783,4 +783,15 @@
     <string name="cd_show_whole_globe">Show the whole globe</string>
     <string name="cd_globe_activity">%1$d active chats, %2$d people online</string>
     <string name="cd_channel_activity">%1$d people, %2$d messages in the last hour</string>
+
+    <!-- Mesh bridge & internet gateway -->
+    <string name="about_mesh_bridge_title">Mesh bridge</string>
+    <string name="about_mesh_bridge_desc">Joins nearby mesh islands over the internet and shares internet with offline peers for location channels</string>
+    <string name="about_mesh_bridge_cell">Rendezvous cell: %1$s</string>
+    <string name="about_mesh_bridge_no_cell">No rendezvous cell yet — needs location access or a nearby bridge peer</string>
+    <string name="bridge_people_section_title">Across the bridge</string>
+    <string name="cd_bridge_scope_bridged">Bridged: messages also reach people across the mesh bridge</string>
+    <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
+    <string name="cd_bridged_message">Arrived across a mesh bridge</string>
+    <string name="cd_bridged_peers">%1$d people across the bridge</string>
 </resources>

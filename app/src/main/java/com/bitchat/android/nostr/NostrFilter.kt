@@ -71,6 +71,23 @@ data class NostrFilter(
         }
         
         /**
+         * Create filter for mesh-bridge rendezvous messages (kind 20000) and presence
+         * heartbeats (kind 20001) across a cell and its neighbor ring (`#r` tag).
+         */
+        fun bridgeRendezvous(
+            cells: Collection<String>,
+            since: Long? = null,
+            limit: Int = 200
+        ): NostrFilter {
+            return NostrFilter(
+                kinds = listOf(NostrKind.EPHEMERAL_EVENT, NostrKind.GEOHASH_PRESENCE),
+                since = since?.let { (it / 1000).toInt() },
+                tagFilters = mapOf("r" to cells.sorted()),
+                limit = limit
+            )
+        }
+
+        /**
          * Create filter for text notes from specific authors
          */
         fun textNotesFrom(authors: List<String>, since: Long? = null, limit: Int = 50): NostrFilter {
