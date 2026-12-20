@@ -47,8 +47,10 @@ class GCSFilterTest {
         val sorted = GCSFilter.decodeToSortedSet(params.p, params.m, params.data)
 
         // Let's verify that the first trimmedN elements in ids are all matched
-        val trimmedN = (params.m ushr params.p).toInt()
+        val trimmedN = params.includedCount
         assertTrue("At least some elements should have been encoded", trimmedN > 0)
+        assertTrue("includedCount should reflect trimming", trimmedN < ids.size)
+        assertEquals(trimmedN, (params.m ushr params.p).toInt())
         
         val retainedIds = ids.take(trimmedN)
         for (id in retainedIds) {
