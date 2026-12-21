@@ -1,5 +1,6 @@
 package com.bitchat.android.hotspot
 
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.os.Build
@@ -196,7 +197,8 @@ private fun HotspotTopBar(onClose: () -> Unit) {
             .fillMaxWidth()
             .background(palette.paper)
             .statusBarsPadding()
-            .heightIn(min = 64.dp)
+            // As tall as every other page header.
+            .heightIn(min = PageHeaderHeight)
             .padding(start = 12.dp, end = PaperSpacing.Screen),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,6 +25,21 @@ import com.bitchat.android.core.ui.component.sheet.Presentation
  * hosted in stacked modal bottom sheets. Headers inside it show a back arrow rather than the
  * sheet's close button (see [LocalPresentation]).
  */
+/**
+ * The widest a column of content gets. On a tablet a full-width row puts its label and its
+ * control a screen apart, so content stops here and sits centred on the paper.
+ */
+val ContentMaxWidth = 600.dp
+
+/**
+ * Lays the content out at most [ContentMaxWidth] wide, centred in the space this element takes.
+ * Put it after modifiers that should still span the whole width, such as a background.
+ */
+fun Modifier.readableContentWidth(): Modifier = this
+    .fillMaxWidth()
+    .wrapContentWidth(Alignment.CenterHorizontally)
+    .widthIn(max = ContentMaxWidth)
+
 @Composable
 fun BitchatScreenContainer(
     modifier: Modifier = Modifier,
@@ -49,7 +69,8 @@ fun BitchatScreenContainer(
                     } else {
                         Modifier
                     }
-                ),
+                )
+                .readableContentWidth(),
         ) {
             CompositionLocalProvider(LocalPresentation provides Presentation.Page) {
                 content()

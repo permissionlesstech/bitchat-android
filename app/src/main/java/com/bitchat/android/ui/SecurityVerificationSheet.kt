@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -159,7 +160,9 @@ private fun SecurityVerificationHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = PaperSpacing.Screen + 4.dp, end = PaperSpacing.Screen, top = 8.dp, bottom = 12.dp),
+            .padding(start = PaperSpacing.Screen + 4.dp, end = PaperSpacing.Screen, bottom = 8.dp)
+            // As tall as every other page header.
+            .heightIn(min = PageHeaderHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.weight(1f)) {

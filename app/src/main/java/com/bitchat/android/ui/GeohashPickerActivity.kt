@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -300,6 +305,8 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     finish()
                 }
 
+                // The floating controls, so the map keeps its names out from under them.
+                val chromeBounds = remember { mutableStateMapOf<String, Rect>() }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -307,6 +314,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                 ) {
                     land?.let { rings ->
                         GlobeView(
+                            obstacles = chromeBounds.values,
                             state = globeState,
                             colors = globeColors,
                             land = rings,
@@ -336,7 +344,9 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            // Its back button centred where every page header centres its own.
+                            .padding(horizontal = 16.dp, vertical = (PageHeaderHeight - ControlSize) / 2)
+                            .onGloballyPositioned { chromeBounds["top"] = it.boundsInRoot() }
                     )
 
                     ZoomRail(
@@ -364,6 +374,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 16.dp)
+                            .onGloballyPositioned { chromeBounds["zoom"] = it.boundsInRoot() }
                     )
 
                     Column(
@@ -372,7 +383,8 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                             .widthIn(max = 520.dp)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .onGloballyPositioned { chromeBounds["bottom"] = it.boundsInRoot() },
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -409,7 +421,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                             globeState.precision,
                                             preferMetersBelowKm = true
                                         ),
-                                        channel = activity.channel(globeState.selectedGeohash),
+                                        channel = activity.activityWithin(globeState.selectedGeohash),
                                         busiestInside = busiestInside(activity, globeState.selectedGeohash),
                                         colors = activityColors,
                                         onTeleport = ::join,

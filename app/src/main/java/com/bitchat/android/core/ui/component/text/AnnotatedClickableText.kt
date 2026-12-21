@@ -1,5 +1,13 @@
 package com.bitchat.android.core.ui.component.text
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.LocalTextStyle
@@ -21,6 +29,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 
+/**
+ * Marks a range to be drawn on a rounded background. The item is the colour, as
+ * [Color.value] in decimal. [AnnotatedClickableText] draws it; a plain span background would be
+ * a hard rectangle.
+ */
+const val ROUNDED_HIGHLIGHT_TAG = "rounded_highlight"
+
 internal data class ClickedAnnotation(
     val tag: String,
     val item: String,
@@ -39,6 +54,41 @@ internal fun findAnnotationAt(
             }
     }
     return null
+}
+
+/** One rounded box per line of each [ROUNDED_HIGHLIGHT_TAG] range. */
+private fun DrawScope.drawRoundedHighlights(
+    text: AnnotatedString,
+    layout: TextLayoutResult,
+    padding: Float,
+    radius: Float,
+) {
+    val length = layout.layoutInput.text.length
+    text.getStringAnnotations(ROUNDED_HIGHLIGHT_TAG, 0, text.length).forEach { annotation ->
+        val color = annotation.item.toULongOrNull()?.let { Color(it) } ?: return@forEach
+        (annotation.start until minOf(annotation.end, length))
+            .groupBy(layout::getLineForOffset)
+            .values
+            .forEach { offsets ->
+                val box = offsets
+                    .map(layout::getBoundingBox)
+                    .filter { it.width > 0f }
+                    .reduceOrNull { first, second ->
+                        Rect(
+                            minOf(first.left, second.left),
+                            minOf(first.top, second.top),
+                            maxOf(first.right, second.right),
+                            maxOf(first.bottom, second.bottom),
+                        )
+                    } ?: return@forEach
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(box.left - padding, box.top),
+                    size = Size(box.width + padding * 2, box.height),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -60,9 +110,14 @@ fun AnnotatedClickableText(
     val currentOnAnnotationClick by rememberUpdatedState(onAnnotationClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
 
+    val highlightPadding = with(LocalDensity.current) { 3.dp.toPx() }
+    val highlightRadius = with(LocalDensity.current) { 6.dp.toPx() }
     Text(
         text = text,
-        modifier = modifier.pointerInput(text, annotationTags, onLongPress != null) {
+        modifier = modifier.drawBehind {
+            val layout = layoutResult ?: return@drawBehind
+            drawRoundedHighlights(text, layout, highlightPadding, highlightRadius)
+        }.pointerInput(text, annotationTags, onLongPress != null) {
             detectTapGestures(
                 onTap = { position ->
                     val offset = layoutResult

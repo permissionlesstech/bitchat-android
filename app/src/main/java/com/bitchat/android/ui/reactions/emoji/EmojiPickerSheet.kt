@@ -352,7 +352,10 @@ private fun EmojiSearchField(
         decorationBox = { field ->
             Row(
                 Modifier
-                    .fillMaxSize()
+                    // Its content's height, at least the field's: filling the size would let the
+                    // field take every bit of height it is offered.
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp)
                     .paperSurface(palette, shape, palette.card, PaperElevation.Raised)
                     .border(1.dp, outline, shape)
                     .padding(start = 16.dp, end = 6.dp),

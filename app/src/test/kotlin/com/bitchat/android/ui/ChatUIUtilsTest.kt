@@ -157,16 +157,28 @@ class ChatUIUtilsTest {
         )
     }
 
-    // MARK: - Mention chips
+    // MARK: - Mentions
 
-    private fun mentionChipSpans(body: androidx.compose.ui.text.AnnotatedString) =
-        body.spanStyles.filter { it.item.background.isSpecified() }
+    /** Mentions are coloured, weighted text: the styled runs that open an isolated `@name`. */
+    private fun mentionSpans(body: androidx.compose.ui.text.AnnotatedString) =
+        body.spanStyles.filter {
+            it.item.fontWeight != null &&
+                body.text.getOrNull(it.start) == '@' &&
+                body.text.getOrNull(it.start - 1) == '\u2066'
+        }
 
-    private fun androidx.compose.ui.graphics.Color.isSpecified() =
-        this != androidx.compose.ui.graphics.Color.Unspecified && alpha > 0f
+    private fun backgroundSpans(body: androidx.compose.ui.text.AnnotatedString) =
+        body.spanStyles.filter {
+            it.item.background != androidx.compose.ui.graphics.Color.Unspecified && it.item.background.alpha > 0f
+        }
+
+    private fun roundedHighlights(body: androidx.compose.ui.text.AnnotatedString) =
+        body.getStringAnnotations(
+            com.bitchat.android.core.ui.component.text.ROUNDED_HIGHLIGHT_TAG, 0, body.length
+        )
 
     @Test
-    fun `mention renders as a single contiguous background chip`() {
+    fun `mention of someone else is coloured text with no background`() {
         val body = formatTextMessageBody(
             message = message("hey @carol#04af what's up"),
             currentUserNickname = "bob",
@@ -177,12 +189,10 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        val chips = mentionChipSpans(body)
-        assertEquals("expected exactly one chip", 1, chips.size)
-
-        // The chip must cover "@carol#04af" as one run so it paints without seams.
-        val chip = chips.single()
-        assertEquals("@carol#04af", body.text.substring(chip.start, chip.end))
+        val name = mentionSpans(body).single()
+        assertEquals("@carol", body.text.substring(name.start, name.end))
+        assertTrue("no square text-marker background", backgroundSpans(body).isEmpty())
+        assertTrue("only a mention of you is highlighted", roundedHighlights(body).isEmpty())
     }
 
     @Test
@@ -197,13 +207,16 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        val chip = mentionChipSpans(body).single()
-        assertEquals(palette.accentOrange.copy(alpha = MENTION_CHIP_ALPHA_SELF), chip.item.background)
-        assertEquals(0.2f, chip.item.background.alpha)
+        // A soft rounded background, drawn behind the text rather than as a square span.
+        assertTrue(backgroundSpans(body).isEmpty())
+        val highlight = roundedHighlights(body).single()
+        assertEquals("@bob", body.text.substring(highlight.start, highlight.end))
+        assertEquals(
+            palette.accentOrange.copy(alpha = MENTION_CHIP_ALPHA_SELF),
+            androidx.compose.ui.graphics.Color(highlight.item.toULong())
+        )
 
-        val nameStyle: SpanStyle = body.spanStyles
-            .first { it.start == chip.start && it.item.color == palette.accentOrange }
-            .item
+        val nameStyle: SpanStyle = mentionSpans(body).single().item
         assertEquals(palette.accentOrange, nameStyle.color)
     }
 
@@ -234,9 +247,8 @@ class ChatUIUtilsTest {
         )
 
         val expected = colorForPeer(identity, palette)
-        val chip = mentionChipSpans(body).single()
-        assertEquals(expected.copy(alpha = MENTION_CHIP_ALPHA), chip.item.background)
-        assertTrue(body.spanStyles.any { it.item.color == expected })
+        assertEquals(expected, mentionSpans(body).single().item.color)
+        assertTrue(backgroundSpans(body).isEmpty())
     }
 
     @Test
@@ -446,7 +458,7 @@ class ChatUIUtilsTest {
     }
 
     @Test
-    fun `message without mentions has no background chips`() {
+    fun `message without mentions has no mention styling`() {
         val body = formatTextMessageBody(
             message = message("no mentions in here"),
             currentUserNickname = "bob",
@@ -457,7 +469,9 @@ class ChatUIUtilsTest {
             includeTimestamp = false,
         )
 
-        assertTrue(mentionChipSpans(body).isEmpty())
+        assertTrue(mentionSpans(body).isEmpty())
+        assertTrue(backgroundSpans(body).isEmpty())
+        assertTrue(roundedHighlights(body).isEmpty())
     }
 
     // MARK: - Peer colors
@@ -711,7 +725,7 @@ class ChatUIUtilsTest {
             timeFormatter = timeFormatter,
             includeTimestamp = false,
         )
-        assertTrue(mentionChipSpans(emailBody).isEmpty())
+        assertTrue(mentionSpans(emailBody).isEmpty())
 
         val punctuationBody = formatTextMessageBody(
             message = message("hello.@alice and hey-@carol"),
@@ -722,7 +736,7 @@ class ChatUIUtilsTest {
             timeFormatter = timeFormatter,
             includeTimestamp = false,
         )
-        val chips = mentionChipSpans(punctuationBody).map {
+        val chips = mentionSpans(punctuationBody).map {
             punctuationBody.text.substring(it.start, it.end)
         }
         assertEquals(listOf("@alice", "@carol"), chips)

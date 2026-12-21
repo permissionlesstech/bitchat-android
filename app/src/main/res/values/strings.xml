@@ -1125,6 +1125,7 @@
     <string name="hotspot_instructions_5" tools:ignore="MissingTranslation">Install the downloaded APK</string>
     <string name="hotspot_error_title" tools:ignore="MissingTranslation">Error</string>
     <string name="cd_cancel_recording" tools:ignore="MissingTranslation">Cancel recording</string>
+    <string name="voice_slide_to_cancel" tools:ignore="MissingTranslation">slide to cancel</string>
     <string name="voice_live_label" tools:ignore="MissingTranslation">live</string>
     <string name="file_too_large_to_send" tools:ignore="MissingTranslation">cannot send %1$s: file is too large (%2$d MB, max %3$d MB)</string>
 </resources>

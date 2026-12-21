@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -245,6 +247,47 @@ internal val ComposerIconSize = 20.dp
  * long-press for the camera, press-and-hold for the microphone). This composable only supplies
  * the geometry, the colours, and the press feedback.
  */
+
+/**
+ * The message body, centred in its line: the default puts the extra line height above the
+ * letters, so text sat lower than the buttons beside it.
+ */
+/**
+ * The message field's outline, shared by every composer: a hairline at rest (where the palette
+ * draws card hairlines), a soft action-coloured ring while focused, and a firmer red one while
+ * recording, which is the one state worth shouting about and so overrides focus.
+ */
+@Composable
+internal fun Modifier.composerOutline(
+    isFocused: Boolean,
+    isRecording: Boolean = false,
+    shape: Shape = ComposerShape,
+): Modifier {
+    val palette = LocalPaperPalette.current
+    val color by animatePaperColorAsState(
+        targetValue = when {
+            isRecording -> palette.accentRed.copy(alpha = 0.55f)
+            isFocused -> palette.action.copy(alpha = if (palette.isDark) 0.50f else 0.35f)
+            else -> if (palette.useCardHairline) palette.composerBorder else Color.Transparent
+        },
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "composerBorder"
+    )
+    val width by animateDpAsState(
+        targetValue = if (isRecording) 1.5.dp else 1.dp,
+        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+        label = "composerBorderWidth"
+    )
+    return this.border(width, color, shape)
+}
+
+internal val ComposerTextStyle = MessageBodyTextStyle.copy(
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None,
+    )
+)
+
 @Composable
 internal fun ComposerActionSurface(
     isActive: Boolean,
@@ -387,22 +430,7 @@ fun MessageInput(
         }
     }
 
-    // Recording is the one state worth shouting about, so it overrides focus. While recording
-    // the outline also firms up slightly in the same fast sweep — present, but muted.
-    val borderColor by animatePaperColorAsState(
-        targetValue = when {
-            isRecording -> palette.accentRed.copy(alpha = 0.55f)
-            isFocused.value -> palette.action.copy(alpha = if (palette.isDark) 0.50f else 0.35f)
-            else -> if (palette.useCardHairline) palette.composerBorder else Color.Transparent
-        },
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "composerBorder"
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (isRecording) 1.5.dp else 1.dp,
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "composerBorderWidth"
-    )
+    val outline = Modifier.composerOutline(isFocused = isFocused.value, isRecording = isRecording)
     Row(
         modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Bottom
@@ -415,7 +443,7 @@ fun MessageInput(
                 // The surface (and its shadow) sits outside the size animation: animateContentSize
                 // clips to its bounds, which would square off the shadow's corners.
                 .paperSurface(palette, ComposerShape, color = palette.composerSurface, elevation = PaperElevation.Floating)
-                .border(borderWidth, borderColor, ComposerShape)
+                .then(outline)
                 // Grow smoothly as the field wraps to more lines rather than jumping a line at
                 // a time.
                 .animateContentSize(
@@ -483,7 +511,7 @@ fun MessageInput(
                     // Near-white, not terminal green: this is the one place in the app where the
                     // user is composing rather than reading, and green-on-black is tiring to
                     // type into.
-                    textStyle = MessageBodyTextStyle.copy(
+                    textStyle = ComposerTextStyle.copy(
                         color = if (cashuToken == null) palette.ink else Color.Transparent,
                         textDirection = TextDirection.Content,
                     ),
@@ -543,11 +571,13 @@ fun MessageInput(
                         text = if (
                             selectedPrivatePeer == null && currentChannel == null && activePublicTalker != null
                         ) "$activePublicTalker is live" else stringResource(R.string.type_a_message_placeholder),
-                        style = MessageBodyTextStyle,
+                        style = ComposerTextStyle,
                         color = palette.inkFaint,
                         maxLines = 1,
                         modifier = Modifier
                             .fillMaxWidth()
+                            // Clear of the cursor, which otherwise covers the first letter.
+                            .padding(start = 2.dp)
                             .alpha(placeholderAlpha)
                     )
                 }
@@ -583,6 +613,14 @@ fun MessageInput(
                         RealtimeScrollingWaveform(
                             modifier = Modifier.weight(1f).height(22.dp),
                             amplitudeNorm = normalizeAmplitudeSample(amplitude)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        // The cancel target sits right beside the finger; say what it is for.
+                        Text(
+                            text = stringResource(R.string.voice_slide_to_cancel),
+                            style = PaperType.monoLabel,
+                            color = palette.inkFaint,
+                            maxLines = 1,
                         )
                     }
                 }

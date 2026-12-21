@@ -1,5 +1,10 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -94,7 +99,8 @@ fun PaperChip(
 
 /**
  * A row of mutually exclusive options in one sunken track, the selected one lifted as a card.
- * For two to five short options (theme, transcript style, scopes).
+ * For two to five short options (theme, transcript style, scopes). The card slides to the option
+ * that is picked.
  */
 @Composable
 fun <T> PaperSegmented(
@@ -105,7 +111,7 @@ fun <T> PaperSegmented(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup()
@@ -114,60 +120,81 @@ fun <T> PaperSegmented(
                 if (palette.useCardHairline) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
             )
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val contentColor by animatePaperColorAsState(
-                targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
-                animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                label = "segmentedLabel",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier.paperSurface(
-                                palette,
-                                PaperShapes.Pill,
-                                palette.segmentedThumb,
-                                PaperElevation.Raised,
-                            )
-                        } else {
-                            Modifier.clip(PaperShapes.Pill)
-                        },
-                    )
-                    .selectable(
-                        selected = isSelected,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(option) },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // Centred, so this only counts where five options share a small screen.
-                    modifier = Modifier.padding(horizontal = 2.dp),
+        val gap = 4.dp
+        val segmentWidth = (maxWidth - gap * (options.size - 1)) / options.size.coerceAtLeast(1)
+        val selectedIndex = options.indexOf(selected)
+        val thumbOffset by animateDpAsState(
+            targetValue = (segmentWidth + gap) * selectedIndex.coerceAtLeast(0),
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "segmentedThumb",
+        )
+        if (selectedIndex >= 0) {
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier
+                        // Mirrored in right-to-left layouts, like the row of options.
+                        .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                        .width(segmentWidth)
+                        .fillMaxHeight()
+                        .paperSurface(palette, PaperShapes.Pill, palette.segmentedThumb, PaperElevation.Raised)
                 )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val contentColor by animatePaperColorAsState(
+                    targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
+                    animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                    label = "segmentedLabel",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(PaperShapes.Pill)
+                        .selectable(
+                            selected = isSelected,
+                            // The sliding card is the feedback; a ripple would flash grey under it.
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(option) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label(option),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Centred, so this only counts where five options share a small screen.
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                    )
+                }
             }
         }
     }
 }
 
-/** Ink-on-ink switch: no colour for a setting that is merely on. */
+/**
+ * Ink-on-ink switch: no colour for a setting that is merely on. Inside a tinted card it takes the
+ * card's colour as [checkedColor] instead, with [onCheckedColor] for its knob.
+ */
 @Composable
 fun PaperSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    checkedColor: Color = LocalPaperPalette.current.action,
+    onCheckedColor: Color = LocalPaperPalette.current.onAction,
 ) {
     val palette = LocalPaperPalette.current
     Switch(
@@ -176,13 +203,14 @@ fun PaperSwitch(
         modifier = modifier,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = palette.onAction,
-            checkedTrackColor = palette.action,
-            checkedBorderColor = palette.action,
-            uncheckedThumbColor = palette.card,
+            checkedThumbColor = onCheckedColor,
+            checkedTrackColor = checkedColor,
+            checkedBorderColor = checkedColor,
+            // Muted ink, so an off switch stays visible on dark paper too.
+            uncheckedThumbColor = palette.inkMuted,
             uncheckedTrackColor = palette.sunken,
-            uncheckedBorderColor = palette.hairline,
-            disabledCheckedTrackColor = palette.action.copy(alpha = 0.3f),
+            uncheckedBorderColor = palette.inkMuted,
+            disabledCheckedTrackColor = checkedColor.copy(alpha = 0.3f),
             disabledUncheckedTrackColor = palette.sunken.copy(alpha = 0.6f),
         ),
     )

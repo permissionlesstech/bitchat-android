@@ -46,6 +46,18 @@ class PaperPaletteContrastTest {
     }
 
     @Test
+    fun anOffSwitchStaysVisible() {
+        // WCAG 1.4.11: a control's parts need 3:1 against what is next to them. An off switch is
+        // an inkMuted knob and outline on a sunken track, sitting on a card.
+        for (p in listOf(LightPaperPalette, DarkPaperPalette, LightMatrixPalette, DarkMatrixPalette)) {
+            val onTrack = contrastRatio(p.inkMuted, p.sunken)
+            val onCard = contrastRatio(p.inkMuted, p.card)
+            assertTrue("off knob on its track is $onTrack in $p", onTrack >= 3.0)
+            assertTrue("off outline on the card is $onCard in $p", onCard >= 3.0)
+        }
+    }
+
+    @Test
     fun paperSpendsGreenOnlyOnThingsThatWork() {
         for (p in listOf(LightPaperPalette, DarkPaperPalette)) {
             for (color in listOf(p.action, p.selfBubble, p.sectionLabel, p.instrument, p.link)) {

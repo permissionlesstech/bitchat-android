@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.focus.onFocusChanged
+import com.bitchat.android.ui.ComposerTextStyle
+import com.bitchat.android.ui.composerOutline
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.annotation.DrawableRes
@@ -323,17 +326,21 @@ internal fun PlaceFeedComposer(
             draft.attachments.size < NostrProtocol.MAX_ATTACHMENTS_PER_NOTE
         val canSend = draft.canSend && !isSending
 
+        var fieldFocused by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
                 .heightIn(min = ComposerFieldMinHeight)
-                .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
+                // The surface and its shadow sit outside the size animation, which clips to its
+                // bounds and would cut the shadow off.
                 .paperCard(
                     shape = ComposerFieldShape,
                     color = palette.composerSurface,
                     elevation = PaperElevation.Floating
-                ),
+                )
+                .composerOutline(isFocused = fieldFocused, shape = ComposerFieldShape)
+                .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)),
             verticalAlignment = Alignment.Bottom
         ) {
             BasicTextField(
@@ -346,22 +353,25 @@ internal fun PlaceFeedComposer(
                     }
                 },
                 enabled = !isSending,
-                textStyle = ChatVisualTokens.MessageBodyStyle.copy(color = palette.ink),
+                textStyle = ComposerTextStyle.copy(color = palette.ink),
                 cursorBrush = SolidColor(palette.action),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 6,
                 modifier = Modifier
                     .weight(1f)
+                    .onFocusChanged { fieldFocused = it.isFocused }
                     .padding(start = 20.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (draft.text.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = ChatVisualTokens.MessageBodyStyle,
+                                style = ComposerTextStyle,
                                 color = palette.inkFaint,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                // Clear of the cursor, which sits on the first letter's edge.
+                                modifier = Modifier.padding(start = 2.dp)
                             )
                         }
                         inner()

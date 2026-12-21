@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
@@ -479,6 +484,9 @@ fun PaperSystemLine(
 ) {
     val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
+    // Plain centred text; its time shows when it is tapped.
+    var showsTime by rememberSaveable(message.id) { mutableStateOf(false) }
+    val time = timeFormatter.format(message.timestamp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -486,31 +494,28 @@ fun PaperSystemLine(
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
-                onClick = {},
+                onClick = { showsTime = !showsTime },
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onLongPress?.invoke()
                 },
-            ),
+            )
+            // A screen reader hears the time either way.
+            .semantics(mergeDescendants = true) { contentDescription = "$text, $time" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PaperDot(color = palette.sectionLabel, size = 6.dp)
-            Spacer(Modifier.width(7.dp))
+        Text(
+            text = text,
+            color = palette.inkMuted,
+            style = ChatVisualTokens.SystemActionStyle.copy(fontFamily = PaperType.title.fontFamily),
+            textAlign = TextAlign.Center,
+        )
+        AnimatedVisibility(visible = showsTime) {
             Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = palette.inkMuted)) { append(text) }
-                    withStyle(
-                        SpanStyle(
-                            color = palette.inkFaint,
-                            fontFamily = PaperType.monoLabel.fontFamily,
-                            fontSize = PaperType.monoLabel.fontSize,
-                            letterSpacing = PaperType.monoLabel.letterSpacing,
-                        )
-                    ) { append("  " + timeFormatter.format(message.timestamp)) }
-                },
-                style = ChatVisualTokens.SystemActionStyle.copy(fontFamily = PaperType.title.fontFamily),
-                textAlign = TextAlign.Center,
+                text = time,
+                color = palette.inkFaint,
+                style = PaperType.monoLabel,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         val row = LocalPaperRowContext.current

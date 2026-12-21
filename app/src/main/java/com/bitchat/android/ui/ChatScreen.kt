@@ -218,6 +218,7 @@ fun ChatScreen(
             topContentPadding = statusBarHeight + headerHeight + ConversationHeaderFadeHeight,
             modifier = Modifier
                 .fillMaxSize()
+                .readableContentWidth()
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         // Android 11+: Handle both IME and navigation bar insets in Compose
@@ -687,6 +688,7 @@ private fun ChatFloatingHeader(
                 // part of the app and no scrolled text shows through behind the title.
                 .background(colorScheme.background)
                 .windowInsetsPadding(WindowInsets.statusBars) // Extend into status bar area
+                .readableContentWidth()
         ) {
             // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and
             // applies its own minimum heights, which made the header's spacing impossible to specify

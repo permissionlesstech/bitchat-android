@@ -1,5 +1,13 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -161,34 +169,6 @@ private fun <T> AppearanceChoiceRow(
     }
 }
 
-@Composable
-private fun LanguageMenuItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPaperPalette.current
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.ink
-            )
-        },
-        onClick = onClick,
-        trailingIcon = {
-            if (selected) {
-                Icon(
-                    imageVector = PaperIcons.Check,
-                    contentDescription = null,
-                    tint = palette.ink,
-                )
-            }
-        },
-    )
-}
-
 /**
  * The About / Settings sheet.
  *
@@ -229,18 +209,35 @@ fun AboutSheet(
 
     val palette = LocalPaperPalette.current
     var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Settings) }
+    var showLanguagePage by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isPresented) { if (!isPresented) showLanguagePage = false }
 
     if (isPresented) {
         BitchatScreenContainer(
             modifier = modifier,
             extendsBehindNavigationBar = true
         ) {
+          AnimatedContent(
+            targetState = showLanguagePage,
+            transitionSpec = {
+                val towardPage = targetState
+                (fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    slideInHorizontally(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)) {
+                        if (towardPage) it / 6 else -it / 6
+                    }) togetherWith fadeOut(tween(BitchatMotion.QUICK_MS))
+            },
+            label = "settingsPage"
+          ) { languagePage ->
+            if (languagePage) {
+                BackHandler { showLanguagePage = false }
+                LanguagePage(onBack = { showLanguagePage = false })
+            } else {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        top = 60.dp,
+                        top = PageHeaderHeight + 8.dp,
                         bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
                 ) {
@@ -278,7 +275,7 @@ fun AboutSheet(
                         }
 
                         item(key = "language") {
-                            LanguageGroup()
+                            LanguageGroup(onOpen = { showLanguagePage = true })
                         }
 
                         item(key = "settings") {
@@ -343,40 +340,17 @@ fun AboutSheet(
                     }
                 }
 
-                // Top bar: only the way out (back as a page, close as a sheet); it gains an opaque
-                // paper backing and a soft bottom fade skirt once content scrolls beneath it.
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .background(palette.paper.copy(alpha = topBarAlpha))
-                    ) {
-                        if (LocalPresentation.current == Presentation.Page) {
-                            BackButton(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    // 4.dp touch-target inset on the 40.dp disc -> 12.dp lands at 16.dp.
-                                    .padding(horizontal = AboutHorizontalPadding - 4.dp),
-                            )
-                        } else {
-                            val dismiss = LocalSheetDismiss.current
-                            CloseButton(
-                                onClick = { dismiss?.invoke() ?: onDismiss() },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(horizontal = AboutHorizontalPadding - 4.dp),
-                            )
-                        }
-                    }
-                    ConversationHeaderFade(modifier = Modifier.alpha(topBarAlpha))
-                }
+                // The header every page has: the way out and the title. It gains an opaque paper
+                // backing and a soft fade once content scrolls beneath it.
+                BitchatSheetTopBar(
+                    onClose = onDismiss,
+                    backgroundAlpha = topBarAlpha,
+                    title = { BitchatSheetTitle(text = stringResource(R.string.about_section_settings)) },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
+            }
+          }
         }
     }
 }
@@ -429,93 +403,136 @@ private fun AppearanceGroup() {
     }
 }
 
-/** App language, picked from a menu anchored to the row. */
+/** App language: the row shows the current one and opens [LanguagePage] to change it. */
 @Composable
-private fun LanguageGroup() {
+private fun LanguageGroup(onOpen: () -> Unit) {
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
     val supportedLanguages = remember(context) {
         LanguagePreferenceManager.supportedLanguages(context)
     }
-    var selectedLanguageTag by remember {
-        mutableStateOf(LanguagePreferenceManager.currentLanguageTag())
-    }
-    var showLanguagePicker by remember { mutableStateOf(false) }
-
+    val selectedLanguageTag = remember { LanguagePreferenceManager.currentLanguageTag() }
     val selectedLanguageName = supportedLanguages
         .firstOrNull { it.languageTag == selectedLanguageTag }
         ?.endonym
         ?: stringResource(R.string.about_system_default)
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(top = PaperSpacing.Group)
+            .fillMaxWidth()
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val rowWidth = maxWidth
-            PaperGroup(title = stringResource(R.string.about_language)) {
-                PaperRow(
-                    title = stringResource(R.string.about_app_language),
-                    leading = { PaperRowIcon(PaperIcons.Languages) },
-                    trailing = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.widthIn(max = rowWidth * 0.45f)
-                        ) {
-                            Text(
-                                text = selectedLanguageName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Icon(
-                                imageVector = PaperIcons.ChevronsUpDown,
-                                contentDescription = null,
-                                tint = palette.inkFaint,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                    onClick = { showLanguagePicker = true }
-                )
-            }
-            PaperDropdownMenu(
-                expanded = showLanguagePicker,
-                onDismissRequest = { showLanguagePicker = false },
-                modifier = Modifier.width(rowWidth),
-            ) {
-                LanguageMenuItem(
-                    label = stringResource(R.string.about_system_default),
-                    selected = selectedLanguageTag.isEmpty(),
-                    onClick = {
-                        showLanguagePicker = false
-                        if (selectedLanguageTag.isNotEmpty()) {
-                            selectedLanguageTag = ""
-                            LanguagePreferenceManager.setLanguage("")
-                        }
-                    },
-                )
-                PaperDivider()
-                supportedLanguages.forEach { language ->
-                    LanguageMenuItem(
-                        label = language.endonym,
-                        selected = selectedLanguageTag == language.languageTag,
-                        onClick = {
-                            showLanguagePicker = false
-                            if (language.languageTag != selectedLanguageTag) {
-                                selectedLanguageTag = language.languageTag
-                                LanguagePreferenceManager.setLanguage(language.languageTag)
-                            }
-                        },
-                    )
+        val rowWidth = maxWidth
+        PaperGroup(title = stringResource(R.string.about_language)) {
+            PaperRow(
+                title = stringResource(R.string.about_app_language),
+                leading = { PaperRowIcon(PaperIcons.Languages) },
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.widthIn(max = rowWidth * 0.45f)
+                    ) {
+                        Text(
+                            text = selectedLanguageName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(
+                            imageVector = PaperIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = palette.inkFaint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
+                onClick = onOpen
+            )
+        }
+    }
+}
+
+/**
+ * Every language the app speaks, each in its own name, on a page of its own: the current one
+ * carries a check mark. Picking one goes back to the settings, which then redraw in it.
+ */
+@Composable
+private fun LanguagePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val palette = LocalPaperPalette.current
+    val languages = remember(context) { LanguagePreferenceManager.supportedLanguages(context) }
+    val currentTag = remember { LanguagePreferenceManager.currentLanguageTag() }
+    val listState = rememberLazyListState()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    val topBarAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "languageTopBarAlpha"
+    )
+    val pick: (String) -> Unit = { tag ->
+        // Back first: changing the language recreates the screen, which should then show the
+        // settings rather than this page.
+        onBack()
+        if (tag != currentTag) LanguagePreferenceManager.setLanguage(tag)
+    }
+    val options = remember(languages) {
+        listOf<Pair<String, String?>>("" to null) + languages.map { it.languageTag to it.endonym }
+    }
+    val systemDefault = stringResource(R.string.about_system_default)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = PageHeaderHeight + 8.dp,
+                bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            ),
+        ) {
+            item(key = "languages") {
+                PaperGroup(
+                    modifier = Modifier
+                        .padding(horizontal = AboutHorizontalPadding)
+                        .padding(top = PaperSpacing.Group)
+                ) {
+                    options.forEachIndexed { index, (tag, name) ->
+                        if (index > 0) PaperDivider(startInset = PaperSpacing.Card)
+                        val selected = tag == currentTag
+                        PaperRow(
+                            title = name ?: systemDefault,
+                            modifier = Modifier.semantics { this.selected = selected },
+                            trailing = {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = PaperIcons.Check,
+                                        contentDescription = null,
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            },
+                            onClick = { pick(tag) }
+                        )
+                    }
                 }
             }
         }
+        BitchatSheetTopBar(
+            onClose = onBack,
+            backgroundAlpha = topBarAlpha,
+            title = { BitchatSheetTitle(text = stringResource(R.string.about_app_language)) },
+            navigationIcon = {
+                BackButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp, end = 2.dp))
+            },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 

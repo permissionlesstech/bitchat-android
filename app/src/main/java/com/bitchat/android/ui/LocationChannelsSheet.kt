@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.res.pluralStringResource
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -184,7 +185,7 @@ fun LocationChannelsSheet(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        top = 72.dp,
+                        top = PageHeaderHeight + 8.dp,
                         bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
                     verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)

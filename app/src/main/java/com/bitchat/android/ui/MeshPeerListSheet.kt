@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import com.bitchat.android.ui.session.MessageSender
 import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.content.Context
@@ -177,7 +180,7 @@ fun MeshPeerListSheet(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             // Ends clear of the button that floats over the list.
-            contentPadding = PaddingValues(top = 76.dp, bottom = 100.dp + navigationBar)
+            contentPadding = PaddingValues(top = PageHeaderHeight + 12.dp, bottom = 100.dp + navigationBar)
         ) {
             // Also in a short list: as a fixed first item it keeps the list at the top when a
             // conversation moves up or people are added.
@@ -570,6 +573,13 @@ fun PrivateChatSheet(
         )
     }
 
+    // Someone in the group asking for help shows here too, not only on the radar.
+    val crewAlerts = if (isPresented && group != null) {
+        rememberCrewAlerts(group, remember(group) { viewModel.getMyFingerprint().lowercase() })
+    } else {
+        emptyList()
+    }
+
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
     val contactResolution = remember(peerID, connectedPeers, favoritePeers) {
@@ -617,7 +627,7 @@ fun PrivateChatSheet(
     }
     val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
         if (isGroupConversation) {
-            group?.let { RtlBidiHelper.isolateLtr("#${it.name} (${it.members.size})") } ?: privateGroupLabel
+            group?.let { RtlBidiHelper.isolateLtr("#${it.name}") } ?: privateGroupLabel
         } else if (accountNostrPubkey != null) {
             contactResolution.displayName
                 ?: favoriteRelationship?.peerNickname?.takeIf {
@@ -785,7 +795,8 @@ fun PrivateChatSheet(
                 }
 
                 ConversationScaffold(
-                    topContentPadding = ChatHeaderHeight + ConversationHeaderFadeHeight,
+                    topContentPadding = ChatHeaderHeight + ConversationHeaderFadeHeight +
+                        if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp,
                     modifier = Modifier.fillMaxSize(),
                     composer = {
                         ChatInputSection(
@@ -922,6 +933,9 @@ fun PrivateChatSheet(
                             },
                             leading = conversationAvatar,
                             title = titleText,
+                            subtitle = group?.let {
+                                pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+                            },
                             onTitleClick = {
                                 focusManager.clearFocus()
                                 if (group != null) showGroupInfo = true else showPersonProfile = true
@@ -935,12 +949,25 @@ fun PrivateChatSheet(
                                     onClick = { showCrewRadar = true },
                                     contentDescription = stringResource(R.string.cd_crew_radar)
                                 ) {
-                                    Icon(
-                                        imageVector = PaperIcons.Radar,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(HeaderIconSize),
-                                        tint = palette.ink
-                                    )
+                                    // Red with a dot while someone asks for help.
+                                    val alerting = crewAlerts.isNotEmpty()
+                                    Box {
+                                        Icon(
+                                            imageVector = PaperIcons.Radar,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(HeaderIconSize),
+                                            tint = if (alerting) palette.accentRed else palette.ink
+                                        )
+                                        if (alerting) {
+                                            PaperDot(
+                                                color = palette.accentRed,
+                                                size = 7.dp,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 3.dp, y = (-3).dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             // A chat is encrypted unless this says otherwise.
@@ -963,6 +990,7 @@ fun PrivateChatSheet(
                             }
                         }
                     }
+                    CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
                     ConversationHeaderFade()
                 }
 

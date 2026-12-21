@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.text.ROUNDED_HIGHLIGHT_TAG
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
@@ -530,9 +531,8 @@ private fun appendIOSFormattedContent(
                 val chipAlpha = if (isMentionToMe) MENTION_CHIP_ALPHA_SELF else MENTION_CHIP_ALPHA
                 val mentionWeight = if (isMentionToMe || onInk) FontWeight.Bold else FontWeight.SemiBold
 
-                // A single outer span carrying the background makes the chip render as one
-                // continuous rectangle. On solid ink bubbles skip the rectangular highlight so
-                // mentions don't show a harsh unpadded grey box inside rounded bubbles.
+                // Coloured text only, except a mention of you, which gets a soft rounded
+                // background. Not on solid ink bubbles, where it would be a grey box.
                 val displayBase = "@${truncateNickname(mBase)}"
                 val isolated = RtlBidiHelper.isolateLtr(displayBase + mSuffix)
                 val tokenStart = builder.length + 1
@@ -540,9 +540,10 @@ private fun appendIOSFormattedContent(
                 val tokenEnd = builder.length - 1
                 val baseEnd = tokenStart + displayBase.length
 
-                if (!onInk) {
-                    builder.addStyle(
-                        SpanStyle(background = mentionColor.copy(alpha = chipAlpha)),
+                if (isMentionToMe && !onInk) {
+                    builder.addStringAnnotation(
+                        tag = ROUNDED_HIGHLIGHT_TAG,
+                        annotation = mentionColor.copy(alpha = chipAlpha).value.toString(),
                         start = tokenStart,
                         end = tokenEnd
                     )

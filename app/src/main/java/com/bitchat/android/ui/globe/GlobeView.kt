@@ -1,5 +1,10 @@
 package com.bitchat.android.ui.globe
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.SystemClock
@@ -151,9 +156,16 @@ fun GlobeView(
     activity: List<GeohashChannelActivity> = emptyList(),
     activityColors: GlobeActivityColors? = null,
     onMarkerTap: ((GlobeMarker) -> Unit)? = null,
-    onBackgroundTap: (() -> Unit)? = null
+    onBackgroundTap: (() -> Unit)? = null,
+    /**
+     * Where floating controls sit over the globe, in root coordinates. City names stay out of
+     * them, so a name is never half hidden under a button.
+     */
+    obstacles: Collection<Rect> = emptyList()
 ) {
     val view = LocalView.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val labelPlacer = remember { LabelPlacer() }
     val density = LocalDensity.current
 
     val stars = remember {
@@ -230,7 +242,7 @@ fun GlobeView(
     val labelTextSize = with(density) { 12.5.sp.toPx() }
     val labelTextSizeSmall = with(density) { 10.sp.toPx() }
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
         // Static background: its layer is recorded once and only replayed afterwards.
         Canvas(modifier = Modifier.matchParentSize().graphicsLayer()) {
             stars.forEach { star ->
@@ -379,9 +391,11 @@ fun GlobeView(
             drawCircle(brush = shading.limb, radius = r + 1, center = center)
             drawCircle(brush = shading.night, radius = r + 1, center = center)
 
+            labelPlacer.reset(obstacles, origin, padding = 4f * density.density)
             drawCities(
                 cities, state, projector, cx, cy, r, colors,
-                labelPaint, haloPaint, labelTypeface, labelTextSizeSmall, density.density
+                labelPaint, haloPaint, labelTypeface, labelTextSizeSmall, density.density,
+                labelPlacer
             )
 
             val selected = state.selectedGeohash
@@ -463,6 +477,36 @@ private const val ATMOSPHERE_SCALE = 1.22f
 private const val COASTLINE_WIDTH_PX = 1.4f
 private const val BORDER_WIDTH_PX = 1.2f
 
+/**
+ * Keeps map labels apart: each one claims its box, and a box that touches one already claimed,
+ * or a control floating over the map, is refused. Reused across frames to avoid allocating.
+ */
+internal class LabelPlacer {
+    private val claimed = ArrayList<FloatArray>()
+    private var pad = 0f
+
+    fun reset(obstacles: Collection<Rect>, origin: Offset, padding: Float) {
+        claimed.clear()
+        pad = padding
+        obstacles.forEach {
+            claimed.add(
+                floatArrayOf(it.left - origin.x, it.top - origin.y, it.right - origin.x, it.bottom - origin.y)
+            )
+        }
+    }
+
+    /** True, and the box is now taken, when nothing claimed overlaps it. */
+    fun claim(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+        for (box in claimed) {
+            if (left - pad < box[2] && right + pad > box[0] && top - pad < box[3] && bottom + pad > box[1]) {
+                return false
+            }
+        }
+        claimed.add(floatArrayOf(left, top, right, bottom))
+        return true
+    }
+}
+
 private fun DrawScope.drawCities(
     cities: List<LandData.City>,
     state: GlobeState,
@@ -473,7 +517,8 @@ private fun DrawScope.drawCities(
     haloPaint: Paint,
     typeface: Typeface?,
     textSize: Float,
-    density: Float
+    density: Float,
+    labels: LabelPlacer
 ) {
     if (cities.isEmpty()) return
     val projection = FloatArray(3)
@@ -519,6 +564,15 @@ private fun DrawScope.drawCities(
             )
             val tx = sx + dotRadius + 3 * density
             val ty = sy - ((labelPaint.descent() + labelPaint.ascent()) / 2f)
+            // Cities come most important first, so a name that would overlap one already
+            // drawn, or a control, is the one left out.
+            if (!labels.claim(
+                    left = tx,
+                    top = ty + labelPaint.ascent(),
+                    right = tx + labelPaint.measureText(city.name),
+                    bottom = ty + labelPaint.descent()
+                )
+            ) continue
             canvas.drawText(city.name, tx, ty, haloPaint)
             canvas.drawText(city.name, tx, ty, labelPaint)
         }

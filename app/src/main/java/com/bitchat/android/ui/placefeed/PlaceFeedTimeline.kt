@@ -479,18 +479,35 @@ private fun PlaceTitle(
                 place == null -> stringResource(R.string.place_feed_choose_place)
                 place.isLiveDerived -> place.locationName?.takeIf { it.isNotBlank() }
                     ?: stringResource(R.string.place_feed_scope_live)
-                else -> listOfNotNull(
-                    place.locationName?.takeIf { it.isNotBlank() },
-                    stringResource(R.string.place_feed_scope_remote)
-                ).joinToString(" · ")
+                else -> place.locationName?.takeIf { it.isNotBlank() }
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            // "teleported" is never the part that gets cut: a long place name gives way first.
+            val teleported = place != null && !place.isLiveDerived
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+                if (teleported) {
+                    Text(
+                        text = if (subtitle != null) {
+                            " · " + stringResource(R.string.place_feed_scope_remote)
+                        } else {
+                            stringResource(R.string.place_feed_scope_remote)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkMuted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
         }
     }
 }
@@ -521,7 +538,8 @@ private fun FeedRail(query: PlaceFeedQuery) {
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxHeight()
+                    // Its own height, not the column's: the rail only grows for larger text.
+                    .heightIn(min = FeedRailHeight)
                     .horizontalScroll(scrollState)
                     .padding(start = PlaceFeedHorizontalPadding, end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -548,7 +566,8 @@ private fun FeedRail(query: PlaceFeedQuery) {
             role = Role.Button,
             onClickLabel = stringResource(R.string.place_feed_sort_toggle, next.label()),
             onClick = { query.onSortChange(next) },
-            modifier = Modifier.padding(end = PlaceFeedHorizontalPadding)
+            // Clear of the filters' fade, so a chip scrolling past never looks tucked under it.
+            modifier = Modifier.padding(start = 6.dp, end = PlaceFeedHorizontalPadding)
         )
     }
 }
@@ -557,11 +576,15 @@ private val FeedRailHeight = PlaceFeedChipHeight + 16.dp
 
 @Composable
 private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
+    // As tall as the rail, whatever its height, and never taller.
+    Box(
+        modifier = Modifier.matchParentSize(),
+        contentAlignment = if (alignStart) Alignment.CenterStart else Alignment.CenterEnd
+    ) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(BitchatMotion.QUICK_MS)),
         exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
-        modifier = Modifier.align(if (alignStart) Alignment.CenterStart else Alignment.CenterEnd)
     ) {
         val paper = LocalPaperPalette.current.paper
         // The gradient runs left to right whatever the layout direction is.
@@ -577,6 +600,7 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
                 .fillMaxHeight()
                 .background(Brush.horizontalGradient(colors))
         )
+    }
     }
 }
 

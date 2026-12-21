@@ -401,8 +401,8 @@ fun WalkieTalkieContent(
     val nearLimit = keyMode == KeyMode.ON_AIR && pastWarning
     val accent = when {
         keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
-        // In Paper the key is you, like your voice on the screen; in Matrix it is the channel.
-        deck.isFlat -> if (nearLimit) palette.accentRed else palette.accentOrange
+        // In Paper the key records in red, like the message field; in Matrix it is the channel.
+        deck.isFlat -> palette.accentRed
         nearLimit -> palette.accentOrange
         else -> channelColor
     }

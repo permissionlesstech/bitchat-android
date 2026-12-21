@@ -49,7 +49,6 @@ fun ReactionChips(
     overlapBubble: Boolean = false,
     alignEnd: Boolean = false,
 ) {
-    val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
     // Material would pad each chip to 48dp and push the messages apart. Compose still extends the
     // touch area past the visible chip.
@@ -73,60 +72,86 @@ fun ReactionChips(
                 // Keyed, so when an earlier chip goes away its colour animation does not pass to
                 // the chip that slides into its place.
                 key(reaction.emoji) {
-                    val bg by animatePaperColorAsState(
-                        if (reaction.isMine) palette.selfBubble else palette.card,
-                        tween(BitchatMotion.QUICK_MS),
-                        label = "reactionBg",
+                    ReactionChip(
+                        emoji = reaction.emoji,
+                        count = reaction.count,
+                        isMine = reaction.isMine,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onToggle(reaction.emoji)
+                        },
+                        outlined = overlapBubble,
                     )
-                    val fg = if (reaction.isMine) palette.onSelfBubble else palette.inkMuted
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                        modifier = Modifier
-                            .paperSurface(
-                                palette = palette,
-                                shape = PaperShapes.Pill,
-                                color = bg,
-                                elevation = if (reaction.isMine) PaperElevation.Flat else PaperElevation.Raised,
-                            )
-                            .then(
-                                if (overlapBubble) {
-                                    Modifier.border(1.5.dp, palette.paper, PaperShapes.Pill)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .toggleable(
-                                value = reaction.isMine,
-                                role = Role.Checkbox,
-                                onValueChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                    onToggle(reaction.emoji)
-                                },
-                            )
-                            // Grows with the font size, which would otherwise clip the emoji.
-                            .heightIn(min = 26.dp)
-                            .widthIn(min = 36.dp, max = 120.dp)
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = reaction.emoji,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (reaction.count > 1) {
-                            Text(
-                                text = reaction.count.toString(),
-                                style = PaperType.monoValue,
-                                fontWeight = FontWeight.Medium,
-                                color = fg,
-                                maxLines = 1,
-                            )
-                        }
-                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * One reaction: a white pill lifted off the page, or the user's own bubble colour once it
+ * includes them. Chat and Place Feed both draw their reactions with it.
+ *
+ * [outlined] rings the chip in the page colour, for chips tucked onto a bubble's edge. [onCard]
+ * sets the chips of other people into a white card as sunken pills: a white pill lifted off a
+ * white card would be no more than a faint shadow.
+ */
+@Composable
+fun ReactionChip(
+    emoji: String,
+    count: Int,
+    isMine: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    outlined: Boolean = false,
+    onCard: Boolean = false,
+) {
+    val palette = LocalPaperPalette.current
+    val bg by animatePaperColorAsState(
+        when {
+            isMine -> palette.selfBubble
+            onCard -> palette.sunken
+            else -> palette.card
+        },
+        tween(BitchatMotion.QUICK_MS),
+        label = "reactionBg",
+    )
+    val fg = if (isMine) palette.onSelfBubble else palette.inkMuted
+    // Material would pad each chip to 48dp and push the rows apart. Compose still extends the
+    // touch area past the visible chip.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            modifier = modifier
+                .paperSurface(
+                    palette = palette,
+                    shape = PaperShapes.Pill,
+                    color = bg,
+                    elevation = if (isMine || onCard) PaperElevation.Flat else PaperElevation.Raised,
+                )
+                .then(if (outlined) Modifier.border(1.5.dp, palette.paper, PaperShapes.Pill) else Modifier)
+                .toggleable(value = isMine, role = Role.Checkbox, onValueChange = { onToggle() })
+                // Grows with the font size, which would otherwise clip the emoji.
+                .heightIn(min = 26.dp)
+                .widthIn(min = 36.dp, max = 120.dp)
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = emoji,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (count > 1) {
+                Text(
+                    text = count.toString(),
+                    style = PaperType.monoValue,
+                    fontWeight = FontWeight.Medium,
+                    color = fg,
+                    maxLines = 1,
+                )
             }
         }
     }

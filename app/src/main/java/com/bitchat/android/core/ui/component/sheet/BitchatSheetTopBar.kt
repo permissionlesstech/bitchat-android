@@ -62,6 +62,12 @@ private fun RowScope.SheetTopBarActions(
     )
 }
 
+/**
+ * Height of every page and sheet header, the chat's included, so the way back stays in one place
+ * as you move between them.
+ */
+val PageHeaderHeight = 52.dp
+
 /** Height of the soft ramp under a bar with content scrolling beneath it. */
 private val ScrollFadeHeight = 14.dp
 
@@ -95,6 +101,7 @@ fun BitchatSheetTopBar(
 ) {
     TopAppBar(
         title = title,
+        expandedHeight = PageHeaderHeight,
         navigationIcon = { SheetTopBarNavigation(onClose, navigationIcon) },
         actions = { SheetTopBarActions(onClose, actions) },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -119,6 +126,7 @@ fun BitchatSheetCenterTopBar(
 ) {
     CenterAlignedTopAppBar(
         title = title,
+        expandedHeight = PageHeaderHeight,
         navigationIcon = { SheetTopBarNavigation(onClose, navigationIcon) },
         actions = { SheetTopBarActions(onClose, actions) },
         colors = TopAppBarDefaults.topAppBarColors(

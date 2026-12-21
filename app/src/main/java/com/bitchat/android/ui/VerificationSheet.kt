@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -141,8 +143,7 @@ fun VerificationSheet(
                         PaperSpacing.Screen + 4.dp
                     },
                     end = PaperSpacing.Screen - 4.dp,
-                    top = 8.dp,
-                    bottom = 12.dp
+                    bottom = 8.dp
                 )
             )
 
@@ -208,7 +209,8 @@ private fun VerificationHeader(
 ) {
     val isPage = LocalPresentation.current == Presentation.Page
     Row(
-        modifier = modifier.fillMaxWidth(),
+        // As tall as every other page header, so the back button does not move between pages.
+        modifier = modifier.fillMaxWidth().heightIn(min = PageHeaderHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isPage) {

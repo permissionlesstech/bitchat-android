@@ -98,6 +98,16 @@ components:
   offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
   sheets, a person's profile, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
+- Every header, the chat's included, is `PageHeaderHeight` (52dp) tall, so the way back stays in one
+  place from page to page. A second line under a title (a group's member count) is `bodySmall` in
+  `inkMuted`, so a narrow screen cuts the name, never the count.
+- A choice from a long list (the app language) is a page of its own with a trailing check, not a
+  menu over the screen.
+- Pages and the chat are at most `ContentMaxWidth` (600dp) wide and centred on the paper
+  (`Modifier.readableContentWidth()`), so a tablet does not stretch a row across the screen.
+- An off `PaperSwitch` draws its knob and outline in `inkMuted`, at least 3:1 against its track and
+  the card in every palette. A switch on a green card turns green when on (`checkedColor`).
+- `PaperSegmented` slides its thumb between options instead of jumping, and has no press ripple.
 
 ## Icons
 
@@ -147,6 +157,10 @@ read as a second family.
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
+- Names and ring distances sit on a small `card` patch, so the rings and the beam never run through
+  them. The Compass toggle is solid `action` when on.
+- An SOS or a call for help shows in the group chat too: the radar icon turns red with a dot, and a
+  red bar under the header names who asked and opens the radar.
 
 ## Header and profiles
 
@@ -170,6 +184,9 @@ read as a second family.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button.
+- On the map, city names never overlap each other or the floating controls: the more important city
+  keeps its name. An area's activity counts the smaller areas inside it, so a region is not "quiet"
+  while one of its cities is busy.
 
 ## Place Feed
 
@@ -177,18 +194,22 @@ read as a second family.
   proof of work stays on it as `PoW 16`.
 - The identity chip opens a menu with "Anonymous here" and "My public profile". One tap never
   switches identity.
+- A post has one left edge: the identity dot, the line under the name, the text and the reactions
+  start at the same point. Reactions are the chat's `ReactionChip`, sunken on the white card.
+- The message field is the chat's: centred text, the same focus outline, a shadow nothing clips.
+- Filters scroll clear of the sort button; "teleported" is never the part of the title that gets cut.
 
 ## Walkie-talkie
 
 - `WalkieDeckColors.of(palette)` picks its materials. In Matrix it is lit hardware: a phosphor
   screen with scanlines, glass chips and a glowing key in the channel's colour.
 - In Paper (`flatInstruments`) it is stationery: a plain `card`, a solid `action` chip and key, no
-  glow and no rules on the screen. The key turns `accentOrange` while you talk, like your voice on
-  the screen, and `accentRed` near the time limit or when letting go would cancel.
+  glow and no rules on the screen. The key turns `accentRed` while you talk, the same red as a
+  voice note recording in the message field.
 - Names and statements use the sans in Paper; times and hints stay mono.
 - The composer's microphone opens it: a tap opens the walkie-talkie, a hold records a voice note.
   The microphone fills with `accentOrange` while someone is talking live in the conversation, and
-  with `accentRed` while it records.
+  with `accentRed` while it records. Recording shows "slide to cancel" beside the waveform.
 - `#mesh` and private groups share the `action` colour, people keep their own. Anything but
   `#mesh` carries a padlock.
 
@@ -204,6 +225,10 @@ read as a second family.
   `selfBubble` onto a plain `card` with a red hairline, and its label turns red and sends it again
   on tap: `⚠ NOT DELIVERED · TAP TO RETRY`. A failed check-in opens Crew Radar instead, because it
   has to go out with its status and a fresh position.
+- System lines ("Joined the local mesh") are plain centred `inkMuted` text with no dot; a tap shows
+  their time beneath.
+- Mentions are coloured text in the person's colour. Only a mention of you also gets a soft rounded
+  `accentOrange` background, drawn behind the text (`ROUNDED_HIGHLIGHT_TAG`).
 - `/hug` and `/slap` read as a centred line without a bubble. Only those exact sentences do, so
   nobody can write a line that looks like an announcement of the app.
 - Times follow the phone's clock setting: `21:05` or `9:05 PM`.

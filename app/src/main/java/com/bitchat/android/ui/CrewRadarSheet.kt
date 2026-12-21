@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.sosHoldFill
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.launch
@@ -426,6 +427,63 @@ internal fun LazyListScope.crewRadarItems(
     }
 }
 
+/**
+ * Everyone else in [group] who asked for help and still does, the latest first. For the group's
+ * chat, which shows it without the radar open.
+ */
+@Composable
+internal fun rememberCrewAlerts(group: BitchatGroup, myFingerprint: String): List<CrewMemberPin> {
+    val application = LocalContext.current.applicationContext as Application
+    val crew: CrewRadarViewModel = viewModel(key = "crew-radar-${group.peerID}") {
+        CrewRadarViewModel(application, group.peerID)
+    }
+    val storedPins by crew.pins.collectAsStateWithLifecycle()
+    val nowMs = rememberClock()
+    val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
+    return remember(storedPins, nowMs, members, myFingerprint) {
+        urgentPins(
+            storedPins.mapNotNull { it.pruned(nowMs) }.filter { it.fingerprint in members },
+            myFingerprint
+        )
+    }
+}
+
+/** A red bar under a group chat's header while someone asks for help. Opens the radar. */
+@Composable
+internal fun CrewAlertBar(alerts: List<CrewMemberPin>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val pin = alerts.firstOrNull() ?: return
+    val palette = LocalPaperPalette.current
+    val text = stringResource(
+        if (pin.checkIn?.value?.status == CrewCheckInStatus.SOS) R.string.crew_alert_sos
+        else R.string.crew_alert_need_help,
+        pin.nickname
+    ) + if (alerts.size > 1) " +${alerts.size - 1}" else ""
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CrewAlertBarHeight)
+            .background(palette.accentRed)
+            .clickable(onClickLabel = stringResource(R.string.cd_crew_radar), onClick = onOpen)
+            .padding(horizontal = PaperSpacing.Screen, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(PaperIcons.Siren, contentDescription = null, tint = palette.onAccentRed, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.onAccentRed,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(PaperIcons.ChevronRight, contentDescription = null, tint = palette.onAccentRed, modifier = Modifier.size(16.dp))
+    }
+}
+
+internal val CrewAlertBarHeight = 44.dp
+
 /** Everyone else who asked for help, the latest first. */
 private fun urgentPins(pins: List<CrewMemberPin>, myFingerprint: String): List<CrewMemberPin> =
     pins.filter { it.fingerprint != myFingerprint && it.checkIn?.value?.status?.isUrgent == true }
@@ -772,12 +830,9 @@ private fun RadarSection(
 @Composable
 private fun CompassChip(isOn: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
-    val tint = if (isOn) palette.action else palette.inkMuted
-    val bg = if (isOn) {
-        palette.action.copy(alpha = if (palette.isDark) 0.16f else 0.11f)
-    } else {
-        palette.sunken
-    }
+    // On is solid ink, so it never reads as a disabled grey; off is a plain outlined card.
+    val tint = if (isOn) palette.onAction else palette.inkMuted
+    val bg = if (isOn) palette.action else palette.card
     val description = stringResource(R.string.cd_crew_compass)
     Box(
         modifier = modifier
@@ -792,8 +847,8 @@ private fun CompassChip(isOn: Boolean, onChange: (Boolean) -> Unit, modifier: Mo
                 .clip(PaperShapes.Pill)
                 .background(bg)
                 .then(
-                    if (isOn) Modifier.border(1.dp, palette.action.copy(alpha = 0.30f), PaperShapes.Pill)
-                    else Modifier
+                    if (isOn) Modifier
+                    else Modifier.border(1.dp, palette.hairline, PaperShapes.Pill)
                 )
                 .defaultMinSize(minHeight = 32.dp)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1014,7 +1069,22 @@ private fun RadarCanvas(
             ringLabelAngle[0].takeIf { !it.isNaN() }
         )
         ringLabelAngle[0] = ringAngle
-        ringRects(ringAngle).forEachIndexed { index, rect -> drawText(ringTexts[index], topLeft = rect.topLeft) }
+        // Labels sit on a small patch of the card, so rings, pulses and other labels never
+        // run through their letters.
+        val labelPadX = 3.dp.toPx()
+        val labelPadY = 1.dp.toPx()
+        val labelCorner = CornerRadius(4.dp.toPx())
+        val labelBacking = palette.card.copy(alpha = 0.92f)
+        fun backLabel(rect: Rect) = drawRoundRect(
+            color = labelBacking,
+            topLeft = Offset(rect.left - labelPadX, rect.top - labelPadY),
+            size = Size(rect.width + labelPadX * 2, rect.height + labelPadY * 2),
+            cornerRadius = labelCorner
+        )
+        ringRects(ringAngle).forEachIndexed { index, rect ->
+            backLabel(rect)
+            drawText(ringTexts[index], topLeft = rect.topLeft)
+        }
 
         when (centerMark) {
             is RadarCenterMark.Self -> {
@@ -1067,6 +1137,7 @@ private fun RadarCanvas(
         }
         // Names on top of every marker.
         labelOrder.forEachIndexed { order, index ->
+            backLabel(placements[order].second)
             drawText(nameTexts[index], topLeft = placements[order].second.topLeft)
         }
     }
@@ -1510,7 +1581,10 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                 PaperSwitch(
                     checked = true,
                     onCheckedChange = actions.onSharingChange,
-                    modifier = Modifier.semantics { contentDescription = switchDescription }
+                    modifier = Modifier.semantics { contentDescription = switchDescription },
+                    // Green, like the card it sits in.
+                    checkedColor = palette.accentGreen,
+                    onCheckedColor = palette.onAccentGreen
                 )
             }
         )

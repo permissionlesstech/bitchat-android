@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.Column
+import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -65,8 +67,8 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
  * Extracted from ChatScreen.kt for better organization
  */
 
-/** Height of the chat top bar. Taller than the old 42.dp so 44.dp tap targets fit properly. */
-val ChatHeaderHeight = 52.dp
+/** Height of the chat top bar: the one all pages use, so 44.dp tap targets fit properly. */
+val ChatHeaderHeight = PageHeaderHeight
 
 /**
  * The single visible glyph size used by every icon in the top bar.
@@ -312,6 +314,11 @@ fun ConversationHeader(
     onTitleClickLabel: String? = null,
     /** A back control placed before the leading glyph, for a conversation shown as a page. */
     navigation: (@Composable () -> Unit)? = null,
+    /**
+     * A quiet second line under the title, such as a group's member count. It stays readable on
+     * a narrow screen, where it would be the first thing cut from a single long title.
+     */
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -347,14 +354,24 @@ fun ConversationHeader(
                 Box(modifier = Modifier.size(HeaderTapTarget), contentAlignment = Alignment.Center) {
                     leading()
                 }
-                Text(
-                    text = title,
-                    style = HeaderTitleStyle,
-                    color = LocalPaperPalette.current.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                )
+                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Text(
+                        text = title,
+                        style = HeaderTitleStyle,
+                        color = LocalPaperPalette.current.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalPaperPalette.current.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 

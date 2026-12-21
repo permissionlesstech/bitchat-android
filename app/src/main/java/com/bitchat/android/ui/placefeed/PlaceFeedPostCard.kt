@@ -1,11 +1,12 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.foundation.layout.offset
+import com.bitchat.android.ui.reactions.ReactionChip
 import com.bitchat.android.util.RtlBidiHelper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,9 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -45,7 +44,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -217,7 +215,7 @@ internal fun PlaceFeedAuthorLine(
         }
         PlaceFeedMetaLine(
             items = postMetaItems(post = post, meta = meta, nowSeconds = nowSeconds),
-            modifier = Modifier.padding(start = dotSize + 8.dp, end = 8.dp)
+            modifier = Modifier.padding(end = 8.dp)
         )
     }
 }
@@ -364,14 +362,23 @@ internal fun PlaceFeedPostFooter(
             verticalAlignment = Alignment.CenterVertically
         ) {
             meta.reactions.forEach { reaction ->
-                PlaceFeedReactionChip(
-                    reaction = reaction,
-                    onClick = { actions.onToggleReaction(reaction.emoji) }
+                ReactionChip(
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    isMine = reaction.includesCurrentUser,
+                    onToggle = { actions.onToggleReaction(reaction.emoji) },
+                    onCard = true
                 )
             }
             PlaceFeedAddReaction(
                 existing = meta.reactions.filter { it.includesCurrentUser }.map { it.emoji }.toSet(),
-                onPick = actions.onToggleReaction
+                onPick = actions.onToggleReaction,
+                // With no chips before it, its glyph starts on the card's text edge.
+                modifier = if (meta.reactions.isEmpty()) {
+                    Modifier.offset(x = -AddReactionGlyphInset)
+                } else {
+                    Modifier
+                }
             )
         }
         if (showReplyCount && actions.onOpenThread != null) {
@@ -423,47 +430,18 @@ internal fun PlaceFeedPostFooter(
     }
 }
 
-/**
- * A reaction as a small pill: sunken for everyone else's, an ink outline on white once it
- * includes the user's own.
- */
-@Composable
-private fun PlaceFeedReactionChip(reaction: PlaceFeedReaction, onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    val mine = reaction.includesCurrentUser
-    Row(
-        modifier = Modifier
-            .heightIn(min = ReactionChipHeight)
-            .widthIn(min = 36.dp)
-            .clip(ReactionChipShape)
-            .background(if (mine) palette.card else palette.sunken, ReactionChipShape)
-            .then(if (mine) Modifier.border(1.5.dp, palette.ink, ReactionChipShape) else Modifier)
-            .selectable(selected = mine, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
-    ) {
-        Text(text = reaction.emoji, fontSize = 13.sp, maxLines = 1)
-        if (reaction.count > 1) {
-            Text(
-                text = reaction.count.toString(),
-                style = PaperType.monoLabel,
-                fontWeight = FontWeight.SemiBold,
-                color = if (mine) palette.ink else palette.inkMuted,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-private val ReactionChipHeight = 28.dp
-private val ReactionChipShape = PaperShapes.Pill
+/** Space between the add-reaction button's edge and its glyph. */
+private val AddReactionGlyphInset = (40.dp - 18.dp) / 2
 
 @Composable
-private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit) {
+private fun PlaceFeedAddReaction(
+    existing: Set<String>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Box(
             modifier = Modifier
                 .size(40.dp)
