@@ -122,13 +122,10 @@
 
     <!-- คำอธิบายเนื้อหาทั่วไป -->
     <string name="cd_warning">คำเตือน</string>
-    <string name="cd_unread_message">ข้อความที่ยังไม่ได้อ่าน</string>
     <string name="cd_open_map">เปิดแผนที่</string>
     <string name="cd_remove_bookmark">เอาที่คั่นหน้าออก</string>
     <string name="cd_teleport">เทเลพอร์ต</string>
     <string name="cd_leave_channel">ออกจากช่อง</string>
-    <string name="cd_reachable_via_nostr">ติดต่อได้ผ่าน Nostr</string>
-    <string name="cd_offline_favorite">รายการโปรด (ออฟไลน์)</string>
     <string name="cd_decrease_precision">ลดความแม่นยำ</string>
     <string name="cd_increase_precision">เพิ่มความแม่นยำ</string>
     <string name="cd_scroll_to_bottom">เลื่อนไปด้านล่างสุด</string>
@@ -239,7 +236,6 @@
     <string name="try_again">ลองอีกครั้ง</string>
     <string name="grant_permissions">ให้สิทธิ์</string>
     <string name="location_tracking_warning">bitchat ไม่ติดตามตำแหน่งของคุณ</string>
-    <string name="nobody_around">ไม่มีใครอยู่ใกล้…</string>
     <string name="you_suffix"> (คุณ)</string>
     <string name="type_a_message_placeholder">พิมพ์ข้อความ…</string>
     <string name="mention">กล่าวถึง</string>

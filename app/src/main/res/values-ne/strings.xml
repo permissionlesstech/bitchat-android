@@ -123,13 +123,10 @@
 
     <!-- सामान्य CD -->
     <string name="cd_warning">चेतावनी</string>
-    <string name="cd_unread_message">नपढिएको सन्देश</string>
     <string name="cd_open_map">नक्सा खोल्नुहोस्</string>
     <string name="cd_remove_bookmark">बुकमार्क हटाउनुहोस्</string>
     <string name="cd_teleport">टेलिपोर्ट</string>
     <string name="cd_leave_channel">च्यानल छोड्नुहोस्</string>
-    <string name="cd_reachable_via_nostr">Nostr बाट पहुँचयोग्य</string>
-    <string name="cd_offline_favorite">मनपर्ने (अफलाइन)</string>
     <string name="cd_decrease_precision">शुद्धता घटाउनुहोस्</string>
     <string name="cd_increase_precision">शुद्धता बढाउनुहोस्</string>
     <string name="cd_scroll_to_bottom">तल स्क्रोल गर्नुहोस्</string>
@@ -235,7 +232,6 @@
     <string name="location_tracking_warning">bitchat ले तपाईंको स्थान पछ्याउँदैन</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="nobody_around">वरिपरि कोही छैन…</string>
     <string name="you_suffix"> (तपाईं)</string>
     <string name="type_a_message_placeholder">सन्देश टाइप गर्नुहोस्…</string>
     <string name="mention_suggestion_at">@%1$s</string>

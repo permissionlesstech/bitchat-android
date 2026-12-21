@@ -114,13 +114,10 @@
     <string name="cancel_lower">отмена</string>
 
     <string name="cd_warning">Предупреждение</string>
-    <string name="cd_unread_message">Непрочитанное сообщение</string>
     <string name="cd_open_map">Открыть карту</string>
     <string name="cd_remove_bookmark">Удалить закладку</string>
     <string name="cd_teleport">Телепорт</string>
     <string name="cd_leave_channel">Покинуть канал</string>
-    <string name="cd_reachable_via_nostr">Доступен через Nostr</string>
-    <string name="cd_offline_favorite">Избранное (оффлайн)</string>
     <string name="cd_decrease_precision">Уменьшить точность</string>
     <string name="cd_increase_precision">Увеличить точность</string>
     <string name="cd_scroll_to_bottom">Прокрутить вниз</string>
@@ -221,7 +218,6 @@
     <string name="location_tracking_warning">bitchat НЕ отслеживает вашу геопозицию</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="nobody_around">никого рядом…</string>
     <string name="you_suffix"> (вы)</string>
     <string name="type_a_message_placeholder">введите сообщение…</string>
     <string name="mention_suggestion_at">@%1$s</string>

@@ -123,13 +123,10 @@
 
     <!-- Generic CD -->
     <string name="cd_warning">Babala</string>
-    <string name="cd_unread_message">Hindi nabasang mensahe</string>
     <string name="cd_open_map">Buksan ang mapa</string>
     <string name="cd_remove_bookmark">Alisin ang bookmark</string>
     <string name="cd_teleport">Teleport</string>
     <string name="cd_leave_channel">Umalis sa channel</string>
-    <string name="cd_reachable_via_nostr">Maabot sa Nostr</string>
-    <string name="cd_offline_favorite">Paborito (offline)</string>
     <string name="cd_decrease_precision">Bawasan ang precision</string>
     <string name="cd_increase_precision">Dagdagan ang precision</string>
     <string name="cd_scroll_to_bottom">Mag‑scroll pababa</string>
@@ -235,7 +232,6 @@
     <string name="location_tracking_warning">HINDI sinusubaybayan ng bitchat ang lokasyon mo</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="nobody_around">walang tao sa paligid…</string>
     <string name="you_suffix"> (ikaw)</string>
     <string name="type_a_message_placeholder">magtype ng mensahe…</string>
     <string name="mention_suggestion_at">@%1$s</string>

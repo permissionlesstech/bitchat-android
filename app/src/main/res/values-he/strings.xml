@@ -160,7 +160,6 @@
   <string name="close_plain">סגור</string>
   <string name="cancel_lower">בטל</string>
   <string name="cd_warning">אזהרה</string>
-  <string name="cd_unread_message">הודעה שלא נקראה</string>
   <string name="cd_open_map">פתח מפה</string>
   <string name="cd_remove_bookmark">הסר סימנייה</string>
   <string name="cd_teleport">טלפורט</string>
@@ -168,8 +167,6 @@
   <string name="about_background_title">הפעל ברקע</string>
   <string name="about_background_desc">שמור על רשת ה-Mesh פעילה כאשר האפליקציה סגורה (שירות חזית)</string>
   <string name="cd_leave_channel">עזוב ערוץ</string>
-  <string name="cd_reachable_via_nostr">נגיש דרך Nostr</string>
-  <string name="cd_offline_favorite">מועדף לא מקוון</string>
   <string name="cd_decrease_precision">הפחת דיוק</string>
   <string name="cd_increase_precision">הגבר דיוק</string>
   <string name="cd_scroll_to_bottom">גלול לתחתית</string>
@@ -270,7 +267,6 @@
   <string name="location_tracking_warning">bitchat לא עוקב אחר המיקום שלך</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
-  <string name="nobody_around">אין אף אחד בסביבה...</string>
   <string name="you_suffix"> (אתה)</string>
   <string name="type_a_message_placeholder">הקלד הודעה...</string>
   <string name="mention_suggestion_at">@%1$s</string>

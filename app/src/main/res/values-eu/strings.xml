@@ -75,21 +75,15 @@
     <!-- Chat header &amp; accessibility -->
     <string name="cd_nostr_reachable">Nostr bidez eskuragarri</string>
     <string name="cd_unread_private_messages">Mezuak</string>
-    <string name="conversations">Elkarrizketak</string>
     <string name="offline_not_in_mesh">Lineaz kanpo · ez dago mesh sarean</string>
     <string name="offline_reachable_via_nostr">Mesh saretik kanpo · Nostr erabilgarri</string>
     <string name="delete">Ezabatu</string>
-    <string name="delete_conversation_action">Ezabatu elkarrizketa</string>
     <string name="delete_conversation_title">Elkarrizketa ezabatu?</string>
     <string name="delete_conversation_message">%1$s erabiltzailearekin duzun elkarrizketa gailu honetatik ezabatu?</string>
-    <string name="search_conversations">Bilatu elkarrizketetan</string>
     <string name="clear">Garbitu</string>
     <string name="loading_conversations">Elkarrizketa pribatuak kargatzen…</string>
     <string name="conversation_storage_error">Ezin izan dira elkarrizketa pribatuak kargatu</string>
     <string name="no_conversations_yet">Elkarrizketa pribatuak hemen agertuko dira</string>
-    <string name="no_conversation_results">Ez dago bat datorren elkarrizketarik</string>
-    <string name="online_conversations">LINEAN</string>
-    <string name="offline_conversations">LINEAZ KANPO</string>
     <string name="mark_read">Markatu irakurritako gisa</string>
     <string name="mark_unread">Markatu irakurri gabeko gisa</string>
     <string name="pin_conversation">Ainguratu elkarrizketa</string>
@@ -313,7 +307,6 @@
     <string name="cd_direct_wifi_aware">Wi-Fi Aware zuzena</string>
     <string name="cd_direct_bluetooth">Bluetooth zuzena</string>
     <string name="cd_routed_mesh">Bideratutako mesh sarea</string>
-    <string name="cd_unread_message">Irakurri gabeko mezua</string>
     <string name="cd_open_map">Ireki mapa</string>
     <string name="cd_remove_bookmark">Kendu laster-marka</string>
     <string name="cd_teleport">Teleportatu</string>
@@ -321,8 +314,6 @@
     <string name="about_background_title">Exekutatu atzeko planoan</string>
     <string name="about_background_desc">Mantendu mesh sarea aktibo aplikazioa itxita dagoenean (aurreko planoko zerbitzua)</string>
     <string name="cd_leave_channel">Irten kanaletik</string>
-    <string name="cd_reachable_via_nostr">Nostr bidez eskuragarri</string>
-    <string name="cd_offline_favorite">Lineaz kanpoko gogokoa</string>
     <string name="cd_decrease_precision">Txikitu zehaztasuna</string>
     <string name="cd_increase_precision">Handitu zehaztasuna</string>
     <string name="cd_scroll_to_bottom">Joan behera</string>
@@ -486,7 +477,6 @@
     <string name="grant_permissions">Eman baimenak</string>
     <string name="location_tracking_warning">bitchat-ek EZ du zure kokapenaren jarraipenik egiten</string>
     <string name="cd_open_about">Ireki Honi buruz</string>
-    <string name="nobody_around">Ez dago inor inguruan…</string>
     <string name="you_suffix"> (zu)</string>
     <string name="type_a_message_placeholder">Idatzi mezu bat…</string>
     <string name="mention">Aipatu</string>

@@ -161,7 +161,6 @@
   <string name="close_plain">மூடு</string>
   <string name="cancel_lower">ரத்து செய்</string>
   <string name="cd_warning">எச்சரிக்கை</string>
-  <string name="cd_unread_message">படிக்காத செய்தி</string>
   <string name="cd_open_map">வரைபடத்தைத் திற</string>
   <string name="cd_remove_bookmark">புக்மார்க்கை அகற்று</string>
   <string name="cd_teleport">டெலிபோர்ட்</string>
@@ -169,8 +168,6 @@
   <string name="about_background_title">பின்னணியில் இயக்கு</string>
   <string name="about_background_desc">ஆப் மூடப்பட்டாலும் மெஷை செயலில் வைத்திரு (முன்னணி சேவை)</string>
   <string name="cd_leave_channel">சேனலை விட்டு வெளியேறு</string>
-  <string name="cd_reachable_via_nostr">Nostr வழியாக அணுகக்கூடியது</string>
-  <string name="cd_offline_favorite">ஆஃப்லைன் பிடித்தவை</string>
   <string name="cd_decrease_precision">துல்லியத்தைக் குறை</string>
   <string name="cd_increase_precision">துல்லியத்தை அதிகரி</string>
   <string name="cd_scroll_to_bottom">கீழே ஸ்க்ரோல் செய்</string>
@@ -272,7 +269,6 @@
   <string name="location_tracking_warning">bitchat உங்கள் இருப்பிடத்தை கண்காணிக்காது</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
-  <string name="nobody_around">யாரும் அருகில் இல்லை…</string>
   <string name="you_suffix"> (நீங்கள்)</string>
   <string name="type_a_message_placeholder">செய்தியை உள்ளிடவும்…</string>
   <string name="mention_suggestion_at">@%1$s</string>

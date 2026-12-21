@@ -24,7 +24,6 @@ class GroupChatSession @Inject constructor(
     private val sessionScope: ChatSessionScope
 ) {
     val groups: StateFlow<List<BitchatGroup>> = groupRuntime.groups
-    val unseenGroupIDs: StateFlow<Set<String>> = groupRuntime.unseenGroupIDs
 
     /** [onAccepted] gets false when the message was refused, so that its draft can be kept. */
     fun sendGroupMessage(

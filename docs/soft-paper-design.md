@@ -185,6 +185,18 @@ read as a second family.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
 
+## Conversation list
+
+- People and groups share one card, pinned first and then newest first. Favorites we have not
+  written with follow in the same card; channels, people nearby and bridged people get a card each.
+- Every row starts with a 44dp avatar slot, so names line up across the whole screen. People are
+  round. Groups are a rounded square that shows their first four members, us last and in orange.
+- Someone out of range has a grey avatar and a muted name. Green marks a mesh link, purple Nostr.
+- Swipe toward the end to mark as read (ink on sunken), the other way to delete or leave (red).
+  A long press offers the same actions, plus pin and mute.
+- An unread count is orange, or grey in a muted conversation.
+- "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
+
 ## Text and languages
 
 - Each message reads in the direction of its own language, whatever the app's language is.

@@ -7,6 +7,7 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.AppStateStore
@@ -23,6 +24,7 @@ import com.bitchat.android.service.notifications.NotificationManager
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.buildConnectedConversationDisplayNames
 import com.bitchat.android.ui.buildConversationSummaries
+import com.bitchat.android.ui.buildGroupConversationSummaries
 import com.bitchat.android.ui.matchingUnreadAliases
 import com.bitchat.android.ui.projectGeohashConversationNames
 import com.bitchat.android.ui.resolveConversationDisplayName
@@ -52,7 +54,7 @@ private data class ConversationLiveIdentityState(
 )
 
 /**
- * Owns the reactive direct-conversation list, disconnect grace window, drafts, pin/mute/read
+ * Owns the reactive list of direct and group conversations, disconnect grace window, drafts, pin/mute/read
  * flags, and delete/undo operations.
  */
 @ActivityRetainedScoped
@@ -66,6 +68,7 @@ class ConversationDirectory @Inject constructor(
     private val contactFavorites: ContactFavorites,
     private val geohashSession: GeohashSession,
     private val privateChatSession: PrivateChatSession,
+    private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
     private val sessionScope: ChatSessionScope
 ) {
@@ -201,14 +204,40 @@ class ConversationDirectory @Inject constructor(
         }
     }
 
+    private val groupConversations = combine(
+        combine(
+            groupRuntime.groups,
+            groupRuntime.unseenGroupIDs,
+            groupRuntime.groupAddedAtMs,
+            ::Triple
+        ),
+        state.unreadPrivateMessages,
+        state.privateChats,
+        state.nickname,
+        AppStateStore.unreadPrivateMessageCounts
+    ) { (groups, newGroupIDs, addedAtMs), unreadIDs, chats, nickname, unreadCounts ->
+        buildGroupConversationSummaries(
+            groups = groups,
+            newGroupIDs = newGroupIDs,
+            addedAtMs = addedAtMs,
+            unreadConversationIDs = unreadIDs,
+            privateChats = chats,
+            myPeerID = meshAccess.myPeerID,
+            myNickname = nickname,
+            persistedUnreadCounts = unreadCounts
+        )
+    }
+
+    /** Direct and group conversations together, newest activity first. */
     internal val conversations: StateFlow<List<ConversationSummary>> = combine(
         baseConversations,
+        groupConversations,
         conversationListPreferences.pinned,
         conversationListPreferences.muted,
         conversationListPreferences.drafts
-    ) { summaries, pinned, muted, drafts ->
+    ) { direct, groups, pinned, muted, drafts ->
         sortConversationSummaries(
-            summaries.map { summary ->
+            (direct + groups).map { summary ->
                 val key = summary.conversationID.lowercase()
                 summary.copy(
                     isPinned = key in pinned,
@@ -387,6 +416,7 @@ class ConversationDirectory @Inject constructor(
 
     suspend fun setConversationRead(conversationID: String, isRead: Boolean): Boolean {
         val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+        if (isRead && GroupIds.isGroup(canonicalID)) groupRuntime.markSeen(canonicalID)
         val updated = withContext(Dispatchers.IO) {
             AppStateStore.setPrivateConversationRead(canonicalID, isRead)
         }

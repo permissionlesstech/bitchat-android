@@ -20,7 +20,6 @@
     <string name="back">Back</string>
     <string name="people">People</string>
     <string name="channels">Channels</string>
-    <string name="groups" tools:ignore="MissingTranslation">Groups</string>
     <string name="private_group" tools:ignore="MissingTranslation">Private group</string>
     <string name="cd_group_chat" tools:ignore="MissingTranslation">Private group chat</string>
     <plurals name="group_member_count" tools:ignore="MissingTranslation">
@@ -29,8 +28,7 @@
     </plurals>
     <string name="cd_group_member_actions" tools:ignore="MissingTranslation">Actions for %1$s</string>
     <string name="group_new" tools:ignore="MissingTranslation">New group</string>
-    <string name="group_create" tools:ignore="MissingTranslation">Create</string>
-    <string name="group_name_label" tools:ignore="MissingTranslation">Group name</string>
+    <string name="group_create_action" tools:ignore="MissingTranslation">Create group</string>
     <string name="group_name_hint" tools:ignore="MissingTranslation">Group name (e.g. Weekend Trip)</string>
     <string name="group_create_explanation" tools:ignore="MissingTranslation">Messages are end-to-end encrypted. They travel over the Bluetooth mesh nearby and over Nostr when members are online.</string>
     <string name="group_add_members_optional" tools:ignore="MissingTranslation">Add members (optional)</string>
@@ -99,6 +97,9 @@
     <string name="message_not_delivered_retry" tools:ignore="MissingTranslation">Not delivered · Tap to retry</string>
     <string name="media_retry_file_gone" tools:ignore="MissingTranslation">Can’t send again: the file is no longer on this phone.</string>
     <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
+    <string name="group_message_preview" tools:ignore="MissingTranslation">%1$s: %2$s</string>
+    <string name="network_search" tools:ignore="MissingTranslation">Search chats and people</string>
+    <string name="network_no_results" tools:ignore="MissingTranslation">No matches</string>
     <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
     <string name="crew_radar_title" tools:ignore="MissingTranslation">Crew radar</string>
     <string name="cd_crew_radar" tools:ignore="MissingTranslation">Open crew radar</string>
@@ -285,21 +286,15 @@
   <string name="a11y_incoming_voice_message">Voice message</string>
   <string name="cd_nostr_reachable">Nostr reachable</string>
   <string name="cd_unread_private_messages">Messages</string>
-  <string name="conversations">Conversations</string>
   <string name="offline_not_in_mesh">Offline · not in mesh</string>
   <string name="offline_reachable_via_nostr">Offline from mesh · Nostr available</string>
   <string name="delete">Delete</string>
-  <string name="delete_conversation_action">Delete conversation</string>
   <string name="delete_conversation_title">Delete conversation?</string>
   <string name="delete_conversation_message">Delete your conversation with %1$s from this device?</string>
-  <string name="search_conversations">Search conversations</string>
   <string name="clear">Clear</string>
   <string name="loading_conversations">Loading private conversations…</string>
   <string name="conversation_storage_error">Private conversations could not be loaded</string>
   <string name="no_conversations_yet">Private conversations will appear here</string>
-  <string name="no_conversation_results">No matching conversations</string>
-  <string name="online_conversations">ONLINE</string>
-  <string name="offline_conversations">OFFLINE</string>
   <string name="mark_read">Mark as read</string>
   <string name="mark_unread">Mark as unread</string>
   <string name="pin_conversation">Pin conversation</string>
@@ -311,7 +306,6 @@
   <string name="conversation_read">Read</string>
   <string name="conversation_draft_preview">Draft: %1$s</string>
   <string name="conversation_you_preview">You: %1$s</string>
-  <string name="conversation_preview_timestamp">· %1$s</string>
   <string name="conversation_delete_failed">Conversation could not be deleted</string>
   <string name="conversation_deleted">Deleted conversation with %1$s</string>
   <string name="undo">Undo</string>
@@ -579,7 +573,6 @@
   <string name="cd_direct_wifi_aware" tools:ignore="MissingTranslation">Direct Wi-Fi Aware</string>
   <string name="cd_direct_bluetooth" tools:ignore="MissingTranslation">Direct Bluetooth</string>
   <string name="cd_routed_mesh" tools:ignore="MissingTranslation">Routed mesh</string>
-  <string name="cd_unread_message">Unread message</string>
   <string name="cd_open_map">Open map</string>
   <string name="cd_remove_bookmark">Remove bookmark</string>
   <string name="cd_teleport">Teleport</string>
@@ -587,8 +580,6 @@
   <string name="about_background_title">Run in Background</string>
   <string name="about_background_desc">Keep mesh active when app is closed (foreground service)</string>
   <string name="cd_leave_channel">Leave channel</string>
-  <string name="cd_reachable_via_nostr">Reachable via Nostr</string>
-  <string name="cd_offline_favorite">Offline favorite</string>
   <string name="cd_decrease_precision">Decrease precision</string>
   <string name="cd_increase_precision">Increase precision</string>
   <string name="cd_scroll_to_bottom">Scroll to bottom</string>
@@ -947,7 +938,6 @@
   <string name="at_symbol">@</string>
   <string name="cd_open_about">Open About</string>
   <string name="channel_count_prefix"> · ⧉ </string>
-  <string name="nobody_around">Nobody around…</string>
   <string name="you_suffix"> (you)</string>
   <string name="type_a_message_placeholder">Type a message…</string>
   <string name="mention_suggestion_at">@%1$s</string>

@@ -123,13 +123,10 @@
 
     <!-- عمومی کنٹینٹ تفصیل -->
     <string name="cd_warning">خبردار</string>
-    <string name="cd_unread_message">غیر پڑھا پیغام</string>
     <string name="cd_open_map">نقشہ کھولیں</string>
     <string name="cd_remove_bookmark">بک مارک ہٹائیں</string>
     <string name="cd_teleport">ٹیلی پورٹ</string>
     <string name="cd_leave_channel">چینل چھوڑیں</string>
-    <string name="cd_reachable_via_nostr">Nostr کے ذریعے رسائی</string>
-    <string name="cd_offline_favorite">پسندیدہ (آف لائن)</string>
     <string name="cd_decrease_precision">درستگی کم کریں</string>
     <string name="cd_increase_precision">درستگی بڑھائیں</string>
     <string name="cd_scroll_to_bottom">نیچے اسکرول کریں</string>
@@ -240,7 +237,6 @@
     <string name="try_again">دوبارہ کوشش کریں</string>
     <string name="grant_permissions">اجازات دیں</string>
     <string name="location_tracking_warning">bitchat آپ کا مقام ٹریک نہیں کرتا</string>
-    <string name="nobody_around">یہاں کوئی نہیں…</string>
     <string name="you_suffix"> (آپ)</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
     <string name="mention">ذکر</string>

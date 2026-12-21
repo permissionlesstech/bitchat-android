@@ -1,46 +1,27 @@
 package com.bitchat.android.ui
 
 import android.util.Log
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperCard
-import com.bitchat.android.core.ui.component.paper.PaperDivider
-import com.bitchat.android.core.ui.component.paper.PaperEmptyState
-import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
-import com.bitchat.android.ui.theme.colorForPeer
 import java.util.*
-
-/**
- * Geohash people list — card groups matching location / settings sheet rows.
- */
 
 data class GeoPerson(
     val id: String,           // pubkey hex (lowercased) - matches iOS
@@ -48,21 +29,35 @@ data class GeoPerson(
     val lastSeen: Date        // activity timestamp - matches iOS
 )
 
-@Composable
-fun GeohashPeopleList(
-    viewModel: ChatViewModel,
-    onTapPerson: () -> Unit,
-    modifier: Modifier = Modifier,
-    excludedIdentityAliases: Set<String> = emptySet()
+/** The people of the selected location channel, ready to list. */
+@Immutable
+internal data class GeohashPeople(
+    val sections: GeohashPeopleSections,
+    val myPubkey: String?,
+    val duplicateNames: Set<String>
 ) {
+    val count: Int get() = sections.onLocation.size + sections.teleportedIn.size
+
+    fun filtered(matches: (GeoPerson) -> Boolean): GeohashPeople = copy(
+        sections = GeohashPeopleSections(
+            onLocation = sections.onLocation.filter(matches),
+            teleportedIn = sections.teleportedIn.filter(matches)
+        )
+    )
+}
+
+/** Leaves out people with a conversation, whose identities are in [excludedIdentityAliases]. */
+@Composable
+internal fun rememberGeohashPeople(
+    viewModel: ChatViewModel,
+    excludedIdentityAliases: Set<String>
+): GeohashPeople {
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
     val selectedLocationChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
     val isTeleported by viewModel.isTeleported.collectAsStateWithLifecycle()
     val teleportedGeo by viewModel.teleportedGeo.collectAsStateWithLifecycle()
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val unreadPrivateMessages by viewModel.unreadPrivateMessages.collectAsStateWithLifecycle()
 
-    val palette = LocalPaperPalette.current
     val currentGeohash = (selectedLocationChannel as? com.bitchat.android.geohash.ChannelID.Location)
         ?.channel?.geohash
     val derivedSelfIdentity by produceState<Pair<String, String?>?>(
@@ -131,80 +126,58 @@ fun GeohashPeopleList(
             teleportedIds = teleportedGeo
         )
     }
-    val displayedPeople = remember(sections) {
-        sections.onLocation + sections.teleportedIn
+    return remember(sections, myHex) {
+        GeohashPeople(
+            sections = sections,
+            myPubkey = myHex,
+            duplicateNames = duplicateGeohashBaseNames(sections.onLocation + sections.teleportedIn)
+        )
     }
-    val teleportedPersonIds = remember(sections.teleportedIn) {
-        sections.teleportedIn.mapTo(mutableSetOf()) { it.id.lowercase(Locale.ROOT) }
-    }
-    val duplicateBaseNames = remember(displayedPeople) {
-        duplicateGeohashBaseNames(displayedPeople)
-    }
+}
 
-    PeerSheetSection(
-        title = stringResource(R.string.people),
-        count = displayedPeople.size,
-        modifier = modifier
-    ) {
-        if (displayedPeople.isEmpty()) {
-            PaperCard(modifier = Modifier.fillMaxWidth()) {
-                PaperEmptyState(
-                    icon = ImageVector.vectorResource(R.drawable.ic_spec_on_location_person),
-                    title = stringResource(R.string.nobody_around)
-                )
-            }
-        } else {
-            @Composable
-            fun personRow(person: GeoPerson) {
-                val isMe = myHex != null && person.id.equals(myHex, ignoreCase = true)
-                val personIsTeleported = if (isMe) {
-                    isTeleported
-                } else {
-                    person.id.lowercase(Locale.ROOT) in teleportedPersonIds
-                }
-                GeohashPersonItem(
+/** People who are here, then those who teleported in, each as one card. */
+internal fun LazyListScope.geohashPeopleItems(
+    people: GeohashPeople,
+    viewModel: ChatViewModel,
+    onOpen: (GeoPerson) -> Unit
+) {
+    fun section(@StringRes title: Int, members: List<GeoPerson>, isTeleported: Boolean) {
+        if (members.isEmpty()) return
+        item(key = "geohash_label:$title", contentType = "label") {
+            val palette = LocalPaperPalette.current
+            NetworkSectionLabel(
+                text = stringResource(title),
+                count = members.size,
+                dotColor = if (isTeleported) palette.accentPurple else palette.accentGreen
+            )
+        }
+        itemsIndexed(
+            items = members,
+            key = { _, person -> "geohash:${person.id}" },
+            contentType = { _, _ -> "person" }
+        ) { index, person ->
+            val isMe = person.id.equals(people.myPubkey, ignoreCase = true)
+            NetworkCardRow(
+                isFirst = index == 0,
+                isLast = index == members.lastIndex,
+                modifier = Modifier.animateItem()
+            ) {
+                GeohashPersonRow(
                     person = person,
                     isMe = isMe,
-                    hasUnreadDM = unreadPrivateMessages.contains("nostr_${person.id.take(16)}"),
-                    isTeleported = personIsTeleported,
+                    isTeleported = isTeleported,
+                    showHashSuffix = canonicalNicknameBase(person.displayName) in people.duplicateNames,
                     viewModel = viewModel,
-                    showHashSuffix = canonicalNicknameBase(person.displayName) in duplicateBaseNames,
-                    onTap = {
-                        if (!isMe) {
-                            viewModel.startGeohashDM(person.id)
-                            onTapPerson()
-                        }
-                    }
-                )
-            }
-
-            if (sections.onLocation.isNotEmpty()) {
-                PeerSubgroupLabel(
-                    text = stringResource(R.string.section_on_location),
-                    dotColor = palette.accentGreen
-                )
-                PeopleCard(
-                    people = sections.onLocation,
-                    row = { personRow(it) }
-                )
-            }
-
-            if (sections.teleportedIn.isNotEmpty()) {
-                if (sections.onLocation.isNotEmpty()) Spacer(Modifier.size(14.dp))
-                PeerSubgroupLabel(
-                    text = stringResource(R.string.section_teleported_in),
-                    dotColor = palette.accentPurple
-                )
-                PeopleCard(
-                    people = sections.teleportedIn,
-                    row = { personRow(it) }
+                    onClick = if (isMe) null else ({ onOpen(person) })
                 )
             }
         }
     }
+    section(R.string.section_on_location, people.sections.onLocation, isTeleported = false)
+    section(R.string.section_teleported_in, people.sections.teleportedIn, isTeleported = true)
 }
 
-
+@Immutable
 internal data class GeohashPeopleSections(
     val onLocation: List<GeoPerson>,
     val teleportedIn: List<GeoPerson>
@@ -275,117 +248,50 @@ internal fun sectionGeohashPeople(
     )
 }
 
-
-/** One card of people. Long lists scroll inside the card; the enclosing sheet owns the rest. */
 @Composable
-private fun PeopleCard(
-    people: List<GeoPerson>,
-    row: @Composable (GeoPerson) -> Unit
-) {
-    PaperCard(modifier = Modifier.fillMaxWidth()) {
-        AnimatedRowColumn(items = people, key = { it.id }) { index, person ->
-            Column {
-                if (index > 0) PaperDivider(startInset = PeerRowDividerInset)
-                row(person)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GeohashPersonItem(
+private fun GeohashPersonRow(
     person: GeoPerson,
     isMe: Boolean,
-    hasUnreadDM: Boolean,
     isTeleported: Boolean,
-    viewModel: ChatViewModel,
     showHashSuffix: Boolean,
-    onTap: () -> Unit
+    viewModel: ChatViewModel,
+    onClick: (() -> Unit)?
 ) {
     val palette = LocalPaperPalette.current
-
-    val statusIconRes =
-        if (isTeleported) R.drawable.ic_spec_teleport
-        else R.drawable.ic_spec_on_location_person
-
-    val (baseNameRaw, _) = splitSuffix(person.displayName)
-    val baseName = truncateNickname(baseNameRaw)
-    val suffix = geohashIdentitySuffix(person, showHashSuffix)
-    val assignedColor = colorForPeer(
-        viewModel.peerIdentityForNostrPubkey(person.id),
-        palette
-    )
+    val name = splitSuffix(person.displayName).first
     // The identity hue lives on the avatar; the name stays ink so it reads first. Orange is self.
-    val avatarColor = if (isMe) palette.accentOrange else assignedColor
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = PeerRowMinHeight)
-            .clickable(onClick = onTap)
-            .padding(horizontal = PaperSpacing.Card, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    val color = if (isMe) palette.accentOrange
+    else colorForPeer(viewModel.peerIdentityForNostrPubkey(person.id), palette)
+    NetworkRow(
+        avatar = {
+            PeerAvatar(
+                name = name,
+                color = color,
+                badge = {
+                    Icon(
+                        painter = painterResource(
+                            if (isTeleported) R.drawable.ic_spec_teleport
+                            else R.drawable.ic_spec_on_location_person
+                        ),
+                        contentDescription = stringResource(
+                            if (isTeleported) R.string.cd_teleported
+                            else R.string.section_on_location
+                        ),
+                        modifier = Modifier.size(12.dp),
+                        tint = if (isTeleported) palette.accentPurple else palette.accentGreen
+                    )
+                }
+            )
+        },
+        onClick = onClick
     ) {
-        PeerAvatar(
-            name = baseNameRaw,
-            color = avatarColor,
-            badge = {
-                Icon(
-                    painter = painterResource(statusIconRes),
-                    contentDescription = if (isTeleported) {
-                        stringResource(R.string.cd_teleported)
-                    } else {
-                        stringResource(R.string.section_on_location)
-                    },
-                    modifier = Modifier.size(12.dp),
-                    tint = if (isTeleported) palette.accentPurple else palette.accentGreen
-                )
-            }
+        NetworkName(
+            name = truncateNickname(name),
+            suffix = if (isMe) stringResource(R.string.you_suffix)
+            else geohashIdentitySuffix(person, showHashSuffix),
+            suffixStyle = if (isMe) MaterialTheme.typography.bodyMedium else PaperType.monoValue,
+            isEmphasized = isMe,
+            color = if (isMe) palette.accentOrange else palette.ink
         )
-
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = baseName,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (isMe || hasUnreadDM) FontWeight.SemiBold else FontWeight.Medium
-                ),
-                color = if (isMe) palette.accentOrange else palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-
-            if (suffix.isNotEmpty()) {
-                Text(
-                    text = suffix,
-                    style = PaperType.monoValue,
-                    color = palette.inkFaint,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 2.dp)
-                )
-            }
-
-            if (isMe) {
-                Text(
-                    text = stringResource(R.string.you_suffix),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.inkMuted,
-                    maxLines = 1
-                )
-            }
-        }
-
-        if (hasUnreadDM) {
-            Icon(
-                imageVector = PaperIcons.Mail,
-                contentDescription = stringResource(R.string.cd_unread_message),
-                modifier = Modifier.size(18.dp),
-                tint = palette.accentOrange
-            )
-        }
     }
 }

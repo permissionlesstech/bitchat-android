@@ -156,7 +156,6 @@
   <string name="close_plain">關閉</string>
   <string name="cancel_lower">取消</string>
   <string name="cd_warning">警告</string>
-  <string name="cd_unread_message">未讀訊息</string>
   <string name="cd_open_map">開啟地圖</string>
   <string name="cd_remove_bookmark">移除書籤</string>
   <string name="cd_teleport">傳送</string>
@@ -164,8 +163,6 @@
   <string name="about_background_title">在背景執行</string>
   <string name="about_background_desc">應用程式關閉時保持 mesh 網路運作中（前景服務）</string>
   <string name="cd_leave_channel">離開頻道</string>
-  <string name="cd_reachable_via_nostr">可透過 Nostr 連線</string>
-  <string name="cd_offline_favorite">離線最愛</string>
   <string name="cd_decrease_precision">降低精確度</string>
   <string name="cd_increase_precision">提高精確度</string>
   <string name="cd_scroll_to_bottom">捲動到底部</string>
@@ -266,7 +263,6 @@
   <string name="location_tracking_warning">bitchat 不會追蹤你的位置</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
-  <string name="nobody_around">附近沒有人…</string>
   <string name="you_suffix"> （你）</string>
   <string name="type_a_message_placeholder">輸入訊息…</string>
   <string name="mention_suggestion_at">@%1$s</string>
