@@ -187,12 +187,6 @@ class LiveVoiceManager private constructor(private val context: Context) {
     private val _events = MutableSharedFlow<LiveVoiceEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<LiveVoiceEvent> = _events.asSharedFlow()
 
-    /**
-     * Called when parts of a group stream were lost, so its finalized note is better than the
-     * recording at `livePath` that the row plays.
-     */
-    @Volatile var onIncompleteGroupNote: ((note: BitchatMessage, livePath: String) -> Unit)? = null
-
     @Volatile private var appForeground = false
     @Volatile private var visibleScope: LiveVoiceScope? = null
     @Volatile private var visiblePeerID: String? = null
@@ -399,7 +393,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
     /**
      * Gives the live row of a group burst the identity of its finalized note, which arrives as a
      * reference to a file on a server. The row keeps playing the recording made from the stream,
-     * so nothing has to be downloaded to hear it again. Returns false if there is no such row.
+     * so nothing has to be downloaded to hear it again. If parts of the stream were lost, the row
+     * becomes the note instead, which can be fetched whole. Returns false if there is no such row.
      *
      * The note comes over the internet and the stream over the mesh, so the note may well arrive
      * first. A stream still coming in goes on, and its frames keep landing in the same row.
@@ -412,46 +407,35 @@ class LiveVoiceManager private constructor(private val context: Context) {
         assemblies[key]?.let { assembly ->
             if (assembly.note != null) return false
             assembly.note = message
-            assembly.message = replaceLiveRow(
-                conversationID, assembly.message.id, message, assembly.file, assembly.message.timestamp
+            val row = message.copy(
+                content = assembly.file.absolutePath, timestamp = assembly.message.timestamp
             )
+            replaceLiveRow(conversationID, assembly.message.id, row)
+            assembly.message = row
             publishLiveState()
             return true
         }
         pruneFinished()
         val finished = finishedBursts.remove(key) ?: return false
-        replaceLiveRow(conversationID, finished.messageID, message, finished.file, finished.timestamp)
-        onGroupNoteAbsorbed(key, message, finished.file, finished.isComplete)
+        val path = finished.file.absolutePath
+        val row = message.copy(timestamp = finished.timestamp)
+        replaceLiveRow(
+            conversationID,
+            finished.messageID,
+            if (finished.isComplete) row.copy(content = path) else row
+        )
+        if (!finished.isComplete) finished.file.delete()
+        _events.tryEmit(LiveVoiceEvent.Absorbed(peerID, burstID, LiveVoiceScope.GROUP, path))
         return true
     }
 
-    private fun replaceLiveRow(
-        conversationID: String,
-        liveID: String,
-        note: BitchatMessage,
-        recording: File,
-        timestamp: Date
-    ): BitchatMessage {
-        val row = note.copy(content = recording.absolutePath, timestamp = timestamp)
+    private fun replaceLiveRow(conversationID: String, liveID: String, row: BitchatMessage) =
         AppStateStore.replacePrivateMessage(
             peerID = conversationID,
             oldID = liveID,
             replacement = row,
             forceRead = isVisible(LiveVoiceScope.GROUP, conversationID)
         )
-        return row
-    }
-
-    private fun onGroupNoteAbsorbed(
-        key: AssemblyKey,
-        note: BitchatMessage,
-        recording: File,
-        isComplete: Boolean
-    ) {
-        val path = recording.absolutePath
-        _events.tryEmit(LiveVoiceEvent.Absorbed(key.peerID, key.burstID, key.scope, path))
-        if (!isComplete) onIncompleteGroupNote?.invoke(note, path)
-    }
 
     private fun groupNoteBurstID(message: BitchatMessage): String? {
         if (message.type != BitchatMessageType.Audio) return null
@@ -589,15 +573,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
             ?: assembly.missingPackets
         val note = assembly.note
         if (assembly.deliveredFrames == 0) {
-            // Nothing was heard, but the note can still be fetched.
-            if (note != null) {
-                if (showsRecording(assembly)) {
-                    val conversationID = requireNotNull(assembly.key.groupConversationID)
-                    AppStateStore.upsertPrivateMessage(
-                        conversationID, note, isVisible(assembly.key.scope, conversationID)
-                    )
-                }
-            } else removeBubble(assembly)
+            if (note != null) showNote(assembly, note) else removeBubble(assembly)
             assembly.file.delete()
             publishLiveState()
             return
@@ -607,13 +583,14 @@ class LiveVoiceManager private constructor(private val context: Context) {
             "voice_${assembly.key.burstID}_${assembly.key.peerID}_${assembly.key.fileSuffix}.aac"
         )
         fallback.delete()
-        // The whole note may have been fetched meanwhile, and then the row plays that.
-        val showsRecording = note == null || showsRecording(assembly)
+        val isComplete = assembly.endTotalPackets != null && missingPackets == 0
+        val keepsRecording = note == null || (isComplete && showsRecording(assembly))
+        if (note != null && !keepsRecording) showNote(assembly, note)
         if (assembly.file.renameTo(fallback)) assembly.file = fallback
         val finalizedMessage = assembly.message.copy(content = assembly.file.absolutePath)
         val conversationID = assembly.key.privateConversationID
         if (conversationID != null) {
-            if (showsRecording) AppStateStore.upsertPrivateMessage(
+            if (keepsRecording) AppStateStore.upsertPrivateMessage(
                 conversationID,
                 finalizedMessage,
                 isVisible(assembly.key.scope, conversationID)
@@ -621,7 +598,6 @@ class LiveVoiceManager private constructor(private val context: Context) {
         } else {
             AppStateStore.upsertPublicMessage(finalizedMessage)
         }
-        val isComplete = assembly.endTotalPackets != null && missingPackets == 0
         pruneFinished()
         if (note == null) finishedBursts[assembly.key] = FinishedBurst(
             key = assembly.key,
@@ -649,10 +625,26 @@ class LiveVoiceManager private constructor(private val context: Context) {
             )
         )
         if (note != null) {
-            onGroupNoteAbsorbed(assembly.key, note, assembly.file, isComplete || !showsRecording)
-            if (!showsRecording) assembly.file.delete()
+            _events.tryEmit(
+                LiveVoiceEvent.Absorbed(
+                    assembly.key.peerID, assembly.key.burstID, assembly.key.scope,
+                    assembly.file.absolutePath
+                )
+            )
+            if (!keepsRecording) assembly.file.delete()
         }
         publishLiveState()
+    }
+
+    /** Turns the row back into the note that can be fetched whole, unless that already happened. */
+    private fun showNote(assembly: Assembly, note: BitchatMessage) {
+        if (!showsRecording(assembly)) return
+        val conversationID = requireNotNull(assembly.key.groupConversationID)
+        AppStateStore.upsertPrivateMessage(
+            conversationID,
+            note.copy(timestamp = assembly.message.timestamp),
+            isVisible(assembly.key.scope, conversationID)
+        )
     }
 
     /** Whether the row still plays the recording this assembly is writing. */

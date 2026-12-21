@@ -202,10 +202,9 @@ class RemoteMediaService internal constructor(
     /**
      * Loads without being asked, but only for people the user favorited or verified. Contacting a
      * server shows it this device's address, which strangers must not be able to trigger. Failed
-     * downloads are not repeated. The file at [replacedPath], if any, is deleted once the message
-     * has the downloaded one instead.
+     * downloads are not repeated.
      */
-    fun loadIfTrusted(message: BitchatMessage, replacedPath: String? = null) {
+    fun loadIfTrusted(message: BitchatMessage) {
         if (message.remoteMedia == null || message.id in _loads.value) return
         scope.launch {
             val sender = message.senderPeerID ?: return@launch
@@ -215,17 +214,16 @@ class RemoteMediaService internal constructor(
                 Log.w(TAG, "Could not check sender trust: ${error.javaClass.simpleName}")
                 false
             }
-            if (isTrusted) load(message, replacedPath)
+            if (isTrusted) load(message)
         }
     }
 
-    fun load(message: BitchatMessage, replacedPath: String? = null) {
+    fun load(message: BitchatMessage) {
         val reference = message.remoteMedia ?: return
         launchTracked(downloads, message.id) {
             _loads.update { it + (message.id to RemoteMediaLoad.Loading) }
             val failure = try {
                 download(reference, message.id)
-                replacedPath?.let { FileUtils.deleteStoredMediaPaths(context, listOf(it)) }
                 null
             } catch (error: RemoteMediaException) {
                 error.reason

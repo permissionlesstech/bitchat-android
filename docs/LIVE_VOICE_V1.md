@@ -213,8 +213,9 @@ A group's voice note travels as an encrypted file on a server
 message. The reference carries the file name above, so a receiver finds the live
 row by group, sender and burst ID. The row takes over the message's ID, which
 reactions refer to, and keeps playing the recording made from the stream. If
-packets were lost, Android downloads the full note where it would load media
-without asking.
+packets were lost, Android drops the recording and the row becomes the note:
+like any received media it loads by itself from trusted people and on tap from
+everyone else, and a failed download can be repeated.
 
 The note and the stream take different routes, so the note may arrive first. It
 must not end the stream: Android gives the row the message's ID at once and

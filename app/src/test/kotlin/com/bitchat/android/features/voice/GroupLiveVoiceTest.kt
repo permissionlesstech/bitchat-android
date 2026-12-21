@@ -59,8 +59,6 @@ class GroupLiveVoiceTest {
     private val handler = MessageHandler(myPeerID, application).also { it.delegate = delegate }
     private val liveVoice = LiveVoiceManager.getInstance(application)
     private val groups = mock<MeshGroupTrafficHandler>()
-    /** Recordings with lost parts, for which the whole note would be fetched. */
-    private val incomplete = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -72,13 +70,11 @@ class GroupLiveVoiceTest {
         whenever(groups.groupVoiceRoute(any(), any())) doReturn
             GroupVoiceRoute(group, "Trip", "alice")
         MeshGroupTraffic.handler = groups
-        liveVoice.onIncompleteGroupNote = { _, livePath -> incomplete += livePath }
     }
 
     @After
     fun tearDown() {
         MeshGroupTraffic.handler = null
-        liveVoice.onIncompleteGroupNote = null
         liveVoice.reset()
         AppStateStore.clear()
     }
@@ -154,7 +150,6 @@ class GroupLiveVoiceTest {
 
         assertTrue(liveVoice.absorbFinalizedGroupNote(group, note))
 
-        assertTrue(incomplete.isEmpty())
         val row = rows(group).single()
         assertEquals(note.id, row.id)
         assertEquals(note.id, row.wireMessageID)
@@ -182,24 +177,26 @@ class GroupLiveVoiceTest {
     }
 
     @Test
-    fun `lost packets leave the recording incomplete`() {
+    fun `a recording with lost packets gives way to the note, which can be fetched`() {
         speak(start(), frames(1), frames(3), end(total = 3))
         awaitEnd()
+        val live = rows(group).single()
 
         assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
-        assertEquals(listOf(rows(group).single().content), incomplete)
+        assertEquals(note().copy(timestamp = live.timestamp), rows(group).single())
+        assertFalse(File(live.content).exists())
     }
 
     @Test
-    fun `packets lost after the note arrived leave the recording incomplete`() {
+    fun `packets lost after the note arrived bring the note back`() {
         speak(start(), frames(1))
         assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
-        assertTrue(incomplete.isEmpty())
+        val live = rows(group).single()
         speak(frames(3), end(total = 3))
         awaitEnd()
 
-        assertEquals("NOTE", rows(group).single().id)
-        assertEquals(listOf(rows(group).single().content), incomplete)
+        assertEquals(note().copy(timestamp = live.timestamp), rows(group).single())
+        assertFalse(File(live.content).exists())
     }
 
     @Test
@@ -218,7 +215,6 @@ class GroupLiveVoiceTest {
         assertEquals("NOTE", row.id)
         assertEquals(2 * (frame.size + 7L), File(row.content).length())
         assertTrue(liveVoice.activeTalkers.value.isEmpty())
-        assertTrue(incomplete.isEmpty())
     }
 
     @Test
@@ -249,7 +245,6 @@ class GroupLiveVoiceTest {
         speak(frames(2), end(total = 2))
 
         assertEquals(fetched, rows(group).single())
-        assertTrue(incomplete.isEmpty())
     }
 
     @Test

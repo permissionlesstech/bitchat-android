@@ -852,7 +852,10 @@ object TestHookDriver {
             } finally {
                 snapshot.delete()
             }
-        } ?: return err("ptt_recv", "live AAC snapshot was unavailable")
+        } ?: return err(
+            "ptt_recv",
+            "live AAC snapshot was unavailable, ${finished?.missingPackets} packets missing"
+        )
         return ok("ptt_recv")
             .put("live_observed", finished != null)
             .put("scope", scopeName)

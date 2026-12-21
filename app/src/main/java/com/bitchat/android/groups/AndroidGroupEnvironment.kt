@@ -49,14 +49,7 @@ internal class AndroidGroupEnvironment(
         NotificationManager(context, NotificationManagerCompat.from(context))
     }
     private val preferences by lazy { DataManager(context) }
-    private val liveVoice by lazy {
-        LiveVoiceManager.getInstance(context).also {
-            // Fetch the whole note where that needs no permission.
-            it.onIncompleteGroupNote = { note, livePath ->
-                RemoteMediaService.getInstance(context).loadIfTrusted(note, replacedPath = livePath)
-            }
-        }
-    }
+    private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null
     private var identities: SecureIdentityStateManager? = null
     private val fingerprints = mutableMapOf<String, String>()

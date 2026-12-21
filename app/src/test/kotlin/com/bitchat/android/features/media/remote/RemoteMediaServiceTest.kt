@@ -191,22 +191,6 @@ class RemoteMediaServiceTest {
         }
 
     @Test
-    fun `a downloaded note replaces an incomplete live recording`(): Unit = runBlocking {
-        val note = jpeg(8, 8)
-        val (marker, blob) = markerFor(note)
-        val live = File(context.cacheDir, "live.aac").apply { writeText("partial") }
-        storeMessage(received("received", marker).copy(content = live.path))
-        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
-
-        service.load(received("received", marker), replacedPath = live.path)
-
-        val loaded = awaitMessage("received") { it.content != live.path }
-        assertArrayEquals(note, File(loaded.content).readBytes())
-        scope.coroutineContext.job.children.forEach { it.join() }
-        assertFalse(live.exists())
-    }
-
-    @Test
     fun `upload failure marks the message failed and says why`(): Unit = runBlocking {
         storeMessage(outgoing("photo"))
         server.enqueue(MockResponse.Builder().code(500).build())
