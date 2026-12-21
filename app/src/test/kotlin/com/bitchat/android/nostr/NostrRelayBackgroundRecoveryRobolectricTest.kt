@@ -110,10 +110,10 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
     }
 
     @Test
-    fun `background-throttled relay wakes immediately when healthy extra relay is released`() {
+    fun `connected non-default extra relay never throttles default DM relays into 15m background backoff`() {
         val manager = newManager()
         val relays = NostrRelayManager.defaultRelays()
-        val deadRelay = relays[0]
+        val deadDefaultRelay = relays[0]
         val extraHealthyRelay = "wss://extra-healthy.example"
 
         manager.connect()
@@ -121,22 +121,45 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
         manager.connectToRelays(listOf(extraHealthyRelay))
         dispatcher.scheduler.runCurrent()
 
-        // Only the extra relay is connected; all default relays fail
+        // Only the extra (non-default) relay is connected; all default DM relays are disconnected.
         openRelay(extraHealthyRelay)
-        failRelayIntoBackgroundThrottle(deadRelay)
+        failRelayIntoBackgroundThrottle(deadDefaultRelay)
+
+        // Default DM relays must retry on normal backoff instead of 15-minute background throttle.
+        factory.reset()
+        advance(RelayReconnectPolicy.backoffMs(4) + 1L)
+        assertTrue(
+            "default DM relay must not be background-throttled when only a non-default relay is connected",
+            factory.openedSinceReset.any { it.url == deadDefaultRelay }
+        )
+    }
+
+    @Test
+    fun `background-throttled extra relay wakes immediately when last healthy extra relay is released`() {
+        val manager = newManager()
+        val deadExtraRelay = "wss://extra-dead.example"
+        val healthyExtraRelay = "wss://extra-healthy.example"
+
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        manager.connectToRelays(listOf(deadExtraRelay, healthyExtraRelay))
+        dispatcher.scheduler.runCurrent()
+
+        openRelay(healthyExtraRelay)
+        failRelayIntoBackgroundThrottle(deadExtraRelay)
 
         factory.reset()
         advance(RelayReconnectPolicy.backoffMs(4) + 1L)
-        assertFalse(factory.openedSinceReset.any { it.url == deadRelay })
+        assertFalse(factory.openedSinceReset.any { it.url == deadExtraRelay })
 
-        // Releasing the sole connected extra relay must wake throttled default relays immediately
+        // Releasing the sole connected extra relay must wake throttled relays immediately.
         factory.reset()
-        manager.releaseRelays(listOf(extraHealthyRelay))
+        manager.releaseRelays(listOf(healthyExtraRelay))
         dispatcher.scheduler.runCurrent()
 
         assertTrue(
             "releasing the last healthy alternative must wake throttled relays immediately",
-            factory.openedSinceReset.any { it.url == deadRelay }
+            factory.openedSinceReset.any { it.url == deadExtraRelay }
         )
     }
 
@@ -694,6 +717,118 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
             report.isConsistent
         )
         assertEquals(1, manager.getActiveSubscriptionCount())
+    }
+
+    @Test
+    fun `ephemeral sendEventConfirmed never queues stale pins for connecting inbox relays and honors deliveryGuard`() {
+        val manager = newManager()
+        val defaultRelay = NostrRelayManager.defaultRelays()[0]
+        val slowInboxRelay = "wss://slow-inbox.example"
+        val identity = NostrIdentity.fromPrivateKey("99".repeat(32))
+
+        fun signed(content: String): NostrEvent = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.GIFT_WRAP,
+            tags = listOf(listOf("p", identity.publicKeyHex)),
+            content = content
+        ).sign(identity.privateKeyHex)
+
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (defaultWs, _) = openRelay(defaultRelay)
+
+        val crewPin = signed("crew-live-pin")
+        var confirmedResult: Boolean? = null
+        manager.sendEventConfirmed(
+            event = crewPin,
+            extraRelayUrls = listOf(slowInboxRelay),
+            queueConnectingInboxes = false,
+            deliveryGuard = { true }
+        ) { accepted -> confirmedResult = accepted }
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue("Connected default relay should receive the pin immediately", defaultWs.sentTexts.any { it.contains(crewPin.id) })
+
+        // When slowInboxRelay connects later (e.g., hours after sharing stopped), the ephemeral
+        // pin must NOT be flushed to it.
+        val (slowWs, _) = openRelay(slowInboxRelay)
+        dispatcher.scheduler.runCurrent()
+        assertFalse(
+            "Ephemeral sendEventConfirmed must not queue pins for connecting inbox relays",
+            slowWs.sentTexts.any { it.contains(crewPin.id) }
+        )
+
+        // Revoked deliveryGuard rejects immediately without touching sockets.
+        val blockedPin = signed("crew-pin-after-stop")
+        var blockedResult: Boolean? = null
+        manager.sendEventConfirmed(
+            event = blockedPin,
+            extraRelayUrls = listOf(slowInboxRelay),
+            queueConnectingInboxes = false,
+            deliveryGuard = { false }
+        ) { accepted -> blockedResult = accepted }
+        dispatcher.scheduler.runCurrent()
+        assertEquals(false, blockedResult)
+        assertFalse(defaultWs.sentTexts.any { it.contains(blockedPin.id) })
+        assertFalse(slowWs.sentTexts.any { it.contains(blockedPin.id) })
+        assertEquals(null, confirmedResult) // still awaiting OK or timeout
+    }
+
+    @Test
+    fun `sendEvent respects queueWhenOffline false and ttlMs expiration`() {
+        val manager = newManager()
+        val targetRelay = NostrRelayManager.defaultRelays()[0]
+        val identity = NostrIdentity.fromPrivateKey("aa".repeat(32))
+
+        fun signed(content: String): NostrEvent = NostrEvent(
+            pubkey = identity.publicKeyHex,
+            createdAt = 1_700_000_000,
+            kind = NostrKind.EPHEMERAL_EVENT,
+            tags = emptyList(),
+            content = content
+        ).sign(identity.privateKeyHex)
+
+        val noQueueEvent = signed("presence-offline")
+        val shortTtlEvent = signed("short-ttl")
+        val longTtlEvent = signed("long-ttl")
+
+        assertFalse(
+            "queueWhenOffline=false must return false when no target relay is connected",
+            manager.sendEvent(noQueueEvent, relayUrls = listOf(targetRelay), queueWhenOffline = false)
+        )
+        assertTrue(
+            manager.sendEvent(shortTtlEvent, relayUrls = listOf(targetRelay), ttlMs = 5_000L)
+        )
+        assertTrue(
+            manager.sendEvent(longTtlEvent, relayUrls = listOf(targetRelay), ttlMs = 60_000L)
+        )
+
+        // Advance past shortTtlEvent expiry before connecting.
+        advance(10_000L)
+        manager.connect()
+        dispatcher.scheduler.runCurrent()
+        val (ws, _) = openRelay(targetRelay)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, ws.sentTexts.size)
+        assertTrue(ws.sentTexts.single().contains(longTtlEvent.id))
+        assertFalse(ws.sentTexts.any { it.contains(shortTtlEvent.id) })
+        assertFalse(ws.sentTexts.any { it.contains(noQueueEvent.id) })
+    }
+
+    @Test
+    fun `pendingGiftWrapIDs stays bounded and is cleared on panic`() {
+        val manager = newManager()
+        NostrRelayManager.clearPendingGiftWraps()
+
+        repeat(NostrRelayManager.MAX_PENDING_GIFT_WRAP_IDS + 50) { index ->
+            NostrRelayManager.registerPendingGiftWrap("gw-$index")
+        }
+        assertEquals(NostrRelayManager.MAX_PENDING_GIFT_WRAP_IDS, NostrRelayManager.pendingGiftWrapCount())
+
+        manager.clearAllOnPanic(reconnect = false)
+        assertEquals(0, NostrRelayManager.pendingGiftWrapCount())
     }
 
     private fun newManager(

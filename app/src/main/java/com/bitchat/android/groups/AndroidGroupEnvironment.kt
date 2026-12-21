@@ -39,7 +39,8 @@ import kotlinx.coroutines.launch
  */
 internal class AndroidGroupEnvironment(
     private val context: Context,
-    private val post: (() -> Unit) -> Unit
+    private val post: (() -> Unit) -> Unit,
+    private val canSendCrewLocation: (String) -> Boolean = { true }
 ) : GroupEnvironment {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val relays by lazy { NostrRelayManager.getInstance(context) }
@@ -202,9 +203,12 @@ internal class AndroidGroupEnvironment(
             PendingState.KEY_UPDATE -> NoisePayloadType.GROUP_KEY_UPDATE
         }
         publish(
-            NostrEmbeddedBitChat.encodeGroupStateForNostr(type, payload, pubkeyHex, myPeerID),
-            pubkeyHex,
-            onResult
+            content = NostrEmbeddedBitChat.encodeGroupStateForNostr(type, payload, pubkeyHex, myPeerID),
+            pubkeyHex = pubkeyHex,
+            ephemeral = false,
+            owner = null,
+            deliveryGuard = null,
+            onResult = onResult
         )
     }
 
@@ -213,15 +217,50 @@ internal class AndroidGroupEnvironment(
         pubkeyHex: String,
         onResult: (Boolean) -> Unit
     ) = publish(
-        NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
-        pubkeyHex,
-        onResult
+        content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
+        pubkeyHex = pubkeyHex,
+        ephemeral = false,
+        owner = null,
+        deliveryGuard = null,
+        onResult = onResult
     )
 
-    private fun publish(content: String?, pubkeyHex: String, onResult: (Boolean) -> Unit) {
+    override fun sendEphemeralMessageViaNostr(
+        conversationID: String,
+        payload: ByteArray,
+        pubkeyHex: String,
+        onResult: (Boolean) -> Unit
+    ) = publish(
+        content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
+        pubkeyHex = pubkeyHex,
+        ephemeral = true,
+        owner = null,
+        deliveryGuard = { canSendCrewLocation(conversationID) },
+        onResult = onResult
+    )
+
+    override fun cancelPendingNostr(conversationID: String) {
+        relays.cancelPendingEvents(groupOwner(conversationID))
+    }
+
+    private fun groupOwner(conversationID: String): String = "group:$conversationID"
+
+    private fun publish(
+        content: String?,
+        pubkeyHex: String,
+        ephemeral: Boolean,
+        owner: String?,
+        deliveryGuard: (() -> Boolean)?,
+        onResult: (Boolean) -> Unit
+    ) {
+        if (deliveryGuard?.invoke() == false) return post { onResult(false) }
         val identity = myNostrIdentity()
         if (content == null || identity == null) return post { onResult(false) }
         background.launch {
+            if (deliveryGuard?.invoke() == false) {
+                post { onResult(false) }
+                return@launch
+            }
             val format = if (NostrPeerInteropStore.shared.mode(pubkeyHex) == NostrPeerWireMode.BITCHAT_NIP44_V2) {
                 NostrProtocol.EnvelopeFormat.NIP44_V2
             } else {
@@ -235,22 +274,40 @@ internal class AndroidGroupEnvironment(
                     preferredFormat = format
                 ).single()
             }.getOrNull()
-            if (event == null) {
+            if (event == null || deliveryGuard?.invoke() == false) {
                 post { onResult(false) }
             } else {
                 NostrRelayManager.registerPendingGiftWrap(event.id)
                 val extraRelays = NostrPeerInteropStore.shared.dmRelays(pubkeyHex)
-                relays.sendEventConfirmed(event, extraRelayUrls = extraRelays) { accepted ->
+                val ttlMs = if (ephemeral) null else GroupOutbox.MAX_AGE_MS
+                relays.sendEventConfirmed(
+                    event = event,
+                    extraRelayUrls = extraRelays,
+                    queueConnectingInboxes = !ephemeral,
+                    deliveryGuard = deliveryGuard,
+                    owner = owner,
+                    ttlMs = ttlMs
+                ) { accepted ->
                     post { onResult(accepted) }
                 }
-                // As for direct messages, a NIP-44 v2 member's inbox list is refreshed and the
-                // event follows to inbox relays it advertises beyond the ones used above.
+                // For non-ephemeral messages, refresh the NIP-44 v2 member's inbox list and
+                // follow up to any newly advertised inbox relays. For ephemeral location pins,
+                // only warm the resolver cache for future pins without queuing this stale pin.
                 if (format == NostrProtocol.EnvelopeFormat.NIP44_V2) {
                     runCatching {
-                        DmRelayListResolver.getInstance(context)
-                            .deliverToMissedInboxRelays(pubkeyHex, extraRelays) { missedRelays ->
-                                relays.sendEventToInboxRelays(event, missedRelays)
+                        val resolver = DmRelayListResolver.getInstance(context)
+                        if (ephemeral) {
+                            resolver.resolveIfStale(pubkeyHex)
+                        } else {
+                            resolver.deliverToMissedInboxRelays(pubkeyHex, extraRelays) { missedRelays ->
+                                relays.sendEventToInboxRelays(
+                                    event = event,
+                                    inboxRelayUrls = missedRelays,
+                                    owner = owner,
+                                    ttlMs = ttlMs
+                                )
                             }
+                        }
                     }
                 }
             }

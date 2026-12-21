@@ -22,6 +22,7 @@ import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.ui.ChatState
 import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.PrivateMessageOrigin
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,7 +70,8 @@ class NostrDirectMessageHandler(
         conversationID: String,
         senderNickname: String,
         isMutual: Boolean
-    ) -> Unit = { _, _, _ -> }
+    ) -> Unit = { _, _, _ -> },
+    private val decryptionDispatcher: CoroutineDispatcher? = null
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
@@ -84,10 +86,10 @@ class NostrDirectMessageHandler(
 
     private val seenStore by lazy(seenStoreProvider)
 
-    // Simple event deduplication
+    // Simple event deduplication matching NostrEventDeduplicator capacity.
     private val processedIds = ArrayDeque<String>()
     private val seen = HashSet<String>()
-    private val max = 2000
+    private val max = com.bitchat.android.util.AppConstants.Nostr.DEFAULT_DEDUP_CAPACITY
 
     private fun dedupe(id: String): Boolean {
         if (seen.contains(id)) return true
@@ -115,7 +117,13 @@ class NostrDirectMessageHandler(
                     return@launch
                 }
 
-                val decrypted = NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+                val decrypted = if (decryptionDispatcher != null) {
+                    withContext(decryptionDispatcher) {
+                        NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+                    }
+                } else {
+                    NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+                }
                 if (decrypted == null) {
                     Log.w(TAG, "Failed to decrypt Nostr message")
                     return@launch

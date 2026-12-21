@@ -24,19 +24,22 @@ class CrewPinSharerTest {
     private val provider = FakeLocationProvider()
     private var hasPermission = true
     private var groupTakesPins = true
+    private var relaysTakePins = true
     private val sent = mutableListOf<Sent>()
 
     private class Sent(val conversationID: String, val pin: CrewLocationBeacon, val viaRelays: Boolean, val atMs: Long)
 
     private class Crew(val radar: CrewRadarStore, val locator: CrewPinLocator, val sharer: CrewPinSharer)
 
-    private fun TestScope.crew(): Crew {
-        val clock = { testScheduler.currentTime }
-        val radar = CrewRadarStore(backgroundScope, clock)
+    private fun TestScope.crew(
+        wallClock: () -> Long = { testScheduler.currentTime },
+        monoClock: () -> Long = { testScheduler.currentTime }
+    ): Crew {
+        val radar = CrewRadarStore(backgroundScope, wallClock)
         val locator = CrewPinLocator(
             ApplicationProvider.getApplicationContext(),
             providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
-            elapsedRealtimeMs = clock,
+            elapsedRealtimeMs = monoClock,
             hasPermission = { hasPermission },
             isSystemLocationOn = { true }
         )
@@ -47,10 +50,14 @@ class CrewPinSharerTest {
             prepareAccess = { locator.setAllowed(radar.sharing.value.isNotEmpty()) },
             batteryPercent = { 70 },
             send = { conversationID, pin, viaRelays ->
-                if (groupTakesPins) sent += Sent(conversationID, pin, viaRelays, clock())
-                groupTakesPins
+                if (groupTakesPins) sent += Sent(conversationID, pin, viaRelays, wallClock())
+                CrewPinDispatch(
+                    accepted = groupTakesPins,
+                    sentOverRelays = groupTakesPins && viaRelays && relaysTakePins
+                )
             },
-            clock = clock
+            clock = wallClock,
+            monotonicClock = monoClock
         )
         return Crew(radar, locator, sharer)
     }
@@ -206,6 +213,71 @@ class CrewPinSharerTest {
         assertEquals(90, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 89_001), nowMs))
         assertEquals(60, CrewPinSharer.pinTtlSeconds(CrewShare(CrewShareDuration.ONE_HOUR, nowMs + 10_000), nowMs))
         assertFalse(CrewShare(CrewShareDuration.ONE_HOUR, nowMs).isActiveAt(nowMs))
+    }
+
+    @Test
+    fun `offline relays do not burn the thirty-second relay cooldown`() = runTest {
+        relaysTakePins = false
+        val crew = crew()
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Relays reconnect before the next 10s tick: sharer must retry viaRelays immediately
+        // instead of waiting 30s.
+        relaysTakePins = true
+        walk(10_000)
+        assertEquals(listOf(true, true), sent.map { it.viaRelays })
+
+        // Once relays accepted at t=10s, the 30s cooldown applies (t=20s, 30s skip relays; t=40s sends).
+        walk(30_000)
+        assertEquals(listOf(true, true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `backward wall-clock jump does not pause relay pin sends`() = runTest {
+        var wallOffsetMs = 1_000_000L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + wallOffsetMs },
+            monoClock = { testScheduler.currentTime }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(listOf(true), sent.map { it.viaRelays })
+
+        // Simulate NTP pulling wall clock backward by 5 minutes while monotonic clock advances 30s.
+        wallOffsetMs -= 5 * 60_000L
+        walk(30_000)
+
+        assertEquals(listOf(true, false, false, true), sent.map { it.viaRelays })
+    }
+
+    @Test
+    fun `fix update wakes sharer immediately when monotonic clock advances during CPU sleep`() = runTest {
+        var monoOffsetMs = 0L
+        val crew = crew(
+            wallClock = { testScheduler.currentTime + monoOffsetMs },
+            monoClock = { testScheduler.currentTime + monoOffsetMs }
+        )
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        assertEquals(1, sent.size)
+
+        // Simulate 15 seconds of CPU deep sleep: coroutine delay clock (testScheduler) barely
+        // moved (+1s), while elapsedRealtime advanced by 15s and GPS delivered a wakeup fix.
+        monoOffsetMs += 15_000L
+        advanceTimeBy(1_000L)
+        val wokeFix = Location("synthetic").apply {
+            latitude = 0.0002
+            longitude = -0.0003
+            accuracy = 5f
+            elapsedRealtimeNanos = (testScheduler.currentTime + monoOffsetMs) * 1_000_000
+        }
+        provider.update(wokeFix)
+        runCurrent()
+
+        assertEquals(
+            "Location callback must wake CrewPinSharer immediately without waiting for paused delay",
+            2,
+            sent.size
+        )
     }
 
     private class FakeLocationProvider : LocationProvider {

@@ -134,6 +134,11 @@ class CrewRadarStore(
         _sharing.update { it - conversationID }
     }
 
+    /** Atomically ends live location sharing in all groups. */
+    fun stopAllSharing() {
+        _sharing.value = emptyMap()
+    }
+
     /** Ends the shares whose time is up. */
     fun endExpiredShares() {
         val nowMs = clock()

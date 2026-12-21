@@ -22,12 +22,14 @@ import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+/** Synthetic coordinates near 0°/0° only. No real location is read. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.P])
 class SystemLocationProviderTest {
@@ -93,5 +95,87 @@ class SystemLocationProviderTest {
         assertNotNull(delivered.get())
         assertEquals(0.0, delivered.get()!!.latitude, 0.0)
         provider.cancel()
+    }
+
+    @Test
+    fun `requestFreshLocation races GPS and network providers so indoor network fixes do not wait on GPS`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val locationManager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val shadowLm = shadowOf(locationManager)
+        shadowLm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        shadowLm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+
+        val provider = SystemLocationProvider(app, isAllowed = { true })
+        var received: Location? = null
+        var calls = 0
+        provider.requestFreshLocation { loc ->
+            calls++
+            received = loc
+        }
+
+        // Both GPS and network listeners must be active simultaneously.
+        @Suppress("DEPRECATION")
+        assertEquals(2, shadowLm.requestLocationUpdateListeners.size)
+
+        // Network returns an indoor fix while GPS stays silent.
+        val networkFix = Location(LocationManager.NETWORK_PROVIDER).apply {
+            latitude = 0.0001
+            longitude = -0.0002
+            accuracy = 20f
+        }
+        shadowLm.simulateLocation(networkFix)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, calls)
+        assertNotNull(received)
+        assertEquals(0.0001, received!!.latitude, 1e-6)
+        assertEquals(-0.0002, received!!.longitude, 1e-6)
+        // Both listeners must be cleaned up once the winning provider answered.
+        @Suppress("DEPRECATION")
+        assertTrue(shadowLm.requestLocationUpdateListeners.isEmpty())
+    }
+
+    @Test
+    fun `requestLocationUpdates attaches to present disabled GPS provider so later enablement delivers fixes`() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        val locationManager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val shadowLm = shadowOf(locationManager)
+        shadowLm.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        shadowLm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+
+        val provider = SystemLocationProvider(app, isAllowed = { true })
+        val fixes = mutableListOf<Location>()
+        provider.requestLocationUpdates(10_000L, 0f) { fixes += it }
+
+        // Enable GPS later and simulate a GPS fix; updates must arrive without re-registering.
+        shadowLm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        val gpsFix = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = 0.0003
+            longitude = -0.0004
+            accuracy = 4f
+        }
+        shadowLm.simulateLocation(gpsFix)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, fixes.size)
+        assertEquals(0.0003, fixes.single().latitude, 1e-6)
+
+        // Network fixes also still arrive on the independent listener and removeLocationUpdates clears both.
+        val networkFix = Location(LocationManager.NETWORK_PROVIDER).apply {
+            latitude = 0.0005
+            longitude = -0.0006
+            accuracy = 15f
+        }
+        shadowLm.simulateLocation(networkFix)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(2, fixes.size)
     }
 }

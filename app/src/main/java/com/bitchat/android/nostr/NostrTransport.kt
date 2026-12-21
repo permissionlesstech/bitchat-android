@@ -47,15 +47,26 @@ class NostrTransport internal constructor(
     },
     private val accountEventSender: (NostrEvent, List<String>) -> Unit = { event, extraRelays ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
-        NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(event, extraRelays)
+        NostrRelayManager.getInstance(context).sendEventToDirectMessageRelays(
+            event,
+            extraRelays,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     /** Sends an already-dispatched event to recipient inbox relays only (no default relays). */
     private val accountInboxEventSender: (NostrEvent, List<String>) -> Unit = { event, inboxRelays ->
-        NostrRelayManager.getInstance(context).sendEventToInboxRelays(event, inboxRelays)
+        NostrRelayManager.getInstance(context).sendEventToInboxRelays(
+            event,
+            inboxRelays,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     private val geohashEventSender: (NostrEvent) -> Unit = { event ->
         NostrRelayManager.registerPendingGiftWrap(event.id)
-        NostrRelayManager.getInstance(context).sendEvent(event)
+        NostrRelayManager.getInstance(context).sendEvent(
+            event,
+            ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
+        )
     },
     private val nowSeconds: () -> Int = { (System.currentTimeMillis() / 1000).toInt() },
     dispatcher: CoroutineDispatcher = Dispatchers.IO

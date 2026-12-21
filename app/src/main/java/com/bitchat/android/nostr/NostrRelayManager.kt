@@ -91,12 +91,34 @@ class NostrRelayManager internal constructor(
         
         // Reconnect backoff lives in RelayReconnectPolicy.
 
-        // Track gift-wraps we initiated for logging
-        private val pendingGiftWrapIDs = ConcurrentHashMap.newKeySet<String>()
-        
+        // Track gift-wraps we initiated for logging (bounded so unacknowledged/timed-out publishes
+        // can never leak memory and cleared on panic wipe).
+        internal const val MAX_PENDING_GIFT_WRAP_IDS = 2_048
+        private val pendingGiftWrapIDs = LinkedHashSet<String>()
+
         fun registerPendingGiftWrap(id: String) {
-            pendingGiftWrapIDs.add(id)
+            synchronized(pendingGiftWrapIDs) {
+                pendingGiftWrapIDs.remove(id)
+                if (pendingGiftWrapIDs.size >= MAX_PENDING_GIFT_WRAP_IDS) {
+                    val iterator = pendingGiftWrapIDs.iterator()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    }
+                }
+                pendingGiftWrapIDs.add(id)
+            }
         }
+
+        internal fun consumePendingGiftWrap(id: String): Boolean =
+            synchronized(pendingGiftWrapIDs) { pendingGiftWrapIDs.remove(id) }
+
+        internal fun clearPendingGiftWraps() {
+            synchronized(pendingGiftWrapIDs) { pendingGiftWrapIDs.clear() }
+        }
+
+        internal fun pendingGiftWrapCount(): Int =
+            synchronized(pendingGiftWrapIDs) { pendingGiftWrapIDs.size }
 
         fun defaultRelays(): List<String> = DEFAULT_RELAYS
     }
@@ -165,7 +187,7 @@ class NostrRelayManager internal constructor(
     private val eventDeduplicator = NostrEventDeduplicator.getInstance()
     
     // Bounded per-relay delivery queue for reconnect reliability.
-    private val messageQueue = NostrPendingEventQueue(MAX_QUEUED_EVENTS)
+    private val messageQueue = NostrPendingEventQueue(MAX_QUEUED_EVENTS, monotonicClockMs)
     private val publishConfirmations = NostrPublishConfirmations()
     
     // Subscription validation timer
@@ -555,7 +577,9 @@ class NostrRelayManager internal constructor(
         fallbackToDefaults: Boolean = true,
         owner: String? = null,
         deliveryGuard: (() -> Boolean)? = null,
-        ephemeral: Boolean = false
+        ephemeral: Boolean = false,
+        queueWhenOffline: Boolean = true,
+        ttlMs: Long? = null
     ): Boolean {
         if (!isNetworkActionAllowed(liveLocationToken)) return false
         if (deliveryGuard?.invoke() == false) return false
@@ -589,7 +613,9 @@ class NostrRelayManager internal constructor(
                 relayUrls = Companion.defaultRelays(),
                 liveLocationToken = liveLocationToken,
                 owner = owner,
-                deliveryGuard = deliveryGuard
+                deliveryGuard = deliveryGuard,
+                queueWhenOffline = queueWhenOffline,
+                ttlMs = ttlMs
             )
         }
         return sendEvent(
@@ -597,7 +623,9 @@ class NostrRelayManager internal constructor(
             relayUrls = relayUrls,
             liveLocationToken = liveLocationToken,
             owner = owner,
-            deliveryGuard = deliveryGuard
+            deliveryGuard = deliveryGuard,
+            queueWhenOffline = queueWhenOffline,
+            ttlMs = ttlMs
         )
     }
 
@@ -1059,7 +1087,9 @@ class NostrRelayManager internal constructor(
         relayUrls: List<String>? = null,
         liveLocationToken: Long? = null,
         owner: String? = null,
-        deliveryGuard: (() -> Boolean)? = null
+        deliveryGuard: (() -> Boolean)? = null,
+        queueWhenOffline: Boolean = true,
+        ttlMs: Long? = null
     ): Boolean {
         val targetRelays = (relayUrls ?: synchronized(relaysList) { relaysList.map { it.url } })
             .filter { it.isNotBlank() }
@@ -1067,6 +1097,33 @@ class NostrRelayManager internal constructor(
         if (targetRelays.isEmpty()) return false
         if (deliveryGuard?.invoke() == false) return false
 
+        if (!queueWhenOffline) {
+            var dispatched = false
+            val allowed = runNetworkAction(liveLocationToken) {
+                if (deliveryGuard?.invoke() == false) return@runNetworkAction
+                val connectedTargets = targetRelays.mapNotNull { relayUrl ->
+                    connections[relayUrl]?.let { relayUrl to it }
+                }
+                if (connectedTargets.isEmpty()) return@runNetworkAction
+                dispatched = true
+                scope.launch {
+                    if (!isNetworkActionAllowed(liveLocationToken) || deliveryGuard?.invoke() == false) {
+                        return@launch
+                    }
+                    connectedTargets.forEach { (relayUrl, webSocket) ->
+                        if (deliveryGuard?.invoke() == false) return@launch
+                        if (connections[relayUrl] === webSocket) {
+                            if (sendToRelay(event, webSocket, relayUrl, liveLocationToken, deliveryGuard)) {
+                                onEphemeralRelayDelivered(relayUrl)
+                            }
+                        }
+                    }
+                }
+            }
+            return allowed && dispatched
+        }
+
+        val expiresAtMonoMs = ttlMs?.let { monotonicClockMs() + it }
         var enqueued = false
         val allowed = runNetworkAction(liveLocationToken) {
             if (deliveryGuard?.invoke() == false) return@runNetworkAction
@@ -1075,7 +1132,8 @@ class NostrRelayManager internal constructor(
                 relayUrls = targetRelays,
                 liveLocationToken = liveLocationToken,
                 owner = owner,
-                deliveryGuard = deliveryGuard
+                deliveryGuard = deliveryGuard,
+                expiresAtMonoMs = expiresAtMonoMs
             ) ?: return@runNetworkAction
             enqueued = true
             scope.launch {
@@ -1169,7 +1227,11 @@ class NostrRelayManager internal constructor(
      */
     fun sendEventToDirectMessageRelays(
         event: NostrEvent,
-        extraRelayUrls: List<String> = emptyList()
+        extraRelayUrls: List<String> = emptyList(),
+        queueWhenOffline: Boolean = true,
+        deliveryGuard: (() -> Boolean)? = null,
+        owner: String? = null,
+        ttlMs: Long? = null
     ) {
         val validatedExtra = if (extraRelayUrls.isNotEmpty()) {
             ensureDirectMessageRelays(extraRelayUrls)
@@ -1177,17 +1239,38 @@ class NostrRelayManager internal constructor(
             emptyList()
         }
         val targets = (DEFAULT_RELAYS + validatedExtra).distinct()
-        sendEvent(event, relayUrls = targets)
+        sendEvent(
+            event = event,
+            relayUrls = targets,
+            owner = owner,
+            deliveryGuard = deliveryGuard,
+            queueWhenOffline = queueWhenOffline,
+            ttlMs = ttlMs
+        )
     }
 
     /**
      * Sends an event that already went to the default DM relays to the validated recipient
      * inbox relays in [inboxRelayUrls] only, e.g. once a kind-10050 lookup completes.
      */
-    fun sendEventToInboxRelays(event: NostrEvent, inboxRelayUrls: List<String>) {
+    fun sendEventToInboxRelays(
+        event: NostrEvent,
+        inboxRelayUrls: List<String>,
+        queueWhenOffline: Boolean = true,
+        deliveryGuard: (() -> Boolean)? = null,
+        owner: String? = null,
+        ttlMs: Long? = null
+    ) {
         val targets = ensureDirectMessageRelays(inboxRelayUrls)
         if (targets.isEmpty()) return
-        sendEvent(event, relayUrls = targets)
+        sendEvent(
+            event = event,
+            relayUrls = targets,
+            owner = owner,
+            deliveryGuard = deliveryGuard,
+            queueWhenOffline = queueWhenOffline,
+            ttlMs = ttlMs
+        )
     }
 
     /** Whether a relay that carries direct messages is connected. */
@@ -1201,14 +1284,24 @@ class NostrRelayManager internal constructor(
      * Publishes [event] to the connected default DM relays (plus any validated [extraRelayUrls])
      * and reports whether at least one connected relay accepted it via NIP-01 `OK`.
      * Unlike [sendEvent], nothing is queued for the default relays: the caller keeps the message
-     * and retries. Requested inbox relays that are still connecting get the event queued, since
-     * the caller stops retrying once a default relay accepts it.
+     * and retries. When [queueConnectingInboxes] is true, requested inbox relays that are still
+     * connecting get the event queued, since the caller stops retrying once a default relay accepts
+     * it. Ephemeral payloads (such as Crew live location pins) pass `queueConnectingInboxes = false`
+     * so stale coordinates are never held in [messageQueue].
      */
     fun sendEventConfirmed(
         event: NostrEvent,
         extraRelayUrls: List<String> = emptyList(),
+        queueConnectingInboxes: Boolean = true,
+        deliveryGuard: (() -> Boolean)? = null,
+        owner: String? = null,
+        ttlMs: Long? = null,
         onResult: (Boolean) -> Unit
     ) {
+        if (deliveryGuard?.invoke() == false) {
+            consumePendingGiftWrap(event.id)
+            return onResult(false)
+        }
         val validatedExtra = if (extraRelayUrls.isNotEmpty()) {
             ensureDirectMessageRelays(extraRelayUrls)
         } else {
@@ -1218,20 +1311,34 @@ class NostrRelayManager internal constructor(
         val sockets = relays.value
             .filter { it.isConnected && it.url in targetSet }
             .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
-        if (sockets.isEmpty()) return onResult(false)
+        if (sockets.isEmpty()) {
+            consumePendingGiftWrap(event.id)
+            return onResult(false)
+        }
         val connectedUrls = sockets.mapTo(HashSet()) { it.first }
         // An inbox relay requested just now is still connecting, and a default relay's OK ends the
-        // caller's retries, so the event waits in the queue for that inbox to connect.
-        val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in DEFAULT_RELAYS }
-        if (connectingInboxes.isNotEmpty()) sendEvent(event, relayUrls = connectingInboxes)
+        // caller's retries, so non-ephemeral events wait in the queue for that inbox to connect.
+        if (queueConnectingInboxes) {
+            val connectingInboxes = validatedExtra.filter { it !in connectedUrls && it !in DEFAULT_RELAYS }
+            if (connectingInboxes.isNotEmpty()) {
+                sendEvent(
+                    event = event,
+                    relayUrls = connectingInboxes,
+                    owner = owner,
+                    deliveryGuard = deliveryGuard,
+                    ttlMs = ttlMs
+                )
+            }
+        }
         publishConfirmations.expect(event.id, connectedUrls, onResult)
         scope.launch {
             sockets.forEach { (relayUrl, webSocket) ->
-                if (!sendToRelay(event, webSocket, relayUrl)) {
+                if (deliveryGuard?.invoke() == false || !sendToRelay(event, webSocket, relayUrl, deliveryGuard = deliveryGuard)) {
                     publishConfirmations.onAnswer(event.id, relayUrl, accepted = false)
                 }
             }
             delay(PUBLISH_CONFIRMATION_TIMEOUT_MS)
+            consumePendingGiftWrap(event.id)
             publishConfirmations.onTimeout(event.id)
         }
     }
@@ -1567,6 +1674,7 @@ class NostrRelayManager internal constructor(
                 val wantedConnected = desiredConnected.get() || panicReconnectWithheld.get()
                 clearAllSubscriptions()
                 clearDeduplicationCache()
+                clearPendingGiftWraps()
                 disconnect()
                 forgetSessionRelays()
                 // Remembered so a retried wipe that is confirmed can still come back online.
@@ -1919,7 +2027,7 @@ class NostrRelayManager internal constructor(
 
                 is NostrResponse.Ok -> {
                     publishConfirmations.onAnswer(response.eventId, relayUrl, response.accepted)
-                    val wasGiftWrap = pendingGiftWrapIDs.remove(response.eventId)
+                    val wasGiftWrap = consumePendingGiftWrap(response.eventId)
                     if (!response.accepted) {
                         val level = if (wasGiftWrap) Log.WARN else Log.ERROR
                         Log.println(level, TAG, "Event rejected by relay: ${response.message ?: "no reason"}")
@@ -2140,6 +2248,12 @@ class NostrRelayManager internal constructor(
         val connectedUrls = relaysList.filter { it.isConnected && it.url != relayUrl }
             .mapTo(HashSet()) { it.url }
         if (connectedUrls.isEmpty()) return false
+        // Default relays back the account DM/group inbox (which subscribes with targetRelayUrls = null).
+        // A connected geohash, Place Feed, Bridge, or peer extra relay is NOT a healthy alternative
+        // for the default DM pool.
+        if (relayUrl in DEFAULT_RELAYS && connectedUrls.none { it in DEFAULT_RELAYS }) {
+            return false
+        }
         for (sub in activeSubscriptions.values) {
             val targets = sub.targetRelayUrls
             if (targets != null && relayUrl in targets) {

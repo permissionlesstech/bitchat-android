@@ -13,6 +13,10 @@ import com.bitchat.android.geohash.LocationProvider
 import com.bitchat.android.geohash.createLocationProvider
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -59,6 +63,13 @@ internal class CrewPinLocator(
     @Volatile
     private var lastFix: CrewFix? = null
 
+    private val _fixUpdates = MutableSharedFlow<CrewFix>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    /** Emits whenever a fresh location update arrives while consent holds. */
+    val fixUpdates: SharedFlow<CrewFix> = _fixUpdates.asSharedFlow()
+
     /** The consent the running updates were started under, or null when they are not running. */
     @Volatile
     private var updatesToken: Long? = null
@@ -68,7 +79,10 @@ internal class CrewPinLocator(
         val token = updatesToken
         val fix = location.toFix()
         if (token != null && fix != null && hasHardwareAccess()) {
-            access.runIfAllowed(token) { lastFix = fix }
+            access.runIfAllowed(token) {
+                lastFix = fix
+                _fixUpdates.tryEmit(fix)
+            }
         }
     }
 
