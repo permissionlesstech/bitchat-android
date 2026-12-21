@@ -3,6 +3,7 @@ package com.bitchat.android.onboarding
 import android.Manifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NearbyStatusTest {
@@ -42,12 +43,23 @@ class NearbyStatusTest {
     @Test
     fun `android 12 and newer never ask for location to chat nearby`() {
         listOf(31, 33, 35, 37).forEach { sdk ->
-            val asked = NearbyPermissions.bluetooth(sdk) + NearbyPermissions.wifiAware(sdk)
-            assertFalse("SDK $sdk", asked.any { "LOCATION" in it })
+            assertFalse("SDK $sdk", NearbyPermissions.bluetooth(sdk).any { "LOCATION" in it })
         }
         assertEquals(
             listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
             NearbyPermissions.bluetooth(30)
         )
+    }
+
+    @Test
+    fun `wifi aware asks for location only where discovery depends on it`() {
+        listOf(30, 31, 32).forEach { sdk ->
+            assertTrue("SDK $sdk", Manifest.permission.ACCESS_FINE_LOCATION in NearbyPermissions.wifiAware(sdk))
+        }
+        listOf(33, 35, 37).forEach { sdk ->
+            val asked = NearbyPermissions.wifiAware(sdk)
+            assertTrue("SDK $sdk", Manifest.permission.NEARBY_WIFI_DEVICES in asked)
+            assertFalse("SDK $sdk", asked.any { "LOCATION" in it })
+        }
     }
 }

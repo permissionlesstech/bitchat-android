@@ -243,16 +243,21 @@ fun DebugSettingsSheet(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
         // Check live state, not the result map — already-held permissions are filtered out
-        // before launching. Only NEARBY_WIFI_DEVICES blocks startup; the other is defensive.
-        val nearbyPermission = android.Manifest.permission.NEARBY_WIFI_DEVICES
-        val nearbyGranted = nearbyPermission !in wifiAwarePermissions ||
-            ContextCompat.checkSelfPermission(context, nearbyPermission) ==
-                PackageManager.PERMISSION_GRANTED
-        if (nearbyGranted) {
+        // before launching. ACCESS_LOCAL_NETWORK is defensive and does not block startup.
+        val discoveryGranted = wifiAwarePermissions
+            .filter { it != android.Manifest.permission.ACCESS_LOCAL_NETWORK }
+            .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        if (discoveryGranted) {
             manager.setWifiAwareEnabled(true)
         } else {
             manager.addDebugMessage(
-                DebugMessage.SystemMessage("Wi‑Fi Aware needs the Nearby devices permission")
+                DebugMessage.SystemMessage(
+                    if (android.Manifest.permission.NEARBY_WIFI_DEVICES in wifiAwarePermissions) {
+                        "Wi‑Fi Aware needs the Nearby devices permission"
+                    } else {
+                        "Wi‑Fi Aware needs the precise location permission"
+                    }
+                )
             )
         }
     }
