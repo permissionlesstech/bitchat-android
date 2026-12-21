@@ -454,6 +454,19 @@
     <string name="cd_unmute">ஒலியை இயக்கு</string>
     <string name="cd_switch_camera">கேமராவை மாற்று</string>
     <string name="cd_pick_video">ஒரு வீடியோவைத் தேர்ந்தெடு</string>
+    <string name="camera_mode_photo">புகைப்படம்</string>
+    <string name="camera_hint_hold">புகைப்படத்திற்குத் தட்டவும் · வீடியோவிற்கு அழுத்திப் பிடிக்கவும்</string>
+    <string name="camera_hint_lock">பதிவைத் தொடர வலதுபுறம் இழுக்கவும்</string>
+    <string name="media_tray_camera">கேமரா</string>
+    <string name="media_tray_gallery">கேலரி</string>
+    <string name="media_tray_gallery_hint">புகைப்படங்கள் &amp; வீடியோக்கள்</string>
+    <string name="media_tray_go_live">நேரலைக்குச் செல்</string>
+    <string name="media_tray_live_hint">இந்த அரட்டைக்கு ஒளிபரப்பு</string>
+    <string name="media_tray_clip_hint">ஒரு சிறிய கிளிப்பைப் பதிவுசெய்</string>
+    <string name="cd_send_photo">புகைப்படத்தை அனுப்பு</string>
+    <string name="cd_retake_photo">மீண்டும் எடு</string>
+    <string name="photo_capture_failed">புகைப்படம் எடுக்க முடியவில்லை</string>
+    <string name="cd_shutter">புகைப்படம் எடு அல்லது வீடியோ பதிவுசெய்</string>
   <!-- Walkie-talkie -->
   <string name="walkie_title">வாக்கி-டாக்கி</string>
   <string name="cd_open_walkie">வாக்கி-டாக்கியைத் திற</string>

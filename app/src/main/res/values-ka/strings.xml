@@ -454,6 +454,19 @@
     <string name="cd_unmute">ხმის ჩართვა</string>
     <string name="cd_switch_camera">კამერის გადართვა</string>
     <string name="cd_pick_video">ვიდეოს არჩევა</string>
+    <string name="camera_mode_photo">ფოტო</string>
+    <string name="camera_hint_hold">შეეხეთ ფოტოსთვის · დააჭირეთ ხანგრძლივად ვიდეოსთვის</string>
+    <string name="camera_hint_lock">გადაასრიალეთ მარჯვნივ ჩაწერის გასაგრძელებლად</string>
+    <string name="media_tray_camera">კამერა</string>
+    <string name="media_tray_gallery">გალერეა</string>
+    <string name="media_tray_gallery_hint">ფოტოები და ვიდეოები</string>
+    <string name="media_tray_go_live">პირდაპირი ეთერი</string>
+    <string name="media_tray_live_hint">ტრანსლაცია ამ ჩატში</string>
+    <string name="media_tray_clip_hint">ჩაწერეთ მოკლე კლიპი</string>
+    <string name="cd_send_photo">ფოტოს გაგზავნა</string>
+    <string name="cd_retake_photo">თავიდან გადაღება</string>
+    <string name="photo_capture_failed">ფოტოს გადაღება ვერ მოხერხდა</string>
+    <string name="cd_shutter">გადაიღეთ ფოტო ან ჩაწერეთ ვიდეო</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">რაცია</string>
     <string name="cd_open_walkie">რაციის გახსნა</string>

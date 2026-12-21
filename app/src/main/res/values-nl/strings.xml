@@ -480,6 +480,19 @@
     <string name="cd_unmute">Dempen opheffen</string>
     <string name="cd_switch_camera">Camera wisselen</string>
     <string name="cd_pick_video">Kies een video</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Tik voor foto · houd vast voor video</string>
+    <string name="camera_hint_lock">Schuif naar rechts om door te blijven opnemen</string>
+    <string name="media_tray_camera">Camera</string>
+    <string name="media_tray_gallery">Galerij</string>
+    <string name="media_tray_gallery_hint">Foto\'s en video\'s</string>
+    <string name="media_tray_go_live">Live gaan</string>
+    <string name="media_tray_live_hint">Naar deze chat streamen</string>
+    <string name="media_tray_clip_hint">Neem een korte clip op</string>
+    <string name="cd_send_photo">Foto verzenden</string>
+    <string name="cd_retake_photo">Opnieuw</string>
+    <string name="photo_capture_failed">Kan de foto niet maken</string>
+    <string name="cd_shutter">Maak een foto of neem video op</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkietalkie</string>
     <string name="cd_open_walkie">Walkietalkie openen</string>

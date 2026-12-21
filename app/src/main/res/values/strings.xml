@@ -959,6 +959,19 @@
   <string name="cd_unmute">Unmute</string>
   <string name="cd_switch_camera">Switch camera</string>
   <string name="cd_pick_video">Choose a video</string>
+  <string name="camera_mode_photo">PHOTO</string>
+  <string name="camera_hint_hold">Tap for photo · hold for video</string>
+  <string name="camera_hint_lock">Slide right to keep recording</string>
+  <string name="media_tray_camera">Camera</string>
+  <string name="media_tray_gallery">Gallery</string>
+  <string name="media_tray_gallery_hint">Photos &amp; videos</string>
+  <string name="media_tray_go_live">Go live</string>
+  <string name="media_tray_live_hint">Stream to this chat</string>
+  <string name="media_tray_clip_hint">Record a short clip</string>
+  <string name="cd_send_photo">Send photo</string>
+  <string name="cd_retake_photo">Retake</string>
+  <string name="photo_capture_failed">Couldn\'t take the photo</string>
+  <string name="cd_shutter">Take a photo or record video</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Open walkie-talkie</string>

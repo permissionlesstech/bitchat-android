@@ -465,6 +465,19 @@
     <string name="cd_unmute">अनम्युट गर्नुहोस्</string>
     <string name="cd_switch_camera">क्यामेरा बदल्नुहोस्</string>
     <string name="cd_pick_video">भिडियो छान्नुहोस्</string>
+    <string name="camera_mode_photo">फोटो</string>
+    <string name="camera_hint_hold">फोटोका लागि ट्याप गर्नुहोस् · भिडियोका लागि थिचिराख्नुहोस्</string>
+    <string name="camera_hint_lock">रेकर्डिङ जारी राख्न दायाँ स्लाइड गर्नुहोस्</string>
+    <string name="media_tray_camera">क्यामेरा</string>
+    <string name="media_tray_gallery">ग्यालेरी</string>
+    <string name="media_tray_gallery_hint">फोटो र भिडियो</string>
+    <string name="media_tray_go_live">लाइभ जानुहोस्</string>
+    <string name="media_tray_live_hint">यो च्याटमा स्ट्रिम गर्नुहोस्</string>
+    <string name="media_tray_clip_hint">छोटो क्लिप रेकर्ड गर्नुहोस्</string>
+    <string name="cd_send_photo">फोटो पठाउनुहोस्</string>
+    <string name="cd_retake_photo">फेरि खिच्नुहोस्</string>
+    <string name="photo_capture_failed">फोटो खिच्न सकिएन</string>
+    <string name="cd_shutter">फोटो खिच्नुहोस् वा भिडियो रेकर्ड गर्नुहोस्</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">वाकी-टकी</string>
     <string name="cd_open_walkie">वाकी-टकी खोल्नुहोस्</string>

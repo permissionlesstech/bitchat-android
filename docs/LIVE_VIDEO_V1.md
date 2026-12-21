@@ -69,7 +69,7 @@ with `VIDEO_FRAME` substituted:
   forwarding a live video packet to neighbors that its mesh graph shows are
   directly connected to the packet's origin, falling back to forwarding if
   pruning would suppress every remaining path.
-- **Single public streamer guard.** `VideoStudio` observes active non-reconnecting
+- **Single public streamer guard.** `MediaCaptureSheet` observes active non-reconnecting
   public streams via `LiveVideoManager.activePublicStreamer` and disables
   starting a second simultaneous public live stream while another peer is live
   on the public mesh (DM live and clip recording remain available).
@@ -233,6 +233,15 @@ media packets cannot recreate it.
   While a stream is active, client links request high connection priority and
   BLE 2M PHY, and active BLE scanning/new connections are paused while
   connected links carry live media.
+
+- **Capture surface.** The composer's camera button opens one tray and camera
+  (`MediaCaptureSheet`) for photos and video. Tapping the shutter takes a
+  photo for review; holding it records video (slide to the lock to continue
+  hands-free), or VIDEO mode toggles on tap. Video streams live whenever a live
+  target exists and otherwise records a clip. The lens can flip mid-stream: the
+  encoder rescales whatever geometry and rotation the new lens delivers, so the
+  wire format is unchanged. Front-lens frames are streamed unmirrored; only the
+  sender's own preview (and captured selfie photos) are mirrored.
 
 ### Final file
 

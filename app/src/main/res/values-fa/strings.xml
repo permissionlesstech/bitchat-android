@@ -454,6 +454,19 @@
     <string name="cd_unmute">باصدا</string>
     <string name="cd_switch_camera">تعویض دوربین</string>
     <string name="cd_pick_video">انتخاب ویدیو</string>
+    <string name="camera_mode_photo">عکس</string>
+    <string name="camera_hint_hold">برای عکس ضربه بزنید · برای ویدیو نگه دارید</string>
+    <string name="camera_hint_lock">برای ادامهٔ ضبط به سمت قفل بکشید</string>
+    <string name="media_tray_camera">دوربین</string>
+    <string name="media_tray_gallery">گالری</string>
+    <string name="media_tray_gallery_hint">عکس‌ها و ویدیوها</string>
+    <string name="media_tray_go_live">پخش زنده</string>
+    <string name="media_tray_live_hint">پخش در این گفتگو</string>
+    <string name="media_tray_clip_hint">یک کلیپ کوتاه ضبط کنید</string>
+    <string name="cd_send_photo">ارسال عکس</string>
+    <string name="cd_retake_photo">گرفتن دوباره</string>
+    <string name="photo_capture_failed">گرفتن عکس ممکن نشد</string>
+    <string name="cd_shutter">عکس بگیرید یا ویدیو ضبط کنید</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">بی‌سیم</string>
     <string name="cd_open_walkie">باز کردن بی‌سیم</string>

@@ -474,6 +474,19 @@
     <string name="cd_unmute">Avereno ny feo</string>
     <string name="cd_switch_camera">Ovay ny fakan-tsary</string>
     <string name="cd_pick_video">Misafidiana horonan-tsary</string>
+    <string name="camera_mode_photo">SARY</string>
+    <string name="camera_hint_hold">Tsindrio raha sary · tazomy raha horonan-tsary</string>
+    <string name="camera_hint_lock">Atosiho miankavanana raha hanohy handrakitra</string>
+    <string name="media_tray_camera">Fakantsary</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Sary sy horonan-tsary</string>
+    <string name="media_tray_go_live">Mandefa mivantana</string>
+    <string name="media_tray_live_hint">Alefaso amin\'ity resaka ity</string>
+    <string name="media_tray_clip_hint">Mandraketa horonan-tsary fohy</string>
+    <string name="cd_send_photo">Alefaso ny sary</string>
+    <string name="cd_retake_photo">Avereno alaina</string>
+    <string name="photo_capture_failed">Tsy afaka naka ny sary</string>
+    <string name="cd_shutter">Maka sary na mandrakitra horonan-tsary</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Sokafy ny walkie-talkie</string>

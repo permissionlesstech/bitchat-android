@@ -464,6 +464,19 @@
     <string name="cd_unmute">Wyłącz wyciszenie</string>
     <string name="cd_switch_camera">Przełącz kamerę</string>
     <string name="cd_pick_video">Wybierz wideo</string>
+    <string name="camera_mode_photo">ZDJĘCIE</string>
+    <string name="camera_hint_hold">Dotknij, by zrobić zdjęcie · przytrzymaj, by nagrać wideo</string>
+    <string name="camera_hint_lock">Przesuń w prawo, by nagrywać dalej</string>
+    <string name="media_tray_camera">Aparat</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Zdjęcia i filmy</string>
+    <string name="media_tray_go_live">Nadawaj na żywo</string>
+    <string name="media_tray_live_hint">Transmituj do tego czatu</string>
+    <string name="media_tray_clip_hint">Nagraj krótki klip</string>
+    <string name="cd_send_photo">Wyślij zdjęcie</string>
+    <string name="cd_retake_photo">Powtórz</string>
+    <string name="photo_capture_failed">Nie udało się zrobić zdjęcia</string>
+    <string name="cd_shutter">Zrób zdjęcie lub nagraj wideo</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Krótkofalówka</string>
     <string name="cd_open_walkie">Otwórz krótkofalówkę</string>

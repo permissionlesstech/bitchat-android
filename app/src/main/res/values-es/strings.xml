@@ -456,6 +456,19 @@
     <string name="cd_unmute">Activar sonido</string>
     <string name="cd_switch_camera">Cambiar cámara</string>
     <string name="cd_pick_video">Elegir un video</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Toca para foto · mantén para vídeo</string>
+    <string name="camera_hint_lock">Desliza a la derecha para seguir grabando</string>
+    <string name="media_tray_camera">Cámara</string>
+    <string name="media_tray_gallery">Galería</string>
+    <string name="media_tray_gallery_hint">Fotos y vídeos</string>
+    <string name="media_tray_go_live">Emitir en directo</string>
+    <string name="media_tray_live_hint">Transmitir a este chat</string>
+    <string name="media_tray_clip_hint">Graba un clip corto</string>
+    <string name="cd_send_photo">Enviar foto</string>
+    <string name="cd_retake_photo">Repetir</string>
+    <string name="photo_capture_failed">No se pudo tomar la foto</string>
+    <string name="cd_shutter">Tomar una foto o grabar vídeo</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Abrir walkie-talkie</string>

@@ -464,6 +464,19 @@
     <string name="cd_unmute">Увімкнути звук</string>
     <string name="cd_switch_camera">Перемкнути камеру</string>
     <string name="cd_pick_video">Вибрати відео</string>
+    <string name="camera_mode_photo">ФОТО</string>
+    <string name="camera_hint_hold">Торкніться для фото · утримуйте для відео</string>
+    <string name="camera_hint_lock">Проведіть праворуч, щоб продовжити запис</string>
+    <string name="media_tray_camera">Камера</string>
+    <string name="media_tray_gallery">Галерея</string>
+    <string name="media_tray_gallery_hint">Фото й відео</string>
+    <string name="media_tray_go_live">Почати ефір</string>
+    <string name="media_tray_live_hint">Трансляція в цей чат</string>
+    <string name="media_tray_clip_hint">Записати короткий кліп</string>
+    <string name="cd_send_photo">Надіслати фото</string>
+    <string name="cd_retake_photo">Перезняти</string>
+    <string name="photo_capture_failed">Не вдалося зробити фото</string>
+    <string name="cd_shutter">Зробити фото або записати відео</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Рація</string>
     <string name="cd_open_walkie">Відкрити рацію</string>

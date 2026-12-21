@@ -459,6 +459,19 @@
     <string name="cd_unmute">إلغاء كتم الصوت</string>
     <string name="cd_switch_camera">تبديل الكاميرا</string>
     <string name="cd_pick_video">اختيار فيديو</string>
+    <string name="camera_mode_photo">صورة</string>
+    <string name="camera_hint_hold">انقر لالتقاط صورة · اضغط مطولاً للفيديو</string>
+    <string name="camera_hint_lock">اسحب نحو القفل لمواصلة التسجيل</string>
+    <string name="media_tray_camera">الكاميرا</string>
+    <string name="media_tray_gallery">المعرض</string>
+    <string name="media_tray_gallery_hint">صور وفيديوهات</string>
+    <string name="media_tray_go_live">ابدأ البث المباشر</string>
+    <string name="media_tray_live_hint">بث إلى هذه المحادثة</string>
+    <string name="media_tray_clip_hint">سجّل مقطعًا قصيرًا</string>
+    <string name="cd_send_photo">إرسال الصورة</string>
+    <string name="cd_retake_photo">إعادة الالتقاط</string>
+    <string name="photo_capture_failed">تعذّر التقاط الصورة</string>
+    <string name="cd_shutter">التقط صورة أو سجّل فيديو</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">اللاسلكي</string>
     <string name="cd_open_walkie">فتح اللاسلكي</string>

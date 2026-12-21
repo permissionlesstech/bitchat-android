@@ -683,6 +683,19 @@
     <string name="cd_unmute">Aktibatu audioa</string>
     <string name="cd_switch_camera">Aldatu kamera</string>
     <string name="cd_pick_video">Aukeratu bideo bat</string>
+    <string name="camera_mode_photo">ARGAZKIA</string>
+    <string name="camera_hint_hold">Sakatu argazkirako · eutsi bideorako</string>
+    <string name="camera_hint_lock">Irristatu eskuinera grabatzen jarraitzeko</string>
+    <string name="media_tray_camera">Kamera</string>
+    <string name="media_tray_gallery">Galeria</string>
+    <string name="media_tray_gallery_hint">Argazkiak eta bideoak</string>
+    <string name="media_tray_go_live">Zuzenean emititu</string>
+    <string name="media_tray_live_hint">Transmititu txat honetara</string>
+    <string name="media_tray_clip_hint">Grabatu klip labur bat</string>
+    <string name="cd_send_photo">Bidali argazkia</string>
+    <string name="cd_retake_photo">Berriro atera</string>
+    <string name="photo_capture_failed">Ezin izan da argazkia atera</string>
+    <string name="cd_shutter">Atera argazki bat edo grabatu bideoa</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Ireki walkie-talkie-a</string>

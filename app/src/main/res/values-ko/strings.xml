@@ -454,6 +454,19 @@
     <string name="cd_unmute">음소거 해제</string>
     <string name="cd_switch_camera">카메라 전환</string>
     <string name="cd_pick_video">동영상 선택</string>
+    <string name="camera_mode_photo">사진</string>
+    <string name="camera_hint_hold">탭하여 사진 · 길게 눌러 동영상</string>
+    <string name="camera_hint_lock">오른쪽으로 밀어 계속 녹화</string>
+    <string name="media_tray_camera">카메라</string>
+    <string name="media_tray_gallery">갤러리</string>
+    <string name="media_tray_gallery_hint">사진 및 동영상</string>
+    <string name="media_tray_go_live">라이브 시작</string>
+    <string name="media_tray_live_hint">이 채팅으로 스트리밍</string>
+    <string name="media_tray_clip_hint">짧은 클립 녹화</string>
+    <string name="cd_send_photo">사진 보내기</string>
+    <string name="cd_retake_photo">다시 찍기</string>
+    <string name="photo_capture_failed">사진을 찍을 수 없습니다</string>
+    <string name="cd_shutter">사진 찍기 또는 동영상 녹화</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">무전기</string>
     <string name="cd_open_walkie">무전기 열기</string>

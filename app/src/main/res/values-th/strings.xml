@@ -453,6 +453,19 @@
     <string name="cd_unmute">เปิดเสียง</string>
     <string name="cd_switch_camera">สลับกล้อง</string>
     <string name="cd_pick_video">เลือกวิดีโอ</string>
+    <string name="camera_mode_photo">รูปภาพ</string>
+    <string name="camera_hint_hold">แตะเพื่อถ่ายรูป · กดค้างเพื่อถ่ายวิดีโอ</string>
+    <string name="camera_hint_lock">เลื่อนไปทางขวาเพื่อบันทึกต่อ</string>
+    <string name="media_tray_camera">กล้อง</string>
+    <string name="media_tray_gallery">แกลเลอรี</string>
+    <string name="media_tray_gallery_hint">รูปภาพและวิดีโอ</string>
+    <string name="media_tray_go_live">ไลฟ์สด</string>
+    <string name="media_tray_live_hint">สตรีมไปยังแชทนี้</string>
+    <string name="media_tray_clip_hint">บันทึกคลิปสั้น</string>
+    <string name="cd_send_photo">ส่งรูปภาพ</string>
+    <string name="cd_retake_photo">ถ่ายใหม่</string>
+    <string name="photo_capture_failed">ไม่สามารถถ่ายรูปได้</string>
+    <string name="cd_shutter">ถ่ายรูปหรือบันทึกวิดีโอ</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">วิทยุสื่อสาร</string>
     <string name="cd_open_walkie">เปิดวิทยุสื่อสาร</string>

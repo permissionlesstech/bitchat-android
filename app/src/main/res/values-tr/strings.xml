@@ -440,6 +440,19 @@
     <string name="cd_unmute">Sesi aç</string>
     <string name="cd_switch_camera">Kamerayı değiştir</string>
     <string name="cd_pick_video">Bir video seç</string>
+    <string name="camera_mode_photo">FOTOĞRAF</string>
+    <string name="camera_hint_hold">Fotoğraf için dokun · video için basılı tut</string>
+    <string name="camera_hint_lock">Kayda devam etmek için sağa kaydır</string>
+    <string name="media_tray_camera">Kamera</string>
+    <string name="media_tray_gallery">Galeri</string>
+    <string name="media_tray_gallery_hint">Fotoğraflar ve videolar</string>
+    <string name="media_tray_go_live">Canlı yayına geç</string>
+    <string name="media_tray_live_hint">Bu sohbete yayın yap</string>
+    <string name="media_tray_clip_hint">Kısa bir klip kaydet</string>
+    <string name="cd_send_photo">Fotoğrafı gönder</string>
+    <string name="cd_retake_photo">Yeniden çek</string>
+    <string name="photo_capture_failed">Fotoğraf çekilemedi</string>
+    <string name="cd_shutter">Fotoğraf çek veya video kaydet</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Telsiz</string>
     <string name="cd_open_walkie">Telsizi aç</string>

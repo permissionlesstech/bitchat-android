@@ -452,6 +452,19 @@
     <string name="cd_unmute">取消靜音</string>
     <string name="cd_switch_camera">切換相機</string>
     <string name="cd_pick_video">選擇影片</string>
+    <string name="camera_mode_photo">照片</string>
+    <string name="camera_hint_hold">輕觸拍照 · 按住錄影</string>
+    <string name="camera_hint_lock">向右滑動以繼續錄製</string>
+    <string name="media_tray_camera">相機</string>
+    <string name="media_tray_gallery">相簿</string>
+    <string name="media_tray_gallery_hint">照片和影片</string>
+    <string name="media_tray_go_live">開始直播</string>
+    <string name="media_tray_live_hint">直播到此聊天</string>
+    <string name="media_tray_clip_hint">錄製一段短片</string>
+    <string name="cd_send_photo">傳送照片</string>
+    <string name="cd_retake_photo">重拍</string>
+    <string name="photo_capture_failed">無法拍攝照片</string>
+    <string name="cd_shutter">拍照或錄影</string>
   <!-- Walkie-talkie -->
   <string name="walkie_title">對講機</string>
   <string name="cd_open_walkie">開啟對講機</string>

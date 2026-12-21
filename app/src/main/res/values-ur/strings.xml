@@ -455,6 +455,19 @@
     <string name="cd_unmute">آواز کھولیں</string>
     <string name="cd_switch_camera">کیمرا بدلیں</string>
     <string name="cd_pick_video">ویڈیو منتخب کریں</string>
+    <string name="camera_mode_photo">تصویر</string>
+    <string name="camera_hint_hold">تصویر کے لیے تھپتھپائیں · ویڈیو کے لیے دبائے رکھیں</string>
+    <string name="camera_hint_lock">ریکارڈنگ جاری رکھنے کے لیے تالے کی طرف سلائیڈ کریں</string>
+    <string name="media_tray_camera">کیمرا</string>
+    <string name="media_tray_gallery">گیلری</string>
+    <string name="media_tray_gallery_hint">تصاویر اور ویڈیوز</string>
+    <string name="media_tray_go_live">لائیو جائیں</string>
+    <string name="media_tray_live_hint">اس چیٹ میں سٹریم کریں</string>
+    <string name="media_tray_clip_hint">ایک مختصر کلپ ریکارڈ کریں</string>
+    <string name="cd_send_photo">تصویر بھیجیں</string>
+    <string name="cd_retake_photo">دوبارہ لیں</string>
+    <string name="photo_capture_failed">تصویر نہیں لی جا سکی</string>
+    <string name="cd_shutter">تصویر لیں یا ویڈیو ریکارڈ کریں</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">واکی ٹاکی</string>
     <string name="cd_open_walkie">واکی ٹاکی کھولیں</string>

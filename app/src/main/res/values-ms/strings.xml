@@ -496,6 +496,19 @@
     <string name="cd_unmute">Nyahsenyap</string>
     <string name="cd_switch_camera">Tukar kamera</string>
     <string name="cd_pick_video">Pilih video</string>
+    <string name="camera_mode_photo">FOTO</string>
+    <string name="camera_hint_hold">Ketik untuk foto · tahan untuk video</string>
+    <string name="camera_hint_lock">Leret ke kanan untuk terus merakam</string>
+    <string name="media_tray_camera">Kamera</string>
+    <string name="media_tray_gallery">Galeri</string>
+    <string name="media_tray_gallery_hint">Foto &amp; video</string>
+    <string name="media_tray_go_live">Siaran langsung</string>
+    <string name="media_tray_live_hint">Strim ke sembang ini</string>
+    <string name="media_tray_clip_hint">Rakam klip pendek</string>
+    <string name="cd_send_photo">Hantar foto</string>
+    <string name="cd_retake_photo">Ambil semula</string>
+    <string name="photo_capture_failed">Tidak dapat mengambil foto</string>
+    <string name="cd_shutter">Ambil foto atau rakam video</string>
   <!-- Walkie-talkie -->
   <string name="walkie_title">Walkie-talkie</string>
   <string name="cd_open_walkie">Buka walkie-talkie</string>

@@ -329,13 +329,16 @@ fun MessageInput(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
-    var showVideoStudio by remember { mutableStateOf(false) }
-    if (showVideoStudio && videoActions != null) {
-        com.bitchat.android.ui.media.VideoStudio(
+    // Null while closed; otherwise whether the capture sheet opens on the tray or straight in the camera.
+    var captureStartsInCamera by remember { mutableStateOf<Boolean?>(null) }
+    captureStartsInCamera?.let { startInCamera ->
+        com.bitchat.android.ui.media.MediaCaptureSheet(
             peer = selectedPrivatePeer,
             channel = currentChannel,
-            actions = videoActions,
-            onClose = { showVideoStudio = false }
+            videoActions = videoActions,
+            startInCamera = startInCamera,
+            onImageReady = { outPath -> onSendImageNote(selectedPrivatePeer, currentChannel, outPath) },
+            onClose = { captureStartsInCamera = null }
         )
     }
     val colorScheme = MaterialTheme.colorScheme
@@ -650,14 +653,9 @@ fun MessageInput(
                                     )
                             ) {
                                 ImagePickerButton(
-                                    onVideo = videoActions?.let { { showVideoStudio = true } },
-                                    onImageReady = { outPath ->
-                                        onSendImageNote(
-                                            latestSelectedPeer.value,
-                                            latestChannel.value,
-                                            outPath
-                                        )
-                                    }
+                                    onOpenTray = { captureStartsInCamera = false },
+                                    onOpenCamera = { captureStartsInCamera = true },
+                                    isActive = captureStartsInCamera != null
                                 )
                             }
 

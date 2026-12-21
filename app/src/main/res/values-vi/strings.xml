@@ -453,6 +453,19 @@
     <string name="cd_unmute">Bật tiếng</string>
     <string name="cd_switch_camera">Đổi camera</string>
     <string name="cd_pick_video">Chọn video</string>
+    <string name="camera_mode_photo">ẢNH</string>
+    <string name="camera_hint_hold">Chạm để chụp ảnh · giữ để quay video</string>
+    <string name="camera_hint_lock">Trượt sang phải để tiếp tục quay</string>
+    <string name="media_tray_camera">Máy ảnh</string>
+    <string name="media_tray_gallery">Thư viện</string>
+    <string name="media_tray_gallery_hint">Ảnh và video</string>
+    <string name="media_tray_go_live">Phát trực tiếp</string>
+    <string name="media_tray_live_hint">Phát tới cuộc trò chuyện này</string>
+    <string name="media_tray_clip_hint">Quay một đoạn ngắn</string>
+    <string name="cd_send_photo">Gửi ảnh</string>
+    <string name="cd_retake_photo">Chụp lại</string>
+    <string name="photo_capture_failed">Không thể chụp ảnh</string>
+    <string name="cd_shutter">Chụp ảnh hoặc quay video</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">Bộ đàm</string>
     <string name="cd_open_walkie">Mở bộ đàm</string>

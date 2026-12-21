@@ -454,6 +454,19 @@
     <string name="cd_unmute">ミュート解除</string>
     <string name="cd_switch_camera">カメラを切り替え</string>
     <string name="cd_pick_video">動画を選択</string>
+    <string name="camera_mode_photo">写真</string>
+    <string name="camera_hint_hold">タップで写真 · 長押しで動画</string>
+    <string name="camera_hint_lock">右にスライドして録画を続ける</string>
+    <string name="media_tray_camera">カメラ</string>
+    <string name="media_tray_gallery">ギャラリー</string>
+    <string name="media_tray_gallery_hint">写真と動画</string>
+    <string name="media_tray_go_live">ライブ配信</string>
+    <string name="media_tray_live_hint">このチャットに配信</string>
+    <string name="media_tray_clip_hint">短いクリップを録画</string>
+    <string name="cd_send_photo">写真を送信</string>
+    <string name="cd_retake_photo">撮り直す</string>
+    <string name="photo_capture_failed">写真を撮影できませんでした</string>
+    <string name="cd_shutter">写真を撮るか動画を録画</string>
     <!-- Walkie-talkie -->
     <string name="walkie_title">トランシーバー</string>
     <string name="cd_open_walkie">トランシーバーを開く</string>
