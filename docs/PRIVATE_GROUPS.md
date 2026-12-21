@@ -183,7 +183,7 @@ still shown.
   and mesh devices do not cache `0x05` silent-telemetry packets in the 6-hour gossip
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
-  turns sharing on per group for 10 minutes, 1 hour (the default), 8 hours or until
+  turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
   they stop. While a share lasts, the device asks for a location update every 10
   seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
@@ -215,7 +215,7 @@ still shown.
   seconds per group, which keeps relay traffic within limits. A check-in with a pin goes
   to both at once. A check-in without a pin is queued like any message.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
-  sharing: a card with the switch and the duration while off, and one slim bar with the
+  sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
   while we do not share, on our position read on the device if the app's location
   setting allows it. Without a position of ours it still shows the crew around one
@@ -224,8 +224,11 @@ still shown.
   says what it is centered on, gives distances from that center, and shows no
   directions to members until we have a position. On phones with a compass the radar
   turns so that the direction the phone points is up, corrected from magnetic to true
-  north on the device; the user can keep north up instead. The heading is read only
-  while the radar is shown and is never sent.
+  north on the device; the user can turn the compass off to keep north up instead. The
+  heading is read only while the radar is shown and is never sent. The turning beam, and
+  the ping it sets off on each member it passes, are decoration: they do not mean that
+  anything was sent or received, and rest while the system's animations are off. Below the
+  radar, one list holds our own status, the buttons that change it and the crew.
 - **Radar store.** Receivers keep the latest pin and check-in of each member in memory only,
   by group and fingerprint. A newer one replaces an older one, and a pin and a
   check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
@@ -317,3 +320,5 @@ supports groups. Invites are offered only to people with that bit.
 - `CrewHeadingTest`: compass smoothing across north and turning the radar.
 - `CrewRadarLayoutTest`: member names and ring distances keep clear of markers, the
   center, compass letters and each other.
+- `CrewRadarSweepTest`: the beam pings each member once per turn, also while the compass
+  turns the radar.

@@ -111,13 +111,13 @@ class CrewPinSharerTest {
     @Test
     fun `a share ends on time, its last pins expire with it and nothing goes out after`() = runTest {
         val crew = crew()
-        start(crew, group, duration = CrewShareDuration.TEN_MINUTES)
-        walk(15 * 60_000L)
+        start(crew, group, duration = CrewShareDuration.ONE_HOUR)
+        walk(65 * 60_000L)
 
         assertTrue(sent.isNotEmpty())
-        assertTrue(sent.all { it.atMs < 10 * 60_000L })
+        assertTrue(sent.all { it.atMs < 60 * 60_000L })
         // A pin never outlives the share by more than the shortest lifetime receivers accept.
-        sent.forEach { assertTrue(it.atMs + it.pin.ttlSeconds * 1000L <= 11 * 60_000L) }
+        sent.forEach { assertTrue(it.atMs + it.pin.ttlSeconds * 1000L <= 61 * 60_000L) }
         assertTrue(crew.radar.sharing.value.isEmpty())
         assertEquals(CrewShareHealth.IDLE, crew.sharer.health.value)
         assertTrue(provider.updateRemovals > 0)
