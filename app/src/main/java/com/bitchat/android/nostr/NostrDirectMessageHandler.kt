@@ -461,6 +461,7 @@ class NostrDirectMessageHandler(
                     if (isGeohashDm) return
                     val admitted = handleFavoriteControl(
                         favoriteControl,
+                        conversationID,
                         senderNickname,
                         timestamp,
                         senderPubkey
@@ -652,6 +653,7 @@ class NostrDirectMessageHandler(
 
     private suspend fun handleFavoriteControl(
         control: FavoriteControlMessage,
+        conversationID: String,
         senderNickname: String,
         timestamp: Date,
         senderPubkey: String
@@ -674,7 +676,6 @@ class NostrDirectMessageHandler(
 
             val changed = FavoritesPersistenceService.shared.updatePeerFavoritedUs(noiseKey, control.isFavorite)
             if (!changed) return true
-            val targetConversationID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
 
             val relationship = FavoritesPersistenceService.shared.getFavoriteStatus(noiseKey)
             val displayName = relationship
@@ -687,7 +688,7 @@ class NostrDirectMessageHandler(
                 timestamp = timestamp,
                 isRelay = false,
                 isPrivate = true,
-                senderPeerID = targetConversationID
+                senderPeerID = conversationID
             )
 
             val admitted = withContext(Dispatchers.Main) {
@@ -699,7 +700,7 @@ class NostrDirectMessageHandler(
             }
             if (admitted && control.isFavorite && isRecentForNotification(timestamp)) {
                 onNotifyFavorite(
-                    targetConversationID,
+                    conversationID,
                     displayName,
                     relationship?.isFavorite == true
                 )

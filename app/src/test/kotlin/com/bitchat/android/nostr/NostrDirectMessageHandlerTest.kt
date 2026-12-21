@@ -730,6 +730,34 @@ class NostrDirectMessageHandlerTest {
                     .getFavoriteStatus(aliceNoiseKey)?.theyFavoritedUs == true
             )
             assertEquals(listOf("alice-unfav-acct"), ackedMessageIds)
+            val aliceContactId = com.bitchat.android.services.ContactIdentityResolver
+                .contactConversationIdForNoiseKey(aliceNoiseKey)
+            org.junit.Assert.assertTrue(
+                "Favorited peer's Nostr notice must stay in its contact conversation",
+                state.getPrivateChatsValue()[aliceContactId].orEmpty().any { it.sender == "system" }
+            )
+
+            // 5. Non-favorited mapped peer's Nostr notice stays in its nostr_<16hex> DM thread instead of splitting to contact_<fp>.
+            val dana = NostrIdentity.generate()
+            val danaNoiseKey = ByteArray(32) { 0x3D }
+            val danaConvKey = "nostr_${dana.publicKeyHex.take(16)}"
+            val danaContactId = com.bitchat.android.services.ContactIdentityResolver
+                .contactConversationIdForNoiseKey(danaNoiseKey)
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(danaNoiseKey, true)
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(danaNoiseKey, dana.npub)
+            sendControl(dana, "hello from dana", "dana-dm-1", "")
+            sendControl(dana, "[UNFAVORITED]:${dana.npub}", "dana-unfav-acct", "")
+            val danaMessages = state.getPrivateChatsValue()[danaConvKey].orEmpty()
+            assertEquals(
+                "Non-favorited peer's DM and favorite notice must remain in the same nostr thread",
+                2,
+                danaMessages.size
+            )
+            org.junit.Assert.assertTrue(danaMessages.any { it.sender == "system" })
+            org.junit.Assert.assertNull(
+                "Non-favorited peer's Nostr notice must not create a split contact conversation",
+                state.getPrivateChatsValue()[danaContactId]
+            )
         } finally {
             com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
         }
