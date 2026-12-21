@@ -226,6 +226,15 @@ internal data class CrewCheckInNotification(
     val hasLocation: Boolean
 )
 
+internal data class InternetWalkieVoiceEvent(
+    val conversationID: String,
+    val groupName: String,
+    val message: BitchatMessage,
+    val walkiePtt: WalkiePttPayload?,
+    val viaNostr: Boolean,
+    val isUnsolicitedGroup: Boolean
+)
+
 internal class TestEnvironment(
     private val network: TestNetwork,
     private val phone: TestPhone
@@ -243,6 +252,7 @@ internal class TestEnvironment(
     val groupRemovedNotifications = mutableListOf<GroupRemovedNotification>()
     val groupAdminNotifications = mutableListOf<GroupAdminNotification>()
     val crewCheckInNotifications = mutableListOf<CrewCheckInNotification>()
+    val internetWalkieVoices = mutableListOf<InternetWalkieVoiceEvent>()
     val sentStates = mutableListOf<SentState>()
     val broadcasts = mutableListOf<ByteArray>()
     val gossipRecorded = mutableListOf<Boolean>()
@@ -340,6 +350,24 @@ internal class TestEnvironment(
 
     override fun absorbLiveVoice(conversationID: String, message: BitchatMessage) =
         heardLive.remove(message.id)
+
+    override fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean
+    ) {
+        internetWalkieVoices += InternetWalkieVoiceEvent(
+            conversationID = conversationID,
+            groupName = groupName,
+            message = message,
+            walkiePtt = walkiePtt,
+            viaNostr = viaNostr,
+            isUnsolicitedGroup = isUnsolicitedGroup
+        )
+    }
 
     override fun conversation(conversationID: String): List<BitchatMessage> =
         messages[conversationID].orEmpty().toList()

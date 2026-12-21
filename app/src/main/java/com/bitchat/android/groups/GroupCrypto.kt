@@ -1,5 +1,7 @@
 package com.bitchat.android.groups
 
+import com.bitchat.android.features.voice.LiveVoiceManager
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.nostr.NostrCrypto
 import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.util.dataFromHexString
@@ -79,11 +81,14 @@ object GroupCrypto {
     private const val FIELD_CREW_CHECK_IN = 0x0b
     private const val FIELD_CREW_TELEMETRY_SIGNATURE = 0x0c
     private const val FIELD_SIGNATURE_V2 = 0x0d
+    private const val FIELD_WALKIE_PTT = 0x0e
+    private const val FIELD_WALKIE_PTT_SIGNATURE = 0x0f
 
     private const val MAX_MESSAGE_ID_BYTES = 128
     private val MESSAGE_SIGNING_DOMAIN = "bitchat-group-msg-v2".toByteArray()
     private val NOSTR_BINDING_DOMAIN = "bitchat-group-nostr-bind-v1".toByteArray()
     private val CREW_TELEMETRY_DOMAIN = "bitchat-crew-v1".toByteArray()
+    private val WALKIE_PTT_DOMAIN = "bitchat-walkie-v1".toByteArray()
     private val random = SecureRandom()
 
     /**
@@ -105,6 +110,7 @@ object GroupCrypto {
         epoch: Long,
         key: ByteArray,
         crew: CrewTelemetry? = null,
+        walkiePtt: WalkiePttPayload? = null,
         nonce: ByteArray = ByteArray(12).also(random::nextBytes),
         sign: (ByteArray) -> ByteArray?
     ): ByteArray {
@@ -116,6 +122,14 @@ object GroupCrypto {
                 crewTelemetrySigningContent(
                     groupID, epoch, messageID, timestampMs, locationBytes, checkInBytes
                 )
+            )?.takeIf { it.size == 64 } ?: throw GroupCryptoException.SigningFailed()
+        } else {
+            null
+        }
+        val walkiePttBytes = walkiePtt?.encode()
+        val walkiePttSignature = if (walkiePttBytes != null) {
+            sign(
+                walkiePttSigningContent(groupID, epoch, messageID, timestampMs, walkiePttBytes)
             )?.takeIf { it.size == 64 } ?: throw GroupCryptoException.SigningFailed()
         } else {
             null
@@ -147,6 +161,8 @@ object GroupCrypto {
             locationBytes?.let { fields += FIELD_CREW_LOCATION to it }
             checkInBytes?.let { fields += FIELD_CREW_CHECK_IN to it }
             telemetrySignature?.let { fields += FIELD_CREW_TELEMETRY_SIGNATURE to it }
+            walkiePttBytes?.let { fields += FIELD_WALKIE_PTT to it }
+            walkiePttSignature?.let { fields += FIELD_WALKIE_PTT_SIGNATURE to it }
             val ciphertext = crypt(
                 encrypt = true, key, nonce, additionalData(groupID, epoch), GroupTlv.encode(fields)
             )
@@ -210,14 +226,14 @@ object GroupCrypto {
             )
         }?.takeIf { verifyNostrBinding(it, signingKey) }?.nostrPubkeyHex
 
-        // As on iOS, the last Crew Mode field of the right size counts and others are skipped.
-        fun crewField(field: Int, size: Int) =
+        // As on iOS, the last extension field of the right size counts and others are skipped.
+        fun lastField(field: Int, size: Int) =
             parsed.lastOrNull { it.type == field && it.value.size == size }?.value
         // Telemetry without a valid signature of its author is dropped. The text still counts.
-        val locationBytes = crewField(FIELD_CREW_LOCATION, CrewLocationBeacon.WIRE_SIZE)
-        val checkInBytes = crewField(FIELD_CREW_CHECK_IN, CrewCheckInPayload.WIRE_SIZE)
+        val locationBytes = lastField(FIELD_CREW_LOCATION, CrewLocationBeacon.WIRE_SIZE)
+        val checkInBytes = lastField(FIELD_CREW_CHECK_IN, CrewCheckInPayload.WIRE_SIZE)
         val telemetryIsSigned = (locationBytes != null || checkInBytes != null) &&
-            crewField(FIELD_CREW_TELEMETRY_SIGNATURE, 64)?.let { telemetrySignature ->
+            lastField(FIELD_CREW_TELEMETRY_SIGNATURE, 64)?.let { telemetrySignature ->
                 verify(
                     telemetrySignature,
                     crewTelemetrySigningContent(
@@ -231,6 +247,33 @@ object GroupCrypto {
                     signingKey
                 )
             } == true
+
+        // Walkie PTT metadata without a valid author signature or matching voice burst ID is dropped.
+        val walkiePttBytes = lastField(FIELD_WALKIE_PTT, WalkiePttPayload.WIRE_SIZE)
+        val walkiePttSignature = lastField(FIELD_WALKIE_PTT_SIGNATURE, 64)
+        val walkiePtt = if (walkiePttBytes != null && walkiePttSignature != null) {
+            WalkiePttPayload.decode(walkiePttBytes)?.takeIf { decoded ->
+                verify(
+                    walkiePttSignature,
+                    walkiePttSigningContent(
+                        envelope.groupID,
+                        envelope.epoch,
+                        messageID,
+                        timestampMs,
+                        walkiePttBytes
+                    ),
+                    signingKey
+                ) && run {
+                    val contentBurstID = RemoteMediaReference.parse(content)?.let { ref ->
+                        LiveVoiceManager.burstIDFromVoiceFileName(ref.fileName)
+                            ?: LiveVoiceManager.burstIDFromVoiceFileName(ref.localFileName)
+                    }
+                    contentBurstID == null || contentBurstID == decoded.burstIDHex
+                }
+            }
+        } else {
+            null
+        }
 
         return GroupMessagePlaintext(
             messageID,
@@ -246,7 +289,8 @@ object GroupCrypto {
                 )
             } else {
                 null
-            }
+            },
+            walkiePtt = walkiePtt
         )
     }
 
@@ -336,6 +380,28 @@ object GroupCrypto {
             location,
             byteArrayOf(checkIn.size.toByte()),
             checkIn
+        )
+    }
+
+    /** Bytes covered by a Walkie PTT v1 signature, binding the burst metadata to this message. */
+    internal fun walkiePttSigningContent(
+        groupID: ByteArray,
+        epoch: Long,
+        messageID: String,
+        timestampMs: Long,
+        pttBytes: ByteArray
+    ): ByteArray {
+        require(pttBytes.size <= 0xFF)
+        val messageIDBytes = messageID.toByteArray()
+        return concat(
+            WALKIE_PTT_DOMAIN,
+            groupID,
+            GroupTlv.epochData(epoch),
+            GroupTlv.uint32(messageIDBytes.size),
+            messageIDBytes,
+            GroupTlv.timestampData(timestampMs),
+            byteArrayOf(pttBytes.size.toByte()),
+            pttBytes
         )
     }
 

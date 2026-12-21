@@ -90,6 +90,18 @@ internal interface GroupEnvironment {
      * Returns false if it was not heard, so that the message still has to be appended.
      */
     fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean
+    /**
+     * Called when a fresh, unabsorbed group walkie-talkie voice reference arrives, so the app can
+     * fetch and auto-play it if tuned to this group.
+     */
+    fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean
+    ) = Unit
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)

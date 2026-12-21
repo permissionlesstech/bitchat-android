@@ -168,7 +168,9 @@ class GroupMessagePlaintext(
     /** Set only when the sender proved ownership of this Nostr key. */
     val senderNostrPubkeyHex: String?,
     /** Crew Mode pin and check-in, set only when the author signed them for this message. */
-    val crew: CrewTelemetry? = null
+    val crew: CrewTelemetry? = null,
+    /** Walkie PTT v1 metadata, set only when the author signed it for this message. */
+    val walkiePtt: WalkiePttPayload? = null
 )
 
 /** Proof that one person holds both an Ed25519 group signing key and a Nostr key. */

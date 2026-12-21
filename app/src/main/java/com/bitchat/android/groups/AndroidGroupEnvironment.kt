@@ -29,6 +29,7 @@ import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,7 +53,7 @@ internal class AndroidGroupEnvironment(
     private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null
     private var identities: SecureIdentityStateManager? = null
-    private val fingerprints = mutableMapOf<String, String>()
+    private val fingerprints = ConcurrentHashMap<String, String>()
 
     private val mesh: MeshService
         get() = MeshServiceHolder.unifiedMeshService

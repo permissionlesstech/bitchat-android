@@ -62,9 +62,19 @@ internal class GroupMessageDelivery(
      * Sends [content] for a message the conversation already shows, such as a voice note that had
      * to be uploaded first. Returns false, without a word to the user, if it cannot be sent.
      */
-    fun sendPrepared(messageID: String, content: String, conversationID: String): Boolean {
+    fun sendPrepared(
+        messageID: String,
+        content: String,
+        conversationID: String,
+        walkiePtt: WalkiePttPayload? = null
+    ): Boolean {
         val sealed = seal(
-            conversationID, content, crew = null, reportsFailure = false, messageID = messageID
+            conversationID,
+            content,
+            crew = null,
+            walkiePtt = walkiePtt,
+            reportsFailure = false,
+            messageID = messageID
         ) ?: return false
         environment.setDeliveryStatus(messageID, initialStatus(sealed))
         environment.broadcastMessage(sealed.payload)
@@ -248,6 +258,7 @@ internal class GroupMessageDelivery(
         conversationID: String,
         content: String,
         crew: CrewTelemetry?,
+        walkiePtt: WalkiePttPayload? = null,
         reportsFailure: Boolean = true,
         includeNostrBinding: Boolean = true,
         messageID: String = UUID.randomUUID().toString().uppercase()
@@ -277,6 +288,7 @@ internal class GroupMessageDelivery(
                 epoch = group.epoch,
                 key = record.key.bytes,
                 crew = crew,
+                walkiePtt = walkiePtt,
                 sign = environment::sign
             )
         } catch (_: GroupCryptoException) {
