@@ -93,12 +93,12 @@ data class FavoriteControlMessage(
 
         fun parse(content: String): FavoriteControlMessage? {
             val trimmed = content.trim()
-            val parts = trimmed.split(":")
-            val isFavorite = when (parts[0]) {
-                FAVORITED -> true
-                UNFAVORITED -> false
+            val isFavorite = when {
+                trimmed == FAVORITED || trimmed.startsWith("$FAVORITED:") -> true
+                trimmed == UNFAVORITED || trimmed.startsWith("$UNFAVORITED:") -> false
                 else -> return null
             }
+            val parts = trimmed.split(":", limit = 6)
             val encodedKey = parts.getOrNull(1)?.trim().orEmpty()
             val npub = encodedKey
                 .takeIf { it.isNotEmpty() }

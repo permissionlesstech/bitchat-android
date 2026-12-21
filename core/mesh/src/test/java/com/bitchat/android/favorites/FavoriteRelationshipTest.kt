@@ -116,6 +116,13 @@ class FavoriteRelationshipTest {
         assertTrue(parsed.verifyMeshBinding(noiseKey, signingKey))
         assertTrue(parsed.verifyMeshBinding(noiseKey, null))
 
+        // Trailing extension tokens (e.g. iOS :ed25519=...) and extra colons leave parts[4] intact;
+        // non-marker messages and malformed prefixes return null without splitting.
+        val withTrailing = requireNotNull(FavoriteControlMessage.parse("$encoded:ed25519=ext:extra:colons"))
+        assertTrue(withTrailing.verifyMeshBinding(noiseKey, signingKey))
+        org.junit.Assert.assertNull(FavoriteControlMessage.parse("[FAVORITED]junk:$npub"))
+        org.junit.Assert.assertNull(FavoriteControlMessage.parse(":".repeat(1000)))
+
         // Rejects mismatched Noise key, mismatched/malformed signing key, bare npub, and [UNFAVORITED].
         assertFalse(parsed.verifyMeshBinding(ByteArray(32) { 0x33 }, signingKey))
         assertFalse(parsed.verifyMeshBinding(noiseKey, ByteArray(32) { 0x44 }))
