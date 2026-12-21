@@ -124,12 +124,12 @@ private fun WifiAwareSection(manager: DebugSettingsManager) {
             checked = verbose,
             onCheckedChange = manager::setWifiAwareVerbose
         )
-        SheetCardDivider()
+        SheetCardDivider(startInset = SheetRowHorizontal)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_discovered), discovered.size.toString())
         discovered.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, nickname) ->
             WifiAwarePeer(if (nickname.isBlank()) peerID else "$nickname ${peerID.take(8)}")
         }
-        SheetCardDivider()
+        SheetCardDivider(startInset = SheetRowHorizontal)
         DebugValueRow(stringResource(R.string.debug_wifi_aware_connected), connected.size.toString())
         connected.entries.take(MAX_WIFI_AWARE_ROWS).forEach { (peerID, address) ->
             WifiAwarePeer("${peerID.take(8)} $address")

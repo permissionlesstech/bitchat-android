@@ -64,13 +64,20 @@ internal fun List<DebugMessage>.toMeshLogLines(): List<DebugLogLine> =
 internal fun List<TorLogLine>.toTorLogLines(): List<DebugLogLine> =
     asReversed().map { DebugLogLine(it.id, it.timestampMs, it.text, it.isError) }
 
+@Composable
+internal fun rememberLogTimeFormatter(): (Long) -> String {
+    val format = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
+    return remember(format) { { timestampMs -> format.format(Date(timestampMs)) } }
+}
+
 /** [lines] newest first, so the latest event is visible without scrolling. */
 internal fun LazyListScope.debugLogsTab(
     manager: DebugSettingsManager,
     source: DebugLogSource,
     onSelectSource: (DebugLogSource) -> Unit,
     lines: List<DebugLogLine>,
-    emptyText: String
+    emptyText: String,
+    formatTime: (Long) -> String
 ) {
     item(key = "log_source") {
         Box(Modifier.padding(start = AboutHorizontalPadding, end = AboutHorizontalPadding, top = 20.dp)) {
@@ -114,7 +121,7 @@ internal fun LazyListScope.debugLogsTab(
         key = { it.id },
         emptyText = emptyText
     ) { index, line ->
-        LogRow(line, isFirst = index == 0, isLast = index == lines.lastIndex)
+        LogRow(line, isFirst = index == 0, isLast = index == lines.lastIndex, formatTime = formatTime)
     }
 }
 
@@ -161,10 +168,13 @@ private fun TorStatusCard() {
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.onSurface
                 )
-                val port = tor.currentSocksAddress()?.port
+                val port = status.socksPort ?: tor.currentSocksAddress()?.port
                 DebugCaption(
-                    if (status.mode == TorMode.OFF || port == null) stringResource(R.string.debug_tor_off_hint)
-                    else stringResource(R.string.debug_tor_socks_fmt, port)
+                    when {
+                        status.mode == TorMode.OFF -> stringResource(R.string.debug_tor_off_hint)
+                        port != null -> stringResource(R.string.debug_tor_socks_fmt, port)
+                        else -> stringResource(R.string.about_tor_route)
+                    }
                 )
             }
             Row(
@@ -189,9 +199,13 @@ private fun TorStatusCard() {
 }
 
 @Composable
-private fun LogRow(line: DebugLogLine, isFirst: Boolean, isLast: Boolean) {
+private fun LogRow(
+    line: DebugLogLine,
+    isFirst: Boolean,
+    isLast: Boolean,
+    formatTime: (Long) -> String
+) {
     val colorScheme = MaterialTheme.colorScheme
-    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -204,7 +218,7 @@ private fun LogRow(line: DebugLogLine, isFirst: Boolean, isLast: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = remember(line.timestampMs) { timeFormat.format(Date(line.timestampMs)) },
+            text = remember(line.timestampMs, formatTime) { formatTime(line.timestampMs) },
             fontFamily = BitchatFontFamily,
             fontSize = 11.sp,
             lineHeight = 16.sp,

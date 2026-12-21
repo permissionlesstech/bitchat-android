@@ -1,6 +1,9 @@
 package com.bitchat.android.ui.debug
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -268,7 +272,15 @@ internal fun DebugSlider(
     onCommit: (Int) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    var draft by remember { mutableStateOf<Int?>(null) }
+    val interactionSource = remember { MutableInteractionSource() }
+    var draft by remember(value) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Cancel || interaction is DragInteraction.Cancel) {
+                draft = null
+            }
+        }
+    }
     val shown = draft ?: value
     val labelText = label(shown)
     val trailing = valueText?.invoke(shown)
@@ -299,6 +311,7 @@ internal fun DebugSlider(
                 draft = null
             },
             valueRange = range.first.toFloat()..range.last.toFloat(),
+            interactionSource = interactionSource,
             colors = SliderDefaults.colors(
                 thumbColor = colorScheme.primary,
                 activeTrackColor = colorScheme.primary,

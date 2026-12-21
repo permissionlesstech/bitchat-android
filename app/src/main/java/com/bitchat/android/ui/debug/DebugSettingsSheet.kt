@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -59,18 +61,28 @@ fun DebugSettingsSheet(
     if (!isPresented) return
 
     val manager = remember { DebugSettingsManager.getInstance() }
-    // Kept here rather than in the tab: both outlive switching to another tab and back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Kept here rather than in the tab: they outlive switching to another tab and back.
     val graphState = remember { MeshGraphState() }
     val traffic = remember { TrafficHistory() }
-    DisposableEffect(manager) {
-        manager.setDebugSheetVisible(true)
-        onDispose { manager.setDebugSheetVisible(false) }
-    }
-    LaunchedEffect(manager, meshService) {
-        while (true) {
-            publishConnections(manager, meshService)
-            traffic.sample(manager)
-            delay(1_000L)
+    var knownPeerByAddress by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var knownNicknames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(manager, meshService, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            manager.setDebugSheetVisible(true)
+            try {
+                while (true) {
+                    val snapshot = pollDebugState(manager, meshService)
+                    val mergedPeers = knownPeerByAddress + snapshot.peerByAddress
+                    if (mergedPeers != knownPeerByAddress) knownPeerByAddress = mergedPeers
+                    val mergedNicks = knownNicknames + snapshot.nicknames
+                    if (mergedNicks != knownNicknames) knownNicknames = mergedNicks
+                    traffic.sample(manager, refresh = false)
+                    delay(1_000L)
+                }
+            } finally {
+                manager.setDebugSheetVisible(false)
+            }
         }
     }
 
@@ -93,9 +105,11 @@ fun DebugSettingsSheet(
             )
             val listState = listStates.getValue(tab)
             when (tab) {
-                DebugTab.MESH -> MeshTab(listState, manager, meshService, graphState, traffic)
+                DebugTab.MESH -> MeshTab(
+                    listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
+                )
                 DebugTab.RADIO -> RadioTab(listState, manager, meshService)
-                DebugTab.LOGS -> LogsTab(listState, manager)
+                DebugTab.LOGS -> LogsTab(manager)
                 DebugTab.APP -> AppTab(listState)
             }
         }
@@ -118,7 +132,9 @@ private fun MeshTab(
     manager: DebugSettingsManager,
     meshService: BluetoothMeshService,
     graphState: MeshGraphState,
-    traffic: TrafficHistory
+    traffic: TrafficHistory,
+    knownPeerByAddress: Map<String, String>,
+    knownNicknames: Map<String, String>
 ) {
     val connectedDevices by manager.connectedDevices.collectAsStateWithLifecycle()
     val scanResults by manager.scanResults.collectAsStateWithLifecycle()
@@ -128,7 +144,17 @@ private fun MeshTab(
         noScanResults = stringResource(R.string.debug_no_scan_results)
     )
     TabList(listState) {
-        debugMeshTab(manager, meshService, graphState, traffic, connectedDevices, orderedScanResults, text)
+        debugMeshTab(
+            manager,
+            meshService,
+            graphState,
+            traffic,
+            connectedDevices,
+            orderedScanResults,
+            knownPeerByAddress,
+            knownNicknames,
+            text
+        )
     }
 }
 
@@ -143,8 +169,12 @@ private fun RadioTab(
 }
 
 @Composable
-private fun LogsTab(listState: LazyListState, manager: DebugSettingsManager) {
+private fun LogsTab(manager: DebugSettingsManager) {
     var source by rememberSaveable { mutableStateOf(DebugLogSource.MESH) }
+    val listStates = DebugLogSource.entries.associateWith {
+        rememberSaveable(it, saver = LazyListState.Saver) { LazyListState() }
+    }
+    val formatTime = rememberLogTimeFormatter()
     val lines = when (source) {
         DebugLogSource.MESH -> {
             val messages by manager.debugMessages.collectAsStateWithLifecycle()
@@ -157,8 +187,15 @@ private fun LogsTab(listState: LazyListState, manager: DebugSettingsManager) {
         }
     }
     val emptyText = stringResource(R.string.debug_log_empty)
-    TabList(listState) {
-        debugLogsTab(manager, source, onSelectSource = { source = it }, lines = lines, emptyText = emptyText)
+    TabList(listStates.getValue(source)) {
+        debugLogsTab(
+            manager = manager,
+            source = source,
+            onSelectSource = { source = it },
+            lines = lines,
+            emptyText = emptyText,
+            formatTime = formatTime
+        )
     }
 }
 
@@ -173,11 +210,16 @@ private fun AppTab(listState: LazyListState) {
     TabList(listState) { debugAppTab(info) }
 }
 
-/** The mesh service has no callbacks for these, so the screen polls while it is open. */
-private suspend fun publishConnections(
+private data class PolledPeerLabels(
+    val peerByAddress: Map<String, String>,
+    val nicknames: Map<String, String>
+)
+
+/** The mesh service has no callbacks for these, so the screen polls while it is visible. */
+private suspend fun pollDebugState(
     manager: DebugSettingsManager,
     meshService: BluetoothMeshService
-) = withContext(Dispatchers.Default) {
+): PolledPeerLabels = withContext(Dispatchers.Default) {
     val peerByAddress = meshService.getDeviceAddressToPeerMapping()
     val nicknames = meshService.getPeerNicknames()
     manager.updateConnectedDevices(
@@ -198,4 +240,9 @@ private suspend fun publishConnections(
         WifiAwareController.discoveredPeers.value.associateWith { knownPeers[it] ?: "" }
     )
     manager.updateWifiAwareConnected(WifiAwareController.connectedPeers.value)
+    manager.refreshTrafficStats()
+    PolledPeerLabels(
+        peerByAddress = peerByAddress,
+        nicknames = nicknames.filterValues { it.isNotBlank() }
+    )
 }

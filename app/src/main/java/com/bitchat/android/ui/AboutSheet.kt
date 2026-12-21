@@ -632,7 +632,13 @@ fun AboutSheet(
                                         },
                                         enabled = torAvailable,
                                         statusIndicator = if (torMode.value == TorMode.ON) {
-                                            { TorStatusDot(torStatus) }
+                                            {
+                                                // The preference flips before Arti reacts, so avoid flashing "off".
+                                                TorStatusDot(
+                                                    if (torStatus.mode == TorMode.OFF) torStatus.copy(mode = TorMode.ON)
+                                                    else torStatus
+                                                )
+                                            }
                                         } else null
                                     )
 

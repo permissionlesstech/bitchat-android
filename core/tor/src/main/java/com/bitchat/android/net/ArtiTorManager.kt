@@ -70,7 +70,8 @@ class ArtiTorManager internal constructor(
         val mode: TorMode = TorMode.OFF,
         val running: Boolean = false,
         val bootstrapPercent: Int = 0,
-        val state: TorState = TorState.OFF
+        val state: TorState = TorState.OFF,
+        val socksPort: Int? = null
     )
 
     companion object {
@@ -326,7 +327,8 @@ class ArtiTorManager internal constructor(
                             mode = TorMode.OFF,
                             running = false,
                             bootstrapPercent = 0,
-                            state = TorState.STOPPING
+                            state = TorState.STOPPING,
+                            socksPort = null
                         )
                         stopArti()
                         waitForStateTransition(target = TorState.OFF, timeoutMs = STOP_TIMEOUT_MS)
@@ -335,7 +337,8 @@ class ArtiTorManager internal constructor(
                             mode = TorMode.OFF,
                             running = false,
                             bootstrapPercent = 0,
-                            state = TorState.OFF
+                            state = TorState.OFF,
+                            socksPort = null
                         )
                         currentSocksPort = DEFAULT_SOCKS_PORT
                         bindRetryAttempts = 0
@@ -350,13 +353,14 @@ class ArtiTorManager internal constructor(
                         }
                         bindRetryAttempts = 0
                         lifecycleState = LifecycleState.STARTING
+                        socksAddr = InetSocketAddress("127.0.0.1", currentSocksPort)
                         _statusFlow.value = _statusFlow.value.copy(
                             mode = TorMode.ON,
                             running = false,
                             bootstrapPercent = 0,
-                            state = TorState.STARTING
+                            state = TorState.STARTING,
+                            socksPort = currentSocksPort
                         )
-                        socksAddr = InetSocketAddress("127.0.0.1", currentSocksPort)
                         resetNetworkConnections()
                         startArti(application, useDelay = false)
                         launchPostBootstrapNetworkReset("Tor ON")
@@ -384,6 +388,7 @@ class ArtiTorManager internal constructor(
                     _statusFlow.value.state == TorState.RUNNING
                 ) {
                     socksAddr = InetSocketAddress("127.0.0.1", currentSocksPort)
+                    _statusFlow.update { it.copy(socksPort = currentSocksPort) }
                     Log.i(TAG, "$reason: proxy set to $socksAddr")
                     resetNetworkConnections()
                 }
@@ -428,6 +433,7 @@ class ArtiTorManager internal constructor(
                 currentSocksPort++
                 Log.w(TAG, "Port bind failed (attempt $bindRetryAttempts/$MAX_RETRY_ATTEMPTS), retrying with port $currentSocksPort")
                 socksAddr = InetSocketAddress("127.0.0.1", currentSocksPort)
+                _statusFlow.update { it.copy(socksPort = currentSocksPort) }
                 resetNetworkConnections()
                 startArti(application, useDelay = false)
             } else if (isBindError) {
@@ -511,7 +517,8 @@ class ArtiTorManager internal constructor(
         _statusFlow.value = _statusFlow.value.copy(
             running = false,
             bootstrapPercent = 0,
-            state = TorState.STOPPING
+            state = TorState.STOPPING,
+            socksPort = null
         )
     }
 

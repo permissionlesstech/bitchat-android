@@ -44,7 +44,9 @@ private fun InstallInfoSection(info: DistributionInfo?) {
         DebugValueRow("Signing", info.signingChannel)
     }
 
-    val fingerprint = info?.certificateSha256
+    if (info == null) return
+
+    val fingerprint = info.certificateSha256
     val context = LocalContext.current
     DebugSectionHeader(
         label = "Certificate SHA-256",

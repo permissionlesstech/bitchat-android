@@ -93,9 +93,9 @@ internal class TrafficHistory {
     var outgoing by mutableStateOf(emptyMap<TrafficGrouping, TrafficData>())
         private set
 
-    /** Call once per second. */
-    fun sample(manager: DebugSettingsManager) {
-        manager.refreshTrafficStats()
+    /** Call once per second. Pass [refresh] = false when stats were already refreshed off-main. */
+    fun sample(manager: DebugSettingsManager, refresh: Boolean = true) {
+        if (refresh) manager.refreshTrafficStats()
         val stats = manager.relayStats.value
 
         fun data(

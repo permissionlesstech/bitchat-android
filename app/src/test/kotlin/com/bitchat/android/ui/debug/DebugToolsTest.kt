@@ -123,6 +123,16 @@ class DebugToolsTest {
     }
 
     @Test
+    fun `scan results deduplicate by address keeping the newest entry`() {
+        val older = DebugScanResult("old", "02:01", -80, null)
+        val newer = DebugScanResult("new", "02:01", -55, "peer1")
+
+        val ordered = listOf(older, newer).inStableOrder()
+        assertEquals(1, ordered.size)
+        assertEquals(newer, ordered.single())
+    }
+
+    @Test
     fun `sliders snap to the nearest step and stay in range`() {
         assertEquals(8, snapToStep(7.6f, 1..32, step = 1))
         assertEquals(400, snapToStep(403f, 128..1024, step = 16))

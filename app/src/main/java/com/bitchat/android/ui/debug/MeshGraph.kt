@@ -72,6 +72,7 @@ private const val SETTLE_STEPS = 400
 /** Room for a node and the label under it. */
 private const val EDGE_PADDING = 28f
 private const val TOUCH_RADIUS = 32f
+private const val MAX_ACTIVE_ROUTES = 32
 
 private class Node(val id: String, var label: String, var x: Float, var y: Float) {
     var vx = 0f
@@ -103,7 +104,7 @@ internal class MeshGraphState {
         val wasEmpty = nodes.isEmpty()
         nodes.keys.retainAll(newNodes.mapTo(HashSet()) { it.peerID })
         newNodes.forEachIndexed { index, node ->
-            val label = node.nickname ?: node.peerID.take(8)
+            val label = node.nickname?.takeIf { it.isNotBlank() } ?: node.peerID.take(8)
             val existing = nodes[node.peerID]
             if (existing != null) {
                 existing.label = label
@@ -140,7 +141,10 @@ internal class MeshGraphState {
     fun onEvent(event: MeshVisualEvent) {
         when (event) {
             is MeshVisualEvent.PacketActivity -> nodes[event.peerID]?.pulse = 1f
-            is MeshVisualEvent.RouteActivity -> if (event.route.size > 1) routes += event.route to 1f
+            is MeshVisualEvent.RouteActivity -> if (event.route.size > 1) {
+                if (routes.size >= MAX_ACTIVE_ROUTES) routes.removeAt(0)
+                routes += event.route to 1f
+            }
         }
         wakeUp()
     }
@@ -336,7 +340,13 @@ internal class MeshGraphState {
             val center = Offset(node.x.dp.toPx(), node.y.dp.toPx())
             val color = style.colorOf(node.id)
             val label = style.measureLabel(node.label)
-            val labelOrigin = Offset(center.x - label.size.width / 2f, center.y + 10.dp.toPx())
+            val labelMargin = 4.dp.toPx()
+            val labelOrigin = Offset(
+                x = (center.x - label.size.width / 2f)
+                    .coerceIn(labelMargin, (size.width - label.size.width - labelMargin).coerceAtLeast(labelMargin)),
+                y = (center.y + 10.dp.toPx())
+                    .coerceAtMost((size.height - label.size.height - 2.dp.toPx()).coerceAtLeast(0f))
+            )
             // Backed by the card color, so links passing behind do not strike the name through.
             drawRoundRect(
                 color = style.surfaceColor.copy(alpha = 0.85f),

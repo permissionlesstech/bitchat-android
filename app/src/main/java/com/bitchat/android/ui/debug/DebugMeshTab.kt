@@ -50,6 +50,8 @@ internal fun LazyListScope.debugMeshTab(
     traffic: TrafficHistory,
     connectedDevices: List<ConnectedDevice>,
     scanResults: List<DebugScanResult>,
+    knownPeerByAddress: Map<String, String>,
+    knownNicknames: Map<String, String>,
     text: DebugMeshText
 ) {
     item(key = "topology") {
@@ -63,7 +65,8 @@ internal fun LazyListScope.debugMeshTab(
     debugCardItems(
         keyPrefix = "device",
         items = connectedDevices,
-        key = { it.deviceAddress },
+        // A peer can hold both server and client links at the same BLE address.
+        key = { "${it.deviceAddress}:${it.connectionType}" },
         emptyText = text.noDevices
     ) { index, device ->
         if (index > 0) DeviceDivider()
@@ -72,7 +75,7 @@ internal fun LazyListScope.debugMeshTab(
 
     item(key = "traffic") {
         DebugSectionHeader(stringResource(R.string.debug_traffic))
-        TrafficCard(manager, traffic, connectedDevices)
+        TrafficCard(manager, traffic, connectedDevices, knownPeerByAddress, knownNicknames)
     }
 
     item(key = "scan_header") {
@@ -98,7 +101,9 @@ internal class DebugMeshText(val noDevices: String, val noScanResults: String)
  * address.
  */
 internal fun List<DebugScanResult>.inStableOrder(): List<DebugScanResult> =
-    sortedWith(compareBy({ it.peerID == null }, { it.deviceAddress }))
+    asReversed()
+        .distinctBy { it.deviceAddress }
+        .sortedWith(compareBy({ it.peerID == null }, { it.deviceAddress }))
 
 @Composable
 private fun DeviceDivider() {
@@ -174,7 +179,10 @@ private fun TopologyCard(
                             .size(8.dp)
                             .background(colorOf(node.peerID), CircleShape)
                     )
-                    DebugCaption(listOfNotNull(node.nickname, node.peerID.take(8)).joinToString(" "))
+                    DebugCaption(
+                        listOfNotNull(node.nickname?.takeIf { it.isNotBlank() }, node.peerID.take(8))
+                            .joinToString(" ")
+                    )
                 }
             }
         }
@@ -195,9 +203,9 @@ private fun ConnectedDeviceRow(device: ConnectedDevice, onDisconnect: () -> Unit
             ?: device.peerID
             ?: stringResource(R.string.unknown),
         subtitle = listOfNotNull(
-            device.peerID.takeIf { !device.nickname.isNullOrBlank() }?.plus(direct),
+            device.peerID.takeIf { !device.nickname.isNullOrBlank() },
             addressAndSignal(device.deviceAddress, device.rssi),
-            role
+            "$role$direct"
         ).joinToString("\n"),
         actionLabel = stringResource(R.string.debug_disconnect),
         actionColor = MaterialTheme.colorScheme.error,
@@ -227,16 +235,34 @@ private fun deviceColor(peerID: String?) =
 private fun TrafficCard(
     manager: DebugSettingsManager,
     traffic: TrafficHistory,
-    connectedDevices: List<ConnectedDevice>
+    connectedDevices: List<ConnectedDevice>,
+    knownPeerByAddress: Map<String, String>,
+    knownNicknames: Map<String, String>
 ) {
     val relayEnabled by manager.packetRelayEnabled.collectAsStateWithLifecycle()
     val graph by remember { MeshGraphService.getInstance() }.graphState.collectAsStateWithLifecycle()
     var grouping by rememberSaveable { mutableStateOf(TrafficGrouping.OVERALL) }
     var highlightedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val nicknames = remember(graph) { graph.nodes.associate { it.peerID to it.nickname } }
-    val peerByAddress = remember(connectedDevices) {
-        connectedDevices.associate { it.deviceAddress to it.peerID }
+    val nicknames = remember(graph, connectedDevices, knownNicknames) {
+        buildMap {
+            graph.nodes.forEach { node ->
+                node.nickname?.takeIf { it.isNotBlank() }?.let { put(node.peerID, it) }
+            }
+            putAll(knownNicknames)
+            connectedDevices.forEach { device ->
+                val peerID = device.peerID ?: return@forEach
+                device.nickname?.takeIf { it.isNotBlank() }?.let { put(peerID, it) }
+            }
+        }
+    }
+    val peerByAddress = remember(connectedDevices, knownPeerByAddress) {
+        buildMap {
+            putAll(knownPeerByAddress)
+            connectedDevices.forEach { device ->
+                device.peerID?.let { put(device.deviceAddress, it) }
+            }
+        }
     }
 
     fun peerName(peerID: String): String = nicknames[peerID]?.takeIf { it.isNotBlank() } ?: peerID.take(8)
