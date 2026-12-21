@@ -115,8 +115,8 @@ internal data class WalkieDeckColors(
             chipTuned = null,
             ghost = Color(0xFFB3BCB2),
             glyph = Color(0xFF1F5C2A),
-            glyphLit = null,
-            glyphCancel = Color(0xFF3A0805)
+            glyphLit = Color.White,
+            glyphCancel = Color.White
         )
 
         /** White card and ink on the page's own paper: the key is a solid button, as elsewhere. */
