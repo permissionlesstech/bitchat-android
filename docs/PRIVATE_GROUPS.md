@@ -183,7 +183,7 @@ still shown.
   and mesh devices do not cache `0x05` silent-telemetry packets in the 6-hour gossip
   store, so live pins neither outlive their short TTL nor evict group chat messages.
 - **Live sharing.** Android shares a live location rather than single pins. The user
-  turns sharing on per group for 10 minutes, 1 hour (the default), 8 hours or until
+  turns sharing on per group for 1 hour (the default), 3 hours, 8 hours or until
   they stop. While a share lasts, the device asks for a location update every 10
   seconds and sends a pin every 10 seconds, with a fix at most 30 seconds old. The
   first pin goes out as soon as there is a fix, waiting up to 30 seconds. Each pin
@@ -215,7 +215,7 @@ still shown.
   seconds per group, which keeps relay traffic within limits. A check-in with a pin goes
   to both at once. A check-in without a pin is queued like any message.
 - **Radar.** The sheet shows anyone who sent *SOS* or *Need help* first, then our own
-  sharing: a card with the switch and the duration while off, and one slim bar with the
+  sharing: a card with the switch and the duration while off, and one row with the
   time left and the switch while on. The radar follows, centered on our own last pin, or,
   while we do not share, on our position read on the device if the app's location
   setting allows it. Without a position of ours it still shows the crew around one

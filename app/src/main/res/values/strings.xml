@@ -119,15 +119,18 @@
     <string name="crew_share_live" tools:ignore="MissingTranslation">Sharing live</string>
     <string name="cd_crew_share_duration" tools:ignore="MissingTranslation">%1$s. Change how long to share</string>
     <string name="crew_share_locating" tools:ignore="MissingTranslation">Finding your location…</string>
-    <string name="crew_share_no_fix" tools:ignore="MissingTranslation">No fix yet. Try outdoors.</string>
+    <string name="crew_share_no_fix" tools:ignore="MissingTranslation">No fix. Try outdoors.</string>
     <string name="crew_share_unavailable" tools:ignore="MissingTranslation">Location unavailable</string>
     <string name="crew_share_not_sent" tools:ignore="MissingTranslation">Location not sent</string>
-    <string name="crew_share_for" tools:ignore="MissingTranslation">Share for</string>
-    <string name="crew_share_duration_10_min" tools:ignore="MissingTranslation">10 min</string>
     <string name="crew_share_duration_1_h" tools:ignore="MissingTranslation">1 h</string>
+    <string name="crew_share_duration_3_h" tools:ignore="MissingTranslation">3 h</string>
     <string name="crew_share_duration_8_h" tools:ignore="MissingTranslation">8 h</string>
     <string name="crew_share_duration_until_stopped" tools:ignore="MissingTranslation">Until I stop</string>
-    <string name="crew_share_note" tools:ignore="MissingTranslation">Encrypted, group only. Gone %1$s after you stop.</string>
+    <plurals name="cd_crew_share_duration_hours" tools:ignore="MissingTranslation">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="crew_share_note" tools:ignore="MissingTranslation">Group only. Gone %1$s after you stop.</string>
     <string name="crew_just_now" tools:ignore="MissingTranslation">just now</string>
     <plurals name="crew_minutes_left" tools:ignore="MissingTranslation">
         <item quantity="one">%d min left</item>
@@ -146,12 +149,12 @@
         <item quantity="other">%d seconds</item>
     </plurals>
     <string name="crew_location_needed" tools:ignore="MissingTranslation">Needs location permission.</string>
-    <string name="crew_location_permission_blocked" tools:ignore="MissingTranslation">Location permission denied.</string>
-    <string name="crew_location_system_off" tools:ignore="MissingTranslation">Device location is off.</string>
+    <string name="crew_location_permission_blocked" tools:ignore="MissingTranslation">Location denied.</string>
+    <string name="crew_location_system_off" tools:ignore="MissingTranslation">Location is off.</string>
     <string name="crew_allow" tools:ignore="MissingTranslation">Allow</string>
     <string name="crew_open_settings" tools:ignore="MissingTranslation">Open settings</string>
-    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Check-ins go to the group as a message.</string>
-    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Check-ins go to the group with your location.</string>
+    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Check-ins are sent as a message.</string>
+    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Check-ins are sent with your location.</string>
     <string name="crew_status_safe" tools:ignore="MissingTranslation">Safe</string>
     <string name="crew_status_moving" tools:ignore="MissingTranslation">Moving</string>
     <string name="crew_status_at_meetup" tools:ignore="MissingTranslation">At meetup</string>
@@ -168,7 +171,6 @@
     <string name="crew_members" tools:ignore="MissingTranslation">Crew</string>
     <string name="crew_you" tools:ignore="MissingTranslation">You</string>
     <string name="crew_not_checked_in" tools:ignore="MissingTranslation">Not checked in</string>
-    <string name="crew_member_check_in" tools:ignore="MissingTranslation">%1$s · %2$s</string>
     <string name="crew_member_is_center" tools:ignore="MissingTranslation">center</string>
     <string name="crew_member_from" tools:ignore="MissingTranslation">from %1$s</string>
     <string name="cd_crew_member_from" tools:ignore="MissingTranslation">%1$s, %2$s from %3$s</string>

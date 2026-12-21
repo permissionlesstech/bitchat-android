@@ -237,8 +237,8 @@ data class CrewShare(val duration: CrewShareDuration, val untilMs: Long?) {
 
 /** For how long the user shares their live location. */
 enum class CrewShareDuration(val durationMs: Long?) {
-    TEN_MINUTES(10 * 60_000L),
     ONE_HOUR(60 * 60_000L),
+    THREE_HOURS(3 * 60 * 60_000L),
     EIGHT_HOURS(8 * 60 * 60_000L),
     /** As long as the crew is out: until the user stops, leaves the group or the app stops. */
     UNTIL_STOPPED(null);
