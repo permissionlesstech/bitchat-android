@@ -1,5 +1,6 @@
 package com.bitchat.android.nostr
 
+import android.app.Application
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,11 +21,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class NostrRelayBackgroundRecoveryRobolectricTest {
 
     private val dispatcher = StandardTestDispatcher()
@@ -35,6 +38,7 @@ class NostrRelayBackgroundRecoveryRobolectricTest {
 
     @After
     fun tearDown() {
+        NostrRelayManager.clearPendingGiftWraps()
         LiveLocationPrivacyGate.update(false)
         scope.cancel()
     }

@@ -1,6 +1,7 @@
 package com.bitchat.android.geohash
 
 import android.Manifest
+import android.app.Application
 import android.content.Context
 import android.location.Location
 import android.location.LocationListener
@@ -36,7 +37,7 @@ import java.util.function.Consumer
 
 /** Synthetic coordinates near 0°/0° only. No real location is read. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.P])
+@Config(sdk = [Build.VERSION_CODES.P], application = Application::class)
 class SystemLocationProviderTest {
 
     @After
@@ -236,7 +237,7 @@ class SystemLocationProviderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.R])
+    @Config(sdk = [34], application = Application::class)
     fun `requestFreshLocation on API 30 does not query second provider after first completes`() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(
@@ -288,7 +289,7 @@ class SystemLocationProviderTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.R])
+    @Config(sdk = [34], application = Application::class)
     fun `requestFreshLocation on API 30 finishes with null when first returns null and second throws`() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(
