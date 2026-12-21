@@ -407,7 +407,10 @@ class MeshForegroundService : Service() {
         val meshStateChanged = meshActive != lastNotifiedMeshRunning
         if (canRunInBackground()) {
             val nowMs = android.os.SystemClock.elapsedRealtime()
-            if (sharingChanged || meshStateChanged || shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)) {
+            val peerCountChanged = meshActive && lastNotifiedPeerCount != count
+            val peerCountShouldUpdate = meshActive &&
+                shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)
+            if (sharingChanged || meshStateChanged || peerCountShouldUpdate) {
                 pendingNotificationJob?.cancel()
                 pendingNotificationJob = null
                 startForegroundCompat(buildNotification(count, sharing, meshRunning = meshActive), sharing)
@@ -415,7 +418,7 @@ class MeshForegroundService : Service() {
                 lastNotifiedMeshRunning = meshActive
                 lastNotifiedSharing = sharing
                 lastNotificationUpdateAtMs = nowMs
-            } else if (lastNotifiedPeerCount != count) {
+            } else if (peerCountChanged) {
                 val remainingMs = (minNotificationUpdateIntervalMs - (nowMs - lastNotificationUpdateAtMs)).coerceAtLeast(1L)
                 pendingNotificationJob?.cancel()
                 pendingNotificationJob = scope.launch {

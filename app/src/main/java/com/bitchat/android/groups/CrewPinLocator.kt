@@ -145,8 +145,12 @@ internal class CrewPinLocator(
         if (!access.accepts(token) || !hasHardwareAccess()) return CrewFixResult.Unavailable
         val fix = location?.toFix()?.takeIf { isFresh(it, MAX_FIX_AGE_MS) }
             ?: return CrewFixResult.TimedOut
-        // Stored only if reading was not revoked in the meantime.
-        access.runIfAllowed(token) { lastFix = fix }
+        // Stored only if reading was not revoked in the meantime and it does not downgrade a fresher fix.
+        access.runIfAllowed(token) {
+            if (shouldAcceptFix(lastFix, fix)) {
+                lastFix = fix
+            }
+        }
         return CrewFixResult.Found(fix)
     }
 
@@ -190,6 +194,8 @@ internal class CrewPinLocator(
         internal const val COARSE_SUPERSEDE_AGE_MS = 15_000L
         /** Minimum elapsed time before a modestly noisier fix replaces the current one. */
         internal const val MINOR_ACCURACY_DRIFT_AGE_MS = 5_000L
+        /** Accuracy ceiling (meters) treated as usable outdoor/GPS precision after moving. */
+        internal const val GOOD_GPS_ACCURACY_METERS = 25f
 
         /**
          * Prevents coarse network fixes from clobbering a recent accurate GPS fix when both
@@ -206,7 +212,8 @@ internal class CrewPinLocator(
             if (!prevAcc.isFinite()) return true
             if (!candAcc.isFinite()) return false
             if (candAcc <= prevAcc) return true
-            return deltaMs >= MINOR_ACCURACY_DRIFT_AGE_MS && candAcc <= prevAcc * 2f
+            return deltaMs >= MINOR_ACCURACY_DRIFT_AGE_MS &&
+                candAcc <= maxOf(prevAcc * 2f, GOOD_GPS_ACCURACY_METERS)
         }
 
         /** The battery level for a pin, or null when the device does not report one. */

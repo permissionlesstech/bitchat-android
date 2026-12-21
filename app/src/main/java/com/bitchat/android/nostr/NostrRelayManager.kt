@@ -1098,12 +1098,13 @@ class NostrRelayManager internal constructor(
         if (deliveryGuard?.invoke() == false) return false
 
         if (!queueWhenOffline) {
+            val targetSet = targetRelays.toSet()
             var dispatched = false
             val allowed = runNetworkAction(liveLocationToken) {
                 if (deliveryGuard?.invoke() == false) return@runNetworkAction
-                val connectedTargets = targetRelays.mapNotNull { relayUrl ->
-                    connections[relayUrl]?.let { relayUrl to it }
-                }
+                val connectedTargets = relays.value
+                    .filter { it.isConnected && it.url in targetSet }
+                    .mapNotNull { relay -> connections[relay.url]?.let { relay.url to it } }
                 if (connectedTargets.isEmpty()) return@runNetworkAction
                 dispatched = true
                 scope.launch {

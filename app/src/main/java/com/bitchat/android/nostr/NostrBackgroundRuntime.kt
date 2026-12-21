@@ -10,6 +10,7 @@ import com.bitchat.android.mesh.PowerManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
@@ -30,6 +31,8 @@ import kotlin.random.asKotlinRandom
  */
 object NostrBackgroundRuntime {
     private const val TAG = "NostrBackground"
+    private const val ACCOUNT_DM_SUBSCRIBE_INITIAL_RETRY_MS = 5_000L
+    private const val ACCOUNT_DM_SUBSCRIBE_MAX_RETRY_MS = 60_000L
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val random = SecureRandom().asKotlinRandom()
@@ -39,6 +42,7 @@ object NostrBackgroundRuntime {
 
     @Volatile private var initialized = false
     @Volatile private var accountDmSubscribedPubkey: String? = null
+    private var accountDmSubscribeRetryJob: Job? = null
     @Volatile private var activeGeohash: String? = null
     @Volatile private var activeGeohashLiveToken: Long? = null
     @Volatile private var conversationGeohash: String? = null
@@ -84,7 +88,11 @@ object NostrBackgroundRuntime {
         if (!initialized) return
         // A retry for the previous identity's list must not outlive it.
         dmRelayListRetry.cancel()
-        accountDmSubscribedPubkey = null
+        synchronized(lock) {
+            accountDmSubscribedPubkey = null
+            accountDmSubscribeRetryJob?.cancel()
+            accountDmSubscribeRetryJob = null
+        }
         subscriptions.unsubscribeAllOwned()
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
@@ -105,8 +113,10 @@ object NostrBackgroundRuntime {
         synchronized(lock) {
             if (!initialized) return
             initialized = false
+            accountDmSubscribedPubkey = null
+            accountDmSubscribeRetryJob?.cancel()
+            accountDmSubscribeRetryJob = null
         }
-        accountDmSubscribedPubkey = null
         dmRelayListRetry.cancel()
         scope.coroutineContext.cancelChildren()
         activeGeohash = null
@@ -132,32 +142,76 @@ object NostrBackgroundRuntime {
         )
     }
 
-    private fun ensureAccountDmSubscribed() {
+    private fun ensureAccountDmSubscribed(fromRetry: Boolean = false) {
         if (!initialized) return
         val identity = runCatching {
             NostrIdentityBridge.getCurrentNostrIdentity(application)
         }.onFailure {
-            Log.w(TAG, "Account Nostr identity unavailable during subscribe; will retry on relay connect")
-        }.getOrNull() ?: return
+            Log.w(TAG, "Account Nostr identity unavailable during subscribe; scheduling retry")
+        }.getOrNull()
+        if (identity == null) {
+            if (!fromRetry) scheduleAccountDmSubscribeRetry()
+            return
+        }
         val shouldSubscribe = synchronized(lock) {
             if (!initialized || accountDmSubscribedPubkey == identity.publicKeyHex) {
                 false
             } else {
                 accountDmSubscribedPubkey = identity.publicKeyHex
+                if (!fromRetry) {
+                    accountDmSubscribeRetryJob?.cancel()
+                }
+                accountDmSubscribeRetryJob = null
                 true
             }
         }
         if (shouldSubscribe) {
-            subscriptions.subscribeGiftWraps(
-                pubkey = identity.publicKeyHex,
-                sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
-                id = "chat-messages",
-                handler = { event ->
-                    eventProcessor.onAccountDm(event, identity)
+            try {
+                subscriptions.subscribeGiftWraps(
+                    pubkey = identity.publicKeyHex,
+                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
+                    id = "chat-messages",
+                    handler = { event ->
+                        eventProcessor.onAccountDm(event, identity)
+                    }
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to subscribe account DM gift wraps; scheduling retry: ${e.message}")
+                synchronized(lock) {
+                    if (accountDmSubscribedPubkey == identity.publicKeyHex) {
+                        accountDmSubscribedPubkey = null
+                    }
                 }
-            )
+                if (!fromRetry) scheduleAccountDmSubscribeRetry()
+                return
+            }
         }
         publishDmRelayListIfConnected()
+    }
+
+    private fun scheduleAccountDmSubscribeRetry() {
+        synchronized(lock) {
+            if (!initialized || accountDmSubscribedPubkey != null || accountDmSubscribeRetryJob?.isActive == true) {
+                return
+            }
+            accountDmSubscribeRetryJob = scope.launch {
+                var backoffMs = ACCOUNT_DM_SUBSCRIBE_INITIAL_RETRY_MS
+                try {
+                    while (initialized && accountDmSubscribedPubkey == null) {
+                        delay(backoffMs)
+                        if (!initialized || accountDmSubscribedPubkey != null) break
+                        ensureAccountDmSubscribed(fromRetry = true)
+                        backoffMs = (backoffMs * 2).coerceAtMost(ACCOUNT_DM_SUBSCRIBE_MAX_RETRY_MS)
+                    }
+                } finally {
+                    synchronized(lock) {
+                        if (accountDmSubscribeRetryJob === coroutineContext[Job]) {
+                            accountDmSubscribeRetryJob = null
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun observeDirectMessageRelayConnectivity() {
