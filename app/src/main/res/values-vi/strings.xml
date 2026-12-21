@@ -121,13 +121,10 @@
 
     <!-- Mô tả nội dung chung -->
     <string name="cd_warning">Cảnh báo</string>
-    <string name="cd_unread_message">Tin nhắn chưa đọc</string>
     <string name="cd_open_map">Mở bản đồ</string>
     <string name="cd_remove_bookmark">Xóa bookmark</string>
     <string name="cd_teleport">Dịch chuyển</string>
     <string name="cd_leave_channel">Rời khỏi kênh</string>
-    <string name="cd_reachable_via_nostr">Có thể tiếp cận qua Nostr</string>
-    <string name="cd_offline_favorite">Yêu thích (ngoại tuyến)</string>
     <string name="cd_decrease_precision">Giảm độ chính xác</string>
     <string name="cd_increase_precision">Tăng độ chính xác</string>
     <string name="cd_scroll_to_bottom">Cuộn xuống dưới</string>
@@ -238,7 +235,6 @@
     <string name="try_again">Thử lại</string>
     <string name="grant_permissions">Cấp quyền</string>
     <string name="location_tracking_warning">bitchat KHÔNG theo dõi vị trí của bạn</string>
-    <string name="nobody_around">không có ai xung quanh …</string>
     <string name="you_suffix"> (bạn)</string>
     <string name="type_a_message_placeholder">Nhập tin nhắn …</string>
     <string name="mention">nhắc đến</string>

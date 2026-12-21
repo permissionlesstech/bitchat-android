@@ -242,6 +242,7 @@ class ChatViewModel @Inject constructor(
                 contactFavorites = contactFavorites,
                 geohashSession = geohashSession,
                 privateChatSession = privateChatSession,
+                groupRuntime = groupRuntime,
                 meshAccess = meshAccess,
                 sessionScope = sessionScope
             )
@@ -353,7 +354,6 @@ class ChatViewModel @Inject constructor(
     internal val conversationStoreState = AppStateStore.conversationStoreState
     internal val conversations: StateFlow<List<ConversationSummary>> = conversationDirectory.conversations
     val groups: StateFlow<List<BitchatGroup>> = groupChatSession.groups
-    val unseenGroupIDs: StateFlow<Set<String>> = groupChatSession.unseenGroupIDs
     val joinedChannels: StateFlow<Set<String>> = state.joinedChannels
     val currentChannel: StateFlow<String?> = state.currentChannel
     val channelMessages: StateFlow<Map<String, List<BitchatMessage>>> = state.channelMessages

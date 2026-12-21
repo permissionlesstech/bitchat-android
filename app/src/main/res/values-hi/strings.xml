@@ -122,13 +122,10 @@
 
     <!-- सामान्य कंटेंट विवरण -->
     <string name="cd_warning">चेतावनी</string>
-    <string name="cd_unread_message">अपठित संदेश</string>
     <string name="cd_open_map">मानचित्र खोलें</string>
     <string name="cd_remove_bookmark">बुकमार्क हटाएँ</string>
     <string name="cd_teleport">टेलीपोर्ट</string>
     <string name="cd_leave_channel">चैनल छोड़ें</string>
-    <string name="cd_reachable_via_nostr">Nostr के माध्यम से उपलब्ध</string>
-    <string name="cd_offline_favorite">पसंदीदा (ऑफ़लाइन)</string>
     <string name="cd_decrease_precision">सटीकता घटाएँ</string>
     <string name="cd_increase_precision">सटीकता बढ़ाएँ</string>
     <string name="cd_scroll_to_bottom">नीचे स्क्रॉल करें</string>
@@ -239,7 +236,6 @@
     <string name="try_again">फिर से प्रयास करें</string>
     <string name="grant_permissions">अनुमतियाँ दें</string>
     <string name="location_tracking_warning">bitchat आपकी लोकेशन ट्रैक नहीं करती</string>
-    <string name="nobody_around">आस‑पास कोई नहीं…</string>
     <string name="you_suffix"> (आप)</string>
     <string name="type_a_message_placeholder">संदेश लिखें…</string>
     <string name="mention">उल्लेख</string>

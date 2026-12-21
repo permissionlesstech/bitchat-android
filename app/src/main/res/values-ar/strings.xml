@@ -126,13 +126,10 @@
 
     <!-- أوصاف عامة للمحتوى -->
     <string name="cd_warning">تحذير</string>
-    <string name="cd_unread_message">رسالة غير مقروءة</string>
     <string name="cd_open_map">فتح الخريطة</string>
     <string name="cd_remove_bookmark">إزالة الإشارة المرجعية</string>
     <string name="cd_teleport">انتقال</string>
     <string name="cd_leave_channel">مغادرة القناة</string>
-    <string name="cd_reachable_via_nostr">يمكن الوصول عبر Nostr</string>
-    <string name="cd_offline_favorite">مفضل (غير متصل)</string>
     <string name="cd_decrease_precision">خفض الدقة</string>
     <string name="cd_increase_precision">رفع الدقة</string>
     <string name="cd_scroll_to_bottom">التمرير إلى الأسفل</string>
@@ -243,7 +240,6 @@
     <string name="try_again">حاول مرة أخرى</string>
     <string name="grant_permissions">منح الأذونات</string>
     <string name="location_tracking_warning">bitchat لا يتتبع موقعك</string>
-    <string name="nobody_around">لا أحد هنا…</string>
     <string name="you_suffix"> (أنت)</string>
     <string name="type_a_message_placeholder">اكتب رسالة…</string>
     <string name="mention">إشارة</string>

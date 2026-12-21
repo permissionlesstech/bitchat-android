@@ -123,13 +123,10 @@
 
     <!-- Descrizioni contenuto generiche -->
     <string name="cd_warning">Avviso</string>
-    <string name="cd_unread_message">Messaggio non letto</string>
     <string name="cd_open_map">Apri mappa</string>
     <string name="cd_remove_bookmark">Rimuovi segnalibro</string>
     <string name="cd_teleport">Teletrasporta</string>
     <string name="cd_leave_channel">Esci dal canale</string>
-    <string name="cd_reachable_via_nostr">Raggiungibile via Nostr</string>
-    <string name="cd_offline_favorite">Preferito offline</string>
     <string name="cd_decrease_precision">Diminuisci precisione</string>
     <string name="cd_increase_precision">Aumenta precisione</string>
     <string name="cd_scroll_to_bottom">Scorri in fondo</string>
@@ -240,7 +237,6 @@
     <string name="try_again">Riprova</string>
     <string name="grant_permissions">Concedi permessi</string>
     <string name="location_tracking_warning">bitchat NON traccia la tua posizione</string>
-    <string name="nobody_around">nessuno nei dintorni…</string>
     <string name="you_suffix"> (tu)</string>
     <string name="type_a_message_placeholder">scrivi un messaggio…</string>
     <string name="mention">menzione</string>

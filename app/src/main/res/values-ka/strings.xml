@@ -122,13 +122,10 @@
 
     <!-- ზოგადი კონტენტის აღწერები -->
     <string name="cd_warning">გაფრთხილება</string>
-    <string name="cd_unread_message">წაუკითხავი შეტყობინება</string>
     <string name="cd_open_map">რუკის გახსნა</string>
     <string name="cd_remove_bookmark">სანიშნეს წაშლა</string>
     <string name="cd_teleport">ტელეპორტი</string>
     <string name="cd_leave_channel">არხიდან გამოსვლა</string>
-    <string name="cd_reachable_via_nostr">მისაწვდომია Nostr-ით</string>
-    <string name="cd_offline_favorite">რჩეული (ოფლაინ)</string>
     <string name="cd_decrease_precision">სიზუსტის შემცირება</string>
     <string name="cd_increase_precision">სიზუსტის გაზრდა</string>
     <string name="cd_scroll_to_bottom">ქვემოთ გადახვევა</string>
@@ -239,7 +236,6 @@
     <string name="try_again">კვლავ ცდა</string>
     <string name="grant_permissions">ნებართვების მინიჭება</string>
     <string name="location_tracking_warning">bitchat არ აკონტროლებს თქვენს მდებარეობას</string>
-    <string name="nobody_around">არავინ არის ახლოს…</string>
     <string name="you_suffix"> (თქვენ)</string>
     <string name="type_a_message_placeholder">შეიყვანეთ შეტყობინება…</string>
     <string name="mention">ხსენება</string>

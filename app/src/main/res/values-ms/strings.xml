@@ -129,7 +129,6 @@
 
   <!-- Generic content descriptions -->
   <string name="cd_warning">Amaran</string>
-  <string name="cd_unread_message">Mesej belum dibaca</string>
   <string name="cd_open_map">Buka peta</string>
   <string name="cd_remove_bookmark">Alih keluar penanda buku</string>
   <string name="cd_teleport">Teleport</string>
@@ -137,8 +136,6 @@
   <string name="about_background_title">jalankan di latar belakang</string>
   <string name="about_background_desc">kekalkan mesh aktif apabila apl ditutup (perkhidmatan latar depan)</string>
   <string name="cd_leave_channel">Keluar saluran</string>
-  <string name="cd_reachable_via_nostr">Boleh dihubungi melalui Nostr</string>
-  <string name="cd_offline_favorite">Kegemaran luar talian</string>
   <string name="cd_decrease_precision">Kurangkan ketepatan</string>
   <string name="cd_increase_precision">Tingkatkan ketepatan</string>
   <string name="cd_scroll_to_bottom">Tatal ke bawah</string>
@@ -290,7 +287,6 @@
   <string name="location_tracking_warning">bitchat TIDAK menjejaki lokasi anda</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
-  <string name="nobody_around">tiada sesiapa berdekatan...</string>
   <string name="you_suffix"> (anda)</string>
   <string name="type_a_message_placeholder">taip mesej...</string>
   <string name="mention_suggestion_at">@%1$s</string>

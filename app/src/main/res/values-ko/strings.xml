@@ -121,13 +121,10 @@
 
     <!-- 일반 콘텐츠 설명 -->
     <string name="cd_warning">경고</string>
-    <string name="cd_unread_message">읽지 않은 메시지</string>
     <string name="cd_open_map">지도 열기</string>
     <string name="cd_remove_bookmark">북마크 제거</string>
     <string name="cd_teleport">텔레포트</string>
     <string name="cd_leave_channel">채널 나가기</string>
-    <string name="cd_reachable_via_nostr">Nostr로 연결 가능</string>
-    <string name="cd_offline_favorite">즐겨찾기 (오프라인)</string>
     <string name="cd_decrease_precision">정밀도 낮추기</string>
     <string name="cd_increase_precision">정밀도 높이기</string>
     <string name="cd_scroll_to_bottom">아래로 스크롤</string>
@@ -238,7 +235,6 @@
     <string name="try_again">다시 시도</string>
     <string name="grant_permissions">권한 허용</string>
     <string name="location_tracking_warning">bitchat은 사용자의 위치를 추적하지 않습니다</string>
-    <string name="nobody_around">주변에 아무도 없음 …</string>
     <string name="you_suffix"> (나)</string>
     <string name="type_a_message_placeholder">메시지 입력 …</string>
     <string name="mention">멘션</string>
