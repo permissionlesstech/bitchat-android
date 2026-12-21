@@ -44,7 +44,9 @@ RESULTS_DIR = "cache/testhook/results"
 DEVICE_TMP_DIR = "/data/local/tmp/meshlab"
 APP_FIXTURE_DIR = f"/data/data/{APPLICATION_ID}/cache/fixtures"
 
-WATCH_APPLICATION_ID = "com.bitchat.watch"
+# The watch ships under the phone's application ID (one Play listing); its classes keep
+# the com.bitchat.watch namespace.
+WATCH_APPLICATION_ID = APPLICATION_ID
 WATCH_TEST_HOOK_ACTION = "com.bitchat.watch.TEST_HOOK"
 WATCH_TEST_HOOK_COMPONENT = f"{WATCH_APPLICATION_ID}/com.bitchat.watch.testhook.WearTestHookReceiver"
 
@@ -265,7 +267,7 @@ class Device:
 
 
 class WatchDevice(Device):
-    """Pixel Watch running the com.bitchat.watch debug build.
+    """Pixel Watch running the Wear OS debug build.
 
     Same test-hook protocol as the phone; different package/hook, a smaller permission
     set (Bluetooth + notifications only), and wake tweaks that skip phone-only keyguard
@@ -280,7 +282,7 @@ class WatchDevice(Device):
             hook_action=WATCH_TEST_HOOK_ACTION,
             hook_component=WATCH_TEST_HOOK_COMPONENT,
             permissions=WATCH_PERMISSIONS,
-            activity_component=f"{WATCH_APPLICATION_ID}/.MainActivity",
+            activity_component=f"{WATCH_APPLICATION_ID}/com.bitchat.watch.MainActivity",
         )
 
     def wake(self) -> None:
@@ -705,6 +707,287 @@ def scenario_raw(a: Device, b: Device) -> dict:
     return {"send": result}
 
 
+def _group(device: Device, group: str) -> dict | None:
+    groups = device.cmd_ok("group_state")["groups"]
+    return next((g for g in groups if g["group"] == group), None)
+
+
+def _group_wait(device: Device, group: str, timeout_s: int = 90, **condition: object) -> dict:
+    result = device.cmd("group_wait", timeout_s * 1000, group=group, **condition)
+    if not result.get("reached"):
+        raise MeshLabError(f"[{device.alias}] group did not reach {condition}")
+    return result
+
+
+def _group_message(sender: Device, receiver: Device, group: str, label: str) -> str:
+    token = f"{label}-{uuid.uuid4().hex[:8]}"
+    sender.cmd_ok("group_send", group=group, content=token)
+    _group_wait(receiver, group, contains=token)
+    return token
+
+
+def scenario_group(a: Device, b: Device) -> dict:
+    """Private group between two phones: invite, both directions, co-admin, restart, removal.
+
+    A founds the group and invites B in one step. B is then made co-admin and demoted
+    again, leaves range and comes back, restarts, and is finally removed. Each step checks
+    the epoch on both phones and that messages arrive.
+    """
+    id_a, id_b = whoami(a), whoami(b)
+    fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Mesh Lab", invitees=fp_b)
+    group = created["group"]
+    steps: dict[str, object] = {"created": created["message"]}
+
+    _group_wait(b, group, epoch=2)
+    steps["a_to_b"] = _group_message(a, b, group, "a")
+    steps["b_to_a"] = _group_message(b, a, group, "b")
+
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=True)
+    state_b = _group_wait(b, group, epoch=3)
+    assert fp_b in _group(b, group)["admins"], state_b
+    a.cmd_ok("group_admin", group=group, fingerprint=fp_b, enabled=False)
+    _group_wait(b, group, epoch=4)
+    assert fp_b not in _group(b, group)["admins"]
+    assert _group(b, group)["creator"] == fp_a
+    steps["co_admin"] = "promoted and demoted"
+
+    # Out of range: the message waits on A and arrives once B is back.
+    b.cmd_ok("ble", enabled=False)
+    away = f"away-{uuid.uuid4().hex[:8]}"
+    a.cmd_ok("group_send", group=group, content=away)
+    time.sleep(5)
+    b.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    _group_wait(b, group, timeout_s=180, contains=away)
+    steps["delivered_after_return"] = away
+
+    # B restarts: group, key and history are read back from the sealed store.
+    b.force_stop()
+    b.launch()
+    b.cmd_ok("start")
+    after = _group(b, group)
+    assert after is not None and after["epoch"] == 4, after
+    assert any(m["content"] == away for m in after["messages"]), after
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    steps["after_restart"] = _group_message(b, a, group, "restart")
+
+    a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    # The notice can be lost on a session that went stale while B restarted. A message B
+    # cannot open then makes B ask for the key, and A answers with the notice again.
+    a.cmd_ok("group_send", group=group, content=f"after-{uuid.uuid4().hex[:8]}")
+    _group_wait(b, group, absent=True)
+    assert _group(a, group)["epoch"] == 5
+    steps["removed"] = True
+    return steps
+
+
+def _crew_pins(device: Device, group: str) -> list[dict]:
+    return device.cmd_ok("crew_state").get("pins", {}).get(group, [])
+
+
+def _crew_wait(device: Device, group: str, timeout_s: int = 90, **condition: object) -> dict:
+    result = device.cmd("crew_wait", timeout_s * 1000, group=group, **condition)
+    if not result.get("reached"):
+        raise MeshLabError(f"[{device.alias}] crew radar did not reach {condition}: {result}")
+    return result
+
+
+def _assert_no_device_location_used(a: Device, b: Device) -> None:
+    for dev in (a, b):
+        state = dev.cmd_ok("crew_state")
+        if state.get("locator_initialized") or state.get("app_location_enabled"):
+            raise MeshLabError(f"[{dev.alias}] real device location gate was touched: {state}")
+
+
+def scenario_crew(a: Device, b: Device) -> dict:
+    """Crew Mode over physical BLE using strictly synthetic coordinates near 0°/0°.
+
+    Exercises silent unfragmented live pins, non-queued offline pins vs queued pinless
+    check-ins, bidirectional SOS/At-meetup check-ins with pins, offline check-in with pin
+    failing instead of queuing, live-pin burst resilience without gossip eviction,
+    memory-only wipe on process restart, and removal cleanup. Never reads device GPS.
+    """
+    id_a, id_b = whoami(a), whoami(b)
+    fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Crew Lab", invitees=fp_b)
+    group = created["group"]
+    _group_wait(b, group, epoch=2)
+    _assert_no_device_location_used(a, b)
+    steps: dict[str, object] = {}
+
+    # 1. Silent location pin A -> B: arrives on radar, zero chat messages.
+    a.cmd_ok(
+        "crew_send_pin",
+        group=group,
+        lat="0.001234",
+        lon="-0.005678",
+        accuracy=12,
+        battery=83,
+        ttl=120,
+        via_relays=False,
+    )
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="1234", lon_micro="-5678")
+    pin_on_b = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    assert pin_on_b["accuracy"] == 12 and pin_on_b["battery"] == 83 and pin_on_b["ttl"] == 120, pin_on_b
+    assert "checkin_status" not in pin_on_b, pin_on_b
+    assert len(_group(b, group)["messages"]) == 0, _group(b, group)["messages"]
+    assert len(_group(a, group)["messages"]) == 0, _group(a, group)["messages"]
+    steps["silent_pin_a_to_b"] = True
+
+    # 2. A goes offline: pinless SAFE check-in queues & delivers on return, offline silent pin does NOT.
+    # Disabling BLE on the sender (A) also prevents any nearby third lab relay from caching A's broadcast.
+    a.cmd_ok("ble", enabled=False)
+    time.sleep(3)
+    a.cmd_ok("crew_send_checkin", group=group, status_name="SAFE")
+    a.cmd_ok(
+        "crew_send_pin",
+        group=group,
+        lat="0.002000",
+        lon="-0.002000",
+        accuracy=10,
+        battery=80,
+        ttl=120,
+        via_relays=False,
+    )
+    time.sleep(4)
+    a.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    _group_wait(b, group, timeout_s=180, contains="Safe")
+    _crew_wait(b, group, fingerprint=fp_a, checkin_status="SAFE")
+    pin_after_offline = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    if pin_after_offline.get("lat_micro") == 2000:
+        raise MeshLabError(f"Offline silent pin leaked into outbox/gossip: {pin_after_offline}")
+    steps["offline_pinless_queued_and_pin_dropped"] = True
+
+    # 3. Bidirectional check-ins WITH synthetic pins (SOS A -> B, AT_MEETUP B -> A).
+    a.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="SOS",
+        lat="0.003000",
+        lon="0.004000",
+        accuracy=8,
+        battery=42,
+        ttl=120,
+    )
+    _group_wait(b, group, contains="SOS")
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="3000", lon_micro="4000", checkin_status="SOS")
+    b.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="AT_MEETUP",
+        lat="-0.001500",
+        lon="0.002500",
+        accuracy=15,
+        battery=77,
+        ttl=120,
+    )
+    _group_wait(a, group, contains="At meetup")
+    _crew_wait(a, group, fingerprint=fp_b, lat_micro="-1500", lon_micro="2500", checkin_status="AT_MEETUP")
+    steps["bidirectional_checkin_with_pins"] = True
+
+    # 4. Check-in WITH coordinates while A is offline is marked Failed on A and never delivered on reconnect.
+    a.cmd_ok("ble", enabled=False)
+    # Wait past the 10-second BLE disconnect grace period so A knows B is offline.
+    drop_deadline = time.monotonic() + 30
+    while time.monotonic() < drop_deadline:
+        peers_a = a.cmd_ok("peers").get("peers", [])
+        peer_b_info = next((p for p in peers_a if p.get("id") == id_b["peer_id"]), None)
+        if peer_b_info is None or not peer_b_info.get("connected"):
+            break
+        time.sleep(1.5)
+    a.cmd_ok(
+        "crew_send_checkin",
+        group=group,
+        status_name="MOVING",
+        lat="0.009000",
+        lon="0.009000",
+        accuracy=9,
+        battery=55,
+        ttl=120,
+        via_relays=False,
+    )
+    moving_on_a = [m for m in _group(a, group)["messages"] if "On the move" in m["content"]]
+    assert moving_on_a and moving_on_a[-1]["status"] == "Failed", moving_on_a
+    time.sleep(3)
+    a.cmd_ok("ble", enabled=True)
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    ctrl = _group_message(a, b, group, "crew-ctrl")
+    if any("On the move" in m["content"] for m in _group(b, group)["messages"]):
+        raise MeshLabError("Offline check-in with coordinates was queued/gossiped and delivered later")
+    pin_on_b_ctrl = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    if pin_on_b_ctrl.get("lat_micro") == 9000 or pin_on_b_ctrl.get("checkin_status") == "MOVING":
+        raise MeshLabError(f"Offline check-in pin arrived on B after reconnect: {pin_on_b_ctrl}")
+    steps["offline_checkin_with_pin_not_queued"] = ctrl
+
+    # 5. Live-pin burst (15 sequential silent pins) does not pollute chat or disrupt group messaging.
+    msg_count_before = len(_group(b, group)["messages"])
+    for idx in range(1, 16):
+        a.cmd_ok(
+            "crew_send_pin",
+            group=group,
+            lat=f"{idx * 100 / 1_000_000:.6f}",
+            lon="-0.000500",
+            accuracy=7,
+            battery=66,
+            ttl=120,
+            via_relays=False,
+        )
+        time.sleep(0.4)
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="1500", lon_micro="-500")
+    pin_after_burst = next(p for p in _crew_pins(b, group) if p["fingerprint"] == fp_a)
+    assert pin_after_burst.get("checkin_status") == "SOS", pin_after_burst
+    assert len(_group(b, group)["messages"]) == msg_count_before, _group(b, group)["messages"]
+    steps["burst_15_silent_pins_and_post_msg"] = _group_message(a, b, group, "post-burst")
+
+    # 6. Process restart on B: group/messages persist from disk, coordinates are never persisted
+    # (nor replayed from A's gossip; only pinless check-ins may re-sync if a relay is in range).
+    time.sleep(2)  # allow async conversation DB flush before SIGKILL
+    b.force_stop()
+    b.launch()
+    b.cmd_ok("start")
+    _group_wait(b, group, timeout_s=30, contains=ctrl)
+    pins_after_restart = _crew_pins(b, group)
+    if any("lat_micro" in p or "lon_micro" in p for p in pins_after_restart):
+        raise MeshLabError(f"Coordinates survived restart or replayed via gossip: {pins_after_restart}")
+    steps["memory_only_across_restart"] = True
+
+    # 7. Removal clears pins on both A (retainMembers) and B (group forgotten).
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    a.cmd_ok("crew_send_pin", group=group, lat="0.000400", lon="0.000400", accuracy=5, battery=70, ttl=120, via_relays=False)
+    _crew_wait(b, group, fingerprint=fp_a, lat_micro="400")
+    b.cmd_ok("crew_send_pin", group=group, lat="-0.000400", lon="-0.000400", accuracy=5, battery=70, ttl=120, via_relays=False)
+    _crew_wait(a, group, fingerprint=fp_b, lat_micro="-400")
+
+    a.cmd_ok("group_remove", group=group, fingerprint=fp_b)
+    _crew_wait(a, group, fingerprint=fp_b, absent=True)
+    a.cmd_ok("group_send", group=group, content=f"after-crew-remove-{uuid.uuid4().hex[:8]}")
+    _group_wait(b, group, absent=True)
+    assert _crew_pins(b, group) == [], _crew_pins(b, group)
+    steps["removal_clears_pins"] = True
+
+    _assert_no_device_location_used(a, b)
+    steps["zero_device_location_access"] = True
+    return steps
+
+
 # MARK: - session / identity churn scenarios
 
 def _dm_roundtrip(a: Device, b: Device, id_a: str, id_b: str) -> dict:
@@ -875,18 +1158,145 @@ def scenario_identity_reset(a: Device, b: Device) -> dict:
 
 
 def scenario_file_oversize(a: Device, b: Device, fixtures: dict[str, dict]) -> dict:
-    """Oversized broadcast file must be rejected sender-side (>256 fragments)."""
-    fixture = fixtures["medium_512k.bin"]
+    """Oversized broadcast file must be rejected sender-side (> framed-file ceiling)."""
+    fixture = fixtures["large_2m.bin"]
     remote = a.push_fixture(fixture["path"])
     send = a.cmd("file_send", timeout_ms=60_000, path=remote)
     rejected = send.get("status") == "error" and "rejected" in send.get("error", "")
     if not rejected:
         raise MeshLabError(f"expected sender-side rejection, got: {send}")
     # Receiver must not see any file appear.
-    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="medium_512k")
+    recv = b.cmd("file_recv", timeout_ms=15_000, name_contains="large_2m")
     if recv.get("status") == "ok":
         raise MeshLabError(f"receiver unexpectedly saved an oversized file: {recv}")
     return {"send": send, "receiver_saw_file": False}
+
+
+def scenario_bridge_gateway(a: Device, b: Device) -> dict:
+    """Validate Internet Gateway (0x01/0x02) and Mesh Bridge (0x03/0x04) over live BLE.
+
+    Uses strictly synthetic geohash cell `u4pruy` and synthetic Nostr keys — never reads GPS.
+    Phone A acts as the opted-in bridge/gateway; Phone B starts with bridge OFF (offline/passive
+    mesh peer), verifies capability/cell discovery, gateway uplink & downlink, passive bridge
+    downlink, peer-cell adoption, nearby-only protection, and clean disable teardown.
+    """
+    cell = "u4pruy"
+    token = uuid.uuid4().hex[:8]
+    a_id = a.cmd("whoami")["peer_id"]
+
+    # 1. Enable bridge on A with synthetic cell; keep B disabled and wait for BLE announce discovery.
+    b_off = b.cmd("bridge_set", enabled=False, cell="")
+    a_on = a.cmd("bridge_set", enabled=True, cell=cell)
+    if not a_on.get("enabled") or a_on.get("active_cell") != cell:
+        raise MeshLabError(f"A failed to activate bridge with cell {cell}: {a_on}")
+
+    a.cmd("announce")
+    wait_peer = b.cmd(
+        "bridge_wait_peer",
+        cell=cell,
+        require_gateway=True,
+        require_bridge=True,
+        timeout_ms=30_000,
+    )
+    if wait_peer.get("status") != "ok" or not wait_peer.get("matched"):
+        raise MeshLabError(f"B did not observe A's GATEWAY/BRIDGE capability and TLV 0x06 cell: {wait_peer}")
+
+    # 2. Gateway uplink (TO_GATEWAY 0x01): B (bridge OFF) -> A (gateway ON).
+    a.cmd("bridge_select_channel", geohash=cell)
+    b.cmd("bridge_select_channel", geohash=cell)
+    gw_up_text = f"gw-up-{token}"
+    a_before_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_a_fut = ex.submit(
+            a.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_up_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_up = b.cmd("gateway_uplink_send", peer=a_id, geohash=cell, content=gw_up_text)
+        recv_a = recv_a_fut.result()
+    if send_up.get("status") != "ok":
+        raise MeshLabError(f"B gateway_uplink_send failed: {send_up}")
+    if recv_a.get("status") != "ok":
+        raise MeshLabError(f"A did not receive gateway uplink in geo:{cell}: {recv_a}")
+    a_after_up = a.cmd("bridge_state").get("gateway_uplinks_accepted", 0)
+    if a_after_up <= a_before_up:
+        raise MeshLabError(f"A gateway_uplinks_accepted did not increment: {a_before_up} -> {a_after_up}")
+
+    # 3. Gateway downlink (FROM_GATEWAY 0x02): A broadcasts -> B (bridge OFF, passive) receives.
+    gw_down_text = f"gw-down-{token}"
+    b_before_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_b_fut = ex.submit(
+            b.cmd, "channel_recv", channel=f"geo:{cell}", contains=gw_down_text, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        send_down = a.cmd("gateway_downlink_inject", geohash=cell, content=gw_down_text)
+        recv_b = recv_b_fut.result()
+    if send_down.get("status") != "ok":
+        raise MeshLabError(f"A gateway_downlink_inject failed: {send_down}")
+    if recv_b.get("status") != "ok":
+        raise MeshLabError(f"B (bridge OFF) did not passively receive gateway downlink: {recv_b}")
+    b_after_down = b.cmd("bridge_state").get("gateway_downlinks_received", 0)
+    if b_after_down <= b_before_down:
+        raise MeshLabError(f"B gateway_downlinks_received did not increment: {b_before_down} -> {b_after_down}")
+
+    # 4. Bridge downlink (FROM_BRIDGE 0x04): A injects remote rendezvous -> B (bridge OFF) receives in #mesh.
+    a.cmd("bridge_select_channel", geohash="")
+    b.cmd("bridge_select_channel", geohash="")
+    br_down_text = f"br-down-{token}"
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        recv_br_fut = ex.submit(
+            b.cmd, "public_recv", contains=br_down_text, bridged=True, timeout_ms=30_000
+        )
+        time.sleep(0.5)
+        inject_br = a.cmd(
+            "bridge_downlink_inject", cell=cell, content=br_down_text, nickname="remote_lab"
+        )
+        recv_br = recv_br_fut.result()
+    if inject_br.get("status") != "ok":
+        raise MeshLabError(f"A bridge_downlink_inject failed: {inject_br}")
+    if recv_br.get("status") != "ok" or not recv_br.get("is_bridged"):
+        raise MeshLabError(f"B (bridge OFF) did not passively receive bridged #mesh message: {recv_br}")
+    b_state_after_br = b.cmd("bridge_state")
+    if not b_state_after_br.get("bridged_participants"):
+        raise MeshLabError(f"B did not record bridged participant: {b_state_after_br}")
+
+    # 5. Peer-cell adoption + TO_BRIDGE uplink (0x03) + nearby_only guard.
+    b_adopt = b.cmd("bridge_set", enabled=True)
+    if b_adopt.get("active_cell") != cell:
+        raise MeshLabError(f"B did not adopt A's advertised TLV 0x06 cell {cell}: {b_adopt}")
+
+    a_before_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+    br_up_text = f"br-up-{token}"
+    send_br_up = b.cmd("bridge_uplink_send", peer=a_id, cell=cell, content=br_up_text)
+    if send_br_up.get("status") != "ok":
+        raise MeshLabError(f"B bridge_uplink_send failed: {send_br_up}")
+    deadline = time.time() + 15.0
+    a_after_br_up = a_before_br_up
+    while time.time() < deadline:
+        a_after_br_up = a.cmd("bridge_state").get("bridge_uplinks_accepted", 0)
+        if a_after_br_up > a_before_br_up:
+            break
+        time.sleep(0.5)
+    if a_after_br_up <= a_before_br_up:
+        raise MeshLabError(f"A did not accept B's TO_BRIDGE uplink: {a_before_br_up} -> {a_after_br_up}")
+
+    # 6. Clean teardown: disable bridge on both devices.
+    a_off = a.cmd("bridge_set", enabled=False, cell="")
+    b_off2 = b.cmd("bridge_set", enabled=False, cell="")
+    if a_off.get("enabled") or a_off.get("active_cell") is not None:
+        raise MeshLabError(f"A failed clean bridge disable: {a_off}")
+    if b_off2.get("enabled") or b_off2.get("active_cell") is not None:
+        raise MeshLabError(f"B failed clean bridge disable: {b_off2}")
+
+    return {
+        "cell": cell,
+        "peer_discovery": wait_peer.get("matched"),
+        "gateway_uplink_event_id": send_up.get("event_id"),
+        "gateway_downlink_event_id": send_down.get("event_id"),
+        "bridge_downlink_sender": recv_br.get("sender"),
+        "bridge_cell_adopted": b_adopt.get("active_cell"),
+        "bridge_uplink_accepted_delta": a_after_br_up - a_before_br_up,
+    }
 
 
 SCENARIOS = {
@@ -896,14 +1306,14 @@ SCENARIOS = {
     "broadcast_spam": scenario_broadcast_spam,
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
-    # Broadcast transfers are receiver-capped at 256 fragments (~120 KB); only
-    # the small fixture is end-to-end receivable.
+    # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
+    # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(
         a, b,
         make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["small_1k.bin"]),
     ),
     "file_oversize": lambda a, b: scenario_file_oversize(
-        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")))
+        a, b, make_fixtures(Path(tempfile.mkdtemp(prefix="meshlab-fixtures-")), names=["large_2m.bin"])
     ),
     # Private media is hard-capped at 256 fragments (PrivateMediaTransfer), so only
     # the small fixture fits; larger sizes are expected to be rejected by the sender.
@@ -916,6 +1326,9 @@ SCENARIOS = {
     "raw": scenario_raw,
     "session_recovery": scenario_session_recovery,
     "identity_reset": scenario_identity_reset,
+    "group": scenario_group,
+    "crew": scenario_crew,
+    "bridge_gateway": scenario_bridge_gateway,
 }
 
 # Scenarios supported when device B is a watch (file scenarios are receive-only: phone sends,

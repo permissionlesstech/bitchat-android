@@ -67,9 +67,10 @@ import com.bitchat.watch.ui.WearFormScreen
 import com.bitchat.watch.ui.formHeader
 import com.bitchat.watch.ui.sendPrivateMessage
 import com.bitchat.watch.ui.sendPublicMessage
-import com.bitchat.watch.ui.theme.BitchatMotion
+import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.watch.ui.theme.BitchatWearTheme
-import com.bitchat.watch.ui.theme.LocalBitchatPalette
+import com.bitchat.android.ui.theme.LocalBitchatPalette
+import dagger.hilt.android.AndroidEntryPoint
 
 sealed interface WearScreen {
     data object Chat : WearScreen
@@ -79,8 +80,11 @@ sealed interface WearScreen {
     data class UserDetail(val peerID: String) : WearScreen
     data class Verification(val peerID: String) : WearScreen
     data class TextInput(val peerID: String?) : WearScreen
+    /** A private conversation's walkie-talkie; the mesh one is a page of the home screen. */
+    data class Walkie(val peerID: String) : WearScreen
 }
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private var hasPermissions by mutableStateOf(false)
@@ -398,6 +402,7 @@ internal class WearNavigationState(
             is WearScreen.Verification -> "verification" to screen.peerID
             is WearScreen.TextInput -> screen.peerID?.let { "text_dm" to it }
                 ?: ("text_public" to "")
+            is WearScreen.Walkie -> "walkie" to screen.peerID
         }
 
         private fun decodeScreen(type: String, peerID: String): WearScreen? = when (type) {
@@ -413,6 +418,7 @@ internal class WearNavigationState(
                 ?.let(WearScreen::Verification)
             "text_dm" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::TextInput)
             "text_public" -> WearScreen.TextInput(null)
+            "walkie" -> peerID.takeIf(String::isNotBlank)?.let(WearScreen::Walkie)
             else -> null
         }
     }
@@ -550,15 +556,31 @@ private fun WearScreenContent(
     when (screen) {
         is WearScreen.Chat -> {
             var chatOwnsGesture by remember { mutableStateOf(false) }
+            // The whole home screen is #mesh: chat and its walkie-talkie both auto-play its live
+            // voice. Claimed here, not per page, so paging between them never drops the claim.
+            // A copy revealed behind a swipe stays passive, so a cancelled swipe changes nothing.
+            if (active) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    val liveVoice = com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context)
+                    liveVoice.showPublicMesh()
+                    onDispose { liveVoice.clearVisibleConversation() }
+                }
+            }
             ChatHomePager(
                 swipeEnabled = !chatOwnsGesture,
                 menu = { ChatMenuScreen(onQuit = onQuit) },
                 chat = {
                     ChatScreen(
-                        active = active,
                         onOpenPeople = { onNavigate(WearScreen.People) },
                         onOpenTextInput = { onNavigate(WearScreen.TextInput(null)) },
                         onHorizontalGestureActive = { chatOwnsGesture = it }
+                    )
+                },
+                walkie = { isCurrentPage ->
+                    com.bitchat.watch.ui.WalkieTalkieScreen(
+                        target = com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh,
+                        active = active && isCurrentPage
                     )
                 }
             )
@@ -590,8 +612,20 @@ private fun WearScreenContent(
         )
         is WearScreen.UserDetail -> UserDetailScreen(
             peerID = screen.peerID,
-            onOpenVerification = { onNavigate(WearScreen.Verification(screen.peerID)) }
+            onOpenVerification = { onNavigate(WearScreen.Verification(screen.peerID)) },
+            onOpenWalkie = { onNavigate(WearScreen.Walkie(screen.peerID)) }
         )
+        is WearScreen.Walkie -> {
+            val mesh = WearMeshService.peek()
+            com.bitchat.watch.ui.WalkieTalkieScreen(
+                target = com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+                    peerID = screen.peerID,
+                    meshPeerID = screen.peerID,
+                    displayName = mesh?.getPeerNickname(screen.peerID) ?: screen.peerID.take(8)
+                ),
+                active = active
+            )
+        }
         is WearScreen.Verification -> VerificationCodeScreen(peerID = screen.peerID)
         is WearScreen.TextInput -> {
             val mesh = WearMeshService.peek()

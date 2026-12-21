@@ -26,19 +26,12 @@
     <!-- Pag‑optimize ng baterya -->
     <string name="battery_optimization_detected">Natukoy ang pag‑optimize ng baterya</string>
     <string name="battery_optimization_disabled">Naka‑disable ang pag‑optimize ng baterya</string>
-    <string name="battery_optimization_not_required">Hindi kailangan ang pag‑optimize ng baterya</string>
     <string name="battery_optimization_checking">Sinusuri ang pag‑optimize ng baterya</string>
     <string name="battery_optimization_why_disable">Bakit i‑disable ang pag‑optimize?</string>
     <string name="battery_optimization_explanation">Tumatakbo ang bitchat sa background upang mapanatili ang mesh na koneksyon sa mga kalapit na device. Maaaring maputol ito ng pag‑optimize ng baterya na nagdudulot ng pagkaantala o pagkawala ng mensahe.\n\nAng pag‑disable nito ay tinitiyak ang maaasahang peer‑to‑peer na pagmemensahe.</string>
     <string name="battery_optimization_disable_button">I‑disable ang pag‑optimize</string>
     <string name="battery_optimization_note">Tandaan: Maaari itong baguhin sa Android Settings &gt; Apps &gt; bitchat &gt; Battery</string>
     <string name="battery_optimization_not_supported_explanation">Hindi kailangan ng iyong device ng mga setting ng pag‑optimize ng baterya. Normal na gagana ang bitchat.</string>
-    <string name="battery_optimization_not_supported_message">Hindi kailangan ng iyong device ng mga setting ng pag‑optimize ng baterya. Normal na gagana ang bitchat.</string>
-    <string name="battery_optimization_success_message">Maaasahang tatakbo ang bitchat sa background</string>
-    <string name="battery_optimization_benefits">• Maaasahang paghatid ng mensahe\n• Pinananatili ang mesh na koneksyon\n• Background relay ng mensahe\n• Iwas putol ng koneksyon</string>
-    <string name="battery_optimization_check_again">Suriin muli</string>
-    <string name="battery_optimization_skip">Laktawan muna</string>
-    <string name="battery_optimization_continue">Magpatuloy</string>
     <string name="retry">Subukang muli</string>
     <string name="skip">Laktawan</string>
 
@@ -47,8 +40,10 @@
     <string name="notification_messages_from_people">%1$d mensahe mula sa %2$d tao</string>
     <string name="notification_more_conversations">at %1$d pang usapan</string>
     <string name="notification_active_peers_title">mga bitchatter na malapit!</string>
-    <string name="notification_active_peers_one">1 tao sa paligid</string>
-    <string name="notification_active_peers_many">%1$d tao sa paligid</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">%1$d tao sa paligid</item>
+        <item quantity="other">%1$d tao sa paligid</item>
+    </plurals>
     <string name="notification_new_messages">Mga bagong mensahe</string>
     <string name="notification_new_location_messages">Mga mensahe sa lokasyon</string>
     <string name="notification_mentions_in">Nabanggit sa %1$s</string>
@@ -128,14 +123,6 @@
 
     <!-- Generic CD -->
     <string name="cd_warning">Babala</string>
-    <string name="cd_location_services">Mga serbisyo sa lokasyon</string>
-    <string name="cd_privacy">Privacy</string>
-    <string name="cd_error">Error</string>
-    <string name="cd_battery_optimization">Pag‑optimize ng baterya</string>
-    <string name="cd_benefits">Mga benepisyo</string>
-    <string name="cd_checking_battery_optimization">Sinusuri ang pag‑optimize</string>
-    <string name="cd_not_supported_battery_optimization">Hindi suportado</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Hindi nabasang mensahe</string>
     <string name="cd_open_map">Buksan ang mapa</string>
     <string name="cd_remove_bookmark">Alisin ang bookmark</string>
@@ -168,12 +155,17 @@
     <!-- User action sheet -->
     <string name="choose_action_message_or_user">pumili ng aksyon para sa mensaheng ito o user</string>
     <string name="choose_action_user">pumili ng aksyon para sa user na ito</string>
+    <string name="action_reply_title">Sumagot</string>
+    <string name="reply_banner_title">Sumasagot kay @%1$s</string>
+    <string name="cd_cancel_reply">Kanselahin ang pagsagot</string>
+    <string name="cd_quoted_message">Tugon kay %1$s: %2$s</string>
+    <string name="reply_show_original">Ipakita ang orihinal na mensahe</string>
+    <string name="reply_original_not_loaded">Wala sa chat na ito ang orihinal na mensahe</string>
+    <string name="reply_preview_photo">Larawan</string>
+    <string name="reply_preview_voice">Mensaheng boses</string>
+    <string name="reply_preview_file">File</string>
     <string name="action_copy_message_title">kopyahin ang mensahe</string>
     <string name="action_copy_message_subtitle">kopyahin ang mensaheng ito sa clipboard</string>
-    <string name="action_slap_title">sapakin si %1$s</string>
-    <string name="action_slap_subtitle">magpadala ng birong sampal</string>
-    <string name="action_hug_title">yakapin si %1$s</string>
-    <string name="action_hug_subtitle">magpadala ng magiliw na yakap</string>
     <string name="action_block_title">harangan si %1$s</string>
     <string name="action_block_subtitle">harangan ang lahat ng mensahe mula sa user na ito</string>
 
@@ -234,40 +226,15 @@
 
     <!-- Onboarding screens -->
     <string name="location_services_required">Kailangang‑kailangan ang Location Services</string>
-    <string name="privacy_first">Privacy muna</string>
-    <string name="location_explanation">HINDI sinusubaybayan ng bitchat ang iyong lokasyon.\n\nKailangan ang location services para sa Bluetooth scanning at Geohash chat.</string>
-    <string name="location_needs_for">Kailangan ng bitchat ang location services para sa:</string>
-    <string name="location_needs_bullets">• Bluetooth device scanning\n• Pagtuklas ng kalapit na user sa mesh\n• Geohash chat\n• Walang tracking o koleksiyon ng lokasyon</string>
     <string name="open_location_settings">Buksan ang Location Settings</string>
-    <string name="check_again">Suriin muli</string>
     <string name="location_services_unavailable">Hindi available ang Location Services</string>
-    <string name="location_unavailable_explanation">Hindi available ang location services sa device na ito. Hindi ito karaniwan dahil standard ito sa Android.\n\nKailangan ito para maayos ang Bluetooth scanning. Kung wala ito, hindi matutuklasan ang mga kalapit na user.</string>
-    <string name="checking_location_services">Sinusuri ang location services…</string>
-    <string name="bluetooth_required">Kailangan ang Bluetooth</string>
-    <string name="bluetooth_needs_for">Kailangan ng bitchat ang Bluetooth para sa:</string>
-    <string name="bluetooth_needs_bullets">• Tuklasin ang mga kalapit na user\n• Gumawa ng mesh na koneksyon\n• Magpadala at tumanggap ng mensahe\n• Gumana kahit walang internet o server</string>
     <string name="enable_bluetooth">I‑enable ang Bluetooth</string>
     <string name="bluetooth_not_supported">Hindi suportado ang Bluetooth</string>
-    <string name="bluetooth_unsupported_explanation">Hindi sinusuportahan ng device na ito ang Bluetooth Low Energy (BLE) na kailangan para gumana ang bitchat.\n\nKailangan ang BLE para bumuo ng mesh at makipag‑ugnayan sa kalapit na device kahit walang internet.</string>
-    <string name="checking_bluetooth_status">Sinusuri ang status ng Bluetooth…</string>
-    <string name="battery_optimization_detected_title">natukoy ang pag‑optimize ng baterya</string>
-    <string name="battery_optimization_enabled_title">Naka‑enable ang pag‑optimize</string>
-    <string name="battery_optimization_explanation_short">kailangang tumakbo ang bitchat sa background para sa mesh; maaaring putulin ito ng pag‑optimize.</string>
-    <string name="benefits_of_disabling">Mga benepisyo ng pag‑disable</string>
-    <string name="battery_benefits_short">• maaasahang paghatid\n• panatilihin ang koneksyon\n• iwas putol</string>
-    <string name="disable_battery_optimization">I‑disable ang pag‑optimize</string>
-    <string name="battery_optimization_disabled_title">na‑disable ang pag‑optimize</string>
     <string name="continue_btn">Magpatuloy</string>
     <string name="initializing_mesh_network">Ine‑initialize ang mesh network</string>
     <string name="dot">.</string>
-    <string name="setting_up_bluetooth">Ise‑set up ang Bluetooth mesh…</string>
-    <string name="should_take_seconds">Ilang segundo lang ito</string>
-    <string name="warning_emoji">⚠️</string>
     <string name="setup_not_complete">Hindi kumpleto ang setup</string>
     <string name="try_again">Subukang muli</string>
-    <string name="privacy_protected">Protektado ang iyong privacy</string>
-    <string name="privacy_bullets">• walang tracking o koleksiyon\n• offline ang mesh chat sa Bluetooth\n• gumagamit ng internet ang geohash chat</string>
-    <string name="permissions_header">mga permiso</string>
     <string name="grant_permissions">Payagan</string>
     <string name="location_tracking_warning">HINDI sinusubaybayan ng bitchat ang lokasyon mo</string>
     <string name="at_symbol">@</string>
@@ -292,6 +259,24 @@
     <!-- Mga status ng mensahe -->
 
     <!-- Tulong na text sa abiso -->
+    <string name="reaction_preview">Reaksyon: %1$s</string>
+    <string name="cd_react_with">Mag-react gamit ang %1$s</string>
+    <string name="cd_more_emoji">Higit pang emoji</string>
+    <string name="emoji_search_hint">Maghanap ng emoji</string>
+    <string name="emoji_search_results">Mga resulta</string>
+    <string name="emoji_search_empty">Walang emoji para sa “%1$s”</string>
+    <string name="cd_clear_search">I-clear ang paghahanap</string>
+    <string name="cd_emoji_variants">Mga kulay ng balat</string>
+    <string name="emoji_category_recent">Kamakailang ginamit</string>
+    <string name="emoji_category_smileys">Mga smiley at emosyon</string>
+    <string name="emoji_category_people">Mga tao</string>
+    <string name="emoji_category_animals">Mga hayop at kalikasan</string>
+    <string name="emoji_category_food">Pagkain at inumin</string>
+    <string name="emoji_category_travel">Paglalakbay at mga lugar</string>
+    <string name="emoji_category_activity">Mga aktibidad</string>
+    <string name="emoji_category_objects">Mga bagay</string>
+    <string name="emoji_category_symbols">Mga simbolo</string>
+    <string name="emoji_category_flags">Mga bandila</string>
     <string name="notification_sent_image">📷 nagpadala ng larawan</string>
     <string name="notification_sent_voice">🎤 nagpadala ng voice message</string>
     <string name="notification_sent_file">📎 nagpadala ng file</string>
@@ -307,22 +292,21 @@
     <string name="cd_pause_voice">I‑pause</string>
 
     <!-- Mga paglalarawan ng permiso -->
-    <string name="perm_nearby_devices_desc">Kailangan upang makakita ng mga bitchat user sa Bluetooth</string>
-    <string name="perm_nearby_devices_system">Payagan ang bitchat na kumonekta sa kalapit na device</string>
-    <string name="perm_location_desc">Kailangan ng Android para sa pagtuklas ng user sa Bluetooth</string>
-    <string name="perm_location_system">Kailangan ito ng bitchat para mag‑scan</string>
-    <string name="perm_notifications_desc">Tumanggap ng abiso sa mga pribadong mensahe</string>
-    <string name="perm_notifications_system">Payagan ang bitchat na magpadala ng abiso</string>
-    <string name="perm_battery_desc">I‑disable ang pag‑optimize upang tumakbo nang maaasahan at mapanatili ang mesh na koneksyon</string>
-    <string name="perm_battery_system">Payagan ang bitchat na tumakbo nang walang limitasyong baterya</string>
-
-    <!-- Mga uri ng permiso -->
+    <string name="onboarding_privacy">Walang tracking. Offline ang mga Bluetooth chat; gumagamit ng internet ang mga geohash chat.</string>
+    <string name="location_privacy_note">Hindi kailanman sinusubaybayan ng bitchat ang lokasyon mo.</string>
+    <string name="perm_granted">Pinayagan</string>
+    <string name="perm_nearby_devices_desc">Makipag-chat sa mga malapit sa iyo gamit ang Bluetooth.</string>
+    <string name="perm_location_desc">Kailangan ito ng Android para mag-scan ng mga Bluetooth device.</string>
+    <string name="perm_wifi_aware_desc">Makipag-chat sa mga malapit sa iyo gamit ang Wi‑Fi.</string>
+    <string name="perm_background_location_desc">Maghanap ng mga tao habang nakasara ang app.</string>
+    <string name="perm_notifications_desc">Malaman kapag may natanggap kang pribadong mensahe.</string>
+    <string name="perm_background_activity_desc">Panatilihin ang mga koneksyon sa mesh habang nakasara ang app.</string>
     <string name="perm_type_nearby_devices">Kalapit na device</string>
     <string name="perm_type_precise_location">Eksaktong lokasyon</string>
-    <string name="perm_type_microphone">Mikropono</string>
+    <string name="perm_type_background_location">Lokasyon sa Background</string>
     <string name="perm_type_notifications">Mga abiso</string>
-    <string name="perm_type_battery_optimization">Pag‑optimize ng baterya</string>
-    <string name="perm_type_other">Iba pa</string>
+    <string name="perm_type_background_activity">Aktibidad sa Background</string>
+    <string name="background_location_settings_tip">Piliin ang “Payagan sa lahat ng oras” sa susunod na screen.</string>
 
     <!-- Dialog ng password -->
     <string name="pwd_prompt_title">Ilagay ang password ng channel</string>
@@ -381,9 +365,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Buksan ang Tungkol</string>
-  <string name="nearby_notes_reveal">tingnan kung may mga note na naiwan dito</string>
-  <string name="nearby_notes_one">1 note ang naiwan dito — i-tap para basahin</string>
-  <string name="nearby_notes_many">%d note ang naiwan dito — i-tap para basahin</string>
     <string name="about_language">Wika</string>
     <string name="about_app_language">Wika ng app</string>
     <string name="about_system_default">Default ng system</string>
@@ -400,4 +381,26 @@
     <string name="cd_show_whole_globe">Ipakita ang buong globo</string>
     <string name="cd_globe_activity">%1$d aktibong chat, %2$d tao ang online</string>
     <string name="cd_channel_activity">%1$d tao, %2$d mensahe sa nakaraang oras</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Buksan ang walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d malapit</string>
+    <string name="walkie_hold_to_talk">pindutin nang matagal para magsalita</string>
+    <string name="walkie_on_air">on air</string>
+    <string name="walkie_recording">nagre-record</string>
+    <string name="walkie_release_to_cancel">bitawan para kanselahin</string>
+    <string name="walkie_sent">naipadala</string>
+    <string name="walkie_sent_at_limit">naipadala · 1 minutong limit</string>
+    <string name="walkie_failed">hindi available ang mikropono</string>
+    <string name="walkie_talking">nagsasalita si %1$s</string>
+    <string name="walkie_ready_voice_note">voice note lang</string>
+    <string name="walkie_ready_live_off">naka-off ang live voice</string>
+    <string name="walkie_hint_slide_cancel">i-slide pataas para kanselahin</string>
+    <string name="walkie_a11y_talk">magsimulang magsalita</string>
+    <string name="walkie_a11y_send">ipadala</string>
+    <string name="walkie_you">ikaw</string>
+    <string name="walkie_a11y_channel">Channel %1$s, %2$d sa %3$d</string>
+    <string name="walkie_a11y_next_channel">Susunod na channel</string>
+    <string name="walkie_a11y_previous_channel">Nakaraang channel</string>
+    <string name="walkie_alone_title">Wala pang tao sa saklaw</string>
 </resources>

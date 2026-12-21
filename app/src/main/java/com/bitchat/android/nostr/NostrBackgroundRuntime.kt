@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
 
 /**
@@ -39,10 +41,22 @@ object NostrBackgroundRuntime {
     @Volatile private var activeGeohash: String? = null
     @Volatile private var activeGeohashLiveToken: Long? = null
     @Volatile private var conversationGeohash: String? = null
+    /** Stealth Mode hook (PRV-1): return `false` to suppress publishing kind-10050 DM relay lists. */
+    @Volatile internal var allowDmRelayListPublish: () -> Boolean = { true }
     private lateinit var application: Application
     private lateinit var subscriptions: NostrSubscriptionManager
     private lateinit var locationChannels: LocationChannelManager
     private lateinit var eventProcessor: NostrBackgroundEventProcessor
+    private val dmRelayListRetry = DmRelayListRetry(scope, attempt = { publishDmRelayListIfConnected() })
+    private val geohashEventListeners = CopyOnWriteArraySet<(NostrEvent, String, Long?) -> Unit>()
+
+    fun addGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.add(listener)
+    }
+
+    fun removeGeohashEventListener(listener: (NostrEvent, String, Long?) -> Unit) {
+        geohashEventListeners.remove(listener)
+    }
 
     fun initialize(app: Application) {
         synchronized(lock) {
@@ -60,21 +74,42 @@ object NostrBackgroundRuntime {
 
         subscriptions.connect()
         subscribeAccountDm()
+        observeDirectMessageRelayConnectivity()
         observeSelectedChannel()
         startPresenceScheduler()
     }
 
     fun resetSubscriptions() {
         if (!initialized) return
+        // A retry for the previous identity's list must not outlive it.
+        dmRelayListRetry.cancel()
         subscriptions.unsubscribeAllOwned()
         scope.launch {
             // Let CLOSE frames be queued before replacing the deterministic IDs.
             delay(100)
+            if (!initialized) return@launch
             subscribeAccountDm()
             activeGeohash?.let { geohash ->
                 subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
             }
         }
+    }
+
+    /**
+     * Permanently silences all background Nostr subscriptions, retry timers, and presence
+     * heartbeats during panic teardown without scheduling a re-subscribe.
+     */
+    fun stopForPanic() {
+        synchronized(lock) {
+            if (!initialized) return
+            initialized = false
+        }
+        dmRelayListRetry.cancel()
+        scope.coroutineContext.cancelChildren()
+        activeGeohash = null
+        activeGeohashLiveToken = null
+        conversationGeohash = null
+        runCatching { subscriptions.unsubscribeAllOwned() }
     }
 
     fun ensureConversationDm(geohash: String) {
@@ -98,11 +133,51 @@ object NostrBackgroundRuntime {
         val identity = NostrIdentityBridge.getCurrentNostrIdentity(application) ?: return
         subscriptions.subscribeGiftWraps(
             pubkey = identity.publicKeyHex,
-            sinceMs = System.currentTimeMillis() - 172_800_000L,
+            sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
             id = "chat-messages",
             handler = { event ->
                 eventProcessor.onAccountDm(event, identity)
             }
+        )
+        publishDmRelayListIfConnected()
+    }
+
+    private fun observeDirectMessageRelayConnectivity() {
+        val relayManager = NostrRelayManager.getInstance(application)
+        val defaultRelays = NostrRelayManager.defaultRelays().toSet()
+        scope.launch {
+            // Every newly connected default relay is another chance to publish: the publisher
+            // skips a list that is already confirmed or in flight.
+            relayManager.relays
+                .map { relays -> relays.filter { it.isConnected && it.url in defaultRelays }.map { it.url }.toSet() }
+                .distinctUntilChanged()
+                .collect { connected ->
+                    if (connected.isNotEmpty()) {
+                        publishDmRelayListIfConnected()
+                    }
+                }
+        }
+    }
+
+    private fun publishDmRelayListIfConnected() {
+        if (!initialized) return
+        val relayManager = NostrRelayManager.getInstance(application)
+        if (!relayManager.isDirectMessageRelayConnected) return
+        val identity = NostrIdentityBridge.getCurrentNostrIdentity(application) ?: return
+        val publisher = DmRelayListPublisher.getInstance(application)
+        publisher.publishIfChanged(
+            identity = identity,
+            relays = NostrRelayManager.defaultRelays(),
+            allowPublish = allowDmRelayListPublish,
+            send = { event, onAccepted ->
+                relayManager.sendEventConfirmed(event, onResult = onAccepted)
+            },
+            isStillCurrent = {
+                NostrIdentityBridge.getCurrentNostrIdentity(application)
+                    ?.publicKeyHex
+                    ?.equals(identity.publicKeyHex, ignoreCase = true) == true
+            },
+            onAttemptFinished = dmRelayListRetry::onResult
         )
     }
 
@@ -149,7 +224,12 @@ object NostrBackgroundRuntime {
             sinceMs = System.currentTimeMillis() - 3_600_000L,
             limit = 200,
             id = "geohash-$geohash",
-            handler = { event -> eventProcessor.onGeohashMessage(event, geohash) },
+            handler = { event ->
+                eventProcessor.onGeohashMessage(event, geohash)
+                geohashEventListeners.forEach { listener ->
+                    runCatching { listener(event, geohash, liveLocationToken) }
+                }
+            },
             liveLocationToken = liveLocationToken
         )
         subscribeGeohashDm(geohash, "geo-dm-$geohash", liveLocationToken)
@@ -165,7 +245,7 @@ object NostrBackgroundRuntime {
                 val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
                 subscriptions.subscribeGiftWraps(
                     pubkey = identity.publicKeyHex,
-                    sinceMs = System.currentTimeMillis() - 172_800_000L,
+                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
                     id = subscriptionId,
                     handler = { event ->
                         eventProcessor.onGeohashDm(event, geohash, identity)
@@ -270,5 +350,14 @@ object NostrBackgroundRuntime {
         eventProcessor.displayNameForGeohashConversation(pubkeyHex, sourceGeohash)
     } else {
         null
+    }
+
+    /**
+     * Injects a verified geohash event received via an Internet Gateway carrier (`0x28`) into the
+     * exact same inbound pipeline as relay-received events (blocking, dedup, participant tracking).
+     */
+    fun injectGatewayGeohashEvent(event: NostrEvent, geohash: String) {
+        if (!initialized) return
+        eventProcessor.onGeohashMessage(event, geohash)
     }
 }

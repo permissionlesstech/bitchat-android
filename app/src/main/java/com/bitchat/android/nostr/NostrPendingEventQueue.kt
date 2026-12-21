@@ -16,14 +16,18 @@ internal class NostrPendingEventQueue(
     data class Delivery(
         val queueId: Long,
         val event: NostrEvent,
-        val liveLocationToken: Long?
+        val liveLocationToken: Long?,
+        val owner: String? = null,
+        val deliveryGuard: (() -> Boolean)? = null
     )
 
     private data class Entry(
         val queueId: Long,
         val event: NostrEvent,
         val pendingRelayUrls: MutableSet<String>,
-        val liveLocationToken: Long?
+        val liveLocationToken: Long?,
+        val owner: String? = null,
+        val deliveryGuard: (() -> Boolean)? = null
     )
 
     private val lock = Any()
@@ -33,7 +37,9 @@ internal class NostrPendingEventQueue(
     fun enqueue(
         event: NostrEvent,
         relayUrls: Collection<String>,
-        liveLocationToken: Long?
+        liveLocationToken: Long?,
+        owner: String? = null,
+        deliveryGuard: (() -> Boolean)? = null
     ): Long? {
         val pendingRelays = relayUrls.filterTo(linkedSetOf()) { it.isNotBlank() }
         if (pendingRelays.isEmpty()) return null
@@ -46,7 +52,9 @@ internal class NostrPendingEventQueue(
                     queueId = queueId,
                     event = event,
                     pendingRelayUrls = pendingRelays,
-                    liveLocationToken = liveLocationToken
+                    liveLocationToken = liveLocationToken,
+                    owner = owner,
+                    deliveryGuard = deliveryGuard
                 )
             )
             queueId
@@ -57,8 +65,20 @@ internal class NostrPendingEventQueue(
         entries
             .asSequence()
             .filter { relayUrl in it.pendingRelayUrls }
-            .map { Delivery(it.queueId, it.event, it.liveLocationToken) }
+            .map {
+                Delivery(
+                    queueId = it.queueId,
+                    event = it.event,
+                    liveLocationToken = it.liveLocationToken,
+                    owner = it.owner,
+                    deliveryGuard = it.deliveryGuard
+                )
+            }
             .toList()
+    }
+
+    fun hasPendingFor(relayUrl: String): Boolean = synchronized(lock) {
+        entries.any { relayUrl in it.pendingRelayUrls }
     }
 
     fun markDelivered(queueId: Long, relayUrl: String) {
@@ -70,6 +90,34 @@ internal class NostrPendingEventQueue(
                 entry.pendingRelayUrls.remove(relayUrl)
                 if (entry.pendingRelayUrls.isEmpty()) iterator.remove()
                 return
+            }
+        }
+    }
+
+    fun remove(queueId: Long) {
+        synchronized(lock) {
+            entries.removeAll { it.queueId == queueId }
+        }
+    }
+
+    fun removeByOwner(owner: String) {
+        synchronized(lock) {
+            entries.removeAll { it.owner == owner }
+        }
+    }
+
+    /** Removes [relayUrl] from pending deliveries owned by any owner in [owners]. */
+    fun removeRelayForOwners(relayUrl: String, owners: Set<String>) {
+        if (owners.isEmpty()) return
+        synchronized(lock) {
+            val iterator = entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                val entryOwner = entry.owner ?: ""
+                if (entryOwner in owners) {
+                    entry.pendingRelayUrls.remove(relayUrl)
+                    if (entry.pendingRelayUrls.isEmpty()) iterator.remove()
+                }
             }
         }
     }

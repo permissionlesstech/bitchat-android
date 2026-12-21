@@ -26,19 +26,12 @@
     <!-- بیٹری آپٹمائزیشن -->
     <string name="battery_optimization_detected">بیٹری آپٹمائزیشن لبھیا گیا</string>
     <string name="battery_optimization_disabled">بیٹری آپٹمائزیشن بند اے</string>
-    <string name="battery_optimization_not_required">بیٹری آپٹمائزیشن دی لوڑ نئیں</string>
     <string name="battery_optimization_checking">بیٹری آپٹمائزیشن چیک ہورہی اے</string>
     <string name="battery_optimization_why_disable">بیٹری آپٹمائزیشن کیوں بند کریے؟</string>
     <string name="battery_optimization_explanation">bitchat پس منظر وچ چلدا اے تے نیڑے ڈیوائس نال میش کنکشن برقرار رکھدا اے۔ بیٹری آپٹمائزیشن ایہ کنکشناں نوں روک سکدی اے، جِنہ نال پیغام لیٹ یا غائب ہوسکدے نیں۔\n\nبیٹری آپٹمائزیشن بند کرن نال معتبر ہم رتبہ رابطہ یقینی ہوندا اے۔</string>
     <string name="battery_optimization_disable_button">بیٹری آپٹمائزیشن بند کرو</string>
     <string name="battery_optimization_note">نوٹ: تُسی ایہ بعد وچ Android سیٹنگز &gt; ایپس &gt; bitchat &gt; بیٹری وچ بدَل سکدے او۔</string>
     <string name="battery_optimization_not_supported_explanation">توانڈے ڈیوائس نوں بیٹری آپٹمائزیشن سیٹنگ دی لوڑ نئیں۔ bitchat عام طرح چلّو گا۔</string>
-    <string name="battery_optimization_not_supported_message">توانڈے ڈیوائس نوں بیٹری آپٹمائزیشن سیٹنگ دی لوڑ نئیں۔ bitchat عام طرح چلّو گا۔</string>
-    <string name="battery_optimization_success_message">bitchat پس منظر وچ قابلِ اعتماد چل سکدا اے</string>
-    <string name="battery_optimization_benefits">• معتبر پیغام ترسیل\n• میش کنکشن برقرار\n• پس منظر وچ پیغام ریلے\n• کنکشن ٹٹّن توں بچاؤ</string>
-    <string name="battery_optimization_check_again">فیر چیک کرو</string>
-    <string name="battery_optimization_skip">ہور ویلے</string>
-    <string name="battery_optimization_continue">جاری رکھو</string>
     <string name="retry">فیر کوشِش کرو</string>
     <string name="skip">سکِپ</string>
 
@@ -47,8 +40,10 @@
     <string name="notification_messages_from_people">%2$d لوکان کولوں %1$d پیغام</string>
     <string name="notification_more_conversations">تے %1$d ہور گلاں</string>
     <string name="notification_active_peers_title">نیڑے bitchatter!</string>
-    <string name="notification_active_peers_one">نیڑے 1 بندہ</string>
-    <string name="notification_active_peers_many">نیڑے %1$d بندے</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">نیڑے %1$d بندہ</item>
+        <item quantity="other">نیڑے %1$d بندے</item>
+    </plurals>
     <string name="notification_new_messages">نویں پیغام</string>
     <string name="notification_new_location_messages">نویں لوکیشن پیغام</string>
     <string name="notification_mentions_in">%1$s وچ ذکر ہویا</string>
@@ -128,14 +123,6 @@
 
     <!-- عمومی مواد دی وضاحت -->
     <string name="cd_warning">خبردار</string>
-    <string name="cd_location_services">لوکیشن سروسز</string>
-    <string name="cd_privacy">پرائیویسی</string>
-    <string name="cd_error">غلطی</string>
-    <string name="cd_battery_optimization">بیٹری آپٹمائزیشن</string>
-    <string name="cd_benefits">فائدے</string>
-    <string name="cd_checking_battery_optimization">بیٹری آپٹمائزیشن چیک ہورہی اے</string>
-    <string name="cd_not_supported_battery_optimization">بیٹری آپٹمائزیشن سپورٹڈ نئیں</string>
-    <string name="cd_bluetooth">بلوٹوتھ</string>
     <string name="cd_unread_message">انہ پڑھیا پیغام</string>
     <string name="cd_open_map">نقشہ کھولو</string>
     <string name="cd_remove_bookmark">بُک مارک ہٹاؤ</string>
@@ -155,7 +142,6 @@
     <string name="cd_save_current_image">موجودہ تصویر سیو کرو</string>
     <string name="cd_close">بند کرو</string>
     <string name="cd_image_index_of">تصویر %1$d توں %2$d</string>
-    <string name="cd_privacy_protected">پرائیویسی محفوظ اے</string>
     <string name="cd_record_voice">وائس پیغام ریکارڈ کرو</string>
     <string name="cd_offline_mesh_chat">آف لائن میش چیٹ</string>
     <string name="cd_online_geohash_channels">آن لائن geohash چینل</string>
@@ -175,12 +161,17 @@
     <!-- یوزر ایکشن شیٹ -->
     <string name="choose_action_message_or_user">اس پیغام یا یوزر لئی عمل چُنو</string>
     <string name="choose_action_user">اس یوزر لئی عمل چُنو</string>
+    <string name="action_reply_title">جواب دیو</string>
+    <string name="reply_banner_title">\@%1$s نوں جواب دے رہے او</string>
+    <string name="cd_cancel_reply">جواب منسوخ کرو</string>
+    <string name="cd_quoted_message">%1$s نوں جواب: %2$s</string>
+    <string name="reply_show_original">اصل پیغام وکھاؤ</string>
+    <string name="reply_original_not_loaded">اصل پیغام ایس چیٹ وچ نئیں اے</string>
+    <string name="reply_preview_photo">فوٹو</string>
+    <string name="reply_preview_voice">آواز والا پیغام</string>
+    <string name="reply_preview_file">فائل</string>
     <string name="action_copy_message_title">پیغام کاپی کرو</string>
     <string name="action_copy_message_subtitle">ایہ پیغام کلپ بورڈ وچ کاپی کرو</string>
-    <string name="action_slap_title">%1$s نوں چپیڑ مارو</string>
-    <string name="action_slap_subtitle">مزاحیہ چپیڑ پھجو</string>
-    <string name="action_hug_title">%1$s نوں گلے لاؤ</string>
-    <string name="action_hug_subtitle">دوستانہ گلے ملنا پھجو</string>
     <string name="action_block_title">%1$s نوں بلاک کرو</string>
     <string name="action_block_subtitle">اس یوزر دے سارے پیغام بلاک کرو</string>
 
@@ -243,38 +234,14 @@
 
     <!-- آن بورڈنگ سکرینا -->
     <string name="location_services_required">لوکیشن سروسز لازمی نیں</string>
-    <string name="privacy_first">پرائیویسی پہلے</string>
-    <string name="location_explanation">bitchat توانڈی لوکیشن نئیں ٹریک کردا۔\n\nبلوٹوتھ سکیننگ تے geohash چیٹ فیچر لئی لوکیشن سروسز دی لوڑ اے۔</string>
-    <string name="location_needs_for">bitchat نوں لوکیشن سروسز دی لوڑ اے لئی:</string>
-    <string name="location_needs_bullets">• بلوٹوتھ ڈیوائس سکیننگ\n• میش نیٹ ورک وچ نیڑے یوزراں دی تلاش\n• geohash چیٹ فیچر\n• کوئی ٹریکنگ یا لوکیشن جمع نئیں</string>
     <string name="open_location_settings">لوکیشن سیٹنگز کھولو</string>
-    <string name="check_again">فیر چیک کرو</string>
     <string name="location_services_unavailable">لوکیشن سروسز دستیاب نئیں</string>
-    <string name="location_unavailable_explanation">اس ڈیوائس تے لوکیشن سروسز دستیاب نئیں۔ ایہ غیر معمولی اے کیونجے Android ڈیوائساں تے لوکیشن سروسز معیاری نیں۔\n\nبلوٹوتھ سکیننگ نوں ٹھیک کم کرن لئی bitchat نوں لوکیشن سروسز چاہیدیاں نیں (Android دی شرط)۔ بنا اس دے، ایپ نیڑے یوزر نئیں لبھ سکدی۔</string>
-    <string name="checking_location_services">لوکیشن سروسز چیک ہورھیاں نیں …</string>
-    <string name="bluetooth_required">بلوٹوتھ لازمی اے</string>
-    <string name="bluetooth_needs_for">bitchat نوں بلوٹوتھ چاہیدا اے لئی:</string>
-    <string name="bluetooth_needs_bullets">• نیڑے یوزر لبھنا\n• میش نیٹ ورک کنکشن بنانا\n• پیغام بھیجنا تے لینا\n• انٹرنیٹ یا سرور توں بغیر کم کرنا</string>
     <string name="enable_bluetooth">بلوٹوتھ چالو کرو</string>
     <string name="bluetooth_not_supported">بلوٹوتھ سپورٹڈ نئیں</string>
-    <string name="bluetooth_unsupported_explanation">ایہ ڈیوائس Bluetooth Low Energy (BLE) نئیں سپورٹ کردا، جو bitchat لئی ضروری اے۔\n\nbitchat نوں BLE چاہیدا اے میش نیٹ ورک بناؤن تے نیڑے ڈیوائساں نال انٹرنیٹ توں بغیر گل کرن لئی۔</string>
-    <string name="checking_bluetooth_status">بلوٹوتھ حالت چیک ہورہی اے …</string>
-    <string name="battery_optimization_detected_title">بیٹری آپٹمائزیشن لبھیا گیا</string>
-    <string name="battery_optimization_enabled_title">بیٹری آپٹمائزیشن چالو اے</string>
-    <string name="battery_optimization_explanation_short">میش کنکشن قائم رکھن لئی bitchat نوں پس منظر وچ چلنا پوے گا۔ بیٹری آپٹمائزیشن ایہ کنکشناں وچ رکاوٹ پا سکدی اے۔</string>
-    <string name="benefits_of_disabling">بند کرن دے فائدے</string>
-    <string name="battery_benefits_short">• معتبر پیغام رسانی\n• میش کنکشن برقرار\n• کنکشن ٹٹّن توں بچاؤ</string>
-    <string name="disable_battery_optimization">بیٹری آپٹمائزیشن بند کرو</string>
-    <string name="battery_optimization_disabled_title">بیٹری آپٹمائزیشن بند اے</string>
     <string name="continue_btn">جاری رکھو</string>
     <string name="initializing_mesh_network">میش نیٹ ورک شروع ہورہا اے</string>
-    <string name="setting_up_bluetooth">بلوٹوتھ میش نیٹ ورک سیٹ اپ ہورہا …</string>
-    <string name="should_take_seconds">ایہ صرف چند سیکنڈ لگنے چاہیدے نیں</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نئیں</string>
     <string name="try_again">فیر کوشِش کرو</string>
-    <string name="privacy_protected">توانڈی پرائیویسی محفوظ اے</string>
-    <string name="privacy_bullets">• کوئی ٹریکنگ یا ڈیٹا جمع نئیں\n• بلوٹوتھ میش چیٹ مکمل آف لائن\n• geohash چیٹ انٹرنیٹ استعمال کردی اے</string>
-    <string name="permissions_header">اجازتاں</string>
     <string name="grant_permissions">اجازت دو</string>
     <string name="location_tracking_warning">bitchat توانڈی لوکیشن نئیں ٹریک کردا</string>
     <string name="nobody_around">کوئی وی نیڑے نئیں …</string>
@@ -287,6 +254,24 @@
     <string name="media_type_file">فائل</string>
 
     <!-- نوٹیفکیشن متن مددگار -->
+    <string name="reaction_preview">ردعمل: %1$s</string>
+    <string name="cd_react_with">%1$s نال ردعمل دیو</string>
+    <string name="cd_more_emoji">ہور ایموجی</string>
+    <string name="emoji_search_hint">ایموجی لبھو</string>
+    <string name="emoji_search_results">نتیجے</string>
+    <string name="emoji_search_empty">“%1$s” لئی کوئی ایموجی نہیں</string>
+    <string name="cd_clear_search">کھوج صاف کرو</string>
+    <string name="cd_emoji_variants">چمڑی دے رنگ</string>
+    <string name="emoji_category_recent">حالیہ ورتے گئے</string>
+    <string name="emoji_category_smileys">سمائلی تے جذبات</string>
+    <string name="emoji_category_people">لوک</string>
+    <string name="emoji_category_animals">جانور تے قدرت</string>
+    <string name="emoji_category_food">کھانا پینا</string>
+    <string name="emoji_category_travel">سفر تے تھاواں</string>
+    <string name="emoji_category_activity">سرگرمیاں</string>
+    <string name="emoji_category_objects">چیزاں</string>
+    <string name="emoji_category_symbols">نشان</string>
+    <string name="emoji_category_flags">جھنڈے</string>
     <string name="notification_sent_image">📷 تصویر بھیجی</string>
     <string name="notification_sent_voice">🎤 وائس پیغام بھیجیا</string>
     <string name="notification_sent_file">📎 فائل بھیجی</string>
@@ -296,22 +281,21 @@
     <string name="cd_pause_voice">روکੋ</string>
 
     <!-- اجازت دیاں وضاحتاں -->
-    <string name="perm_nearby_devices_desc">بلوٹوتھ راہین bitchat یوزر لبھن لئی ضروری</string>
-    <string name="perm_nearby_devices_system">bitchat نوں نیڑے ڈیوائساں نال جُڑن دی اجازت دو</string>
-    <string name="perm_location_desc">Android نوں بلوٹوتھ راہین نیڑے bitchat یوزراں دی تلاش لئی لوڑ اے</string>
-    <string name="perm_location_system">bitchat نوں نیڑے ڈیوائساں سکین کرن لئی ایہ چاہیدہ</string>
-    <string name="perm_notifications_desc">جدو تُہانوں ذاتی پیغام مِلن تاں نوٹیفکیشن لؤ</string>
-    <string name="perm_notifications_system">bitchat نوں نوٹیفکیشن بھیجن دی اجازت دو</string>
-    <string name="perm_battery_desc">ایہ یقینی بناؤن لئی بیٹری آپٹمائزیشن بند کرو کہ bitchat پس منظر وچ معتبر چلّے تے میش نیٹ ورک کنکشناں برقرار رہن</string>
-    <string name="perm_battery_system">bitchat نوں بغیر بیٹری پابندیاں دے چلّن دی اجازت دو</string>
-
-    <!-- اجازت دیاں قسماں -->
+    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ بلوٹوتھ چیٹ آف لائن رہندی اے؛ geohash چیٹ انٹرنیٹ ورتدی اے۔</string>
+    <string name="location_privacy_note">bitchat تہاڈی لوکیشن کدے ٹریک نہیں کردا۔</string>
+    <string name="perm_granted">اجازت مل گئی</string>
+    <string name="perm_nearby_devices_desc">بلوٹوتھ راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
+    <string name="perm_location_desc">بلوٹوتھ ڈیوائساں لبھن لئی Android نوں ایہدی لوڑ اے۔</string>
+    <string name="perm_wifi_aware_desc">Wi‑Fi راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
+    <string name="perm_background_location_desc">ایپ بند ہووے تاں وی لوکاں نوں لبھو۔</string>
+    <string name="perm_notifications_desc">نجی سنیہا آوے تے پتا لگے۔</string>
+    <string name="perm_background_activity_desc">ایپ بند ہووے تاں وی میش کنکشن قائم رکھو۔</string>
     <string name="perm_type_nearby_devices">نیڑے ڈیوائس</string>
     <string name="perm_type_precise_location">ٹھیک لوکیشن</string>
-    <string name="perm_type_microphone">مائیکروفون</string>
+    <string name="perm_type_background_location">پچھوکڑ لوکیشن</string>
     <string name="perm_type_notifications">نوٹیفکیشن</string>
-    <string name="perm_type_battery_optimization">بیٹری آپٹمائزیشن</string>
-    <string name="perm_type_other">ہور</string>
+    <string name="perm_type_background_activity">پچھوکڑ سرگرمی</string>
+    <string name="background_location_settings_tip">اگلی سکرین تے “ہر ویلے اجازت دیو” چنو۔</string>
 
     <!-- پاس ورڈ ڈائیلاگ -->
     <string name="pwd_prompt_title">چینل دا پاس ورڈ لکھو</string>
@@ -370,9 +354,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">ایپ بارے کھولو</string>
-  <string name="nearby_notes_reveal">ایتھے چھڈے نوٹس ویکھو</string>
-  <string name="nearby_notes_one">ایتھے 1 نوٹ چھڈیا گیا — پڑھݨ لئی ٹیپ کرو</string>
-  <string name="nearby_notes_many">ایتھے %d نوٹس چھڈے گئے — پڑھݨ لئی ٹیپ کرو</string>
     <string name="about_language">بولی</string>
     <string name="about_app_language">ایپ دی بولی</string>
     <string name="about_system_default">سسٹم دی ڈیفالٹ</string>
@@ -389,4 +370,26 @@
     <string name="cd_show_whole_globe">پورا گلوب وکھاؤ</string>
     <string name="cd_globe_activity">%1$d فعال چیٹاں، %2$d لوک آن لائن</string>
     <string name="cd_channel_activity">%1$d لوک، پچھلے گھنٹے وچ %2$d سنیہے</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">واکی ٹاکی</string>
+    <string name="cd_open_walkie">واکی ٹاکی کھولو</string>
+    <string name="walkie_nearby_count">%1$d نیڑے</string>
+    <string name="walkie_hold_to_talk">گل کرن لئی دبا کے رکھو</string>
+    <string name="walkie_on_air">آن ایئر</string>
+    <string name="walkie_recording">ریکارڈ ہو رہیا اے</string>
+    <string name="walkie_release_to_cancel">منسوخ کرن لئی چھڈو</string>
+    <string name="walkie_sent">بھیج دتا</string>
+    <string name="walkie_sent_at_limit">بھیج دتا · 1 منٹ دی حد</string>
+    <string name="walkie_failed">مائیکروفون دستیاب نہیں</string>
+    <string name="walkie_talking">%1$s گل کر رہیا اے</string>
+    <string name="walkie_ready_voice_note">صرف وائس پیغام</string>
+    <string name="walkie_ready_live_off">لائیو آواز بند اے</string>
+    <string name="walkie_hint_slide_cancel">منسوخ کرن لئی اُتے سلائیڈ کرو</string>
+    <string name="walkie_a11y_talk">گل شروع کرو</string>
+    <string name="walkie_a11y_send">بھیجو</string>
+    <string name="walkie_you">تُسی</string>
+    <string name="walkie_a11y_channel">چینل %1$s، %3$d وچوں %2$d</string>
+    <string name="walkie_a11y_next_channel">اگلا چینل</string>
+    <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
+    <string name="walkie_alone_title">حالے کوئی رینج وچ نہیں</string>
 </resources>

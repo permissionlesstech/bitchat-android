@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PinDrop
@@ -53,9 +52,6 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.nostr.LocationNotesManager
-import com.bitchat.android.nostr.NearbyNotesController
-import com.bitchat.android.nostr.geohashesForSampling
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,21 +104,15 @@ private const val SelectionConfirmDelayMs = 180L
 fun LocationChannelsSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
-    onLocationNotesClick: () -> Unit,
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val locationManager = LocationChannelManager.getInstance(context)
     val bookmarksStore = remember { GeohashBookmarksStore.getInstance(context) }
-    val nearbyNotesController = remember { NearbyNotesController.shared }
-    val notesManager = remember { LocationNotesManager.getInstance() }
 
     val permissionState by locationManager.permissionState.collectAsStateWithLifecycle()
     val availableChannels by locationManager.availableChannels.collectAsStateWithLifecycle()
-    val notesRevealed by nearbyNotesController.revealed.collectAsStateWithLifecycle()
-    val nearbyNotes by notesManager.notes.collectAsStateWithLifecycle()
-    val nearbyNotesState by notesManager.state.collectAsStateWithLifecycle()
     val selectedChannel by locationManager.selectedChannel.collectAsStateWithLifecycle()
     val locationNames by locationManager.locationNames.collectAsStateWithLifecycle()
     val appLocationEnabled by locationManager.locationServicesEnabled.collectAsStateWithLifecycle()
@@ -189,23 +179,10 @@ fun LocationChannelsSheet(
     val showNearbyLoading = nearbyChannels.isEmpty() &&
         permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
         locationServicesEnabled
-    val locationNotesSubtitle = when {
-        !notesRevealed -> stringResource(R.string.nearby_notes_reveal)
-        nearbyNotesState == LocationNotesManager.State.NO_RELAYS ->
-            stringResource(R.string.location_notes_relays_unavailable)
-        nearbyNotesState == LocationNotesManager.State.LOADING ->
-            stringResource(R.string.loading_location_notes)
-        nearbyNotes.size == 1 -> stringResource(R.string.nearby_notes_one)
-        nearbyNotes.size > 1 ->
-            stringResource(R.string.nearby_notes_many, nearbyNotes.size)
-        else -> stringResource(R.string.location_notes_empty_title)
-    }
 
     if (isPresented) {
-        BitchatBottomSheet(
-            modifier = modifier,
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
+        BitchatScreenContainer(
+            modifier = modifier
         ) {
             // Selection is applied immediately so the active dot snaps to the new row, then the
             // sheet slides away after a beat. Long enough to register the change, short enough
@@ -281,7 +258,7 @@ fun LocationChannelsSheet(
 
                     selectedChannelOutsideNearby?.let { channel ->
                         item(key = "teleported_card") {
-                            val coverage = coverageString(channel.geohash.length)
+                            val coverage = formatGeohashCoverage(channel.geohash.length)
                             val name = bookmarkNames[channel.geohash]
                             val subtitle = "#${channel.geohash} • $coverage" +
                                 (name?.let { " • ${formattedNamePrefix(channel.level)}$it" } ?: "")
@@ -339,9 +316,9 @@ fun LocationChannelsSheet(
                                     Column {
                                         bookmarks.forEachIndexed { index, gh ->
                                             if (index > 0) SheetCardDivider()
-                                            val level = levelForLength(gh.length)
+                                            val level = geohashLevelForLength(gh.length)
                                             val channel = GeohashChannel(level = level, geohash = gh)
-                                            val coverage = coverageString(gh.length)
+                                            val coverage = formatGeohashCoverage(gh.length)
                                             val name = bookmarkNames[gh]
                                             val subtitle = "#$gh • $coverage" +
                                                 (name?.let { " • ${formattedNamePrefix(level)}$it" } ?: "")
@@ -452,7 +429,7 @@ fun LocationChannelsSheet(
                                         if (nearbyChannels.isNotEmpty()) {
                                             nearbyChannels.forEachIndexed { index, channel ->
                                                 if (index > 0) SheetCardDivider()
-                                                val coverage = coverageString(channel.geohash.length)
+                                                val coverage = formatGeohashCoverage(channel.geohash.length)
                                                 val nameBase = locationNames[channel.level]
                                                 val namePart = nameBase?.let { formattedNamePrefix(channel.level) + it }
                                                 val subtitlePrefix = "#${channel.geohash} • $coverage"
@@ -545,43 +522,6 @@ fun LocationChannelsSheet(
                                     )
                                 )
                             }
-                        }
-                    }
-
-                    item(key = "location_notes_card") {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AboutHorizontalPadding)
-                                .padding(top = 10.dp),
-                            color = colorScheme.surface,
-                            shape = AboutCardShape
-                        ) {
-                            ChannelOptionRow(
-                                title = stringResource(R.string.cd_location_notes),
-                                subtitle = locationNotesSubtitle,
-                                isSelected = false,
-                                participantCount = 0,
-                                titleColor = standardGreen,
-                                leadingIconRes = R.drawable.ic_spec_chat_bubbles,
-                                trailingContent = {
-                                    Icon(
-                                        imageVector = Icons.Filled.ChevronRight,
-                                        contentDescription = null,
-                                        tint = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                onClick = {
-                                    locationManager.refreshChannels()
-                                    nearbyNotesController.reveal()
-                                    coroutineScope.launch {
-                                        runCatching { sheetState.hide() }
-                                        onDismiss()
-                                        onLocationNotesClick()
-                                    }
-                                }
-                            )
                         }
                     }
 
@@ -684,15 +624,14 @@ fun LocationChannelsSheet(
         isPresented,
         availableChannels,
         bookmarks,
-        appLocationEnabled,
-        notesRevealed
+        appLocationEnabled
     ) {
         if (isPresented) {
-            val liveLocationGeohashes = geohashesForSampling(
-                availableChannels = availableChannels,
-                bookmarks = emptyList(),
-                notesRevealed = notesRevealed,
-            )
+            val liveLocationGeohashes =
+                com.bitchat.android.geohash.GeohashNostrPrivacyPolicy.geohashesForSampling(
+                    availableChannels = availableChannels,
+                    bookmarks = emptyList()
+                )
             viewModel.beginGeohashSampling(
                 liveLocationGeohashes = liveLocationGeohashes,
                 userSelectedGeohashes = bookmarks
@@ -968,7 +907,9 @@ private fun CustomGeohashRow(
                         text = stringResource(R.string.geohash_placeholder),
                         fontSize = 14.sp,
                         fontFamily = BitchatFontFamily,
-                        color = palette.textTertiary
+                        color = palette.textTertiary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
                 inner()
@@ -1005,6 +946,8 @@ private fun CustomGeohashRow(
                 fontWeight = FontWeight.Medium,
                 fontFamily = BitchatFontFamily,
                 color = teleportColor,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
@@ -1109,7 +1052,7 @@ private fun meshTitleWithCount(viewModel: ChatViewModel): String {
 
 private fun meshCount(viewModel: ChatViewModel): Int {
     val myID = viewModel.myPeerID
-    return viewModel.connectedPeers.value?.count { it != myID } ?: 0
+    return viewModel.connectedPeers.value.count { it != myID }
 }
 
 @Composable
@@ -1135,7 +1078,7 @@ private fun geohashTitleWithCount(channel: GeohashChannel, participantCount: Int
 @Composable
 private fun geohashHashTitleWithCount(geohash: String, participantCount: Int): String {
     val ctx = LocalContext.current
-    val level = levelForLength(geohash.length)
+    val level = geohashLevelForLength(geohash.length)
     val isHighPrecision = level.precision > 5
     val peopleText = if (isHighPrecision && participantCount == 0) {
         ctx.resources.getQuantityString(R.plurals.people_count, 0, 0).replace("0", "?")
@@ -1170,55 +1113,16 @@ internal fun selectedLocationChannelOutsideNearby(
     }
 }
 
-private fun validateGeohash(geohash: String): Boolean {
-    if (geohash.isEmpty() || geohash.length > 12) return false
-    val allowed = "0123456789bcdefghjkmnpqrstuvwxyz".toSet()
-    return geohash.all { it in allowed }
-}
+private fun validateGeohash(geohash: String): Boolean =
+    com.bitchat.android.geohash.Geohash.isValidLowercase(geohash)
 
 internal fun channelForManualGeohash(value: String): GeohashChannel? {
     val normalized = value.trim().lowercase().replace("#", "")
     if (!validateGeohash(normalized)) return null
     return GeohashChannel(
-        level = levelForLength(normalized.length),
+        level = geohashLevelForLength(normalized.length),
         geohash = normalized
     )
-}
-
-private fun levelForLength(length: Int): GeohashChannelLevel {
-    return when (length) {
-        in 0..2 -> GeohashChannelLevel.REGION
-        in 3..4 -> GeohashChannelLevel.PROVINCE
-        5 -> GeohashChannelLevel.CITY
-        6 -> GeohashChannelLevel.NEIGHBORHOOD
-        7 -> GeohashChannelLevel.BLOCK
-        8 -> GeohashChannelLevel.BUILDING
-        else -> if (length > 8) GeohashChannelLevel.BUILDING else GeohashChannelLevel.BLOCK
-    }
-}
-
-private fun coverageString(precision: Int): String {
-    val maxMeters = when (precision) {
-        2 -> 1_250_000.0
-        3 -> 156_000.0
-        4 -> 39_100.0
-        5 -> 4_890.0
-        6 -> 1_220.0
-        7 -> 153.0
-        8 -> 38.2
-        9 -> 4.77
-        10 -> 1.19
-        else -> if (precision <= 1) 5_000_000.0 else 1.19 * Math.pow(0.25, (precision - 10).toDouble())
-    }
-    return "~${formatDistance(maxMeters / 1000.0)} km"
-}
-
-private fun formatDistance(value: Double): String {
-    return when {
-        value >= 100 -> String.format("%.0f", value)
-        value >= 10 -> String.format("%.1f", value)
-        else -> String.format("%.1f", value)
-    }
 }
 
 private fun meshRangeString(): String = "~10–50m"

@@ -10,15 +10,18 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import com.bitchat.android.features.media.ImageUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,10 +30,12 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.remoteMedia
 import androidx.compose.material3.ColorScheme
-import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
-import com.bitchat.android.ui.theme.LocalBitchatPalette
+import androidx.compose.ui.platform.LocalDensity
 import java.text.SimpleDateFormat
+
+private val CHAT_IMAGE_CARD_WIDTH = 300.dp
 
 @Composable
 fun ImageMessageItem(
@@ -44,103 +49,70 @@ fun ImageMessageItem(
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
+    galleryPaths: List<String>? = null,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
     bubbles: Boolean = false
 ) {
-    val palette = LocalBitchatPalette.current
     val path = message.content.trim()
-    // Bubble mode wraps the image in the same tinted shell as text bubbles; Matrix mode keeps
-    // the flat header-plus-card layout.
-    val bubblesMode = bubbles
     val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    val cardWidthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
+    val cachedBmp = remember(path, cardWidthPx) {
+        ImageUtils.getCachedChatThumbnail(path, cardWidthPx)
+    }
+    var bmp by remember(path, cardWidthPx) { mutableStateOf(cachedBmp) }
+    var decodeSettled by remember(path, cardWidthPx) { mutableStateOf(cachedBmp != null) }
+    LaunchedEffect(path, cardWidthPx) {
+        if (bmp != null) {
+            decodeSettled = true
+            return@LaunchedEffect
+        }
+        decodeSettled = false
+        val decoded = withContext(Dispatchers.IO) {
+            ImageUtils.decodeChatThumbnail(path, cardWidthPx)
+        }
+        bmp = decoded
+        decodeSettled = true
+    }
 
-    val context = LocalContext.current
-    val bmp = remember(path) { try { android.graphics.BitmapFactory.decodeFile(path) } catch (_: Exception) { null } }
-
-    // Collect all image paths from messages for swipe navigation
-    val imagePaths = remember(messages) {
-        messages.filter { it.type == BitchatMessageType.Image }
-            .map { it.content.trim() }
+    val imagePaths = galleryPaths ?: remember(messages) {
+        messages.mapNotNull { candidate ->
+            if (candidate.type == BitchatMessageType.Image && candidate.remoteMedia == null) {
+                candidate.content.trim().takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        }
     }
     val haptic = LocalHapticFeedback.current
 
-    if (bubblesMode) {
-        MediaBubbleShell(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-        ) {
-            ImageMessageCard(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                path = path,
-                bmp = bmp,
-                imagePaths = imagePaths,
-                imageShape = imageShape,
-                onImageClick = onImageClick,
-                onCancelTransfer = onCancelTransfer,
-                onLongPress = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onMessageLongPress?.invoke(message)
-                },
-            )
-        }
-        return
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start,
+    MediaMessageLayout(
+        message = message,
+        currentUserNickname = currentUserNickname,
+        myPeerID = meshService.myPeerID,
+        colorScheme = colorScheme,
+        timeFormatter = timeFormatter,
+        showSender = showSender,
+        bubbles = bubbles,
+        onNicknameClick = onNicknameClick,
+        onMessageLongPress = onMessageLongPress,
+        modifier = modifier,
     ) {
-        val headerText = com.bitchat.android.ui.formatMessageHeaderAnnotatedString(
+        ImageMessageCard(
             message = message,
             currentUserNickname = currentUserNickname,
-            myPeerID = meshService.myPeerID,
-            palette = palette,
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-            includeSender = showSender
-        )
-        AnnotatedClickableText(
-            text = headerText,
-            annotationTags = listOf("nickname_click"),
-            onAnnotationClick = { tag, item ->
-                if (tag == "nickname_click" && onNicknameClick != null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onNicknameClick.invoke(item)
-                    true
-                } else {
-                    false
-                }
+            path = path,
+            bmp = bmp,
+            decodeSettled = decodeSettled,
+            imagePaths = imagePaths,
+            imageShape = imageShape,
+            onImageClick = onImageClick,
+            onCancelTransfer = onCancelTransfer,
+            onLongPress = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onMessageLongPress?.invoke(message)
             },
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            fontFamily = BitchatFontFamily,
-            color = colorScheme.onSurface,
         )
-
-        if (bmp != null) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                ImageMessageCard(
-                    message = message,
-                    currentUserNickname = currentUserNickname,
-                    path = path,
-                    bmp = bmp,
-                    imagePaths = imagePaths,
-                    imageShape = imageShape,
-                    onImageClick = onImageClick,
-                    onCancelTransfer = onCancelTransfer,
-                    onLongPress = null,
-                )
-            }
-        } else {
-            Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
-        }
     }
 }
 
@@ -151,6 +123,7 @@ private fun ImageMessageCard(
     currentUserNickname: String,
     path: String,
     bmp: android.graphics.Bitmap?,
+    decodeSettled: Boolean,
     imagePaths: List<String>,
     imageShape: androidx.compose.foundation.shape.RoundedCornerShape,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
@@ -158,7 +131,17 @@ private fun ImageMessageCard(
     onLongPress: (() -> Unit)?,
 ) {
     if (bmp == null) {
-        Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
+        if (!decodeSettled) {
+            Box(
+                modifier = Modifier
+                    .width(220.dp)
+                    .height(160.dp)
+                    .clip(imageShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        } else {
+            Text(text = stringResource(com.bitchat.android.R.string.image_unavailable), fontFamily = BitchatFontFamily, color = Color.Gray)
+        }
         return
     }
     val img = bmp.asImageBitmap()

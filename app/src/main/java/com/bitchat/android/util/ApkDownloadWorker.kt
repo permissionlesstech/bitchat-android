@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.bitchat.android.R
+import com.bitchat.android.panic.StartupWipe
 
 /**
  * WorkManager worker that downloads the universal APK in the background.
@@ -54,6 +55,10 @@ class ApkDownloadWorker(
     private var currentPhase = ApkDownloader.DownloadPhase.SelectingSource
 
     override suspend fun doWork(): Result {
+        if (StartupWipe.isIncompleteOnLaunch) {
+            Log.w(TAG, "Deferring APK download during incomplete panic wipe")
+            return Result.retry()
+        }
         Log.d(TAG, "Starting APK download work")
 
         // Promote to foreground so long transfers aren't stopped by the

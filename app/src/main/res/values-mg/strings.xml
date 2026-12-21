@@ -26,19 +26,12 @@
     <!-- Fanamafisana bateria -->
     <string name="battery_optimization_detected">Hita ny Fanamafisana Bateria</string>
     <string name="battery_optimization_disabled">Najanona ny Fanamafisana Bateria</string>
-    <string name="battery_optimization_not_required">Tsy ilaina ny Fanamafisana Bateria</string>
     <string name="battery_optimization_checking">Manamarina ny Fanamafisana Bateria</string>
     <string name="battery_optimization_why_disable">Nahoana no mijanona ny fanamafisana bateria?</string>
     <string name="battery_optimization_explanation">Mihazakazaka ao ambadika ny bitchat mba hitazona ny fifandraisana tambazotry mesh amin\'ny fitaovana akaiky. Ny fanamafisana bateria dia afaka manelingelina ireo fifandraisana ireo, ka mahatonga ny hafatra hataran-tara na very.\n\nNy fanajanona ny fanamafisana bateria dia miantoka ny fifandraisan-davitra azo itokisana.</string>
     <string name="battery_optimization_disable_button">Hajanona ny Fanamafisana Bateria</string>
     <string name="battery_optimization_note">Fanamarihana: Azonao ovaina ato aoriana izany amin\'ny Toetry Android &gt; Apps &gt; bitchat &gt; Bateria</string>
     <string name="battery_optimization_not_supported_explanation">Ny fitaovanao dia tsy mila fametrahana fanamafisana bateria. Ny bitchat dia handeha ara-dalàna.</string>
-    <string name="battery_optimization_not_supported_message">Ny fitaovanao dia tsy mila fametrahana fanamafisana bateria. Ny bitchat dia handeha ara-dalàna.</string>
-    <string name="battery_optimization_success_message">Afaka mihazakazaka azo itokisana ao ambadika ny bitchat</string>
-    <string name="battery_optimization_benefits">• Miantoka ny fandefasana hafatra azo itokisana\n• Mitazona ny fifandraisana tambazotry mesh\n• Mamela ny famindrana hafatra ao ambadika\n• Misoroka ny fahatapahan\'ny fifandraisana</string>
-    <string name="battery_optimization_check_again">Hanamarina indray</string>
-    <string name="battery_optimization_skip">Hitsambikina ankehitriny</string>
-    <string name="battery_optimization_continue">Hanohy</string>
     <string name="retry">Hanandrana indray</string>
     <string name="skip">Hitsambikina</string>
 
@@ -47,8 +40,10 @@
     <string name="notification_messages_from_people">%1$d hafatra avy amin\'ny olona %2$d</string>
     <string name="notification_more_conversations">ary %1$d resaka hafa</string>
     <string name="notification_active_peers_title">bitchatter akaiky!</string>
-    <string name="notification_active_peers_one">Olona 1 manodidina</string>
-    <string name="notification_active_peers_many">Olona %1$d manodidina</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">Olona %1$d manodidina</item>
+        <item quantity="other">Olona %1$d manodidina</item>
+    </plurals>
     <string name="notification_new_messages">Hafatra vaovao</string>
     <string name="notification_new_location_messages">Hafatra Toerana Vaovao</string>
     <string name="notification_mentions_in">Voatonona ao amin\'ny %1$s</string>
@@ -128,14 +123,6 @@
 
     <!-- Famaritana votoaty ankapobeny -->
     <string name="cd_warning">Fampitandremana</string>
-    <string name="cd_location_services">Sampan-draharaham-pitoerana</string>
-    <string name="cd_privacy">Fiainana manokana</string>
-    <string name="cd_error">Hadisoana</string>
-    <string name="cd_battery_optimization">Fanamafisana Bateria</string>
-    <string name="cd_benefits">Tombontsoa</string>
-    <string name="cd_checking_battery_optimization">Manamarina ny Fanamafisana Bateria</string>
-    <string name="cd_not_supported_battery_optimization">Tsy tohanana ny Fanamafisana Bateria</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Hafatra tsy voavaky</string>
     <string name="cd_open_map">Hanokatra sarintany</string>
     <string name="cd_remove_bookmark">Hanesorana bookmark</string>
@@ -155,7 +142,6 @@
     <string name="cd_save_current_image">Hitahiry ny sary ankehitriny</string>
     <string name="cd_close">Hanakatona</string>
     <string name="cd_image_index_of">Sary %1$d amin\'ny %2$d</string>
-    <string name="cd_privacy_protected">Voaaro ny Fiainana Manokana</string>
     <string name="cd_record_voice">Handrakitra feo</string>
     <string name="cd_offline_mesh_chat">Mesh Chat tsy an-tserasera</string>
     <string name="cd_online_geohash_channels">Fantsona Geohash an-tserasera</string>
@@ -175,12 +161,17 @@
     <!-- Takelaka hetsika mpampiasa -->
     <string name="choose_action_message_or_user">safidio hetsika ho an\'ity hafatra na mpampiasa ity</string>
     <string name="choose_action_user">safidio hetsika ho an\'ity mpampiasa ity</string>
+    <string name="action_reply_title">Valio</string>
+    <string name="reply_banner_title">Mamaly an\'i @%1$s</string>
+    <string name="cd_cancel_reply">Foano ny valiny</string>
+    <string name="cd_quoted_message">Valiny ho an\'i %1$s: %2$s</string>
+    <string name="reply_show_original">Asehoy ny hafatra tany am-boalohany</string>
+    <string name="reply_original_not_loaded">Tsy ao amin\'ity resaka ity ny hafatra tany am-boalohany</string>
+    <string name="reply_preview_photo">Sary</string>
+    <string name="reply_preview_voice">Hafatra feo</string>
+    <string name="reply_preview_file">Rakitra</string>
     <string name="action_copy_message_title">adikao ny hafatra</string>
     <string name="action_copy_message_subtitle">adikao ity hafatra ity any amin\'ny clipboard</string>
-    <string name="action_slap_title">kapohina %1$s</string>
-    <string name="action_slap_subtitle">handefasa hafatra kapohana an-dalao</string>
-    <string name="action_hug_title">honofinofy %1$s</string>
-    <string name="action_hug_subtitle">handefasa hafatra honofinofy sariaka</string>
     <string name="action_block_title">hanorina %1$s</string>
     <string name="action_block_subtitle">hanorina ny hafatra rehetra avy amin\'ity mpampiasa ity</string>
 
@@ -243,40 +234,15 @@
 
     <!-- Efijery fanombohana -->
     <string name="location_services_required">Ilaina ny Sampan-draharaham-pitoerana</string>
-    <string name="privacy_first">Fiainana Manokana Voalohany</string>
-    <string name="location_explanation">Ny bitchat dia TSY manaraka ny toerananao.\n\nIlaina ny sampan-draharaham-pitoerana ho an\'ny scan Bluetooth sy ny endri-javatra resaka Geohash.</string>
-    <string name="location_needs_for">Ny bitchat dia mila sampan-draharaham-pitoerana ho an\'ny:</string>
-    <string name="location_needs_bullets">• Scan fitaovana Bluetooth\n• Fahitana mpampiasa akaiky amin\'ny tambazotry mesh\n• Endri-javatra resaka Geohash\n• Tsy misy fanaraha-maso na fanangonana toerana</string>
     <string name="open_location_settings">Hanokatra Fametrahana Toerana</string>
-    <string name="check_again">Hanamarina Indray</string>
     <string name="location_services_unavailable">Tsy Misy Sampan-draharaham-pitoerana</string>
-    <string name="location_unavailable_explanation">Tsy misy sampan-draharaham-pitoerana amin\'ity fitaovana ity. Mahagaga izany satria mahazatra amin\'ny fitaovana Android ny sampan-draharaham-pitoerana.\n\nMila sampan-draharaham-pitoerana ny bitchat mba hiasa tsara ny scan Bluetooth (takiana Android). Raha tsy izany, ny fampiharana dia tsy afaka mahita mpampiasa akaiky.</string>
-    <string name="checking_location_services">Manamarina sampan-draharaham-pitoerana...</string>
-    <string name="bluetooth_required">Ilaina ny Bluetooth</string>
-    <string name="bluetooth_needs_for">Mila Bluetooth ny bitchat mba:</string>
-    <string name="bluetooth_needs_bullets">• Hahita mpampiasa akaiky\n• Hamorona fifandraisana tambazotry mesh\n• Handefa sy handray hafatra\n• Hiasa tsy misy Internet na mpizara</string>
     <string name="enable_bluetooth">Alefaso ny Bluetooth</string>
     <string name="bluetooth_not_supported">Tsy Tohanana ny Bluetooth</string>
-    <string name="bluetooth_unsupported_explanation">Ity fitaovana ity dia tsy manohana ny Bluetooth Low Energy (BLE), izay ilaina mba hiasan\'ny bitchat.\n\nMila BLE ny bitchat mba hamoronana tambazotry mesh sy hifandray amin\'ny fitaovana akaiky tsy misy Internet.</string>
-    <string name="checking_bluetooth_status">Manamarina ny toe-javatra Bluetooth...</string>
-    <string name="battery_optimization_detected_title">hita ny fanamafisana bateria</string>
-    <string name="battery_optimization_enabled_title">Alefa ny Fanamafisana Bateria</string>
-    <string name="battery_optimization_explanation_short">Mila mihazakazaka ao ambadika ny bitchat mba hitazona ny fifandraisana mesh. ny fanamafisana bateria dia afaka manelingelina ireo fifandraisana ireo.</string>
-    <string name="benefits_of_disabling">Tombontsoam-panajanona</string>
-    <string name="battery_benefits_short">• fandefasana hafatra azo itokisana\n• mitazona ny fifandraisana mesh\n• misoroka ny fahatapahan\'ny fifandraisana</string>
-    <string name="disable_battery_optimization">Hajanona ny Fanamafisana Bateria</string>
-    <string name="battery_optimization_disabled_title">najanona ny fanamafisana bateria</string>
     <string name="continue_btn">Hanohy</string>
     <string name="initializing_mesh_network">Manomboka ny tambazotry mesh</string>
     <string name="dot">.</string>
-    <string name="setting_up_bluetooth">Mametraka ny tambazotry mesh Bluetooth...</string>
-    <string name="should_take_seconds">Tokony haharitra segaondra vitsivitsy ihany izany</string>
-    <string name="warning_emoji">⚠️</string>
     <string name="setup_not_complete">Tsy Vita ny Fametrahana</string>
     <string name="try_again">Andramo Indray</string>
-    <string name="privacy_protected">Voaaro ny Fiainanao Manokana</string>
-    <string name="privacy_bullets">• tsy misy fanaraha-maso na fanangonana angona\n• tsy an-tserasera tanteraka ny resaka mesh Bluetooth\n• mampiasa Internet ny resaka Geohash</string>
-    <string name="permissions_header">alalana</string>
     <string name="grant_permissions">Omeo Alalana</string>
     <string name="location_tracking_warning">Ny bitchat dia TSY manaraka ny toerananao</string>
     <string name="at_symbol">@</string>
@@ -301,6 +267,24 @@
     <!-- Famantarana toe-javatra hafatra -->
 
     <!-- Mpanampy lahatsoratra fampandrenesana -->
+    <string name="reaction_preview">Fihetseham-po: %1$s</string>
+    <string name="cd_react_with">Hamaly amin\'ny %1$s</string>
+    <string name="cd_more_emoji">Emoji hafa</string>
+    <string name="emoji_search_hint">Hitady emoji</string>
+    <string name="emoji_search_results">Valiny</string>
+    <string name="emoji_search_empty">Tsy misy emoji ho an\'ny “%1$s”</string>
+    <string name="cd_clear_search">Fafao ny fikarohana</string>
+    <string name="cd_emoji_variants">Lokon-koditra</string>
+    <string name="emoji_category_recent">Vao nampiasaina</string>
+    <string name="emoji_category_smileys">Tarehy sy fihetseham-po</string>
+    <string name="emoji_category_people">Olona</string>
+    <string name="emoji_category_animals">Biby sy natiora</string>
+    <string name="emoji_category_food">Sakafo sy zava-pisotro</string>
+    <string name="emoji_category_travel">Dia sy toerana</string>
+    <string name="emoji_category_activity">Hetsika</string>
+    <string name="emoji_category_objects">Zavatra</string>
+    <string name="emoji_category_symbols">Marika</string>
+    <string name="emoji_category_flags">Saina</string>
     <string name="notification_sent_image">📷 nandefasa sary</string>
     <string name="notification_sent_voice">🎤 nandefasa hafatra feo</string>
     <string name="notification_sent_file">📎 nandefasa rakitra</string>
@@ -316,22 +300,21 @@
     <string name="cd_pause_voice">Hijanona</string>
 
     <!-- Famaritana alalana -->
-    <string name="perm_nearby_devices_desc">Ilaina mba hahitana mpampiasa bitchat amin\'ny alalan\'ny Bluetooth</string>
-    <string name="perm_nearby_devices_system">Avelao ny bitchat hifandray amin\'ny fitaovana akaiky</string>
-    <string name="perm_location_desc">Takian\'ny Android mba hahitana mpampiasa bitchat akaiky amin\'ny alalan\'ny Bluetooth</string>
-    <string name="perm_location_system">Mila izany ny bitchat mba hisikidy fitaovana akaiky</string>
-    <string name="perm_notifications_desc">Mandray fampandrenesana rehefa mahazo hafatra manokana ianao</string>
-    <string name="perm_notifications_system">Avelao ny bitchat handefasa fampandrenesana aminao</string>
-    <string name="perm_battery_desc">Ajanony ny fanamafisana bateria mba hahazoana antoka fa mihazakazaka azo itokisana ao ambadika ny bitchat ary mitazona ny fifandraisana tambazotry mesh</string>
-    <string name="perm_battery_system">Avelao ny bitchat handeha tsy misy famerana bateria</string>
-
-    <!-- Karazana alalana -->
+    <string name="onboarding_privacy">Tsy misy fanarahana. Tsy mila aterineto ny resaka Bluetooth; mampiasa aterineto ny resaka geohash.</string>
+    <string name="location_privacy_note">Tsy manaraka ny toerana misy anao mihitsy ny bitchat.</string>
+    <string name="perm_granted">Nekena</string>
+    <string name="perm_nearby_devices_desc">Miresaha amin’ny olona eo akaiky amin’ny Bluetooth.</string>
+    <string name="perm_location_desc">Takian’ny Android hitadiavana fitaovana Bluetooth.</string>
+    <string name="perm_wifi_aware_desc">Miresaha amin’ny olona eo akaiky amin’ny Wi‑Fi.</string>
+    <string name="perm_background_location_desc">Mahita olona na dia mihidy aza ny app.</string>
+    <string name="perm_notifications_desc">Fantaro rehefa mahazo hafatra manokana ianao.</string>
+    <string name="perm_background_activity_desc">Tazomy ny fifandraisana mesh na dia mihidy aza ny app.</string>
     <string name="perm_type_nearby_devices">Fitaovana Akaiky</string>
     <string name="perm_type_precise_location">Toerana Marina</string>
-    <string name="perm_type_microphone">Mikraofona</string>
+    <string name="perm_type_background_location">Toerana ao ambadika</string>
     <string name="perm_type_notifications">Fampandrenesana</string>
-    <string name="perm_type_battery_optimization">Fanamafisana Bateria</string>
-    <string name="perm_type_other">Hafa</string>
+    <string name="perm_type_background_activity">Asa ao ambadika</string>
+    <string name="background_location_settings_tip">Safidio ny “Avela foana” eo amin’ny efijery manaraka.</string>
 
     <!-- Fifanakalozan-dresaka fangatahana teny miafina -->
     <string name="pwd_prompt_title">Ampidiro ny Teny Miafina Fantsona</string>
@@ -390,9 +373,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Sokafy ny momba</string>
-  <string name="nearby_notes_reveal">hizaha raha misy naoty navela teto</string>
-  <string name="nearby_notes_one">naoty 1 no navela teto — tsindrio raha hamaky</string>
-  <string name="nearby_notes_many">naoty %d no navela teto — tsindrio raha hamaky</string>
     <string name="about_language">Fiteny</string>
     <string name="about_app_language">Fitenin’ny app</string>
     <string name="about_system_default">Fitenin’ny rafitra</string>
@@ -409,4 +389,26 @@
     <string name="cd_show_whole_globe">Asehoy ny tany manontolo</string>
     <string name="cd_globe_activity">resaka mavitrika %1$d, olona %2$d an-tserasera</string>
     <string name="cd_channel_activity">olona %1$d, hafatra %2$d tao anatin\'ny ora farany</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Sokafy ny walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d eo akaiky</string>
+    <string name="walkie_hold_to_talk">tazomy raha hiteny</string>
+    <string name="walkie_on_air">eo am-pandefasana</string>
+    <string name="walkie_recording">mandrakitra</string>
+    <string name="walkie_release_to_cancel">alefaso raha hanafoana</string>
+    <string name="walkie_sent">lasa</string>
+    <string name="walkie_sent_at_limit">lasa · fetra 1 minitra</string>
+    <string name="walkie_failed">tsy azo ampiasaina ny mikrô</string>
+    <string name="walkie_talking">miteny i %1$s</string>
+    <string name="walkie_ready_voice_note">hafatra feo ihany</string>
+    <string name="walkie_ready_live_off">maty ny feo mivantana</string>
+    <string name="walkie_hint_slide_cancel">asosay miakatra raha hanafoana</string>
+    <string name="walkie_a11y_talk">manomboka miteny</string>
+    <string name="walkie_a11y_send">alefaso</string>
+    <string name="walkie_you">ianao</string>
+    <string name="walkie_a11y_channel">Fantsona %1$s, %2$d amin\'ny %3$d</string>
+    <string name="walkie_a11y_next_channel">Fantsona manaraka</string>
+    <string name="walkie_a11y_previous_channel">Fantsona teo aloha</string>
+    <string name="walkie_alone_title">Mbola tsy misy olona ao anaty faritra</string>
 </resources>

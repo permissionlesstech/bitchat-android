@@ -26,19 +26,12 @@
     <!-- 电池优化 -->
     <string name="battery_optimization_detected">检测到电池优化</string>
     <string name="battery_optimization_disabled">电池优化已禁用</string>
-    <string name="battery_optimization_not_required">无需电池优化</string>
     <string name="battery_optimization_checking">正在检查电池优化</string>
     <string name="battery_optimization_why_disable">为何禁用电池优化？</string>
     <string name="battery_optimization_explanation">bitchat 在后台运行以保持与附近设备的 mesh 连接。电池优化可能中断连接，导致消息延迟或丢失。\n\n禁用可确保可靠的点对点消息。</string>
     <string name="battery_optimization_disable_button">禁用电池优化</string>
     <string name="battery_optimization_note">备注：稍后可在 设置 &gt; 应用 &gt; bitchat &gt; 电池 中更改。</string>
     <string name="battery_optimization_not_supported_explanation">你的设备不需要电池优化设置。bitchat 将正常运行。</string>
-    <string name="battery_optimization_not_supported_message">你的设备不需要电池优化设置。bitchat 将正常运行。</string>
-    <string name="battery_optimization_success_message">bitchat 可在后台可靠运行</string>
-    <string name="battery_optimization_benefits">• 可靠投递消息\n• 维持 mesh 连接\n• 后台转发\n• 避免断连</string>
-    <string name="battery_optimization_check_again">重新检查</string>
-    <string name="battery_optimization_skip">暂时跳过</string>
-    <string name="battery_optimization_continue">继续</string>
     <string name="retry">重试</string>
     <string name="skip">跳过</string>
 
@@ -47,8 +40,9 @@
     <string name="notification_messages_from_people">来自 %2$d 位的 %1$d 条消息</string>
     <string name="notification_more_conversations">以及另外 %1$d 个会话</string>
     <string name="notification_active_peers_title">附近的 bitchatter！</string>
-    <string name="notification_active_peers_one">附近 1 人</string>
-    <string name="notification_active_peers_many">附近 %1$d 人</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="other">附近 %1$d 人</item>
+    </plurals>
     <string name="notification_new_messages">新消息</string>
     <string name="notification_new_location_messages">新的地点消息</string>
     <string name="notification_mentions_in">在 %1$s 中被提及</string>
@@ -128,14 +122,6 @@
 
     <!-- 通用 CD -->
     <string name="cd_warning">警告</string>
-    <string name="cd_location_services">定位服务</string>
-    <string name="cd_privacy">隐私</string>
-    <string name="cd_error">错误</string>
-    <string name="cd_battery_optimization">电池优化</string>
-    <string name="cd_benefits">好处</string>
-    <string name="cd_checking_battery_optimization">检查电池优化</string>
-    <string name="cd_not_supported_battery_optimization">不支持</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">未读消息</string>
     <string name="cd_open_map">打开地图</string>
     <string name="cd_remove_bookmark">移除书签</string>
@@ -168,12 +154,17 @@
     <!-- 用户操作面板 -->
     <string name="choose_action_message_or_user">为此消息或用户选择操作</string>
     <string name="choose_action_user">为此用户选择操作</string>
+    <string name="action_reply_title">回复</string>
+    <string name="reply_banner_title">回复 @%1$s</string>
+    <string name="cd_cancel_reply">取消回复</string>
+    <string name="cd_quoted_message">回复 %1$s：%2$s</string>
+    <string name="reply_show_original">显示原消息</string>
+    <string name="reply_original_not_loaded">原消息不在此聊天中</string>
+    <string name="reply_preview_photo">照片</string>
+    <string name="reply_preview_voice">语音消息</string>
+    <string name="reply_preview_file">文件</string>
     <string name="action_copy_message_title">复制消息</string>
     <string name="action_copy_message_subtitle">将此消息复制到剪贴板</string>
-    <string name="action_slap_title">扇 %1$s 一下</string>
-    <string name="action_slap_subtitle">发送一个打趣的“扇巴掌”</string>
-    <string name="action_hug_title">拥抱 %1$s</string>
-    <string name="action_hug_subtitle">发送一个友好的拥抱</string>
     <string name="action_block_title">屏蔽 %1$s</string>
     <string name="action_block_subtitle">屏蔽该用户的所有消息</string>
 
@@ -234,40 +225,15 @@
 
     <!-- 入门屏幕 -->
     <string name="location_services_required">需要定位服务</string>
-    <string name="privacy_first">隐私优先</string>
-    <string name="location_explanation">bitchat 不会跟踪你的位置。\n\n蓝牙扫描和 geohash 聊天功能需要定位服务。</string>
-    <string name="location_needs_for">bitchat 需要定位服务用于：</string>
-    <string name="location_needs_bullets">• 蓝牙设备扫描\n• 在 mesh 网络发现附近用户\n• Geohash 聊天\n• 不跟踪或收集位置</string>
     <string name="open_location_settings">打开定位设置</string>
-    <string name="check_again">再次检查</string>
     <string name="location_services_unavailable">定位服务不可用</string>
-    <string name="location_unavailable_explanation">此设备上定位服务不可用。这不常见，因为 Android 设备通常具备此功能。\n\n为使蓝牙扫描正常工作（Android 要求），需要定位服务。否则无法发现附近用户。</string>
-    <string name="checking_location_services">正在检查定位服务…</string>
-    <string name="bluetooth_required">需要 Bluetooth</string>
-    <string name="bluetooth_needs_for">bitchat 需要 Bluetooth 以：</string>
-    <string name="bluetooth_needs_bullets">• 发现附近用户\n• 建立 mesh 连接\n• 发送和接收消息\n• 在无网络和服务器时工作</string>
     <string name="enable_bluetooth">启用 Bluetooth</string>
     <string name="bluetooth_not_supported">不支持 Bluetooth</string>
-    <string name="bluetooth_unsupported_explanation">此设备不支持 Bluetooth Low Energy (BLE)，而 bitchat 需要它。\n\nbitchat 需要 BLE 以建立 mesh 并在无网络时与附近设备通信。</string>
-    <string name="checking_bluetooth_status">正在检查 Bluetooth 状态…</string>
-    <string name="battery_optimization_detected_title">检测到电池优化</string>
-    <string name="battery_optimization_enabled_title">电池优化已启用</string>
-    <string name="battery_optimization_explanation_short">bitchat 需要在后台运行以维持连接；电池优化可能会中断。</string>
-    <string name="benefits_of_disabling">禁用的好处</string>
-    <string name="battery_benefits_short">• 可靠投递\n• 维持连接\n• 避免中断</string>
-    <string name="disable_battery_optimization">禁用优化</string>
-    <string name="battery_optimization_disabled_title">已禁用优化</string>
     <string name="continue_btn">继续</string>
     <string name="initializing_mesh_network">正在初始化 mesh 网络</string>
     <string name="dot">.</string>
-    <string name="setting_up_bluetooth">正在设置 Bluetooth mesh…</string>
-    <string name="should_take_seconds">只需几秒钟</string>
-    <string name="warning_emoji">⚠️</string>
     <string name="setup_not_complete">设置未完成</string>
     <string name="try_again">重试</string>
-    <string name="privacy_protected">你的隐私已受保护</string>
-    <string name="privacy_bullets">• 不跟踪不收集\n• 蓝牙 mesh 聊天完全离线\n• geohash 聊天使用互联网</string>
-    <string name="permissions_header">权限</string>
     <string name="grant_permissions">授予权限</string>
     <string name="location_tracking_warning">bitchat 不会跟踪你的位置</string>
     <string name="at_symbol">@</string>
@@ -292,6 +258,24 @@
     <!-- 消息状态 -->
 
     <!-- 通知文本辅助 -->
+    <string name="reaction_preview">回应：%1$s</string>
+    <string name="cd_react_with">用 %1$s 回应</string>
+    <string name="cd_more_emoji">更多表情符号</string>
+    <string name="emoji_search_hint">搜索表情</string>
+    <string name="emoji_search_results">结果</string>
+    <string name="emoji_search_empty">没有与“%1$s”相关的表情</string>
+    <string name="cd_clear_search">清除搜索</string>
+    <string name="cd_emoji_variants">肤色</string>
+    <string name="emoji_category_recent">最近使用</string>
+    <string name="emoji_category_smileys">笑脸与情感</string>
+    <string name="emoji_category_people">人物</string>
+    <string name="emoji_category_animals">动物与自然</string>
+    <string name="emoji_category_food">食物与饮料</string>
+    <string name="emoji_category_travel">旅行与地点</string>
+    <string name="emoji_category_activity">活动</string>
+    <string name="emoji_category_objects">物品</string>
+    <string name="emoji_category_symbols">符号</string>
+    <string name="emoji_category_flags">旗帜</string>
     <string name="notification_sent_image">📷 发送了图片</string>
     <string name="notification_sent_voice">🎤 发送了语音消息</string>
     <string name="notification_sent_file">📎 发送了文件</string>
@@ -307,22 +291,21 @@
     <string name="cd_pause_voice">暂停</string>
 
     <!-- 权限描述 -->
-    <string name="perm_nearby_devices_desc">需要通过 Bluetooth 发现 bitchat 用户</string>
-    <string name="perm_nearby_devices_system">允许 bitchat 连接附近设备</string>
-    <string name="perm_location_desc">Android 要求以通过 Bluetooth 发现附近用户</string>
-    <string name="perm_location_system">bitchat 需要此权限以扫描附近设备</string>
-    <string name="perm_notifications_desc">在收到私信时接收通知</string>
-    <string name="perm_notifications_system">允许 bitchat 向你发送通知</string>
-    <string name="perm_battery_desc">禁用电池优化以确保后台可靠运行并维持连接</string>
-    <string name="perm_battery_system">允许 bitchat 在无电池限制下运行</string>
-
-    <!-- 权限类型 -->
+    <string name="onboarding_privacy">不追踪。蓝牙聊天无需联网；geohash 聊天使用互联网。</string>
+    <string name="location_privacy_note">bitchat 绝不追踪你的位置。</string>
+    <string name="perm_granted">已授予</string>
+    <string name="perm_nearby_devices_desc">通过蓝牙与附近的人聊天。</string>
+    <string name="perm_location_desc">Android 要求此权限才能扫描蓝牙设备。</string>
+    <string name="perm_wifi_aware_desc">通过 Wi‑Fi 与附近的人聊天。</string>
+    <string name="perm_background_location_desc">应用关闭时也能发现附近的人。</string>
+    <string name="perm_notifications_desc">收到私信时通知你。</string>
+    <string name="perm_background_activity_desc">应用关闭时保持 mesh 连接。</string>
     <string name="perm_type_nearby_devices">附近设备</string>
     <string name="perm_type_precise_location">精确位置</string>
-    <string name="perm_type_microphone">麦克风</string>
+    <string name="perm_type_background_location">后台位置</string>
     <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_battery_optimization">电池优化</string>
-    <string name="perm_type_other">其他</string>
+    <string name="perm_type_background_activity">后台活动</string>
+    <string name="background_location_settings_tip">请在下一个界面选择“始终允许”。</string>
 
     <!-- 密码提示对话框 -->
     <string name="pwd_prompt_title">输入频道密码</string>
@@ -342,19 +325,7 @@
         <item quantity="other">%d 人</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d 条笔记</item>
-    <item quantity="other">#%1$s ± 1 • %2$d 条笔记</item>
-  </plurals>
-  <string name="location_notes_description">为此位置添加简短的永久备注，方便其他访客查看。</string>
-  <string name="location_notes_relays_unavailable">地理中继不可用；笔记已暂停</string>
-  <string name="location_notes_no_relays_title">附近没有地理中继</string>
-  <string name="location_notes_no_relays_desc">笔记依赖地理中继。请检查连接后重试。</string>
-  <string name="loading_location_notes">正在加载笔记…</string>
-  <string name="location_notes_empty_title">还没有笔记</string>
-  <string name="location_notes_empty_desc">成为第一个为此地点添加笔记的人。</string>
   <string name="dismiss">关闭</string>
-  <string name="location_notes_input_placeholder">为此地点添加一条笔记</string>
     <string name="bluetooth_recommended">建议开启蓝牙</string>
     <string name="mesh_service_notification_content">Mesh 运行中 — %1$d 个节点</string>
 
@@ -394,9 +365,6 @@
   <string name="verify_success_body">你已验证 %1$s</string>
   <string name="verify_success_system_message">已验证 %1$s</string>
     <string name="cd_open_about">打开“关于”</string>
-  <string name="nearby_notes_reveal">查看这里留下的留言</string>
-  <string name="nearby_notes_one">这里留有 1 条留言 — 点按阅读</string>
-  <string name="nearby_notes_many">这里留有 %d 条留言 — 点按阅读</string>
     <string name="about_language">语言</string>
     <string name="about_app_language">应用语言</string>
     <string name="about_system_default">跟随系统</string>
@@ -413,4 +381,26 @@
     <string name="cd_show_whole_globe">显示整个地球</string>
     <string name="cd_globe_activity">%1$d 个活跃聊天，%2$d 人在线</string>
     <string name="cd_channel_activity">%1$d 人，过去一小时 %2$d 条消息</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">对讲机</string>
+    <string name="cd_open_walkie">打开对讲机</string>
+    <string name="walkie_nearby_count">附近 %1$d 人</string>
+    <string name="walkie_hold_to_talk">按住说话</string>
+    <string name="walkie_on_air">实时通话中</string>
+    <string name="walkie_recording">录音中</string>
+    <string name="walkie_release_to_cancel">松开即取消</string>
+    <string name="walkie_sent">已发送</string>
+    <string name="walkie_sent_at_limit">已发送 · 1 分钟上限</string>
+    <string name="walkie_failed">麦克风不可用</string>
+    <string name="walkie_talking">%1$s 正在讲话</string>
+    <string name="walkie_ready_voice_note">仅语音消息</string>
+    <string name="walkie_ready_live_off">实时语音已关闭</string>
+    <string name="walkie_hint_slide_cancel">上滑取消</string>
+    <string name="walkie_a11y_talk">开始讲话</string>
+    <string name="walkie_a11y_send">发送</string>
+    <string name="walkie_you">你</string>
+    <string name="walkie_a11y_channel">频道 %1$s，第 %2$d 个，共 %3$d 个</string>
+    <string name="walkie_a11y_next_channel">下一个频道</string>
+    <string name="walkie_a11y_previous_channel">上一个频道</string>
+    <string name="walkie_alone_title">范围内还没有人</string>
 </resources>

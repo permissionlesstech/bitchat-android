@@ -26,19 +26,12 @@
     <!-- بهینه‌سازی باتری -->
     <string name="battery_optimization_detected">بهینه‌سازی باتری شناسایی شد</string>
     <string name="battery_optimization_disabled">بهینه‌سازی باتری غیرفعال شد</string>
-    <string name="battery_optimization_not_required">بهینه‌سازی باتری لازم نیست</string>
     <string name="battery_optimization_checking">در حال بررسی بهینه‌سازی باتری</string>
     <string name="battery_optimization_why_disable">چرا بهینه‌سازی باتری را غیرفعال کنیم؟</string>
     <string name="battery_optimization_explanation">bitchat برای حفظ اتصال مِش با دستگاه‌های نزدیک در پس‌زمینه اجرا می‌شود. بهینه‌سازی باتری می‌تواند این اتصال‌ها را قطع کند و باعث تأخیر یا از دست رفتن پیام‌ها شود.\n\nغیرفعال‌کردن بهینه‌سازی باتری، ارتباط همتابه‌همتای قابل اعتماد را تضمین می‌کند.</string>
     <string name="battery_optimization_disable_button">غیرفعال‌کردن بهینه‌سازی باتری</string>
     <string name="battery_optimization_note">توجه: می‌توانید بعداً در تنظیمات اندروید &gt; برنامه‌ها &gt; bitchat &gt; باتری این مورد را تغییر دهید.</string>
     <string name="battery_optimization_not_supported_explanation">دستگاه شما به تنظیمات بهینه‌سازی باتری نیاز ندارد. bitchat به‌صورت عادی اجرا می‌شود.</string>
-    <string name="battery_optimization_not_supported_message">دستگاه شما به تنظیمات بهینه‌سازی باتری نیاز ندارد. bitchat به‌صورت عادی اجرا می‌شود.</string>
-    <string name="battery_optimization_success_message">bitchat می‌تواند با اطمینان در پس‌زمینه اجرا شود</string>
-    <string name="battery_optimization_benefits">• تحویل مطمئن پیام‌ها\n• حفظ اتصال مِش\n• رلهٔ پیام در پس‌زمینه\n• جلوگیری از قطع اتصال</string>
-    <string name="battery_optimization_check_again">بررسی مجدد</string>
-    <string name="battery_optimization_skip">فعلاً رد کردن</string>
-    <string name="battery_optimization_continue">ادامه</string>
     <string name="retry">تلاش دوباره</string>
     <string name="skip">رد کردن</string>
 
@@ -47,8 +40,10 @@
     <string name="notification_messages_from_people">%1$d پیام از %2$d نفر</string>
     <string name="notification_more_conversations">و %1$d گفت‌وگوی دیگر</string>
     <string name="notification_active_peers_title">کاربران bitchat در نزدیکی!</string>
-    <string name="notification_active_peers_one">۱ نفر در نزدیکی</string>
-    <string name="notification_active_peers_many">%1$d نفر در نزدیکی</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">%1$d نفر در نزدیکی</item>
+        <item quantity="other">%1$d نفر در نزدیکی</item>
+    </plurals>
     <string name="notification_new_messages">پیام‌های جدید</string>
     <string name="notification_new_location_messages">پیام‌های مکانی جدید</string>
     <string name="notification_mentions_in">ذکر شده در %1$s</string>
@@ -128,14 +123,6 @@
 
     <!-- توضیحات عمومی محتوا -->
     <string name="cd_warning">هشدار</string>
-    <string name="cd_location_services">خدمات مکان</string>
-    <string name="cd_privacy">حریم خصوصی</string>
-    <string name="cd_error">خطا</string>
-    <string name="cd_battery_optimization">بهینه‌سازی باتری</string>
-    <string name="cd_benefits">مزایا</string>
-    <string name="cd_checking_battery_optimization">در حال بررسی بهینه‌سازی باتری</string>
-    <string name="cd_not_supported_battery_optimization">بهینه‌سازی باتری پشتیبانی نمی‌شود</string>
-    <string name="cd_bluetooth">بلوتوث</string>
     <string name="cd_unread_message">پیام خوانده‌نشده</string>
     <string name="cd_open_map">باز کردن نقشه</string>
     <string name="cd_remove_bookmark">حذف نشانک</string>
@@ -155,7 +142,6 @@
     <string name="cd_save_current_image">ذخیرهٔ تصویر فعلی</string>
     <string name="cd_close">بستن</string>
     <string name="cd_image_index_of">تصویر %1$d از %2$d</string>
-    <string name="cd_privacy_protected">حریم خصوصی محافظت شده است</string>
     <string name="cd_record_voice">ضبط پیام صوتی</string>
     <string name="cd_offline_mesh_chat">گفت‌وگوی مِش آفلاین</string>
     <string name="cd_online_geohash_channels">کانال‌های geohash آنلاین</string>
@@ -175,12 +161,17 @@
     <!-- برگهٔ اقدامات کاربر -->
     <string name="choose_action_message_or_user">اقدامی برای این پیام یا کاربر انتخاب کنید</string>
     <string name="choose_action_user">اقدامی برای این کاربر انتخاب کنید</string>
+    <string name="action_reply_title">پاسخ</string>
+    <string name="reply_banner_title">پاسخ به @%1$s</string>
+    <string name="cd_cancel_reply">لغو پاسخ</string>
+    <string name="cd_quoted_message">پاسخ به %1$s: %2$s</string>
+    <string name="reply_show_original">نمایش پیام اصلی</string>
+    <string name="reply_original_not_loaded">پیام اصلی در این گفتگو نیست</string>
+    <string name="reply_preview_photo">عکس</string>
+    <string name="reply_preview_voice">پیام صوتی</string>
+    <string name="reply_preview_file">فایل</string>
     <string name="action_copy_message_title">کپی پیام</string>
     <string name="action_copy_message_subtitle">این پیام را در کلیپ‌بورد کپی کن</string>
-    <string name="action_slap_title">%1$s را سیلی بزن</string>
-    <string name="action_slap_subtitle">یک سیلی شوخی ارسال کن</string>
-    <string name="action_hug_title">%1$s را بغل کن</string>
-    <string name="action_hug_subtitle">یک بغل دوستانه ارسال کن</string>
     <string name="action_block_title">%1$s را مسدود کن</string>
     <string name="action_block_subtitle">همهٔ پیام‌های این کاربر را مسدود کن</string>
 
@@ -243,38 +234,14 @@
 
     <!-- صفحه‌های آغازین -->
     <string name="location_services_required">خدمات مکان لازم است</string>
-    <string name="privacy_first">حریم خصوصی در اولویت</string>
-    <string name="location_explanation">bitchat موقعیت شما را پیگیری نمی‌کند.\n\nبرای اسکن بلوتوث و قابلیت گفت‌وگوی geohash، خدمات مکان لازم است.</string>
-    <string name="location_needs_for">bitchat به خدمات مکان برای موارد زیر نیاز دارد:</string>
-    <string name="location_needs_bullets">• اسکن دستگاه‌های بلوتوث\n• یافتن کاربران نزدیک در شبکهٔ مِش\n• قابلیت گفت‌وگوی geohash\n• بدون پیگیری یا جمع‌آوری موقعیت</string>
     <string name="open_location_settings">باز کردن تنظیمات مکان</string>
-    <string name="check_again">بررسی دوباره</string>
     <string name="location_services_unavailable">خدمات مکان در دسترس نیست</string>
-    <string name="location_unavailable_explanation">خدمات مکان در این دستگاه در دسترس نیست. این غیرمعمول است زیرا خدمات مکان در دستگاه‌های اندرویدی استاندارد است.\n\nبرای عملکرد صحیح اسکن بلوتوث (الزام اندروید) bitchat به خدمات مکان نیاز دارد. بدون آن، برنامه نمی‌تواند کاربران نزدیک را بیابد.</string>
-    <string name="checking_location_services">در حال بررسی خدمات مکان …</string>
-    <string name="bluetooth_required">بلوتوث لازم است</string>
-    <string name="bluetooth_needs_for">bitchat به بلوتوث برای موارد زیر نیاز دارد:</string>
-    <string name="bluetooth_needs_bullets">• یافتن کاربران نزدیک\n• ایجاد اتصال‌های شبکهٔ مِش\n• ارسال و دریافت پیام‌ها\n• کار بدون اینترنت یا سرور</string>
     <string name="enable_bluetooth">فعال‌کردن بلوتوث</string>
     <string name="bluetooth_not_supported">بلوتوث پشتیبانی نمی‌شود</string>
-    <string name="bluetooth_unsupported_explanation">این دستگاه از Bluetooth Low Energy (BLE) که برای کارکرد bitchat لازم است پشتیبانی نمی‌کند.\n\nbitchat برای ایجاد شبکهٔ مِش و ارتباط با دستگاه‌های نزدیک بدون اینترنت به BLE نیاز دارد.</string>
-    <string name="checking_bluetooth_status">در حال بررسی وضعیت بلوتوث …</string>
-    <string name="battery_optimization_detected_title">بهینه‌سازی باتری شناسایی شد</string>
-    <string name="battery_optimization_enabled_title">بهینه‌سازی باتری فعال است</string>
-    <string name="battery_optimization_explanation_short">برای حفظ اتصال مِش، bitchat باید در پس‌زمینه اجرا شود. بهینه‌سازی باتری می‌تواند این اتصال‌ها را مختل کند.</string>
-    <string name="benefits_of_disabling">مزایای غیرفعالسازی</string>
-    <string name="battery_benefits_short">• تحویل مطمئن پیام‌ها\n• حفظ اتصال مِش\n• جلوگیری از قطع اتصال</string>
-    <string name="disable_battery_optimization">غیرفعال‌کردن بهینه‌سازی باتری</string>
-    <string name="battery_optimization_disabled_title">بهینه‌سازی باتری غیرفعال شد</string>
     <string name="continue_btn">ادامه</string>
     <string name="initializing_mesh_network">در حال راه‌اندازی شبکهٔ مِش</string>
-    <string name="setting_up_bluetooth">در حال تنظیم شبکهٔ مِش بلوتوث …</string>
-    <string name="should_take_seconds">این کار فقط چند ثانیه طول می‌کشد</string>
     <string name="setup_not_complete">راه‌اندازی کامل نشد</string>
     <string name="try_again">تلاش دوباره</string>
-    <string name="privacy_protected">حریم خصوصی شما محافظت می‌شود</string>
-    <string name="privacy_bullets">• بدون پیگیری یا جمع‌آوری داده\n• گفت‌وگوی مِش بلوتوث کاملاً آفلاین است\n• گفت‌وگوی geohash از اینترنت استفاده می‌کند</string>
-    <string name="permissions_header">مجوزها</string>
     <string name="grant_permissions">اعطای مجوزها</string>
     <string name="location_tracking_warning">bitchat موقعیت شما را پیگیری نمی‌کند</string>
     <string name="nobody_around">کسی در اطراف نیست …</string>
@@ -287,6 +254,24 @@
     <string name="media_type_file">فایل</string>
 
     <!-- راهنمای متن اعلان -->
+    <string name="reaction_preview">واکنش: %1$s</string>
+    <string name="cd_react_with">واکنش با %1$s</string>
+    <string name="cd_more_emoji">ایموجی‌های بیشتر</string>
+    <string name="emoji_search_hint">جستجوی ایموجی</string>
+    <string name="emoji_search_results">نتایج</string>
+    <string name="emoji_search_empty">ایموجی‌ای برای «%1$s» نیست</string>
+    <string name="cd_clear_search">پاک کردن جستجو</string>
+    <string name="cd_emoji_variants">رنگ پوست</string>
+    <string name="emoji_category_recent">اخیراً استفاده‌شده</string>
+    <string name="emoji_category_smileys">شکلک‌ها و احساسات</string>
+    <string name="emoji_category_people">افراد</string>
+    <string name="emoji_category_animals">حیوانات و طبیعت</string>
+    <string name="emoji_category_food">خوراکی و نوشیدنی</string>
+    <string name="emoji_category_travel">سفر و مکان‌ها</string>
+    <string name="emoji_category_activity">فعالیت‌ها</string>
+    <string name="emoji_category_objects">اشیا</string>
+    <string name="emoji_category_symbols">نمادها</string>
+    <string name="emoji_category_flags">پرچم‌ها</string>
     <string name="notification_sent_image">📷 یک تصویر ارسال کرد</string>
     <string name="notification_sent_voice">🎤 یک پیام صوتی ارسال کرد</string>
     <string name="notification_sent_file">📎 یک فایل ارسال کرد</string>
@@ -296,22 +281,21 @@
     <string name="cd_pause_voice">توقف</string>
 
     <!-- توضیحات مجوز -->
-    <string name="perm_nearby_devices_desc">برای یافتن کاربران bitchat از طریق بلوتوث لازم است</string>
-    <string name="perm_nearby_devices_system">به bitchat اجازه دهید با دستگاه‌های نزدیک متصل شود</string>
-    <string name="perm_location_desc">برای یافتن کاربران نزدیک bitchat از طریق بلوتوث به‌وسیلهٔ اندروید لازم است</string>
-    <string name="perm_location_system">bitchat برای اسکن دستگاه‌های نزدیک به این مورد نیاز دارد</string>
-    <string name="perm_notifications_desc">هنگام دریافت پیام خصوصی اعلان دریافت کنید</string>
-    <string name="perm_notifications_system">به bitchat اجازه دهید برای شما اعلان ارسال کند</string>
-    <string name="perm_battery_desc">بهینه‌سازی باتری را غیرفعال کنید تا اطمینان حاصل شود bitchat به‌طور قابل اعتماد در پس‌زمینه اجرا شده و اتصال‌های شبکهٔ مِش را حفظ می‌کند</string>
-    <string name="perm_battery_system">به bitchat اجازه دهید بدون محدودیت باتری اجرا شود</string>
-
-    <!-- گونه‌های مجوز -->
+    <string name="onboarding_privacy">بدون ردیابی. گفتگوهای بلوتوث آفلاین می‌مانند؛ گفتگوهای geohash از اینترنت استفاده می‌کنند.</string>
+    <string name="location_privacy_note">bitchat هرگز موقعیت شما را ردیابی نمی‌کند.</string>
+    <string name="perm_granted">مجاز شده</string>
+    <string name="perm_nearby_devices_desc">با افراد نزدیک از طریق بلوتوث گفتگو کنید.</string>
+    <string name="perm_location_desc">اندروید برای جستجوی دستگاه‌های بلوتوث به آن نیاز دارد.</string>
+    <string name="perm_wifi_aware_desc">با افراد نزدیک از طریق Wi‑Fi گفتگو کنید.</string>
+    <string name="perm_background_location_desc">یافتن افراد هنگام بسته بودن برنامه.</string>
+    <string name="perm_notifications_desc">از رسیدن پیام خصوصی باخبر شوید.</string>
+    <string name="perm_background_activity_desc">حفظ اتصال‌های مش هنگام بسته بودن برنامه.</string>
     <string name="perm_type_nearby_devices">دستگاه‌های نزدیک</string>
     <string name="perm_type_precise_location">مکان دقیق</string>
-    <string name="perm_type_microphone">میکروفون</string>
+    <string name="perm_type_background_location">موقعیت مکانی در پس‌زمینه</string>
     <string name="perm_type_notifications">اعلان‌ها</string>
-    <string name="perm_type_battery_optimization">بهینه‌سازی باتری</string>
-    <string name="perm_type_other">سایر</string>
+    <string name="perm_type_background_activity">فعالیت در پس‌زمینه</string>
+    <string name="background_location_settings_tip">در صفحهٔ بعد «همیشه مجاز باشد» را انتخاب کنید.</string>
 
     <!-- گفت‌وگوی گذرواژه -->
     <string name="pwd_prompt_title">گذرواژهٔ کانال را وارد کنید</string>
@@ -370,9 +354,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">باز کردن درباره</string>
-  <string name="nearby_notes_reveal">یادداشت‌های باقی‌مانده در اینجا را بررسی کنید</string>
-  <string name="nearby_notes_one">۱ یادداشت اینجا باقی مانده — برای خواندن ضربه بزنید</string>
-  <string name="nearby_notes_many">%d یادداشت اینجا باقی مانده — برای خواندن ضربه بزنید</string>
     <string name="about_language">زبان</string>
     <string name="about_app_language">زبان برنامه</string>
     <string name="about_system_default">پیش‌فرض سیستم</string>
@@ -389,4 +370,26 @@
     <string name="cd_show_whole_globe">نمایش کل کره زمین</string>
     <string name="cd_globe_activity">%1$d گفتگوی فعال، %2$d نفر آنلاین</string>
     <string name="cd_channel_activity">%1$d نفر، %2$d پیام در ساعت گذشته</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">بی‌سیم</string>
+    <string name="cd_open_walkie">باز کردن بی‌سیم</string>
+    <string name="walkie_nearby_count">%1$d نفر در نزدیکی</string>
+    <string name="walkie_hold_to_talk">برای صحبت نگه دارید</string>
+    <string name="walkie_on_air">روی آنتن</string>
+    <string name="walkie_recording">در حال ضبط</string>
+    <string name="walkie_release_to_cancel">برای لغو رها کنید</string>
+    <string name="walkie_sent">ارسال شد</string>
+    <string name="walkie_sent_at_limit">ارسال شد · محدودیت 1 دقیقه</string>
+    <string name="walkie_failed">میکروفون در دسترس نیست</string>
+    <string name="walkie_talking">%1$s در حال صحبت است</string>
+    <string name="walkie_ready_voice_note">فقط پیام صوتی</string>
+    <string name="walkie_ready_live_off">صدای زنده خاموش است</string>
+    <string name="walkie_hint_slide_cancel">برای لغو به بالا بکشید</string>
+    <string name="walkie_a11y_talk">شروع صحبت</string>
+    <string name="walkie_a11y_send">ارسال</string>
+    <string name="walkie_you">شما</string>
+    <string name="walkie_a11y_channel">کانال %1$s، %2$d از %3$d</string>
+    <string name="walkie_a11y_next_channel">کانال بعدی</string>
+    <string name="walkie_a11y_previous_channel">کانال قبلی</string>
+    <string name="walkie_alone_title">هنوز کسی در محدوده نیست</string>
 </resources>

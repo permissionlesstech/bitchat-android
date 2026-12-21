@@ -21,19 +21,12 @@
 
     <string name="battery_optimization_detected">Batterioptimering upptäckt</string>
     <string name="battery_optimization_disabled">Batterioptimering inaktiverad</string>
-    <string name="battery_optimization_not_required">Batterioptimering krävs inte</string>
     <string name="battery_optimization_checking">Kontrollerar batterioptimering</string>
     <string name="battery_optimization_why_disable">Varför inaktivera?</string>
     <string name="battery_optimization_explanation">bitchat körs i bakgrunden för att upprätthålla mesh-anslutningar till enheter i närheten. Batterioptimering kan avbryta dessa och orsaka fördröjda eller missade meddelanden.\n\nAtt inaktivera säkerställer tillförlitlig P2P-meddelandetrafik.</string>
     <string name="battery_optimization_disable_button">Inaktivera optimering</string>
     <string name="battery_optimization_note">Obs: kan ändras senare i Android-inställningar &gt; Appar &gt; bitchat &gt; Batteri</string>
     <string name="battery_optimization_not_supported_explanation">Din enhet kräver inte batterioptimeringsinställningar. bitchat körs normalt.</string>
-    <string name="battery_optimization_not_supported_message">Din enhet kräver inte batterioptimeringsinställningar. bitchat körs normalt.</string>
-    <string name="battery_optimization_success_message">bitchat kan köras tillförlitligt i bakgrunden</string>
-    <string name="battery_optimization_benefits">• Tillförlitlig leverans\n• Upprätthåller mesh-anslutning\n• Bakgrundsrelä\n• Förhindrar avbrott</string>
-    <string name="battery_optimization_check_again">Kontrollera igen</string>
-    <string name="battery_optimization_skip">Hoppa över nu</string>
-    <string name="battery_optimization_continue">Fortsätt</string>
     <string name="retry">Försök igen</string>
     <string name="skip">Hoppa över</string>
 
@@ -41,8 +34,10 @@
     <string name="notification_messages_from_people">%1$d meddelanden från %2$d personer</string>
     <string name="notification_more_conversations">och %1$d fler konversationer</string>
     <string name="notification_active_peers_title">bitchatter i närheten!</string>
-    <string name="notification_active_peers_one">1 person i närheten</string>
-    <string name="notification_active_peers_many">%1$d personer i närheten</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">%1$d person i närheten</item>
+        <item quantity="other">%1$d personer i närheten</item>
+    </plurals>
     <string name="notification_new_messages">Nya meddelanden</string>
     <string name="notification_new_location_messages">Nya platsmeddelanden</string>
     <string name="notification_mentions_in">Nämnd i %1$s</string>
@@ -117,14 +112,6 @@
     <string name="cancel_lower">avbryt</string>
 
     <string name="cd_warning">Varning</string>
-    <string name="cd_location_services">Plats­tjänster</string>
-    <string name="cd_privacy">Integritet</string>
-    <string name="cd_error">Fel</string>
-    <string name="cd_battery_optimization">Batterioptimering</string>
-    <string name="cd_benefits">Fördelar</string>
-    <string name="cd_checking_battery_optimization">Kontrollerar optimering</string>
-    <string name="cd_not_supported_battery_optimization">Stöds ej</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Oläst meddelande</string>
     <string name="cd_open_map">Öppna karta</string>
     <string name="cd_remove_bookmark">Ta bort bokmärke</string>
@@ -155,12 +142,17 @@
 
     <string name="choose_action_message_or_user">välj en åtgärd för meddelandet eller användaren</string>
     <string name="choose_action_user">välj en åtgärd för den här användaren</string>
+    <string name="action_reply_title">Svara</string>
+    <string name="reply_banner_title">Svarar @%1$s</string>
+    <string name="cd_cancel_reply">Avbryt svar</string>
+    <string name="cd_quoted_message">Svar till %1$s: %2$s</string>
+    <string name="reply_show_original">Visa originalmeddelandet</string>
+    <string name="reply_original_not_loaded">Originalmeddelandet finns inte i den här chatten</string>
+    <string name="reply_preview_photo">Bild</string>
+    <string name="reply_preview_voice">Röstmeddelande</string>
+    <string name="reply_preview_file">Fil</string>
     <string name="action_copy_message_title">kopiera meddelande</string>
     <string name="action_copy_message_subtitle">kopiera meddelandet till urklipp</string>
-    <string name="action_slap_title">ge %1$s en örfil</string>
-    <string name="action_slap_subtitle">skicka en skämtsam örfil</string>
-    <string name="action_hug_title">krama %1$s</string>
-    <string name="action_hug_subtitle">skicka en vänlig kram</string>
     <string name="action_block_title">blockera %1$s</string>
     <string name="action_block_subtitle">blockera alla meddelanden från den här användaren</string>
 
@@ -218,40 +210,15 @@
     <string name="debug_role_client">som klient (vi ansluter)</string>
 
     <string name="location_services_required">Platstjänster krävs</string>
-    <string name="privacy_first">Integritet först</string>
-    <string name="location_explanation">bitchat SPÅRAR INTE din plats.\n\nPlatstjänster krävs för Bluetooth‑skanning och Geohash‑chatt.</string>
-    <string name="location_needs_for">bitchat behöver platstjänster för:</string>
-    <string name="location_needs_bullets">• Bluetooth‑skanning av enheter\n• Hitta användare i närheten i mesh‑nätet\n• Geohash‑chatt\n• Ingen spårning eller insamling</string>
     <string name="open_location_settings">Öppna platsinställningar</string>
-    <string name="check_again">Kontrollera igen</string>
     <string name="location_services_unavailable">Platstjänster inte tillgängliga</string>
-    <string name="location_unavailable_explanation">Platstjänster saknas på den här enheten. Det är ovanligt.\n\nAndroid kräver dem för att Bluetooth‑skanning ska fungera. Utan dem kan vi inte hitta användare i närheten.</string>
-    <string name="checking_location_services">Kontrollerar platstjänster…</string>
-    <string name="bluetooth_required">Bluetooth krävs</string>
-    <string name="bluetooth_needs_for">bitchat behöver Bluetooth för:</string>
-    <string name="bluetooth_needs_bullets">• Hitta användare i närheten\n• Skapa mesh‑anslutningar\n• Skicka och ta emot meddelanden\n• Fungera utan internet/ servrar</string>
     <string name="enable_bluetooth">Aktivera Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth stöds inte</string>
-    <string name="bluetooth_unsupported_explanation">Denna enhet stöder inte Bluetooth Low Energy (BLE), vilket krävs för bitchat.\n\nBLE behövs för att bygga mesh och kommunicera utan internet.</string>
-    <string name="checking_bluetooth_status">Kontrollerar Bluetooth‑status…</string>
-    <string name="battery_optimization_detected_title">batterioptimering upptäckt</string>
-    <string name="battery_optimization_enabled_title">Batterioptimering på</string>
-    <string name="battery_optimization_explanation_short">bitchat måste köra i bakgrunden för mesh; optimering kan bryta.</string>
-    <string name="benefits_of_disabling">Fördelar med inaktivering</string>
-    <string name="battery_benefits_short">• tillförlitlig leverans\n• håller anslutning\n• förhindrar avbrott</string>
-    <string name="disable_battery_optimization">Inaktivera optimering</string>
-    <string name="battery_optimization_disabled_title">optimering av</string>
     <string name="continue_btn">Fortsätt</string>
     <string name="initializing_mesh_network">Initierar mesh‑nätverk</string>
     <string name="dot">.</string>
-    <string name="setting_up_bluetooth">Ställer in Bluetooth‑mesh…</string>
-    <string name="should_take_seconds">Det tar bara några sekunder</string>
-    <string name="warning_emoji">⚠️</string>
     <string name="setup_not_complete">Slutför inte inställningen</string>
     <string name="try_again">Försök igen</string>
-    <string name="privacy_protected">Din integritet är skyddad</string>
-    <string name="privacy_bullets">• ingen spårning eller insamling\n• Bluetooth‑mesh‑chattar helt offline\n• geohash‑chattar använder internet</string>
-    <string name="permissions_header">behörigheter</string>
     <string name="grant_permissions">Ge behörigheter</string>
     <string name="location_tracking_warning">bitchat spårar INTE din plats</string>
     <string name="at_symbol">@</string>
@@ -273,6 +240,24 @@
     <string name="media_type_image">Bild</string>
     <string name="media_type_file">Fil</string>
 
+    <string name="reaction_preview">Reaktion: %1$s</string>
+    <string name="cd_react_with">Reagera med %1$s</string>
+    <string name="cd_more_emoji">Fler emojier</string>
+    <string name="emoji_search_hint">Sök emoji</string>
+    <string name="emoji_search_results">Resultat</string>
+    <string name="emoji_search_empty">Inga emoji för ”%1$s”</string>
+    <string name="cd_clear_search">Rensa sökning</string>
+    <string name="cd_emoji_variants">Hudtoner</string>
+    <string name="emoji_category_recent">Senast använda</string>
+    <string name="emoji_category_smileys">Smileys och känslor</string>
+    <string name="emoji_category_people">Personer</string>
+    <string name="emoji_category_animals">Djur och natur</string>
+    <string name="emoji_category_food">Mat och dryck</string>
+    <string name="emoji_category_travel">Resor och platser</string>
+    <string name="emoji_category_activity">Aktiviteter</string>
+    <string name="emoji_category_objects">Föremål</string>
+    <string name="emoji_category_symbols">Symboler</string>
+    <string name="emoji_category_flags">Flaggor</string>
     <string name="notification_sent_image">📷 skickade en bild</string>
     <string name="notification_sent_voice">🎤 skickade ett röstmeddelande</string>
     <string name="notification_sent_file">📎 skickade en fil</string>
@@ -286,21 +271,22 @@
     <string name="cd_play_voice">Spela</string>
     <string name="cd_pause_voice">Pausa</string>
 
-    <string name="perm_nearby_devices_desc">Krävs för att hitta bitchat‑användare via Bluetooth</string>
-    <string name="perm_nearby_devices_system">Tillåt bitchat att ansluta till enheter i närheten</string>
-    <string name="perm_location_desc">Krävs av Android för att hitta användare via Bluetooth</string>
-    <string name="perm_location_system">bitchat behöver detta för att skanna enheter</string>
-    <string name="perm_notifications_desc">Ta emot aviseringar vid privata meddelanden</string>
-    <string name="perm_notifications_system">Tillåt bitchat att skicka aviseringar</string>
-    <string name="perm_battery_desc">Inaktivera batterioptimering för tillförlitlig drift i bakgrunden och mesh‑anslutning</string>
-    <string name="perm_battery_system">Tillåt körning utan batteribegränsningar</string>
-
+    <string name="onboarding_privacy">Ingen spårning. Bluetooth-chattar är offline; geohash-chattar använder internet.</string>
+    <string name="location_privacy_note">bitchat spårar aldrig din plats.</string>
+    <string name="perm_granted">Beviljad</string>
+    <string name="perm_nearby_devices_desc">Chatta med folk i närheten via Bluetooth.</string>
+    <string name="perm_location_desc">Android kräver det för att söka efter Bluetooth-enheter.</string>
+    <string name="perm_wifi_aware_desc">Chatta med folk i närheten via wifi.</string>
+    <string name="perm_background_location_desc">Hitta folk när appen är stängd.</string>
+    <string name="perm_notifications_desc">Få veta när du får ett privat meddelande.</string>
+    <string name="perm_background_activity_desc">Behåll mesh-anslutningar när appen är stängd.</string>
     <string name="perm_type_nearby_devices">Enheter i närheten</string>
     <string name="perm_type_precise_location">Exakt plats</string>
-    <string name="perm_type_microphone">Mikrofon</string>
+    <string name="perm_type_background_location">Plats i bakgrunden</string>
     <string name="perm_type_notifications">Aviseringar</string>
-    <string name="perm_type_battery_optimization">Batterioptimering</string>
-    <string name="perm_type_other">Övrigt</string>
+    <string name="perm_type_background_activity">Bakgrundsaktivitet</string>
+    <string name="background_location_settings_tip">Välj ”Tillåt alltid” på nästa skärm.</string>
+
 
     <string name="pwd_prompt_title">Ange kanalens lösenord</string>
     <string name="pwd_prompt_message">Kanal %1$s är lösenordsskyddad. Ange lösenordet för att gå med.</string>
@@ -316,19 +302,7 @@
         <item quantity="one">1 person</item>
         <item quantity="other">%d personer</item>
     </plurals>
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d anteckning</item>
-    <item quantity="other">#%1$s ± 1 • %2$d anteckningar</item>
-  </plurals>
-  <string name="location_notes_description">lägg till korta permanenta anteckningar för den här platsen så att andra besökare kan hitta dem.</string>
-  <string name="location_notes_relays_unavailable">geo-reläer är inte tillgängliga; anteckningar pausade</string>
-  <string name="location_notes_no_relays_title">inga geo-reläer i närheten</string>
-  <string name="location_notes_no_relays_desc">anteckningar är beroende av geo-reläer. kontrollera anslutningen och försök igen.</string>
-  <string name="loading_location_notes">laddar anteckningar…</string>
-  <string name="location_notes_empty_title">inga anteckningar ännu</string>
-  <string name="location_notes_empty_desc">var först med att lägga till en anteckning för den här platsen.</string>
   <string name="dismiss">stäng</string>
-  <string name="location_notes_input_placeholder">lägg till en anteckning för den här platsen</string>
     <string name="bluetooth_recommended">Bluetooth rekommenderas</string>
     <string name="mesh_service_notification_content">Mesh körs — %1$d peers</string>
 
@@ -368,9 +342,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">Öppna Om</string>
-  <string name="nearby_notes_reveal">kolla om anteckningar lämnats här</string>
-  <string name="nearby_notes_one">1 anteckning lämnad här — tryck för att läsa</string>
-  <string name="nearby_notes_many">%d anteckningar lämnade här — tryck för att läsa</string>
     <string name="about_language">Språk</string>
     <string name="about_app_language">Appspråk</string>
     <string name="about_system_default">Systemstandard</string>
@@ -387,4 +358,26 @@
     <string name="cd_show_whole_globe">Visa hela jordklotet</string>
     <string name="cd_globe_activity">%1$d aktiva chattar, %2$d personer online</string>
     <string name="cd_channel_activity">%1$d personer, %2$d meddelanden den senaste timmen</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Öppna walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d i närheten</string>
+    <string name="walkie_hold_to_talk">håll in för att prata</string>
+    <string name="walkie_on_air">i sändning</string>
+    <string name="walkie_recording">spelar in</string>
+    <string name="walkie_release_to_cancel">släpp för att avbryta</string>
+    <string name="walkie_sent">skickat</string>
+    <string name="walkie_sent_at_limit">skickat · gräns på 1 minut</string>
+    <string name="walkie_failed">mikrofonen är inte tillgänglig</string>
+    <string name="walkie_talking">%1$s pratar</string>
+    <string name="walkie_ready_voice_note">endast röstanteckning</string>
+    <string name="walkie_ready_live_off">liveröst är av</string>
+    <string name="walkie_hint_slide_cancel">dra uppåt för att avbryta</string>
+    <string name="walkie_a11y_talk">börja prata</string>
+    <string name="walkie_a11y_send">skicka</string>
+    <string name="walkie_you">du</string>
+    <string name="walkie_a11y_channel">Kanal %1$s, %2$d av %3$d</string>
+    <string name="walkie_a11y_next_channel">Nästa kanal</string>
+    <string name="walkie_a11y_previous_channel">Föregående kanal</string>
+    <string name="walkie_alone_title">Ingen inom räckhåll än</string>
 </resources>

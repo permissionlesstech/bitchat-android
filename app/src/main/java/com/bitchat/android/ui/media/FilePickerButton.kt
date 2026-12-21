@@ -30,8 +30,8 @@ fun FilePickerButton(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            // Persist temporary read permission so we can copy
-            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            // The picker's temporary grant covers the copy below; never persist a system URI grant
+            // that would outlive a panic wipe.
             val path = FileUtils.copyFileForSending(context, uri)
             if (!path.isNullOrBlank()) onFileReady(path)
         }

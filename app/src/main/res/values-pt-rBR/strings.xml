@@ -31,19 +31,12 @@
     <!-- Otimização de bateria -->
     <string name="battery_optimization_detected">Otimização de bateria detectada</string>
     <string name="battery_optimization_disabled">Otimização de bateria desativada</string>
-    <string name="battery_optimization_not_required">Otimização de bateria não necessária</string>
     <string name="battery_optimization_checking">Verificando otimização de bateria</string>
     <string name="battery_optimization_why_disable">Por que desativar a otimização de bateria?</string>
     <string name="battery_optimization_explanation">O bitchat roda em segundo plano para manter conexões mesh com dispositivos próximos. A otimização de bateria pode interromper essas conexões, fazendo com que mensagens atrasem ou se percam.\n\nDesativar a otimização de bateria garante comunicação P2P confiável.</string>
     <string name="battery_optimization_disable_button">Desativar otimização de bateria</string>
     <string name="battery_optimization_note">Nota: Você pode alterar isso depois em Configurações do Android &gt; Apps &gt; bitchat &gt; Bateria.</string>
     <string name="battery_optimization_not_supported_explanation">Seu dispositivo não requer ajustes de otimização de bateria. O bitchat funcionará normalmente.</string>
-    <string name="battery_optimization_not_supported_message">Seu dispositivo não requer ajustes de otimização de bateria. O bitchat funcionará normalmente.</string>
-    <string name="battery_optimization_success_message">O bitchat pode operar de forma confiável em segundo plano</string>
-    <string name="battery_optimization_benefits">• Entrega confiável de mensagens\n• Manutenção da conexão mesh\n• Encaminhamento em segundo plano\n• Evita quedas de conexão</string>
-    <string name="battery_optimization_check_again">Verificar novamente</string>
-    <string name="battery_optimization_skip">Pular agora</string>
-    <string name="battery_optimization_continue">Continuar</string>
     <string name="retry">Tentar novamente</string>
     <string name="skip">Pular</string>
 
@@ -52,8 +45,11 @@
     <string name="notification_messages_from_people">%1$d mensagens de %2$d pessoas</string>
     <string name="notification_more_conversations">e mais %1$d conversas</string>
     <string name="notification_active_peers_title">pessoas do bitchat por perto!</string>
-    <string name="notification_active_peers_one">1 pessoa por perto</string>
-    <string name="notification_active_peers_many">%1$d pessoas por perto</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">%1$d pessoa por perto</item>
+        <item quantity="many">%1$d pessoas por perto</item>
+        <item quantity="other">%1$d pessoas por perto</item>
+    </plurals>
     <string name="notification_new_messages">Novas mensagens</string>
     <string name="notification_new_location_messages">Novas mensagens de localização</string>
     <string name="notification_mentions_in">Mencionado em %1$s</string>
@@ -133,14 +129,6 @@
 
     <!-- Descrições de conteúdo -->
     <string name="cd_warning">Aviso</string>
-    <string name="cd_location_services">Serviços de localização</string>
-    <string name="cd_privacy">Privacidade</string>
-    <string name="cd_error">Erro</string>
-    <string name="cd_battery_optimization">Otimização de bateria</string>
-    <string name="cd_benefits">Benefícios</string>
-    <string name="cd_checking_battery_optimization">Verificando otimização de bateria</string>
-    <string name="cd_not_supported_battery_optimization">Otimização de bateria não suportada</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Mensagem não lida</string>
     <string name="cd_open_map">Abrir mapa</string>
     <string name="cd_remove_bookmark">Remover favorito</string>
@@ -160,7 +148,6 @@
     <string name="cd_save_current_image">Salvar imagem atual</string>
     <string name="cd_close">Fechar</string>
     <string name="cd_image_index_of">Imagem %1$d de %2$d</string>
-    <string name="cd_privacy_protected">Privacidade protegida</string>
     <string name="cd_record_voice">Gravar nota de voz</string>
     <string name="cd_offline_mesh_chat">Chat mesh offline</string>
     <string name="cd_online_geohash_channels">Canais geohash online</string>
@@ -180,12 +167,17 @@
     <!-- Ações do usuário -->
     <string name="choose_action_message_or_user">Escolha uma ação para esta mensagem ou usuário</string>
     <string name="choose_action_user">Escolha uma ação para este usuário</string>
+    <string name="action_reply_title">Responder</string>
+    <string name="reply_banner_title">Respondendo a @%1$s</string>
+    <string name="cd_cancel_reply">Cancelar resposta</string>
+    <string name="cd_quoted_message">Resposta para %1$s: %2$s</string>
+    <string name="reply_show_original">Mostrar mensagem original</string>
+    <string name="reply_original_not_loaded">A mensagem original não está nesta conversa</string>
+    <string name="reply_preview_photo">Foto</string>
+    <string name="reply_preview_voice">Mensagem de voz</string>
+    <string name="reply_preview_file">Arquivo</string>
     <string name="action_copy_message_title">Copiar mensagem</string>
     <string name="action_copy_message_subtitle">Copiar esta mensagem para a área de transferência</string>
-    <string name="action_slap_title">Dar um tapa em %1$s</string>
-    <string name="action_slap_subtitle">Enviar um tapa brincalhão</string>
-    <string name="action_hug_title">Abraçar %1$s</string>
-    <string name="action_hug_subtitle">Enviar um abraço amigável</string>
     <string name="action_block_title">Bloquear %1$s</string>
     <string name="action_block_subtitle">Bloquear todas as mensagens deste usuário</string>
 
@@ -248,38 +240,14 @@
 
     <!-- Onboarding -->
     <string name="location_services_required">Serviços de localização necessários</string>
-    <string name="privacy_first">Privacidade em primeiro lugar</string>
-    <string name="location_explanation">O bitchat NÃO rastreia sua localização.\n\nOs serviços de localização são necessários para a varredura do Bluetooth e o recurso de chat geohash.</string>
-    <string name="location_needs_for">O bitchat precisa de serviços de localização para:</string>
-    <string name="location_needs_bullets">• Varredura de dispositivos Bluetooth\n• Descobrir usuários próximos na rede mesh\n• Recurso de chat geohash\n• Sem rastreamento nem coleta de localização</string>
     <string name="open_location_settings">Abrir configurações de localização</string>
-    <string name="check_again">Verificar novamente</string>
     <string name="location_services_unavailable">Serviços de localização indisponíveis</string>
-    <string name="location_unavailable_explanation">Os serviços de localização não estão disponíveis neste dispositivo. Isso é incomum, pois serviços de localização são padrão em dispositivos Android.\n\nO bitchat requer serviços de localização para a varredura Bluetooth funcionar corretamente (requisito do Android). Sem isso, o app não consegue descobrir usuários próximos.</string>
-    <string name="checking_location_services">Verificando serviços de localização…</string>
-    <string name="bluetooth_required">Bluetooth necessário</string>
-    <string name="bluetooth_needs_for">O bitchat precisa de Bluetooth para:</string>
-    <string name="bluetooth_needs_bullets">• Descobrir usuários próximos\n• Criar conexões mesh\n• Enviar e receber mensagens\n• Funcionar sem internet ou servidores</string>
     <string name="enable_bluetooth">Ativar Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth não suportado</string>
-    <string name="bluetooth_unsupported_explanation">Este dispositivo não suporta Bluetooth Low Energy (BLE), necessário para o bitchat.\n\nO BLE é necessário para criar redes mesh e comunicar com dispositivos próximos sem internet.</string>
-    <string name="checking_bluetooth_status">Verificando status do Bluetooth…</string>
-    <string name="battery_optimization_detected_title">Otimização de bateria detectada</string>
-    <string name="battery_optimization_enabled_title">Otimização de bateria ativada</string>
-    <string name="battery_optimization_explanation_short">O bitchat precisa rodar em segundo plano para manter conexões mesh. A otimização de bateria pode interromper essas conexões.</string>
-    <string name="benefits_of_disabling">Benefícios de desativar</string>
-    <string name="battery_benefits_short">• entrega confiável\n• mantém conectividade mesh\n• evita quedas</string>
-    <string name="disable_battery_optimization">Desativar otimização de bateria</string>
-    <string name="battery_optimization_disabled_title">Otimização de bateria desativada</string>
     <string name="continue_btn">Continuar</string>
     <string name="initializing_mesh_network">Inicializando rede mesh</string>
-    <string name="setting_up_bluetooth">Configurando rede mesh Bluetooth…</string>
-    <string name="should_take_seconds">Deve levar apenas alguns segundos</string>
     <string name="setup_not_complete">Configuração não concluída</string>
     <string name="try_again">Tentar novamente</string>
-    <string name="privacy_protected">Sua privacidade está protegida</string>
-    <string name="privacy_bullets">• sem rastreamento ou coleta de dados\n• chats mesh Bluetooth são totalmente offline\n• chats geohash usam internet</string>
-    <string name="permissions_header">Permissões</string>
     <string name="grant_permissions">Conceder permissões</string>
     <string name="location_tracking_warning">O bitchat NÃO rastreia sua localização</string>
     <string name="nobody_around">ninguém por perto…</string>
@@ -292,6 +260,24 @@
     <string name="media_type_file">Arquivo</string>
 
     <!-- Auxiliares de notificação -->
+    <string name="reaction_preview">Reação: %1$s</string>
+    <string name="cd_react_with">Reagir com %1$s</string>
+    <string name="cd_more_emoji">Mais emojis</string>
+    <string name="emoji_search_hint">Buscar emoji</string>
+    <string name="emoji_search_results">Resultados</string>
+    <string name="emoji_search_empty">Nenhum emoji para “%1$s”</string>
+    <string name="cd_clear_search">Limpar busca</string>
+    <string name="cd_emoji_variants">Tons de pele</string>
+    <string name="emoji_category_recent">Usados recentemente</string>
+    <string name="emoji_category_smileys">Carinhas e emoções</string>
+    <string name="emoji_category_people">Pessoas</string>
+    <string name="emoji_category_animals">Animais e natureza</string>
+    <string name="emoji_category_food">Comidas e bebidas</string>
+    <string name="emoji_category_travel">Viagens e lugares</string>
+    <string name="emoji_category_activity">Atividades</string>
+    <string name="emoji_category_objects">Objetos</string>
+    <string name="emoji_category_symbols">Símbolos</string>
+    <string name="emoji_category_flags">Bandeiras</string>
     <string name="notification_sent_image">📷 enviou uma imagem</string>
     <string name="notification_sent_voice">🎤 enviou uma mensagem de voz</string>
     <string name="notification_sent_file">📎 enviou um arquivo</string>
@@ -301,22 +287,23 @@
     <string name="cd_pause_voice">Pausar</string>
 
     <!-- Descrições de permissões -->
-    <string name="perm_nearby_devices_desc">Necessário para descobrir usuários do bitchat via Bluetooth</string>
-    <string name="perm_nearby_devices_system">Permita que o bitchat se conecte a dispositivos próximos</string>
-    <string name="perm_location_desc">O Android exige essa permissão para encontrar usuários do bitchat próximos via Bluetooth</string>
-    <string name="perm_location_system">O bitchat precisa disso para escanear dispositivos próximos</string>
-    <string name="perm_notifications_desc">Receber notificações quando você receber mensagens privadas</string>
-    <string name="perm_notifications_system">Permita que o bitchat envie notificações</string>
-    <string name="perm_battery_desc">Desative a otimização de bateria para que o bitchat funcione de forma confiável em segundo plano e mantenha conexões mesh</string>
-    <string name="perm_battery_system">Permita que o bitchat funcione sem restrições de bateria</string>
+    <string name="onboarding_privacy">Sem rastreamento. Conversas por Bluetooth ficam offline; as de geohash usam a internet.</string>
+    <string name="location_privacy_note">O bitchat nunca rastreia sua localização.</string>
+    <string name="perm_granted">Concedida</string>
+    <string name="perm_nearby_devices_desc">Converse com pessoas próximas por Bluetooth.</string>
+    <string name="perm_location_desc">O Android exige isso para procurar dispositivos Bluetooth.</string>
+    <string name="perm_wifi_aware_desc">Converse com pessoas próximas por Wi‑Fi.</string>
+    <string name="perm_background_location_desc">Encontre pessoas com o app fechado.</string>
+    <string name="perm_notifications_desc">Saiba quando receber uma mensagem privada.</string>
+    <string name="perm_background_activity_desc">Mantenha as conexões da rede com o app fechado.</string>
 
     <!-- Tipos de permissões -->
     <string name="perm_type_nearby_devices">Dispositivos próximos</string>
     <string name="perm_type_precise_location">Localização precisa</string>
-    <string name="perm_type_microphone">Microfone</string>
+    <string name="perm_type_background_location">Localização em segundo plano</string>
     <string name="perm_type_notifications">Notificações</string>
-    <string name="perm_type_battery_optimization">Otimização de bateria</string>
-    <string name="perm_type_other">Outros</string>
+    <string name="perm_type_background_activity">Atividade em segundo plano</string>
+    <string name="background_location_settings_tip">Escolha “Permitir o tempo todo” na próxima tela.</string>
 
     <!-- Diálogo de senha -->
     <string name="pwd_prompt_title">Digite a senha do canal</string>
@@ -336,19 +323,7 @@
         <item quantity="other">%d pessoas</item>
     </plurals>
 
-  <plurals name="location_notes_title">
-    <item quantity="one">#%1$s ± 1 • %2$d nota</item>
-    <item quantity="other">#%1$s ± 1 • %2$d notas</item>
-  </plurals>
-  <string name="location_notes_description">adicione notas curtas e permanentes a este local para que outros visitantes as encontrem.</string>
-  <string name="location_notes_relays_unavailable">relés geográficos indisponíveis; notas em pausa</string>
-  <string name="location_notes_no_relays_title">nenhum relé geográfico nas proximidades</string>
-  <string name="location_notes_no_relays_desc">as notas dependem de relés geográficos. verifique a conexão e tente novamente.</string>
-  <string name="loading_location_notes">carregando notas…</string>
-  <string name="location_notes_empty_title">ainda não há notas</string>
-  <string name="location_notes_empty_desc">seja o primeiro a adicionar uma para este local.</string>
   <string name="dismiss">fechar</string>
-  <string name="location_notes_input_placeholder">adicione uma nota para este local</string>
     <string name="bluetooth_recommended">Bluetooth recomendado</string>
     <string name="mesh_service_notification_content">Mesh rodando — %1$d pares</string>
 
@@ -387,9 +362,6 @@
   <string name="verify_success_title">Verificado</string>
   <string name="verify_success_body">Você verificou %1$s</string>
   <string name="verify_success_system_message">verificou %1$s</string>
-  <string name="nearby_notes_reveal">ver se há notas deixadas aqui</string>
-  <string name="nearby_notes_one">1 nota deixada aqui — toque para ler</string>
-  <string name="nearby_notes_many">%d notas deixadas aqui — toque para ler</string>
     <string name="about_language">Idioma</string>
     <string name="about_app_language">Idioma do app</string>
     <string name="about_system_default">Padrão do sistema</string>
@@ -599,7 +571,6 @@
     <string name="background_location_required_title">Localização em segundo plano recomendada</string>
     <string name="background_location_required_subtitle">Opcional, melhora a confiabilidade da mesh</string>
     <string name="background_location_explanation">O Android recomenda a localização em segundo plano para que o bitchat possa procurar dispositivos próximos enquanto o app não estiver aberto. Isso mantém a mesh ativa após uma reinicialização.</string>
-    <string name="background_location_settings_tip">Quando as configurações forem abertas, escolha &quot;Permitir o tempo todo&quot;.</string>
     <string name="background_location_needs_for">O bitchat usa a localização em segundo plano para:</string>
     <string name="background_location_needs_bullets">- Procurar dispositivos próximos enquanto o app está fechado\n- Reconectar após uma reinicialização\n- Manter a mesh em execução em segundo plano</string>
     <string name="background_location_privacy_note">NÓS NUNCA coletamos nem armazenamos sua localização. Sua privacidade está segura.</string>
@@ -624,9 +595,7 @@
     <string name="notification_file_xls">📊</string>
     <string name="notification_file_ppt">📈</string>
     <string name="notification_file_generic">📎</string>
-    <string name="perm_background_location_desc">Recomendado para procurar dispositivos próximos enquanto o app está em segundo plano</string>
     <string name="perm_background_location_system">Permitir acesso à localização em segundo plano</string>
-    <string name="perm_type_background_location">Localização em segundo plano</string>
     <string name="tor_not_available_in_this_build">Tor não disponível nesta compilação</string>
     <string name="checking">Verificando...</string>
     <string name="apk_not_ready_please_prepare_it_first">APK não está pronto. Prepare-o primeiro.</string>
@@ -643,4 +612,26 @@
     <string name="cd_show_whole_globe">Mostrar o globo inteiro</string>
     <string name="cd_globe_activity">%1$d chats ativos, %2$d pessoas online</string>
     <string name="cd_channel_activity">%1$d pessoas, %2$d mensagens na última hora</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">Walkie-talkie</string>
+    <string name="cd_open_walkie">Abrir walkie-talkie</string>
+    <string name="walkie_nearby_count">%1$d por perto</string>
+    <string name="walkie_hold_to_talk">segure para falar</string>
+    <string name="walkie_on_air">no ar</string>
+    <string name="walkie_recording">gravando</string>
+    <string name="walkie_release_to_cancel">solte para cancelar</string>
+    <string name="walkie_sent">enviado</string>
+    <string name="walkie_sent_at_limit">enviado · limite de 1 minuto</string>
+    <string name="walkie_failed">microfone indisponível</string>
+    <string name="walkie_talking">%1$s está falando</string>
+    <string name="walkie_ready_voice_note">só nota de voz</string>
+    <string name="walkie_ready_live_off">voz ao vivo desativada</string>
+    <string name="walkie_hint_slide_cancel">deslize para cima para cancelar</string>
+    <string name="walkie_a11y_talk">começar a falar</string>
+    <string name="walkie_a11y_send">enviar</string>
+    <string name="walkie_you">você</string>
+    <string name="walkie_a11y_channel">Canal %1$s, %2$d de %3$d</string>
+    <string name="walkie_a11y_next_channel">Próximo canal</string>
+    <string name="walkie_a11y_previous_channel">Canal anterior</string>
+    <string name="walkie_alone_title">Ninguém no alcance ainda</string>
 </resources>

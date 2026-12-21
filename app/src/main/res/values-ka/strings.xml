@@ -26,19 +26,12 @@
     <!-- ბატარეის ოპტიმიზაცია -->
     <string name="battery_optimization_detected">ბატარეის ოპტიმიზაცია აღმოჩნდა</string>
     <string name="battery_optimization_disabled">ბატარეის ოპტიმიზაცია გამორთულია</string>
-    <string name="battery_optimization_not_required">ბატარეის ოპტიმიზაცია არ არის საჭირო</string>
     <string name="battery_optimization_checking">ბატარეის ოპტიმიზაციის შემოწმება</string>
     <string name="battery_optimization_why_disable">რატომ უნდა გამოირთოს ბატარეის ოპტიმიზაცია?</string>
     <string name="battery_optimization_explanation">bitchat მუშაობს ფონში, რათა ახლომდებარე მოწყობილობებთან mesh-კავშირები შეინარჩუნოს. ბატარეის ოპტიმიზაციამ შეიძლება დააწყვეტინოს ეს კავშირები, რის გამოც შეტყობინებები დაგვიანდეს ან დაიკარგოს.\n\nბატარეის ოპტიმიზაციის გამორთვა უზრუნველყოფს სანდო peer-to-peer კომუნიკაციას.</string>
     <string name="battery_optimization_disable_button">ბატარეის ოპტიმიზაციის გამორთვა</string>
     <string name="battery_optimization_note">შენიშვნა: შეგიძლიათ შეცვალოთ მოგვიანებით Android-ის პარამეტრებში &gt; აპები &gt; bitchat &gt; ბატარეა.</string>
     <string name="battery_optimization_not_supported_explanation">თქვენს მოწყობილობას ბატარეის ოპტიმიზაცია არ სჭირდება. bitchat ჩვეულებრივ იმუშავებს.</string>
-    <string name="battery_optimization_not_supported_message">თქვენს მოწყობილობას ბატარეის ოპტიმიზაცია არ სჭირდება. bitchat ჩვეულებრივ იმუშავებს.</string>
-    <string name="battery_optimization_success_message">bitchat შეძლებს სანდოდ იმუშაოს ფონში</string>
-    <string name="battery_optimization_benefits">• შეტყობინებების სანდო მიწოდება\n• mesh-კავშირის შენარჩუნება\n• ფონური გადაგზავნა\n• გათიშვების თავიდან აცილება</string>
-    <string name="battery_optimization_check_again">თავიდან შემოწმება</string>
-    <string name="battery_optimization_skip">ახლა გამოტოვება</string>
-    <string name="battery_optimization_continue">გაგრძელება</string>
     <string name="retry">კვლავ ცდა</string>
     <string name="skip">გამოტოვება</string>
 
@@ -47,8 +40,10 @@
     <string name="notification_messages_from_people">%2$d ადამიანიდან %1$d შეტყობინება</string>
     <string name="notification_more_conversations">და კიდევ %1$d საუბარი</string>
     <string name="notification_active_peers_title">bitchatter-ები ახლოს!</string>
-    <string name="notification_active_peers_one">1 ადამიანი ახლოს</string>
-    <string name="notification_active_peers_many">ახლოს %1$d ადამიანი</string>
+    <plurals name="notification_active_peers_body">
+        <item quantity="one">%1$d ადამიანი ახლოს</item>
+        <item quantity="other">ახლოს %1$d ადამიანი</item>
+    </plurals>
     <string name="notification_new_messages">ახალი შეტყობინებები</string>
     <string name="notification_new_location_messages">მდებარეობის ახალი შეტყობინებები</string>
     <string name="notification_mentions_in">ხსენება %1$s-ში</string>
@@ -128,14 +123,6 @@
 
     <!-- ზოგადი კონტენტის აღწერები -->
     <string name="cd_warning">გაფრთხილება</string>
-    <string name="cd_location_services">მდებარეობის სერვისები</string>
-    <string name="cd_privacy">კონფიდენციალობა</string>
-    <string name="cd_error">შეცდომა</string>
-    <string name="cd_battery_optimization">ბატარეის ოპტიმიზაცია</string>
-    <string name="cd_benefits">სარგებელი</string>
-    <string name="cd_checking_battery_optimization">ბატარეის ოპტიმიზაციის შემოწმება</string>
-    <string name="cd_not_supported_battery_optimization">ბატარეის ოპტიმიზაცია მხარდაჭერილი არ არის</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">წაუკითხავი შეტყობინება</string>
     <string name="cd_open_map">რუკის გახსნა</string>
     <string name="cd_remove_bookmark">სანიშნეს წაშლა</string>
@@ -155,7 +142,6 @@
     <string name="cd_save_current_image">მიმდინარე სურათის შენახვა</string>
     <string name="cd_close">დახურვა</string>
     <string name="cd_image_index_of">სურათი %1$d %2$d-დან</string>
-    <string name="cd_privacy_protected">კონფიდენციალობა დაცულია</string>
     <string name="cd_record_voice">ხმოვანი ჩანაწერის ჩაწერა</string>
     <string name="cd_offline_mesh_chat">ოფლაინ mesh-ჩათი</string>
     <string name="cd_online_geohash_channels">ონლაინ geohash არხები</string>
@@ -175,12 +161,17 @@
     <!-- მომხმარებლის ქმედებების შიტი -->
     <string name="choose_action_message_or_user">აირჩიეთ ქმედება ამ შეტყობინებისთვის ან მომხმარებლისთვის</string>
     <string name="choose_action_user">აირჩიეთ ქმედება ამ მომხმარებლისთვის</string>
+    <string name="action_reply_title">პასუხი</string>
+    <string name="reply_banner_title">პასუხი @%1$s</string>
+    <string name="cd_cancel_reply">პასუხის გაუქმება</string>
+    <string name="cd_quoted_message">პასუხი %1$s-ს: %2$s</string>
+    <string name="reply_show_original">ორიგინალი შეტყობინების ჩვენება</string>
+    <string name="reply_original_not_loaded">ორიგინალი შეტყობინება ამ ჩატში არ არის</string>
+    <string name="reply_preview_photo">ფოტო</string>
+    <string name="reply_preview_voice">ხმოვანი შეტყობინება</string>
+    <string name="reply_preview_file">ფაილი</string>
     <string name="action_copy_message_title">შეტყობინების კოპირება</string>
     <string name="action_copy_message_subtitle">ამ შეტყობინების კოპირება ბუფერში</string>
-    <string name="action_slap_title">%1$s-ის ლ®აპით დარტყმა</string>
-    <string name="action_slap_subtitle">გაგზავნეთ ხუმრობით ლ®აპი</string>
-    <string name="action_hug_title">%1$s-ის ჩახუტება</string>
-    <string name="action_hug_subtitle">გაგზავნეთ მეგობრული ჩახუტება</string>
     <string name="action_block_title">%1$s-ის დაბლოკვა</string>
     <string name="action_block_subtitle">ამ მომხმარებლის ყველა შეტყობინების დაბლოკვა</string>
 
@@ -243,38 +234,14 @@
 
     <!-- ონბორდინგის ეკრანები -->
     <string name="location_services_required">მდებარეობის სერვისებია საჭირო</string>
-    <string name="privacy_first">კონფიდენციალობა პირველია</string>
-    <string name="location_explanation">bitchat არ აკონტროლებს თქვენს მდებარეობას.\n\nმდებარეობის სერვისები საჭიროა Bluetooth სკანირებისა და geohash ჩათის ფუნქციისთვის.</string>
-    <string name="location_needs_for">bitchat-ს სჭირდება მდებარეობის სერვისები შემდეგისთვის:</string>
-    <string name="location_needs_bullets">• Bluetooth მოწყობილობების სკანირება\n• mesh ქსელში ახლომდებარე მომხმარებლების აღმოჩენა\n• geohash ჩათის ფუნქცია\n• არც ტრეკინგი, არც მდებარეობის შეგროვება</string>
     <string name="open_location_settings">მდებარეობის პარამეტრების გახსნა</string>
-    <string name="check_again">თავიდან შემოწმება</string>
     <string name="location_services_unavailable">მდებარეობის სერვისები მიუწვდომელია</string>
-    <string name="location_unavailable_explanation">ამ მოწყობილობაზე მდებარეობის სერვისები მიუწვდომელია. ეს უჩვეულოა, რადგან Android მოწყობილობებზე ისინი სტანდარტულია.\n\nBluetooth სკანირებისთვის (Android-ის მოთხოვნა) საჭიროა მდებარეობის სერვისები. ამის გარეშე აპს არ შეუძლია ახლომდებარე მომხმარებლების აღმოჩენა.</string>
-    <string name="checking_location_services">მდებარეობის სერვისების შემოწმება…</string>
-    <string name="bluetooth_required">Bluetooth საჭიროა</string>
-    <string name="bluetooth_needs_for">bitchat-ს სჭირდება Bluetooth შემდეგისთვის:</string>
-    <string name="bluetooth_needs_bullets">• ახლომდებარე მომხმარებლების აღმოჩენა\n• mesh ქსელის კავშირების შექმნა\n• შეტყობინებების გაგზავნა/მიღება\n• მუშაობა ინტერნეტის ან სერვერების გარეშე</string>
     <string name="enable_bluetooth">Bluetooth-ის ჩართვა</string>
     <string name="bluetooth_not_supported">Bluetooth არ მხარდაჭერილია</string>
-    <string name="bluetooth_unsupported_explanation">ამ მოწყობილობას არ უჭერს მხარს Bluetooth Low Energy (BLE), რომელიც საჭიროა bitchat-ისთვის.\n\nBLE საჭიროა mesh ქსელების შესაქმნელად და ახლომდებარე მოწყობილობებთან ინტერნეტის გარეშე კომუნიკაციისთვის.</string>
-    <string name="checking_bluetooth_status">Bluetooth სტატუსის შემოწმება…</string>
-    <string name="battery_optimization_detected_title">ბატარეის ოპტიმიზაცია აღმოჩნდა</string>
-    <string name="battery_optimization_enabled_title">ბატარეის ოპტიმიზაცია ჩართულია</string>
-    <string name="battery_optimization_explanation_short">mesh კავშირების შესანარჩუნებლად bitchat უნდა იმუშავოს ფონში. ბატარეის ოპტიმიზაციამ შეიძლება დაარღვიოს ეს კავშირები.</string>
-    <string name="benefits_of_disabling">გამორთვის სარგებელი</string>
-    <string name="battery_benefits_short">• სანდო მიწოდება\n• mesh კავშირის შენარჩუნება\n• გათიშვების თავიდან აცილება</string>
-    <string name="disable_battery_optimization">ბატარეის ოპტიმიზაციის გამორთვა</string>
-    <string name="battery_optimization_disabled_title">ბატარეის ოპტიმიზაცია გამორთულია</string>
     <string name="continue_btn">გაგრძელება</string>
     <string name="initializing_mesh_network">mesh ქსელის ინიციალიზაცია</string>
-    <string name="setting_up_bluetooth">Bluetooth mesh ქსელის მოწყობა…</string>
-    <string name="should_take_seconds">ეს რამდენიმე წამს უნდა გაგრძელდეს</string>
     <string name="setup_not_complete">მოწყობა დაუსრულებელია</string>
     <string name="try_again">კვლავ ცდა</string>
-    <string name="privacy_protected">თქვენი კონფიდენციალობა დაცულია</string>
-    <string name="privacy_bullets">• ტრეკინგი ან მონაცემთა შეგროვება არა\n• Bluetooth mesh-ჩათები სრულად ოფლაინ\n• geohash ჩათი იყენებს ინტერნეტს</string>
-    <string name="permissions_header">ნებართვები</string>
     <string name="grant_permissions">ნებართვების მინიჭება</string>
     <string name="location_tracking_warning">bitchat არ აკონტროლებს თქვენს მდებარეობას</string>
     <string name="nobody_around">არავინ არის ახლოს…</string>
@@ -287,6 +254,24 @@
     <string name="media_type_file">ფაილი</string>
 
     <!-- შეტყობინებების ტექსტის დამხმარეები -->
+    <string name="reaction_preview">რეაქცია: %1$s</string>
+    <string name="cd_react_with">რეაგირება: %1$s</string>
+    <string name="cd_more_emoji">მეტი ემოჯი</string>
+    <string name="emoji_search_hint">ემოჯის ძებნა</string>
+    <string name="emoji_search_results">შედეგები</string>
+    <string name="emoji_search_empty">„%1$s“-ისთვის ემოჯი არ არის</string>
+    <string name="cd_clear_search">ძებნის გასუფთავება</string>
+    <string name="cd_emoji_variants">კანის ფერები</string>
+    <string name="emoji_category_recent">ბოლოს გამოყენებული</string>
+    <string name="emoji_category_smileys">სმაილები და ემოციები</string>
+    <string name="emoji_category_people">ადამიანები</string>
+    <string name="emoji_category_animals">ცხოველები და ბუნება</string>
+    <string name="emoji_category_food">საჭმელი და სასმელი</string>
+    <string name="emoji_category_travel">მოგზაურობა და ადგილები</string>
+    <string name="emoji_category_activity">აქტივობები</string>
+    <string name="emoji_category_objects">საგნები</string>
+    <string name="emoji_category_symbols">სიმბოლოები</string>
+    <string name="emoji_category_flags">დროშები</string>
     <string name="notification_sent_image">📷 გაგზავნა სურათი</string>
     <string name="notification_sent_voice">🎤 გაგზავნა ხმოვანი შენიშვნა</string>
     <string name="notification_sent_file">📎 გაგზავნა ფაილი</string>
@@ -296,22 +281,21 @@
     <string name="cd_pause_voice">პაუზა</string>
 
     <!-- ნებართვების აღწერები -->
-    <string name="perm_nearby_devices_desc">საჭიროა bitchat მომხმარებლების Bluetooth-ით აღმოსაჩენად</string>
-    <string name="perm_nearby_devices_system">დაუშვით bitchat-ს დაუკავშირდეს ახლომდებარე მოწყობილობებს</string>
-    <string name="perm_location_desc">Android მოითხოვს ახლომდებარე bitchat მომხმარებლების Bluetooth-ით აღმოსაჩენად</string>
-    <string name="perm_location_system">ეს საჭიროა ახლომდებარე მოწყობილობების დასასკანად</string>
-    <string name="perm_notifications_desc">საინფორმაციო შეტყობინებების მიღება პირადი მესიჯებისას</string>
-    <string name="perm_notifications_system">დაუშვით bitchat-ს გამოგიგზავნოთ შეტყობინებები</string>
-    <string name="perm_battery_desc">გამორთეთ ბატარეის ოპტიმიზაცია, რომ bitchat სანდოდ იმუშაოს ფონში და შეინარჩუნოს mesh-კავშირები</string>
-    <string name="perm_battery_system">დაუშვით bitchat-ს იმუშაოს ბატარეის შეზღუდვების გარეშე</string>
-
-    <!-- ნებართვების ტიპები -->
+    <string name="onboarding_privacy">თვალთვალის გარეშე. Bluetooth ჩატები ოფლაინ მუშაობს; geohash ჩატები ინტერნეტს იყენებს.</string>
+    <string name="location_privacy_note">bitchat არასდროს თვალყურს არ ადევნებს თქვენს მდებარეობას.</string>
+    <string name="perm_granted">ნებადართულია</string>
+    <string name="perm_nearby_devices_desc">ესაუბრეთ ახლომახლო მყოფებს Bluetooth-ით.</string>
+    <string name="perm_location_desc">Android ამას მოითხოვს Bluetooth მოწყობილობების საძებნად.</string>
+    <string name="perm_wifi_aware_desc">ესაუბრეთ ახლომახლო მყოფებს Wi‑Fi-ით.</string>
+    <string name="perm_background_location_desc">იპოვეთ ადამიანები, როცა აპი დახურულია.</string>
+    <string name="perm_notifications_desc">გაიგეთ, როცა პირად შეტყობინებას მიიღებთ.</string>
+    <string name="perm_background_activity_desc">შეინარჩუნეთ mesh კავშირები, როცა აპი დახურულია.</string>
     <string name="perm_type_nearby_devices">ახლომდებარე მოწყობილობები</string>
     <string name="perm_type_precise_location">ზუსტი მდებარეობა</string>
-    <string name="perm_type_microphone">მიკროფონი</string>
+    <string name="perm_type_background_location">ფონური მდებარეობა</string>
     <string name="perm_type_notifications">შეტყობინებები</string>
-    <string name="perm_type_battery_optimization">ბატარეის ოპტიმიზაცია</string>
-    <string name="perm_type_other">სხვა</string>
+    <string name="perm_type_background_activity">ფონური აქტივობა</string>
+    <string name="background_location_settings_tip">შემდეგ ეკრანზე აირჩიეთ „ყოველთვის დაშვება“.</string>
 
     <!-- პაროლის დიალოგი -->
     <string name="pwd_prompt_title">შეიყვანეთ არხის პაროლი</string>
@@ -370,9 +354,6 @@
   <string name="verify_success_body">You verified %1$s</string>
   <string name="verify_success_system_message">verified %1$s</string>
     <string name="cd_open_about">აპის შესახებ გახსნა</string>
-  <string name="nearby_notes_reveal">აქ დატოვებული ჩანაწერების შემოწმება</string>
-  <string name="nearby_notes_one">აქ 1 ჩანაწერია დატოვებული — წასაკითხად შეეხეთ</string>
-  <string name="nearby_notes_many">აქ %d ჩანაწერია დატოვებული — წასაკითხად შეეხეთ</string>
     <string name="about_language">ენა</string>
     <string name="about_app_language">აპის ენა</string>
     <string name="about_system_default">სისტემის ნაგულისხმევი</string>
@@ -389,4 +370,26 @@
     <string name="cd_show_whole_globe">მთელი გლობუსის ჩვენება</string>
     <string name="cd_globe_activity">%1$d აქტიური ჩატი, %2$d ადამიანი ონლაინ</string>
     <string name="cd_channel_activity">%1$d ადამიანი, %2$d შეტყობინება ბოლო საათში</string>
+    <!-- Walkie-talkie -->
+    <string name="walkie_title">რაცია</string>
+    <string name="cd_open_walkie">რაციის გახსნა</string>
+    <string name="walkie_nearby_count">%1$d ახლოს</string>
+    <string name="walkie_hold_to_talk">დააჭირეთ და ისაუბრეთ</string>
+    <string name="walkie_on_air">ეთერში</string>
+    <string name="walkie_recording">იწერება</string>
+    <string name="walkie_release_to_cancel">გაუშვით გასაუქმებლად</string>
+    <string name="walkie_sent">გაიგზავნა</string>
+    <string name="walkie_sent_at_limit">გაიგზავნა · 1 წუთის ლიმიტი</string>
+    <string name="walkie_failed">მიკროფონი მიუწვდომელია</string>
+    <string name="walkie_talking">%1$s საუბრობს</string>
+    <string name="walkie_ready_voice_note">მხოლოდ ხმოვანი ჩანაწერი</string>
+    <string name="walkie_ready_live_off">პირდაპირი ხმა გამორთულია</string>
+    <string name="walkie_hint_slide_cancel">გასაუქმებლად ზემოთ გადაასრიალე</string>
+    <string name="walkie_a11y_talk">საუბრის დაწყება</string>
+    <string name="walkie_a11y_send">გაგზავნა</string>
+    <string name="walkie_you">შენ</string>
+    <string name="walkie_a11y_channel">არხი %1$s, %2$d / %3$d</string>
+    <string name="walkie_a11y_next_channel">შემდეგი არხი</string>
+    <string name="walkie_a11y_previous_channel">წინა არხი</string>
+    <string name="walkie_alone_title">დიაპაზონში ჯერ არავინაა</string>
 </resources>
