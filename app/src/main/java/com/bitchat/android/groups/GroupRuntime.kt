@@ -5,6 +5,8 @@ import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.geohash.LiveLocationPrivacyGate
+import com.bitchat.android.features.voice.LiveVoiceTarget
+import com.bitchat.android.mesh.GroupVoiceRoute
 import com.bitchat.android.mesh.MeshGroupTraffic
 import com.bitchat.android.mesh.MeshGroupTrafficHandler
 import com.bitchat.android.model.NoisePayloadType
@@ -18,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -71,6 +74,16 @@ class GroupRuntime private constructor(private val context: Context) {
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
         // Leaving a group, being removed or a wipe can end the last share as well.
         scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
+        scope.launch {
+            combine(crewRadar.sharing, store.groups) { sharing, groups ->
+                val namesById = groups.associate { it.peerID to it.name }
+                val names = sharing.keys.sorted()
+                    .mapNotNull { id -> namesById[id]?.takeIf(String::isNotBlank) }
+                CrewSharingSnapshot(activeCount = sharing.size, groupNames = names)
+            }.distinctUntilChanged().collect { snapshot ->
+                CrewSharingNotificationState.update(snapshot.activeCount, snapshot.groupNames)
+            }
+        }
         // Turning the app's location setting off, or losing the permission or device location.
         LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
         crewSharer = CrewPinSharer(
@@ -158,6 +171,12 @@ class GroupRuntime private constructor(private val context: Context) {
         syncCrewLocationAccess()
     }
 
+    fun stopAllCrewSharing() {
+        crewRadar.sharing.value.keys.toList().forEach(crewRadar::stopSharing)
+        CrewSharingNotificationState.clear()
+        syncCrewLocationAccess()
+    }
+
     /**
      * Our own position for the radar while collected, read on this device only and never sent:
      * while we share with some group, or while the app's location setting is on.
@@ -202,6 +221,53 @@ class GroupRuntime private constructor(private val context: Context) {
         }
     }
 
+    // Voice. Called from any thread, so it reads the published groups only.
+
+    /** Whether we are in this group now. */
+    fun isMember(conversationID: String): Boolean = currentGroup(conversationID) != null
+
+    /** How many other members would hear us live. */
+    fun liveListenerCount(conversationID: String): Int =
+        currentGroup(conversationID)?.let(::liveListeners)?.size ?: 0
+
+    /** Speaks live to the members in range, or null if there are none. */
+    fun liveVoiceTarget(conversationID: String): LiveVoiceTarget? {
+        val group = currentGroup(conversationID) ?: return null
+        val listeners = liveListeners(group).ifEmpty { return null }
+        return GroupLiveVoiceTarget(
+            group.groupID,
+            listeners,
+            currentGroup = { currentGroup(conversationID) },
+            sendFrame = environment::sendVoiceFrame
+        )
+    }
+
+    /** Opens sessions with members in range, without which they could not hear us live. */
+    fun prepareLiveVoice(conversationID: String) = post {
+        val ownFingerprint = environment.myFingerprint()
+        store.group(conversationID)?.members.orEmpty()
+            .filter { it.fingerprint != ownFingerprint }
+            .forEach { environment.requestSession(it.fingerprint) }
+    }
+
+    /**
+     * Sends [content] as the message [messageID], which the conversation already shows. Reports
+     * how it went on that message, or returns false if the group cannot be sent to.
+     */
+    suspend fun sendPrepared(
+        messageID: String,
+        content: String,
+        conversationID: String
+    ): Boolean = withContext(dispatcher) {
+        !isSuspended && coordinator.sendPrepared(messageID, content, conversationID)
+    }
+
+    private fun currentGroup(conversationID: String): BitchatGroup? =
+        store.groups.value.firstOrNull { it.peerID == conversationID }.takeUnless { isSuspended }
+
+    private fun liveListeners(group: BitchatGroup): Map<String, String> =
+        GroupVoice.listeners(group, environment.myFingerprint(), environment::connectedPeerID)
+
     /** Current route to every other member, by fingerprint. */
     suspend fun memberRoutes(conversationID: String): Map<String, MemberRoute> =
         withContext(dispatcher) {
@@ -225,6 +291,7 @@ class GroupRuntime private constructor(private val context: Context) {
         session += 1
         // Coordinates leave memory at once, before anything else of the wipe runs.
         crewRadar.wipe()
+        CrewSharingNotificationState.clear()
         syncCrewLocationAccess()
     }
 
@@ -266,6 +333,16 @@ class GroupRuntime private constructor(private val context: Context) {
             val copy = payload.copyOf()
             post { coordinator.onMessage(copy, viaNostr = false) }
         }
+
+        override fun groupVoiceRoute(
+            remoteStaticKey: ByteArray,
+            groupID: ByteArray
+        ): GroupVoiceRoute? = if (isSuspended) null else GroupVoice.route(
+            store.groups.value,
+            groupID,
+            ContactIdentityResolver.fingerprintHex(remoteStaticKey),
+            environment::isBlocked
+        )
 
         override fun onPeerReady(peerID: String) = post {
             environment.fingerprintOf(peerID)?.let(coordinator::onPeerConnected)
@@ -344,6 +421,8 @@ class GroupRuntime private constructor(private val context: Context) {
 
         @Volatile
         private var instance: GroupRuntime? = null
+
+        fun tryGetInstance(): GroupRuntime? = instance
 
         fun getInstance(context: Context): GroupRuntime = instance ?: synchronized(this) {
             instance ?: GroupRuntime(context.applicationContext).also { instance = it }

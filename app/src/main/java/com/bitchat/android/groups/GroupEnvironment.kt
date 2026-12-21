@@ -85,6 +85,11 @@ internal interface GroupEnvironment {
 
     /** Returns false if the message is already known. */
     fun appendMessage(conversationID: String, message: BitchatMessage): Boolean
+    /**
+     * Gives the row of a voice message already heard live the identity of its finalized [message].
+     * Returns false if it was not heard, so that the message still has to be appended.
+     */
+    fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>
     fun setDeliveryStatus(messageID: String, status: DeliveryStatus)
@@ -93,6 +98,16 @@ internal interface GroupEnvironment {
     fun addSystemMessage(text: String)
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
+    fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
+    fun notifyGroupRemoved(conversationID: String, groupName: String)
+    fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
+    fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    )
 
     fun text(@StringRes id: Int, vararg arguments: Any): String
     fun schedule(delayMs: Long, action: () -> Unit): Cancellable

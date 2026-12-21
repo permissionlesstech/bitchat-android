@@ -175,7 +175,27 @@ class MeshDelegateHandlerStateContractTest {
         verify(notifications, times(1)).showMeshMentionNotification(
             senderNickname = eq("alice"),
             messageContent = eq("hello @résumé"),
-            senderPeerID = eq("peer-a")
+            senderPeerID = eq("peer-a"),
+            isReply = eq(false)
+        )
+    }
+
+    @Test
+    fun `quoted reply to our public mesh message notifies without explicit at-mention`() {
+        val incoming = message(
+            id = "reply-1",
+            sender = "alice",
+            content = "> @résumé: are we still on?\nyes, five minutes",
+            senderPeerID = "peer-a"
+        )
+
+        handler.didReceiveMessage(incoming)
+
+        verify(notifications, times(1)).showMeshMentionNotification(
+            senderNickname = eq("alice"),
+            messageContent = eq("> @résumé: are we still on?\nyes, five minutes"),
+            senderPeerID = eq("peer-a"),
+            isReply = eq(true)
         )
     }
 

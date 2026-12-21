@@ -33,6 +33,7 @@ import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
+import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.navigation.AboutRoute
 import com.bitchat.android.navigation.AppNavigator
 import com.bitchat.android.navigation.BitchatNavDisplay
@@ -79,6 +80,7 @@ import com.bitchat.android.ui.debug.DebugSettingsSheet
 import com.bitchat.android.ui.placefeed.PlaceFeedSheetPresenter
 import com.bitchat.android.ui.session.MainActivitySession
 import com.bitchat.android.ui.theme.BitchatTheme
+import com.bitchat.android.ui.walkie.WalkieTarget
 import com.bitchat.android.util.AppConstants
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
@@ -293,15 +295,27 @@ class MainActivity : OrientationAwareActivity() {
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
+                LaunchedEffect(topRoute) {
+                    val placeFeedFocused = topRoute == PlaceFeedRoute
+                    activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
+                    if (placeFeedFocused) {
+                        activeSession.notificationManager.clearPlaceFeedNotifications()
+                    }
+                }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
+                        topRoute is PrivateChatRoute &&
+                            GroupIds.isGroup(topRoute.conversationID) ->
+                            liveVoiceManager.showGroup(topRoute.conversationID)
                         topRoute is PrivateChatRoute -> {
                             val meshPeerID = ContactDirectory.resolve(topRoute.conversationID).meshPeerID
                                 ?: topRoute.conversationID
                             liveVoiceManager.showDirectMessage(meshPeerID)
                         }
                         topRoute is WalkieTalkieRoute -> {
-                            if (topRoute.peerID != null) {
+                            if (topRoute.peerID != null && GroupIds.isGroup(topRoute.peerID)) {
+                                liveVoiceManager.showGroup(topRoute.peerID)
+                            } else if (topRoute.peerID != null) {
                                 val meshPeerID = topRoute.meshPeerID
                                     ?: ContactDirectory.resolve(topRoute.peerID).meshPeerID
                                     ?: topRoute.peerID
@@ -370,13 +384,7 @@ class MainActivity : OrientationAwareActivity() {
                                     navigator.goTo(SecurityVerificationRoute(convId))
                                 },
                                 onOpenWalkieTalkie = { target ->
-                                    navigator.goTo(
-                                        WalkieTalkieRoute(
-                                            peerID = target.peerID,
-                                            meshPeerID = target.meshPeerID,
-                                            displayName = target.displayName
-                                        )
-                                    )
+                                    navigator.goTo(target.toRoute())
                                 }
                             )
                         }
@@ -449,17 +457,8 @@ class MainActivity : OrientationAwareActivity() {
                                 }
                                 return@sheetEntry
                             }
-                            val target = if (route.peerID != null) {
-                                com.bitchat.android.ui.walkie.WalkieTarget.Direct(
-                                    peerID = route.peerID,
-                                    meshPeerID = route.meshPeerID ?: route.peerID,
-                                    displayName = route.displayName.orEmpty()
-                                )
-                            } else {
-                                com.bitchat.android.ui.walkie.WalkieTarget.PublicMesh
-                            }
                             com.bitchat.android.ui.walkie.WalkieTalkieContent(
-                                initialTarget = target,
+                                initialTarget = route.toWalkieTarget(),
                                 viewModel = chatViewModel,
                                 onDismiss = { navigator.remove(route) }
                             )
@@ -571,6 +570,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onDestroy() {
         session?.let { activeSession ->
+            activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)
@@ -591,13 +591,31 @@ class MainActivity : OrientationAwareActivity() {
             NotificationManager.EXTRA_OPEN_GEOHASH_CHAT,
             false
         )
+        val shouldOpenPlaceFeed = intent.getBooleanExtra(
+            NotificationManager.EXTRA_OPEN_PLACE_FEED,
+            false
+        )
 
         when {
+            shouldOpenPlaceFeed -> {
+                if (navigator.popTo(ChatRoute)) {
+                    navigator.goTo(PlaceFeedRoute)
+                    session?.notificationManager?.clearPlaceFeedNotifications()
+                }
+            }
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
+                val openCrewRadar = intent.getBooleanExtra(
+                    NotificationManager.EXTRA_OPEN_CREW_RADAR,
+                    false
+                )
                 if (peerID != null && navigator.popTo(ChatRoute)) {
                     navigator.goTo(MeshPeerListRoute)
-                    chatViewModel.showPrivateChatSheet(peerID)
+                    chatViewModel.showPrivateChatSheet(
+                        peerID,
+                        openCrewRadar = openCrewRadar &&
+                            com.bitchat.android.groups.GroupIds.isGroup(peerID)
+                    )
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }
@@ -640,6 +658,18 @@ class MainActivity : OrientationAwareActivity() {
         private const val TAG = "MainActivity"
         private const val KEY_NAV_BACK_STACK = "nav_back_stack"
     }
+}
+
+private fun WalkieTarget.toRoute(): WalkieTalkieRoute = when (this) {
+    WalkieTarget.PublicMesh -> WalkieTalkieRoute()
+    is WalkieTarget.Direct -> WalkieTalkieRoute(peerID, meshPeerID, displayName)
+    is WalkieTarget.Group -> WalkieTalkieRoute(peerID = conversationID, displayName = name)
+}
+
+private fun WalkieTalkieRoute.toWalkieTarget(): WalkieTarget = when {
+    peerID == null -> WalkieTarget.PublicMesh
+    GroupIds.isGroup(peerID) -> WalkieTarget.Group(peerID, displayName.orEmpty())
+    else -> WalkieTarget.Direct(peerID, meshPeerID ?: peerID, displayName.orEmpty())
 }
 
 @Composable

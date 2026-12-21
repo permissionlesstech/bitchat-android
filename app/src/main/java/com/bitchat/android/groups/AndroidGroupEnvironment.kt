@@ -6,6 +6,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.favorites.FavoriteRelationship
 import com.bitchat.android.favorites.FavoritesPersistenceService
+import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
@@ -47,6 +49,7 @@ internal class AndroidGroupEnvironment(
         NotificationManager(context, NotificationManagerCompat.from(context))
     }
     private val preferences by lazy { DataManager(context) }
+    private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
     private var blockListGeneration: Long? = null
     private var identities: SecureIdentityStateManager? = null
     private val fingerprints = mutableMapOf<String, String>()
@@ -149,6 +152,8 @@ internal class AndroidGroupEnvironment(
     /** Mesh peer IDs are the first 16 characters of the fingerprint. */
     private fun peerID(fingerprint: String): String = fingerprint.take(16)
 
+    /** Asked for every live voice frame too, on the mesh's threads. */
+    @Synchronized
     override fun isBlocked(fingerprint: String): Boolean {
         val generation = DataManager.blockListGeneration()
         if (blockListGeneration != generation) {
@@ -185,6 +190,9 @@ internal class AndroidGroupEnvironment(
         PendingState.INVITE -> mesh.sendGroupInvite(payload, peerID)
         PendingState.KEY_UPDATE -> mesh.sendGroupKeyUpdate(payload, peerID)
     }
+
+    /** Requires a peer ID from [connectedPeerID]. */
+    fun sendVoiceFrame(peerID: String, packet: ByteArray) = mesh.sendVoiceFrame(peerID, packet)
 
     override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) =
         mesh.broadcastGroupMessage(payload, recordForGossip)
@@ -262,6 +270,9 @@ internal class AndroidGroupEnvironment(
     override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =
         AppStateStore.addPrivateMessage(conversationID, message)
 
+    override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
+        liveVoice.absorbFinalizedGroupNote(conversationID, message)
+
     override fun conversation(conversationID: String): List<BitchatMessage> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
 
@@ -269,6 +280,7 @@ internal class AndroidGroupEnvironment(
         AppStateStore.updatePrivateMessageStatus(messageID, status)
 
     override fun deleteConversation(conversationID: String) {
+        liveVoice.discardGroup(conversationID)
         AppStateStore.deletePrivateConversation(conversationID)
         ConversationListPreferences.getInstance(context).removeConversation(conversationID)
         NotificationManager.acknowledgeConversation(context, conversationID)
@@ -283,9 +295,48 @@ internal class AndroidGroupEnvironment(
         isInForeground() && AppStateStore.selectedPrivateChatPeer.value == conversationID
 
     override fun notify(conversationID: String, title: String, text: String) {
-        notifications.setAppBackgroundState(!isInForeground())
-        notifications.setCurrentPrivateChatPeer(AppStateStore.selectedPrivateChatPeer.value)
+        syncNotificationContext()
         notifications.showPrivateMessageNotification(conversationID, title, text)
+    }
+
+    override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
+        syncNotificationContext()
+        notifications.showGroupInviteNotification(conversationID, groupName, notice)
+    }
+
+    override fun notifyGroupRemoved(conversationID: String, groupName: String) {
+        syncNotificationContext()
+        notifications.showGroupRemovedNotification(conversationID, groupName)
+    }
+
+    override fun notifyGroupAdminChanged(
+        conversationID: String,
+        groupName: String,
+        isNowAdmin: Boolean
+    ) {
+        syncNotificationContext()
+        notifications.showGroupAdminChangedNotification(conversationID, groupName, isNowAdmin)
+    }
+
+    override fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    ) {
+        syncNotificationContext()
+        notifications.showCrewCheckInNotification(
+            groupPeerID = conversationID,
+            groupName = groupName,
+            senderNickname = senderNickname,
+            checkIn = checkIn,
+            hasLocation = hasLocation
+        )
+    }
+
+    private fun syncNotificationContext() {
+        notifications.syncFocusFromApp()
     }
 
     private fun isInForeground(): Boolean =

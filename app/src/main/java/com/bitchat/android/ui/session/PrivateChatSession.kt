@@ -9,6 +9,9 @@ import com.bitchat.android.ui.PrivateChatManager
 import com.bitchat.android.ui.matchingUnreadAliases
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -32,6 +35,9 @@ class PrivateChatSession @Inject constructor(
     private var activeOwnerToken: Long = 0L
     private var activeConversationID: String? = null
 
+    private val _pendingCrewRadarPeer = MutableStateFlow<String?>(null)
+    val pendingCrewRadarPeer: StateFlow<String?> = _pendingCrewRadarPeer.asStateFlow()
+
     /** Optional hook used by Navigation 3 to push a private chat destination. */
     @Volatile
     var onNavigateToPrivateChat: ((String) -> Unit)? = null
@@ -51,10 +57,28 @@ class PrivateChatSession @Inject constructor(
         ContactDirectory.canonicalConversationId(first)
             .equals(ContactDirectory.canonicalConversationId(second), ignoreCase = true)
 
-    fun showSheet(peerID: String) {
+    fun showSheet(peerID: String, openCrewRadar: Boolean = false) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        if (openCrewRadar) {
+            _pendingCrewRadarPeer.value = conversationID
+        } else {
+            clearPendingCrewRadar(conversationID)
+        }
         state.setPrivateChatSheetPeer(conversationID)
         onNavigateToPrivateChat?.invoke(conversationID)
+    }
+
+    fun consumePendingCrewRadar(peerID: String): Boolean {
+        val pending = _pendingCrewRadarPeer.value ?: return false
+        if (!isSameConversation(pending, peerID)) return false
+        return _pendingCrewRadarPeer.compareAndSet(pending, null)
+    }
+
+    private fun clearPendingCrewRadar(peerID: String?) {
+        val pending = _pendingCrewRadarPeer.value ?: return
+        if (peerID == null || isSameConversation(pending, peerID)) {
+            _pendingCrewRadarPeer.compareAndSet(pending, null)
+        }
     }
 
     fun hideSheet() {
@@ -160,6 +184,7 @@ class PrivateChatSession @Inject constructor(
         }
         notificationManager.setCurrentPrivateChatPeer(null)
         notificationManager.clearMeshMentionNotifications()
+        clearPendingCrewRadar(expectedConversationID ?: conversationToRelease)
         hideSheet()
         if (expectedConversationID != null) {
             onClosePrivateChat?.invoke(expectedConversationID)
@@ -198,6 +223,7 @@ class PrivateChatSession @Inject constructor(
         }
         notificationManager.setCurrentPrivateChatPeer(null)
         notificationManager.clearMeshMentionNotifications()
+        clearPendingCrewRadar(peerID)
         hideSheet()
         onClosePrivateChat?.invoke(peerID)
     }

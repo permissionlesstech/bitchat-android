@@ -318,13 +318,19 @@ fun MessageInput(
     selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
+    /** Shows the microphone, and the camera beside it unless [showImageButton] is off. */
     showMediaButtons: Boolean,
+    showImageButton: Boolean = true,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     recorderFactory: ((String?, String?) -> VoiceRecorder)? = null,
     activePublicTalker: String? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onToggleBridgeNearbyOnly: () -> Unit = {},
+    /** Opens the walkie-talkie when the microphone is tapped; null where there is none. */
+    onOpenWalkieTalkie: (() -> Unit)? = null,
+    /** The person in this private chat is talking live, which lights up the microphone. */
+    isPrivatePeerTalking: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
@@ -629,7 +635,7 @@ fun MessageInput(
                             // The camera steps aside while recording so the microphone is the
                             // only thing that can be released.
                             AnimatedVisibility(
-                                visible = !isRecording,
+                                visible = showImageButton && !isRecording,
                                 enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
                                     expandHorizontally(
                                         tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing)
@@ -680,8 +686,12 @@ fun MessageInput(
                                 recorderFactory = recorderFactory?.let { factory ->
                                     { factory(latestSelectedPeer.value, latestChannel.value) }
                                 },
-                                courtesyActive = selectedPrivatePeer == null && currentChannel == null &&
-                                    activePublicTalker != null,
+                                courtesyActive = if (selectedPrivatePeer != null) {
+                                    isPrivatePeerTalking
+                                } else {
+                                    currentChannel == null && activePublicTalker != null
+                                },
+                                onOpenWalkieTalkie = onOpenWalkieTalkie,
                                 shouldCancel = { pos ->
                                     cancelBounds?.inflate(cancelSlackPx)?.contains(pos) == true
                                 },

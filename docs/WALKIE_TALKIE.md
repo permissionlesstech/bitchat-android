@@ -5,26 +5,31 @@ transmission uses [Live voice v1](LIVE_VOICE_V1.md) while the finger is down and
 the ordinary voice note on release, exactly like the composer's microphone. iOS
 peers hear it live and receive the same note.
 
-The composer's microphone is unchanged.
+The composer's microphone is also the way in: a tap opens the walkie-talkie, and a
+long-press still records inline in the composer, sending on release.
 
 ## Where it opens
 
 | Conversation | Entry point | Target |
 | --- | --- | --- |
-| Public `#mesh` timeline | Walkie-talkie icon in the main header (Bluetooth mesh only, hidden in geohash channels) | `#mesh` broadcast |
-| 1:1 private chat with a mesh peer | Walkie-talkie icon right after the peer's name in the conversation header | Noise-encrypted DM |
+| Public `#mesh` timeline | Tap the composer's microphone (Bluetooth mesh only) | `#mesh` broadcast |
+| 1:1 private chat with a mesh peer | Tap the composer's microphone | Noise-encrypted DM |
+| Private group | Tap the composer's microphone | Noise-encrypted to each member in range |
 
-Groups, geohash identities and Nostr-only contacts have no live voice route and
-show no entry point. The header icon lights up and pulses while someone is talking
-live in that conversation.
+Named `#channels`, geohash identities and Nostr-only contacts have no live voice
+route, so tapping opens nothing there; where the microphone is shown, a long-press
+still records a voice note. A live frame has no field for a named channel, so voice
+meant for one would reach everyone on `#mesh`. iOS has no such channels. The microphone gives a click as the finger lands and turns
+amber while someone is talking live in that conversation. A press becomes a
+recording at the system's touch-and-hold delay.
 
 ## Phone screen (the "deck")
 
 The phone screen is laid out like a piece of radio hardware, top to bottom:
 
 1. **Channel chips.** A horizontal rail of glass chips under the header. It
-   holds `#mesh` first, then one chip per connected mesh peer (DMs carry a
-   padlock), sorted by name. The order is fixed (nobody jumps ahead because they
+   holds `#mesh` first, then one chip per private group and one per connected mesh
+   peer (both carry a padlock), each sorted by name. The order is fixed (nobody jumps ahead because they
    are talking), so chips never move under your thumb. The tuned chip sits in
    the middle, a little larger, filled with the channel colour and glowing. The
    screen opens tuned to the conversation it was opened from; that channel stays
@@ -80,7 +85,8 @@ playing mid-way.
 
 - **Hold to talk.** Pressing the key opens the microphone immediately. Audio
   streams live when a route exists (`#mesh` with at least one peer, or an
-  established Noise session for a DM) and is sealed into a voice note on
+  established Noise session with the person or with any member of the group) and is
+  sealed into a voice note on
   release, after a 300 ms tail so the last syllable is not clipped. The note
   lands in the tuned channel's conversation.
 - **Slide up to cancel.** Moving the finger more than 28 dp off the key (in
@@ -103,6 +109,10 @@ playing mid-way.
 - **Fallbacks.** With no live route, or with "Live push-to-talk" switched off in
   settings, a hold records an ordinary voice note and the status line says
   `voice note only` or `live voice off`.
+- **Groups.** Members in range hear a hold live. The voice note goes to every member
+  over the internet, and when there is none the live audio has to do. The number under
+  the rail counts the members who would hear you live. Leaving or being removed from the
+  tuned group closes the screen, so that a hold never goes to another channel instead.
 - **Safety.** Closing the screen, retuning, the screen leaving composition, or
   the app going to the background (including locking the phone) mid-hold always
   closes the microphone and drops the audio. A touch gesture torn down mid-hold

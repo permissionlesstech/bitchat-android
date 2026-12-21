@@ -117,13 +117,13 @@ class CrewRadarStoreTest {
     @Test
     fun `a share lasts for its duration, or until stopped`() = runTest {
         val store = store()
-        store.startSharing(group, CrewShareDuration.TEN_MINUTES)
+        store.startSharing(group, CrewShareDuration.THREE_HOURS)
         store.startSharing(otherGroup, CrewShareDuration.UNTIL_STOPPED)
-        assertEquals(now() + 10 * 60_000L, store.sharing.value[group]?.untilMs)
-        assertEquals(CrewShareDuration.TEN_MINUTES, store.sharing.value[group]?.duration)
+        assertEquals(now() + 3 * 60 * 60_000L, store.sharing.value[group]?.untilMs)
+        assertEquals(CrewShareDuration.THREE_HOURS, store.sharing.value[group]?.duration)
         assertNull(store.sharing.value[otherGroup]?.untilMs)
 
-        advanceTimeBy(10 * 60_000L - 1)
+        advanceTimeBy(3 * 60 * 60_000L - 1)
         assertTrue(store.isSharing(group))
         advanceTimeBy(1)
         // Past its end a share no longer counts, even before it is cleaned up.
@@ -141,7 +141,7 @@ class CrewRadarStoreTest {
     @Test
     fun `starting again while sharing sets a new end from now`() = runTest {
         val store = store()
-        store.startSharing(group, CrewShareDuration.TEN_MINUTES)
+        store.startSharing(group, CrewShareDuration.THREE_HOURS)
         advanceTimeBy(5 * 60_000L)
         store.startSharing(group, CrewShareDuration.EIGHT_HOURS)
         assertEquals(now() + 8 * 60 * 60_000L, store.sharing.value[group]?.untilMs)

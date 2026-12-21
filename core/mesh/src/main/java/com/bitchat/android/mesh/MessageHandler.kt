@@ -12,6 +12,7 @@ import com.bitchat.android.sync.PacketIdUtil
 import com.bitchat.android.util.toHexString
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.features.voice.VoiceBurstPacket
 import kotlinx.coroutines.*
 import java.util.*
 
@@ -176,10 +177,9 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                 }
 
                 com.bitchat.android.model.NoisePayloadType.VOICE_FRAME -> {
-                    return LiveVoiceManager.getInstance(appContext).handleFrame(
+                    return handlePrivateVoiceFrame(
                         peerID = peerID,
-                        nickname = delegate?.getPeerNickname(peerID) ?: peerID,
-                        scope = LiveVoiceScope.DIRECT_MESSAGE,
+                        remoteStaticKey = decryption.authenticatedSession.remoteStaticKey,
                         payload = noisePayload.data,
                         timestampMs = packet.timestamp.toLong()
                     )
@@ -558,6 +558,32 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
         // Message relay is now handled by centralized PacketRelayManager
     }
 
+    /**
+     * Ingest a push-to-talk frame from a Noise session. One that names a private group is played
+     * there and nowhere else: without permission it is dropped, never shown as a direct message.
+     */
+    private fun handlePrivateVoiceFrame(
+        peerID: String,
+        remoteStaticKey: ByteArray,
+        payload: ByteArray,
+        timestampMs: Long
+    ): Boolean {
+        val groupID = (VoiceBurstPacket.decode(payload) ?: return false).groupID
+        if (groupID != null) {
+            val route = MeshGroupTraffic.handler?.groupVoiceRoute(remoteStaticKey, groupID)
+                ?: return true
+            return LiveVoiceManager.getInstance(appContext)
+                .handleGroupFrame(peerID, route, payload, timestampMs)
+        }
+        return LiveVoiceManager.getInstance(appContext).handleFrame(
+            peerID = peerID,
+            nickname = delegate?.getPeerNickname(peerID) ?: peerID,
+            scope = LiveVoiceScope.DIRECT_MESSAGE,
+            payload = payload,
+            timestampMs = timestampMs
+        )
+    }
+
     /** Validate and ingest an ephemeral public push-to-talk frame. */
     fun handlePublicVoiceFrame(routed: RoutedPacket): Boolean {
         val packet = routed.packet
@@ -816,6 +842,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         senderPeerID = conversationID
                     )
                     delegate?.onMessageReceived(sysPrivate)
+                    if (control.isFavorite) {
+                        delegate?.onPeerFavoritedUs(
+                            conversationID = conversationID,
+                            senderNickname = peerInfo.nickname,
+                            isMutual = rel?.isFavorite == true
+                        )
+                    }
                 } catch (_: Exception) {
                     // Best-effort; public notice already delivered
                 }
@@ -908,4 +941,5 @@ interface MessageHandlerDelegate {
         payload: ByteArray
     ) {}
     fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
+    fun onPeerFavoritedUs(conversationID: String, senderNickname: String, isMutual: Boolean) {}
 }
