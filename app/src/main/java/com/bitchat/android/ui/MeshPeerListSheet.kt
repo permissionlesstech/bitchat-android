@@ -1265,9 +1265,7 @@ private fun ConversationRow(
             stringResource(R.string.offline_reachable_via_nostr)
         else -> stringResource(R.string.offline_not_in_mesh)
     }
-    val peerIdentity = conversation.nostrPubkey
-        ?.let(viewModel::peerIdentityForNostrPubkey)
-        ?: viewModel.peerIdentityForMeshPeer(conversation.conversationID)
+    val peerIdentity = peerIdentityForConversation(conversation.conversationID, conversation.nostrPubkey)
     // Offline peers lose their identity colour so they read as inactive at a glance.
     val isOffline = !conversation.isConnected
     val assignedColor = if (isOffline) {

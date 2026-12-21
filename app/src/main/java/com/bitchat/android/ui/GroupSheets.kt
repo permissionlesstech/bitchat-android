@@ -79,6 +79,7 @@ import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 
@@ -460,6 +461,7 @@ private fun MemberRow(
     }
     val details = listOfNotNull(role, routeLabel).map { stringResource(it) }
     PersonRow(
+        fingerprint = member.fingerprint,
         name = if (isSelf) stringResource(R.string.group_you, member.nickname) else member.nickname,
         avatarName = member.nickname,
         details = details.joinToString(" · "),
@@ -557,6 +559,7 @@ private fun CandidateList(
             if (index > 0) PaperDivider(startInset = GroupPersonDividerInset)
             val isSelected = candidate.fingerprint in selected
             PersonRow(
+                fingerprint = candidate.fingerprint,
                 name = candidate.nickname,
                 details = stringResource(
                     if (candidate.isOnMesh) R.string.group_route_mesh else R.string.group_route_nostr
@@ -605,12 +608,10 @@ private fun PaperCheckMark(checked: Boolean) {
     }
 }
 
-/**
- * A person in a group list. Group members are known by fingerprint rather than by a mesh or Nostr
- * identity, so the avatar stays neutral instead of borrowing a hue that would not match chat.
- */
+/** A person in a group list, in the colour they have in chat. */
 @Composable
 private fun PersonRow(
+    fingerprint: String,
     name: String,
     details: String,
     modifier: Modifier = Modifier,
@@ -630,7 +631,11 @@ private fun PersonRow(
     ) {
         PeerAvatar(
             name = avatarName,
-            color = if (isSelf) palette.accentOrange else palette.inkMuted
+            color = if (isSelf) {
+                palette.accentOrange
+            } else {
+                colorForPeer(PeerIdentity.fingerprint(fingerprint), palette)
+            }
         )
         Column(
             modifier = Modifier.weight(1f),

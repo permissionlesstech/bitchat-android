@@ -502,7 +502,7 @@ private fun NoteText(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun memberColor(pin: CrewMemberPin, isSelf: Boolean): Color {
     val palette = LocalPaperPalette.current
-    return if (isSelf) palette.accentOrange else colorForPeer(PeerIdentity.mesh(pin.fingerprint), palette)
+    return if (isSelf) palette.accentOrange else colorForPeer(PeerIdentity.fingerprint(pin.fingerprint), palette)
 }
 
 @Composable

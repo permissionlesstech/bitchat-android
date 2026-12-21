@@ -484,6 +484,45 @@ class ChatUIUtilsTest {
     }
 
     @Test
+    fun `every ID a mesh user is known by leads to the same identity`() {
+        val noiseKey = "ab".repeat(32)
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(ByteArray(32) { 0xab.toByte() })
+            .joinToString("") { "%02x".format(it) }
+        val inChat = PeerIdentity.mesh(fingerprint.take(16))
+
+        assertEquals("noise:${fingerprint.take(16)}", inChat.stableKey)
+        assertEquals(inChat, PeerIdentity.fingerprint(fingerprint.uppercase()))
+        assertEquals(inChat, PeerIdentity.mesh("contact_$fingerprint"))
+        assertEquals(inChat, PeerIdentity.mesh(noiseKey))
+    }
+
+    @Test
+    fun `a saved mesh contact keeps their identity when the message came over Nostr`() {
+        val fingerprint = "0123456789abcdef".repeat(4)
+        val nostrKey = "fedcba9876543210".repeat(4)
+        val contactID = "contact_$fingerprint"
+        val message = BitchatMessage(
+            sender = "carol",
+            content = "hello",
+            timestamp = Date(0),
+            senderPeerID = contactID,
+            senderNostrPubkey = nostrKey,
+        )
+
+        assertEquals(PeerIdentity.mesh("0123456789abcdef"), peerIdentityForMessage(message))
+        assertEquals(peerIdentityForMessage(message), peerIdentityForConversation(contactID, nostrKey))
+        assertEquals(
+            PeerIdentity.nostr(nostrKey),
+            peerIdentityForConversation("nostr_fedcba9876543210", nostrKey)
+        )
+        assertEquals(
+            PeerIdentity.mesh("0123456789abcdef"),
+            peerIdentityForConversation("0123456789abcdef", null)
+        )
+    }
+
+    @Test
     fun `peer color hue is stable across light and dark, only chroma differs`() {
         // Hue derivation must stay byte-identical to iOS; only saturation/value are tuned per
         // theme so dark mode stays muted-but-bright and light mode stays deep-but-readable.
