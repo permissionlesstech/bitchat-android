@@ -335,6 +335,11 @@ class NotificationManagerTest {
         assertNotNull(meshNotif)
         assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice: yes, five minutes", meshNotif.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(Notification.VISIBILITY_PRIVATE, meshNotif.visibility)
+        assertEquals(
+            "Mesh chat activity",
+            meshNotif.publicVersion.extras.getString(Notification.EXTRA_TITLE)
+        )
 
         manager.showGeohashNotification(
             geohash = "u4pru",
@@ -346,10 +351,33 @@ class NotificationManagerTest {
         assertNotNull(geoNotif)
         assertEquals("Reply in #u4pru", geoNotif.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("alice#1234: on my way", geoNotif.extras.getString(Notification.EXTRA_TEXT))
+
+        // Second reply in same geohash uses replies title (not mentions)
+        manager.showGeohashNotification(
+            geohash = "u4pru",
+            senderNickname = "carol#5678",
+            messageContent = "> @bob#abcd: heading out\nme too",
+            isReply = true
+        )
+        val multiReplyGeoNotif = shadowOf(systemManager).getNotification(3000 + "u4pru".hashCode())
+        assertEquals("2 replies in #u4pru", multiReplyGeoNotif.extras.getString(Notification.EXTRA_TITLE))
+
+        // Reply in a second geohash produces a redacted summary that counts replies
+        manager.showGeohashNotification(
+            geohash = "9q8yy",
+            senderNickname = "dave#9999",
+            messageContent = "> @bob#abcd: ping\nack",
+            isReply = true
+        )
+        val geoSummary = shadowOf(systemManager).getNotification(998)
+        assertNotNull(geoSummary)
+        assertEquals(Notification.VISIBILITY_PRIVATE, geoSummary.visibility)
+        assertNotNull(geoSummary.publicVersion)
+        assertEquals("bitchat - 3 mentions", geoSummary.extras.getString(Notification.EXTRA_TITLE))
     }
 
     @Test
-    fun `channel notification matcher distinguishes quoted replies, mentions, and geohash suffixes`() {
+    fun `channel notification matcher distinguishes quoted replies, mentions, geohash suffixes, and word boundaries`() {
         assertEquals(
             ChannelAttention.REPLY,
             ChannelNotificationMatcher.classify("> @alice: hello\nsee you soon", "alice")
@@ -367,9 +395,100 @@ class NotificationManagerTest {
             ChannelNotificationMatcher.classify("> @carol: hi\nping @alice#1a2b", "alice", "1a2b")
         )
         assertEquals(
+            ChannelAttention.MENTION,
+            ChannelNotificationMatcher.classify("hey (@alice)!", "alice")
+        )
+        assertEquals(
             ChannelAttention.NONE,
             ChannelNotificationMatcher.classify("ping @alice#9999", "alice", "1a2b")
         )
+        assertEquals(
+            ChannelAttention.NONE,
+            ChannelNotificationMatcher.classify("contact bob@alice.com for details", "alice")
+        )
+        assertEquals(
+            ChannelAttention.NONE,
+            ChannelNotificationMatcher.classify("paging @alice-2", "alice")
+        )
+    }
+
+    @Test
+    fun `clearing notifications on UI manager clears pending history on background manager instances`() {
+        val backgroundManager = NotificationManager(
+            context = application,
+            notificationManager = NotificationManagerCompat.from(application),
+            isConversationMuted = { it in mutedConversations },
+            resolveString = { resId, args -> resolveShippedString(resId, *args) }
+        )
+        backgroundManager.setAppBackgroundState(true)
+
+        backgroundManager.showGeohashNotification(
+            geohash = "u4pru",
+            senderNickname = "alice#1234",
+            messageContent = "first mention @bob",
+            isMention = true
+        )
+        assertEquals(1, backgroundManager.getPendingNotificationCount())
+
+        // UI manager clears the geohash when opened.
+        manager.clearNotificationsForGeohash("u4pru")
+        assertEquals(0, backgroundManager.getPendingNotificationCount())
+
+        // Next geohash reply must start fresh (count = 1, singular reply title) instead of resurrecting old history.
+        backgroundManager.showGeohashNotification(
+            geohash = "u4pru",
+            senderNickname = "carol#5678",
+            messageContent = "> @bob: ping\nhi",
+            isReply = true
+        )
+        val geoNotif = shadowOf(systemManager).getNotification(3000 + "u4pru".hashCode())
+        assertEquals("Reply in #u4pru", geoNotif.extras.getString(Notification.EXTRA_TITLE))
+
+        // Panic/global clear resets every live manager and focus snapshot.
+        NotificationFocusState.currentGeohash = "u4pru"
+        NotificationFocusState.isPlaceFeedVisible = true
+        NotificationManager.clearAllLiveManagers(application)
+        assertEquals(0, backgroundManager.getPendingNotificationCount())
+        assertNull(NotificationFocusState.currentGeohash)
+        assertFalse(NotificationFocusState.isPlaceFeedVisible)
+    }
+
+    @Test
+    fun `re-inviting to a group cancels any lingering removal notification`() {
+        manager.showGroupRemovedNotification(groupPeerID, "Trail Crew")
+        val removedId = NotificationManager.groupRemovedNotificationId(groupPeerID)
+        assertNotNull(shadowOf(systemManager).getNotification(removedId))
+
+        manager.showGroupInviteNotification(groupPeerID, "Trail Crew", "you joined #Trail Crew, invited by alice")
+        assertNull(shadowOf(systemManager).getNotification(removedId))
+        assertNotNull(shadowOf(systemManager).getNotification(NotificationManager.groupInviteNotificationId(groupPeerID)))
+    }
+
+    @Test
+    fun `geohash and mesh notifications still fire when overlaid by DM or Place Feed`() {
+        manager.setAppBackgroundState(false)
+        manager.setCurrentGeohash("u4pru")
+        manager.setCurrentPrivateChatPeer(dmPeerID)
+
+        manager.showGeohashNotification(
+            geohash = "u4pru",
+            senderNickname = "alice#1234",
+            messageContent = "hey @bob",
+            isMention = true
+        )
+        assertNotNull(shadowOf(systemManager).getNotification(3000 + "u4pru".hashCode()))
+
+        manager.clearNotificationsForGeohash("u4pru")
+        manager.setCurrentPrivateChatPeer(null)
+        manager.setCurrentGeohash(null)
+        manager.setPlaceFeedVisible(true)
+
+        manager.showMeshMentionNotification(
+            senderNickname = "alice",
+            messageContent = "hey @bob",
+            senderPeerID = dmPeerID
+        )
+        assertNotNull(shadowOf(systemManager).getNotification(4000))
     }
 
     @Test

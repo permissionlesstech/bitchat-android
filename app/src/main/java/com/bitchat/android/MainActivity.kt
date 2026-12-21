@@ -232,16 +232,10 @@ class MainActivity : OrientationAwareActivity() {
             navigator.switchRoot(initialRoot)
         }
 
-        privateChatSession.onNavigateToPrivateChat = { conversationID, openCrewRadar ->
+        privateChatSession.onNavigateToPrivateChat = { conversationID ->
             runOnUiThread {
                 if (navigator.root == ChatRoute) {
-                    if (openCrewRadar) {
-                        navigator.removeMatching { route ->
-                            route is PrivateChatRoute &&
-                                privateChatSession.isSameConversation(route.conversationID, conversationID)
-                        }
-                    }
-                    navigator.goTo(PrivateChatRoute(conversationID, openCrewRadar = openCrewRadar))
+                    navigator.goTo(PrivateChatRoute(conversationID))
                 }
             }
         }
@@ -375,7 +369,6 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 peerID = route.conversationID,
                                 viewModel = chatViewModel,
-                                openCrewRadarInitially = route.openCrewRadar,
                                 onDismiss = {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
                                     navigator.remove(route)
@@ -585,6 +578,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onDestroy() {
         session?.let { activeSession ->
+            activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)

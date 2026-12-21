@@ -144,7 +144,8 @@ class MeshForegroundService : Service() {
     private var isInForeground: Boolean = false
     private var isShuttingDown: Boolean = false
     private var lastNotifiedPeerCount: Int? = null
-    private var lastNotifiedSharingGroups: List<String> = emptyList()
+    private var lastNotifiedSharing: com.bitchat.android.groups.CrewSharingSnapshot =
+        com.bitchat.android.groups.CrewSharingSnapshot()
     private var lastNotificationUpdateAtMs: Long = 0L
     private var pendingNotificationJob: Job? = null
     private val minNotificationUpdateIntervalMs = 5_000L
@@ -197,7 +198,7 @@ class MeshForegroundService : Service() {
         }
         if (crewSharingJob?.isActive != true) {
             crewSharingJob = scope.launch {
-                com.bitchat.android.groups.CrewSharingNotificationState.activeGroupNames
+                com.bitchat.android.groups.CrewSharingNotificationState.snapshot
                     .collect {
                         if (isInForeground) updateNotification(force = true)
                     }
@@ -280,8 +281,10 @@ class MeshForegroundService : Service() {
                 com.bitchat.android.groups.CrewSharingNotificationState.clear()
                 if (isInForeground) {
                     updateNotification(force = true)
+                    return START_STICKY
                 }
-                return START_STICKY
+                stopSelf(startId)
+                return START_NOT_STICKY
             }
             else -> { /* ACTION_START or null */ }
         }
@@ -293,15 +296,15 @@ class MeshForegroundService : Service() {
         // mesh work. Android's foreground deadline includes time spent in onCreate().
         if (!isInForeground && (foregroundLaunch || canRunInBackground())) {
             val count = getUnifiedActivePeerCount()
-            val sharingGroups = com.bitchat.android.groups.CrewSharingNotificationState.activeGroupNames.value
-            val notification = buildNotification(count, sharingGroups)
+            val sharing = com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
+            val notification = buildNotification(count, sharing)
             if (!startForegroundCompat(notification)) {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
             isInForeground = true
             lastNotifiedPeerCount = count
-            lastNotifiedSharingGroups = sharingGroups
+            lastNotifiedSharing = sharing
         }
 
         if (!isInForeground || !canRunInBackground()) {
@@ -349,16 +352,16 @@ class MeshForegroundService : Service() {
             return
         }
         val count = getUnifiedActivePeerCount()
-        val sharingGroups = com.bitchat.android.groups.CrewSharingNotificationState.activeGroupNames.value
-        val sharingChanged = sharingGroups != lastNotifiedSharingGroups
+        val sharing = com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
+        val sharingChanged = sharing != lastNotifiedSharing
         if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
             val nowMs = android.os.SystemClock.elapsedRealtime()
             if (sharingChanged || shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)) {
                 pendingNotificationJob?.cancel()
                 pendingNotificationJob = null
-                startForegroundCompat(buildNotification(count, sharingGroups))
+                startForegroundCompat(buildNotification(count, sharing))
                 lastNotifiedPeerCount = count
-                lastNotifiedSharingGroups = sharingGroups
+                lastNotifiedSharing = sharing
                 lastNotificationUpdateAtMs = nowMs
             } else if (lastNotifiedPeerCount != count) {
                 val remainingMs = (minNotificationUpdateIntervalMs - (nowMs - lastNotificationUpdateAtMs)).coerceAtLeast(1L)
@@ -378,7 +381,7 @@ class MeshForegroundService : Service() {
             clearMeshNotifications()
             isInForeground = false
             lastNotifiedPeerCount = null
-            lastNotifiedSharingGroups = emptyList()
+            lastNotifiedSharing = com.bitchat.android.groups.CrewSharingSnapshot()
             lastNotificationUpdateAtMs = 0L
         }
     }
@@ -419,7 +422,8 @@ class MeshForegroundService : Service() {
 
     internal fun buildNotification(
         activePeers: Int,
-        sharingGroups: List<String> = com.bitchat.android.groups.CrewSharingNotificationState.activeGroupNames.value
+        sharing: com.bitchat.android.groups.CrewSharingSnapshot =
+            com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
     ): Notification {
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -435,11 +439,22 @@ class MeshForegroundService : Service() {
         )
 
         val title = getString(R.string.app_name)
-        val content = when (sharingGroups.size) {
-            0 -> getString(R.string.mesh_service_notification_content, activePeers)
-            1 -> getString(R.string.mesh_service_notification_sharing_one, activePeers, sharingGroups.single())
-            else -> getString(R.string.mesh_service_notification_sharing_many, activePeers, sharingGroups.size)
+        val baseContent = getString(R.string.mesh_service_notification_content, activePeers)
+        val content = when {
+            !sharing.isSharing -> baseContent
+            sharing.activeCount == 1 && sharing.groupNames.size == 1 ->
+                getString(R.string.mesh_service_notification_sharing_one, activePeers, sharing.groupNames.single())
+            sharing.activeCount > 1 ->
+                getString(R.string.mesh_service_notification_sharing_many, activePeers, sharing.activeCount)
+            else ->
+                getString(R.string.mesh_service_notification_sharing_generic, activePeers)
         }
+
+        val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(baseContent)
+            .setSmallIcon(R.drawable.ic_notification)
+            .build()
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
@@ -449,9 +464,12 @@ class MeshForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setContentIntent(pendingIntent)
 
-        if (sharingGroups.isNotEmpty()) {
+        if (sharing.isSharing) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content))
             val stopSharingIntent = Intent(this, MeshForegroundService::class.java).apply {
                 action = ACTION_STOP_CREW_SHARING
             }

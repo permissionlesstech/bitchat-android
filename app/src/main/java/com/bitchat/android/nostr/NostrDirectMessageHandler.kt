@@ -14,6 +14,8 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.SeenMessageStore
@@ -54,6 +56,10 @@ class NostrDirectMessageHandler(
         NostrTransport.getInstance(application)
     },
     private val clockSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val isAppInBackground: () -> Boolean = NotificationFocusState::isAppInBackground,
+    private val myPeerIDProvider: () -> String = {
+        MeshServiceHolder.unifiedMeshService?.myPeerID.orEmpty()
+    },
     private val onNotifyPrivateMessage: (
         conversationID: String,
         senderNickname: String,
@@ -275,7 +281,10 @@ class NostrDirectMessageHandler(
             if (admitted &&
                 !suppressUnread &&
                 isRecentForNotification(messageTimestamp) &&
-                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, "")
+                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                    message,
+                    myPeerIDProvider()
+                )
             ) {
                 onNotifyPrivateMessage(conversationID, senderNickname, message)
             }
@@ -475,7 +484,8 @@ class NostrDirectMessageHandler(
                     wireMessageID = pm.messageID.takeIf { type != BitchatMessageType.Message }
                 )
 
-                val isViewing = state.getSelectedPrivateChatPeerValue() == conversationID
+                val isViewing = !isAppInBackground() &&
+                    state.getSelectedPrivateChatPeerValue() == conversationID
                 val suppressUnread = seenStore.hasBeenReadLocally(pm.messageID)
 
                 val admitted = withContext(Dispatchers.Main) {
@@ -508,7 +518,10 @@ class NostrDirectMessageHandler(
                 } else if (
                     !suppressUnread &&
                     isRecentForNotification(timestamp) &&
-                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, "")
+                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                        message,
+                        myPeerIDProvider()
+                    )
                 ) {
                     onNotifyPrivateMessage(conversationID, senderNickname, message)
                 }

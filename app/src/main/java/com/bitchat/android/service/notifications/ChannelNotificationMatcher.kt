@@ -13,7 +13,8 @@ internal enum class ChannelAttention {
 }
 
 internal object ChannelNotificationMatcher {
-    private val mentionPattern = Regex("@([\\p{L}0-9_]+)(?:#([0-9a-fA-F]{4}))?")
+    private val mentionPattern =
+        Regex("(?<![\\p{L}0-9_])@([\\p{L}0-9_]+)(?:#([0-9a-fA-F]{4}))?(?![\\p{L}0-9_-])")
 
     fun classify(
         content: String,

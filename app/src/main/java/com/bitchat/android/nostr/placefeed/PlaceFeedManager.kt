@@ -1248,20 +1248,22 @@ class PlaceFeedManager internal constructor(
 
         val parsed = NostrProtocol.parseReactionTarget(event) ?: return null
         recordReactionEventId(normalizedEventId)
-        applyReaction(
+        val applied = applyReaction(
             targetId = parsed.targetEventID,
             emoji = parsed.emoji,
             actorPubkey = authorPubkey,
             eventId = normalizedEventId
         )
-        notifyLiveReactionOnOwnPostIfNeeded(
-            event = event,
-            targetId = parsed.targetEventID,
-            emoji = parsed.emoji,
-            authorPubkey = authorPubkey,
-            cell = matchedCell,
-            deps = deps
-        )
+        if (applied) {
+            notifyLiveReactionOnOwnPostIfNeeded(
+                event = event,
+                targetId = parsed.targetEventID,
+                emoji = parsed.emoji,
+                authorPubkey = authorPubkey,
+                cell = matchedCell,
+                deps = deps
+            )
+        }
         return matchedCell
     }
 
@@ -2040,7 +2042,7 @@ class PlaceFeedManager internal constructor(
         emoji: String,
         actorPubkey: String,
         eventId: String
-    ) {
+    ): Boolean {
         val normTarget = targetId.lowercase()
         val normActor = actorPubkey.lowercase()
 
@@ -2068,11 +2070,12 @@ class PlaceFeedManager internal constructor(
         if (isOwnPubkey(normActor)) {
             ownReactionEventIds[reactionTargetKey(normTarget, emoji)] = eventId
         }
-        if (!inserted) return
+        if (!inserted) return false
 
         val order = reactionEmojiOrderByTarget.getOrPut(normTarget) { mutableListOf() }
         if (emoji !in order) order.add(emoji)
         rebuildAggregatedReactions(normTarget)
+        return true
     }
 
     private fun removeReaction(targetId: String, emoji: String, actorPubkey: String) {

@@ -575,8 +575,51 @@ class NostrDirectMessageHandlerTest {
         assertEquals("plain nip17 hello", notified[1].third)
     }
 
+    @Test
+    fun `backgrounded bitchat1 nostr DM notifies even when that conversation remained selected`() {
+        val sender = NostrIdentity.generate()
+        val recipient = NostrIdentity.generate()
+        val convKey = "nostr_${sender.publicKeyHex.take(16)}"
+        val state = ChatState(scope).apply {
+            setNickname("recipient")
+            setSelectedPrivateChatPeer(convKey)
+        }
+        val notified = mutableListOf<String>()
+        val handler = handlerWithContactNames(
+            state = state,
+            isAppInBackground = { true },
+            onNotifyPrivateMessage = { _, _, message ->
+                notified += message.id
+            }
+        ) { "Cedar" }
+        val now = (System.currentTimeMillis() / 1000).toInt()
+        val giftWrap = privateMessageGiftWrap(
+            content = requireNotNull(
+                NostrEmbeddedBitChat.encodePMForNostrNoRecipient(
+                    content = "hello while backgrounded",
+                    messageID = "nostr-bg-1"
+                )
+            ),
+            sender = sender,
+            recipient = recipient,
+            rumorCreatedAt = now - 30,
+            giftWrapCreatedAt = now - 5
+        )
+
+        handler.onGiftWrap(giftWrap, "", recipient)
+        waitForMessage(state, "nostr-bg-1")
+        kotlinx.coroutines.runBlocking {
+            withTimeout(5_000) {
+                while (notified.isEmpty()) delay(10)
+            }
+        }
+
+        assertEquals(listOf("nostr-bg-1"), notified)
+    }
+
     private fun handlerWithContactNames(
         state: ChatState,
+        isAppInBackground: () -> Boolean = { false },
         onNotifyPrivateMessage: (String, String, com.bitchat.android.model.BitchatMessage) -> Unit = { _, _, _ -> },
         contactName: (String) -> String?
     ): NostrDirectMessageHandler {
@@ -601,6 +644,7 @@ class NostrDirectMessageHandlerTest {
             seenStoreProvider = { seenStore },
             contactNameProvider = contactName,
             nostrTransportProvider = { mock<NostrTransport>() },
+            isAppInBackground = isAppInBackground,
             onNotifyPrivateMessage = onNotifyPrivateMessage
         )
     }

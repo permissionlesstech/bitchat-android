@@ -1544,8 +1544,17 @@ class PlaceFeedManagerTest {
             senderIdentity = peerIdentity,
             createdAtSeconds = harness.nowSec.toInt()
         )
+        val duplicateReaction = NostrProtocol.createGeohashReactionEvent(
+            emoji = "+",
+            targetEventID = ownPost.id,
+            targetAuthorPubkey = ownPost.pubkey,
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt() + 1
+        )
         handler.invoke(liveReply)
         handler.invoke(liveReaction)
+        handler.invoke(duplicateReaction)
 
         assertEquals(2, harness.ownPostEngagements.size)
         assertEquals(

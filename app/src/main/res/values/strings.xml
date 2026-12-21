@@ -243,7 +243,10 @@
   <string name="notification_mesh_mention_title_plural">%1$d mentions in Mesh Chat</string>
   <string name="notification_mesh_reply_title_singular" tools:ignore="MissingTranslation">Reply in Mesh Chat</string>
   <string name="notification_mesh_reply_title_plural" tools:ignore="MissingTranslation">%1$d replies and mentions in Mesh Chat</string>
+  <string name="notification_mesh_mention_redacted_title" tools:ignore="MissingTranslation">Mesh chat activity</string>
   <string name="notification_geohash_reply_in" tools:ignore="MissingTranslation">Reply in %1$s</string>
+  <string name="notification_geohash_replies_in_plural" tools:ignore="MissingTranslation">%1$d replies in %2$s</string>
+  <string name="notification_geohash_attention_in_plural" tools:ignore="MissingTranslation">%1$d replies and mentions in %2$s</string>
   <string name="notification_more_locations">and %1$d more locations</string>
   <string name="notification_and_more">and %1$d more</string>
 
@@ -253,6 +256,7 @@
     <string name="mesh_service_notification_content">Mesh running — %1$d peers</string>
     <string name="mesh_service_notification_sharing_one" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$s</string>
     <string name="mesh_service_notification_sharing_many" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$d groups</string>
+    <string name="mesh_service_notification_sharing_generic" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location</string>
     <string name="notification_action_stop_sharing" tools:ignore="MissingTranslation">Stop sharing</string>
 
   <!-- Favorites accessibility -->

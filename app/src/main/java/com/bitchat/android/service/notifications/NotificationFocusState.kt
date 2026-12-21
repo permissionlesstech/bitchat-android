@@ -21,4 +21,9 @@ object NotificationFocusState {
     }.getOrDefault(false)
 
     fun currentPrivateChatPeer(): String? = AppStateStore.selectedPrivateChatPeer.value
+
+    fun reset() {
+        currentGeohash = null
+        isPlaceFeedVisible = false
+    }
 }

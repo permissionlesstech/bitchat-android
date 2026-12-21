@@ -20,10 +20,7 @@ data object ChatRoute : AppRoute
 data object MeshPeerListRoute : AppRoute
 
 @Serializable
-data class PrivateChatRoute(
-    val conversationID: String,
-    val openCrewRadar: Boolean = false
-) : AppRoute
+data class PrivateChatRoute(val conversationID: String) : AppRoute
 
 @Serializable
 data object AboutRoute : AppRoute
@@ -66,11 +63,7 @@ object AppRouteCodec {
         OnboardingRoute -> "onboarding"
         ChatRoute -> "chat"
         MeshPeerListRoute -> "mesh_peer_list"
-        is PrivateChatRoute -> if (route.openCrewRadar) {
-            "private_chat$SEP${route.conversationID}${SEP}1"
-        } else {
-            "private_chat$SEP${route.conversationID}"
-        }
+        is PrivateChatRoute -> "private_chat$SEP${route.conversationID}"
         AboutRoute -> "about"
         DebugSettingsRoute -> "debug_settings"
         LocationChannelsRoute -> "location_channels"
@@ -92,9 +85,7 @@ object AppRouteCodec {
             "onboarding" -> OnboardingRoute
             "chat" -> ChatRoute
             "mesh_peer_list" -> MeshPeerListRoute
-            "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let { id ->
-                PrivateChatRoute(id, openCrewRadar = parts.getOrNull(2) == "1")
-            }
+            "private_chat" -> parts.getOrNull(1)?.takeIf(String::isNotEmpty)?.let(::PrivateChatRoute)
             "about" -> AboutRoute
             "debug_settings" -> DebugSettingsRoute
             "location_channels" -> LocationChannelsRoute

@@ -157,7 +157,6 @@ class AppNavigatorTest {
             ChatRoute,
             MeshPeerListRoute,
             PrivateChatRoute("conv-1"),
-            PrivateChatRoute("group_0123456789abcdef0123456789abcdef", openCrewRadar = true),
             AboutRoute,
             DebugSettingsRoute,
             LocationChannelsRoute,

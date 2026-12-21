@@ -75,8 +75,12 @@ class GroupRuntime private constructor(private val context: Context) {
         scope.launch {
             combine(crewRadar.sharing, store.groups) { sharing, groups ->
                 val namesById = groups.associate { it.peerID to it.name }
-                sharing.keys.mapNotNull { id -> namesById[id]?.takeIf(String::isNotBlank) }
-            }.distinctUntilChanged().collect(CrewSharingNotificationState::update)
+                val names = sharing.keys.sorted()
+                    .mapNotNull { id -> namesById[id]?.takeIf(String::isNotBlank) }
+                CrewSharingSnapshot(activeCount = sharing.size, groupNames = names)
+            }.distinctUntilChanged().collect { snapshot ->
+                CrewSharingNotificationState.update(snapshot.activeCount, snapshot.groupNames)
+            }
         }
         // Turning the app's location setting off, or losing the permission or device location.
         LiveLocationPrivacyGate.addRevocationListener(crewConsent::onAppLocationChanged)
