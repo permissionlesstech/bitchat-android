@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -515,7 +517,7 @@ private fun FeedRail(query: PlaceFeedQuery) {
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(FeedRailHeight)
+                .heightIn(min = FeedRailHeight)
         ) {
             Row(
                 modifier = Modifier
@@ -562,7 +564,9 @@ private fun BoxScope.EdgeFade(visible: Boolean, alignStart: Boolean) {
         modifier = Modifier.align(if (alignStart) Alignment.CenterStart else Alignment.CenterEnd)
     ) {
         val paper = LocalPaperPalette.current.paper
-        val colors = if (alignStart) {
+        // The gradient runs left to right whatever the layout direction is.
+        val fadesFromLeft = alignStart != (LocalLayoutDirection.current == LayoutDirection.Rtl)
+        val colors = if (fadesFromLeft) {
             listOf(paper, paper.copy(alpha = 0f))
         } else {
             listOf(paper.copy(alpha = 0f), paper)

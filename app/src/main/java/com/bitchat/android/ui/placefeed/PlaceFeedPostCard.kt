@@ -433,7 +433,7 @@ private fun PlaceFeedReactionChip(reaction: PlaceFeedReaction, onClick: () -> Un
     val mine = reaction.includesCurrentUser
     Row(
         modifier = Modifier
-            .height(ReactionChipHeight)
+            .heightIn(min = ReactionChipHeight)
             .widthIn(min = 36.dp)
             .clip(ReactionChipShape)
             .background(if (mine) palette.card else palette.sunken, ReactionChipShape)

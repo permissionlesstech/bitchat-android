@@ -180,19 +180,18 @@ class ConversationRepositoryTest {
         val message = photoMessage("photo", photo)
         store(message)
 
-        deleteKeepingMedia()
+        val undone = deleteKeepingMedia()
         assertTrue(photo.exists())
         assertTrue(runBlocking {
             repository.restoreConversationAndWait(
                 "peer-alice", setOf("peer-alice"), "alice", listOf(message), setOf(message.id)
             )
         })
-        repository.deletePendingMedia()
+        repository.deletePendingMedia(undone)
         runBlocking { repository.awaitPendingWrites() }
         assertTrue("used again after the undo", photo.exists())
 
-        deleteKeepingMedia()
-        repository.deletePendingMedia()
+        repository.deletePendingMedia(deleteKeepingMedia())
         runBlocking { repository.awaitPendingWrites() }
         assertFalse(photo.exists())
     }
@@ -220,20 +219,45 @@ class ConversationRepositoryTest {
         store(photoMessage("photo-alice", photo))
         store(photoMessage("photo-bob", photo), conversationID = "peer-bob")
 
-        deleteKeepingMedia()
-        repository.deletePendingMedia()
+        repository.deletePendingMedia(deleteKeepingMedia())
         runBlocking { repository.awaitPendingWrites() }
         assertTrue("still in the other chat", photo.exists())
 
-        deleteKeepingMedia("peer-bob")
+        val bob = deleteKeepingMedia("peer-bob")
         store(photoMessage("photo-carol", photo), conversationID = "peer-carol")
         repository.deleteConversation("peer-carol", setOf("peer-carol"))
         runBlocking { repository.awaitPendingWrites() }
         assertTrue("an undo may still need it", photo.exists())
 
-        repository.deletePendingMedia()
+        repository.deletePendingMedia(bob)
         runBlocking { repository.awaitPendingWrites() }
         assertFalse(photo.exists())
+    }
+
+    @Test
+    fun `ending one deletion leaves the files of another that can still be undone`() {
+        repository = openRepository(InMemoryConversationStorageCipher())
+        val alicePhoto = storedPhoto()
+        val bobPhoto = storedPhoto()
+        val sharedPhoto = storedPhoto()
+        store(photoMessage("photo-alice", alicePhoto))
+        store(photoMessage("shared-alice", sharedPhoto))
+        store(photoMessage("photo-bob", bobPhoto), conversationID = "peer-bob")
+        store(photoMessage("shared-bob", sharedPhoto), conversationID = "peer-bob")
+
+        val alice = deleteKeepingMedia()
+        val bob = deleteKeepingMedia("peer-bob")
+        repository.deletePendingMedia(alice)
+        runBlocking { repository.awaitPendingWrites() }
+
+        assertFalse(alicePhoto.exists())
+        assertTrue("bob's chat can still come back", bobPhoto.exists())
+        assertTrue("bob's chat can still come back", sharedPhoto.exists())
+
+        repository.deletePendingMedia(bob)
+        runBlocking { repository.awaitPendingWrites() }
+        assertFalse(bobPhoto.exists())
+        assertFalse(sharedPhoto.exists())
     }
 
     private fun openRepository(cipher: ConversationStorageCipher) = ConversationRepository(
@@ -263,9 +287,16 @@ class ConversationRepositoryTest {
         )
     }
 
-    private fun deleteKeepingMedia(conversationID: String = "peer-alice") = assertTrue(
-        runBlocking {
-            repository.deleteConversationKeepingMediaAndWait(conversationID, setOf(conversationID))
-        }
-    )
+    /** Returns the deletion's ID. */
+    private fun deleteKeepingMedia(conversationID: String = "peer-alice"): String {
+        val deletionID = UUID.randomUUID().toString()
+        assertTrue(
+            runBlocking {
+                repository.deleteConversationKeepingMediaAndWait(
+                    conversationID, setOf(conversationID), deletionID
+                )
+            }
+        )
+        return deletionID
+    }
 }

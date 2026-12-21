@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +116,7 @@ fun VerificationSheet(
 ) {
     if (!isPresented) return
 
-    var selectedTab by remember { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
+    var selectedTab by rememberSaveable { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val qrString = rememberMyQrString(viewModel, nickname)
 

@@ -262,7 +262,7 @@ fun VoiceRecordButton(
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                        finalPos = buttonCoords?.localToRoot(change.position)
+                        finalPos = buttonCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
                         finalPos?.let { latestOnTrackFinger.value(it) }
                         if (!change.pressed) break
                     }

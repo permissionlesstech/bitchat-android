@@ -357,20 +357,12 @@ class MediaSendingManager(
             return true
         }
         val recipientNickname = runCatching { ContactDirectory.resolve(peerID).displayName }.getOrNull()
-        // Sent as an ordinary private message, so this ID is the one the recipient knows it by.
-        val retried = synchronized(retriedMessages) { retriedMessages[filePath] }
+        // Sent as an ordinary private message, so this ID is the one the recipient knows it by. A
+        // retry of one sent this way keeps its ID, so a recipient who did get it sees it once.
+        val messageID = synchronized(retriedMessages) { retriedMessages[filePath] }
             ?.takeIf { it.wireMessageID == it.id }
-        if (retried != null) {
-            if (messageManager.claimFailedPrivateMessage(retried.id)) {
-                messageManager.updateMessageDeliveryStatus(
-                    retried.id, DeliveryStatus.PartiallyDelivered(0, 100)
-                )
-                internetMedia.send(peerID, recipientNickname.orEmpty(), retried.id, filePacket)
-            }
-            synchronized(retriedMessages) { retriedMessages.remove(filePath) }
-            return true
-        }
-        val messageID = newMessageID()
+            ?.id
+            ?: newMessageID()
         addPrivateMediaEcho(
             peerID, recipientNickname, filePath, messageType,
             id = messageID,
@@ -438,6 +430,7 @@ class MediaSendingManager(
             pendingAutomaticTimeoutRequestId = null
             _legacyPrivateMediaConsent.value = null
         }
+        synchronized(retriedMessages) { retriedMessages.clear() }
     }
 
     /** Retry the exact first-send intent after peer-state proof or watchdog resolution. */
@@ -715,7 +708,11 @@ class MediaSendingManager(
 
     private fun newMessageID(): String = UUID.randomUUID().toString().uppercase()
 
-    /** Adds the sender's own copy with progress at zero. Returns its ID, or null after reporting. */
+    /**
+     * Adds the sender's own copy with progress at zero. Returns its ID, or null if it is not to be
+     * sent: after reporting why, or because the failed message a retry replaces arrived after all
+     * or was deleted in the meantime.
+     */
     private suspend fun addPrivateMediaEcho(
         conversationID: String,
         recipientNickname: String?,
@@ -724,6 +721,15 @@ class MediaSendingManager(
         id: String,
         wireMessageID: String? = null
     ): String? {
+        val retried = synchronized(retriedMessages) { retriedMessages.remove(filePath) }
+        // Taken only now: a send can wait for the contact, and the failed message may have
+        // arrived, been deleted or been retried by another tap meanwhile.
+        if (retried != null && !messageManager.claimFailedPrivateMessage(retried.id)) return null
+        if (retried?.id == id) {
+            // The same ID, as a voice note's mesh send has, so it is sent again in its place.
+            messageManager.updateMessageDeliveryStatus(id, DeliveryStatus.PartiallyDelivered(0, 100))
+            return id
+        }
         val message = BitchatMessage(
             id = id,
             sender = state.getNicknameValue(),
@@ -737,6 +743,9 @@ class MediaSendingManager(
             wireMessageID = wireMessageID
         )
         if (!messageManager.addPrivateMessageDurably(conversationID, message, forceRead = true)) {
+            retried?.let {
+                messageManager.updateMessageDeliveryStatus(it.id, DeliveryStatus.Failed("Not sent"))
+            }
             Log.e(TAG, "Private-media message could not be persisted; send aborted")
             addPrivateMediaSystemMessage(
                 conversationID,
@@ -744,8 +753,7 @@ class MediaSendingManager(
             )
             return null
         }
-        synchronized(retriedMessages) { retriedMessages.remove(filePath) }
-            ?.let { messageManager.removeMessageById(it.id) }
+        retried?.let { messageManager.removeMessageById(it.id) }
         messageManager.updateMessageDeliveryStatus(
             message.id,
             com.bitchat.android.model.DeliveryStatus.PartiallyDelivered(0, 100)

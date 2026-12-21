@@ -1,5 +1,6 @@
 package com.bitchat.android.hotspot
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -388,7 +389,7 @@ fun LoadingScreen() {
 @Composable
 fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
     val palette = LocalPaperPalette.current
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
     val tabs = listOf(stringResource(R.string.hotspot_tab_wifi), stringResource(R.string.hotspot_tab_website))
 
     Column(

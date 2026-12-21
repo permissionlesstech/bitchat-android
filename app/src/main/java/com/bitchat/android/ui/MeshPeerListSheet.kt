@@ -170,7 +170,8 @@ fun MeshPeerListSheet(
     )
 
     val palette = LocalPaperPalette.current
-    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
+    val navigationBar = bottomInsets.asPaddingValues().calculateBottomPadding()
     BitchatScreenContainer(modifier = modifier, extendsBehindNavigationBar = true) {
         LazyColumn(
             state = listState,
@@ -295,10 +296,8 @@ fun MeshPeerListSheet(
                 geohashPeopleItems(
                     people = shownGeohashPeople,
                     viewModel = viewModel,
-                    onOpen = { person ->
-                        viewModel.startGeohashDM(person.id)
-                        onDismiss()
-                    }
+                    // Closes once the chat is ready to slide in, like the other rows.
+                    onOpen = { person -> viewModel.startGeohashDM(person.id, onOpening = onDismiss) }
                 )
             }
             if (shownOthers.isNotEmpty()) {
@@ -367,7 +366,7 @@ fun MeshPeerListSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .windowInsetsPadding(bottomInsets)
                 .padding(PaperSpacing.Screen),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp)

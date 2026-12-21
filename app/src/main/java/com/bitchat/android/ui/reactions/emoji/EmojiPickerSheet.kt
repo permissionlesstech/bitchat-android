@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.reactions.emoji
 
+import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -342,7 +343,7 @@ private fun EmojiSearchField(
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         modifier = modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .testTag(EMOJI_SEARCH_TAG)
             .onFocusChanged {
                 focused = it.isFocused

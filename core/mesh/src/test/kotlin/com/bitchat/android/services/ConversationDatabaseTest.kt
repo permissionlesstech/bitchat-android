@@ -533,7 +533,7 @@ class ConversationDatabaseTest {
         database = ConversationDatabase(context, databaseName, storageCipher = storageCipher)
 
         assertEquals(listOf("kept"), database.loadSnapshot().arrivalOrder)
-        assertTrue(database.takePendingMediaDeletions().isEmpty())
+        assertTrue(database.pendingMediaDeletions(deletionID = null).isEmpty())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.runtime.saveable.listSaver
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -89,10 +90,15 @@ private val GroupPersonDividerInset = PaperSpacing.Card + PeerAvatarSize + 12.dp
 
 private val GroupHeroAvatarSize = 88.dp
 
+private val StringSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
 @Composable
 internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
     val candidates = inviteCandidates(viewModel)
@@ -368,7 +374,7 @@ private fun AddMembersSheet(
     onAdd: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     val candidates = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
     GroupSheet(
         title = R.string.group_add_members,

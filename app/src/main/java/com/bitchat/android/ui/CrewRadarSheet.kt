@@ -1049,7 +1049,7 @@ private fun RadarCanvas(
             drawCircle(palette.card, disc + 2.dp.toPx(), marker.point)
             drawCircle(fill, disc, marker.point)
             val initial = textMeasurer.measure(
-                marker.pin.nickname.trim().firstOrNull()?.uppercase() ?: "#",
+                avatarInitial(marker.pin.nickname),
                 TextStyle(
                     fontFamily = BitchatFontFamily,
                     fontSize = 12.sp,

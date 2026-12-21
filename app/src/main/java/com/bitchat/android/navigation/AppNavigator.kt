@@ -144,6 +144,7 @@ class AppNavigator @Inject constructor() : Navigator {
      */
     fun switchRoot(desiredRoot: NavKey) {
         if (root == desiredRoot) return
+        onUserNavigation?.invoke()
         if (root == ChatRoute && desiredRoot != ChatRoute) {
             val preserved = backStack.filterNot { it is SheetRoute }
             suspendedChatStack = preserved.takeIf { it.size > 1 && it.firstOrNull() == ChatRoute }

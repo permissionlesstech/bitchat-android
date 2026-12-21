@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalContext
+import com.bitchat.android.ui.placefeed.findActivity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.size
@@ -129,7 +131,13 @@ private fun NicknameField(nickname: String, onSave: (String) -> Unit) {
         if (!name.isNullOrEmpty() && name != nickname) onSave(name)
     }
     val currentSave by rememberUpdatedState(::save)
-    DisposableEffect(Unit) { onDispose { currentSave() } }
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(Unit) {
+        onDispose {
+            // A rotation or theme change is not the end of typing: the draft survives it.
+            if (activity?.isChangingConfigurations != true) currentSave()
+        }
+    }
 
     val nameLabel = stringResource(R.string.nickname_hint)
     OutlinedTextField(

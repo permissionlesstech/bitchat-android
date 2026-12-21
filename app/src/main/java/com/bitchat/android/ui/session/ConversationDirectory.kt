@@ -372,7 +372,7 @@ class ConversationDirectory @Inject constructor(
         if (!takeDeletionNotice(notice)) return
         scope.launch {
             if (!restoreDeletedConversation(notice.deletion)) {
-                AppStateStore.finishConversationDeletion()
+                AppStateStore.finishConversationDeletion(notice.deletion)
                 showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
             }
         }
@@ -381,7 +381,9 @@ class ConversationDirectory @Inject constructor(
     /** Ends the offer to undo, which is when the chat's photos, voice notes and files go. */
     internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
         if (!takeDeletionNotice(notice)) return
-        if (notice is ConversationDeletionNotice.Deleted) AppStateStore.finishConversationDeletion()
+        if (notice is ConversationDeletionNotice.Deleted) {
+            AppStateStore.finishConversationDeletion(notice.deletion)
+        }
     }
 
     /** Drops a deleted chat for good, for the panic wipe, which removes its files itself. */

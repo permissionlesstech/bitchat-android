@@ -82,6 +82,11 @@ class PrivateChatSession @Inject constructor(
         onOpening: () -> Unit = {}
     ) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
+        if (pendingOpen?.let { isSameConversation(it.conversationID, conversationID) } == true) {
+            // A second tap while the first is loading: that one opens it.
+            if (openCrewRadar) _pendingCrewRadarPeer.value = conversationID
+            return
+        }
         if (openCrewRadar) {
             _pendingCrewRadarPeer.value = conversationID
         } else {
@@ -119,6 +124,16 @@ class PrivateChatSession @Inject constructor(
         val pending = pendingOpen ?: return
         pendingOpen = null
         clearPendingCrewRadar(pending.conversationID)
+        // `/msg` and group links select the chat before its screen opens. That screen never
+        // started, so the selection goes too, or the main composer would keep sending privately.
+        val selectedOnlyForOpen = synchronized(ownerLock) {
+            val selected = state.getSelectedPrivateChatPeerValue()
+            val active = activeConversationID
+            selected != null &&
+                isSameConversation(selected, pending.conversationID) &&
+                (active == null || !isSameConversation(active, pending.conversationID))
+        }
+        if (selectedOnlyForOpen) privateChatManager.endPrivateChat()
         val sheetPeer = state.getPrivateChatSheetPeerValue() ?: return
         if (isSameConversation(sheetPeer, pending.conversationID)) {
             state.setPrivateChatSheetPeer(state.getSelectedPrivateChatPeerValue())
@@ -126,6 +141,8 @@ class PrivateChatSession @Inject constructor(
     }
 
     private fun releaseUnlessActive(conversationID: String) {
+        // Another open of the same chat is still loading it.
+        if (pendingOpen?.let { isSameConversation(it.conversationID, conversationID) } == true) return
         val isActive = synchronized(ownerLock) {
             val active = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
             active != null && isSameConversation(active, conversationID)

@@ -847,7 +847,7 @@ object AppStateStore {
 
     /**
      * Deletes a conversation in a way [restoreDeletedConversation] can undo. The caller must call
-     * [finishConversationDeletion] once an undo is no longer offered.
+     * [finishConversationDeletion] with the result once an undo is no longer offered.
      */
     suspend fun deletePrivateConversationAndWait(
         peerOrConversationID: String
@@ -858,7 +858,13 @@ object AppStateStore {
             buildDeletedConversationLocked(peerOrConversationID)
         }
         val repository = conversationRepository ?: return null
-        if (!repository.deleteConversationKeepingMediaAndWait(deletion.conversationID, deletion.aliases)) {
+        if (
+            !repository.deleteConversationKeepingMediaAndWait(
+                deletion.conversationID,
+                deletion.aliases,
+                deletion.deletionID
+            )
+        ) {
             return null
         }
         synchronized(this) {
@@ -918,7 +924,7 @@ object AppStateStore {
         ) {
             return false
         }
-        finishConversationDeletion()
+        finishConversationDeletion(deletion)
         synchronized(this) {
             seenMessageIds.removeAll(deletion.messageIDs)
             deletion.messages.forEach { message ->
@@ -936,12 +942,15 @@ object AppStateStore {
         return true
     }
 
-    /** Deletes the files of deleted conversations, which were kept for an undo. */
-    fun finishConversationDeletion() {
+    /**
+     * Deletes the files [deletion] kept for an undo, unless something else, such as another
+     * deletion that can still be undone, uses them.
+     */
+    fun finishConversationDeletion(deletion: DeletedPrivateConversation) {
         synchronized(this) {
             // A panic wipe takes the files itself, and nothing may touch the database after it.
             if (privateConversationWritesSuspended) return
-            conversationRepository?.deletePendingMedia()
+            conversationRepository?.deletePendingMedia(deletion.deletionID)
         }
     }
 
@@ -1446,7 +1455,9 @@ data class DeletedPrivateConversation(
     val unreadMessageCount: Int,
     val wasPinned: Boolean = false,
     val wasMuted: Boolean = false,
-    val draft: String? = null
+    val draft: String? = null,
+    /** Names the files this deletion keeps for an undo, apart from those of other deletions. */
+    val deletionID: String = java.util.UUID.randomUUID().toString()
 ) {
     val messageIDs: Set<String> = messages.mapTo(linkedSetOf(), BitchatMessage::id)
 }

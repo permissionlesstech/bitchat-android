@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.foundation.layout.heightIn
+import com.bitchat.android.ui.avatarInitial
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -170,7 +172,7 @@ internal fun PlaceFeedAvatar(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = name.trim().firstOrNull()?.uppercase() ?: "#",
+            text = avatarInitial(name),
             style = MaterialTheme.typography.titleMedium,
             fontSize = (size.value * 0.42f).sp,
             color = color
@@ -266,7 +268,7 @@ internal fun PlaceFeedChip(
     val lifted = !selected && restingColor == null
     Row(
         modifier = modifier
-            .height(PlaceFeedChipHeight)
+            .heightIn(min = PlaceFeedChipHeight)
             .semantics {
                 if (role == Role.Tab) this.selected = selected
                 this.role = role

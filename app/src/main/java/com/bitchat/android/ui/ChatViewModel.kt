@@ -644,7 +644,8 @@ class ChatViewModel @Inject constructor(
     ) = geohashSession.beginGeohashSampling(liveLocationGeohashes, userSelectedGeohashes)
     fun endGeohashSampling() = geohashSession.endGeohashSampling()
     fun isPersonTeleported(pubkeyHex: String): Boolean = geohashSession.isPersonTeleported(pubkeyHex)
-    fun startGeohashDM(pubkeyHex: String) = geohashSession.startGeohashDM(pubkeyHex, privateChatSession::showSheet)
+    fun startGeohashDM(pubkeyHex: String, onOpening: () -> Unit = {}) =
+        geohashSession.startGeohashDM(pubkeyHex) { privateChatSession.showSheet(it, onOpening = onOpening) }
     fun startGeohashDMByNickname(nickname: String) =
         geohashSession.startGeohashDMByNickname(nickname, privateChatSession::showSheet)
     fun startGeohashDMByShortId(shortId: String) =

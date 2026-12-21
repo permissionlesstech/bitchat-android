@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -67,7 +68,7 @@ fun PaperChip(
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(34.dp)
+            .heightIn(min = 34.dp)
             .paperSurface(
                 palette,
                 PaperShapes.Chip,
@@ -125,7 +126,7 @@ fun <T> PaperSegmented(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .then(
                         if (isSelected) {
                             Modifier.paperSurface(

@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.annotation.RequiresApi
 import androidx.annotation.ChecksSdkIntAtLeast
 import kotlinx.coroutines.withContext
@@ -78,12 +79,14 @@ fun FullScreenImageViewer(path: String, onClose: () -> Unit) {
 @Composable
 fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClose: () -> Unit) {
     val context = LocalContext.current
-    val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = imagePaths::size)
-
     if (imagePaths.isEmpty()) {
-        onClose()
+        LaunchedEffect(Unit) { onClose() }
         return
     }
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, imagePaths.lastIndex),
+        pageCount = imagePaths::size
+    )
 
     Dialog(
         onDismissRequest = onClose,
@@ -166,7 +169,10 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                         PaperIconButton(
                             icon = PaperIcons.Download,
                             contentDescription = stringResource(R.string.cd_save_current_image),
-                            onClick = { saveImageToDownloads(context, imagePaths[pagerState.currentPage]) },
+                            onClick = {
+                                imagePaths.getOrNull(pagerState.currentPage)
+                                    ?.let { saveImageToDownloads(context, it) }
+                            },
                             size = ViewerButtonSize,
                             iconSize = 21.dp,
                             elevated = false,

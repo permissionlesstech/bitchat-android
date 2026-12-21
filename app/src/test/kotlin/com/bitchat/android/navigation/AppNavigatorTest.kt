@@ -272,5 +272,9 @@ class AppNavigatorTest {
         assertEquals(3, reports)
         nav.popTo(ChatRoute)
         assertEquals(4, reports)
+        nav.switchRoot(ChatRoute)
+        assertEquals("no switch", 4, reports)
+        nav.switchRoot(OnboardingRoute)
+        assertEquals(5, reports)
     }
 }

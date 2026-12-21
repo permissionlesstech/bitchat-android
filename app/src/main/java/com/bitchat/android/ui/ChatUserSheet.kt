@@ -309,7 +309,9 @@ internal fun messageMenuActions(
         icon = PaperIcons.Download
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
-    if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(reply, copy, save)
+    if (!aboutAuthor || message.isFromSelf(myNickname, viewModel.myPeerID)) {
+        return listOfNotNull(reply, copy, save)
+    }
 
     val (nickname, _) = splitSuffix(message.sender)
     val actions = MessageUserActions(viewModel, nickname, message)

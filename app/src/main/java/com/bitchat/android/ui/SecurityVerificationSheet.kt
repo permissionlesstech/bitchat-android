@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -362,7 +363,9 @@ private fun FingerprintBlock(
                     style = PaperType.monoValue.copy(
                         fontSize = 14.sp,
                         lineHeight = 22.sp,
-                        letterSpacing = 0.04.em
+                        letterSpacing = 0.04.em,
+                        // A line of digits only would otherwise read right to left in RTL.
+                        textDirection = TextDirection.Ltr
                     ),
                     color = palette.ink,
                     textAlign = TextAlign.Center,

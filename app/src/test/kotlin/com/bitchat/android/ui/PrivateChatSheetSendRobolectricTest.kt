@@ -45,6 +45,7 @@ import org.mockito.MockedConstruction
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -325,6 +326,39 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
+    fun `tapping a chat twice while it loads opens it once with its whole history`() =
+        runTest(dispatcher) {
+            repeat(5) { index ->
+                conversationRepository.upsertMessage(
+                    conversationID = otherPeerID,
+                    aliases = setOf(otherPeerID),
+                    displayName = "alice",
+                    message = BitchatMessage(
+                        id = "double-$index",
+                        sender = "alice",
+                        content = "message $index",
+                        timestamp = Date(1_000L * index),
+                        isPrivate = true,
+                        senderPeerID = otherPeerID
+                    ),
+                    isRead = true
+                )
+            }
+            val opened = mutableListOf<Int?>()
+            privateChatSession().onNavigateToPrivateChat = {
+                opened += AppStateStore.privateMessages.value[otherPeerID]?.size
+            }
+
+            viewModel.showPrivateChatSheet(otherPeerID)
+            viewModel.showPrivateChatSheet(otherPeerID)
+            awaitRealIo { opened.isNotEmpty() }
+            repeat(20) { runCurrent(); Thread.sleep(5) }
+
+            assertEquals(listOf<Int?>(5), opened)
+            assertEquals(5, AppStateStore.privateMessages.value[otherPeerID]?.size)
+        }
+
+    @Test
     fun `a chat replaced by another while loading never opens`() = runTest(dispatcher) {
         val opened = mutableListOf<String>()
         privateChatSession().onNavigateToPrivateChat = { opened += it }
@@ -425,6 +459,29 @@ class PrivateChatSheetSendRobolectricTest {
 
         assertEquals(listOf(otherPeerID), opened)
     }
+
+    @Test
+    fun `leaving while a msg command opens its chat keeps the public composer public`() =
+        runTest(dispatcher) {
+            whenever(mesh.getPeerNicknames()).thenReturn(mapOf(otherPeerID to "fixture-otter"))
+            val opened = mutableListOf<String>()
+            privateChatSession().onNavigateToPrivateChat = { opened += it }
+
+            viewModel.sendMessage("/msg fixture-otter")
+            runCurrent()
+            assertEquals(otherPeerID, viewModel.selectedPrivateChatPeer.value)
+            viewModel.cancelPendingChatOpen()
+            assertNull(viewModel.selectedPrivateChatPeer.value)
+            assertNull(viewModel.privateChatSheetPeer.value)
+
+            viewModel.sendMessage("hello everyone")
+            runCurrent()
+            repeat(20) { runCurrent(); Thread.sleep(5) }
+
+            verify(mesh).sendMessage(eq("hello everyone"), any(), anyOrNull(), any())
+            assertEquals(emptyList<String>(), sentTextIn(otherPeerID))
+            assertEquals(emptyList<String>(), opened)
+        }
 
     @Test
     fun `undo brings a deleted chat back and is only offered for a while`() = runTest(dispatcher) {

@@ -588,6 +588,8 @@ class MainActivity : OrientationAwareActivity() {
         session?.let { activeSession ->
             activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.navigator.onUserNavigation = null
+            // Its screen could no longer be pushed, so the open would be left half done.
+            activeSession.privateChatSession.cancelPendingOpen()
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)
