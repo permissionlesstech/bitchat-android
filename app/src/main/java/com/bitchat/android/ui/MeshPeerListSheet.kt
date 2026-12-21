@@ -1741,7 +1741,7 @@ fun PrivateChatSheet(
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
-    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
+    onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
@@ -1917,14 +1917,24 @@ fun PrivateChatSheet(
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "favoriteStarTint"
     )
-    // Live voice runs over a Noise session on the Bluetooth mesh: one person, reached by mesh.
-    val walkieTarget = if (!isGroupConversation && !isNostrPeer && !isNostrReachableFavorite) {
-        com.bitchat.android.ui.walkie.WalkieTarget.Direct(
+    // Live voice runs over Noise sessions on the mesh: with one person, or each group member.
+    val walkieTarget = when {
+        isGroupConversation -> group?.let {
+            com.bitchat.android.ui.walkie.WalkieTarget.Group(it.peerID, it.name)
+        }
+        isNostrPeer || isNostrReachableFavorite -> null
+        else -> com.bitchat.android.ui.walkie.WalkieTarget.Direct(
             peerID = peerID,
             meshPeerID = activeMeshPeerID ?: peerID,
             displayName = displayName
         )
-    } else null
+    }
+    if (isPresented && group != null) {
+        LaunchedEffect(group.peerID, group.members, connectedPeers) {
+            viewModel.prepareGroupLiveVoice(group.peerID)
+        }
+    }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val context = LocalContext.current
     val liveTalkers by remember(context) {
         com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activeTalkers
@@ -2011,8 +2021,19 @@ fun PrivateChatSheet(
                             currentChannel = null,
                             nickname = nickname,
                             colorScheme = colorScheme,
-                            // No media in groups, and none to a throwaway geohash identity
-                            showMediaButtons = !isGroupConversation && !isNostrPeer,
+                            // Groups carry voice but no photos. A throwaway geohash identity gets
+                            // no media at all.
+                            showMediaButtons = if (isGroupConversation) group != null else !isNostrPeer,
+                            showImageButton = !isGroupConversation,
+                            onOpenWalkieTalkie = walkieTarget?.let { target ->
+                                {
+                                    focusManager.clearFocus()
+                                    onOpenWalkieTalkie(target)
+                                }
+                            },
+                            isPrivatePeerTalking = walkieTarget != null &&
+                                com.bitchat.android.ui.walkie.WalkieTalkieRules
+                                    .talkerFor(walkieTarget, liveTalkers) != null,
                             replyTarget = replyTarget,
                             replyAccent = com.bitchat.android.ui.replies.quoteAccentColor(
                                 quotedSender = replyTarget?.sender.orEmpty(),
@@ -2099,18 +2120,7 @@ fun PrivateChatSheet(
                                     stringResource(R.string.cd_nostr_reachable)
                                 else -> null
                             },
-                            title = titleText,
-                            // Talking to this person, so it sits with their name rather than among
-                            // the favorite/verification/session controls on the right.
-                            titleTrailing = walkieTarget?.let { target ->
-                                {
-                                    WalkieTalkieHeaderButton(
-                                        onClick = { onOpenWalkieTalkie(target) },
-                                        isSomeoneTalking = com.bitchat.android.ui.walkie.WalkieTalkieRules
-                                            .talkerFor(target, liveTalkers) != null
-                                    )
-                                }
-                            }
+                            title = titleText
                         ) {
                             if (group != null) {
                                 ConversationHeaderAction(

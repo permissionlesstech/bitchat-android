@@ -1296,7 +1296,7 @@ private fun redeemCashu(context: Context, token: String, preferWallet: Boolean) 
  * Both checks always render — grey (disabled) until an acknowledgement turns them on — so a
  * status change recolours in place and never reflows text around it. Read receipts use the
  * app's primary green rather than a separate accent. [status] == null yields the all-grey
- * baseline used while a message is still being sent.
+ * baseline used while a message, or the file it carries, is still being sent.
  */
 private fun deliveryCheckColors(status: DeliveryStatus?, colorScheme: ColorScheme): Pair<Color, Color> {
     val grey = colorScheme.onSurface.copy(alpha = 0.35f)
@@ -1304,7 +1304,6 @@ private fun deliveryCheckColors(status: DeliveryStatus?, colorScheme: ColorSchem
     return when (status) {
         is DeliveryStatus.Read -> green to green
         is DeliveryStatus.Delivered -> green to grey
-        is DeliveryStatus.PartiallyDelivered -> green to grey
         is DeliveryStatus.Failed -> colorScheme.error to colorScheme.error
         else -> grey to grey
     }
@@ -1314,7 +1313,6 @@ private fun deliveryCheckColors(status: DeliveryStatus?, colorScheme: ColorSchem
 private fun deliveryCheckRank(status: DeliveryStatus): Int = when (status) {
     is DeliveryStatus.Read -> 3
     is DeliveryStatus.Delivered -> 2
-    is DeliveryStatus.PartiallyDelivered -> 2
     is DeliveryStatus.Failed -> 1
     else -> 0
 }

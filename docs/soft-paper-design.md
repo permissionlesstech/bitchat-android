@@ -153,6 +153,11 @@ read as a second family.
   glow and no rules on the screen. The key turns `accentOrange` while you talk, like your voice on
   the screen, and `accentRed` near the time limit or when letting go would cancel.
 - Names and statements use the sans in Paper; times and hints stay mono.
+- The composer's microphone opens it: a tap opens the walkie-talkie, a hold records a voice note.
+  The microphone fills with `accentOrange` while someone is talking live in the conversation, and
+  with `accentRed` while it records.
+- `#mesh` and private groups share the `action` colour, people keep their own. Anything but
+  `#mesh` carries a padlock.
 
 ## Chat transcript
 
@@ -161,8 +166,10 @@ read as a second family.
 - You: `selfBubble` cards (`ink` in Paper, emerald/phosphor green in Matrix) with `onSelfBubble`
   text, aligned to the end.
 - Files show a `File` outline in their type's colour beside the name and a `PDF · 180 KB` line.
-- Labels under the last card of a run: `09:16 ✓✓`. A failed send drops out of `selfBubble` onto a
-  plain `card` with a red hairline, and its label turns red: `⚠ 09:16 NOT DELIVERED`.
+- Labels under the last card of a run: `09:16 ✓✓`. While a file is going out the label shows how
+  far along it is, `09:16 · 42% ✓✓`, and the checks stay grey. A failed send drops out of
+  `selfBubble` onto a plain `card` with a red hairline, and its label turns red:
+  `⚠ 09:16 NOT DELIVERED`.
 - Images are framed figures with a caption line (`IMG · 1600×1200 · 184 KB`) and a thin progress
   bar while sending.
 - Voice notes: a round play button, a bar waveform, and a mono duration.

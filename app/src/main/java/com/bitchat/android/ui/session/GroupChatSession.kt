@@ -84,4 +84,10 @@ class GroupChatSession @Inject constructor(
     suspend fun inviteCandidates() = groupRuntime.inviteCandidates()
 
     suspend fun memberRoutes(groupPeerID: String) = groupRuntime.memberRoutes(groupPeerID)
+
+    fun liveVoiceTarget(groupPeerID: String) = groupRuntime.liveVoiceTarget(groupPeerID)
+
+    fun liveListenerCount(groupPeerID: String) = groupRuntime.liveListenerCount(groupPeerID)
+
+    fun prepareLiveVoice(groupPeerID: String) = groupRuntime.prepareLiveVoice(groupPeerID)
 }

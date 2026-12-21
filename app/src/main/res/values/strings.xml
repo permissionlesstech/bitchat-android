@@ -95,6 +95,7 @@
     <string name="group_cannot_demote_creator" tools:ignore="MissingTranslation">the creator of a group is always an admin</string>
     <string name="group_unavailable" tools:ignore="MissingTranslation">this private group is not available</string>
     <string name="group_send_failed" tools:ignore="MissingTranslation">the message could not be encrypted</string>
+    <string name="group_media_voice_only" tools:ignore="MissingTranslation">groups can carry voice notes, but no other files yet</string>
     <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
     <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
     <string name="crew_radar_title" tools:ignore="MissingTranslation">Crew radar</string>

@@ -442,8 +442,7 @@ internal fun conversationTransportIcon(
  * move between the main timeline and a conversation.
  *
  * Actions are right-aligned and unweighted, so a long title yields space to them rather than
- * pushing them off screen. [titleTrailing] rides directly after the title (an action about the
- * person or place named, rather than about the conversation); the title shortens before it does.
+ * pushing them off screen.
  */
 @Composable
 fun ConversationHeader(
@@ -453,7 +452,6 @@ fun ConversationHeader(
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
     leadingContentDescription: String? = null,
-    titleTrailing: (@Composable () -> Unit)? = null,
     /** A back control placed before the leading glyph, for a conversation shown as a page. */
     navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
@@ -494,7 +492,6 @@ fun ConversationHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .then(if (titleTrailing != null) Modifier.weight(1f, fill = false) else Modifier)
                     .offset(x = (-6).dp)
                     .then(
                         if (onTitleClick != null) {
@@ -507,12 +504,6 @@ fun ConversationHeader(
                         }
                     )
             )
-
-            if (titleTrailing != null) {
-                // The tap target's own padding already spaces it from the title; pull it in by the
-                // same nudge the title takes so the gap matches the glyph-to-title gap.
-                Box(modifier = Modifier.offset(x = (-6).dp)) { titleTrailing() }
-            }
         }
 
         Row(
@@ -700,8 +691,7 @@ fun ChatHeaderContent(
     onTripleClick: () -> Unit,
     onShowAppInfo: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit,
-    onWalkieTalkieClick: () -> Unit = {}
+    onPlaceFeedClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -725,7 +715,6 @@ fun ChatHeaderContent(
                 onSidebarClick = onSidebarClick,
                 onLocationChannelsClick = onLocationChannelsClick,
                 onPlaceFeedClick = onPlaceFeedClick,
-                onWalkieTalkieClick = onWalkieTalkieClick,
                 viewModel = viewModel
             )
         }
@@ -763,7 +752,6 @@ private fun MainHeader(
     onSidebarClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
     onPlaceFeedClick: () -> Unit,
-    onWalkieTalkieClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -777,13 +765,9 @@ private fun MainHeader(
     val geohashPeople by viewModel.geohashPeople.collectAsStateWithLifecycle()
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
-    // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
-    val showWalkieTalkie = selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Mesh
-
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // The walkie-talkie takes one tap target of room, so the label yields correspondingly.
         val crowdingMode = headerCrowdingMode(
-            availableWidth = if (showWalkieTalkie) maxWidth - HeaderTapTarget else maxWidth,
+            availableWidth = maxWidth,
             fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         )
 
@@ -851,10 +835,6 @@ private fun MainHeader(
                             tint = palette.accentOrange
                         )
                     }
-                }
-
-                if (showWalkieTalkie) {
-                    WalkieTalkieHeaderButton(onClick = onWalkieTalkieClick)
                 }
 
                 Row(
@@ -990,57 +970,4 @@ private fun LocationChannelsButton(
             )
         }
     }
-}
-
-/**
- * Opens the walkie-talkie. While someone is talking live on the mesh the glyph lights up and
- * gently pulses, so a voice on the air is noticeable even from the timeline.
- */
-@Composable
-internal fun WalkieTalkieHeaderButton(
-    onClick: () -> Unit,
-    isSomeoneTalking: Boolean = rememberPublicTalkerActive()
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val tint by animateColorAsState(
-        targetValue = if (isSomeoneTalking) LocalPaperPalette.current.accentRed else LocalPaperPalette.current.ink,
-        animationSpec = tween(BitchatMotion.STANDARD_MS),
-        label = "walkieHeaderTint"
-    )
-    val pulseScale = if (isSomeoneTalking) {
-        val pulse = rememberInfiniteTransition(label = "walkieHeaderPulse")
-        pulse.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.14f,
-            animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "walkieHeaderPulseScale"
-        ).value
-    } else {
-        1f
-    }
-    HeaderIconButton(
-        onClick = onClick,
-        contentDescription = stringResource(R.string.cd_open_walkie)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_spec_walkie_talkie),
-            contentDescription = stringResource(R.string.cd_open_walkie),
-            modifier = Modifier
-                .size(HeaderIconSize)
-                .graphicsLayer {
-                    scaleX = pulseScale
-                    scaleY = pulseScale
-                },
-            tint = tint
-        )
-    }
-}
-
-@Composable
-private fun rememberPublicTalkerActive(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val talker by remember(context) {
-        com.bitchat.android.features.voice.LiveVoiceManager.getInstance(context).activePublicTalker
-    }.collectAsStateWithLifecycle()
-    return talker != null
 }

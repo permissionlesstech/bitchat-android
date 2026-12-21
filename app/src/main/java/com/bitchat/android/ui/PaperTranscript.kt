@@ -67,6 +67,7 @@ import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -241,14 +242,16 @@ fun PaperMessageMeta(
         if (failed) {
             Icon(PaperIcons.CircleAlert, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
         }
+        val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
         val text = buildString {
             append(timeFormatter.format(message.timestamp))
             message.powDifficulty?.takeIf { it > 0 }?.let { append(" · ⛨${it}b") }
+            // Transfer progress: the file is still on its way out.
             if (status is DeliveryStatus.PartiallyDelivered && status.total > 0) {
-                append(" · ${status.reached}/${status.total}")
+                val progress = status.reached.toDouble() / status.total
+                append(" · ").append(NumberFormat.getPercentInstance(locale).format(progress))
             }
         }
-        val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
         Text(text = text.uppercase(locale), style = PaperType.monoLabel, color = color, maxLines = 1)
         if (failed) {
             Text(

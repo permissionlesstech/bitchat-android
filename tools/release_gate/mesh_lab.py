@@ -564,18 +564,21 @@ def _ptt_one_way(
     sender_id: str,
     receiver_id: str,
     scope: str,
+    group: str | None = None,
 ) -> dict:
     # Long enough to expose sustained GATT/codec backpressure while remaining a quick gate.
     send_args: dict[str, object] = {"duration_ms": 3_000}
     if scope == "dm":
         send_args["peer"] = receiver_id
+    elif scope == "group":
+        send_args["group"] = group
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         recv = pool.submit(
             receiver.cmd_ok,
             "ptt_recv",
-            240_000,
+            90_000 if scope == "group" else 240_000,
             peer=sender_id,
-            scope="public" if scope == "public" else "dm",
+            scope=scope,
         )
         time.sleep(2)
         send = pool.submit(sender.cmd_ok, "ptt_send", 240_000, **send_args)
@@ -636,6 +639,58 @@ def scenario_ptt_dm(a: Device, b: Device) -> dict:
         "a_to_b": _ptt_one_way(a, b, id_a, id_b, "dm"),
         "b_to_a": _ptt_one_way(b, a, id_b, id_a, "dm"),
     }
+
+
+def _create_group(a: Device, b: Device, id_a: dict, id_b: dict) -> tuple[str, dict]:
+    """A founds a group with B in it. Returns its conversation ID and the creation result."""
+    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
+    force_handshake(a, id_b["peer_id"])
+    fp_b = id_b["identity_fingerprint"].lower()
+    deadline = time.monotonic() + 60
+    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
+        if time.monotonic() > deadline:
+            raise MeshLabError("B never became an invite candidate on A")
+        time.sleep(2)
+    created = a.cmd_ok("group_create", name="Mesh Lab", invitees=fp_b)
+    group = created["group"]
+    _group_wait(b, group, epoch=2)
+    return group, created
+
+
+def _ptt_group_one_way(sender: Device, receiver: Device, sender_id: str, receiver_id: str, group: str) -> dict:
+    result = _ptt_one_way(sender, receiver, sender_id, receiver_id, "group", group)
+    send, recv = result["send"], result["recv"]
+    if send.get("listeners") != 1:
+        raise MeshLabError(f"group burst did not have exactly one listener: {send}")
+    # One row, in the group. Never in the direct conversation with the sender.
+    if recv.get("conversations") != [group]:
+        raise MeshLabError(f"group burst is not shown once in its group: {recv}")
+    # The note needs the internet on both phones, so "note_absorbed" is reported, not required.
+    return result
+
+
+def scenario_ptt_group(a: Device, b: Device) -> dict:
+    """Gap-free live tone in a private group in both directions, until B is removed."""
+    id_a, id_b = whoami(a), whoami(b)
+    group, _ = _create_group(a, b, id_a, id_b)
+    peer_a, peer_b = id_a["peer_id"], id_b["peer_id"]
+    try:
+        steps: dict[str, object] = {
+            "a_to_b": _ptt_group_one_way(a, b, peer_a, peer_b, group),
+            "b_to_a": _ptt_group_one_way(b, a, peer_b, peer_a, group),
+        }
+        a.cmd_ok("group_remove", group=group, fingerprint=id_b["identity_fingerprint"].lower())
+        _group_wait(b, group, absent=True)
+        for device in (a, b):
+            refused = device.cmd("ptt_send", 30_000, group=group, duration_ms=1_000)
+            if refused.get("status") == "ok":
+                raise MeshLabError(f"[{device.alias}] still speaks live after the removal: {refused}")
+        steps["after_removal"] = "neither phone speaks live"
+        return steps
+    finally:
+        # B accepts only a few groups of one founder, so a failed run must not leave its own.
+        for device in (a, b):
+            device.cmd("group_leave", group=group)
 
 
 def scenario_ptt_broadcast(a: Device, b: Device) -> dict:
@@ -735,19 +790,9 @@ def scenario_group(a: Device, b: Device) -> dict:
     """
     id_a, id_b = whoami(a), whoami(b)
     fp_a, fp_b = id_a["identity_fingerprint"].lower(), id_b["identity_fingerprint"].lower()
-    ensure_direct_link(a, b, id_a["peer_id"], id_b["peer_id"])
-    force_handshake(a, id_b["peer_id"])
-
-    deadline = time.monotonic() + 60
-    while fp_b not in a.cmd_ok("group_candidates")["candidates"]:
-        if time.monotonic() > deadline:
-            raise MeshLabError("B never became an invite candidate on A")
-        time.sleep(2)
-    created = a.cmd_ok("group_create", name="Mesh Lab", invitees=fp_b)
-    group = created["group"]
+    group, created = _create_group(a, b, id_a, id_b)
     steps: dict[str, object] = {"created": created["message"]}
 
-    _group_wait(b, group, epoch=2)
     steps["a_to_b"] = _group_message(a, b, group, "a")
     steps["b_to_a"] = _group_message(b, a, group, "b")
 
@@ -1306,6 +1351,7 @@ SCENARIOS = {
     "broadcast_spam": scenario_broadcast_spam,
     "ptt_dm": scenario_ptt_dm,
     "ptt_broadcast": scenario_ptt_broadcast,
+    "ptt_group": scenario_ptt_group,
     # Public broadcast transfers support up to 10,000 fragments / ~1 MiB framed file;
     # keep the default smoke fixture small for fast lab turnaround.
     "file": lambda a, b: scenario_file(

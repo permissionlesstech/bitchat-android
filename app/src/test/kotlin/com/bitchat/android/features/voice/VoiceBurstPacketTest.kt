@@ -113,4 +113,53 @@ class VoiceBurstPacketTest {
         assertEquals(0, packetizer.dataPacketCount)
         assertEquals(1, packetizer.nextSequence)
     }
+
+    private val groupID = ByteArray(16) { (0xA0 + it).toByte() }
+
+    @Test
+    fun groupScopedGoldenVectorsMatchIos() {
+        val header = burstID + byteArrayOf(0, 5)
+        val vectors = listOf(
+            VoiceBurstPacket.Kind.Start(VoiceBurstCodec.AAC_LC_16K_MONO) to
+                header + 0x81.toByte() + groupID + byteArrayOf(1),
+            VoiceBurstPacket.Kind.Frames(listOf(byteArrayOf(9, 8), byteArrayOf(7))) to
+                header + 0x80.toByte() + groupID + byteArrayOf(0, 2, 9, 8, 0, 1, 7),
+            VoiceBurstPacket.Kind.End(41, 2_688) to
+                header + 0x82.toByte() + groupID + byteArrayOf(0, 41, 0, 0, 10, 0x80.toByte()),
+            VoiceBurstPacket.Kind.Canceled to header + 0x84.toByte() + groupID
+        )
+
+        vectors.forEach { (kind, wire) ->
+            assertArrayEquals(wire, VoiceBurstPacket.create(burstID, 5, kind, groupID)!!.encode())
+            val decoded = VoiceBurstPacket.decode(wire)!!
+            assertEquals(kind, decoded.kind)
+            assertEquals(5, decoded.sequence)
+            assertArrayEquals(groupID, decoded.groupID)
+        }
+        assertNull(VoiceBurstPacket.decode(burstID + byteArrayOf(0, 5, 4))!!.groupID)
+    }
+
+    @Test
+    fun rejectsMalformedGroupScope() {
+        val header = burstID + byteArrayOf(0, 5)
+        assertNull(VoiceBurstPacket.decode(header + 0x84.toByte() + groupID.copyOf(15)))
+        assertNull(VoiceBurstPacket.decode(header + 0x80.toByte() + groupID))
+        assertNull(VoiceBurstPacket.decode(header + 0x88.toByte() + groupID))
+        assertNull(VoiceBurstPacket.decode(header + 0x40.toByte() + groupID))
+        assertNull(
+            VoiceBurstPacket.create(burstID, 1, VoiceBurstPacket.Kind.Canceled, ByteArray(8))
+        )
+    }
+
+    @Test
+    fun groupIDCountsAgainstThePacketizerBudget() {
+        val packetizer = VoiceBurstPacketizer(burstID, budget = 210, groupID = groupID)
+
+        assertTrue(packetizer.add(ByteArray(182)).isEmpty())
+        assertEquals(1, packetizer.droppedFrameCount)
+        assertTrue(packetizer.add(ByteArray(181)).isEmpty())
+        val packet = packetizer.flush().single()
+        assertEquals(210, packet.size)
+        assertArrayEquals(groupID, VoiceBurstPacket.decode(packet)!!.groupID)
+    }
 }
