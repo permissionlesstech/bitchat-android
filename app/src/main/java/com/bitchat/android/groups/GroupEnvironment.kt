@@ -160,17 +160,20 @@ internal fun GroupEnvironment.nostrPubkeyHex(member: GroupMember): String? =
 /** Fills in our own and every known Nostr key, so that other members learn the routes too. */
 internal fun GroupEnvironment.withKnownRoutes(
     members: List<GroupMember>,
-    record: GroupRecord?
+    record: GroupRecord?,
+    includeLocalRoutes: Boolean = true
 ): List<GroupMember> {
     val ownFingerprint = myFingerprint()
     return members.map { member ->
-        val known = if (member.fingerprint == ownFingerprint) {
+        val verified = record?.verifiedRoutes?.get(member.fingerprint)
+            ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
+            ?.nostrPubkeyHex
+        val known = if (!includeLocalRoutes) {
+            verified
+        } else if (member.fingerprint == ownFingerprint) {
             myNostrIdentity()?.publicKeyHex?.lowercase()
         } else {
-            favoriteNostrPubkeyHex(member.fingerprint)
-                ?: record?.verifiedRoutes?.get(member.fingerprint)
-                    ?.takeIf { it.signingKeyHex == member.signingKey.toHexKey() }
-                    ?.nostrPubkeyHex
+            favoriteNostrPubkeyHex(member.fingerprint) ?: verified
         }
         val fallback = member.nostrPubkeyHex
             ?: record?.group?.member(member.fingerprint)?.nostrPubkeyHex
