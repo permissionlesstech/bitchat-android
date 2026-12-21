@@ -1741,6 +1741,7 @@ fun PrivateChatSheet(
     peerID: String,
     viewModel: ChatViewModel,
     onDismiss: () -> Unit,
+    openCrewRadarInitially: Boolean = false,
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
     onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
 ) {
@@ -1761,7 +1762,9 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
-    var showCrewRadar by remember(peerID) { mutableStateOf(false) }
+    var showCrewRadar by rememberSaveable(peerID, openCrewRadarInitially) {
+        mutableStateOf(openCrewRadarInitially)
+    }
     if (isPresented && showCrewRadar && group != null) {
         CrewRadarSheet(
             group = group,

@@ -34,6 +34,16 @@ class GroupCoordinatorTest {
         listOf(bob, carol).forEach {
             assertSameGroup(alice, it)
             assertEquals(1, it.environment.systemMessages.size)
+            assertEquals(
+                listOf(
+                    GroupInviteNotification(
+                        group,
+                        "Trip",
+                        text(R.string.group_joined, "Trip", alice.person.nickname)
+                    )
+                ),
+                it.environment.groupInviteNotifications
+            )
         }
         assertTrue(alice.record.pending.isEmpty())
 
@@ -43,7 +53,11 @@ class GroupCoordinatorTest {
         assertEquals(listOf("hello", "hi"), bob.texts(group))
         // Bob and Carol are not in range of each other.
         assertEquals(listOf("hello"), carol.texts(group))
-        assertEquals(listOf("hello"), carol.environment.notifications.drop(1))
+        assertEquals(listOf("hello"), carol.environment.notifications)
+        // Reconnecting does not duplicate the invite notification.
+        network.unlink(alice, carol)
+        network.link(alice, carol)
+        assertEquals(1, carol.environment.groupInviteNotifications.size)
     }
 
     @Test

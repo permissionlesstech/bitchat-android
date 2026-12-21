@@ -42,6 +42,7 @@ class CrewModeDeliveryTest {
             assertTrue(member.texts(group).isEmpty())
         }
         assertEquals(notifications, bob.environment.notifications.size)
+        assertTrue(bob.environment.crewCheckInNotifications.isEmpty())
         // Our own radar shows what we sent.
         assertEquals(pin, alice.crewRadar.activePins(group).single().location?.value)
         val rawBroadcast = alice.environment.broadcasts.last()
@@ -163,6 +164,19 @@ class CrewModeDeliveryTest {
         assertEquals(CrewCheckInPayload(CrewCheckInStatus.SAFE), received.checkIn?.value)
         assertNull(received.location?.value)
         assertEquals(DeliveryStatus.Sent, alice.status("✅ Safe"))
+        assertEquals(
+            listOf(
+                CrewCheckInNotification(
+                    conversationID = group,
+                    groupName = "Trip",
+                    senderNickname = alice.person.nickname,
+                    checkIn = CrewCheckInPayload(CrewCheckInStatus.SAFE),
+                    hasLocation = false
+                )
+            ),
+            bob.environment.crewCheckInNotifications
+        )
+        assertTrue(bob.environment.notifications.isEmpty())
     }
 
     @Test
@@ -177,13 +191,58 @@ class CrewModeDeliveryTest {
         assertEquals(listOf(text), alice.texts(group))
         assertEquals(DeliveryStatus.Sent, alice.status(text))
         assertEquals(listOf(text), bob.texts(group))
-        assertEquals(text, bob.environment.notifications.last())
+        assertEquals(
+            listOf(
+                CrewCheckInNotification(
+                    conversationID = group,
+                    groupName = "Trip",
+                    senderNickname = alice.person.nickname,
+                    checkIn = CrewCheckInPayload(CrewCheckInStatus.SOS, 70),
+                    hasLocation = true
+                )
+            ),
+            bob.environment.crewCheckInNotifications
+        )
+        assertTrue(bob.environment.notifications.isEmpty())
         val received = bob.crewRadar.activePins(group).single()
         assertEquals(pin, received.location?.value)
         assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn?.value)
         assertFalse(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
         assertFalse(alice.environment.gossipRecorded.last())
         assertNothingStored(writes)
+    }
+
+    @Test
+    fun `a textless check-in still notifies once and skips when viewing the group`() {
+        val group = trip(bob)
+        val record = bob.record
+        val payload = GroupCrypto.sealMessage(
+            content = "",
+            messageID = "checkin-textless-1",
+            senderNickname = alice.person.nickname,
+            senderSigningKey = alice.person.signingKey,
+            senderNostrBinding = null,
+            timestampMs = network.nowMs,
+            groupID = record.group.groupID,
+            epoch = record.group.epoch,
+            key = record.key.bytes,
+            crew = CrewTelemetry(
+                location = pin,
+                checkIn = CrewCheckInPayload(CrewCheckInStatus.NEED_HELP, 70)
+            ),
+            sign = alice.person::sign
+        )
+
+        bob.coordinator.onMessage(payload, viaNostr = false)
+        bob.coordinator.onMessage(payload, viaNostr = false)
+        assertEquals(1, bob.environment.crewCheckInNotifications.size)
+        assertEquals(CrewCheckInStatus.NEED_HELP, bob.environment.crewCheckInNotifications.single().checkIn.status)
+        assertTrue(bob.texts(group).isEmpty())
+
+        bob.environment.openConversation = group
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.AT_MEETUP, location = null))
+        network.run()
+        assertEquals(1, bob.environment.crewCheckInNotifications.size)
     }
 
     @Test

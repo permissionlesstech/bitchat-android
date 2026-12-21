@@ -201,6 +201,20 @@ internal class TestPhone(private val network: TestNetwork, val person: TestPerso
 
 internal class SentState(val kind: PendingState, val payload: ByteArray, val to: String)
 
+internal data class GroupInviteNotification(
+    val conversationID: String,
+    val groupName: String,
+    val notice: String
+)
+
+internal data class CrewCheckInNotification(
+    val conversationID: String,
+    val groupName: String,
+    val senderNickname: String,
+    val checkIn: CrewCheckInPayload,
+    val hasLocation: Boolean
+)
+
 internal class TestEnvironment(
     private val network: TestNetwork,
     private val phone: TestPhone
@@ -214,6 +228,8 @@ internal class TestEnvironment(
     val statuses = mutableMapOf<String, DeliveryStatus>()
     val systemMessages = mutableListOf<String>()
     val notifications = mutableListOf<String>()
+    val groupInviteNotifications = mutableListOf<GroupInviteNotification>()
+    val crewCheckInNotifications = mutableListOf<CrewCheckInNotification>()
     val sentStates = mutableListOf<SentState>()
     val broadcasts = mutableListOf<ByteArray>()
     val gossipRecorded = mutableListOf<Boolean>()
@@ -326,6 +342,26 @@ internal class TestEnvironment(
 
     override fun notify(conversationID: String, title: String, text: String) {
         notifications += text
+    }
+
+    override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
+        groupInviteNotifications += GroupInviteNotification(conversationID, groupName, notice)
+    }
+
+    override fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    ) {
+        crewCheckInNotifications += CrewCheckInNotification(
+            conversationID = conversationID,
+            groupName = groupName,
+            senderNickname = senderNickname,
+            checkIn = checkIn,
+            hasLocation = hasLocation
+        )
     }
 
     override fun text(id: Int, vararg arguments: Any) =

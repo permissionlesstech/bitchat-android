@@ -232,10 +232,16 @@ class MainActivity : OrientationAwareActivity() {
             navigator.switchRoot(initialRoot)
         }
 
-        privateChatSession.onNavigateToPrivateChat = { conversationID ->
+        privateChatSession.onNavigateToPrivateChat = { conversationID, openCrewRadar ->
             runOnUiThread {
                 if (navigator.root == ChatRoute) {
-                    navigator.goTo(PrivateChatRoute(conversationID))
+                    if (openCrewRadar) {
+                        navigator.removeMatching { route ->
+                            route is PrivateChatRoute &&
+                                privateChatSession.isSameConversation(route.conversationID, conversationID)
+                        }
+                    }
+                    navigator.goTo(PrivateChatRoute(conversationID, openCrewRadar = openCrewRadar))
                 }
             }
         }
@@ -362,6 +368,7 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 peerID = route.conversationID,
                                 viewModel = chatViewModel,
+                                openCrewRadarInitially = route.openCrewRadar,
                                 onDismiss = {
                                     chatViewModel.endPrivateChatIfShowing(route.conversationID)
                                     navigator.remove(route)
@@ -595,9 +602,17 @@ class MainActivity : OrientationAwareActivity() {
         when {
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
+                val openCrewRadar = intent.getBooleanExtra(
+                    NotificationManager.EXTRA_OPEN_CREW_RADAR,
+                    false
+                )
                 if (peerID != null && navigator.popTo(ChatRoute)) {
                     navigator.goTo(MeshPeerListRoute)
-                    chatViewModel.showPrivateChatSheet(peerID)
+                    chatViewModel.showPrivateChatSheet(
+                        peerID,
+                        openCrewRadar = openCrewRadar &&
+                            com.bitchat.android.groups.GroupIds.isGroup(peerID)
+                    )
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }

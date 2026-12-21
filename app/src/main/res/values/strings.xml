@@ -300,10 +300,20 @@
   <string name="notification_mark_read">Mark read</string>
   <string name="notification_private_message">New private message</string>
   <string name="notification_content_hidden">Open bitchat to view it</string>
+  <string name="notification_group_invite_title" tools:ignore="MissingTranslation">👥 Added to %1$s</string>
+  <string name="notification_group_invite_redacted_title" tools:ignore="MissingTranslation">New group invite</string>
   <string name="notification_channel_direct_messages">Direct Messages</string>
   <string name="notification_channel_direct_messages_description">Notifications for private messages from other users</string>
   <string name="notification_channel_geohash">Geohash Chats</string>
   <string name="notification_channel_geohash_description">Notifications for mentions and messages in geohash location channels</string>
+  <string name="notification_channel_crew_check_ins" tools:ignore="MissingTranslation">Crew Check-ins</string>
+  <string name="notification_channel_crew_check_ins_description" tools:ignore="MissingTranslation">Notifications for crew radar check-ins and SOS alerts</string>
+  <string name="notification_crew_checkin_title" tools:ignore="MissingTranslation">%1$s %2$s · %3$s</string>
+  <string name="notification_crew_checkin_title_sos" tools:ignore="MissingTranslation">🆘 %1$s sent SOS · %2$s</string>
+  <string name="notification_crew_checkin_title_need_help" tools:ignore="MissingTranslation">⚠️ %1$s needs help · %2$s</string>
+  <string name="notification_crew_checkin_location_shared" tools:ignore="MissingTranslation">Location shared</string>
+  <string name="notification_crew_checkin_redacted_title" tools:ignore="MissingTranslation">Crew check-in</string>
+  <string name="notification_crew_checkin_urgent_redacted_title" tools:ignore="MissingTranslation">Urgent crew check-in</string>
   <string name="you">You</string>
   <string name="cd_teleported">Teleported</string>
   <string name="cd_open_location_channels">Open location and channel settings</string>

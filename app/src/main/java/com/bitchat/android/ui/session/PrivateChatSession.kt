@@ -34,7 +34,7 @@ class PrivateChatSession @Inject constructor(
 
     /** Optional hook used by Navigation 3 to push a private chat destination. */
     @Volatile
-    var onNavigateToPrivateChat: ((String) -> Unit)? = null
+    var onNavigateToPrivateChat: ((String, Boolean) -> Unit)? = null
 
     /** Optional hook used by Navigation 3 to close a private chat destination. */
     @Volatile
@@ -51,10 +51,10 @@ class PrivateChatSession @Inject constructor(
         ContactDirectory.canonicalConversationId(first)
             .equals(ContactDirectory.canonicalConversationId(second), ignoreCase = true)
 
-    fun showSheet(peerID: String) {
+    fun showSheet(peerID: String, openCrewRadar: Boolean = false) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         state.setPrivateChatSheetPeer(conversationID)
-        onNavigateToPrivateChat?.invoke(conversationID)
+        onNavigateToPrivateChat?.invoke(conversationID, openCrewRadar)
     }
 
     fun hideSheet() {

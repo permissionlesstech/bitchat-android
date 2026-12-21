@@ -34,6 +34,8 @@ internal class GroupInbox(
     private val lastKeySyncMs = mutableMapOf<Pair<String, String>, Long>()
     /** When to ask the admins of each group again, and how many times we have asked. */
     private val keyRetries = mutableMapOf<String, KeyRetry>()
+    /** Deduplicates textless check-ins that are not appended to the conversation history. */
+    private val seenTextlessCheckIns = mutableMapOf<String, ArrayDeque<String>>()
     private var retryTimer: GroupEnvironment.Cancellable? = null
     private var retryTimerAtMs = Long.MAX_VALUE
 
@@ -101,6 +103,7 @@ internal class GroupInbox(
         awaitingInvite.removeAll { it.conversationID == conversationID }
         lastKeySyncMs.keys.removeAll { it.first == conversationID }
         keyRetries.remove(conversationID)
+        seenTextlessCheckIns.remove(conversationID)
     }
 
     fun clear() {
@@ -108,6 +111,7 @@ internal class GroupInbox(
         awaitingKey.clear()
         lastKeySyncMs.clear()
         keyRetries.clear()
+        seenTextlessCheckIns.clear()
         retryTimer?.cancel()
         retryTimer = null
         retryTimerAtMs = Long.MAX_VALUE
@@ -126,11 +130,30 @@ internal class GroupInbox(
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
         val sender = member.nickname.ifBlank { plaintext.senderNickname }
-        plaintext.crew?.let { crew ->
-            crewRadar.record(group.peerID, member.fingerprint, sender, crew, timestampMs)
+        val crew = plaintext.crew
+        crew?.let {
+            crewRadar.record(group.peerID, member.fingerprint, sender, it, timestampMs)
         }
-        // A Crew Mode pin alone has no text and only updates the radar.
-        if (plaintext.content.isBlank()) return
+        val checkIn = crew?.checkIn
+        val withinNotifyWindow = nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
+        // A Crew Mode pin alone has no text and only updates the radar. A textless check-in still
+        // alerts the crew so a minimal sender cannot silently drop a check-in notice.
+        if (plaintext.content.isBlank()) {
+            if (checkIn != null &&
+                withinNotifyWindow &&
+                recordTextlessCheckIn(group.peerID, plaintext.messageID) &&
+                !environment.isViewing(group.peerID)
+            ) {
+                environment.notifyCrewCheckIn(
+                    conversationID = group.peerID,
+                    groupName = group.name,
+                    senderNickname = sender,
+                    checkIn = checkIn,
+                    hasLocation = crew.location != null
+                )
+            }
+            return
+        }
         val message = BitchatMessage(
             id = plaintext.messageID,
             sender = sender,
@@ -141,16 +164,32 @@ internal class GroupInbox(
             senderPeerID = member.fingerprint.take(16)
         )
         val isNew = environment.appendMessage(group.peerID, message)
-        if (isNew && !environment.isViewing(group.peerID) &&
-            nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
-        ) {
-            val text = notificationText(message, group.peerID) ?: return
-            environment.notify(
-                group.peerID,
-                environment.text(R.string.group_notification_title, sender, group.name),
-                text
-            )
+        if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
+            if (checkIn != null) {
+                environment.notifyCrewCheckIn(
+                    conversationID = group.peerID,
+                    groupName = group.name,
+                    senderNickname = sender,
+                    checkIn = checkIn,
+                    hasLocation = crew.location != null
+                )
+            } else {
+                val text = notificationText(message, group.peerID) ?: return
+                environment.notify(
+                    group.peerID,
+                    environment.text(R.string.group_notification_title, sender, group.name),
+                    text
+                )
+            }
         }
+    }
+
+    private fun recordTextlessCheckIn(conversationID: String, messageID: String): Boolean {
+        val seen = seenTextlessCheckIns.getOrPut(conversationID, ::ArrayDeque)
+        if (messageID in seen) return false
+        if (seen.size >= MAX_SEEN_TEXTLESS_CHECK_INS) seen.removeFirst()
+        seen.addLast(messageID)
+        return true
     }
 
     /** What a notification says about [message], or null for a reaction taken back. */
@@ -284,5 +323,6 @@ internal class GroupInbox(
         private const val FIRST_KEY_RETRY_MS = 10_000L
         private const val MAX_CLOCK_SKEW_MS = 120_000L
         private const val NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000L
+        private const val MAX_SEEN_TEXTLESS_CHECK_INS = 64
     }
 }

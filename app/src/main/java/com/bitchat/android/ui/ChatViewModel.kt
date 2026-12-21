@@ -605,7 +605,8 @@ class ChatViewModel @Inject constructor(
     fun hideSecurityVerificationSheet() = state.setShowSecurityVerificationSheet(false)
     fun showMeshPeerList() = state.setShowMeshPeerList(true)
     fun hideMeshPeerList() = state.setShowMeshPeerList(false)
-    fun showPrivateChatSheet(peerID: String) = privateChatSession.showSheet(peerID)
+    fun showPrivateChatSheet(peerID: String, openCrewRadar: Boolean = false) =
+        privateChatSession.showSheet(peerID, openCrewRadar)
     fun hidePrivateChatSheet() = privateChatSession.hideSheet()
     fun showAppInfo() = state.setShowAppInfo(true)
     fun hideAppInfo() = state.setShowAppInfo(false)

@@ -209,6 +209,9 @@ still shown.
   While sharing, it carries our latest fix (at most 2 minutes old) as a pin that, like
   a live one, does not outlive the share.
   *Need help* and *SOS* are confirmed before they are sent.
+  Incoming check-ins post a dedicated Crew Check-in notification that opens the group's
+  Crew Radar; urgent check-ins (*Need help* and *SOS*) alert at maximum priority on the
+  Crew Check-ins channel and are not silenced by soft conversation mute.
 - **Delivery.** Anything with coordinates is sent once and is never written to the
   outbox or retried: a late location is wrong, and a stored one outlives its purpose.
   Live pins go out on the mesh every time and to each member's relay at most every 30

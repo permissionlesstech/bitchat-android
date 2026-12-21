@@ -380,14 +380,10 @@ internal class GroupCoordinator(
     }
 
     private fun announceMembership(group: BitchatGroup, inviterFingerprint: String) {
-        val inviter = group.member(inviterFingerprint)?.nickname.orEmpty()
+        val inviter = group.member(inviterFingerprint)?.nickname.orEmpty().ifBlank { "?" }
         val notice = environment.text(R.string.group_joined, group.name, inviter)
         environment.addSystemMessage(notice)
-        environment.notify(
-            group.peerID,
-            environment.text(R.string.group_notification_title, inviter, group.name),
-            notice
-        )
+        environment.notifyGroupInvite(group.peerID, group.name, notice)
     }
 
     /**

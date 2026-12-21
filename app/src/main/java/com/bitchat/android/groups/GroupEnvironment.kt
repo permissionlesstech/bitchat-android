@@ -93,6 +93,14 @@ internal interface GroupEnvironment {
     fun addSystemMessage(text: String)
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
+    fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
+    fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    )
 
     fun text(@StringRes id: Int, vararg arguments: Any): String
     fun schedule(delayMs: Long, action: () -> Unit): Cancellable
