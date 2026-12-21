@@ -180,6 +180,26 @@ class CrewModeDeliveryTest {
     }
 
     @Test
+    fun `expired queued check-ins do not fire dedicated radar alerts`() {
+        val group = trip(bob)
+        network.unlink(alice, bob)
+
+        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.SOS, location = null))
+        network.run()
+
+        // Advance past CHECK_IN_TTL_MS (30 min) before the queued message arrives.
+        network.advance(CrewRadarStore.CHECK_IN_TTL_MS + 60_000L)
+        network.link(alice, bob)
+
+        // The message still lands in conversation history, but must not fire an urgent radar alert
+        // when the check-in has already expired from CrewRadarStore.
+        assertEquals(listOf("🆘 SOS — Need immediate assistance"), bob.texts(group))
+        assertTrue(bob.crewRadar.activePins(group).isEmpty())
+        assertTrue(bob.environment.crewCheckInNotifications.isEmpty())
+        assertEquals(1, bob.environment.notifications.size)
+    }
+
+    @Test
     fun `a check-in with a pin shows its text and is never queued`() {
         val group = trip(bob)
         val writes = alice.outboxVault.writes

@@ -136,11 +136,12 @@ internal class GroupInbox(
         }
         val checkIn = crew?.checkIn
         val withinNotifyWindow = nowMs - timestampMs <= NOTIFICATION_WINDOW_MS
+        val withinCheckInLifetime = nowMs - timestampMs < CrewRadarStore.CHECK_IN_TTL_MS
         // A Crew Mode pin alone has no text and only updates the radar. A textless check-in still
-        // alerts the crew so a minimal sender cannot silently drop a check-in notice.
+        // alerts the crew while it is live on the radar so a minimal sender cannot drop a notice.
         if (plaintext.content.isBlank()) {
             if (checkIn != null &&
-                withinNotifyWindow &&
+                withinCheckInLifetime &&
                 recordTextlessCheckIn(group.peerID, plaintext.messageID) &&
                 !environment.isViewing(group.peerID)
             ) {
@@ -165,7 +166,7 @@ internal class GroupInbox(
         )
         val isNew = environment.appendMessage(group.peerID, message)
         if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
-            if (checkIn != null) {
+            if (checkIn != null && withinCheckInLifetime) {
                 environment.notifyCrewCheckIn(
                     conversationID = group.peerID,
                     groupName = group.name,
