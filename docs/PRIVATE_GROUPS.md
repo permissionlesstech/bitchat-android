@@ -99,6 +99,8 @@ additional data.
 | `0x0D` | Signature v2 |
 | `0x07`–`0x09` | Optional proof of the author's Nostr key |
 | `0x0A`–`0x0C` | Optional Crew Mode pin, check-in and their signature, see below |
+| `0x0E` | Optional Walkie PTT v1 header, 16 bytes: `version(u8=1) ‖ flags(u8) ‖ burstID(8) ‖ sequence(u16 BE) ‖ durationMs(u32 BE)` (see [Voice](#voice)) |
+| `0x0F` | Optional author's Ed25519 signature over the Walkie PTT v1 header, 64 bytes |
 
 Signature v2 is the author's Ed25519 signature over the following, where `len` is
 4 bytes:
@@ -279,10 +281,49 @@ still shown.
   announced to the group in an ordinary group message that holds the key
   ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members
   are nearby. Without it, a note that was streamed live counts as sent and any other fails.
-- **Receiving.** A member who heard the note live sees one message, not two. Otherwise it
-  loads without a tap only from members who are favorites or verified, because a download
-  shows the server this device's address. Being in a group together is not enough, which is
-  stricter than iOS.
+- **Walkie PTT v1 over the internet (`0x0E`–`0x0F`).** When a private-group walkie-talkie
+  hold is uploaded via Blossom, the announcing `GROUP_MESSAGE` may carry two optional
+  encrypted fields:
+  - `0x0E`: 16-byte big-endian header
+    `version(u8=1) ‖ flags(u8) ‖ burstID(8) ‖ sequence(u16 BE) ‖ durationMs(u32 BE)`.
+    `version` is `1`. In `flags`, bit 0 (`0x01`) requests walkie-talkie autoplay
+    (`FLAG_AUTOPLAY_PTT`) and bit 1 (`0x02`) marks a finalized recording
+    (`FLAG_IS_FINAL`); bits 2–7 are reserved and must be `0`. `burstID` matches the 8-byte
+    burst ID used in the file name `voice_<16-hex>.m4a` and any companion BLE live stream.
+    `sequence` is `0` for a single finalized clip, and `durationMs` is the encoded audio
+    duration in milliseconds.
+  - `0x0F`: 64-byte Ed25519 signature by the message author over:
+
+    ```text
+    "bitchat-walkie-v1" ‖ groupID(16) ‖ epoch(4) ‖ u32be(len(messageID)) ‖ messageID
+      ‖ timestampMs(8) ‖ u8(16) ‖ pttHeader
+    ```
+
+    This binds the Walkie PTT header to the author, group, epoch and message ID so another
+    holder of the group key cannot forge or move walkie metadata onto another message.
+  - **Fail-closed verification.** As with Crew Mode telemetry, the last field of the right
+    size counts (`0x0E` = 16 bytes, `0x0F` = 64 bytes). If `0x0E` is malformed, uses an
+    unknown version or any reserved flag bit, lacks a valid `0x0F` signature by the author,
+    or carries a `burstID` that does not match the `voice_<burstID>.m4a` media reference,
+    receivers drop only the Walkie PTT metadata and keep the ordinary voice note intact.
+  - **Backward compatibility.** iOS and older Android clients skip unknown inner TLV fields
+    and still receive and play the ordinary voice note. Android walkie-talkie receivers also
+    recognize fresh `voice_<16-hex>.m4a` group notes without `0x0E`/`0x0F`, so older senders
+    continue to work.
+  - **Privacy.** `0x0E` and `0x0F` live inside the ChaCha20-Poly1305 group message
+    ciphertext, sent over Nostr inside one NIP-17 gift wrap per member. The audio file itself
+    is encrypted with a fresh random per-file AES-256-GCM key and uploaded to Blossom using
+    an ephemeral per-upload authorization key (kind `24242`), so neither relays nor Blossom
+    servers learn group membership, sender identity or audio content.
+- **Receiving.** A member who heard the note live sees one message, not two, and never hears
+  a second playback from the internet copy ([Live voice v1](LIVE_VOICE_V1.md#finalized-notes-in-groups)).
+  In chat, a voice note loads without a tap only from members who are favorites or verified,
+  because a download shows the server this device's address (or Tor circuit). Being in a
+  group together is not enough, which is stricter than iOS. Actively opening the
+  [walkie-talkie](WALKIE_TALKIE.md) tuned to a group counts as explicit session consent to
+  auto-download and play fresh incoming walkie clips (within 45 seconds) from members of
+  that group—except in unsolicited groups (groups others added us to and we have not written
+  in), where automatic downloads remain withheld.
 - **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
   group we have left meanwhile is deleted and sent to nobody.
 
@@ -328,6 +369,12 @@ supports groups. Invites are offered only to people with that bit.
 - `GroupStoreTest`: storage, limits and wipe.
 - `GroupVoiceTest` and `GroupLiveVoiceTest`: who may speak into a group and who hears it,
   that other frames are dropped, and that a finalized note replaces its live row.
+- `WalkiePttProtocolTest`: Walkie PTT v1 (`0x0E`/`0x0F`) encoding, author signature binding,
+  fail-closed stripping of malformed/unknown-version/reserved-flag/mismatched-burstID metadata,
+  and inbox delivery gating for tuned vs unsolicited groups.
+- `InternetWalkiePlaybackTest`: tuned internet walkie playback, speaker routing, BLE/internet
+  deduplication races (BLE-first absorption, internet-first late-BLE suppression, in-flight
+  races, and incomplete-BLE recovery), and cleanup on retune or group departure.
 - `CrewModeProtocolTest`: Crew Mode wire format, pins and check-ins sealed by iOS,
   and stripped, forged, moved and malformed telemetry.
 - `CrewRadarStoreTest` and `CrewModeDeliveryTest`: expiry, merging, clearing, and

@@ -1,9 +1,13 @@
 # Walkie-talkie mode (Android and Wear OS)
 
-A dedicated push-to-talk screen for live voice. It adds no new wire format: every
-transmission uses [Live voice v1](LIVE_VOICE_V1.md) while the finger is down and
-the ordinary voice note on release, exactly like the composer's microphone. iOS
-peers hear it live and receive the same note.
+A dedicated push-to-talk screen for live voice. Over Bluetooth mesh it adds no new
+wire format: every transmission uses [Live voice v1](LIVE_VOICE_V1.md) while the
+finger is down and the ordinary voice note on release, exactly like the composer's
+microphone. For private groups, when members are out of Bluetooth range, it falls
+back seamlessly to the encrypted group channel + Blossom (`GROUP_MESSAGE` with
+optional signed Walkie PTT v1 fields `0x0E`/`0x0F`, see
+[Private groups](PRIVATE_GROUPS.md#voice)) so tuned group members still hear each
+transmission aloud. iOS peers hear BLE bursts live and receive the same voice note.
 
 The composer's microphone is also the way in: a tap opens the walkie-talkie, and a
 long-press still records inline in the composer, sending on release.
@@ -14,7 +18,7 @@ long-press still records inline in the composer, sending on release.
 | --- | --- | --- |
 | Public `#mesh` timeline | Tap the composer's microphone (Bluetooth mesh only) | `#mesh` broadcast |
 | 1:1 private chat with a mesh peer | Tap the composer's microphone | Noise-encrypted DM |
-| Private group | Tap the composer's microphone | Noise-encrypted to each member in range |
+| Private group | Tap the composer's microphone | Noise-encrypted live to members in range, with seamless encrypted Internet fallback (`GROUP_MESSAGE` + Blossom) for online members |
 
 Named `#channels`, geohash identities and Nostr-only contacts have no live voice
 route, so tapping opens nothing there; where the microphone is shown, a long-press
@@ -40,10 +44,12 @@ The phone screen is laid out like a piece of radio hardware, top to bottom:
    While nobody is in range, dashed placeholder chips pulse on either side of
    `#mesh`. The rail is locked while you are on air. Screen readers get
    "previous channel" and "next channel" actions.
-2. **Channel line.** A lamp (pulsing for a live link, dim for voice notes only,
-   amber while nobody is in range) and, on `#mesh`, `N nearby`. The chip already
-   names the channel, so the name appears here only while you drag the rail,
-   previewing the chip under the centre.
+2. **Channel line.** A lamp (pulsing for a live link or reachable internet group,
+   dim for voice notes only, amber while nobody is reachable) and the reachability
+   detail: `N nearby` on `#mesh`, and for a private group `N nearby`, `N online`, or
+   `M nearby · N online` when members are split across Bluetooth mesh and internet-only
+   Nostr routes. The chip already names the channel, so the name appears here only
+   while you drag the rail, previewing the chip under the centre.
 3. **Screen.** A recessed panel with a status line and one **shared waveform** for everyone on the channel. Each voice
    draws in its own colour (yours in the self orange, others in their peer
    colour), scrolling right to left with "now" at the right edge, so who spoke
@@ -65,10 +71,10 @@ The phone screen is laid out like a piece of radio hardware, top to bottom:
 
 | State | Text |
 | --- | --- |
-| Idle, live link up | (nothing) |
-| Idle, no live route | `voice note only` |
+| Idle, live link up or group online | (nothing) |
+| Idle, no live or internet route | `voice note only` |
 | Idle, live voice off in settings | `live voice off` |
-| Holding | `on air` or `recording` (lamp in the channel colour), `slide up to cancel` on the right |
+| Holding | `on air` (live BLE or online group fallback) or `recording` (lamp in the channel colour), `slide up to cancel` on the right |
 | Cancel armed | `release to cancel` (red) |
 | Release tail, cancelled, too short | (nothing) |
 | Sent / sent by the 60 s cap | `sent` / `sent · 1 minute limit` |
@@ -109,10 +115,23 @@ playing mid-way.
 - **Fallbacks.** With no live route, or with "Live push-to-talk" switched off in
   settings, a hold records an ordinary voice note and the status line says
   `voice note only` or `live voice off`.
-- **Groups.** Members in range hear a hold live. The voice note goes to every member
-  over the internet, and when there is none the live audio has to do. The number under
-  the rail counts the members who would hear you live. Leaving or being removed from the
-  tuned group closes the screen, so that a hold never goes to another channel instead.
+- **Groups and seamless Internet fallback.** Members in Bluetooth range hear a hold
+  live over per-member Noise sessions. When some or all members are out of Bluetooth
+  range but reachable over Nostr (`N online` or `M nearby · N online`), the channel
+  stays ready (`WalkieReadiness.INTERNET`), holding still shows `on air`, and release
+  encrypts and uploads `voice_<burstID>.m4a` to Blossom and announces it in the
+  encrypted `GROUP_MESSAGE` channel (with signed `0x0E`/`0x0F` Walkie PTT metadata).
+  Tuned listeners automatically download and play fresh incoming clips via
+  `WalkieFilePlayer` using the same speaker audio routing
+  (`PttAudioPlayer.playbackAttributes()`), scrolling shared waveform
+  (`LiveVoiceManager.playbackLevel`), `name is talking` banner, and incoming-talker
+  haptics as BLE live bursts. Moving out of and back into Bluetooth range causes zero
+  conflict or double playback: BLE and internet share the same 8-byte `burstID`, so
+  BLE-first bursts absorb the Blossom note silently, internet-first bursts suppress
+  late BLE frames, and returning to BLE resumes live streaming without replaying
+  earlier internet clips ([Live voice v1](LIVE_VOICE_V1.md#finalized-notes-in-groups)).
+  Leaving or being removed from the tuned group closes the screen, so that a hold
+  never goes to another channel instead.
 - **Safety.** Closing the screen, retuning, the screen leaving composition, or
   the app going to the background (including locking the phone) mid-hold always
   closes the microphone and drops the audio. A touch gesture torn down mid-hold
@@ -154,7 +173,9 @@ gesture.
 | Hardware colours (dark and light) | `app/src/main/java/com/bitchat/android/ui/walkie/WalkieDeckColors.kt` |
 | Hold lifecycle (start, meter, tail, cap, cancel) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTransmitter.kt` |
 | Pure rules (readiness, talker, level, cancel, channel list, tuner snapping) | `core/mesh/src/main/java/com/bitchat/android/ui/walkie/WalkieTalkieModel.kt` |
-| Active talkers, playback loudness, tuning | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
+| Internet walkie file playback (speaker routing, PCM loudness meter) | `core/mesh/src/main/java/com/bitchat/android/features/voice/WalkieFilePlayer.kt` |
+| Signed Walkie PTT v1 group message metadata (`0x0E`/`0x0F`) | `app/src/main/java/com/bitchat/android/groups/WalkiePttPayload.kt` |
+| Active talkers, playback loudness, tuning, BLE/internet dedup | `LiveVoiceManager.activeTalkers`, `LiveVoiceManager.playbackLevel`, `LiveVoiceManager.tuneWalkie` |
 
 Unit tests live in `app/src/test/kotlin/com/bitchat/android/ui/walkie/`.
 

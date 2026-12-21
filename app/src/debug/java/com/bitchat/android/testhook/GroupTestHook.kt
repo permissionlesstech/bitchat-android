@@ -49,6 +49,7 @@ internal object GroupTestHook {
                 else "error"
             )
             "group_state" -> state(groups)
+            "group_routes" -> routes(groups, intent)
             "group_wait" -> waitFor(groups, intent)
             "group_candidates" -> JSONObject().put("status", "ok").put(
                 "candidates",
@@ -186,6 +187,8 @@ internal object GroupTestHook {
                     .put("creator", group.creatorFingerprint)
                     .put("admins", JSONArray(group.adminFingerprints))
                     .put("crew_mode", group.crewModeEnabled)
+                    .put("live_listeners", groups.liveListenerCount(group.peerID))
+                    .put("internet_listeners", groups.internetListenerCount(group.peerID))
                     .put(
                         "members",
                         JSONArray(
@@ -210,6 +213,24 @@ internal object GroupTestHook {
             }
         )
     )
+
+    /** Route reachability and aggregate non-system message count for a group (no private text). */
+    private fun routes(groups: GroupRuntime, intent: Intent): JSONObject {
+        val group = intent.required("group")
+        require(GroupIds.isGroup(group))
+        val messageCount = AppStateStore.privateMessages.value[group].orEmpty()
+            .count { it.sender != "system" }
+        return JSONObject()
+            .put("status", "ok")
+            .put("group", group)
+            .put("is_member", groups.isMember(group))
+            .put("live_listeners", groups.liveListenerCount(group))
+            .put("internet_listeners", groups.internetListenerCount(group))
+            .put("internet_only_listeners", groups.internetOnlyListenerCount(group))
+            .put("can_reach_internet", groups.canReachWalkieOverInternet(group))
+            .put("nostr_connected", groups.isNostrConnected())
+            .put("message_count", messageCount)
+    }
 
     /** Waits until a group reaches an epoch, contains a message, or is gone. */
     private suspend fun waitFor(groups: GroupRuntime, intent: Intent): JSONObject {
