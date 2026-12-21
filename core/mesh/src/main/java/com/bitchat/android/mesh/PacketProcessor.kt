@@ -177,7 +177,13 @@ class PacketProcessor(
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
             MessageType.LEAVE -> handleLeave(routed)
             MessageType.FRAGMENT -> {
-                if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
+                // Byte 12 of a fragment header is the original type. Checking it here keeps
+                // an unknown frame from crossing the mesh by being split into fragments.
+                val originalType = packet.payload.getOrNull(12)?.toUByte()
+                if (originalType != null && !RelayOnlyMessageTypes.isRecognized(originalType)) {
+                    validPacket = false
+                    Log.w(TAG, "Dropping FRAGMENT of unknown original type: $originalType")
+                } else if (!BroadcastPacketPolicy.isFreshBroadcast(packet, clockMs())) {
                     validPacket = false
                     Log.w(TAG, "Dropping stale or future-dated broadcast FRAGMENT from ${peerID.take(8)}")
                 } else {
@@ -186,7 +192,7 @@ class PacketProcessor(
             }
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
-                if (messageType == null && !RelayOnlyMessageTypes.contains(packet.type)) {
+                if (!RelayOnlyMessageTypes.isRecognized(packet.type)) {
                     // Matches iOS: an unrecognized type is unauthenticated and opaque, so
                     // relaying it would let any peer spend the whole mesh's airtime.
                     validPacket = false

@@ -58,6 +58,9 @@ object RelayOnlyMessageTypes {
     private val ALL = setOf(COURIER_ENVELOPE, BOARD_POST, PREKEY_BUNDLE, PING, PONG, ANNOUNCE_V2)
 
     fun contains(type: UByte): Boolean = type in ALL
+
+    /** True when a packet of [type] may be processed or relayed by this client. */
+    fun isRecognized(type: UByte): Boolean = MessageType.fromValue(type) != null || type in ALL
 }
 
 /**

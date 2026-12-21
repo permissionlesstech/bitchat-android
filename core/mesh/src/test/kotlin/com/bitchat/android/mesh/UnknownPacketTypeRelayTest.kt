@@ -1,8 +1,10 @@
 package com.bitchat.android.mesh
 
 import android.os.Build
+import com.bitchat.android.model.FragmentPayload
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.protocol.MessageType
 import com.bitchat.android.protocol.RelayOnlyMessageTypes
 import com.bitchat.android.protocol.SpecialRecipients
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +109,22 @@ class UnknownPacketTypeRelayTest {
         )
 
         assertEquals(listOf("control"), relayed.map { String(it.payload) })
+    }
+
+    @Test
+    fun fragmentOfUnknownOriginalTypeIsNotRelayed() {
+        fun fragment(originalType: UByte, id: Byte, tag: String) = packet(
+            MessageType.FRAGMENT.value,
+            SpecialRecipients.BROADCAST,
+            "",
+        ).copy(payload = FragmentPayload(ByteArray(8) { id }, 0, 2, originalType, tag.toByteArray()).encode())
+
+        receive(
+            fragment(0x7Fu, 1, "opaque"),
+            fragment(MessageType.MESSAGE.value, 2, "control"),
+        )
+
+        assertEquals(listOf(MessageType.MESSAGE.value), relayed.map { FragmentPayload.decode(it.payload)?.originalType })
     }
 
     private fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
