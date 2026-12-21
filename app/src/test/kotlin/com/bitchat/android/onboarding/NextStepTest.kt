@@ -33,6 +33,20 @@ class NextStepTest {
     }
 
     @Test
+    fun `only a fresh install that has not seen the welcome gets it`() {
+        val fresh = readyBase().copy(
+            isFirstTimeLaunch = true,
+            welcomeSeen = false,
+            requiredPermissionsGranted = false,
+            bluetooth = BluetoothStatus.DISABLED
+        )
+        assertEquals(OnboardingStep.Welcome, nextStep(fresh))
+        assertEquals(OnboardingStep.PermissionExplanation(emptyList()), nextStep(fresh.copy(welcomeSeen = true)))
+        // Someone who updates the app finished onboarding before the welcome existed.
+        assertEquals(OnboardingStep.Ready, nextStep(readyBase().copy(welcomeSeen = false)))
+    }
+
+    @Test
     fun `first-time launch skips permission explanation when nothing is left to request`() {
         val granted = readyBase().copy(isFirstTimeLaunch = true)
         assertEquals(OnboardingStep.Ready, nextStep(granted))

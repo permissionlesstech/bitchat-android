@@ -35,5 +35,6 @@ data class Readiness(
     val needsBackgroundLocation: Boolean,
     val backgroundLocationGranted: Boolean,
     val backgroundLocationSkipped: Boolean,
-    val permissionCategories: List<PermissionCategory> = emptyList()
+    val permissionCategories: List<PermissionCategory> = emptyList(),
+    val welcomeSeen: Boolean = true
 )

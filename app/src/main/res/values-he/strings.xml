@@ -237,6 +237,24 @@
     <string name="channels_teleport_subtitle">אפשר לבחור מקום במפה או להקליד geohash</string>
 
     <string name="skip">דילוג</string>
+    <string name="first_hop_no_signal">אין קליטה</string>
+    <string name="first_hop_hi">היי</string>
+    <string name="first_hop_reply">היי!</string>
+    <string name="first_hop_hops">4 קפיצות ✓✓</string>
+    <string name="first_hop_send_title">אין קליטה?\nאפשר להגיד היי בכל זאת.</string>
+    <string name="first_hop_send_body">יש טלפונים בכל מקום סביבך.</string>
+    <string name="first_hop_send_keep_holding">יש להמשיך ללחוץ עד שהכפתור מתמלא.</string>
+    <string name="first_hop_sending">עובר מטלפון לטלפון.</string>
+    <string name="first_hop_send_action">לחיצה ארוכה לשליחה</string>
+    <string name="first_hop_delivered_title">זה הגיע\nבלי אינטרנט.</string>
+    <string name="first_hop_delivered_body">הטלפונים שסביבך העבירו את זה הלאה.</string>
+    <string name="first_hop_next">הבא</string>
+    <string name="first_hop_name_title">איך יקראו לך?</string>
+    <string name="first_hop_name_body">בלי מספר טלפון, בלי חשבון.</string>
+    <string name="first_hop_name_action">זה השם שלי</string>
+    <string name="first_hop_live_title">עכשיו באמת</string>
+    <string name="first_hop_live_body">bitchat משתמש ב-Bluetooth כדי למצוא את הטלפונים שסביבך.</string>
+    <string name="first_hop_live_action">הפעלת צ׳אט בקרבת מקום</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">הודעות: %1$d · אנשים: %2$d</string>

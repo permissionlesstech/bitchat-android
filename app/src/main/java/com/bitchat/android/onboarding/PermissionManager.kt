@@ -19,6 +19,7 @@ class PermissionManager(private val context: Context) {
     companion object {
         private const val TAG = "PermissionManager"
         private const val PREFS_NAME = "bitchat_permissions"
+        private const val KEY_WELCOME_SEEN = "welcome_seen"
         private const val KEY_FIRST_TIME_COMPLETE = "first_time_onboarding_complete"
         private const val KEY_OPTIONAL_PERMISSION_REQUESTED_PREFIX =
             "optional_permission_requested_"
@@ -67,6 +68,13 @@ class PermissionManager(private val context: Context) {
      */
     fun isFirstTimeLaunch(): Boolean {
         return !sharedPrefs.getBoolean(KEY_FIRST_TIME_COMPLETE, false)
+    }
+
+    /** Whether the welcome was finished or skipped on this install. */
+    fun isWelcomeSeen(): Boolean = sharedPrefs.getBoolean(KEY_WELCOME_SEEN, false)
+
+    fun markWelcomeSeen() {
+        sharedPrefs.edit().putBoolean(KEY_WELCOME_SEEN, true).apply()
     }
 
     /**

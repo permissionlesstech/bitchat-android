@@ -3,6 +3,7 @@ package com.bitchat.android.di
 import android.app.Application
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import com.bitchat.android.onboarding.NicknameSaver
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.LocationChannelManager
@@ -53,6 +54,13 @@ object ChatSessionModule {
     @ActivityRetainedScoped
     fun provideSecureIdentityStateManager(@ApplicationContext context: Context): SecureIdentityStateManager =
         SecureIdentityStateManager(context)
+
+    @Provides
+    fun provideNicknameSaver(state: ChatState, dataManager: DataManager): NicknameSaver =
+        NicknameSaver { nickname ->
+            dataManager.saveNickname(nickname)
+            state.setNickname(nickname)
+        }
 
     @Provides
     @ActivityRetainedScoped

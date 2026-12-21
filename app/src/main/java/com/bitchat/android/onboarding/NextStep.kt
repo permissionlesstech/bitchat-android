@@ -4,6 +4,7 @@ package com.bitchat.android.onboarding
  * Ordered steps determined purely from a [Readiness] snapshot.
  */
 sealed interface OnboardingStep {
+    data object Welcome : OnboardingStep
     data class BluetoothCheck(val status: BluetoothStatus) : OnboardingStep
     data class LocationCheck(val status: LocationStatus) : OnboardingStep
     data class BatteryOptimizationCheck(val status: BatteryOptimizationStatus) : OnboardingStep
@@ -15,6 +16,7 @@ sealed interface OnboardingStep {
 /**
  * Pure decision function mapping a [Readiness] snapshot to the next required onboarding step.
  *
+ * - A fresh install starts with the welcome, once.
  * - First-time users with missing permissions explain & request them before being asked to toggle Bluetooth,
  *   Location, or Battery Optimization. The explanation is skipped when nothing is left to request.
  * - Returning users check Bluetooth (unless BLE is disabled or skipped for this session),
@@ -22,6 +24,10 @@ sealed interface OnboardingStep {
  *   permissions, and optional background location (unless granted or previously skipped).
  */
 fun nextStep(readiness: Readiness): OnboardingStep {
+    if (readiness.isFirstTimeLaunch && !readiness.welcomeSeen) {
+        return OnboardingStep.Welcome
+    }
+
     val hasPermissionsToRequest =
         !readiness.requiredPermissionsGranted || readiness.hasUnrequestedOptionalPermissions
 

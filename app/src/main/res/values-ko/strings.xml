@@ -223,6 +223,24 @@
     <string name="channels_teleport_subtitle">지도에서 장소를 고르거나 geohash를 입력하세요</string>
 
     <string name="skip">건너뛰기</string>
+    <string name="first_hop_no_signal">신호 없음</string>
+    <string name="first_hop_hi">안녕</string>
+    <string name="first_hop_reply">안녕!</string>
+    <string name="first_hop_hops">4홉 ✓✓</string>
+    <string name="first_hop_send_title">신호가 없나요?\n그래도 인사해 보세요.</string>
+    <string name="first_hop_send_body">주변에 휴대폰이 많이 있어요.</string>
+    <string name="first_hop_send_keep_holding">버튼이 다 찰 때까지 길게 누르세요.</string>
+    <string name="first_hop_sending">휴대폰에서 휴대폰으로 전달하는 중이에요.</string>
+    <string name="first_hop_send_action">길게 눌러 보내기</string>
+    <string name="first_hop_delivered_title">인터넷 없이\n도착했어요.</string>
+    <string name="first_hop_delivered_body">주변 휴대폰들이 전달해 줬어요.</string>
+    <string name="first_hop_next">다음</string>
+    <string name="first_hop_name_title">어떤 이름으로 불리고 싶나요?</string>
+    <string name="first_hop_name_body">전화번호도 계정도 필요 없어요.</string>
+    <string name="first_hop_name_action">이걸로 할게요</string>
+    <string name="first_hop_live_title">이제 진짜로 해 보세요</string>
+    <string name="first_hop_live_body">bitchat은 Bluetooth로 주변 휴대폰을 찾아요.</string>
+    <string name="first_hop_live_action">주변 채팅 켜기</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d명이 보낸 메시지 %1$d개</string>

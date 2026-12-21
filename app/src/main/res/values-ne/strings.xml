@@ -230,6 +230,24 @@
     <string name="channels_teleport_subtitle">नक्सामा ठाउँ छान्नुहोस् वा geohash लेख्नुहोस्</string>
 
     <string name="skip">छोड्नुहोस्</string>
+    <string name="first_hop_no_signal">सिग्नल छैन</string>
+    <string name="first_hop_hi">हाइ</string>
+    <string name="first_hop_reply">हे!</string>
+    <string name="first_hop_hops">४ हप ✓✓</string>
+    <string name="first_hop_send_title">सिग्नल छैन?\nतैपनि हाइ भन्नुहोस्।</string>
+    <string name="first_hop_send_body">तपाईंको वरिपरि फोनहरू छन्।</string>
+    <string name="first_hop_send_keep_holding">बटन नभरिएसम्म थिचिराख्नुहोस्।</string>
+    <string name="first_hop_sending">एक फोनबाट अर्को फोनमा जाँदै छ।</string>
+    <string name="first_hop_send_action">पठाउन थिचिराख्नुहोस्</string>
+    <string name="first_hop_delivered_title">इन्टरनेट बिनै\nपुग्यो।</string>
+    <string name="first_hop_delivered_body">तपाईंको वरिपरिका फोनहरूले यसलाई पुर्‍याए।</string>
+    <string name="first_hop_next">अर्को</string>
+    <string name="first_hop_name_title">मानिसहरूले तपाईंलाई के भनेर बोलाऊन्?</string>
+    <string name="first_hop_name_body">फोन नम्बर छैन, खाता छैन।</string>
+    <string name="first_hop_name_action">म यही हुँ</string>
+    <string name="first_hop_live_title">अब साँच्चै प्रयास गर्नुहोस्</string>
+    <string name="first_hop_live_body">bitchat ले तपाईंको वरिपरिका फोन भेट्टाउन Bluetooth प्रयोग गर्छ।</string>
+    <string name="first_hop_live_action">नजिकको च्याट खोल्नुहोस्</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d जनाबाट %1$d सन्देश</string>

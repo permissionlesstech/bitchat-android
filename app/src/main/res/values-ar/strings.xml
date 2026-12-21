@@ -258,6 +258,24 @@
     <string name="channels_teleport_subtitle">اختر مكانًا على الخريطة أو اكتب geohash</string>
 
     <string name="skip">تخطٍّ</string>
+    <string name="first_hop_no_signal">لا توجد إشارة</string>
+    <string name="first_hop_hi">مرحبًا</string>
+    <string name="first_hop_reply">أهلًا!</string>
+    <string name="first_hop_hops">4 قفزات ✓✓</string>
+    <string name="first_hop_send_title">لا توجد إشارة؟\nقل مرحبًا على أي حال.</string>
+    <string name="first_hop_send_body">هناك هواتف في كل مكان حولك.</string>
+    <string name="first_hop_send_keep_holding">استمر في الضغط حتى يمتلئ الزر.</string>
+    <string name="first_hop_sending">تنتقل من هاتف إلى هاتف.</string>
+    <string name="first_hop_send_action">اضغط مطولًا للإرسال</string>
+    <string name="first_hop_delivered_title">وصلت\nبلا إنترنت.</string>
+    <string name="first_hop_delivered_body">الهواتف من حولك أوصلتها.</string>
+    <string name="first_hop_next">التالي</string>
+    <string name="first_hop_name_title">بماذا يناديك الناس؟</string>
+    <string name="first_hop_name_body">بلا رقم هاتف وبلا حساب.</string>
+    <string name="first_hop_name_action">هذا أنا</string>
+    <string name="first_hop_live_title">والآن جرّبها فعلًا</string>
+    <string name="first_hop_live_body">يستخدم bitchat تقنية Bluetooth للعثور على الهواتف من حولك.</string>
+    <string name="first_hop_live_action">تشغيل الدردشة القريبة</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">الرسائل: %1$d · الأشخاص: %2$d</string>

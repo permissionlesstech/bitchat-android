@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -59,6 +60,10 @@ internal class FakeReadinessSource(
 
     override fun markOnboardingComplete() {
         current = current.copy(isFirstTimeLaunch = false)
+    }
+
+    override fun markWelcomeSeen() {
+        current = current.copy(welcomeSeen = true)
     }
 
     override fun skipBatteryOptimization() {
@@ -208,7 +213,7 @@ class OnboardingViewModelTest {
         runCurrent()
         assertEquals(AppPhase.ONBOARDING, gate.phase.value)
 
-        val vm = OnboardingViewModel(readiness, skipSession, gate)
+        val vm = OnboardingViewModel(readiness, skipSession, gate, NicknameSaver {})
         runCurrent()
         assertTrue(vm.uiState.value is OnboardingUiState.BluetoothCheck)
 
@@ -242,7 +247,7 @@ class OnboardingViewModelTest {
             postInitDelayMs = 0L
         )
         gate.startIfNeeded()
-        val vm = OnboardingViewModel(readiness, skipSession, gate)
+        val vm = OnboardingViewModel(readiness, skipSession, gate, NicknameSaver {})
         runCurrent()
 
         vm.onAction(OnboardingAction.ContinuePermissions)
@@ -277,7 +282,7 @@ class OnboardingViewModelTest {
             postInitDelayMs = 0L
         )
         gate.startIfNeeded()
-        val vm = OnboardingViewModel(readiness, skipSession, gate)
+        val vm = OnboardingViewModel(readiness, skipSession, gate, NicknameSaver {})
         runCurrent()
         assertEquals(OnboardingUiState.PermissionExplanation(listOf(missing)), vm.uiState.value)
 
@@ -324,5 +329,60 @@ class OnboardingViewModelTest {
             0,
             attachedCount
         )
+    }
+
+    private fun TestScope.welcomeGate(readiness: FakeReadinessSource, skipSession: BluetoothSkipSession) =
+        AppStartupGate(
+            readiness = readiness,
+            bluetoothSkipSession = skipSession,
+            scope = backgroundScope,
+            syncLocationPermissions = {},
+            startWifiAwareIfPossible = {},
+            performInit = {},
+            postInitDelayMs = 0L
+        )
+
+    @Test
+    fun `welcome saves the trimmed name and moves on to permissions`() = runTest {
+        val readiness = FakeReadinessSource()
+        readiness.current = readiness.current.copy(
+            isFirstTimeLaunch = true, welcomeSeen = false, requiredPermissionsGranted = false
+        )
+        val skipSession = BluetoothSkipSession()
+        val gate = welcomeGate(readiness, skipSession)
+        gate.startIfNeeded()
+        val saved = mutableListOf<String>()
+        val vm = OnboardingViewModel(readiness, skipSession, gate, saved::add)
+        runCurrent()
+        assertEquals(OnboardingUiState.Welcome, vm.uiState.value)
+
+        // Coming back to the app, or a radio change, does not interrupt the welcome.
+        vm.onAction(OnboardingAction.Resumed)
+        vm.onAction(OnboardingAction.SystemRadioChanged(SystemEvent.BluetoothChanged(BluetoothStatus.ENABLED)))
+        assertEquals(OnboardingUiState.Welcome, vm.uiState.value)
+
+        vm.onAction(OnboardingAction.WelcomeFinished("  juno "))
+        assertEquals(listOf("juno"), saved)
+        assertTrue(readiness.current.welcomeSeen)
+        assertEquals(OnboardingUiState.PermissionExplanation(emptyList()), vm.uiState.value)
+    }
+
+    @Test
+    fun `skipping the welcome or leaving the name blank keeps the generated name`() = runTest {
+        listOf(null, "", "   ").forEach { nickname ->
+            val readiness = FakeReadinessSource()
+            readiness.current = readiness.current.copy(isFirstTimeLaunch = true, welcomeSeen = false)
+            val skipSession = BluetoothSkipSession()
+            val gate = welcomeGate(readiness, skipSession)
+            gate.startIfNeeded()
+            val saved = mutableListOf<String>()
+            val vm = OnboardingViewModel(readiness, skipSession, gate, saved::add)
+            runCurrent()
+
+            vm.onAction(OnboardingAction.WelcomeFinished(nickname))
+            runCurrent()
+            assertEquals(emptyList<String>(), saved)
+            assertEquals(AppPhase.READY, gate.phase.value)
+        }
     }
 }

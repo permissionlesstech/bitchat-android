@@ -237,6 +237,24 @@
     <string name="channels_teleport_subtitle">Pick a place on the map or type a geohash</string>
     
     <string name="skip">Skip</string>
+    <string name="first_hop_no_signal">No signal</string>
+    <string name="first_hop_hi">hi</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 hops ✓✓</string>
+    <string name="first_hop_send_title">No signal?\nSay hi anyway.</string>
+    <string name="first_hop_send_body">There are phones all around you.</string>
+    <string name="first_hop_send_keep_holding">Keep holding until the button fills.</string>
+    <string name="first_hop_sending">Passing it from phone to phone.</string>
+    <string name="first_hop_send_action">Hold to send</string>
+    <string name="first_hop_delivered_title">It got there\nwithout internet.</string>
+    <string name="first_hop_delivered_body">The phones around you passed it along.</string>
+    <string name="first_hop_next">Next</string>
+    <string name="first_hop_name_title">What should people call you?</string>
+    <string name="first_hop_name_body">No phone number, no account.</string>
+    <string name="first_hop_name_action">That\’s me</string>
+    <string name="first_hop_live_title">Now try it for real</string>
+    <string name="first_hop_live_body">bitchat uses Bluetooth to find the phones around you.</string>
+    <string name="first_hop_live_action">Turn on nearby chat</string>
   
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d messages from %2$d people</string>

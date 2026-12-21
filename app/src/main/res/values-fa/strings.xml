@@ -230,6 +230,24 @@
     <string name="channels_teleport_subtitle">جایی را روی نقشه انتخاب کنید یا یک geohash بنویسید</string>
 
     <string name="skip">رد شدن</string>
+    <string name="first_hop_no_signal">بدون آنتن</string>
+    <string name="first_hop_hi">سلام</string>
+    <string name="first_hop_reply">سلام!</string>
+    <string name="first_hop_hops">۴ پرش ✓✓</string>
+    <string name="first_hop_send_title">آنتن ندارید؟\nبا این حال سلام کنید.</string>
+    <string name="first_hop_send_body">دور و بر شما پر از گوشی است.</string>
+    <string name="first_hop_send_keep_holding">تا پر شدن دکمه نگه دارید.</string>
+    <string name="first_hop_sending">گوشی به گوشی پیش می‌رود.</string>
+    <string name="first_hop_send_action">برای ارسال نگه دارید</string>
+    <string name="first_hop_delivered_title">بدون اینترنت\nرسید.</string>
+    <string name="first_hop_delivered_body">گوشی‌های اطراف شما آن را رساندند.</string>
+    <string name="first_hop_next">بعدی</string>
+    <string name="first_hop_name_title">دیگران شما را چه صدا کنند؟</string>
+    <string name="first_hop_name_body">بدون شماره تلفن، بدون حساب.</string>
+    <string name="first_hop_name_action">خودم هستم</string>
+    <string name="first_hop_live_title">حالا واقعاً امتحان کنید</string>
+    <string name="first_hop_live_body">bitchat با Bluetooth گوشی‌های اطراف شما را پیدا می‌کند.</string>
+    <string name="first_hop_live_action">روشن کردن گفتگوی نزدیک</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d پیام از %2$d نفر</string>

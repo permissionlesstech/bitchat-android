@@ -16,6 +16,7 @@ import javax.inject.Inject
 
 sealed interface OnboardingUiState {
     data object Checking : OnboardingUiState
+    data object Welcome : OnboardingUiState
     data class BluetoothCheck(val status: BluetoothStatus, val isLoading: Boolean = false) : OnboardingUiState
     data class LocationCheck(val status: LocationStatus, val isLoading: Boolean = false) : OnboardingUiState
     data class BatteryOptimization(val status: BatteryOptimizationStatus, val isLoading: Boolean = false) : OnboardingUiState
@@ -27,6 +28,9 @@ sealed interface OnboardingUiState {
 
 sealed interface OnboardingAction {
     data object Resumed : OnboardingAction
+
+    /** The welcome was finished, or skipped with no [nickname]. */
+    data class WelcomeFinished(val nickname: String?) : OnboardingAction
 
     data object EnableBluetooth : OnboardingAction
     data object SkipBluetooth : OnboardingAction
@@ -62,6 +66,11 @@ sealed interface OnboardingEffect {
     data object OpenAppSettings : OnboardingEffect
 }
 
+/** Saves the name chosen in the welcome, before the mesh starts and announces it. */
+fun interface NicknameSaver {
+    fun save(nickname: String)
+}
+
 /**
  * ViewModel driving the onboarding screens via a single [uiState] stream, [onAction] handler,
  * and one-shot [effects] for Activity result launchers.
@@ -74,7 +83,8 @@ sealed interface OnboardingEffect {
 class OnboardingViewModel @Inject constructor(
     private val readiness: ReadinessSource,
     private val bluetoothSkipSession: BluetoothSkipSession,
-    private val startupGate: AppStartupGate
+    private val startupGate: AppStartupGate,
+    private val nicknameSaver: NicknameSaver
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OnboardingUiState>(OnboardingUiState.Checking)
@@ -125,6 +135,12 @@ class OnboardingViewModel @Inject constructor(
     fun onAction(action: OnboardingAction) {
         when (action) {
             OnboardingAction.Resumed -> refreshOnResume()
+
+            is OnboardingAction.WelcomeFinished -> {
+                action.nickname?.trim()?.takeIf { it.isNotEmpty() }?.let(nicknameSaver::save)
+                readiness.markWelcomeSeen()
+                evaluateReadiness()
+            }
 
             OnboardingAction.EnableBluetooth -> {
                 val status = readiness.checkBluetoothStatus()
@@ -264,6 +280,7 @@ class OnboardingViewModel @Inject constructor(
                 }
             }
             OnboardingUiState.Checking,
+            OnboardingUiState.Welcome,
             is OnboardingUiState.PermissionRequesting -> Unit
         }
     }
@@ -302,6 +319,7 @@ class OnboardingViewModel @Inject constructor(
     private fun evaluateReadiness() {
         val step = nextStep(readiness.snapshot(bluetoothSkipSession.isSkipped.value))
         when (step) {
+            OnboardingStep.Welcome -> _uiState.value = OnboardingUiState.Welcome
             is OnboardingStep.BluetoothCheck ->
                 _uiState.value = OnboardingUiState.BluetoothCheck(step.status, isLoading = false)
             is OnboardingStep.LocationCheck ->

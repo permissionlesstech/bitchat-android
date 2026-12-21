@@ -148,6 +148,12 @@ fun OnboardingRouteContent(
                 OnboardingUiState.Checking -> {
                     InitializingScreen(modifier = contentModifier)
                 }
+                OnboardingUiState.Welcome -> {
+                    FirstHopScreen(
+                        modifier = contentModifier,
+                        onFinish = { viewModel.onAction(OnboardingAction.WelcomeFinished(it)) }
+                    )
+                }
                 is OnboardingUiState.BluetoothCheck -> {
                     BluetoothCheckScreen(
                         modifier = contentModifier,

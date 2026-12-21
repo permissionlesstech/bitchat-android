@@ -237,6 +237,24 @@
     <string name="channels_teleport_subtitle">Escolha um local no mapa ou escreva um geohash</string>
 
     <string name="skip">Ignorar</string>
+    <string name="first_hop_no_signal">Sem sinal</string>
+    <string name="first_hop_hi">olá</string>
+    <string name="first_hop_reply">olá!</string>
+    <string name="first_hop_hops">4 saltos ✓✓</string>
+    <string name="first_hop_send_title">Sem sinal?\nDiga olá na mesma.</string>
+    <string name="first_hop_send_body">Há telemóveis por todo o lado à sua volta.</string>
+    <string name="first_hop_send_keep_holding">Continue a premir até o botão ficar cheio.</string>
+    <string name="first_hop_sending">A passar de telemóvel em telemóvel.</string>
+    <string name="first_hop_send_action">Prima sem soltar para enviar</string>
+    <string name="first_hop_delivered_title">Chegou lá\nsem internet.</string>
+    <string name="first_hop_delivered_body">Os telemóveis à sua volta passaram a mensagem.</string>
+    <string name="first_hop_next">Seguinte</string>
+    <string name="first_hop_name_title">Como devem as pessoas chamar-lhe?</string>
+    <string name="first_hop_name_body">Sem número de telefone, sem conta.</string>
+    <string name="first_hop_name_action">É o meu nome</string>
+    <string name="first_hop_live_title">Agora a sério</string>
+    <string name="first_hop_live_body">O bitchat usa o Bluetooth para encontrar os telemóveis à sua volta.</string>
+    <string name="first_hop_live_action">Ativar conversa próxima</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Mensagens: %1$d · Pessoas: %2$d</string>

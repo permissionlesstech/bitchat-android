@@ -230,6 +230,24 @@
     <string name="channels_teleport_subtitle">ম্যাপে একটি জায়গা বেছে নিন বা জিওহ্যাশ লিখুন</string>
 
     <string name="skip">এড়িয়ে যান</string>
+    <string name="first_hop_no_signal">সিগন্যাল নেই</string>
+    <string name="first_hop_hi">হাই</string>
+    <string name="first_hop_reply">হেই!</string>
+    <string name="first_hop_hops">৪ হপ ✓✓</string>
+    <string name="first_hop_send_title">সিগন্যাল নেই?\nতবু হাই বলুন।</string>
+    <string name="first_hop_send_body">আপনার চারপাশে অনেক ফোন আছে।</string>
+    <string name="first_hop_send_keep_holding">বোতামটি পূর্ণ না হওয়া পর্যন্ত চেপে ধরে রাখুন।</string>
+    <string name="first_hop_sending">এক ফোন থেকে আরেক ফোনে যাচ্ছে।</string>
+    <string name="first_hop_send_action">পাঠাতে চেপে ধরুন</string>
+    <string name="first_hop_delivered_title">ইন্টারনেট ছাড়াই\nপৌঁছে গেছে।</string>
+    <string name="first_hop_delivered_body">আপনার চারপাশের ফোনগুলো এটি পৌঁছে দিয়েছে।</string>
+    <string name="first_hop_next">পরবর্তী</string>
+    <string name="first_hop_name_title">সবাই আপনাকে কী নামে ডাকবে?</string>
+    <string name="first_hop_name_body">ফোন নম্বর নেই, অ্যাকাউন্ট নেই।</string>
+    <string name="first_hop_name_action">এটাই আমি</string>
+    <string name="first_hop_live_title">এবার সত্যি করে দেখুন</string>
+    <string name="first_hop_live_body">আপনার চারপাশের ফোন খুঁজতে bitchat Bluetooth ব্যবহার করে।</string>
+    <string name="first_hop_live_action">কাছাকাছি চ্যাট চালু করুন</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d জনের কাছ থেকে %1$dটি বার্তা</string>

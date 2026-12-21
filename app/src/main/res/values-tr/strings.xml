@@ -230,6 +230,24 @@
     <string name="channels_teleport_subtitle">Haritadan bir yer seç veya geohash yaz</string>
 
     <string name="skip">Atla</string>
+    <string name="first_hop_no_signal">Sinyal yok</string>
+    <string name="first_hop_hi">selam</string>
+    <string name="first_hop_reply">hey!</string>
+    <string name="first_hop_hops">4 atlama ✓✓</string>
+    <string name="first_hop_send_title">Sinyal yok mu?\nYine de selam ver.</string>
+    <string name="first_hop_send_body">Etrafın telefonlarla dolu.</string>
+    <string name="first_hop_send_keep_holding">Düğme dolana kadar basılı tut.</string>
+    <string name="first_hop_sending">Telefondan telefona geçiyor.</string>
+    <string name="first_hop_send_action">Göndermek için basılı tut</string>
+    <string name="first_hop_delivered_title">İnternet olmadan\nulaştı.</string>
+    <string name="first_hop_delivered_body">Etrafındaki telefonlar mesajı iletti.</string>
+    <string name="first_hop_next">İleri</string>
+    <string name="first_hop_name_title">İnsanlar sana ne desin?</string>
+    <string name="first_hop_name_body">Telefon numarası yok, hesap yok.</string>
+    <string name="first_hop_name_action">Bu benim</string>
+    <string name="first_hop_live_title">Şimdi gerçekten dene</string>
+    <string name="first_hop_live_body">bitchat, etrafındaki telefonları bulmak için Bluetooth kullanır.</string>
+    <string name="first_hop_live_action">Yakındaki sohbeti aç</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%2$d kişiden %1$d mesaj</string>

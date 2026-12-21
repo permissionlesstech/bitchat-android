@@ -36,6 +36,7 @@ interface ReadinessSource {
     fun getBackgroundLocationPermission(): String?
     fun markOptionalPermissionsRequested(permissions: Collection<String>)
     fun markOnboardingComplete()
+    fun markWelcomeSeen()
     fun skipBatteryOptimization()
     fun skipBackgroundLocation()
     fun observeSystemEvents(): Flow<SystemEvent>
@@ -70,7 +71,8 @@ class DeviceReadiness @Inject constructor(
             needsBackgroundLocation = permissionManager.needsBackgroundLocationPermission(),
             backgroundLocationGranted = permissionManager.isBackgroundLocationGranted(),
             backgroundLocationSkipped = BackgroundLocationPreferenceManager.isSkipped(context),
-            permissionCategories = permissionManager.getCategorizedPermissions()
+            permissionCategories = permissionManager.getCategorizedPermissions(),
+            welcomeSeen = permissionManager.isWelcomeSeen()
         )
     }
 
@@ -164,6 +166,10 @@ class DeviceReadiness @Inject constructor(
 
     override fun markOnboardingComplete() {
         permissionManager.markOnboardingComplete()
+    }
+
+    override fun markWelcomeSeen() {
+        permissionManager.markWelcomeSeen()
     }
 
     override fun skipBatteryOptimization() {

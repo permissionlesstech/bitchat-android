@@ -223,6 +223,24 @@
     <string name="channels_teleport_subtitle">在地图上选个地点，或输入 geohash</string>
 
     <string name="skip">跳过</string>
+    <string name="first_hop_no_signal">无信号</string>
+    <string name="first_hop_hi">嗨</string>
+    <string name="first_hop_reply">嘿！</string>
+    <string name="first_hop_hops">4 跳 ✓✓</string>
+    <string name="first_hop_send_title">没有信号？\n照样打个招呼。</string>
+    <string name="first_hop_send_body">你身边到处都是手机。</string>
+    <string name="first_hop_send_keep_holding">请按住，直到按钮填满。</string>
+    <string name="first_hop_sending">正在从一部手机传到另一部手机。</string>
+    <string name="first_hop_send_action">按住发送</string>
+    <string name="first_hop_delivered_title">没有互联网，\n也送到了。</string>
+    <string name="first_hop_delivered_body">你身边的手机一路传了过去。</string>
+    <string name="first_hop_next">下一步</string>
+    <string name="first_hop_name_title">大家该怎么称呼你？</string>
+    <string name="first_hop_name_body">无需手机号，无需账号。</string>
+    <string name="first_hop_name_action">就叫这个</string>
+    <string name="first_hop_live_title">现在来真的</string>
+    <string name="first_hop_live_body">bitchat 使用蓝牙寻找你身边的手机。</string>
+    <string name="first_hop_live_action">开启附近聊天</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">来自 %2$d 人的 %1$d 条消息</string>

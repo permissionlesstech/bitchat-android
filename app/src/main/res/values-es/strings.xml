@@ -237,6 +237,24 @@
     <string name="channels_teleport_subtitle">Elige un lugar en el mapa o escribe un geohash</string>
 
     <string name="skip">Omitir</string>
+    <string name="first_hop_no_signal">Sin señal</string>
+    <string name="first_hop_hi">hola</string>
+    <string name="first_hop_reply">¡hey!</string>
+    <string name="first_hop_hops">4 saltos ✓✓</string>
+    <string name="first_hop_send_title">¿Sin señal?\nSaluda igual.</string>
+    <string name="first_hop_send_body">Hay teléfonos a tu alrededor.</string>
+    <string name="first_hop_send_keep_holding">Mantén pulsado hasta que se llene el botón.</string>
+    <string name="first_hop_sending">Pasando de teléfono en teléfono.</string>
+    <string name="first_hop_send_action">Mantén pulsado para enviar</string>
+    <string name="first_hop_delivered_title">Ha llegado\nsin internet.</string>
+    <string name="first_hop_delivered_body">Los teléfonos a tu alrededor lo han ido pasando.</string>
+    <string name="first_hop_next">Siguiente</string>
+    <string name="first_hop_name_title">¿Cómo quieres que te llamen?</string>
+    <string name="first_hop_name_body">Sin número de teléfono ni cuenta.</string>
+    <string name="first_hop_name_action">Ese es mi nombre</string>
+    <string name="first_hop_live_title">Ahora, de verdad</string>
+    <string name="first_hop_live_body">bitchat usa Bluetooth para encontrar los teléfonos a tu alrededor.</string>
+    <string name="first_hop_live_action">Activar el chat cercano</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">Mensajes: %1$d · Personas: %2$d</string>

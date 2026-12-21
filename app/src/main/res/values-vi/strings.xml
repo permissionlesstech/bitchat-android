@@ -223,6 +223,24 @@
     <string name="channels_teleport_subtitle">Chọn một nơi trên bản đồ hoặc nhập geohash</string>
 
     <string name="skip">Bỏ qua</string>
+    <string name="first_hop_no_signal">Không có sóng</string>
+    <string name="first_hop_hi">chào</string>
+    <string name="first_hop_reply">chào nhé!</string>
+    <string name="first_hop_hops">4 chặng ✓✓</string>
+    <string name="first_hop_send_title">Không có sóng?\nCứ chào một tiếng.</string>
+    <string name="first_hop_send_body">Có nhiều điện thoại quanh bạn.</string>
+    <string name="first_hop_send_keep_holding">Giữ cho đến khi nút đầy.</string>
+    <string name="first_hop_sending">Đang chuyển từ máy này sang máy khác.</string>
+    <string name="first_hop_send_action">Giữ để gửi</string>
+    <string name="first_hop_delivered_title">Đã đến nơi\nmà không cần internet.</string>
+    <string name="first_hop_delivered_body">Các điện thoại quanh bạn đã chuyển tiếp.</string>
+    <string name="first_hop_next">Tiếp</string>
+    <string name="first_hop_name_title">Mọi người nên gọi bạn là gì?</string>
+    <string name="first_hop_name_body">Không cần số điện thoại, không cần tài khoản.</string>
+    <string name="first_hop_name_action">Là tôi đây</string>
+    <string name="first_hop_live_title">Giờ hãy thử thật</string>
+    <string name="first_hop_live_body">bitchat dùng Bluetooth để tìm các điện thoại quanh bạn.</string>
+    <string name="first_hop_live_action">Bật trò chuyện lân cận</string>
 
     <!-- Notifications -->
     <string name="notification_messages_from_people">%1$d tin nhắn từ %2$d người</string>

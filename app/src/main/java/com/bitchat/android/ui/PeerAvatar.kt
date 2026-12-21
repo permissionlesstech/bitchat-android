@@ -225,7 +225,7 @@ private fun GroupMosaic(members: List<AvatarMember>, size: Dp, modifier: Modifie
 }
 
 /** An identity colour thinned to a wash on the card. */
-private fun avatarWash(color: Color, palette: PaperPalette): Color =
+internal fun avatarWash(color: Color, palette: PaperPalette): Color =
     color.copy(alpha = if (palette.isDark) 0.24f else 0.14f).compositeOver(palette.card)
 
 @Composable
