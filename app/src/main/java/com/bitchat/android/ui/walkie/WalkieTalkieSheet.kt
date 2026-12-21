@@ -131,7 +131,8 @@ private const val MESH_LABEL = "#mesh"
 /**
  * The phone's walkie-talkie, styled as a piece of radio hardware.
  *
- * A rail of glass chips across the top switches between `#mesh` and every nearby person, a
+ * A rail of glass chips across the top switches between `#mesh`, the private groups and every
+ * nearby person, a
  * recessed screen shows one shared waveform where each voice draws in its own colour as it is
  * heard (or a radar sweep while no one is in range), and a round transmit puck across the bottom
  * is the talk key. Hold it to talk: audio streams to listeners as it is spoken (when a live route
@@ -177,8 +178,15 @@ fun WalkieTalkieContent(
     // The tuned channel. It starts on the conversation the screen was opened from, and survives
     // a light/dark switch (which recreates the screen).
     var target by rememberSaveable(stateSaver = WalkieTargetSaver) { mutableStateOf(initialTarget) }
-    val channels = remember(target, connectedPeers, nicknames) {
-        WalkieTalkieRules.channels(target, connectedPeers, viewModel.myPeerID, nicknames)
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val channels = remember(target, connectedPeers, nicknames, groups) {
+        WalkieTalkieRules.channels(
+            selected = target,
+            connectedPeerIDs = connectedPeers,
+            myPeerID = viewModel.myPeerID,
+            nicknames = nicknames,
+            groups = groups.map { WalkieTarget.Group(it.peerID, it.name) }
+        )
     }
     val selectedIndex = channels.indexOfFirst { it.channelKey == target.channelKey }.coerceAtLeast(0)
     val channel = channels.getOrElse(selectedIndex) { target }
@@ -186,10 +194,12 @@ fun WalkieTalkieContent(
     fun labelOf(c: WalkieTarget): String = when (c) {
         WalkieTarget.PublicMesh -> MESH_LABEL
         is WalkieTarget.Direct -> c.displayName
+        is WalkieTarget.Group -> "#" + c.name
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
         WalkieTarget.PublicMesh -> colorScheme.primary
         is WalkieTarget.Direct -> colorForPeer(PeerIdentity.mesh(c.meshPeerID), palette)
+        is WalkieTarget.Group -> colorScheme.primary
     }
     val stations = channels.map { c ->
         TunerStation(
@@ -197,7 +207,7 @@ fun WalkieTalkieContent(
             label = labelOf(c),
             color = colorOf(c),
             live = WalkieTalkieRules.talkerFor(c, talkers) != null,
-            isPrivate = c is WalkieTarget.Direct
+            isPrivate = c != WalkieTarget.PublicMesh
         )
     }
 
@@ -206,7 +216,21 @@ fun WalkieTalkieContent(
     LaunchedEffect(selectedIndex) { focusIndex = selectedIndex }
     val focus = channels.getOrElse(focusIndex) { channel }
 
-    val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates) {
+    // Leaving a group must not retune to the next channel, which would send a hold meant for the
+    // group to someone else.
+    val tunedGroupID = (channel as? WalkieTarget.Group)?.conversationID
+    if (tunedGroupID != null) {
+        val isMember = groups.any { it.peerID == tunedGroupID }
+        var wasMember by remember(tunedGroupID) { mutableStateOf(isMember) }
+        LaunchedEffect(tunedGroupID, isMember) {
+            if (wasMember && !isMember) onDismiss() else wasMember = isMember
+        }
+        LaunchedEffect(tunedGroupID, connectedPeers) {
+            viewModel.prepareGroupLiveVoice(tunedGroupID)
+        }
+    }
+
+    val canStreamLive = remember(channel.channelKey, connectedPeers, sessionStates, groups) {
         viewModel.canStreamLiveVoice(channel.peerIDOrNull)
     }
     val readiness = WalkieTalkieRules.readiness(liveVoiceEnabled, canStreamLive)
@@ -222,6 +246,7 @@ fun WalkieTalkieContent(
         when (val tuned = channel) {
             WalkieTarget.PublicMesh -> liveVoice.tuneWalkie(LiveVoiceScope.PUBLIC_MESH, null)
             is WalkieTarget.Direct -> liveVoice.tuneWalkie(LiveVoiceScope.DIRECT_MESSAGE, tuned.meshPeerID)
+            is WalkieTarget.Group -> liveVoice.tuneWalkie(LiveVoiceScope.GROUP, tuned.conversationID)
         }
     }
     DisposableEffect(liveVoice) {
@@ -532,7 +557,8 @@ fun WalkieTalkieContent(
             stations = stations,
             selectedIndex = selectedIndex,
             enabled = !isTransmitting,
-            searching = alone,
+            // Its placeholders stand where the chips beside `#mesh` would be.
+            searching = alone && channels.size == 1,
             haptics = haptics,
             colors = deck,
             onSelect = { index ->
@@ -549,10 +575,17 @@ fun WalkieTalkieContent(
         ChannelLine(
             name = labelOf(focus),
             color = colorOf(focus),
-            isPrivate = focus is WalkieTarget.Direct,
-            detail = when {
-                alone || focus is WalkieTarget.Direct -> ""
-                else -> stringResource(R.string.walkie_nearby_count, nearbyCount)
+            isPrivate = focus != WalkieTarget.PublicMesh,
+            detail = when (focus) {
+                is WalkieTarget.Direct -> ""
+                is WalkieTarget.Group -> stringResource(
+                    R.string.walkie_nearby_count,
+                    remember(focus.conversationID, connectedPeers, sessionStates, groups) {
+                        viewModel.groupLiveListenerCount(focus.conversationID)
+                    }
+                )
+                WalkieTarget.PublicMesh ->
+                    if (alone) "" else stringResource(R.string.walkie_nearby_count, nearbyCount)
             },
             lamp = when {
                 alone -> LinkLamp.SEARCHING
@@ -889,17 +922,24 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
     }
 }
 
-/** Saves the tuned channel as plain strings: `[]` for `#mesh`, `[peerID, meshPeerID, name]` for a DM. */
+/**
+ * Saves the tuned channel as plain strings: `[]` for `#mesh`, `[conversationID, name]` for a group,
+ * `[peerID, meshPeerID, name]` for a DM.
+ */
 private val WalkieTargetSaver = listSaver<WalkieTarget, String>(
     save = { t ->
         when (t) {
             WalkieTarget.PublicMesh -> emptyList()
             is WalkieTarget.Direct -> listOf(t.peerID, t.meshPeerID, t.displayName)
+            is WalkieTarget.Group -> listOf(t.conversationID, t.name)
         }
     },
     restore = { v ->
-        if (v.size == 3) WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
-        else WalkieTarget.PublicMesh
+        when (v.size) {
+            3 -> WalkieTarget.Direct(peerID = v[0], meshPeerID = v[1], displayName = v[2])
+            2 -> WalkieTarget.Group(conversationID = v[0], name = v[1])
+            else -> WalkieTarget.PublicMesh
+        }
     }
 )
 

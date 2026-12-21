@@ -2,8 +2,10 @@ package com.bitchat.android.groups
 
 import com.bitchat.android.R
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionHistory
+import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.service.notifications.NotificationTextUtils
 import java.util.Date
 
@@ -155,16 +157,22 @@ internal class GroupInbox(
             }
             return
         }
+        // Voice notes arrive as a reference to a file, whose text holds its key and is never shown.
+        val type = RemoteMediaReference.messageTypeOf(plaintext.content)
         val message = BitchatMessage(
             id = plaintext.messageID,
             sender = sender,
             content = plaintext.content,
+            type = type,
             timestamp = Date(timestampMs),
             isPrivate = true,
             recipientNickname = group.name,
-            senderPeerID = member.fingerprint.take(16)
+            senderPeerID = member.fingerprint.take(16),
+            // A reference keeps its shared ID once the content becomes a local path.
+            wireMessageID = plaintext.messageID.takeIf { type != BitchatMessageType.Message }
         )
-        val isNew = environment.appendMessage(group.peerID, message)
+        val isNew = environment.absorbLiveVoice(group.peerID, message) ||
+            environment.appendMessage(group.peerID, message)
         if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
             if (checkIn != null && withinCheckInLifetime) {
                 environment.notifyCrewCheckIn(

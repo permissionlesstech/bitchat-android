@@ -234,6 +234,7 @@ fun ChatScreen(
             .fillMaxSize()
             .background(colorScheme.background) // Extend background to fill entire screen including status bar
     ) {
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val headerHeight = ChatHeaderHeight
         val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -452,6 +453,15 @@ fun ChatScreen(
                 onToggleBridgeNearbyOnly = {
                     viewModel.setBridgeNearbyOnly(!bridgeUiState.nearbyOnly)
                 },
+                // Live voice belongs to the Bluetooth mesh, so the walkie-talkie is offered only there.
+                onOpenWalkieTalkie = if (
+                    currentChannel == null && selectedLocationChannel is ChannelID.Mesh
+                ) {
+                    {
+                        focusManager.clearFocus()
+                        onOpenWalkieTalkie()
+                    }
+                } else null,
                 replyTarget = replyTarget,
                 replyAccent = replyAccent,
                 onCancelReply = { viewModel.cancelReply(composerKey) }
@@ -459,8 +469,6 @@ fun ChatScreen(
     }
           }
         }
-
-        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
         // Floating header - positioned absolutely at top, ignores keyboard
         ChatFloatingHeader(
@@ -488,10 +496,6 @@ fun ChatScreen(
             onPlaceFeedClick = {
                 focusManager.clearFocus()
                 onOpenPlaceFeed()
-            },
-            onWalkieTalkieClick = {
-                focusManager.clearFocus()
-                onOpenWalkieTalkie()
             }
         )
 
@@ -580,10 +584,13 @@ fun ChatInputSection(
     nickname: String,
     colorScheme: ColorScheme,
     showMediaButtons: Boolean,
+    showImageButton: Boolean = true,
     recorderFactory: ((String?, String?) -> com.bitchat.android.features.voice.VoiceRecorder)? = null,
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onToggleBridgeNearbyOnly: () -> Unit = {},
+    onOpenWalkieTalkie: (() -> Unit)? = null,
+    isPrivatePeerTalking: Boolean = false,
     /** The message being replied to, shown above the field until it is sent or cancelled. */
     replyTarget: com.bitchat.android.model.ReplyTarget? = null,
     replyAccent: androidx.compose.ui.graphics.Color = colorScheme.primary,
@@ -697,12 +704,15 @@ fun ChatInputSection(
             currentChannel = currentChannel,
             nickname = nickname,
             showMediaButtons = showMediaButtons,
+            showImageButton = showImageButton,
             mentionPeerIdentities = mentionPeerIdentities,
             recorderFactory = recorderFactory,
             activePublicTalker = activePublicTalker,
             showBridgeScopeToggle = showBridgeScopeToggle,
             bridgeNearbyOnly = bridgeNearbyOnly,
             onToggleBridgeNearbyOnly = onToggleBridgeNearbyOnly,
+            onOpenWalkieTalkie = onOpenWalkieTalkie,
+            isPrivatePeerTalking = isPrivatePeerTalking,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -735,8 +745,7 @@ private fun ChatFloatingHeader(
     onShowAppInfo: () -> Unit,
     onPanicClear: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit,
-    onWalkieTalkieClick: () -> Unit
+    onPlaceFeedClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -774,8 +783,7 @@ private fun ChatFloatingHeader(
             onTripleClick = onPanicClear,
             onShowAppInfo = onShowAppInfo,
             onLocationChannelsClick = onLocationChannelsClick,
-            onPlaceFeedClick = onPlaceFeedClick,
-            onWalkieTalkieClick = onWalkieTalkieClick
+            onPlaceFeedClick = onPlaceFeedClick
         )
     }
 }

@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 
 /** The conversation a walkie-talkie session talks into. It never changes while the screen is open. */
 sealed interface WalkieTarget {
-    /** Mesh peer ID for a direct message, or null for the public `#mesh` channel. */
+    /** Conversation ID of a direct message or private group, or null for the public `#mesh` channel. */
     val peerIDOrNull: String?
 
     data object PublicMesh : WalkieTarget {
@@ -23,6 +23,11 @@ sealed interface WalkieTarget {
     ) : WalkieTarget {
         override val peerIDOrNull: String = peerID
     }
+
+    /** A private group: live to the members in range, and a voice note for all of them. */
+    data class Group(val conversationID: String, val name: String) : WalkieTarget {
+        override val peerIDOrNull: String = conversationID
+    }
 }
 
 /**
@@ -33,6 +38,7 @@ val WalkieTarget.channelKey: String
     get() = when (this) {
         WalkieTarget.PublicMesh -> "#mesh"
         is WalkieTarget.Direct -> "dm:" + meshPeerID.lowercase()
+        is WalkieTarget.Group -> "group:" + conversationID.lowercase()
     }
 
 /** What a hold on the pad will do right now, before anyone presses it. */
@@ -75,6 +81,10 @@ object WalkieTalkieRules {
                 (it.peerID.equals(target.meshPeerID, ignoreCase = true) ||
                     it.peerID.equals(target.peerID, ignoreCase = true))
         }
+        is WalkieTarget.Group -> talkers.lastOrNull {
+            it.scope == LiveVoiceScope.GROUP &&
+                it.groupConversationID.equals(target.conversationID, ignoreCase = true)
+        }
     }
 
     /**
@@ -115,14 +125,16 @@ object WalkieTalkieRules {
 
     /**
      * Every channel the tuner offers, in a fixed order so stations never jump under the needle:
-     * `#mesh` first, then one DM per connected mesh peer, alphabetically. The [selected] channel is
-     * always kept, even after its peer drops off, so the target never vanishes mid-conversation.
+     * `#mesh` first, then the private [groups], then one DM per connected mesh peer, each
+     * alphabetically. The [selected] channel is always kept, even after its peer drops off or we
+     * leave the group, so the target never silently becomes another one mid-conversation.
      */
     fun channels(
         selected: WalkieTarget,
         connectedPeerIDs: List<String>,
         myPeerID: String,
-        nicknames: Map<String, String>
+        nicknames: Map<String, String>,
+        groups: List<WalkieTarget.Group> = emptyList()
     ): List<WalkieTarget> {
         val direct = linkedMapOf<String, WalkieTarget.Direct>()
         connectedPeerIDs
@@ -142,7 +154,14 @@ object WalkieTalkieRules {
             compareBy<WalkieTarget.Direct, String>(String.CASE_INSENSITIVE_ORDER) { it.displayName }
                 .thenBy { it.meshPeerID.lowercase() }
         )
-        return listOf(WalkieTarget.PublicMesh) + sorted
+        val joined = if (
+            selected is WalkieTarget.Group && groups.none { it.channelKey == selected.channelKey }
+        ) groups + selected else groups
+        val sortedGroups = joined.sortedWith(
+            compareBy<WalkieTarget.Group, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                .thenBy { it.conversationID }
+        )
+        return listOf(WalkieTarget.PublicMesh) + sortedGroups + sorted
     }
 
     /** The station nearest a tuner scroll offset, where station `i` sits at `i * spacingPx`. */
