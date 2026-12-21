@@ -115,12 +115,12 @@ val LocalPaperRowContext = compositionLocalOf { PaperRowContext() }
 
 fun paperBubbleStyle(palette: PaperPalette, isSelf: Boolean): PaperBubbleStyle = if (isSelf) {
     PaperBubbleStyle(
-        container = palette.ink,
-        content = palette.onInk,
-        muted = palette.onInk.copy(alpha = 0.72f),
-        faint = palette.onInk.copy(alpha = 0.5f),
-        link = palette.onInk,
-        well = palette.onInk.copy(alpha = if (palette.isDark) 0.08f else 0.12f),
+        container = palette.selfBubble,
+        content = palette.onSelfBubble,
+        muted = palette.onSelfBubble.copy(alpha = 0.72f),
+        faint = palette.onSelfBubble.copy(alpha = 0.56f),
+        link = palette.onSelfBubble,
+        well = palette.onSelfBubble.copy(alpha = if (palette.isDark) 0.12f else 0.14f),
         isInk = true,
     )
 } else {

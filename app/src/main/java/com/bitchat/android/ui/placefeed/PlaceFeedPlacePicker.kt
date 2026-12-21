@@ -434,7 +434,7 @@ private fun GeohashRow(
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = PaperType.monoValue.copy(fontSize = 15.sp, color = palette.ink),
-            cursorBrush = SolidColor(palette.ink),
+            cursorBrush = SolidColor(palette.action),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,

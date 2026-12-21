@@ -602,7 +602,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
         onValueChange = { onValueChange(it.take(64)) },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.ink),
-        cursorBrush = SolidColor(palette.ink),
+        cursorBrush = SolidColor(palette.action),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = Modifier
             .fillMaxWidth()
@@ -611,7 +611,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
             .paperCard(shape = PaperShapes.Pill)
-            .then(if (focused) Modifier.border(1.5.dp, palette.ink, PaperShapes.Pill) else Modifier),
+            .then(if (focused) Modifier.border(1.5.dp, palette.action, PaperShapes.Pill) else Modifier),
         decorationBox = { inner ->
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

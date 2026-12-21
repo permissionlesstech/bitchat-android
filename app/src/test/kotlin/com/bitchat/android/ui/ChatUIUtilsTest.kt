@@ -53,24 +53,6 @@ class ChatUIUtilsTest {
         powDifficulty = powDifficulty,
     )
 
-    // MARK: - Timestamp metadata
-
-    @Test
-    fun `text message metadata separates PoW badge with one space`() {
-        assertEquals(
-            "00:00 ⛨12b",
-            formatTextMessageMetadata(message("hello", powDifficulty = 12), timeFormatter).text,
-        )
-    }
-
-    @Test
-    fun `text message metadata omits non-positive PoW difficulty`() {
-        assertEquals(
-            "00:00",
-            formatTextMessageMetadata(message("hello", powDifficulty = 0), timeFormatter).text,
-        )
-    }
-
     // MARK: - Body with inline trailing timestamp
 
     @Test
@@ -145,14 +127,11 @@ class ChatUIUtilsTest {
 
     @Test
     fun `chat text styles match the exported type scale`() {
-        // Soft Paper reads in the platform sans; the Matrix transcript keeps the mono metrics.
+        // Both Paper and Matrix read in the platform sans with Geist Mono for machine labels.
         assertEquals(15.sp, MessageBodyTextStyle.fontSize)
         assertEquals(21.sp, MessageBodyTextStyle.lineHeight)
         assertEquals(FontWeight.Normal, MessageBodyTextStyle.fontWeight)
         assertEquals(PaperSansFamily, MessageBodyTextStyle.fontFamily)
-        assertEquals(14.sp, ChatVisualTokens.MatrixBodyStyle.fontSize)
-        assertEquals(20.sp, ChatVisualTokens.MatrixBodyStyle.lineHeight)
-        assertEquals(BitchatFontFamily, ChatVisualTokens.MatrixBodyStyle.fontFamily)
         assertEquals(13.sp, MessageSenderTextStyle.fontSize)
         assertEquals(16.sp, MessageSenderTextStyle.lineHeight)
         assertEquals(FontWeight.SemiBold, MessageSenderTextStyle.fontWeight)
@@ -479,101 +458,6 @@ class ChatUIUtilsTest {
         )
 
         assertTrue(mentionChipSpans(body).isEmpty())
-    }
-
-    // MARK: - System / action messages
-
-    @Test
-    fun `system message uses a double-slash prefix and no brackets`() {
-        val text = formatSystemMessage(
-            message = message("Tor started. Routing all chats via Tor", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        ).text
-
-        assertEquals("// Tor started. Routing all chats via Tor  00:00", text)
-    }
-
-    @Test
-    fun `system message is not italic`() {
-        // The old treatment was `* italic asterisks *`, which competed visually with real
-        // messages despite being lower-priority narration.
-        val annotated = formatSystemMessage(
-            message = message("tor restarting", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        )
-
-        assertTrue(annotated.spanStyles.all { it.item.fontStyle == null })
-    }
-
-    @Test
-    fun `system action and timestamp use their exported weights sizes and opacity`() {
-        val annotated = formatSystemMessage(
-            message = message("tor restarting", sender = "system"),
-            contentColor = colorScheme.onSurface,
-            timeFormatter = timeFormatter,
-        )
-
-        val action = annotated.spanStyles.first {
-            annotated.text.substring(it.start, it.end) == "// tor restarting"
-        }.item
-        val time = annotated.spanStyles.first {
-            annotated.text.substring(it.start, it.end) == "  00:00"
-        }.item
-
-        assertEquals(12.sp, action.fontSize)
-        assertEquals(FontWeight.Medium, action.fontWeight)
-        assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), action.color)
-        assertEquals(10.sp, time.fontSize)
-        assertEquals(FontWeight.Normal, time.fontWeight)
-        assertEquals(colorScheme.onSurface.copy(alpha = 0.5f), time.color)
-    }
-
-    // MARK: - Sender label
-
-    @Test
-    fun `sender label drops angle brackets and dims the hash suffix`() {
-        val sender = formatTextMessageSender(
-            message = message("hi", sender = "carol#04af"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-
-        assertEquals("@carol #04af", sender.text)
-
-        val suffixSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "#04af" }
-        val nameSpan = sender.spanStyles.first { sender.text.substring(it.start, it.end) == "@carol" }
-        assertNotNull(suffixSpan.item.color)
-        assertEquals(14.sp, nameSpan.item.fontSize)
-        assertEquals(FontWeight.SemiBold, nameSpan.item.fontWeight)
-        assertEquals(14.sp, suffixSpan.item.fontSize)
-        assertEquals(FontWeight.Normal, suffixSpan.item.fontWeight)
-        assertEquals(ChatVisualTokens.SenderSuffixAlpha, suffixSpan.item.color.alpha)
-        assertTrue(
-            "suffix must be dimmer than the name",
-            suffixSpan.item.color.alpha < nameSpan.item.color.alpha
-        )
-    }
-
-    @Test
-    fun `sender label annotates the nickname for others but not for yourself`() {
-        val other = formatTextMessageSender(
-            message = message("hi", sender = "carol#04af"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-        assertEquals(1, other.getStringAnnotations("nickname_click", 0, other.length).size)
-
-        val mine = formatTextMessageSender(
-            message = message("hi", sender = "bob"),
-            currentUserNickname = "bob",
-            myPeerID = "peer-me",
-            palette = palette,
-        )
-        assertTrue(mine.getStringAnnotations("nickname_click", 0, mine.length).isEmpty())
     }
 
     // MARK: - Peer colors

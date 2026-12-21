@@ -333,7 +333,7 @@ private fun EmojiSearchField(
     var focused by remember { mutableStateOf(false) }
     // A white pill lifted off the paper; focus draws a fine ink rim around it.
     val outline by animateColorAsState(
-        if (focused) palette.ink.copy(alpha = 0.55f) else palette.ink.copy(alpha = 0f),
+        if (focused) palette.action.copy(alpha = 0.65f) else palette.action.copy(alpha = 0f),
         tween(BitchatMotion.QUICK_MS),
         label = "searchOutline",
     )
@@ -345,7 +345,7 @@ private fun EmojiSearchField(
         onValueChange = onQueryChange,
         singleLine = true,
         textStyle = textStyle,
-        cursorBrush = SolidColor(palette.ink),
+        cursorBrush = SolidColor(palette.action),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,

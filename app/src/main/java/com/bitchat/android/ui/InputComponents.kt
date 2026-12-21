@@ -258,14 +258,18 @@ internal fun ComposerActionSurface(
     content: @Composable (tint: Color) -> Unit
 ) {
     val palette = LocalPaperPalette.current
-    val accent = if (activeColor == Color.Unspecified) palette.ink else activeColor
+    val accent = if (activeColor == Color.Unspecified) palette.action else activeColor
 
     val container by animateColorAsState(
         targetValue = if (isActive) accent else accent.copy(alpha = 0f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
     )
-    val activeTint = if (activeColor == palette.accentRed) palette.onAccentRed else palette.onInk
+    val activeTint = when (activeColor) {
+        palette.accentRed -> palette.onAccentRed
+        palette.accentOrange -> palette.onAccentOrange
+        else -> palette.onAction
+    }
     val tint by animateColorAsState(
         targetValue = if (isActive) activeTint else palette.inkMuted,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
@@ -384,9 +388,8 @@ fun MessageInput(
     val borderColor by animateColorAsState(
         targetValue = when {
             isRecording -> palette.accentRed.copy(alpha = 0.55f)
-            isFocused.value -> palette.ink.copy(alpha = if (palette.isDark) 0.35f else 0.18f)
-            // At rest the pill is defined by its shadow by day and a hairline by night.
-            else -> if (palette.isDark) palette.hairline else Color.Transparent
+            isFocused.value -> palette.action.copy(alpha = if (palette.isDark) 0.50f else 0.35f)
+            else -> if (palette.useCardHairline) palette.composerBorder else Color.Transparent
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerBorder"
@@ -407,7 +410,7 @@ fun MessageInput(
                 .heightIn(min = ComposerMinHeight)
                 // The surface (and its shadow) sits outside the size animation: animateContentSize
                 // clips to its bounds, which would square off the shadow's corners.
-                .paperSurface(palette, ComposerShape, color = palette.card, elevation = PaperElevation.Floating)
+                .paperSurface(palette, ComposerShape, color = palette.composerSurface, elevation = PaperElevation.Floating)
                 .border(borderWidth, borderColor, ComposerShape)
                 // Grow smoothly as the field wraps to more lines rather than jumping a line at
                 // a time.
@@ -480,7 +483,7 @@ fun MessageInput(
                         color = if (cashuToken == null) palette.ink else Color.Transparent,
                     ),
                     cursorBrush = SolidColor(
-                        if (isRecording || cashuToken != null) Color.Transparent else palette.ink
+                        if (isRecording || cashuToken != null) Color.Transparent else palette.action
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = {
@@ -832,7 +835,7 @@ private fun SendButton(
         isActive = enabled,
         isPressed = isPressed,
         // Private chats and channels keep their orange identity, disc and glyph together.
-        activeColor = if (isAccented) palette.accentOrange else palette.ink,
+        activeColor = if (isAccented) palette.accentOrange else palette.action,
         modifier = modifier.clickable(
             interactionSource = interactionSource,
             indication = null,

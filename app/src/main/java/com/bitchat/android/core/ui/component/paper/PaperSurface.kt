@@ -99,14 +99,24 @@ fun Modifier.paperSurface(
 ): Modifier {
     val lifted = when {
         elevation == PaperElevation.Flat -> this
-        palette.isDark -> this.border(1.dp, palette.hairline, shape)
-        else -> this.shadow(
-            elevation = elevation.shadow,
-            shape = shape,
-            clip = false,
-            ambientColor = palette.shadow.copy(alpha = 0.05f),
-            spotColor = palette.shadow.copy(alpha = 0.12f),
-        )
+        else -> {
+            val shadowed = if (!palette.isDark) {
+                this.shadow(
+                    elevation = elevation.shadow,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = palette.shadow.copy(alpha = 0.05f),
+                    spotColor = palette.shadow.copy(alpha = 0.12f),
+                )
+            } else {
+                this
+            }
+            if (palette.useCardHairline) {
+                shadowed.border(1.dp, palette.hairline, shape)
+            } else {
+                shadowed
+            }
+        }
     }
     return lifted.background(color, shape).clip(shape)
 }
@@ -216,7 +226,7 @@ fun PaperCardSlice(
         ) {
             content()
         }
-        if (palette.isDark) {
+        if (palette.useCardHairline) {
             Box(
                 Modifier
                     .matchParentSize()

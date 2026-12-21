@@ -334,7 +334,11 @@ internal fun PlaceFeedComposer(
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
                 .heightIn(min = ComposerFieldMinHeight)
                 .animateContentSize(tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing))
-                .paperCard(shape = ComposerFieldShape, elevation = PaperElevation.Floating),
+                .paperCard(
+                    shape = ComposerFieldShape,
+                    color = palette.composerSurface,
+                    elevation = PaperElevation.Floating
+                ),
             verticalAlignment = Alignment.Bottom
         ) {
             BasicTextField(
@@ -348,7 +352,7 @@ internal fun PlaceFeedComposer(
                 },
                 enabled = !isSending,
                 textStyle = ChatVisualTokens.MessageBodyStyle.copy(color = palette.ink),
-                cursorBrush = SolidColor(palette.ink),
+                cursorBrush = SolidColor(palette.action),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 6,
                 modifier = Modifier
@@ -591,11 +595,11 @@ private fun SendButton(
     }
     val armed = enabled || isSending
     val container by animateColorAsState(
-        targetValue = if (armed) palette.ink else palette.sunken,
+        targetValue = if (armed) palette.action else palette.sunken,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedSendFill"
     )
-    val tint = if (armed) palette.onInk else palette.inkFaint
+    val tint = if (armed) palette.onAction else palette.inkFaint
     ComposerDisc(
         container = container,
         contentDescription = label,

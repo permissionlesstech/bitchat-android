@@ -31,14 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.remoteMedia
-import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.platform.LocalDensity
 import java.text.SimpleDateFormat
 
@@ -50,7 +48,6 @@ fun ImageMessageItem(
     messages: List<BitchatMessage>,
     currentUserNickname: String,
     meshService: MeshService,
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
@@ -59,11 +56,10 @@ fun ImageMessageItem(
     galleryPaths: List<String>? = null,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
-    bubbles: Boolean = false
 ) {
     val path = message.content.trim()
-    // On paper the photo sits on a thin mat inside its card, its corners following the card's.
-    val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(if (bubbles) 17.dp else 10.dp)
+    // The photo sits on a thin mat inside its card, its corners following the card's.
+    val imageShape = androidx.compose.foundation.shape.RoundedCornerShape(17.dp)
     val cardWidthPx = with(LocalDensity.current) { CHAT_IMAGE_CARD_WIDTH.roundToPx() }
     val cachedBmp = remember(path, cardWidthPx) {
         ImageUtils.getCachedChatThumbnail(path, cardWidthPx)
@@ -100,18 +96,16 @@ fun ImageMessageItem(
     }
     val haptic = LocalHapticFeedback.current
 
-    MediaMessageLayout(
+    MediaBubbleShell(
         message = message,
         currentUserNickname = currentUserNickname,
         myPeerID = meshService.myPeerID,
-        colorScheme = colorScheme,
-        timeFormatter = timeFormatter,
         showSender = showSender,
-        bubbles = bubbles,
+        timeFormatter = timeFormatter,
         onNicknameClick = onNicknameClick,
-        onMessageLongPress = onMessageLongPress,
+        onLongPress = { onMessageLongPress?.invoke(message) },
         modifier = modifier,
-        bubblePadding = PaddingValues(5.dp),
+        contentPadding = PaddingValues(5.dp),
     ) {
         ImageMessageCard(
             message = message,
@@ -122,7 +116,6 @@ fun ImageMessageItem(
             decodeSettled = decodeSettled,
             imagePaths = imagePaths,
             imageShape = imageShape,
-            paper = bubbles,
             onImageClick = onImageClick,
             onCancelTransfer = onCancelTransfer,
             onLongPress = {
@@ -147,7 +140,6 @@ private fun ImageMessageCard(
     decodeSettled: Boolean,
     imagePaths: List<String>,
     imageShape: androidx.compose.foundation.shape.RoundedCornerShape,
-    paper: Boolean,
     onImageClick: ((String, List<String>, Int) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     onLongPress: (() -> Unit)?,
@@ -156,9 +148,9 @@ private fun ImageMessageCard(
     if (bmp == null && decodeSettled) {
         Text(
             text = stringResource(com.bitchat.android.R.string.image_unavailable),
-            style = if (paper) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyMedium.copy(fontFamily = BitchatFontFamily),
+            style = MaterialTheme.typography.bodyMedium,
             color = LocalPaperBubbleStyle.current?.muted ?: palette.inkMuted,
-            modifier = if (paper) Modifier.padding(horizontal = 10.dp, vertical = 6.dp) else Modifier,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
         )
         return
     }
@@ -186,7 +178,7 @@ private fun ImageMessageCard(
             // never widen the bubble.
             Box(
                 modifier = Modifier
-                    .widthIn(max = if (paper) 264.dp else 300.dp)
+                    .widthIn(max = 264.dp)
                     .heightIn(max = 360.dp)
                     .aspectRatio(aspect)
                     .clip(imageShape)
@@ -208,9 +200,9 @@ private fun ImageMessageCard(
                         // Tiles develop into the photo as fragments reach the mesh.
                         BlockRevealImage(
                             bitmap = img,
-                            progress = progressFraction ?: 0f,
-                            blocksX = if (paper) 12 else 24,
-                            blocksY = if (paper) 8 else 16,
+                            progress = progressFraction,
+                            blocksX = 12,
+                            blocksY = 8,
                             modifier = imageModifier
                         )
                     } else {
@@ -235,9 +227,9 @@ private fun ImageMessageCard(
                         tint = palette.onInk,
                     )
                 }
-                if (paper && sending) {
+                if (sending) {
                     com.bitchat.android.core.ui.component.paper.PaperProgressBar(
-                        fraction = progressFraction ?: 0f,
+                        fraction = progressFraction,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(10.dp),
@@ -246,34 +238,30 @@ private fun ImageMessageCard(
                 }
             }
         },
-        caption = if (paper) {
-            {
-                val style = LocalPaperBubbleStyle.current
-                val prefix = stringResource(com.bitchat.android.R.string.image_caption_prefix)
-                // Read file size off the main thread to avoid stat() calls during scroll.
-                val fileSizeBytes by produceState<Long?>(initialValue = null, key1 = path) {
-                    value = withContext(Dispatchers.IO) {
-                        runCatching { java.io.File(path).length().takeIf { it > 0L } }.getOrNull()
-                    }
+        caption = {
+            val style = LocalPaperBubbleStyle.current
+            val prefix = stringResource(com.bitchat.android.R.string.image_caption_prefix)
+            // Read file size off the main thread to avoid stat() calls during scroll.
+            val fileSizeBytes by produceState<Long?>(initialValue = null, key1 = path) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching { java.io.File(path).length().takeIf { it > 0L } }.getOrNull()
                 }
-                val sizeLabel = fileSizeBytes?.let {
-                    com.bitchat.android.features.file.FileUtils.formatFileSize(it)
-                }
-                val dims = bounds ?: bmp?.let { ImageUtils.ImageBounds(it.width, it.height) }
-                val caption = listOfNotNull(
-                    prefix,
-                    dims?.let { "${it.width}×${it.height}" },
-                    sizeLabel,
-                ).joinToString(" · ")
-                com.bitchat.android.core.ui.component.paper.MonoLabel(
-                    text = caption,
-                    color = style?.faint ?: palette.inkFaint,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 3.dp),
-                )
             }
-        } else {
-            null
+            val sizeLabel = fileSizeBytes?.let {
+                com.bitchat.android.features.file.FileUtils.formatFileSize(it)
+            }
+            val dims = bounds ?: bmp?.let { ImageUtils.ImageBounds(it.width, it.height) }
+            val caption = listOfNotNull(
+                prefix,
+                dims?.let { "${it.width}×${it.height}" },
+                sizeLabel,
+            ).joinToString(" · ")
+            com.bitchat.android.core.ui.component.paper.MonoLabel(
+                text = caption,
+                color = style?.faint ?: palette.inkFaint,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 3.dp),
+            )
         },
     )
 }

@@ -3,6 +3,7 @@ package com.bitchat.android.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -17,94 +18,101 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 // Standard UI semantics live in Material so stock components and custom Bitchat composables
-// share one source of truth. LocalBitchatPalette below only supplies app-specific extra colors.
-//
-// Soft Paper: `primary` is ink, not a hue. Buttons, switches, progress and the cursor are drawn
-// in the same ink as the text, so the interface reads as two tones; the green accent lives in
-// `secondary` and in the palette, reserved for links and "it worked".
-internal val DarkBitchatColorScheme = darkColorScheme(
-    primary = DarkPaperPalette.ink,
-    onPrimary = DarkPaperPalette.onInk,
-    primaryContainer = Color(0xFF2E2B28),
-    onPrimaryContainer = DarkPaperPalette.ink,
-    secondary = DarkPaperPalette.accentGreen,
-    onSecondary = DarkPaperPalette.onAccentGreen,
-    secondaryContainer = Color(0xFF1E3A25),
-    onSecondaryContainer = Color(0xFFC6EFD0),
-    tertiary = DarkPaperPalette.accentOrange,
-    onTertiary = DarkPaperPalette.onAccentOrange,
-    tertiaryContainer = Color(0xFF3A2614),
-    onTertiaryContainer = Color(0xFFFFD9BC),
-    background = DarkPaperPalette.paper,
-    onBackground = DarkPaperPalette.ink,
-    surface = DarkPaperPalette.paper,
-    onSurface = DarkPaperPalette.ink,
-    surfaceVariant = DarkPaperPalette.sunken,
-    onSurfaceVariant = DarkPaperPalette.inkMuted,
-    surfaceContainerLowest = Color(0xFF0E0D0C),
-    surfaceContainerLow = Color(0xFF181715),
-    surfaceContainer = DarkPaperPalette.card,
-    surfaceContainerHigh = Color(0xFF22211E),
-    surfaceContainerHighest = DarkPaperPalette.sunken,
-    surfaceBright = Color(0xFF2A2825),
-    surfaceDim = DarkPaperPalette.paper,
-    inverseSurface = LightPaperPalette.paper,
-    inverseOnSurface = LightPaperPalette.ink,
-    inversePrimary = LightPaperPalette.ink,
-    outline = Color(0xFF44403B),
-    outlineVariant = DarkPaperPalette.hairline,
-    scrim = Color(0xFF000000),
-    error = DarkPaperPalette.accentRed,
-    onError = DarkPaperPalette.onAccentRed,
-    errorContainer = Color(0xFF3D1A10),
-    onErrorContainer = Color(0xFFFFD6C9),
-)
+// share one source of truth. `primary` tracks `palette.action` (ink in Paper, green in Matrix).
+internal fun colorSchemeFor(palette: PaperPalette): ColorScheme = if (palette.isDark) {
+    val isMatrix = palette == DarkMatrixPalette
+    darkColorScheme(
+        primary = palette.action,
+        onPrimary = palette.onAction,
+        primaryContainer = if (isMatrix) Color(0xFF163D1D) else Color(0xFF2E2B28),
+        onPrimaryContainer = if (isMatrix) Color(0xFFB8F5C1) else palette.ink,
+        secondary = palette.accentGreen,
+        onSecondary = palette.onAccentGreen,
+        secondaryContainer = if (isMatrix) Color(0xFF163D1D) else Color(0xFF1E3A25),
+        onSecondaryContainer = if (isMatrix) Color(0xFFB8F5C1) else Color(0xFFC6EFD0),
+        tertiary = palette.accentOrange,
+        onTertiary = palette.onAccentOrange,
+        tertiaryContainer = Color(0xFF3A2614),
+        onTertiaryContainer = Color(0xFFFFD9BC),
+        background = palette.paper,
+        onBackground = palette.ink,
+        surface = palette.paper,
+        onSurface = palette.ink,
+        surfaceVariant = palette.sunken,
+        onSurfaceVariant = palette.inkMuted,
+        surfaceContainerLowest = palette.paper,
+        surfaceContainerLow = palette.composerSurface,
+        surfaceContainer = palette.card,
+        surfaceContainerHigh = palette.sunken,
+        surfaceContainerHighest = palette.segmentedThumb,
+        surfaceBright = palette.segmentedThumb,
+        surfaceDim = palette.paper,
+        inverseSurface = if (isMatrix) LightMatrixPalette.paper else LightPaperPalette.paper,
+        inverseOnSurface = if (isMatrix) LightMatrixPalette.ink else LightPaperPalette.ink,
+        inversePrimary = if (isMatrix) LightMatrixPalette.action else LightPaperPalette.action,
+        outline = palette.composerBorder,
+        outlineVariant = palette.hairline,
+        scrim = Color(0xFF000000),
+        error = palette.accentRed,
+        onError = palette.onAccentRed,
+        errorContainer = Color(0xFF3D1A10),
+        onErrorContainer = Color(0xFFFFD6C9),
+    )
+} else {
+    val isMatrix = palette == LightMatrixPalette
+    lightColorScheme(
+        primary = palette.action,
+        onPrimary = palette.onAction,
+        primaryContainer = palette.sunken,
+        onPrimaryContainer = if (isMatrix) Color(0xFF14692C) else palette.ink,
+        secondary = palette.accentGreen,
+        onSecondary = palette.onAccentGreen,
+        secondaryContainer = if (isMatrix) Color(0xFFD7F0DD) else Color(0xFFDCEFDF),
+        onSecondaryContainer = if (isMatrix) Color(0xFF14692C) else Color(0xFF0F4A20),
+        tertiary = palette.accentOrange,
+        onTertiary = palette.onAccentOrange,
+        tertiaryContainer = Color(0xFFFBE4D2),
+        onTertiaryContainer = Color(0xFF4A2004),
+        background = palette.paper,
+        onBackground = palette.ink,
+        surface = palette.paper,
+        onSurface = palette.ink,
+        surfaceVariant = palette.sunken,
+        onSurfaceVariant = palette.inkMuted,
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = palette.composerSurface,
+        surfaceContainer = palette.card,
+        surfaceContainerHigh = Color.White,
+        surfaceContainerHighest = palette.sunken,
+        surfaceBright = Color.White,
+        surfaceDim = palette.sunken,
+        inverseSurface = palette.ink,
+        inverseOnSurface = palette.paper,
+        inversePrimary = if (isMatrix) DarkMatrixPalette.action else DarkPaperPalette.action,
+        outline = palette.composerBorder,
+        outlineVariant = palette.hairline,
+        scrim = palette.shadow,
+        error = palette.accentRed,
+        onError = palette.onAccentRed,
+        errorContainer = Color(0xFFFBE3DA),
+        onErrorContainer = Color(0xFF5A1604),
+    )
+}
 
-internal val LightBitchatColorScheme = lightColorScheme(
-    primary = LightPaperPalette.ink,
-    onPrimary = LightPaperPalette.onInk,
-    primaryContainer = LightPaperPalette.sunken,
-    onPrimaryContainer = LightPaperPalette.ink,
-    secondary = LightPaperPalette.accentGreen,
-    onSecondary = LightPaperPalette.onAccentGreen,
-    secondaryContainer = Color(0xFFDCEFDF),
-    onSecondaryContainer = Color(0xFF0F4A20),
-    tertiary = LightPaperPalette.accentOrange,
-    onTertiary = LightPaperPalette.onAccentOrange,
-    tertiaryContainer = Color(0xFFFBE4D2),
-    onTertiaryContainer = Color(0xFF4A2004),
-    background = LightPaperPalette.paper,
-    onBackground = LightPaperPalette.ink,
-    surface = LightPaperPalette.paper,
-    onSurface = LightPaperPalette.ink,
-    surfaceVariant = LightPaperPalette.sunken,
-    onSurfaceVariant = LightPaperPalette.inkMuted,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF8F6F2),
-    surfaceContainer = LightPaperPalette.card,
-    surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = LightPaperPalette.sunken,
-    surfaceBright = Color.White,
-    surfaceDim = Color(0xFFE9E6E0),
-    inverseSurface = LightPaperPalette.ink,
-    inverseOnSurface = LightPaperPalette.paper,
-    inversePrimary = DarkPaperPalette.ink,
-    outline = Color(0xFFC9C4BA),
-    outlineVariant = LightPaperPalette.hairline,
-    scrim = Color(0xFF141414),
-    error = LightPaperPalette.accentRed,
-    onError = LightPaperPalette.onAccentRed,
-    errorContainer = Color(0xFFFBE3DA),
-    onErrorContainer = Color(0xFF5A1604),
-)
+internal val DarkBitchatColorScheme: ColorScheme = colorSchemeFor(DarkPaperPalette)
+internal val LightBitchatColorScheme: ColorScheme = colorSchemeFor(LightPaperPalette)
+internal val DarkMatrixColorScheme: ColorScheme = colorSchemeFor(DarkMatrixPalette)
+internal val LightMatrixColorScheme: ColorScheme = colorSchemeFor(LightMatrixPalette)
 
 @Composable
 fun BitchatTheme(
     darkTheme: Boolean? = null,
+    uiMode: ChatUiMode? = null,
     content: @Composable () -> Unit
 ) {
-    // App-level override from ThemePreferenceManager
+    // App-level overrides from ThemePreferenceManager and ChatUiModeManager
     val themePref by ThemePreferenceManager.themeFlow.collectAsState(initial = ThemePreference.System)
+    val savedMode by ChatUiModeManager.modeFlow.collectAsState(initial = ChatUiMode.Paper)
     val shouldUseDark = when (darkTheme) {
         true -> true
         false -> false
@@ -114,9 +122,12 @@ fun BitchatTheme(
             ThemePreference.System -> isSystemInDarkTheme()
         }
     }
-
-    val colorScheme = if (shouldUseDark) DarkBitchatColorScheme else LightBitchatColorScheme
-    val paperPalette = if (shouldUseDark) DarkPaperPalette else LightPaperPalette
+    val activeMode = uiMode ?: savedMode
+    val paperPalette = paperPaletteFor(darkTheme = shouldUseDark, mode = activeMode)
+    val colorScheme = when (activeMode) {
+        ChatUiMode.Paper -> if (shouldUseDark) DarkBitchatColorScheme else LightBitchatColorScheme
+        ChatUiMode.Matrix -> if (shouldUseDark) DarkMatrixColorScheme else LightMatrixColorScheme
+    }
 
     val view = LocalView.current
     SideEffect {
@@ -126,8 +137,10 @@ fun BitchatTheme(
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !shouldUseDark
             controller.isAppearanceLightNavigationBars = !shouldUseDark
+            val bgArgb = colorScheme.background.toArgb()
+            window.decorView.setBackgroundColor(bgArgb)
             @Suppress("DEPRECATION")
-            window.navigationBarColor = colorScheme.background.toArgb()
+            window.navigationBarColor = bgArgb
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
             }

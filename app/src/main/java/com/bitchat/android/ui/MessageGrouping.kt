@@ -8,24 +8,17 @@ import com.bitchat.android.ui.theme.ChatVisualTokens
 /**
  * Consecutive-message grouping for the chat surface.
  *
- * The redesign suppresses the `@sender` label on runs of messages from the same author so the
- * eye only has to register a name when the speaker actually changes. The transcript uses one
- * consistent item rhythm; new groups get their additional separation from the visible sender
- * row's own top padding.
+ * Suppresses the `@sender` label on runs of messages from the same author so the eye only has
+ * to register a name when the speaker actually changes. Cards in a run sit tight together
+ * ([GROUPED_SPACING]); a new speaker or time gap opens up with [NEW_GROUP_SPACING].
  */
 object MessageGrouping {
 
-    /** Space above the first message of a group (i.e. one that renders its sender label). */
-    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.MessageItemSpacing
+    /** Space above the first message of a run (one that renders its sender label). */
+    val NEW_GROUP_SPACING: Dp = ChatVisualTokens.PaperNewRunSpacing
 
-    /** Space above a continuation message inside an existing group. */
-    val GROUPED_SPACING: Dp = ChatVisualTokens.MessageItemSpacing
-
-    /** Gap between the sender label and the first line of the body. */
-    val SENDER_TO_BODY_SPACING: Dp = ChatVisualTokens.SenderToBodySpacing
-
-    /** Top inset inside a visible sender row. */
-    val SENDER_TOP_PADDING: Dp = ChatVisualTokens.SenderTopPadding
+    /** Space above a continuation message inside an existing run. */
+    val GROUPED_SPACING: Dp = ChatVisualTokens.PaperGroupedSpacing
 
     /**
      * Messages further apart than this always start a new group, even from the same sender:
@@ -76,10 +69,8 @@ object MessageGrouping {
     }
 
     /** Top padding for a message given whether it continues the previous author's run. */
-    fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean, paper: Boolean = false): Dp = when {
+    fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean): Dp = when {
         isFirstInList -> 0.dp
-        paper && isGrouped -> ChatVisualTokens.PaperGroupedSpacing
-        paper -> ChatVisualTokens.PaperNewRunSpacing
         isGrouped -> GROUPED_SPACING
         else -> NEW_GROUP_SPACING
     }

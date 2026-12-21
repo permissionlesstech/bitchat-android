@@ -9,22 +9,38 @@ import kotlin.math.pow
 
 /**
  * Verifies WCAG 2.1 AA contrast (>= 4.5:1 for normal text) across every foreground/background
- * token pair in [LightPaperPalette] and [DarkPaperPalette].
+ * token pair in all four phone palettes:
+ * [LightPaperPalette], [DarkPaperPalette], [LightMatrixPalette], and [DarkMatrixPalette].
  */
 class PaperPaletteContrastTest {
 
     @Test
-    fun lightPaletteMeetsWcagAA() {
-        assertPaletteContrast("Light", LightPaperPalette)
+    fun lightPaperPaletteMeetsWcagAA() {
+        assertPaletteContrast("LightPaper", LightPaperPalette)
     }
 
     @Test
-    fun darkPaletteMeetsWcagAA() {
-        assertPaletteContrast("Dark", DarkPaperPalette)
+    fun darkPaperPaletteMeetsWcagAA() {
+        assertPaletteContrast("DarkPaper", DarkPaperPalette)
+    }
+
+    @Test
+    fun lightMatrixPaletteMeetsWcagAA() {
+        assertPaletteContrast("LightMatrix", LightMatrixPalette)
+    }
+
+    @Test
+    fun darkMatrixPaletteMeetsWcagAA() {
+        assertPaletteContrast("DarkMatrix", DarkMatrixPalette)
     }
 
     private fun assertPaletteContrast(name: String, p: PaperPalette) {
-        val surfaces = listOf("paper" to p.paper, "card" to p.card, "sunken" to p.sunken)
+        val surfaces = listOf(
+            "paper" to p.paper,
+            "card" to p.card,
+            "sunken" to p.sunken,
+            "composerSurface" to p.composerSurface,
+        )
         val inks = listOf("ink" to p.ink, "inkMuted" to p.inkMuted, "inkFaint" to p.inkFaint)
         for ((fgName, fg) in inks) {
             for ((bgName, bg) in surfaces) {
@@ -32,6 +48,17 @@ class PaperPaletteContrastTest {
             }
         }
         assertContrast("$name onInk on ink", p.onInk, p.ink, minRatio = 4.5)
+        assertContrast("$name onAction on action", p.onAction, p.action, minRatio = 4.5)
+        assertContrast("$name onSelfBubble on selfBubble", p.onSelfBubble, p.selfBubble, minRatio = 4.5)
+        assertContrast(
+            "$name onSegmentedThumb on segmentedThumb",
+            p.onSegmentedThumb,
+            p.segmentedThumb,
+            minRatio = 4.5,
+        )
+        assertContrast("$name sectionLabel on paper", p.sectionLabel, p.paper, minRatio = 4.5)
+        assertContrast("$name action on paper", p.action, p.paper, minRatio = 4.5)
+        assertContrast("$name action on card", p.action, p.card, minRatio = 4.5)
 
         val accents = listOf(
             Triple("accentGreen", p.accentGreen, p.onAccentGreen),

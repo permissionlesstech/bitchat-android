@@ -73,11 +73,11 @@ fun ReactionChips(
                 // the chip that slides into its place.
                 key(reaction.emoji) {
                     val bg by animateColorAsState(
-                        if (reaction.isMine) palette.ink else palette.card,
+                        if (reaction.isMine) palette.selfBubble else palette.card,
                         tween(BitchatMotion.QUICK_MS),
                         label = "reactionBg",
                     )
-                    val fg = if (reaction.isMine) palette.onInk else palette.inkMuted
+                    val fg = if (reaction.isMine) palette.onSelfBubble else palette.inkMuted
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),

@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,6 @@ import com.bitchat.android.features.media.remote.RemoteMediaLoad
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import java.text.SimpleDateFormat
 
 /**
@@ -54,13 +52,11 @@ internal fun RemoteMediaMessageItem(
     message: BitchatMessage,
     currentUserNickname: String,
     myPeerID: String,
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
-    bubbles: Boolean = false,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -70,16 +66,14 @@ internal fun RemoteMediaMessageItem(
 
     LaunchedEffect(message.id) { service.loadIfTrusted(message) }
 
-    MediaMessageLayout(
+    MediaBubbleShell(
         message = message,
         currentUserNickname = currentUserNickname,
         myPeerID = myPeerID,
-        colorScheme = colorScheme,
-        timeFormatter = timeFormatter,
         showSender = showSender,
-        bubbles = bubbles,
+        timeFormatter = timeFormatter,
         onNicknameClick = onNicknameClick,
-        onMessageLongPress = onMessageLongPress,
+        onLongPress = { onMessageLongPress?.invoke(message) },
         modifier = modifier,
     ) {
         val palette = com.bitchat.android.ui.theme.LocalPaperPalette.current

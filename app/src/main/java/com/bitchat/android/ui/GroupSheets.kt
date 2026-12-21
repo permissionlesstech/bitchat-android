@@ -606,7 +606,7 @@ private fun PaperCheckMark(checked: Boolean) {
             .size(24.dp)
             .then(
                 if (checked) {
-                    Modifier.background(palette.ink, CircleShape)
+                    Modifier.background(palette.action, CircleShape)
                 } else {
                     Modifier.border(1.5.dp, palette.inkFaint.copy(alpha = 0.6f), CircleShape)
                 }
@@ -617,7 +617,7 @@ private fun PaperCheckMark(checked: Boolean) {
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = palette.onInk,
+                tint = palette.onAction,
                 modifier = Modifier.size(16.dp)
             )
         }

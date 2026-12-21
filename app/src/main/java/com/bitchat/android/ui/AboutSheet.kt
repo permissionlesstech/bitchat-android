@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -387,7 +388,7 @@ private fun AppearanceGroup() {
     val systemLabel = stringResource(R.string.about_system)
     val lightLabel = stringResource(R.string.about_light)
     val darkLabel = stringResource(R.string.about_dark)
-    val bubblesLabel = stringResource(R.string.chat_ui_bubbles)
+    val paperLabel = stringResource(R.string.chat_ui_paper)
     val matrixLabel = stringResource(R.string.chat_ui_matrix)
 
     PaperGroup(
@@ -411,13 +412,13 @@ private fun AppearanceGroup() {
         )
         PaperDivider(startInset = PaperRowDividerInset)
         AppearanceChoiceRow(
-            icon = Icons.Outlined.ChatBubbleOutline,
-            options = listOf(ChatUiMode.Bubbles, ChatUiMode.Matrix),
+            icon = Icons.Outlined.Palette,
+            options = listOf(ChatUiMode.Paper, ChatUiMode.Matrix),
             selected = chatUiMode,
             onSelect = { ChatUiModeManager.set(context, it) },
             label = {
                 when (it) {
-                    ChatUiMode.Bubbles -> bubblesLabel
+                    ChatUiMode.Paper -> paperLabel
                     ChatUiMode.Matrix -> matrixLabel
                 }
             }

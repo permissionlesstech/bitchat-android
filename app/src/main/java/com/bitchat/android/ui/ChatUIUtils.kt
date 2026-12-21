@@ -11,10 +11,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.util.RtlBidiHelper
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.colorForPeer
@@ -71,90 +69,6 @@ fun getRSSIColor(rssi: Int): Color {
 internal const val SUFFIX_THIN_SPACE = " "
 
 /**
- * Build the sender label shown above the first message of a group.
- *
- * Renders `@name` plus a dimmed `#abcd` suffix, separated by a thin space. The name carries
- * a `nickname_click` annotation for everyone except yourself.
- */
-fun formatTextMessageSender(
-    message: BitchatMessage,
-    currentUserNickname: String,
-    myPeerID: String,
-    palette: PaperPalette
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
-    val senderColor = if (isSelf) {
-        palette.accentOrange
-    } else {
-        colorForPeer(peerIdentityForMessage(message), palette)
-    }
-    val senderWeight = FontWeight.SemiBold
-    val (baseName, suffix) = splitSuffix(message.sender)
-
-    builder.pushStyle(
-        SpanStyle(
-            color = senderColor,
-            fontSize = ChatVisualTokens.MatrixBodyFontSize,
-            fontWeight = senderWeight
-        )
-    )
-    builder.append("@")
-    val nicknameStart = builder.length
-    builder.append(truncateNickname(baseName))
-    val nicknameEnd = builder.length
-    if (!isSelf) {
-        builder.addStringAnnotation(
-            tag = "nickname_click",
-            annotation = message.originalSender ?: message.sender,
-            start = nicknameStart,
-            end = nicknameEnd
-        )
-    }
-    builder.pop()
-
-    if (suffix.isNotEmpty()) {
-        builder.append(SUFFIX_THIN_SPACE)
-        builder.pushStyle(
-            SpanStyle(
-                color = senderColor.copy(alpha = SUFFIX_ALPHA),
-                fontSize = ChatVisualTokens.MatrixBodyFontSize,
-                fontWeight = FontWeight.Normal
-            )
-        )
-        builder.append(suffix)
-        builder.pop()
-    }
-
-    return builder.toAnnotatedString()
-}
-
-/**
- * Build the compact timestamp and optional proof-of-work label.
- *
- * Used standalone by media rows; text messages get the same span appended inline to the end of
- * their body via [appendBodyTimestamp].
- */
-fun formatTextMessageMetadata(
-    message: BitchatMessage,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault())
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    builder.pushStyle(
-        SpanStyle(
-            color = Color.Gray.copy(alpha = 0.7f),
-            fontSize = (BASE_FONT_SIZE - 4).sp
-        )
-    )
-    builder.append(timeFormatter.format(message.timestamp))
-    message.powDifficulty?.takeIf { it > 0 }?.let { bits ->
-        builder.append(" ⛨${bits}b")
-    }
-    builder.pop()
-    return builder.toAnnotatedString()
-}
-
-/**
  * Append the timestamp (and optional PoW difficulty) directly after the message body so it
  * trails the final words rather than occupying its own column.
  *
@@ -190,26 +104,9 @@ private fun appendBodyTimestamp(
     builder.pop()
 }
 
-private fun appendMutedTimestamp(
-    builder: AnnotatedString.Builder,
-    message: BitchatMessage,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat,
-) {
-    builder.pushStyle(
-        SpanStyle(
-            color = contentColor.copy(alpha = ChatVisualTokens.MutedTextAlpha),
-            fontSize = ChatVisualTokens.SystemTimeFontSize,
-            fontWeight = FontWeight.Normal,
-        )
-    )
-    appendTimestampText(builder, message, timeFormatter)
-    builder.pop()
-}
-
 /**
- * Build the message body: neutral text with mention/URL/geohash accents, followed by an inline
- * trailing timestamp.
+ * Build the message body: neutral text with mention/URL/geohash accents, followed by an optional
+ * inline trailing timestamp.
  *
  * Body text is intentionally neutral rather than peer-colored. Colour is reserved for
  * `@names`, which is what makes a busy channel scannable.
@@ -224,8 +121,8 @@ fun formatTextMessageBody(
     timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
     includeTimestamp: Boolean = true,
     /**
-     * True when the body sits on an ink card (the user's own Soft Paper bubble). Peer hues have
-     * too little contrast on ink, so mentions render in the content colour on a light chip.
+     * True when the body sits on the user's own solid bubble. Peer hues have too little contrast
+     * on filled self bubbles, so mentions render in the content colour without a background chip.
      */
     onInk: Boolean = false,
 ): AnnotatedString {
@@ -245,103 +142,6 @@ fun formatTextMessageBody(
     if (includeTimestamp) {
         appendBodyTimestamp(builder, message, palette, timeFormatter)
     }
-    return builder.toAnnotatedString()
-}
-
-/**
- * Build a system / background-action line, e.g. `// Tor started. Routing all chats… 11:09:56`.
- *
- * The `//` prefix reads as machine narration in a monospace context and is far quieter than
- * the previous `* italic asterisk *` treatment, which competed with real messages.
- */
-fun formatSystemMessage(
-    message: BitchatMessage,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault())
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    builder.pushStyle(
-        SpanStyle(
-            color = contentColor.copy(alpha = ChatVisualTokens.MutedTextAlpha),
-            fontSize = ChatVisualTokens.SystemActionFontSize,
-            fontWeight = FontWeight.Medium,
-        )
-    )
-    builder.append("// ")
-    builder.append(message.content)
-    builder.pop()
-
-    appendMutedTimestamp(builder, message, contentColor, timeFormatter)
-    return builder.toAnnotatedString()
-}
-
-/**
- * Header line for media (image / audio / file) rows.
- *
- * Matches the text-message treatment: `@name#abcd` with no angle brackets, followed by an
- * inline trailing timestamp. Media rows have no body text to trail, so the timestamp sits on
- * the same line as the name.
- */
-fun formatMessageHeaderAnnotatedString(
-    message: BitchatMessage,
-    currentUserNickname: String,
-    myPeerID: String,
-    palette: PaperPalette,
-    contentColor: Color,
-    timeFormatter: SimpleDateFormat = SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()),
-    includeSender: Boolean = true
-): AnnotatedString {
-    val builder = AnnotatedString.Builder()
-    val isSelf = message.isFromSelf(currentUserNickname, myPeerID)
-
-    if (message.sender == "system") {
-        return formatSystemMessage(message, contentColor, timeFormatter)
-    }
-
-    if (includeSender) {
-        val baseColor = if (isSelf) {
-            palette.accentOrange
-        } else {
-            colorForPeer(peerIdentityForMessage(message), palette)
-        }
-        val (baseName, suffix) = splitSuffix(message.sender)
-
-        builder.pushStyle(
-            SpanStyle(
-                color = baseColor,
-                fontSize = ChatVisualTokens.MatrixBodyFontSize,
-                fontWeight = FontWeight.SemiBold,
-            )
-        )
-        builder.append("@")
-        val nicknameStart = builder.length
-        builder.append(truncateNickname(baseName))
-        val nicknameEnd = builder.length
-        if (!isSelf) {
-            builder.addStringAnnotation(
-                tag = "nickname_click",
-                annotation = (message.originalSender ?: message.sender),
-                start = nicknameStart,
-                end = nicknameEnd
-            )
-        }
-        builder.pop()
-
-        if (suffix.isNotEmpty()) {
-            builder.append(SUFFIX_THIN_SPACE)
-            builder.pushStyle(
-                SpanStyle(
-                    color = baseColor.copy(alpha = SUFFIX_ALPHA),
-                    fontSize = ChatVisualTokens.MatrixBodyFontSize,
-                    fontWeight = FontWeight.Normal,
-                )
-            )
-            builder.append(suffix)
-            builder.pop()
-        }
-    }
-
-    appendMutedTimestamp(builder, message, contentColor, timeFormatter)
     return builder.toAnnotatedString()
 }
 

@@ -33,7 +33,7 @@ fun PaperDropdownMenu(
         containerColor = palette.card,
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,
-        border = if (palette.isDark) BorderStroke(1.dp, palette.hairline) else null,
+        border = if (palette.useCardHairline) BorderStroke(1.dp, palette.hairline) else null,
         content = content,
     )
 }

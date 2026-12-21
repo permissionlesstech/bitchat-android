@@ -1422,15 +1422,13 @@ private fun timeLeft(share: CrewShare, nowMs: Long): String {
 @Composable
 private fun DurationPicker(selected: CrewShareDuration, onSelect: (CrewShareDuration) -> Unit) {
     val palette = LocalPaperPalette.current
-    val trackColor = if (palette.isDark) Color(0xFF171614) else palette.sunken
-    val selectedColor = if (palette.isDark) Color(0xFF34312D) else palette.card
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .selectableGroup()
-            .background(trackColor, PaperShapes.Pill)
+            .background(palette.segmentedTrack, PaperShapes.Pill)
             .then(
-                if (palette.isDark) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
+                if (palette.useCardHairline) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
             )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1438,7 +1436,7 @@ private fun DurationPicker(selected: CrewShareDuration, onSelect: (CrewShareDura
         CrewShareDuration.entries.forEach { duration ->
             val isSelected = duration == selected
             val contentColor by animateColorAsState(
-                targetValue = if (isSelected) palette.ink else palette.inkMuted,
+                targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
                 animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                 label = "durationLabel"
             )
@@ -1448,7 +1446,12 @@ private fun DurationPicker(selected: CrewShareDuration, onSelect: (CrewShareDura
                     .height(40.dp)
                     .then(
                         if (isSelected) {
-                            Modifier.paperSurface(palette, PaperShapes.Pill, selectedColor, PaperElevation.Raised)
+                            Modifier.paperSurface(
+                                palette,
+                                PaperShapes.Pill,
+                                palette.segmentedThumb,
+                                PaperElevation.Raised
+                            )
                         } else {
                             Modifier.clip(PaperShapes.Pill)
                         }

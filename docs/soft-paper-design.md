@@ -1,53 +1,67 @@
 # Soft Paper design language
 
-Soft Paper is the visual language of the Android client. It replaces the green-on-black
-terminal look with a calm, tactile surface: warm paper behind everything, white cards for other
-people and for grouped controls, and solid ink for the user's own voice. Geist Mono stays as the
-voice of the machine: small uppercase labels for times, states and identifiers.
+Soft Paper is the unified visual architecture of the Android phone client. It ships with two
+complete themes—**Paper** (warm neutral paper + monochrome ink) and **Matrix** (pure white or true
+OLED black + emerald/phosphor green)—each with **Light** and **Dark** modes, for four palettes
+sharing one modern bubble and card layout. Geist Mono stays as the voice of the machine: small
+uppercase labels for times, states, and identifiers.
 
 ## Principles
 
-1. **Two tones.** Paper behind, cards or ink in front. Every screen should read correctly in
-   grey-scale before any colour is added.
+1. **One architecture, two themes.** Paper and Matrix share every component, spacing rhythm, and
+   bubble/card layout; theme differences flow exclusively through `PaperPalette` semantic tokens
+   (`action`, `selfBubble`, `segmented*`, `composer*`, `sectionLabel`, `useCardHairline`).
 2. **Colour is information.** A peer's identity hue (a dot, a mention, a reply rail), green for
-   links and "it worked", warm red for failures. Decoration never gets a hue.
+   links and "it worked" (and primary actions/own bubbles in Matrix), warm red for failures.
 3. **Metadata whispers.** Times, delivery states, hop counts, sizes and IDs are tiny uppercase mono
    labels *outside* the thing they describe (`09:16 · READ · 2 HOPS`), never inside the reading
    line.
-4. **Soft depth.** Cards lift with a diffuse tinted shadow by day and a one-pixel hairline at
-   night. No hard borders, no heavy fills, no gradients.
-5. **Calm, generous targets.** Primary actions are 48dp ink pills, icon buttons are 40dp paper
-   circles, rows are at least 56dp tall.
-6. **Sans to read, mono to label.** Everything people read uses the platform sans; Geist Mono is
-   for labels and machine values. The text-only Matrix transcript keeps mono throughout as an
-   opt-in alternative.
+4. **Soft depth.** Cards lift with a diffuse tinted shadow by day and a one-pixel hairline when
+   `useCardHairline` is enabled (all dark palettes, plus `LightMatrixPalette` so `#F2F6F2` cards
+   detach crisply from `#FFFFFF`).
+5. **Calm, generous targets.** Primary actions are 48dp pills, icon buttons are 40dp circles
+   centered in a 48dp touch target, rows are at least 56dp tall.
+6. **Sans to read, mono to label.** Both Paper and Matrix use the platform sans for readable prose
+   and Geist Mono for labels and machine values.
 
-## Tokens
+## Themes & Tokens
 
-All Soft Paper tokens live in `app/src/main/java/com/bitchat/android/ui/theme/PaperPalette.kt`
-(`LocalPaperPalette`), kept separate from `:core:designsystem`'s cross-platform `BitchatPalette`
-so Wear OS stays on its own true-black OLED theme. Material colour schemes live in
+All four palettes live in `app/src/main/java/com/bitchat/android/ui/theme/PaperPalette.kt`
+(`LocalPaperPalette`), selected by `paperPaletteFor(darkTheme, mode)` where brightness comes from
+`ThemePreferenceManager` (`System | Light | Dark`) and style comes from `ChatUiModeManager`
+(`Paper | Matrix`, backwards-compatible with the persisted `"chat_ui_mode"` SharedPreferences key).
+Tokens remain separate from `:core:designsystem`'s cross-platform `BitchatPalette` so Wear OS stays
+on its own true-black OLED theme with zero diff. Material colour schemes live in
 `ui/theme/Theme.kt`.
 
-| Token | Day | Night | Use |
-| --- | --- | --- | --- |
-| `paper` | `#F4F2EE` | `#121110` | Screen and sheet background (`colorScheme.background`/`surface`) |
-| `card` | `#FFFFFF` | `#1D1C1A` | Cards, other people's bubbles, grouped rows |
-| `sunken` | `#EBE7DF` | `#282623` | Wells inside cards, tonal buttons, segmented tracks |
-| `hairline` | `#E2DED6` | `#2E2B28` | Dividers, night card outlines |
-| `ink` | `#141414` | `#F2EFEA` | Text, own bubbles, primary buttons (`colorScheme.primary`) |
-| `onInk` | `#F4F2EE` | `#141414` | Content on ink |
-| `inkMuted` | `#5C5850` | `#B5B0A8` | Secondary text |
-| `inkFaint` | `#6B6760` | `#969188` | Mono labels, placeholders (WCAG AA across paper, card, sunken) |
-| `accentGreen` | `#1B7E36` | `#5BC97A` | Links, connected, success (`colorScheme.secondary`) |
-| `accentRed` | `#C7320A` | `#FF7A59` | Failures, destructive (`colorScheme.error`) |
-| `accentOrange` | `#B54E08` | `#FF9F43` | Self in mentions, unread DMs |
-| `accentPurple` | `#7B42B5` | `#C08CF2` | Nostr reachability |
+| Token | Paper Light | Paper Dark | Matrix Light | Matrix Dark (OLED) | Use |
+| --- | --- | --- | --- | --- | --- |
+| `paper` | `#F4F2EE` | `#121110` | `#FFFFFF` | `#000000` | Screen & sheet background (`colorScheme.background`/`surface`) |
+| `card` | `#FFFFFF` | `#1D1C1A` | `#F2F6F2` | `#0E150E` | Cards, other people's bubbles, grouped rows |
+| `sunken` | `#EBE7DF` | `#282623` | `#E7EDE7` | `#182118` | Wells inside cards, tonal buttons |
+| `hairline` | `#E2DED6` | `#2E2B28` | `#D5E0D5` | `#263626` | Dividers, card outlines (`useCardHairline`) |
+| `ink` | `#141414` | `#F2EFEA` | `#131A13` | `#F5F5F5` | Primary text |
+| `onInk` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `ink` |
+| `inkMuted` | `#5C5850` | `#B5B0A8` | `#4C574C` | `#9AA69A` | Secondary text |
+| `inkFaint` | `#6B6760` | `#969188` | `#616E61` | `#7E8E7E` | Mono labels, timestamps, placeholders |
+| `action` | `#141414` | `#F2EFEA` | `#197E35` | `#32D74B` | Primary buttons, send, switches, chips, cursor, brand mark (`colorScheme.primary`) |
+| `onAction` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `action` |
+| `selfBubble` | `#141414` | `#F2EFEA` | `#197E35` | `#32D74B` | Own chat bubbles & own reaction chips |
+| `onSelfBubble` | `#F4F2EE` | `#141414` | `#FFFFFF` | `#000000` | Content on `selfBubble` |
+| `segmentedTrack` | `#EBE7DF` | `#171614` | `#E7EDE7` | `#080C08` | Segmented control track |
+| `segmentedThumb` | `#FFFFFF` | `#34312D` | `#FFFFFF` | `#163D1D` | Active segmented thumb |
+| `onSegmentedThumb` | `#141414` | `#F2EFEA` | `#14692C` | `#B8F5C1` | Active segmented label |
+| `composerSurface` | `#FFFFFF` | `#1D1C1A` | `#FAFAFA` | `#0B0B0B` | Floating composer pill fill |
+| `composerBorder` | `#E2DED6` | `#2E2B28` | `#CBD6CB` | `#2C392E` | Floating composer pill border |
+| `sectionLabel` | `#6B6760` | `#969188` | `#197E35` | `#32D74B` | Uppercase mono section headers |
+| `accentGreen` | `#1B7E36` | `#5BC97A` | `#197E35` | `#32D74B` | Links, connected, success (`colorScheme.secondary`) |
+| `accentRed` | `#C7320A` | `#FF7A59` | `#D70015` | `#FF453A` | Failures, destructive (`colorScheme.error`) |
+| `accentOrange` | `#B54E08` | `#FF9F43` | `#B85000` | `#FF9F0A` | Self in mentions, unread DMs |
+| `accentPurple` | `#7B42B5` | `#C08CF2` | `#7E3AF2` | `#BF5AF2` | Nostr reachability |
 
-Each accent is paired with an explicit `onAccent*` foreground token (verified by
-`PaperPaletteContrastTest`). `colorScheme.primary` is **ink**, not a hue: Material switches,
-progress indicators and cursors therefore draw in ink. Use `palette.accentGreen` (or
-`colorScheme.secondary`) when something must read as positive.
+Every foreground/background pair across all four palettes—including `onAction`/`action`,
+`onSelfBubble`/`selfBubble`, `onSegmentedThumb`/`segmentedThumb`, `sectionLabel`, and every accent
+on `paper` and `card`—is verified to meet WCAG 2.1 AA (`>= 4.5:1`) in `PaperPaletteContrastTest`.
 
 Type roles are in `ui/theme/Typography.kt`: the Material scale is sans; `PaperType.monoLabel`,
 `monoSection` and `monoValue` are Geist Mono; `PaperType.title` and `display` are the headline
@@ -75,20 +89,20 @@ components:
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: network, private
   chat, about, channels, Place Feed, verification, debug) slide in from the side, so their header
   offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
-  sheets) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers which one
-  they are in; a sheet opened from inside a page still gets its close button.
+  sheets, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
+  which one they are in; a sheet opened from inside a page still gets its close button.
 
 ## Chat transcript
 
-- Other people: white cards, 22dp corners tightening to 8dp where cards of one run meet; a name
+- Other people: `card` bubbles, 22dp corners tightening to 8dp where cards of one run meet; a name
   with a peer-colour dot above the first card of a run.
-- You: solid ink cards with paper-coloured text, aligned to the end.
-- Labels under the last card of a run: `09:16 ✓✓`. A failed send drops out of ink onto a plain
-  card with a warm red hairline, and its label turns red: `⚠ 09:16 NOT DELIVERED`.
-- Images are printed figures: a white frame, a caption line (`IMG · 1600×1200 · 184 KB`) and a
-  thin ink progress bar while sending.
-- Voice notes: a round play button, a bar waveform and a mono duration.
-- Ecash is a perforated paper ticket. Internet media is a dashed placeholder that never loads on
-  its own.
-- Chrome floats: the header is solid paper with a short fade under it, and the composer is its
-  own card with the transcript fading out above it. Neither bar draws a rule.
+- You: `selfBubble` cards (`ink` in Paper, emerald/phosphor green in Matrix) with `onSelfBubble`
+  text, aligned to the end.
+- Labels under the last card of a run: `09:16 ✓✓`. A failed send drops out of `selfBubble` onto a
+  plain `card` with a red hairline, and its label turns red: `⚠ 09:16 NOT DELIVERED`.
+- Images are framed figures with a caption line (`IMG · 1600×1200 · 184 KB`) and a thin progress
+  bar while sending.
+- Voice notes: a round play button, a bar waveform, and a mono duration.
+- Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
+- Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
+  own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.

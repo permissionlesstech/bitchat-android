@@ -799,12 +799,12 @@ private fun ChannelOptionRow(
 private fun ChannelRadio(selected: Boolean) {
     val palette = LocalPaperPalette.current
     val fill by animateColorAsState(
-        targetValue = if (selected) palette.ink else Color.Transparent,
+        targetValue = if (selected) palette.action else Color.Transparent,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "channelRadioFill"
     )
     val ring by animateColorAsState(
-        targetValue = if (selected) palette.ink else palette.inkFaint.copy(alpha = 0.6f),
+        targetValue = if (selected) palette.action else palette.inkFaint.copy(alpha = 0.6f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "channelRadioRing"
     )
@@ -819,7 +819,7 @@ private fun ChannelRadio(selected: Boolean) {
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .background(palette.onInk, CircleShape)
+                    .background(palette.onAction, CircleShape)
             )
         }
     }
@@ -930,7 +930,7 @@ private fun CustomGeohashRow(
             value = customGeohash,
             onValueChange = onGeohashChange,
             textStyle = PaperType.monoValue.copy(fontSize = 15.sp, color = palette.ink),
-            cursorBrush = SolidColor(palette.ink),
+            cursorBrush = SolidColor(palette.action),
             singleLine = true,
             modifier = Modifier
                 .weight(1f)

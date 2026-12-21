@@ -10,7 +10,6 @@ import android.net.Uri
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Hub
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
@@ -110,17 +109,13 @@ import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
-import com.bitchat.android.ui.media.FileMessageItem
-import com.bitchat.android.ui.reactions.ReactionChips
 import com.bitchat.android.ui.reactions.ReactionPickerState
 import com.bitchat.android.ui.reactions.trackReactionHold
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.ChatUiModeManager
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
-import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.replies.QuotedMessagePreview
@@ -351,9 +346,6 @@ fun MessagesList(
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
-    // Collected once here so individual rows never subscribe to the preference flow; a mode
-    // switch simply recomposes the list against the new layout.
-    val bubbles by ChatUiModeManager.modeFlow.collectAsState()
     // Spam let through by the debug bypass; empty unless that debug setting is on.
     val spamFlags by SpamFilter.shared.flagged.collectAsState()
 
@@ -574,7 +566,6 @@ fun MessagesList(
             val topSpacing = MessageGrouping.topSpacingFor(
                 isGrouped = isGrouped,
                 isFirstInList = originalIndex == 0,
-                paper = bubbles.isBubbles,
             )
             // Derived, so opening the picker recomposes the one row it belongs to.
             val isPicking by remember(reactionPicker, message.id) {
@@ -625,7 +616,7 @@ fun MessagesList(
                     )
                     .then(entryModifier)
             ) {
-            if (newDay && bubbles.isBubbles) {
+            if (newDay) {
                 PaperDayDivider(date = message.timestamp)
             }
             MessageItem(
@@ -638,7 +629,6 @@ fun MessagesList(
                 meshService = meshService,
                 mentionPeerIdentities = resolvedMentionPeerIdentities,
                 showSender = !isGrouped,
-                bubbles = bubbles.isBubbles,
                 spamVerdict = spamFlags[message.id],
                 reactions = reactions.byMessageID[message.id].orEmpty(),
                 onToggleReaction = { emoji -> onToggleReaction?.invoke(message, emoji) },
@@ -648,8 +638,7 @@ fun MessagesList(
                     if (reactionPicker != null && pressed.sender != "system") {
                         reactionPicker.open(
                             message = pressed,
-                            alignEnd = bubbles.isBubbles &&
-                                pressed.isFromSelf(currentUserNickname, myPeerID)
+                            alignEnd = pressed.isFromSelf(currentUserNickname, myPeerID)
                         )
                     } else {
                         onMessageLongPress?.invoke(pressed)
@@ -679,14 +668,13 @@ fun MessageItem(
     currentUserNickname: String,
     meshService: MeshService,
     messages: List<BitchatMessage> = emptyList(),
-    /** Whether this is the last message of its author's run (Soft Paper shows the time under it). */
+    /** Whether this is the last message of its author's run (meta label sits under it). */
     endsRun: Boolean = true,
     /** The quote at the top of a reply, or null for any other message. */
     shownQuote: ShownQuote? = null,
     onQuoteClick: () -> Unit = {},
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
     showSender: Boolean = true,
-    bubbles: Boolean = false,
     /** Set when the spam filter's debug bypass let this message through; tints the row red. */
     spamVerdict: SpamVerdict? = null,
     reactions: List<MessageReaction> = emptyList(),
@@ -710,15 +698,11 @@ fun MessageItem(
     }
 
     val latestToggleReaction by rememberUpdatedState(onToggleReaction)
-    val rowContext = remember(endsRun, bubbles, reactions) {
+    val rowContext = remember(endsRun, reactions) {
         PaperRowContext(
             endsRun = endsRun,
-            reactions = if (bubbles) reactions else emptyList(),
-            onToggleReaction = if (bubbles) {
-                { emoji -> latestToggleReaction?.invoke(emoji) }
-            } else {
-                null
-            },
+            reactions = reactions,
+            onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
         )
     }
 
@@ -729,64 +713,23 @@ fun MessageItem(
             .then(spamModifier),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            CompositionLocalProvider(LocalPaperRowContext provides rowContext) {
-                // Provide a small end padding for own private messages so overlay doesn't cover text.
-                // Bubble mode draws the status beneath the card instead, so no inset is needed.
-                val endPad = if (!bubbles && message.isPrivate && message.sender == currentUserNickname) 16.dp else 0.dp
-                MessageTextWithClickableNicknames(
-                    message = message,
-                    messages = messages,
-                    shownQuote = shownQuote,
-                    onQuoteClick = onQuoteClick,
-                    currentUserNickname = currentUserNickname,
-                    meshService = meshService,
-                    mentionPeerIdentities = mentionPeerIdentities,
-                    colorScheme = colorScheme,
-                    timeFormatter = timeFormatter,
-                    showSender = showSender,
-                    bubbles = bubbles,
-                    onNicknameClick = onNicknameClick,
-                    onMessageLongPress = onMessageLongPress,
-                    onCancelTransfer = onCancelTransfer,
-                    onImageClick = onImageClick,
-                    imageGallery = imageGallery,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = endPad)
-                )
-            }
-
-            // Delivery status for private messages (overlay, non-displacing) in the Matrix
-            // transcript. Soft Paper shows it in the meta label under the card.
-            if (!bubbles && message.isPrivate && message.sender == currentUserNickname) {
-                message.deliveryStatus?.let { status ->
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 2.dp)
-                    ) {
-                        DeliveryStatusIcon(status = status)
-                    }
-                }
-            }
-        }
-
-        if (!bubbles) {
-            AnimatedRowSlot(
-                if (reactions.isNotEmpty()) {
-                    {
-                        ReactionChips(
-                            reactions = reactions,
-                            onToggle = { emoji -> onToggleReaction?.invoke(emoji) },
-                            overlapBubble = false,
-                            alignEnd = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                } else {
-                    null
-                }
+        CompositionLocalProvider(LocalPaperRowContext provides rowContext) {
+            MessageTextWithClickableNicknames(
+                message = message,
+                messages = messages,
+                shownQuote = shownQuote,
+                onQuoteClick = onQuoteClick,
+                currentUserNickname = currentUserNickname,
+                meshService = meshService,
+                mentionPeerIdentities = mentionPeerIdentities,
+                timeFormatter = timeFormatter,
+                showSender = showSender,
+                onNicknameClick = onNicknameClick,
+                onMessageLongPress = onMessageLongPress,
+                onCancelTransfer = onCancelTransfer,
+                onImageClick = onImageClick,
+                imageGallery = imageGallery,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -816,37 +759,31 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-    private fun MessageTextWithClickableNicknames(
-        message: BitchatMessage,
-        messages: List<BitchatMessage>,
-        shownQuote: ShownQuote?,
-        onQuoteClick: () -> Unit,
-        currentUserNickname: String,
-        meshService: MeshService,
-        mentionPeerIdentities: Map<String, PeerIdentity>,
-        colorScheme: ColorScheme,
-        timeFormatter: SimpleDateFormat,
-        showSender: Boolean,
-        bubbles: Boolean = false,
-        onNicknameClick: ((String) -> Unit)?,
-        onMessageLongPress: ((BitchatMessage) -> Unit)?,
-        onCancelTransfer: ((BitchatMessage) -> Unit)?,
-        onImageClick: ((String, List<String>, Int) -> Unit)?,
-        imageGallery: List<String> = emptyList(),
-        modifier: Modifier = Modifier
-    ) {
-    val palette = LocalPaperPalette.current
-
+private fun MessageTextWithClickableNicknames(
+    message: BitchatMessage,
+    messages: List<BitchatMessage>,
+    shownQuote: ShownQuote?,
+    onQuoteClick: () -> Unit,
+    currentUserNickname: String,
+    meshService: MeshService,
+    mentionPeerIdentities: Map<String, PeerIdentity>,
+    timeFormatter: SimpleDateFormat,
+    showSender: Boolean,
+    onNicknameClick: ((String) -> Unit)?,
+    onMessageLongPress: ((BitchatMessage) -> Unit)?,
+    onCancelTransfer: ((BitchatMessage) -> Unit)?,
+    onImageClick: ((String, List<String>, Int) -> Unit)?,
+    imageGallery: List<String> = emptyList(),
+    modifier: Modifier = Modifier
+) {
     // Received media that has not been downloaded yet
     if (message.remoteMedia != null) {
         com.bitchat.android.ui.media.RemoteMediaMessageItem(
             message = message,
             currentUserNickname = currentUserNickname,
             myPeerID = meshService.myPeerID,
-            colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             showSender = showSender,
-            bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
             modifier = modifier
@@ -861,10 +798,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             messages = messages,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
-            colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             showSender = showSender,
-            bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
             onCancelTransfer = onCancelTransfer,
@@ -881,10 +816,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             message = message,
             currentUserNickname = currentUserNickname,
             meshService = meshService,
-            colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             showSender = showSender,
-            bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
             onCancelTransfer = onCancelTransfer,
@@ -894,7 +827,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
     }
 
     // File special rendering
-    if (message.type == BitchatMessageType.File && bubbles) {
+    if (message.type == BitchatMessageType.File) {
         com.bitchat.android.ui.media.PaperFileMessage(
             message = message,
             currentUserNickname = currentUserNickname,
@@ -906,121 +839,6 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             onCancelTransfer = onCancelTransfer,
             modifier = modifier,
         )
-        return
-    }
-    if (message.type == BitchatMessageType.File) {
-        val path = message.content.trim()
-        // Derive sending progress if applicable
-        val (overrideProgress, _) = when (val st = message.deliveryStatus) {
-            is com.bitchat.android.model.DeliveryStatus.PartiallyDelivered -> {
-                if (st.total > 0 && st.reached < st.total) {
-                    (st.reached.toFloat() / st.total.toFloat()) to null
-                } else null to null
-            }
-            else -> null to null
-        }
-        Column(
-            modifier = modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            // Header: nickname + timestamp line above the file, identical styling to text messages
-            val headerText = formatMessageHeaderAnnotatedString(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                myPeerID = meshService.myPeerID,
-                palette = palette,
-                contentColor = colorScheme.onSurface,
-                timeFormatter = timeFormatter,
-                includeSender = showSender
-            )
-            val haptic = LocalHapticFeedback.current
-            AnnotatedClickableText(
-                text = headerText,
-                annotationTags = listOf("nickname_click"),
-                onAnnotationClick = { tag, item ->
-                    if (tag == "nickname_click" && onNicknameClick != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNicknameClick.invoke(item)
-                        true
-                    } else {
-                        false
-                    }
-                },
-                onLongPress = { onMessageLongPress?.invoke(message) },
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurface,
-            )
-
-            // Read name and size off the main thread; bytes load only when the viewer opens.
-            val packet by produceState<com.bitchat.android.model.BitchatFilePacket?>(
-                initialValue = remember(path) {
-                    val name = java.io.File(path).name.ifBlank { path }
-                    com.bitchat.android.model.BitchatFilePacket(
-                        fileName = name,
-                        fileSize = 0L,
-                        mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(name),
-                        content = ByteArray(0),
-                    )
-                },
-                key1 = path,
-            ) {
-                value = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val file = java.io.File(path)
-                        if (file.isFile) {
-                            com.bitchat.android.model.BitchatFilePacket(
-                                fileName = file.name,
-                                fileSize = file.length(),
-                                mimeType = com.bitchat.android.features.file.FileUtils.getMimeTypeFromExtension(file.name),
-                                content = ByteArray(0),
-                            )
-                        } else null
-                    }.getOrNull()
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Start
-            ) {
-                val resolved = packet
-                if (resolved != null) {
-                    val showCancel = message.sender == currentUserNickname && (message.deliveryStatus is DeliveryStatus.PartiallyDelivered)
-                    FileMessageItem(
-                        packet = resolved,
-                        contentPath = path,
-                        sendProgress = overrideProgress,
-                        onFileClick = {},
-                        onLongClick = onMessageLongPress?.let {
-                            {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                it(message)
-                            }
-                        },
-                        trailing = if (showCancel) {
-                            {
-                                PaperIconButton(
-                                    icon = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.cd_cancel),
-                                    onClick = { onCancelTransfer?.invoke(message) },
-                                    size = 30.dp,
-                                    iconSize = 15.dp,
-                                    elevated = false,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.file_unavailable),
-                        fontFamily = BitchatFontFamily,
-                        color = palette.inkFaint
-                    )
-                }
-            }
-        }
         return
     }
 
@@ -1036,9 +854,7 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             currentUserNickname = currentUserNickname,
             meshService = meshService,
             mentionPeerIdentities = mentionPeerIdentities,
-            colorScheme = colorScheme,
             timeFormatter = timeFormatter,
-            bubbles = bubbles,
             showSender = showSender,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
@@ -1047,40 +863,12 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
         return
     }
 
-    if (message.sender == "system" && bubbles) {
+    if (message.sender == "system") {
         PaperSystemLine(
             message = message,
             timeFormatter = timeFormatter,
             onLongPress = { onMessageLongPress?.invoke(message) },
             modifier = modifier,
-        )
-    } else if (message.sender == "system") {
-        // Background narration: `// Tor started. Routing all chats…`
-        val annotatedText = remember(message, colorScheme.onSurface) {
-            formatSystemMessage(
-                message = message,
-                contentColor = colorScheme.onSurface,
-                timeFormatter = timeFormatter
-            )
-        }
-
-        val haptic = LocalHapticFeedback.current
-        Text(
-            text = annotatedText,
-            modifier = modifier.pointerInput(message) {
-                detectTapGestures(
-                    onLongPress = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMessageLongPress?.invoke(message)
-                    }
-                )
-            },
-            fontFamily = BitchatFontFamily,
-            softWrap = true,
-            overflow = TextOverflow.Visible,
-            style = ChatVisualTokens.SystemActionStyle.copy(
-                color = colorScheme.onSurface.copy(alpha = ChatVisualTokens.MutedTextAlpha),
-            )
         )
     } else {
         TextMessageLayout(
@@ -1090,10 +878,8 @@ private fun SpamVerdict.debugLabel(): String = when (this) {
             currentUserNickname = currentUserNickname,
             meshService = meshService,
             mentionPeerIdentities = mentionPeerIdentities,
-            colorScheme = colorScheme,
             timeFormatter = timeFormatter,
             showSender = showSender,
-            bubbles = bubbles,
             onNicknameClick = onNicknameClick,
             onMessageLongPress = onMessageLongPress,
             modifier = modifier,
@@ -1107,37 +893,20 @@ internal fun TextMessageLayout(
     currentUserNickname: String,
     meshService: MeshService,
     mentionPeerIdentities: Map<String, PeerIdentity> = emptyMap(),
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
-    bubbles: Boolean = false,
     shownQuote: ShownQuote? = null,
     onQuoteClick: () -> Unit = {},
     bodyContent: String = shownQuote?.quote?.body ?: message.content,
 ) {
-    val palette = LocalPaperPalette.current
     val myPeerId = meshService.myPeerID
     val displayMessage = remember(message, bodyContent) {
         if (bodyContent == message.content) message else message.copy(content = bodyContent)
     }
-    val senderText = remember(message, currentUserNickname, myPeerId, palette) {
-        formatTextMessageSender(
-            message = message,
-            currentUserNickname = currentUserNickname,
-            myPeerID = myPeerId,
-            palette = palette,
-        )
-    }
     val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
-    val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val handleLongPress: () -> Unit = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onMessageLongPress?.invoke(message)
-    }
     val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
         {
             val quoted = shown.quoted
@@ -1155,125 +924,21 @@ internal fun TextMessageLayout(
         }
     }
 
-    if (bubbles) {
-        PaperTextMessage(
-            message = message,
-            displayMessage = displayMessage,
-            currentUserNickname = currentUserNickname,
-            myPeerID = myPeerId,
-            mentionPeerIdentities = mentionPeerIdentities,
-            quoteBlock = quoteBlock,
-            isSelf = isSelf,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            // PaperMessageFrame triggers the long-press haptic itself.
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-        )
-        return
-    }
-
-    // Matrix transcript: the timestamp trails the body rather than occupying its own column.
-    val bodyText = remember(
-        displayMessage,
-        currentUserNickname,
-        palette,
-        colorScheme.onSurface,
-        colorScheme.secondary,
-        mentionPeerIdentities,
-        timeFormatter,
-        bubbles,
-        isSelf
-    ) {
-        formatTextMessageBody(
-            message = displayMessage,
-            currentUserNickname = currentUserNickname,
-            palette = palette,
-            contentColor = colorScheme.onSurface,
-            linkColor = colorScheme.secondary,
-            mentionPeerIdentities = mentionPeerIdentities,
-            timeFormatter = timeFormatter,
-            includeTimestamp = true,
-        )
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(MessageGrouping.SENDER_TO_BODY_SPACING),
-    ) {
-        if (showSender) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = MessageGrouping.SENDER_TOP_PADDING),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (message.isBridged) {
-                    Icon(
-                        imageVector = Icons.Filled.Hub,
-                        contentDescription = stringResource(R.string.cd_bridged_message),
-                        tint = palette.accentPurple,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-                AnnotatedClickableText(
-                    text = senderText,
-                    annotationTags = listOf("nickname_click"),
-                    onAnnotationClick = { tag, item ->
-                        if (tag == "nickname_click" && !isSelf && onNicknameClick != null) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onNicknameClick.invoke(item)
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    onLongPress = handleLongPress,
-                    modifier = Modifier.weight(1f, fill = false),
-                    fontFamily = BitchatFontFamily,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MessageSenderTextStyle.copy(
-                        fontFamily = BitchatFontFamily,
-                        fontSize = ChatVisualTokens.MatrixBodyFontSize,
-                    ),
-                )
-            }
-        }
-
-        quoteBlock?.let { quote ->
-            Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { quote() }
-        }
-
-        AnnotatedClickableText(
-            text = bodyText,
-            annotationTags = listOf("geohash_click", "url_click"),
-            onAnnotationClick = { tag, item ->
-                when (tag) {
-                    "geohash_click" -> {
-                        navigateToGeohash(context, item)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        true
-                    }
-
-                    "url_click" -> {
-                        openMessageUrl(context, item)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        true
-                    }
-
-                    else -> false
-                }
-            },
-            onLongPress = handleLongPress,
-            fontFamily = BitchatFontFamily,
-            softWrap = true,
-            overflow = TextOverflow.Visible,
-            style = ChatVisualTokens.MatrixBodyStyle.copy(color = colorScheme.onSurface),
-        )
-    }
+    PaperTextMessage(
+        message = message,
+        displayMessage = displayMessage,
+        currentUserNickname = currentUserNickname,
+        myPeerID = myPeerId,
+        mentionPeerIdentities = mentionPeerIdentities,
+        quoteBlock = quoteBlock,
+        isSelf = isSelf,
+        showSender = showSender,
+        timeFormatter = timeFormatter,
+        onNicknameClick = onNicknameClick,
+        // PaperMessageFrame triggers the long-press haptic itself.
+        onLongPress = { onMessageLongPress?.invoke(message) },
+        modifier = modifier,
+    )
 }
 
 /**
@@ -1369,7 +1034,6 @@ private fun PaperTextMessage(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CashuMessageContent(
     message: BitchatMessage,
@@ -1379,9 +1043,7 @@ private fun CashuMessageContent(
     currentUserNickname: String,
     meshService: MeshService,
     mentionPeerIdentities: Map<String, PeerIdentity>,
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
-    bubbles: Boolean = false,
     showSender: Boolean = true,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
@@ -1392,98 +1054,44 @@ private fun CashuMessageContent(
             .replace("cashu:$token", "", ignoreCase = true)
             .replace(token, "")
     }.trim()
-    if (bubbles) {
-        val myPeerId = meshService.myPeerID
-        val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
-        val displayMessage = remember(message, remainingText) { message.copy(content = remainingText) }
-        val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
-            {
-                val quoted = shown.quoted
-                QuotedMessagePreview(
-                    quote = shown.quote,
-                    accent = quoteAccentColor(
-                        quotedSender = shown.quote.quotedSender,
-                        quoted = quoted,
-                        isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
-                            ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
-                    ),
-                    onClick = onQuoteClick,
-                    onLongPress = { onMessageLongPress?.invoke(message) },
-                )
-            }
-        }
-        PaperTextMessage(
-            message = message,
-            displayMessage = displayMessage,
-            currentUserNickname = currentUserNickname,
-            myPeerID = myPeerId,
-            mentionPeerIdentities = mentionPeerIdentities,
-            quoteBlock = quoteBlock,
-            isSelf = isSelf,
-            showSender = showSender,
-            timeFormatter = timeFormatter,
-            onNicknameClick = onNicknameClick,
-            onLongPress = { onMessageLongPress?.invoke(message) },
-            modifier = modifier,
-            below = {
-                tokens.forEach { token ->
-                    CashuPaymentChip(token, modifier = Modifier.padding(top = 6.dp))
-                }
-            },
-        )
-        return
-    }
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        if (remainingText.isBlank() && shownQuote == null) {
-            val palette = LocalPaperPalette.current
-            val headerText = formatMessageHeaderAnnotatedString(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                myPeerID = meshService.myPeerID,
-                palette = palette,
-                contentColor = colorScheme.onSurface,
-                timeFormatter = timeFormatter,
-                includeSender = showSender
-            )
-            val haptic = LocalHapticFeedback.current
-            AnnotatedClickableText(
-                text = headerText,
-                annotationTags = listOf("nickname_click"),
-                onAnnotationClick = { tag, item ->
-                    if (tag == "nickname_click" && onNicknameClick != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNicknameClick.invoke(item)
-                        true
-                    } else {
-                        false
-                    }
-                },
+    val myPeerId = meshService.myPeerID
+    val isSelf = message.isFromSelf(currentUserNickname, myPeerId)
+    val displayMessage = remember(message, remainingText) { message.copy(content = remainingText) }
+    val quoteBlock: (@Composable () -> Unit)? = shownQuote?.let { shown ->
+        {
+            val quoted = shown.quoted
+            QuotedMessagePreview(
+                quote = shown.quote,
+                accent = quoteAccentColor(
+                    quotedSender = shown.quote.quotedSender,
+                    quoted = quoted,
+                    isOwnName = quoted?.isFromSelf(currentUserNickname, myPeerId)
+                        ?: shown.quote.quotedSender.equals(currentUserNickname, ignoreCase = true)
+                ),
+                onClick = onQuoteClick,
                 onLongPress = { onMessageLongPress?.invoke(message) },
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurface,
-            )
-        } else {
-            TextMessageLayout(
-                message = message,
-                currentUserNickname = currentUserNickname,
-                meshService = meshService,
-                mentionPeerIdentities = mentionPeerIdentities,
-                colorScheme = colorScheme,
-                timeFormatter = timeFormatter,
-                showSender = showSender,
-                bubbles = bubbles,
-                onNicknameClick = onNicknameClick,
-                onMessageLongPress = onMessageLongPress,
-                shownQuote = shownQuote,
-                onQuoteClick = onQuoteClick,
-                bodyContent = remainingText,
             )
         }
-        tokens.forEach { token -> CashuPaymentChip(token) }
     }
+    PaperTextMessage(
+        message = message,
+        displayMessage = displayMessage,
+        currentUserNickname = currentUserNickname,
+        myPeerID = myPeerId,
+        mentionPeerIdentities = mentionPeerIdentities,
+        quoteBlock = quoteBlock,
+        isSelf = isSelf,
+        showSender = showSender,
+        timeFormatter = timeFormatter,
+        onNicknameClick = onNicknameClick,
+        onLongPress = { onMessageLongPress?.invoke(message) },
+        modifier = modifier,
+        below = {
+            tokens.forEach { token ->
+                CashuPaymentChip(token, modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

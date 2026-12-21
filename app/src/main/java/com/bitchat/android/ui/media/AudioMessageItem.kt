@@ -2,23 +2,17 @@ package com.bitchat.android.ui.media
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
-import androidx.compose.material3.ColorScheme
 import java.text.SimpleDateFormat
 import androidx.compose.ui.platform.LocalContext
 
@@ -27,14 +21,12 @@ fun AudioMessageItem(
     message: BitchatMessage,
     currentUserNickname: String,
     meshService: MeshService,
-    colorScheme: ColorScheme,
     timeFormatter: SimpleDateFormat,
     onNicknameClick: ((String) -> Unit)?,
     onMessageLongPress: ((BitchatMessage) -> Unit)?,
     onCancelTransfer: ((BitchatMessage) -> Unit)?,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
-    bubbles: Boolean = false
 ) {
     val context = LocalContext.current
     val liveMessageIDs by com.bitchat.android.features.voice.LiveVoiceManager
@@ -50,22 +42,20 @@ fun AudioMessageItem(
         }
         else -> null to null
     }
-    MediaMessageLayout(
+    MediaBubbleShell(
         message = message,
         currentUserNickname = currentUserNickname,
         myPeerID = meshService.myPeerID,
-        colorScheme = colorScheme,
-        timeFormatter = timeFormatter,
         showSender = showSender,
-        bubbles = bubbles,
+        timeFormatter = timeFormatter,
         onNicknameClick = onNicknameClick,
-        onMessageLongPress = onMessageLongPress,
+        onLongPress = { onMessageLongPress?.invoke(message) },
         modifier = modifier,
     ) {
         // One width for the whole row, so the live label and the cancel button take their room
         // from the waveform rather than widening the card while the note is going out.
         Row(
-            modifier = if (bubbles) Modifier.width(232.dp) else Modifier.fillMaxWidth(),
+            modifier = Modifier.width(232.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isLive) {

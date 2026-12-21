@@ -72,7 +72,7 @@ fun PaperButton(
 ) {
     val palette = LocalPaperPalette.current
     val (container, content, border) = when (style) {
-        PaperButtonStyle.Primary -> Triple(palette.ink, palette.onInk, null)
+        PaperButtonStyle.Primary -> Triple(palette.action, palette.onAction, null)
         PaperButtonStyle.Secondary -> Triple(Color.Transparent, palette.ink, BorderStroke(1.5.dp, palette.ink))
         PaperButtonStyle.Tonal -> Triple(palette.sunken, palette.ink, null)
         PaperButtonStyle.Destructive -> Triple(palette.accentRed, palette.onAccentRed, null)
@@ -81,19 +81,30 @@ fun PaperButton(
     val interactive = enabled && !loading
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, pressedScale = 0.96f)
+    val disabledFilled = !enabled && !loading &&
+        (style == PaperButtonStyle.Primary || style == PaperButtonStyle.Destructive)
     val containerAlpha = when {
         loading -> 0.72f
         enabled -> 1f
         else -> 0.38f
     }
-    val contentAlpha = if (enabled || loading) 1f else 0.38f
+    val effectiveContainer = if (disabledFilled) {
+        palette.sunken
+    } else {
+        container.copy(alpha = container.alpha * containerAlpha)
+    }
+    val effectiveContent = when {
+        disabledFilled -> palette.inkFaint
+        enabled || loading -> content
+        else -> content.copy(alpha = 0.38f)
+    }
     Row(
         modifier = modifier
             .then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier)
             .scale(scale)
             .heightIn(min = if (compact) 36.dp else 48.dp)
             .clip(PaperShapes.Pill)
-            .background(container.copy(alpha = container.alpha * containerAlpha), PaperShapes.Pill)
+            .background(effectiveContainer, PaperShapes.Pill)
             .then(
                 if (border != null) {
                     Modifier.border(border.width, palette.ink.copy(alpha = containerAlpha), PaperShapes.Pill)
@@ -116,7 +127,7 @@ fun PaperButton(
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(if (compact) 14.dp else 16.dp),
-                color = content,
+                color = effectiveContent,
                 trackColor = Color.Transparent,
                 strokeWidth = 2.dp,
                 strokeCap = StrokeCap.Round,
@@ -126,7 +137,7 @@ fun PaperButton(
             Icon(
                 leadingIcon,
                 contentDescription = null,
-                tint = content.copy(alpha = contentAlpha),
+                tint = effectiveContent,
                 modifier = Modifier.size(if (compact) 16.dp else 18.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -138,7 +149,7 @@ fun PaperButton(
             } else {
                 MaterialTheme.typography.labelLarge
             },
-            color = content.copy(alpha = contentAlpha),
+            color = effectiveContent,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -169,8 +180,8 @@ fun PaperIconButton(
     val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
-    val bg = container ?: if (filled) palette.ink else palette.card
-    val fg = tint ?: if (filled) palette.onInk else palette.ink
+    val bg = container ?: if (filled) palette.action else palette.card
+    val fg = tint ?: if (filled) palette.onAction else palette.ink
     Box(
         modifier = modifier
             .then(if (enforceMinTouchTarget) Modifier.minimumInteractiveComponentSize() else Modifier)

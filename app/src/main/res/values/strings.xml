@@ -400,6 +400,7 @@
   <string name="about_light">Light</string>
   <string name="about_dark">Dark</string>
   <string name="chat_ui_matrix">Matrix</string>
+  <string name="chat_ui_paper" tools:ignore="MissingTranslation">Paper</string>
   <string name="chat_ui_bubbles">Bubbles</string>
   <string name="about_pow">Proof of Work</string>
   <string name="about_pow_off">PoW Off</string>

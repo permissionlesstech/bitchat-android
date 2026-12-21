@@ -99,7 +99,7 @@ class BitchatApplication : Application() {
         // Initialize theme preference
         ThemePreferenceManager.init(this)
 
-        // Initialize chat UI mode (matrix transcript vs bubbles)
+        // Initialize visual theme style (Paper vs Matrix)
         com.bitchat.android.ui.theme.ChatUiModeManager.init(this)
 
         // Initialize debug preference manager (persists debug toggles)

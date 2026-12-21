@@ -105,6 +105,7 @@ internal fun AboutSectionLabel(
 ) {
     MonoLabel(
         text = text,
+        color = LocalPaperPalette.current.sectionLabel,
         style = PaperType.monoSection,
         modifier = modifier.padding(
             start = AboutHorizontalPadding + 6.dp,
@@ -189,13 +190,13 @@ internal fun AboutHero(
             Box(
                 modifier = Modifier
                     .size(60.dp)
-                    .background(palette.ink, RoundedCornerShape(18.dp)),
+                    .background(palette.action, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = BitChatIcon,
                     contentDescription = null,
-                    tint = palette.onInk,
+                    tint = palette.onAction,
                     modifier = Modifier.size(36.dp)
                 )
             }

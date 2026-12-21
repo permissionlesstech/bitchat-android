@@ -84,7 +84,12 @@ fun PaperSectionHeader(
             .semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MonoLabel(text = text, style = PaperType.monoSection, modifier = Modifier.weight(1f))
+        MonoLabel(
+            text = text,
+            color = LocalPaperPalette.current.sectionLabel,
+            style = PaperType.monoSection,
+            modifier = Modifier.weight(1f),
+        )
         trailing?.invoke(this)
     }
 }

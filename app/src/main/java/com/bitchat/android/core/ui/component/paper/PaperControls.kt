@@ -50,12 +50,12 @@ fun PaperChip(
 ) {
     val palette = LocalPaperPalette.current
     val bg by animateColorAsState(
-        if (selected) palette.ink else palette.card,
+        if (selected) palette.action else palette.card,
         tween(BitchatMotion.STANDARD_MS),
         label = "chipBg",
     )
     val fg by animateColorAsState(
-        if (selected) palette.onInk else palette.ink,
+        if (selected) palette.onAction else palette.ink,
         tween(BitchatMotion.STANDARD_MS),
         label = "chipFg",
     )
@@ -99,17 +99,13 @@ fun <T> PaperSegmented(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPaperPalette.current
-    // In dark mode `sunken` is lighter than `card`, so a `card` thumb would look recessed.
-    // Use a recessed dark track with a hairline outline and a distinctly lifted thumb instead.
-    val trackColor = if (palette.isDark) Color(0xFF171614) else palette.sunken
-    val selectedColor = if (palette.isDark) Color(0xFF34312D) else palette.card
     Row(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup()
-            .background(trackColor, PaperShapes.Pill)
+            .background(palette.segmentedTrack, PaperShapes.Pill)
             .then(
-                if (palette.isDark) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
+                if (palette.useCardHairline) Modifier.border(1.dp, palette.hairline, PaperShapes.Pill) else Modifier
             )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -117,7 +113,7 @@ fun <T> PaperSegmented(
         options.forEach { option ->
             val isSelected = option == selected
             val contentColor by animateColorAsState(
-                targetValue = if (isSelected) palette.ink else palette.inkMuted,
+                targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
                 animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                 label = "segmentedLabel",
             )
@@ -127,7 +123,12 @@ fun <T> PaperSegmented(
                     .height(40.dp)
                     .then(
                         if (isSelected) {
-                            Modifier.paperSurface(palette, PaperShapes.Pill, selectedColor, PaperElevation.Raised)
+                            Modifier.paperSurface(
+                                palette,
+                                PaperShapes.Pill,
+                                palette.segmentedThumb,
+                                PaperElevation.Raised,
+                            )
                         } else {
                             Modifier.clip(PaperShapes.Pill)
                         },
@@ -168,13 +169,13 @@ fun PaperSwitch(
         modifier = modifier,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = palette.onInk,
-            checkedTrackColor = palette.ink,
-            checkedBorderColor = palette.ink,
+            checkedThumbColor = palette.onAction,
+            checkedTrackColor = palette.action,
+            checkedBorderColor = palette.action,
             uncheckedThumbColor = palette.card,
             uncheckedTrackColor = palette.sunken,
             uncheckedBorderColor = palette.hairline,
-            disabledCheckedTrackColor = palette.ink.copy(alpha = 0.3f),
+            disabledCheckedTrackColor = palette.action.copy(alpha = 0.3f),
             disabledUncheckedTrackColor = palette.sunken.copy(alpha = 0.6f),
         ),
     )
@@ -188,9 +189,9 @@ fun paperTextFieldColors(): TextFieldColors {
         focusedContainerColor = palette.card,
         unfocusedContainerColor = palette.card,
         disabledContainerColor = palette.sunken,
-        focusedBorderColor = palette.ink,
+        focusedBorderColor = palette.action,
         unfocusedBorderColor = palette.hairline,
-        cursorColor = palette.ink,
+        cursorColor = palette.action,
         focusedTextColor = palette.ink,
         unfocusedTextColor = palette.ink,
         focusedPlaceholderColor = palette.inkFaint,
@@ -214,7 +215,7 @@ fun PaperProgressBar(
     color: Color? = null,
 ) {
     val palette = LocalPaperPalette.current
-    val fill = color ?: palette.ink
+    val fill = color ?: palette.action
     if (fraction == null) {
         LinearProgressIndicator(
             modifier = modifier
