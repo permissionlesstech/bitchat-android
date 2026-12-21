@@ -4,6 +4,7 @@ import android.util.Log
 import com.bitchat.android.R
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.InternetMediaSender
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatFilePacket
@@ -136,8 +137,13 @@ class MediaSendingManager(
         return true
     }
 
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        sendFile(toPeerIDOrNull, channelOrNull, filePath) {
+    fun sendVoiceNote(
+        toPeerIDOrNull: String?,
+        channelOrNull: String?,
+        filePath: String,
+        walkieOptions: WalkieMediaSendOptions? = null
+    ) =
+        sendFile(toPeerIDOrNull, channelOrNull, filePath, walkieOptions) {
             LiveVoiceManager.outgoingVoiceNoteName(it.name) to "audio/mp4"
         }
 
@@ -155,6 +161,7 @@ class MediaSendingManager(
         toPeerIDOrNull: String?,
         channelOrNull: String?,
         filePath: String,
+        walkieOptions: WalkieMediaSendOptions? = null,
         nameAndMimeType: (java.io.File) -> Pair<String, String>
     ) {
         scope.launch {
@@ -179,7 +186,7 @@ class MediaSendingManager(
 
                 val messageType = FileUtils.messageTypeForMime(filePacket.mimeType)
                 if (toPeerIDOrNull != null) {
-                    sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType)
+                    sendPrivateFile(toPeerIDOrNull, filePacket, filePath, messageType, walkieOptions)
                 } else {
                     sendPublicFile(channelOrNull, filePacket, filePath, messageType)
                 }
@@ -199,10 +206,11 @@ class MediaSendingManager(
         toPeerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
         if (GroupIds.isGroup(toPeerID)) {
-            sendGroupFile(toPeerID, filePacket, filePath, messageType)
+            sendGroupFile(toPeerID, filePacket, filePath, messageType, walkieOptions)
             return
         }
         val recipient = PrivateMediaRecipientResolver.resolve(toPeerID, meshService)
@@ -261,7 +269,8 @@ class MediaSendingManager(
         conversationID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ) {
         if (messageType != BitchatMessageType.Audio) {
             addPrivateMediaSystemMessage(
@@ -269,7 +278,7 @@ class MediaSendingManager(
             )
             return
         }
-        if (!sendOverInternet(conversationID, filePacket, filePath, messageType)) {
+        if (!sendOverInternet(conversationID, filePacket, filePath, messageType, walkieOptions)) {
             // We left the group while speaking, so what was said is for nobody any more.
             withContext(mediaWorkDispatcher) { java.io.File(filePath).delete() }
         }
@@ -283,7 +292,8 @@ class MediaSendingManager(
         peerID: String,
         filePacket: BitchatFilePacket,
         filePath: String,
-        messageType: BitchatMessageType
+        messageType: BitchatMessageType,
+        walkieOptions: WalkieMediaSendOptions? = null
     ): Boolean {
         if (!internetMedia.canReach(peerID)) return false
         val rejectionReason = internetMedia.rejectionReason(filePacket)
@@ -299,7 +309,11 @@ class MediaSendingManager(
             id = messageID,
             wireMessageID = messageID
         ) ?: return true
-        internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        if (walkieOptions != null) {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket, walkieOptions)
+        } else {
+            internetMedia.send(peerID, recipientNickname.orEmpty(), messageID, filePacket)
+        }
         return true
     }
 

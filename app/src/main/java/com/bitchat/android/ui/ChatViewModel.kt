@@ -11,8 +11,11 @@ import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
+import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
+import com.bitchat.android.features.voice.VoiceBurstPacket
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.geohash.GeohashBookmarksStore
@@ -21,6 +24,7 @@ import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshService
@@ -52,11 +56,17 @@ import com.bitchat.android.ui.session.GroupChatSession
 import com.bitchat.android.ui.session.MeshAccess
 import com.bitchat.android.ui.session.MessageSender
 import com.bitchat.android.ui.session.PrivateChatSession
+import com.bitchat.android.ui.walkie.WalkieRecordedClip
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 import kotlin.random.Random
 import com.bitchat.android.services.DataManager
@@ -389,6 +399,17 @@ class ChatViewModel @Inject constructor(
     val geohashParticipantCounts: StateFlow<Map<String, Int>> = state.geohashParticipantCounts
     val replyTargets: StateFlow<Map<String, ReplyTarget>> = messageSender.replyTargets
     val bridgeUiState: StateFlow<BridgeUiState> = bridgeRuntime.uiState
+    val isNostrConnected: StateFlow<Boolean> = run {
+        val relays = NostrRelayManager.getInstance(getApplication())
+        relays.relays
+            .map(relays::isDirectMessageRelayConnected)
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000L),
+                initialValue = relays.isDirectMessageRelayConnected
+            )
+    }
 
     fun setBridgeEnabled(enabled: Boolean) {
         bridgeRuntime.setEnabled(enabled)
@@ -399,12 +420,56 @@ class ChatViewModel @Inject constructor(
     }
 
     // MARK: - Media & Voice
-    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) =
-        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath)
+    fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
+        val context = getApplication<Application>().applicationContext
+        val walkieOptions = if (
+            GroupIds.isGroup(toPeerIDOrNull) &&
+            LiveVoicePreferences.isEnabled(context)
+        ) {
+            LiveVoiceManager.burstIDFromVoiceFileName(File(filePath).name)?.let { burstIDHex ->
+                WalkieMediaSendOptions(
+                    walkiePtt = WalkiePttPayload.fromBurstIdHex(burstIDHex),
+                    streamedLiveOverMesh = canStreamLiveVoice(toPeerIDOrNull)
+                )
+            }
+        } else {
+            null
+        }
+        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, filePath, walkieOptions)
+    }
+
+    fun sendWalkieVoiceClip(
+        toPeerIDOrNull: String?,
+        channelOrNull: String?,
+        clip: WalkieRecordedClip
+    ) {
+        val context = getApplication<Application>().applicationContext
+        val burstIDHex = clip.burstIDHex
+        val walkieOptions = if (
+            GroupIds.isGroup(toPeerIDOrNull) &&
+            LiveVoicePreferences.isEnabled(context) &&
+            burstIDHex != null
+        ) {
+            val ptt = WalkiePttPayload.fromBurstIdHex(burstIDHex, clip.durationMs)
+            WalkieMediaSendOptions(
+                walkiePtt = ptt,
+                streamedLiveOverMesh = clip.streamedLiveOverMesh
+            )
+        } else {
+            null
+        }
+        mediaSendingManager.sendVoiceNote(toPeerIDOrNull, channelOrNull, clip.filePath, walkieOptions)
+    }
 
     fun createVoiceRecorder(toPeerIDOrNull: String?, channelOrNull: String?): VoiceRecorder {
         val context = getApplication<Application>().applicationContext
-        return VoiceRecorder(context, liveVoiceTarget(toPeerIDOrNull, channelOrNull))
+        val liveTarget = liveVoiceTarget(toPeerIDOrNull, channelOrNull)
+        val burstID = if (GroupIds.isGroup(toPeerIDOrNull) && LiveVoicePreferences.isEnabled(context)) {
+            VoiceBurstPacket.makeBurstID()
+        } else {
+            null
+        }
+        return VoiceRecorder(context, liveTarget, burstID = burstID)
     }
 
     /**
@@ -417,6 +482,18 @@ class ChatViewModel @Inject constructor(
     /** How many members of a private group would hear a hold live right now. */
     fun groupLiveListenerCount(conversationID: String): Int =
         groupChatSession.liveListenerCount(conversationID)
+
+    /** How many members of a private group can be reached over Nostr right now. */
+    fun groupInternetListenerCount(conversationID: String): Int =
+        groupChatSession.internetListenerCount(conversationID)
+
+    /** How many members of a private group are reachable only over Nostr right now. */
+    fun groupInternetOnlyListenerCount(conversationID: String): Int =
+        groupChatSession.internetOnlyListenerCount(conversationID)
+
+    /** Whether at least one member of a private group can be reached over Nostr right now. */
+    fun canReachWalkieOverInternet(conversationID: String): Boolean =
+        groupChatSession.canReachWalkieOverInternet(conversationID)
 
     /** Opens the sessions that live voice to a private group needs. */
     fun prepareGroupLiveVoice(conversationID: String) =

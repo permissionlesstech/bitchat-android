@@ -13,6 +13,7 @@ import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.NoisePayloadType
+import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.noise.NoiseSession
 import com.bitchat.android.nostr.DmRelayListResolver
 import com.bitchat.android.nostr.NostrEmbeddedBitChat
@@ -273,6 +274,47 @@ internal class AndroidGroupEnvironment(
 
     override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
         liveVoice.absorbFinalizedGroupNote(conversationID, message)
+
+    override fun onInternetWalkieVoice(
+        conversationID: String,
+        groupName: String,
+        message: BitchatMessage,
+        walkiePtt: WalkiePttPayload?,
+        viaNostr: Boolean,
+        isUnsolicitedGroup: Boolean
+    ) {
+        val burstID = walkiePtt?.burstIDHex
+            ?: LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName)
+            ?: return
+        val senderPeerID = message.senderPeerID ?: return
+        if (!liveVoice.claimInternetGroupBurst(senderPeerID, conversationID, burstID)) return
+        val allowGroupMemberWithoutFavorite = liveVoice.isWalkieTunedToGroup(conversationID)
+        runCatching {
+            RemoteMediaService.getInstance(context).loadForWalkie(
+                message = message,
+                allowGroupMemberWithoutFavorite = allowGroupMemberWithoutFavorite
+            ) { file ->
+                if (file == null) {
+                    liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+                } else {
+                    val started = runCatching {
+                        liveVoice.playInternetGroupBurst(
+                            peerID = senderPeerID,
+                            nickname = message.sender,
+                            conversationID = conversationID,
+                            burstID = burstID,
+                            file = file
+                        )
+                    }.getOrDefault(false)
+                    if (!started) {
+                        liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+                    }
+                }
+            }
+        }.onFailure {
+            liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
+        }
+    }
 
     override fun conversation(conversationID: String): List<BitchatMessage> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
