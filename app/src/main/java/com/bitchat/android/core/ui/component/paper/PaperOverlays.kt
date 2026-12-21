@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -22,6 +23,7 @@ fun PaperDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = PaperShapes.CardSmall,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPaperPalette.current
@@ -29,7 +31,7 @@ fun PaperDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = PaperShapes.CardSmall,
+        shape = shape,
         containerColor = palette.card,
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,

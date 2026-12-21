@@ -203,14 +203,16 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
     GroupSheet(title = R.string.group_new, onDismiss = onDismiss) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val nameLabel = stringResource(R.string.group_name_label)
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
                         problem = null
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.group_name_label)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = nameLabel },
                     placeholder = { Text(stringResource(R.string.group_name_hint)) },
                     singleLine = true,
                     isError = problem != null,

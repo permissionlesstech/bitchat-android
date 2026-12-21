@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,8 +34,8 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
+import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.ui.paperSliderColors
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -294,7 +293,7 @@ internal fun DebugSlider(
             )
             if (trailing != null) DebugMono(trailing)
         }
-        Slider(
+        PaperSlider(
             value = shown.toFloat(),
             onValueChange = { draft = snapToStep(it, range, step) },
             onValueChangeFinished = {
@@ -303,7 +302,6 @@ internal fun DebugSlider(
             },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             interactionSource = interactionSource,
-            colors = paperSliderColors(),
             modifier = Modifier.semantics {
                 contentDescription = labelText
                 stateDescription = trailing ?: shown.toString()

@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -85,6 +84,7 @@ import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
+import com.bitchat.android.core.ui.component.paper.PaperSlider
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
@@ -106,6 +106,7 @@ import com.bitchat.android.ui.theme.ThemePreferenceManager
 import com.bitchat.android.util.ShareableApkVariant
 import com.bitchat.android.util.UniversalApkManager
 import com.bitchat.android.util.downloadPhaseLabel
+import kotlin.math.roundToInt
 
 /** Detail block revealed under a row inside a group, aligned with the row's text column. */
 @Composable
@@ -583,12 +584,11 @@ private fun GeneralSettingsGroup() {
                     )
                 }
 
-                Slider(
+                PaperSlider(
                     value = powDifficulty.toFloat(),
-                    onValueChange = { PoWPreferenceManager.setPowDifficulty(it.toInt()) },
+                    onValueChange = { PoWPreferenceManager.setPowDifficulty(it.roundToInt()) },
                     valueRange = 0f..32f,
-                    steps = 31,
-                    colors = paperSliderColors()
+                    steps = 31
                 )
 
                 AnimatedCountLabel(
@@ -1112,15 +1112,18 @@ fun PasswordPromptDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.inkMuted
                 )
+                val passwordLabel = stringResource(R.string.pwd_label)
                 OutlinedTextField(
                     value = passwordInput,
                     onValueChange = onPasswordChange,
-                    label = { Text(stringResource(R.string.pwd_label), style = MaterialTheme.typography.bodyMedium) },
+                    placeholder = { Text(passwordLabel, style = MaterialTheme.typography.bodyLarge) },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     singleLine = true,
                     shape = PaperShapes.Well,
                     colors = paperTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = passwordLabel }
                 )
             }
         )

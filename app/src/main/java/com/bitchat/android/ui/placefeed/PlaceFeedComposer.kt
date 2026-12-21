@@ -14,7 +14,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -471,14 +470,9 @@ private fun ExpiryChip(draft: PlaceFeedDraft) {
             onClickLabel = stringResource(R.string.place_feed_expiry_title),
             onClick = { expanded = true }
         )
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = PaperShapes.CardSmall,
-            containerColor = palette.card,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = if (palette.isDark) BorderStroke(1.dp, palette.hairline) else null
+            onDismissRequest = { expanded = false }
         ) {
             PlaceFeedExpiryOrder.forEach { option ->
                 val selected = option == draft.expiry

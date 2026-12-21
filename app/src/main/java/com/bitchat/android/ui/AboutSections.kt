@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SliderColors
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -367,22 +365,6 @@ internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-/** Ink-on-paper colours for Material sliders: no hue for a value that is merely set. */
-@Composable
-internal fun paperSliderColors(): SliderColors {
-    val palette = LocalPaperPalette.current
-    return SliderDefaults.colors(
-        thumbColor = palette.ink,
-        activeTrackColor = palette.ink,
-        inactiveTrackColor = palette.sunken,
-        activeTickColor = palette.onInk.copy(alpha = 0.5f),
-        inactiveTickColor = palette.inkFaint.copy(alpha = 0.5f),
-        disabledThumbColor = palette.inkFaint,
-        disabledActiveTrackColor = palette.inkFaint.copy(alpha = 0.5f),
-        disabledInactiveTrackColor = palette.sunken,
-    )
 }
 
 // MARK: - Shared bottom-sheet primitives

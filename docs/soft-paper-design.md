@@ -87,7 +87,7 @@ components:
 - `PaperSectionHeader`, `MonoLabel`, `PaperRuleLabel`, `PaperBadge`: labels.
 - `PaperButton` (`Primary`, `Secondary`, `Tonal`, `Destructive`, `Text`, with `loading`),
   `PaperIconButton` (40dp circle centered in a 48dp touch target).
-- `PaperChip`, `PaperSegmented` (with `selectableGroup`/`selectable`), `PaperSwitch`,
+- `PaperChip`, `PaperSegmented` (with `selectableGroup`/`selectable`), `PaperSwitch`, `PaperSlider`,
   `paperTextFieldColors()`.
 - `PaperProgressBar` (determinate or indeterminate), `PaperEmptyState` (with `loading`),
   `PaperDot`, `PaperDropdownMenu`, `PaperAlertDialog`.

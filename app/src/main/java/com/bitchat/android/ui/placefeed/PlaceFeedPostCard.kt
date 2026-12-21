@@ -2,7 +2,6 @@ package com.bitchat.android.ui.placefeed
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -267,14 +266,9 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
                 modifier = Modifier.size(18.dp)
             )
         }
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = PaperShapes.CardSmall,
-            containerColor = palette.card,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = if (palette.isDark) BorderStroke(1.dp, palette.hairline) else null
+            onDismissRequest = { expanded = false }
         ) {
             actions.onReply?.let { reply ->
                 PlaceFeedMenuItem(stringResource(R.string.place_feed_action_reply)) {
@@ -484,13 +478,9 @@ private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit
                 modifier = Modifier.size(18.dp)
             )
         }
-        DropdownMenu(
+        PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = palette.card,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = if (palette.isDark) BorderStroke(1.dp, palette.hairline) else null,
             shape = PlaceFeedPillShape
         ) {
             Row(
