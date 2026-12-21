@@ -232,7 +232,8 @@ internal data class InternetWalkieVoiceEvent(
     val message: BitchatMessage,
     val walkiePtt: WalkiePttPayload?,
     val viaNostr: Boolean,
-    val isUnsolicitedGroup: Boolean
+    val isUnsolicitedGroup: Boolean,
+    val senderFingerprint: String? = null
 )
 
 internal class TestEnvironment(
@@ -371,7 +372,8 @@ internal class TestEnvironment(
         message: BitchatMessage,
         walkiePtt: WalkiePttPayload?,
         viaNostr: Boolean,
-        isUnsolicitedGroup: Boolean
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String?
     ) {
         internetWalkieVoices += InternetWalkieVoiceEvent(
             conversationID = conversationID,
@@ -379,7 +381,8 @@ internal class TestEnvironment(
             message = message,
             walkiePtt = walkiePtt,
             viaNostr = viaNostr,
-            isUnsolicitedGroup = isUnsolicitedGroup
+            isUnsolicitedGroup = isUnsolicitedGroup,
+            senderFingerprint = senderFingerprint
         )
     }
 

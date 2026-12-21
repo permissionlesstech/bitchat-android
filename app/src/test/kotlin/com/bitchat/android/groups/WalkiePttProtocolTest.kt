@@ -711,6 +711,7 @@ class WalkiePttProtocolTest {
         assertEquals("INCOMPLETE-BLE-NOTE", recovered.message.id)
         assertEquals(ptt, recovered.walkiePtt)
         assertTrue(recovered.viaNostr)
+        assertEquals(alice.person.fingerprint, recovered.senderFingerprint)
     }
 
     @Test

@@ -741,6 +741,8 @@ object TestHookDriver {
         val note: BitchatFilePacket,
         private val capture: LiveVoiceCapture
     ) {
+        val encodedDurationMs: Long get() = capture.lastDurationMs
+
         fun result(scope: String, durationMs: Long): JSONObject {
             val stats = capture.stats()
             return ok("ptt_send")
@@ -833,7 +835,8 @@ object TestHookDriver {
         )
         if (!shown) return err("ptt_send", "the note could not be saved to the group")
         val burstIdHex = LiveVoiceManager.burstIDFromVoiceFileName(burst.file.name)
-        val walkiePtt = burstIdHex?.let { WalkiePttPayload.fromBurstIdHex(it, durationMs) }
+        val encodedDurationMs = burst.encodedDurationMs.takeIf { it > 0L } ?: durationMs
+        val walkiePtt = burstIdHex?.let { WalkiePttPayload.fromBurstIdHex(it, encodedDurationMs) }
         RemoteMediaService.getInstance(context).send(
             group,
             "",

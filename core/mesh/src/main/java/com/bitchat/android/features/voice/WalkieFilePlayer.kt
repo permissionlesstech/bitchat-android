@@ -29,14 +29,20 @@ internal class WalkieFilePlayer(
         private const val TAG = "WalkieFilePlayer"
         private const val DEFAULT_SAMPLE_RATE = 16_000
         private const val DEFAULT_CHANNEL_COUNT = 1
+        private const val MIN_SAMPLE_RATE = 8_000
+        private const val MAX_SAMPLE_RATE = 96_000
         private const val CODEC_TIMEOUT_US = 10_000L
         private const val MIN_AUDIO_BUFFER_BYTES = 4_096
         private const val MAX_IDLE_POLLS_AFTER_EOS = 200
+        private const val DRAIN_POLL_MS = 15L
+        private const val MIN_DRAIN_WAIT_MS = 200L
+        private const val MAX_DRAIN_WAIT_MS = 1_500L
+        private const val MAX_STALLED_DRAIN_POLLS = 3
 
-        private fun channelOutMask(channelCount: Int): Int = when (channelCount) {
+        private fun channelOutMask(channelCount: Int): Int? = when (channelCount) {
             1 -> AudioFormat.CHANNEL_OUT_MONO
             2 -> AudioFormat.CHANNEL_OUT_STEREO
-            else -> AudioFormat.CHANNEL_OUT_STEREO
+            else -> null
         }
 
         private fun MediaFormat.integerOrDefault(key: String, default: Int): Int =
@@ -61,6 +67,8 @@ internal class WalkieFilePlayer(
         var extractor: MediaExtractor? = null
         var decoder: MediaCodec? = null
         var track: AudioTrack? = null
+        var trackBufferBytes = 0
+        var writtenFrames = 0L
         var completedNormally = false
         var durationMs = 0L
 
@@ -68,6 +76,8 @@ internal class WalkieFilePlayer(
             val current = track ?: return
             track = null
             activeTrack = null
+            trackBufferBytes = 0
+            writtenFrames = 0L
             if (!completedNormally) {
                 runCatching { current.pause() }
                 runCatching { current.flush() }
@@ -76,31 +86,61 @@ internal class WalkieFilePlayer(
             runCatching { current.release() }
         }
 
+        fun drainTrack(current: AudioTrack, sampleRate: Int, channelCount: Int) {
+            if (writtenFrames <= 0L || stopped.get()) return
+            runCatching { current.stop() }
+            val bytesPerSecond = sampleRate.toDouble() * channelCount * 2.0
+            val maxDrainMs = ((trackBufferBytes / bytesPerSecond) * 1_000.0)
+                .toLong()
+                .coerceIn(MIN_DRAIN_WAIT_MS, MAX_DRAIN_WAIT_MS)
+            val deadlineMs = System.currentTimeMillis() + maxDrainMs
+            var lastHead = -1L
+            var stalledPolls = 0
+            while (!stopped.get() && System.currentTimeMillis() < deadlineMs) {
+                val head = runCatching { current.playbackHeadPosition.toLong() and 0xFFFF_FFFFL }
+                    .getOrDefault(writtenFrames)
+                if (head >= writtenFrames) break
+                if (head == lastHead) {
+                    if (++stalledPolls >= MAX_STALLED_DRAIN_POLLS) break
+                } else {
+                    lastHead = head
+                    stalledPolls = 0
+                }
+                Thread.sleep(DRAIN_POLL_MS)
+            }
+        }
+
         fun createTrack(sampleRate: Int, channelCount: Int): AudioTrack {
-            val safeRate = sampleRate.coerceAtLeast(8_000)
-            val safeChannels = channelCount.coerceAtLeast(1)
-            val channelMask = channelOutMask(safeChannels)
+            require(sampleRate in MIN_SAMPLE_RATE..MAX_SAMPLE_RATE) {
+                "Unsupported audio sample rate: $sampleRate"
+            }
+            val channelMask = channelOutMask(channelCount)
+                ?: throw IllegalArgumentException("Unsupported audio channel count: $channelCount")
             val minBuffer = AudioTrack.getMinBufferSize(
-                safeRate,
+                sampleRate,
                 channelMask,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(MIN_AUDIO_BUFFER_BYTES)
+            )
+            require(minBuffer > 0) { "Invalid AudioTrack buffer size: $minBuffer" }
+            val bufferSize = minBuffer.coerceAtLeast(MIN_AUDIO_BUFFER_BYTES)
             return AudioTrack.Builder()
                 .setAudioAttributes(PttAudioPlayer.playbackAttributes())
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setSampleRate(safeRate)
+                        .setSampleRate(sampleRate)
                         .setChannelMask(channelMask)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .build()
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(minBuffer)
+                .setBufferSizeInBytes(bufferSize)
                 .build()
                 .also { created ->
                     created.play()
                     track = created
                     activeTrack = created
+                    trackBufferBytes = bufferSize
+                    writtenFrames = 0L
                 }
         }
 
@@ -182,9 +222,12 @@ internal class WalkieFilePlayer(
                                 output.get(pcm)
                                 onLevel?.invoke(PcmLevel.of(pcm))
                                 val audioTrack = track ?: createTrack(sampleRate, channelCount)
-                                audioTrack.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-                                val bytesPerSecond = sampleRate.coerceAtLeast(1).toDouble() *
-                                    channelCount.coerceAtLeast(1) * 2.0
+                                val written = audioTrack.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                                val frameBytes = channelCount.coerceAtLeast(1) * 2
+                                if (written > 0) {
+                                    writtenFrames += (written / frameBytes).toLong()
+                                }
+                                val bytesPerSecond = sampleRate.coerceAtLeast(1).toDouble() * frameBytes
                                 decodedSeconds += info.size.toDouble() / bytesPerSecond
                             }
                         }
@@ -196,6 +239,10 @@ internal class WalkieFilePlayer(
 
             durationMs = (decodedSeconds * 1_000.0).toLong()
             completedNormally = outputEnded && !stopped.get()
+            if (completedNormally) {
+                track?.let { drainTrack(it, sampleRate, channelCount) }
+                completedNormally = !stopped.get()
+            }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (error: Exception) {

@@ -568,6 +568,52 @@ class InternetWalkiePlaybackTest {
     }
 
     @Test
+    fun requireClaimPreventsLatePlaybackAfterDiscardBackgroundOrRetune() {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        val file = audioFile()
+        val burstTwo = "1122334455667788"
+        val burstThree = "8877665544332211"
+
+        // Leaving/discarding the group revokes the claim even if walkie tuning has not cleared yet.
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+        liveVoice.discardGroup(group)
+        assertFalse(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstHex, file, requireClaim = true
+            )
+        )
+
+        // Backgrounding and returning to foreground revokes stale in-flight claims.
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstTwo))
+        liveVoice.setAppForeground(false)
+        liveVoice.setAppForeground(true)
+        assertFalse(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstTwo, file, requireClaim = true
+            )
+        )
+
+        // Retuning away and back revokes the old claim; an active claim plays normally.
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstThree))
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, otherGroup)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+        assertFalse(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstThree, file, requireClaim = true
+            )
+        )
+
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstThree))
+        assertTrue(
+            liveVoice.playInternetGroupBurst(
+                talker, "alice", group, burstThree, file, requireClaim = true
+            )
+        )
+        assertEquals(1, createdPlayers.size)
+    }
+
+    @Test
     fun absorbFinalizedGroupNoteDoesNotTriggerRecoveryWhenActiveBleBurstCompletesCleanly() = runBlocking {
         liveVoice.setAppForeground(true)
         liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)

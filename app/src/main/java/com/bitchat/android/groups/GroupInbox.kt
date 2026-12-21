@@ -191,7 +191,8 @@ internal class GroupInbox(
                     message = targetMessage,
                     walkiePtt = plaintext.walkiePtt,
                     viaNostr = viaNostr,
-                    isUnsolicitedGroup = record.isUnsolicited
+                    isUnsolicitedGroup = record.isUnsolicited,
+                    senderFingerprint = member.fingerprint
                 )
             }
         } else {

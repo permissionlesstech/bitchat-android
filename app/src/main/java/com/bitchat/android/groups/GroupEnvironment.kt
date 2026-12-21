@@ -111,7 +111,8 @@ internal interface GroupEnvironment {
         message: BitchatMessage,
         walkiePtt: WalkiePttPayload?,
         viaNostr: Boolean,
-        isUnsolicitedGroup: Boolean
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String? = null
     ) = Unit
     /** The messages shown in [conversationID], oldest first. */
     fun conversation(conversationID: String): List<BitchatMessage>

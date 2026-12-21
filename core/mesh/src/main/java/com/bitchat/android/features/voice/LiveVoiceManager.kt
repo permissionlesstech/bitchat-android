@@ -353,11 +353,13 @@ class LiveVoiceManager private constructor(private val context: Context) {
         nickname: String,
         conversationID: String,
         burstID: String,
-        file: File
+        file: File,
+        requireClaim: Boolean = false
     ): Boolean {
         val normalizedBurstID = burstID.lowercase()
         val key = AssemblyKey(peerID, LiveVoiceScope.GROUP, normalizedBurstID, conversationID)
-        claimedInternetBursts.remove(key)
+        val wasClaimed = claimedInternetBursts.remove(key)
+        if (requireClaim && !wasClaimed) return false
         pruneFinished()
         prunePlayed()
         if (

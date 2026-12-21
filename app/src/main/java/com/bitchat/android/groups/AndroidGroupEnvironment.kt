@@ -287,8 +287,10 @@ internal class AndroidGroupEnvironment(
         message: BitchatMessage,
         walkiePtt: WalkiePttPayload?,
         viaNostr: Boolean,
-        isUnsolicitedGroup: Boolean
+        isUnsolicitedGroup: Boolean,
+        senderFingerprint: String?
     ) {
+        if (senderFingerprint != null && isBlocked(senderFingerprint)) return
         val burstID = walkiePtt?.burstIDHex
             ?: LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName)
             ?: return
@@ -303,7 +305,7 @@ internal class AndroidGroupEnvironment(
                 message = message,
                 allowGroupMemberWithoutFavorite = allowGroupMemberWithoutFavorite
             ) { file ->
-                if (file == null) {
+                if (file == null || (senderFingerprint != null && isBlocked(senderFingerprint))) {
                     liveVoice.releaseInternetGroupBurst(senderPeerID, conversationID, burstID)
                 } else {
                     val started = runCatching {
@@ -312,7 +314,8 @@ internal class AndroidGroupEnvironment(
                             nickname = message.sender,
                             conversationID = conversationID,
                             burstID = burstID,
-                            file = file
+                            file = file,
+                            requireClaim = true
                         )
                     }.getOrDefault(false)
                     if (!started) {
