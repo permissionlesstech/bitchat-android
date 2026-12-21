@@ -216,6 +216,11 @@ reactions refer to, and keeps playing the recording made from the stream. If
 packets were lost, Android downloads the full note where it would load media
 without asking.
 
+The note and the stream take different routes, so the note may arrive first. It
+must not end the stream: Android gives the row the message's ID at once and
+keeps adding frames to it, and a stream that starts after its note uses the
+note's row.
+
 Without a server the upload fails. A note that was streamed live then still
 counts as sent, because the members in range heard it; any other fails.
 

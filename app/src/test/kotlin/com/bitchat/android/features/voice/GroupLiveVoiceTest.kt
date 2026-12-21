@@ -25,13 +25,13 @@ import com.bitchat.android.util.dataFromHexString
 import java.io.File
 import java.util.Base64
 import java.util.Date
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +59,8 @@ class GroupLiveVoiceTest {
     private val handler = MessageHandler(myPeerID, application).also { it.delegate = delegate }
     private val liveVoice = LiveVoiceManager.getInstance(application)
     private val groups = mock<MeshGroupTrafficHandler>()
+    /** Recordings with lost parts, for which the whole note would be fetched. */
+    private val incomplete = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -70,11 +72,13 @@ class GroupLiveVoiceTest {
         whenever(groups.groupVoiceRoute(any(), any())) doReturn
             GroupVoiceRoute(group, "Trip", "alice")
         MeshGroupTraffic.handler = groups
+        liveVoice.onIncompleteGroupNote = { _, livePath -> incomplete += livePath }
     }
 
     @After
     fun tearDown() {
         MeshGroupTraffic.handler = null
+        liveVoice.onIncompleteGroupNote = null
         liveVoice.reset()
         AppStateStore.clear()
     }
@@ -112,12 +116,8 @@ class GroupLiveVoiceTest {
         speak(start(), frames(1))
         whenever(groups.groupVoiceRoute(any(), any())) doReturn null
         speak(frames(2), end(total = 2))
-        whenever(groups.groupVoiceRoute(any(), any())) doReturn
-            GroupVoiceRoute(group, "Trip", "alice")
 
-        val absorbed = liveVoice.absorbFinalizedGroupNote(group, note())!!
-        assertEquals(frame.size + 7L, File(absorbed.livePath).length())
-        assertFalse(absorbed.isComplete)
+        assertEquals(frame.size + 7L, File(rows(group).single().content).length())
     }
 
     @Test
@@ -152,9 +152,9 @@ class GroupLiveVoiceTest {
         val live = rows(group).single()
         val note = note()
 
-        val absorbed = liveVoice.absorbFinalizedGroupNote(group, note)!!
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note))
 
-        assertTrue(absorbed.isComplete)
+        assertTrue(incomplete.isEmpty())
         val row = rows(group).single()
         assertEquals(note.id, row.id)
         assertEquals(note.id, row.wireMessageID)
@@ -162,7 +162,7 @@ class GroupLiveVoiceTest {
         assertEquals(live.timestamp, row.timestamp)
         assertArrayEquals(AdtsFramer.frame(frame), File(row.content).readBytes())
         // The same note over the other transport is known by now.
-        assertNull(liveVoice.absorbFinalizedGroupNote(group, note))
+        assertFalse(liveVoice.absorbFinalizedGroupNote(group, note))
         assertFalse(AppStateStore.addPrivateMessage(group, note))
     }
 
@@ -171,20 +171,95 @@ class GroupLiveVoiceTest {
         speak(start(), frames(1), end(total = 1))
         val otherGroup = GroupIds.peerID(ByteArray(16))
 
-        assertNull(liveVoice.absorbFinalizedGroupNote(otherGroup, note()))
-        assertNull(
+        assertFalse(liveVoice.absorbFinalizedGroupNote(otherGroup, note()))
+        assertFalse(
             liveVoice.absorbFinalizedGroupNote(group, note(sender = "9999999999999999"))
         )
-        assertNull(
+        assertFalse(
             liveVoice.absorbFinalizedGroupNote(group, note(fileName = "voice_ffffffffffffffff.m4a"))
         )
-        assertNotNull(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
     }
 
     @Test
     fun `lost packets leave the recording incomplete`() {
-        speak(start(), frames(1), end(total = 2))
-        assertFalse(liveVoice.absorbFinalizedGroupNote(group, note())!!.isComplete)
+        speak(start(), frames(1), frames(3), end(total = 3))
+        awaitEnd()
+
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertEquals(listOf(rows(group).single().content), incomplete)
+    }
+
+    @Test
+    fun `packets lost after the note arrived leave the recording incomplete`() {
+        speak(start(), frames(1))
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertTrue(incomplete.isEmpty())
+        speak(frames(3), end(total = 3))
+        awaitEnd()
+
+        assertEquals("NOTE", rows(group).single().id)
+        assertEquals(listOf(rows(group).single().content), incomplete)
+    }
+
+    @Test
+    fun `a note that overtakes the stream does not cut it short`() {
+        speak(start(), frames(1))
+
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertEquals("NOTE", rows(group).single().id)
+        assertEquals(setOf("NOTE"), liveVoice.liveMessageIDs.value)
+        // The same note over the other transport changes nothing.
+        assertFalse(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertFalse(AppStateStore.addPrivateMessage(group, note()))
+        speak(frames(2), end(total = 2))
+
+        val row = rows(group).single()
+        assertEquals("NOTE", row.id)
+        assertEquals(2 * (frame.size + 7L), File(row.content).length())
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertTrue(incomplete.isEmpty())
+    }
+
+    @Test
+    fun `a note that arrives before the stream gets the stream as its recording`() {
+        assertFalse(liveVoice.absorbFinalizedGroupNote(group, note()))
+        AppStateStore.addPrivateMessage(group, note())
+
+        speak(start(), frames(1))
+        assertEquals(talker, liveVoice.activeTalkers.value.single().peerID)
+        speak(frames(2), end(total = 2))
+
+        val row = rows(group).single()
+        assertEquals("NOTE", row.id)
+        assertEquals(2 * (frame.size + 7L), File(row.content).length())
+        // Late copies of the stream do not start it over.
+        speak(start(), frames(1))
+        assertEquals(row, rows(group).single())
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+    }
+
+    @Test
+    fun `a note fetched while the stream still comes in stays`() {
+        speak(start(), frames(1))
+        liveVoice.absorbFinalizedGroupNote(group, note())
+        val live = rows(group).single()
+        val fetched = live.copy(content = "/fetched/voice_0102030405060708.m4a")
+        AppStateStore.upsertPrivateMessage(group, fetched)
+        speak(frames(2), end(total = 2))
+
+        assertEquals(fetched, rows(group).single())
+        assertTrue(incomplete.isEmpty())
+    }
+
+    @Test
+    fun `a stream that carried no voice leaves its note to be fetched`() {
+        speak(start())
+        assertTrue(liveVoice.absorbFinalizedGroupNote(group, note()))
+        speak(end(total = 0))
+
+        assertEquals(note().content, rows(group).single().content)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
     }
 
     @Test
@@ -194,7 +269,12 @@ class GroupLiveVoiceTest {
 
         assertTrue(rows(group).isEmpty())
         assertTrue(liveVoice.activeTalkers.value.isEmpty())
-        assertNull(liveVoice.absorbFinalizedGroupNote(group, note()))
+        assertFalse(liveVoice.absorbFinalizedGroupNote(group, note()))
+    }
+
+    /** Waits until the receiver gives up on the missing packets. */
+    private fun awaitEnd() = runBlocking {
+        withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
     }
 
     private fun rows(conversationID: String) =

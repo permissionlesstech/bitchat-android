@@ -49,7 +49,14 @@ internal class AndroidGroupEnvironment(
         NotificationManager(context, NotificationManagerCompat.from(context))
     }
     private val preferences by lazy { DataManager(context) }
-    private val liveVoice by lazy { LiveVoiceManager.getInstance(context) }
+    private val liveVoice by lazy {
+        LiveVoiceManager.getInstance(context).also {
+            // Fetch the whole note where that needs no permission.
+            it.onIncompleteGroupNote = { note, livePath ->
+                RemoteMediaService.getInstance(context).loadIfTrusted(note, replacedPath = livePath)
+            }
+        }
+    }
     private var blockListGeneration: Long? = null
     private var identities: SecureIdentityStateManager? = null
     private val fingerprints = mutableMapOf<String, String>()
@@ -270,15 +277,8 @@ internal class AndroidGroupEnvironment(
     override fun appendMessage(conversationID: String, message: BitchatMessage): Boolean =
         AppStateStore.addPrivateMessage(conversationID, message)
 
-    override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean {
-        val absorbed = liveVoice.absorbFinalizedGroupNote(conversationID, message) ?: return false
-        // Parts of the stream were lost, so fetch the whole note where that needs no permission.
-        if (!absorbed.isComplete) {
-            RemoteMediaService.getInstance(context)
-                .loadIfTrusted(message, replacedPath = absorbed.livePath)
-        }
-        return true
-    }
+    override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
+        liveVoice.absorbFinalizedGroupNote(conversationID, message)
 
     override fun conversation(conversationID: String): List<BitchatMessage> =
         AppStateStore.privateMessages.value[conversationID].orEmpty()
