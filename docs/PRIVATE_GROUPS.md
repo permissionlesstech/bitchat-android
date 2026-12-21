@@ -268,6 +268,24 @@ still shown.
   message only if it is a broadcast, dated at most 2 minutes ahead and 6 hours back, and
   carries a well-formed envelope with more than 16 bytes of ciphertext.
 
+## Voice
+
+- **Live.** A hold on the composer's microphone or in the
+  [walkie-talkie](WALKIE_TALKIE.md) streams to each member in range over their own Noise
+  session. Packets name the group, and both ends check membership against their own copy
+  of it ([Live voice v1](LIVE_VOICE_V1.md#private-group)). Opening a group starts sessions
+  with the members in range.
+- **Voice note.** The finished recording is encrypted, uploaded to a public server and
+  announced to the group in an ordinary group message that holds the key
+  ([Remote media v1](REMOTE_MEDIA_V1.md)). It therefore needs internet, also when members
+  are nearby. Without it, a note that was streamed live counts as sent and any other fails.
+- **Receiving.** A member who heard the note live sees one message, not two. Otherwise it
+  loads without a tap only from members who are favorites or verified, because a download
+  shows the server this device's address. Being in a group together is not enough, which is
+  stricter than iOS.
+- **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
+  group we have left meanwhile is deleted and sent to nobody.
+
 ## Limits
 
 | What | Limit |
@@ -295,7 +313,7 @@ opened, and discards all queued work. Android has no Stealth mode yet.
 
 - Crew invite links (`bitchat://crew`), Crew Mode on Wear OS, ultra-wideband ranging,
   and Stealth mode, which on iOS turns Crew Mode pins off.
-- Photos, files, voice notes and live voice in groups.
+- Photos and files in groups.
 - Wear OS does not take part in groups and does not advertise them. Watches still
   relay group messages.
 
@@ -308,6 +326,8 @@ supports groups. Invites are offered only to people with that bit.
   verified, forged and malformed input.
 - `GroupCoordinatorTest`: several simulated phones with mesh links and relays.
 - `GroupStoreTest`: storage, limits and wipe.
+- `GroupVoiceTest` and `GroupLiveVoiceTest`: who may speak into a group and who hears it,
+  that other frames are dropped, and that a finalized note replaces its live row.
 - `CrewModeProtocolTest`: Crew Mode wire format, pins and check-ins sealed by iOS,
   and stripped, forged, moved and malformed telemetry.
 - `CrewRadarStoreTest` and `CrewModeDeliveryTest`: expiry, merging, clearing, and

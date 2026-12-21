@@ -1,9 +1,11 @@
 package com.bitchat.android.groups
 
 import com.bitchat.android.R
+import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.model.PeerCapabilities
+import com.bitchat.android.model.RemoteMediaReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -831,6 +833,51 @@ class GroupCoordinatorTest {
         val shown = bob.environment.messages[group]!!.last()
         assertEquals("slightly fast clock", shown.content)
         assertEquals(network.nowMs, shown.timestamp.time)
+    }
+
+    @Test
+    fun `a voice note keeps its ID and never shows its reference as text`() {
+        val group = trip(bob)
+        val note = RemoteMediaReference(
+            "https://media.example/stored", "A".repeat(43), "a".repeat(64), "b".repeat(64),
+            "audio/mp4", "voice_0102030405060708.m4a", 100
+        ).encode()
+
+        assertTrue(alice.coordinator.sendPrepared("NOTE-1", note, group))
+        network.run()
+
+        // Alice's own row was there before the upload, so sending adds none.
+        assertTrue(alice.texts(group).isEmpty())
+        assertEquals(DeliveryStatus.Sent, alice.environment.statuses["NOTE-1"])
+        val received = bob.environment.messages[group]!!.last()
+        assertEquals("NOTE-1", received.id)
+        assertEquals("NOTE-1", received.wireMessageID)
+        assertEquals(BitchatMessageType.Audio, received.type)
+        assertEquals("Sent a voice message", bob.environment.notifications.last())
+    }
+
+    @Test
+    fun `a voice note heard live adds no second message and notifies once`() {
+        val group = trip(bob)
+        val before = bob.environment.notifications.size
+        val messages = bob.environment.messages[group].orEmpty().size
+        bob.environment.heardLive += "NOTE-1"
+
+        assertTrue(alice.coordinator.sendPrepared("NOTE-1", "note", group))
+        network.run()
+
+        assertEquals(messages, bob.environment.messages[group].orEmpty().size)
+        assertEquals(before + 1, bob.environment.notifications.size)
+    }
+
+    @Test
+    fun `a voice note for a group we left is refused in silence`() {
+        val group = trip(bob)
+        bob.coordinator.leave(group)
+
+        assertFalse(bob.coordinator.sendPrepared("NOTE-1", "note", group))
+        assertTrue(bob.environment.messages[group].isNullOrEmpty())
+        assertTrue(bob.environment.statuses.isEmpty())
     }
 
     @Test

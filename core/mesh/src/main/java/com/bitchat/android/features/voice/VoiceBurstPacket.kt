@@ -17,12 +17,14 @@ enum class VoiceBurstCodec(val value: UByte) {
  * One live push-to-talk packet.
  *
  * Wire format (shared with iOS):
- * `[burstID: 8][seq: UInt16 BE][flags: UInt8][payload...]`.
+ * `[burstID: 8][seq: UInt16 BE][flags: UInt8][groupID: 16, group bursts only][payload...]`.
  */
 class VoiceBurstPacket private constructor(
     val burstID: ByteArray,
     val sequence: Int,
-    val kind: Kind
+    val kind: Kind,
+    /** The private group this burst is spoken into, or null for a direct or `#mesh` burst. */
+    val groupID: ByteArray?
 ) {
     sealed interface Kind {
         data class Start(val codec: VoiceBurstCodec) : Kind
@@ -38,17 +40,27 @@ class VoiceBurstPacket private constructor(
     }
 
     fun encode(): ByteArray {
-        val output = ByteArrayOutputStream(HEADER_SIZE + 16)
+        val output = ByteArrayOutputStream(headerSize(groupID) + 16)
         output.write(burstID)
         output.write((sequence ushr 8) and 0xFF)
         output.write(sequence and 0xFF)
+        val kindFlag = when (kind) {
+            is Kind.Start -> FLAG_START
+            is Kind.Frames -> FLAG_DATA
+            is Kind.End -> FLAG_END
+            Kind.Canceled -> FLAG_CANCELED
+        }
+        if (groupID == null) {
+            output.write(kindFlag)
+        } else {
+            output.write(kindFlag or FLAG_GROUP_SCOPED)
+            output.write(groupID)
+        }
         when (val packetKind = kind) {
             is Kind.Start -> {
-                output.write(FLAG_START)
                 output.write(packetKind.codec.value.toInt())
             }
             is Kind.Frames -> {
-                output.write(0)
                 packetKind.frames.forEach { frame ->
                     output.write((frame.size ushr 8) and 0xFF)
                     output.write(frame.size and 0xFF)
@@ -56,7 +68,6 @@ class VoiceBurstPacket private constructor(
                 }
             }
             is Kind.End -> {
-                output.write(FLAG_END)
                 output.write((packetKind.totalDataPackets ushr 8) and 0xFF)
                 output.write(packetKind.totalDataPackets and 0xFF)
                 output.write(((packetKind.durationMs ushr 24) and 0xFF).toInt())
@@ -64,7 +75,7 @@ class VoiceBurstPacket private constructor(
                 output.write(((packetKind.durationMs ushr 8) and 0xFF).toInt())
                 output.write((packetKind.durationMs and 0xFF).toInt())
             }
-            Kind.Canceled -> output.write(FLAG_CANCELED)
+            Kind.Canceled -> Unit
         }
         return output.toByteArray()
     }
@@ -72,15 +83,29 @@ class VoiceBurstPacket private constructor(
     companion object {
         const val BURST_ID_SIZE = 8
         const val HEADER_SIZE = BURST_ID_SIZE + 2 + 1
+        const val GROUP_ID_SIZE = 16
         const val MAX_FRAMES_PER_PACKET = 8
         const val MAX_CONTENT_BYTES = 210
+        private const val FLAG_DATA = 0x00
         private const val FLAG_START = 0x01
         private const val FLAG_END = 0x02
         private const val FLAG_CANCELED = 0x04
+        /** Added to one of the flags above: the group ID follows the flags. */
+        private const val FLAG_GROUP_SCOPED = 0x80
         private val random = SecureRandom()
 
-        fun create(burstID: ByteArray, sequence: Int, kind: Kind): VoiceBurstPacket? {
+        /** Bytes before the payload. */
+        fun headerSize(groupID: ByteArray?): Int =
+            if (groupID == null) HEADER_SIZE else HEADER_SIZE + GROUP_ID_SIZE
+
+        fun create(
+            burstID: ByteArray,
+            sequence: Int,
+            kind: Kind,
+            groupID: ByteArray? = null
+        ): VoiceBurstPacket? {
             if (burstID.size != BURST_ID_SIZE || sequence !in 0..0xFFFF) return null
+            if (groupID != null && groupID.size != GROUP_ID_SIZE) return null
             when (kind) {
                 is Kind.Frames -> if (
                     kind.frames.isEmpty() ||
@@ -93,7 +118,7 @@ class VoiceBurstPacket private constructor(
                 ) return null
                 else -> Unit
             }
-            return VoiceBurstPacket(burstID.copyOf(), sequence, kind)
+            return VoiceBurstPacket(burstID.copyOf(), sequence, kind, groupID?.copyOf())
         }
 
         fun decode(data: ByteArray): VoiceBurstPacket? {
@@ -102,8 +127,14 @@ class VoiceBurstPacket private constructor(
             val sequence = ((data[BURST_ID_SIZE].toInt() and 0xFF) shl 8) or
                 (data[BURST_ID_SIZE + 1].toInt() and 0xFF)
             val flags = data[BURST_ID_SIZE + 2].toInt() and 0xFF
-            val offset = HEADER_SIZE
-            val kind: Kind = when (flags) {
+            val groupID = if (flags and FLAG_GROUP_SCOPED == 0) {
+                null
+            } else {
+                if (data.size < HEADER_SIZE + GROUP_ID_SIZE) return null
+                data.copyOfRange(HEADER_SIZE, HEADER_SIZE + GROUP_ID_SIZE)
+            }
+            val offset = headerSize(groupID)
+            val kind: Kind = when (flags and FLAG_GROUP_SCOPED.inv()) {
                 FLAG_START -> {
                     if (offset >= data.size) return null
                     val codec = VoiceBurstCodec.fromValue(data[offset].toUByte()) ?: return null
@@ -120,7 +151,7 @@ class VoiceBurstPacket private constructor(
                     Kind.End(total, duration)
                 }
                 FLAG_CANCELED -> Kind.Canceled
-                0 -> {
+                FLAG_DATA -> {
                     val frames = mutableListOf<ByteArray>()
                     var cursor = offset
                     while (cursor < data.size) {
@@ -139,7 +170,7 @@ class VoiceBurstPacket private constructor(
                 }
                 else -> return null
             }
-            return create(burstID, sequence, kind)
+            return create(burstID, sequence, kind, groupID)
         }
 
         fun makeBurstID(): ByteArray = ByteArray(BURST_ID_SIZE).also(random::nextBytes)
@@ -152,8 +183,10 @@ class VoiceBurstPacket private constructor(
 /** Greedy packetizer constrained so one Noise-wrapped frame stays out of fragmentation. */
 class VoiceBurstPacketizer(
     val burstID: ByteArray,
-    private val budget: Int = VoiceBurstPacket.MAX_CONTENT_BYTES
+    private val budget: Int = VoiceBurstPacket.MAX_CONTENT_BYTES,
+    private val groupID: ByteArray? = null
 ) {
+    private val headerSize = VoiceBurstPacket.headerSize(groupID)
     private val pendingFrames = mutableListOf<ByteArray>()
     private var pendingSize = 0
 
@@ -166,14 +199,14 @@ class VoiceBurstPacketizer(
 
     fun add(frame: ByteArray): List<ByteArray> {
         val frameCost = 2 + frame.size
-        if (VoiceBurstPacket.HEADER_SIZE + frameCost > budget) {
+        if (headerSize + frameCost > budget) {
             droppedFrameCount++
             return emptyList()
         }
         val output = mutableListOf<ByteArray>()
         if (
             pendingFrames.isNotEmpty() &&
-            (VoiceBurstPacket.HEADER_SIZE + pendingSize + frameCost > budget ||
+            (headerSize + pendingSize + frameCost > budget ||
                 pendingFrames.size >= VoiceBurstPacket.MAX_FRAMES_PER_PACKET)
         ) {
             output += flush()
@@ -188,7 +221,8 @@ class VoiceBurstPacketizer(
         val packet = VoiceBurstPacket.create(
             burstID,
             nextSequence,
-            VoiceBurstPacket.Kind.Frames(pendingFrames.map(ByteArray::copyOf))
+            VoiceBurstPacket.Kind.Frames(pendingFrames.map(ByteArray::copyOf)),
+            groupID
         ) ?: run {
             pendingFrames.clear()
             pendingSize = 0
