@@ -28,6 +28,15 @@ import java.util.LinkedHashMap
 import java.util.UUID
 import kotlin.math.abs
 
+/** Live reply or reaction targeting one of the user's Place Feed posts. */
+data class PlaceFeedEngagementEvent(
+    val placeLabel: String,
+    val senderNickname: String,
+    val body: String,
+    val isReaction: Boolean,
+    val reactionText: String? = null
+)
+
 /**
  * Injectable dependencies for [PlaceFeedManager], mirroring iOS `LocationNotesDependencies`
  * so unit tests can run deterministically on the JVM without real relays or GPS.
@@ -80,6 +89,8 @@ data class PlaceFeedDependencies(
     /** Where inbound Schnorr signatures are checked; kept off the main thread. */
     val verifyDispatcher: CoroutineDispatcher = Dispatchers.Default,
     val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    val isPubkeyBlocked: (pubkeyHex: String) -> Boolean = { false },
+    val onOwnPostEngagement: (PlaceFeedEngagementEvent) -> Unit = {},
     val logWarn: (String) -> Unit = { msg -> runCatching { Log.w("PlaceFeedManager", msg) } },
     val logError: (String) -> Unit = { msg -> runCatching { Log.e("PlaceFeedManager", msg) } }
 )
@@ -126,6 +137,7 @@ class PlaceFeedManager internal constructor(
         private const val INITIAL_LOAD_FALLBACK_MS = 10_000L
         private const val CONNECTIVITY_RETRY_MS = 4_000L
         private const val EXPIRY_PRUNE_INTERVAL_MS = 60_000L
+        private const val LIVE_ENGAGEMENT_NOTIFY_WINDOW_SECONDS = 10L * 60L
 
         @Volatile
         private var INSTANCE: PlaceFeedManager? = null
@@ -1057,7 +1069,7 @@ class PlaceFeedManager internal constructor(
 
         val matchedCell = when (event.kind) {
             NostrKind.TEXT_NOTE -> ingestTextNote(event, deps)
-            NostrKind.REACTION -> ingestReaction(event)
+            NostrKind.REACTION -> ingestReaction(event, deps)
             NostrKind.DELETION -> ingestDeletion(event)
             else -> null
         }
@@ -1194,6 +1206,7 @@ class PlaceFeedManager internal constructor(
 
         if (post.rootEventId != null) {
             insertReplySorted(post, post.rootEventId)
+            notifyLiveReplyOnOwnPostIfNeeded(post, event.createdAt.toLong(), cell, deps)
         } else {
             cachedRootEventsById[normalizedId] = CachedRootEvent(
                 event = event,
@@ -1213,7 +1226,7 @@ class PlaceFeedManager internal constructor(
         return cell
     }
 
-    private fun ingestReaction(event: NostrEvent): String? {
+    private fun ingestReaction(event: NostrEvent, deps: PlaceFeedDependencies): String? {
         val normalizedEventId = event.id.lowercase()
         val authorPubkey = event.pubkey.lowercase()
         if (normalizedEventId in reactionEventIds || normalizedEventId in deletedEventIds) return null
@@ -1235,13 +1248,116 @@ class PlaceFeedManager internal constructor(
 
         val parsed = NostrProtocol.parseReactionTarget(event) ?: return null
         recordReactionEventId(normalizedEventId)
-        applyReaction(
+        val applied = applyReaction(
             targetId = parsed.targetEventID,
             emoji = parsed.emoji,
             actorPubkey = authorPubkey,
             eventId = normalizedEventId
         )
+        if (applied) {
+            notifyLiveReactionOnOwnPostIfNeeded(
+                event = event,
+                targetId = parsed.targetEventID,
+                emoji = parsed.emoji,
+                authorPubkey = authorPubkey,
+                cell = matchedCell,
+                deps = deps
+            )
+        }
         return matchedCell
+    }
+
+    private fun ownPubkeys(): Set<String> = buildSet {
+        _ownPlacePubkey.value?.lowercase()?.let(::add)
+        _ownPublicPubkey.value?.lowercase()?.let(::add)
+        _ownCellPubkeys.value.keys.forEach { add(it.lowercase()) }
+    }
+
+    private fun findLoadedNoteById(id: String): PlaceFeedPost? {
+        val normalized = id.lowercase()
+        _posts.value.firstOrNull { it.id == normalized }?.let { return it }
+        for ((_, replies) in _repliesByRootId.value) {
+            replies.firstOrNull { it.id == normalized }?.let { return it }
+        }
+        return null
+    }
+
+    private fun placeLabelFor(cell: String): String =
+        _target.value?.locationName?.takeIf(String::isNotBlank)
+            ?: "#${_target.value?.geohash ?: cell}"
+
+    private fun notifyLiveReplyOnOwnPostIfNeeded(
+        reply: PlaceFeedPost,
+        rawCreatedAtSeconds: Long,
+        cell: String,
+        deps: PlaceFeedDependencies
+    ) {
+        if (!_initialLoadComplete.value) return
+        if (abs(deps.nowSeconds() - rawCreatedAtSeconds) > LIVE_ENGAGEMENT_NOTIFY_WINDOW_SECONDS) return
+        val mine = ownPubkeys()
+        if (mine.isEmpty() || reply.pubkey in mine) return
+        if (deps.isPubkeyBlocked(reply.pubkey)) return
+
+        val parentId = reply.replyToEventId ?: reply.rootEventId ?: return
+        val targetNote = findLoadedNoteById(parentId)
+            ?: reply.rootEventId?.let(::findLoadedNoteById)
+            ?: return
+        if (targetNote.pubkey !in mine) return
+
+        val senderName = reply.nickname?.takeIf(String::isNotBlank)
+            ?: "anon#${reply.pubkey.takeLast(4)}"
+        runCatching {
+            deps.onOwnPostEngagement(
+                PlaceFeedEngagementEvent(
+                    placeLabel = placeLabelFor(cell),
+                    senderNickname = senderName,
+                    body = reply.content,
+                    isReaction = false
+                )
+            )
+        }
+    }
+
+    private fun notifyLiveReactionOnOwnPostIfNeeded(
+        event: NostrEvent,
+        targetId: String,
+        emoji: String,
+        authorPubkey: String,
+        cell: String,
+        deps: PlaceFeedDependencies
+    ) {
+        if (!_initialLoadComplete.value) return
+        if (abs(deps.nowSeconds() - event.createdAt.toLong()) > LIVE_ENGAGEMENT_NOTIFY_WINDOW_SECONDS) return
+        val mine = ownPubkeys()
+        if (mine.isEmpty() || authorPubkey in mine) return
+        if (deps.isPubkeyBlocked(authorPubkey)) return
+
+        val targetNote = findLoadedNoteById(targetId) ?: return
+        if (targetNote.pubkey !in mine) return
+
+        val taggedNick = event.tags.firstNotNullOfOrNull { tag ->
+            if (tag.size >= 2 && tag[0].equals("n", ignoreCase = true)) {
+                PlaceFeedValidation.sanitizeNickname(tag[1])
+            } else {
+                null
+            }
+        }
+        val knownNick = taggedNick
+            ?: _posts.value.firstOrNull { it.pubkey == authorPubkey }?.nickname?.takeIf(String::isNotBlank)
+            ?: _repliesByRootId.value.values.asSequence().flatten()
+                .firstOrNull { it.pubkey == authorPubkey }?.nickname?.takeIf(String::isNotBlank)
+        val senderName = knownNick ?: "anon#${authorPubkey.takeLast(4)}"
+        runCatching {
+            deps.onOwnPostEngagement(
+                PlaceFeedEngagementEvent(
+                    placeLabel = placeLabelFor(cell),
+                    senderNickname = senderName,
+                    body = targetNote.content,
+                    isReaction = true,
+                    reactionText = emoji
+                )
+            )
+        }
     }
 
     private fun ingestDeletion(event: NostrEvent): String? {
@@ -1926,7 +2042,7 @@ class PlaceFeedManager internal constructor(
         emoji: String,
         actorPubkey: String,
         eventId: String
-    ) {
+    ): Boolean {
         val normTarget = targetId.lowercase()
         val normActor = actorPubkey.lowercase()
 
@@ -1954,11 +2070,12 @@ class PlaceFeedManager internal constructor(
         if (isOwnPubkey(normActor)) {
             ownReactionEventIds[reactionTargetKey(normTarget, emoji)] = eventId
         }
-        if (!inserted) return
+        if (!inserted) return false
 
         val order = reactionEmojiOrderByTarget.getOrPut(normTarget) { mutableListOf() }
         if (emoji !in order) order.add(emoji)
         rebuildAggregatedReactions(normTarget)
+        return true
     }
 
     private fun removeReaction(targetId: String, emoji: String, actorPubkey: String) {

@@ -283,9 +283,48 @@ internal class AndroidGroupEnvironment(
         isInForeground() && AppStateStore.selectedPrivateChatPeer.value == conversationID
 
     override fun notify(conversationID: String, title: String, text: String) {
-        notifications.setAppBackgroundState(!isInForeground())
-        notifications.setCurrentPrivateChatPeer(AppStateStore.selectedPrivateChatPeer.value)
+        syncNotificationContext()
         notifications.showPrivateMessageNotification(conversationID, title, text)
+    }
+
+    override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
+        syncNotificationContext()
+        notifications.showGroupInviteNotification(conversationID, groupName, notice)
+    }
+
+    override fun notifyGroupRemoved(conversationID: String, groupName: String) {
+        syncNotificationContext()
+        notifications.showGroupRemovedNotification(conversationID, groupName)
+    }
+
+    override fun notifyGroupAdminChanged(
+        conversationID: String,
+        groupName: String,
+        isNowAdmin: Boolean
+    ) {
+        syncNotificationContext()
+        notifications.showGroupAdminChangedNotification(conversationID, groupName, isNowAdmin)
+    }
+
+    override fun notifyCrewCheckIn(
+        conversationID: String,
+        groupName: String,
+        senderNickname: String,
+        checkIn: CrewCheckInPayload,
+        hasLocation: Boolean
+    ) {
+        syncNotificationContext()
+        notifications.showCrewCheckInNotification(
+            groupPeerID = conversationID,
+            groupName = groupName,
+            senderNickname = senderNickname,
+            checkIn = checkIn,
+            hasLocation = hasLocation
+        )
+    }
+
+    private fun syncNotificationContext() {
+        notifications.syncFocusFromApp()
     }
 
     private fun isInForeground(): Boolean =

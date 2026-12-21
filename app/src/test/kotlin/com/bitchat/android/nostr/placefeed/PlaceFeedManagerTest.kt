@@ -51,6 +51,8 @@ class PlaceFeedManagerTest {
         val defaultRelayEvents = mutableListOf<NostrEvent>()
         val meshUplinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
         val gatewayDownlinks = mutableListOf<Triple<NostrEvent, String, Long?>>()
+        val ownPostEngagements = mutableListOf<PlaceFeedEngagementEvent>()
+        val blockedPubkeys = mutableSetOf<String>()
         /** Cells whose relays were connected before publishing, with the live token used. */
         val connectedCells = mutableListOf<Pair<String, Long?>>()
         val subscribedFilters = mutableListOf<NostrFilter>()
@@ -113,6 +115,8 @@ class PlaceFeedManagerTest {
                 ioDispatcher = ioOverride ?: dispatcher,
                 verifyDispatcher = dispatcher,
                 mainDispatcher = dispatcher,
+                isPubkeyBlocked = { it in blockedPubkeys },
+                onOwnPostEngagement = { ownPostEngagements.add(it) },
                 logWarn = {},
                 logError = {}
             )
@@ -1441,5 +1445,136 @@ class PlaceFeedManagerTest {
         feedHandler.invoke(replyToExpired)
         assertFalse(harness.gatewayDownlinks.any { it.first.id == expiringRoot.id })
         assertEquals(replyToExpired.id, harness.gatewayDownlinks.last().first.id)
+    }
+
+    @Test
+    fun `own post engagement notifies only for live non-blocked post-EOSE replies and reactions`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val harness = Harness(backgroundScope, dispatcher, includeNeighbors = false)
+        val manager = harness.createManager(placeIdentity, publicIdentity)
+        val blockedPeer = NostrIdentity.fromSeed("synthetic-blocked-peer")
+
+        val ownPost = NostrProtocol.createGeohashTextNote(
+            content = "Coffee meetup at noon",
+            geohash = syntheticGeohash,
+            senderIdentity = placeIdentity,
+            nickname = "maple",
+            createdAtSeconds = (harness.nowSec - 120).toInt(),
+            powDifficulty = 0
+        )
+        val peerPost = NostrProtocol.createGeohashTextNote(
+            content = "Someone else's post",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            createdAtSeconds = (harness.nowSec - 90).toInt(),
+            powDifficulty = 0
+        )
+        val backfillReply = NostrProtocol.createGeohashTextNote(
+            content = "Backfill reply before EOSE",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = ownPost.id, replyAuthorPubkey = ownPost.pubkey),
+            createdAtSeconds = (harness.nowSec - 30).toInt(),
+            powDifficulty = 0
+        )
+
+        manager.openPlace(syntheticGeohash, locationName = "North Harbor", isLiveDerived = false, isTeleported = true)
+        val handler = harness.lastEventHandler!!
+
+        // Pre-EOSE backfill must never notify.
+        handler.invoke(ownPost)
+        handler.invoke(peerPost)
+        handler.invoke(backfillReply)
+        assertTrue(harness.ownPostEngagements.isEmpty())
+
+        // Signal initial load complete (EOSE).
+        harness.lastEoseHandler!!.invoke()
+
+        // Self-reply, reply to another user's post, and blocked peer reply must not notify.
+        harness.blockedPubkeys += blockedPeer.publicKeyHex.lowercase()
+        val selfReply = NostrProtocol.createGeohashTextNote(
+            content = "My own follow-up",
+            geohash = syntheticGeohash,
+            senderIdentity = placeIdentity,
+            nickname = "maple",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = ownPost.id, replyAuthorPubkey = ownPost.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val replyToPeer = NostrProtocol.createGeohashTextNote(
+            content = "Reply to cedar",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = peerPost.id, replyAuthorPubkey = peerPost.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val blockedReply = NostrProtocol.createGeohashTextNote(
+            content = "Blocked spam",
+            geohash = syntheticGeohash,
+            senderIdentity = blockedPeer,
+            nickname = "spammer",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = ownPost.id, replyAuthorPubkey = ownPost.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        handler.invoke(selfReply)
+        handler.invoke(replyToPeer)
+        handler.invoke(blockedReply)
+        assertTrue(harness.ownPostEngagements.isEmpty())
+
+        // Live reply and reaction from another user to our post notify cleanly.
+        val liveReply = NostrProtocol.createGeohashTextNote(
+            content = "Count me in",
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            nickname = "cedar",
+            replyTo = NostrProtocol.ThreadReference(rootEventID = ownPost.id, replyAuthorPubkey = ownPost.pubkey),
+            createdAtSeconds = harness.nowSec.toInt(),
+            powDifficulty = 0
+        )
+        val liveReaction = NostrProtocol.createGeohashReactionEvent(
+            emoji = "+",
+            targetEventID = ownPost.id,
+            targetAuthorPubkey = ownPost.pubkey,
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt()
+        )
+        val duplicateReaction = NostrProtocol.createGeohashReactionEvent(
+            emoji = "+",
+            targetEventID = ownPost.id,
+            targetAuthorPubkey = ownPost.pubkey,
+            geohash = syntheticGeohash,
+            senderIdentity = peerIdentity,
+            createdAtSeconds = harness.nowSec.toInt() + 1
+        )
+        handler.invoke(liveReply)
+        handler.invoke(liveReaction)
+        handler.invoke(duplicateReaction)
+
+        assertEquals(2, harness.ownPostEngagements.size)
+        assertEquals(
+            PlaceFeedEngagementEvent(
+                placeLabel = "North Harbor",
+                senderNickname = "cedar",
+                body = "Count me in",
+                isReaction = false
+            ),
+            harness.ownPostEngagements[0]
+        )
+        assertEquals(
+            PlaceFeedEngagementEvent(
+                placeLabel = "North Harbor",
+                senderNickname = "cedar",
+                body = "Coffee meetup at noon",
+                isReaction = true,
+                reactionText = "❤️"
+            ),
+            harness.ownPostEngagements[1]
+        )
     }
 }

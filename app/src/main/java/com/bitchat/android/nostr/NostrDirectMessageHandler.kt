@@ -14,6 +14,8 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.model.PrivateMessagePacket
 import com.bitchat.android.model.RemoteMediaReference
 import com.bitchat.android.protocol.BitchatPacket
+import com.bitchat.android.service.MeshServiceHolder
+import com.bitchat.android.service.notifications.NotificationFocusState
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.services.SeenMessageStore
@@ -53,11 +55,31 @@ class NostrDirectMessageHandler(
     private val nostrTransportProvider: () -> NostrTransport = {
         NostrTransport.getInstance(application)
     },
-    private val clockSeconds: () -> Long = { System.currentTimeMillis() / 1000L }
+    private val clockSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val isAppInBackground: () -> Boolean = NotificationFocusState::isAppInBackground,
+    private val myPeerIDProvider: () -> String = {
+        MeshServiceHolder.unifiedMeshService?.myPeerID.orEmpty()
+    },
+    private val onNotifyPrivateMessage: (
+        conversationID: String,
+        senderNickname: String,
+        message: BitchatMessage
+    ) -> Unit = { _, _, _ -> },
+    private val onNotifyFavorite: (
+        conversationID: String,
+        senderNickname: String,
+        isMutual: Boolean
+    ) -> Unit = { _, _, _ -> }
 ) {
     companion object {
         private const val TAG = "NostrDirectMessageHandler"
         private val HEX_64_REGEX = Regex("^[0-9a-f]{64}$")
+        private const val NOTIFICATION_WINDOW_SECONDS = 24L * 60L * 60L
+    }
+
+    private fun isRecentForNotification(timestamp: Date): Boolean {
+        val ageSeconds = clockSeconds() - (timestamp.time / 1000L)
+        return ageSeconds <= NOTIFICATION_WINDOW_SECONDS
     }
 
     private val seenStore by lazy(seenStoreProvider)
@@ -249,12 +271,22 @@ class NostrDirectMessageHandler(
                 )
             )
             val suppressUnread = seenStore.hasBeenReadLocally(messageId)
-            withContext(Dispatchers.Main) {
+            val admitted = withContext(Dispatchers.Main) {
                 privateChatManager.handleIncomingPrivateMessageDurably(
                     message = message,
                     suppressUnread = suppressUnread,
                     origin = PrivateMessageOrigin.NOSTR
                 )
+            }
+            if (admitted &&
+                !suppressUnread &&
+                isRecentForNotification(messageTimestamp) &&
+                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                    message,
+                    myPeerIDProvider()
+                )
+            ) {
+                onNotifyPrivateMessage(conversationID, senderNickname, message)
             }
             // Standard NIP-17 clients do NOT speak BitChat DELIVERED / READ_RECEIPT packets.
             return
@@ -452,7 +484,8 @@ class NostrDirectMessageHandler(
                     wireMessageID = pm.messageID.takeIf { type != BitchatMessageType.Message }
                 )
 
-                val isViewing = state.getSelectedPrivateChatPeerValue() == conversationID
+                val isViewing = !isAppInBackground() &&
+                    state.getSelectedPrivateChatPeerValue() == conversationID
                 val suppressUnread = seenStore.hasBeenReadLocally(pm.messageID)
 
                 val admitted = withContext(Dispatchers.Main) {
@@ -482,6 +515,15 @@ class NostrDirectMessageHandler(
                     sendReadReceipt(pm.messageID, senderPubkey, recipientIdentity, isGeohashDm)
                     seenStore.markReadLocally(pm.messageID)
                     seenStore.markReadReceiptSent(pm.messageID)
+                } else if (
+                    !suppressUnread &&
+                    isRecentForNotification(timestamp) &&
+                    com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(
+                        message,
+                        myPeerIDProvider()
+                    )
+                ) {
+                    onNotifyPrivateMessage(conversationID, senderNickname, message)
                 }
             }
             NoisePayloadType.DELIVERED -> {
@@ -542,6 +584,8 @@ class NostrDirectMessageHandler(
                             application,
                             listOf(savedPath)
                         )
+                    } else if (isRecentForNotification(timestamp)) {
+                        onNotifyPrivateMessage(conversationID, senderNickname, message)
                     }
                 } else {
                     Log.w(TAG, "Failed to decode Nostr file transfer from $conversationID")
@@ -620,13 +664,21 @@ class NostrDirectMessageHandler(
                 senderPeerID = targetConversationID
             )
 
-            withContext(Dispatchers.Main) {
+            val admitted = withContext(Dispatchers.Main) {
                 privateChatManager.handleIncomingPrivateMessageDurably(
                     message = systemMessage,
                     suppressUnread = true,
                     origin = PrivateMessageOrigin.NOSTR
                 )
             }
+            if (admitted && control.isFavorite && isRecentForNotification(timestamp)) {
+                onNotifyFavorite(
+                    targetConversationID,
+                    displayName,
+                    relationship?.isFavorite == true
+                )
+            }
+            admitted
         } catch (e: Exception) {
             Log.w(TAG, "Failed to handle Nostr favorite notification: ${e.message}")
             false
