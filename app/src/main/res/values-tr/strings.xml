@@ -99,7 +99,6 @@
     <string name="about_pow_desc_high">yüksek – güçlü koruma</string>
     <string name="about_pow_desc_very_high">çok yüksek – gecikme olabilir</string>
     <string name="about_pow_desc_extreme">aşırı – ciddi hesaplama gerekir</string>
-    <string name="about_network">ağ</string>
     <string name="about_tor_off">tor kapalı</string>
     <string name="about_tor_on">tor açık</string>
     <string name="about_tor_route">Daha fazla gizlilik için interneti Tor üzerinden yönlendir.</string>
@@ -186,7 +185,6 @@
     <string name="debug_max_server">maks sunucu</string>
     <string name="debug_gatt_client">GATT istemci</string>
     <string name="debug_max_client">maks istemci</string>
-    <string name="debug_overall_connections_fmt">bağlantı: %1$d / %2$d</string>
     <string name="debug_max_overall">maks toplam</string>
     <string name="debug_packet_relay">paket rölesi</string>
     <string name="debug_since_start_fmt">başlangıçtan beri: %1$d</string>
@@ -195,8 +193,6 @@
     <string name="debug_max_gcs_filter_size_fmt">maks GCS filtre boyutu: %1$d bayt (128–1024)</string>
     <string name="debug_target_fpr_fmt">hedef FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">bağlı cihazlar</string>
-    <string name="debug_our_device_id_fmt">cihaz kimliğimiz: %1$s</string>
-    <string name="debug_none">yok</string>
     <string name="debug_disconnect">bağlantıyı kes</string>
     <string name="debug_recent_scan_results">son tarama sonuçları</string>
     <string name="debug_connect">bağlan</string>
@@ -205,7 +201,6 @@
     <string name="debug_relays_window_fmt">son 10 sn: %1$d • 1 dk: %2$d • 15 dk: %3$d</string>
     <string name="debug_derived_p_fmt">türetilen P: %1$s • tahm. maks öge: %2$s</string>
     <string name="debug_direct_suffix"> • doğrudan</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">sunucu olarak (barındırıyoruz)</string>
     <string name="debug_role_client">istemci olarak (bağlanıyoruz)</string>
 

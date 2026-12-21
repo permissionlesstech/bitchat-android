@@ -70,7 +70,6 @@ class ArtiTorManager internal constructor(
         val mode: TorMode = TorMode.OFF,
         val running: Boolean = false,
         val bootstrapPercent: Int = 0,
-        val lastLogLine: String = "",
         val state: TorState = TorState.OFF
     )
 
@@ -155,12 +154,14 @@ class ArtiTorManager internal constructor(
             mode = TorMode.OFF,
             running = false,
             bootstrapPercent = 0,
-            lastLogLine = "",
             state = TorState.OFF
         )
     )
 
     val statusFlow: StateFlow<TorStatus> = _statusFlow.asStateFlow()
+
+    /** Recent Arti output, shown only in the debug screen. */
+    val log = TorLog()
 
     internal var circuitFailureClock: () -> Long = { SystemClock.elapsedRealtime() }
 
@@ -170,13 +171,9 @@ class ArtiTorManager internal constructor(
         val text = logLine ?: return@ArtiLogListener
         val s = text
         lastLogTime.set(System.currentTimeMillis())
+        log.append(s)
         val current = _statusFlow.value
         val alreadyRunning = current.state == TorState.RUNNING && current.bootstrapPercent >= 100
-        // Avoid allocating TorStatus copies and emitting StateFlow updates on every SOCKS log
-        // line once Tor is healthy and no UI (e.g. AboutSheet) is actively observing statusFlow.
-        if (!alreadyRunning || _statusFlow.subscriptionCount.value > 0) {
-            _statusFlow.update { it.copy(lastLogLine = s) }
-        }
         handleArtiLogLine(s, alreadyRunning)
         if (!alreadyRunning) {
             armBootstrapInactivityWatchdog()

@@ -109,7 +109,6 @@
     <string name="about_pow_desc_high">avo - fiarovana spam matanjaka</string>
     <string name="about_pow_desc_very_high">avo dia avo - mety miteraka fahatarana</string>
     <string name="about_pow_desc_extreme">faran\'izany - mitaky kajy lehibe</string>
-    <string name="about_network">tambazotry</string>
     <string name="about_tor_off">tor tapaka</string>
     <string name="about_tor_on">tor mandeha</string>
     <string name="about_tor_route">alefaso amin\'ny alalan\'ny tor ny Internet mba hahazoana fiainana manokana bebe kokoa.</string>
@@ -200,7 +199,6 @@
 
     <!-- Debug / Diagnostika -->
     <string name="debug_tools">fitaovana debug</string>
-    <string name="debug_tools_desc">fitaovana mpamorona ho an\'ny diagnostika sy fifehezana</string>
     <string name="debug_verbose_logging">firaketana amin\'ny antsipiriany</string>
     <string name="debug_verbose_hint">raketo ny fidiran\'ny mpiara-miasa / ny fialana, ny fanolorana fifandraisana, ny routing pakets ary ny relays</string>
     <string name="debug_bluetooth_roles">andraikitry Bluetooth</string>
@@ -209,7 +207,6 @@
     <string name="debug_max_server">mpizara max</string>
     <string name="debug_gatt_client">mpanjifa GATT</string>
     <string name="debug_max_client">mpanjifa max</string>
-    <string name="debug_overall_connections_fmt">fifandraisana: %1$d / %2$d</string>
     <string name="debug_max_overall">max ankapobeny</string>
     <string name="debug_packet_relay">relay pakets</string>
     <string name="debug_since_start_fmt">hatramin\'ny fanombohana: %1$d</string>
@@ -219,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">haben\'ny sivana GCS max: %1$d bytes (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR kendrena: %1$.2f%%</string>
     <string name="debug_connected_devices">fitaovana mifandray</string>
-    <string name="debug_our_device_id_fmt">ID fitaovanay: %1$s</string>
-    <string name="debug_none">tsy misy</string>
     <string name="debug_disconnect">hisaraka</string>
     <string name="debug_recent_scan_results">valim-panadihadiana vao haingana</string>
     <string name="debug_connect">hifandray</string>
