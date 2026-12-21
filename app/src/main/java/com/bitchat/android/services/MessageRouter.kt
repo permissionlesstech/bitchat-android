@@ -804,8 +804,14 @@ class MessageRouter private constructor(
         val resolution = ContactDirectory.resolve(toPeerID)
         val meshTarget = resolution.meshPeerID ?: toPeerID.takeIf { ContactIdentityResolver.isMeshPeerId(it) }
         if (meshTarget != null && mesh.getPeerInfo(meshTarget)?.isConnected == true && mesh.hasEstablishedSession(meshTarget)) {
-            val myNpub = try { com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context)?.npub } catch (_: Exception) { null }
-            val content = FavoriteControlMessage.encode(isFavorite, myNpub)
+            val myIdentity = try { com.bitchat.android.nostr.NostrIdentityBridge.getCurrentNostrIdentity(context) } catch (_: Exception) { null }
+            val content = FavoriteControlMessage.encodeSigned(
+                isFavorite = isFavorite,
+                npub = myIdentity?.npub,
+                privateKeyHex = myIdentity?.privateKeyHex,
+                noisePublicKey = mesh.getStaticNoisePublicKey(),
+                signingPublicKey = mesh.getSigningPublicKey()
+            )
             val nickname = mesh.getPeerNicknames()[meshTarget] ?: meshTarget
             mesh.sendPrivateMessage(content, meshTarget, nickname, null)
         } else {

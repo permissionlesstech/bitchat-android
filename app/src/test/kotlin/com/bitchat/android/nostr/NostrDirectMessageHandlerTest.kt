@@ -617,6 +617,124 @@ class NostrDirectMessageHandlerTest {
         assertEquals(listOf("nostr-bg-1"), notified)
     }
 
+    @Test
+    fun `nostr favorite control ignores spoofed control npub and rejects geohash controls`() {
+        val application = RuntimeEnvironment.getApplication()
+        val favPrefs = application.getSharedPreferences(
+            "favorites-nostr-spoof-${UUID.randomUUID()}",
+            android.content.Context.MODE_PRIVATE
+        )
+        com.bitchat.android.favorites.FavoritesPersistenceService.initializeForTesting(
+            com.bitchat.android.identity.SecureIdentityStateManager(favPrefs, testOnly = true)
+        )
+        try {
+            val state = ChatState(scope).apply { setNickname("Bob") }
+            val dataManager = DataManager(application)
+            val seenStore = mock<SeenMessageStore>()
+            whenever(seenStore.hasDelivered(any())).thenReturn(false)
+            whenever(seenStore.hasBeenReadLocally(any())).thenReturn(false)
+
+            val ackedMessageIds = mutableListOf<String>()
+            val nostrTransport = mock<NostrTransport>()
+            whenever(nostrTransport.sendDeliveryAckAccount(any(), any(), any())).thenAnswer { inv ->
+                ackedMessageIds += inv.getArgument<String>(0)
+                Unit
+            }
+            whenever(nostrTransport.sendDeliveryAckGeohash(any(), any(), any())).thenAnswer { inv ->
+                ackedMessageIds += inv.getArgument<String>(0)
+                Unit
+            }
+            val handler = NostrDirectMessageHandler(
+                application = application,
+                state = state,
+                privateChatManager = PrivateChatManager(
+                    state = state,
+                    messageManager = MessageManager(state),
+                    dataManager = dataManager,
+                    noiseSessionDelegate = mock<NoiseSessionDelegate>()
+                ),
+                updateDeliveryStatus = { _, _ -> },
+                scope = scope,
+                repo = GeohashRepository(application, state, dataManager, scope),
+                dataManager = dataManager,
+                seenStoreProvider = { seenStore },
+                nostrTransportProvider = { nostrTransport }
+            )
+
+            val bob = NostrIdentity.generate()
+            val alice = NostrIdentity.generate()
+            val mallory = NostrIdentity.generate()
+            val aliceNoiseKey = ByteArray(32) { 0x1A }
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateFavoriteStatus(
+                aliceNoiseKey, "Alice", true
+            )
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updatePeerFavoritedUs(
+                aliceNoiseKey, true
+            )
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(
+                aliceNoiseKey, alice.npub
+            )
+            val now = (System.currentTimeMillis() / 1000).toInt()
+
+            fun sendControl(sender: NostrIdentity, content: String, msgId: String, geohash: String) {
+                val embedded = requireNotNull(
+                    NostrEmbeddedBitChat.encodePMForNostrNoRecipient(content = content, messageID = msgId)
+                )
+                handler.onGiftWrap(
+                    privateMessageGiftWrap(embedded, sender, bob, now - 60, now - 5),
+                    geohash,
+                    bob
+                )
+            }
+
+            // 1. Remote stranger spoofing Alice's npub in [UNFAVORITED] over account DM must not kill Alice's route or get an ACK.
+            sendControl(mallory, "[UNFAVORITED]:${alice.npub}", "spoof-unfav-acct", "")
+            org.junit.Assert.assertTrue(
+                "Spoofed [UNFAVORITED] from Mallory must not clear Alice's theyFavoritedUs",
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getFavoriteStatus(aliceNoiseKey)?.theyFavoritedUs == true
+            )
+            assertEquals("Spoofed control must not emit delivery ACK", emptyList<String>(), ackedMessageIds)
+
+            // 2. Geohash DM favorite control must never probe or mutate favorites or emit an ACK.
+            sendControl(mallory, "[FAVORITED]:${alice.npub}", "oracle-fav-geo", "zzzzzz")
+            sendControl(alice, "[UNFAVORITED]:${alice.npub}", "alice-unfav-geo", "zzzzzz")
+            org.junit.Assert.assertTrue(
+                "Geohash [UNFAVORITED] must not mutate favorite state",
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getFavoriteStatus(aliceNoiseKey)?.theyFavoritedUs == true
+            )
+            assertEquals("Geohash favorite controls must not emit delivery ACKs", emptyList<String>(), ackedMessageIds)
+
+            // 3. Even a known peer sending a mismatched control.npub must not rebind their Noise key or mutate Alice.
+            val malloryNoiseKey = ByteArray(32) { 0x2B }
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateFavoriteStatus(
+                malloryNoiseKey, "Mallory", false
+            )
+            com.bitchat.android.favorites.FavoritesPersistenceService.shared.updateNostrPublicKey(
+                malloryNoiseKey, mallory.npub
+            )
+            sendControl(mallory, "[FAVORITED]:${alice.npub}", "rebind-attempt", "")
+            assertEquals(
+                "Known peer sending mismatched control.npub must not rebind its Noise key",
+                mallory.npub,
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNostrPubkey(malloryNoiseKey)
+            )
+            assertEquals(emptyList<String>(), ackedMessageIds)
+
+            // 4. Legitimate authenticated [UNFAVORITED] from Alice over account DM succeeds and emits ACK.
+            sendControl(alice, "[UNFAVORITED]:${alice.npub}", "alice-unfav-acct", "")
+            org.junit.Assert.assertFalse(
+                "Authenticated [UNFAVORITED] from Alice over account DM must update theyFavoritedUs",
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getFavoriteStatus(aliceNoiseKey)?.theyFavoritedUs == true
+            )
+            assertEquals(listOf("alice-unfav-acct"), ackedMessageIds)
+        } finally {
+            com.bitchat.android.favorites.FavoritesPersistenceService.resetForTesting()
+        }
+    }
+
     private fun handlerWithContactNames(
         state: ChatState,
         isAppInBackground: () -> Boolean = { false },
