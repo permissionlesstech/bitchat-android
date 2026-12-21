@@ -374,4 +374,8 @@
   <string name="prompt_notifications_crew">می‌خواهید بدانید چه زمانی کسی در %1$s به کمک نیاز دارد؟</string>
   <string name="prompt_background_activity">وقتی bitchat بسته است در دسترس بمانید؟</string>
   <string name="location_find_chats_desc">گفتگوهای اطرافتان را پیدا کنید</string>
+  <string name="permissions_title">مجوزها</string>
+  <string name="permission_settings_hint">روی «مجوزها» و سپس %1$s بزنید</string>
+  <string name="notifications_off">اعلان‌ها خاموش است</string>
+  <string name="background_restricted">ممکن است Android وقتی bitchat بسته است آن را متوقف کند</string>
 </resources>

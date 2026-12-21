@@ -401,4 +401,8 @@
   <string name="prompt_notifications_crew">Vuoi sapere quando qualcuno in %1$s ha bisogno di aiuto?</string>
   <string name="prompt_background_activity">Restare raggiungibile quando bitchat è chiuso?</string>
   <string name="location_find_chats_desc">Trova chat intorno a te</string>
+  <string name="permissions_title">Autorizzazioni</string>
+  <string name="permission_settings_hint">Tocca Autorizzazioni, poi %1$s</string>
+  <string name="notifications_off">Le notifiche sono disattivate</string>
+  <string name="background_restricted">Android può arrestare bitchat quando è chiusa</string>
 </resources>

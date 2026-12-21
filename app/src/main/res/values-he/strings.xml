@@ -367,4 +367,8 @@
   <string name="prompt_notifications_crew">לקבל עדכון כשמישהו ב‑%1$s צריך עזרה?</string>
   <string name="prompt_background_activity">להישאר זמינים כש‑bitchat סגור?</string>
   <string name="location_find_chats_desc">מציאת צ׳אטים סביבך</string>
+  <string name="permissions_title">הרשאות</string>
+  <string name="permission_settings_hint">יש להקיש על \"הרשאות\" ואז על %1$s</string>
+  <string name="notifications_off">ההתראות כבויות</string>
+  <string name="background_restricted">Android עשוי לעצור את bitchat כשהוא סגור</string>
 </resources>

@@ -392,4 +392,8 @@
   <string name="prompt_notifications_crew">Tianao ho fantatra ve rehefa misy mila fanampiana ao amin’ny %1$s?</string>
   <string name="prompt_background_activity">Mbola ho azo ifandraisana ve rehefa mihidy ny bitchat?</string>
   <string name="location_find_chats_desc">Mitadiava resaka manodidina anao</string>
+  <string name="permissions_title">Alalana</string>
+  <string name="permission_settings_hint">Tsindrio ny Alalana, avy eo %1$s</string>
+  <string name="notifications_off">Tapaka ny fampandrenesana</string>
+  <string name="background_restricted">Mety hampijanona ny bitchat ny Android rehefa mihidy izy</string>
 </resources>

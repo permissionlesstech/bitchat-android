@@ -132,6 +132,26 @@ class AccessPromptsTest {
     }
 
     @Test
+    fun `settings keep offering what the prompts have given up on`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        repeat(PromptHistory.MAX_ASKS) {
+            viewModel.onAnswered(AccessPrompt.NOTIFICATIONS, granted = false)
+            viewModel.onAnswered(AccessPrompt.BACKGROUND_ACTIVITY, granted = false)
+        }
+        runCurrent()
+        assertTrue(viewModel.moments.isEmpty())
+        assertTrue(viewModel.state.value.notificationsOff)
+        assertTrue(viewModel.state.value.backgroundRestricted)
+
+        readiness.notificationsMissing = false
+        readiness.batteryOptimized = false
+        viewModel.refresh()
+        runCurrent()
+        assertFalse(viewModel.state.value.notificationsOff)
+        assertFalse(viewModel.state.value.backgroundRestricted)
+    }
+
+    @Test
     fun `answering the nearby card leaves room for one more question`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.onAnswered(AccessPrompt.NEARBY, granted = true)

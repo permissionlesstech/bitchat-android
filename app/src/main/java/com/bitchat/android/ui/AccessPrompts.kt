@@ -1,6 +1,5 @@
 package com.bitchat.android.ui
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
@@ -46,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -65,8 +66,11 @@ import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.onboarding.NearbyStatus
+import com.bitchat.android.onboarding.NotificationPermission
+import com.bitchat.android.onboarding.PermissionRequester
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.placefeed.openLocationSourceSettings
+import com.bitchat.android.ui.placefeed.startSettings
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import kotlinx.coroutines.delay
@@ -88,6 +92,7 @@ internal fun rememberNearbySwitch(viewModel: AccessPromptsViewModel, status: Nea
     }
     fun enableBluetooth() {
         runCatching { bluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+            .onFailure { startSettings(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
     }
 
     val permissions = remember(context) { NearbyPermissions.toRequest(context) }
@@ -199,70 +204,181 @@ internal fun NearbyBanner(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().background(colorScheme.background.copy(alpha = 0.95f))) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_spec_range),
-                contentDescription = null,
-                tint = colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = stringResource(
-                    when (status) {
-                        NearbyStatus.BLUETOOTH_OFF -> R.string.nearby_bluetooth_off
-                        NearbyStatus.LOCATION_OFF -> R.string.nearby_location_off
-                        else -> R.string.nearby_off
-                    }
-                ),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = BitchatFontFamily,
-                color = colorScheme.onSurface
-            )
-            TextButton(onClick = nearbySwitch.turnOn) {
-                PromptButtonLabel(nearbySwitch.label(), bold = true)
-            }
-        }
+        NearbyRow(status, nearbySwitch)
         HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
     }
 }
 
+@Composable
+private fun NearbyRow(status: NearbyStatus, nearbySwitch: NearbySwitch) = AccessRow(
+    iconRes = R.drawable.ic_spec_range,
+    text = stringResource(
+        when (status) {
+            NearbyStatus.BLUETOOTH_OFF -> R.string.nearby_bluetooth_off
+            NearbyStatus.LOCATION_OFF -> R.string.nearby_location_off
+            else -> R.string.nearby_off
+        }
+    ),
+    action = nearbySwitch.label(),
+    onAction = nearbySwitch.turnOn
+)
+
+/**
+ * Something that is off, and the one tap that turns it on. The button moves below the text when
+ * large type or a long translation would otherwise break a word.
+ */
+@Composable
+internal fun AccessRow(@DrawableRes iconRes: Int, text: String, action: String, onAction: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        content = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = text,
+                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = BitchatFontFamily,
+                    color = colorScheme.onSurface
+                )
+            }
+            TextButton(onClick = onAction) { PromptButtonLabel(action, bold = true) }
+        }
+    ) { (label, button), constraints ->
+        val width = constraints.maxWidth
+        val action = button.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val beside = label.minIntrinsicWidth(Constraints.Infinity) <= width - action.width
+        val text = label.measure(Constraints.fixedWidth(if (beside) width - action.width else width))
+        val height = if (beside) maxOf(text.height, action.height) else text.height + action.height
+        layout(width, height) {
+            text.placeRelative(0, if (beside) (height - text.height) / 2 else 0)
+            action.placeRelative(width - action.width, if (beside) (height - action.height) / 2 else text.height)
+        }
+    }
+}
+
+/** For screens that list or reach people nearby: says why there is no one, while that is why. */
+@Composable
+internal fun NearbyOffCard(viewModel: AccessPromptsViewModel, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val nearbySwitch = rememberNearbySwitch(viewModel, state.nearby)
+    RefreshOnResume(viewModel)
+    if (state.nearby == NearbyStatus.READY) return
+    AccessCard(modifier) { NearbyRow(state.nearby, nearbySwitch) }
+}
+
+/**
+ * Everything bitchat still lacks, in settings. The prompts elsewhere stop asking after a while;
+ * this is where a changed mind finds them.
+ */
+@Composable
+internal fun MissingAccessSection(viewModel: AccessPromptsViewModel, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val nearbySwitch = rememberNearbySwitch(viewModel, state.nearby)
+    val notifications = rememberPermissionRequester(NotificationPermission) { granted ->
+        viewModel.onAnswered(AccessPrompt.NOTIFICATIONS, granted)
+    }
+    val allowBackgroundActivity = rememberBackgroundActivityRequest(viewModel)
+    RefreshOnResume(viewModel)
+
+    val rows = buildList<@Composable () -> Unit> {
+        if (state.nearby != NearbyStatus.READY) add { NearbyRow(state.nearby, nearbySwitch) }
+        if (state.notificationsOff) add {
+            AccessRow(
+                iconRes = R.drawable.ic_spec_envelope,
+                text = stringResource(R.string.notifications_off),
+                action = notifications.label(),
+                onAction = notifications::request
+            )
+        }
+        if (state.backgroundRestricted) add {
+            AccessRow(
+                iconRes = R.drawable.ic_spec_range,
+                text = stringResource(R.string.background_restricted),
+                action = stringResource(R.string.turn_on),
+                onAction = allowBackgroundActivity
+            )
+        }
+    }
+    if (rows.isEmpty()) return
+    Column(modifier) {
+        AboutSectionLabel(text = stringResource(R.string.permissions_title))
+        AccessCard {
+            Column {
+                rows.forEachIndexed { index, row ->
+                    if (index > 0) HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    row()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
+    modifier = modifier
+        .fillMaxWidth()
+        .padding(horizontal = AboutHorizontalPadding),
+    shape = AboutCardShape,
+    color = MaterialTheme.colorScheme.surface,
+    content = content
+)
+
+/** What the user changed in a dialog or in settings shows as soon as they are back. */
+@Composable
+private fun RefreshOnResume(viewModel: AccessPromptsViewModel) = LifecycleResumeEffect(viewModel) {
+    viewModel.refresh()
+    onPauseOrDispose { }
+}
+
 /** Offered above the composer once someone has been in range: stay connected with the app closed. */
-@SuppressLint("BatteryLife")
 @Composable
 internal fun BackgroundActivityPrompt(viewModel: AccessPromptsViewModel, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.onAnswered(AccessPrompt.BACKGROUND_ACTIVITY, granted = !viewModel.isBatteryOptimized())
-    }
     ComposerPrompt(
         visible = state.askBackgroundActivity,
         iconRes = R.drawable.ic_spec_range,
         text = stringResource(R.string.prompt_background_activity),
         onNotNow = { viewModel.onDeclined(AccessPrompt.BACKGROUND_ACTIVITY) },
-        onTurnOn = {
-            val direct = Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.fromParts("package", context.packageName, null)
-            )
-            runCatching { launcher.launch(direct) }.onFailure {
-                runCatching { launcher.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-            }
-        },
+        onTurnOn = rememberBackgroundActivityRequest(viewModel),
         modifier = modifier
     )
+}
+
+@SuppressLint("BatteryLife")
+@Composable
+private fun rememberBackgroundActivityRequest(viewModel: AccessPromptsViewModel): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onAnswered(AccessPrompt.BACKGROUND_ACTIVITY, granted = !viewModel.isBatteryOptimized())
+    }
+    return {
+        val direct = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.fromParts("package", context.packageName, null)
+        )
+        runCatching { launcher.launch(direct) }.onFailure {
+            runCatching { launcher.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+    }
 }
 
 /**
  * Offers notifications at [moment], while [relevant] says there is something to be told about.
  * It never appears while the user is [busy], but once on screen it stays put.
  */
-@SuppressLint("InlinedApi")
 @Composable
 internal fun NotificationPrompt(
     viewModel: AccessPromptsViewModel,
@@ -273,14 +389,10 @@ internal fun NotificationPrompt(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val permissions = remember { listOf(Manifest.permission.POST_NOTIFICATIONS) }
-    val requester = rememberPermissionRequester(permissions) { granted ->
+    val requester = rememberPermissionRequester(NotificationPermission) { granted ->
         viewModel.onAnswered(AccessPrompt.NOTIFICATIONS, granted)
     }
-    LifecycleResumeEffect(viewModel) {
-        viewModel.refresh()
-        onPauseOrDispose { }
-    }
+    RefreshOnResume(viewModel)
     val wanted = relevant && moment in state.notificationMoments
     var offered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wanted, busy) {
@@ -292,7 +404,7 @@ internal fun NotificationPrompt(
         text = text,
         onNotNow = { viewModel.onDeclined(moment) },
         onTurnOn = requester::request,
-        turnOnLabel = stringResource(if (requester.isBlocked) R.string.open_settings else R.string.turn_on),
+        turnOnLabel = requester.label(),
         modifier = modifier
     )
 }
@@ -396,6 +508,10 @@ private fun ComposerPrompt(
 @Composable
 private fun NearbySwitch.label(): String =
     stringResource(if (opensSettings) R.string.open_settings else R.string.turn_on)
+
+@Composable
+private fun PermissionRequester.label(): String =
+    stringResource(if (isBlocked) R.string.open_settings else R.string.turn_on)
 
 @Composable
 private fun PromptButtonLabel(text: String, bold: Boolean = false) {

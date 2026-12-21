@@ -373,4 +373,8 @@
   <string name="prompt_notifications_crew">Повідомити, коли комусь у %1$s знадобиться допомога?</string>
   <string name="prompt_background_activity">Залишатися на зв’язку, коли bitchat закрито?</string>
   <string name="location_find_chats_desc">Знайти чати навколо вас</string>
+  <string name="permissions_title">Дозволи</string>
+  <string name="permission_settings_hint">Натисніть «Дозволи», потім «%1$s»</string>
+  <string name="notifications_off">Сповіщення вимкнено</string>
+  <string name="background_restricted">Android може зупинити bitchat, коли застосунок закрито</string>
 </resources>

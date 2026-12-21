@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.bitchat.android.diagnostics.DebugPreferenceManager
@@ -27,6 +28,9 @@ interface ReadinessSource {
 
     /** False once notifications can be posted, and before Android 13, where they need no permission. */
     fun needsNotificationPermission(): Boolean
+
+    /** True while nothing can be notified about, whether refused here or switched off in settings. */
+    fun areNotificationsOff(): Boolean
 
     /** True while battery optimization may cut the mesh off in the background. */
     fun isBatteryOptimized(): Boolean
@@ -64,6 +68,9 @@ class DeviceReadiness @Inject constructor(
     override fun needsNotificationPermission(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
+
+    override fun areNotificationsOff(): Boolean =
+        !NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     override fun isBatteryOptimized(): Boolean = runCatching {
         context.getSystemService(PowerManager::class.java)

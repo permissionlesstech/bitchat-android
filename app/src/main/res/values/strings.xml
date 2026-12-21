@@ -1028,4 +1028,8 @@
   <string name="prompt_notifications_crew">Want to know when someone in %1$s needs help?</string>
   <string name="prompt_background_activity">Stay reachable when bitchat is closed?</string>
   <string name="location_find_chats_desc">Find chats around you</string>
+  <string name="permissions_title">Permissions</string>
+  <string name="permission_settings_hint">Tap Permissions, then %1$s</string>
+  <string name="notifications_off">Notifications are off</string>
+  <string name="background_restricted">Android may stop bitchat when it is closed</string>
 </resources>

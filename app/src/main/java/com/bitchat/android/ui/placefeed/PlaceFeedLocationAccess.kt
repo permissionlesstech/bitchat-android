@@ -128,7 +128,7 @@ internal fun openLocationSourceSettings(context: Context) {
     startSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 }
 
-private fun startSettings(context: Context, intent: Intent) {
+internal fun startSettings(context: Context, intent: Intent) {
     if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)

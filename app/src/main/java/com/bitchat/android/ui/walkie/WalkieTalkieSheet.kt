@@ -91,10 +91,13 @@ import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.NearbyStatus
 import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.ConversationHeader
+import com.bitchat.android.ui.NearbyOffCard
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -145,10 +148,11 @@ private const val MESH_LABEL = "#mesh"
 fun WalkieTalkieSheet(
     target: WalkieTarget,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     BitchatBottomSheet(onDismissRequest = onDismiss) {
-        WalkieTalkieContent(initialTarget = target, viewModel = viewModel, onDismiss = onDismiss)
+        WalkieTalkieContent(target, viewModel, accessPrompts, onDismiss)
     }
 }
 
@@ -159,6 +163,7 @@ private enum class LinkLamp { LIVE, NOTE, SEARCHING }
 fun WalkieTalkieContent(
     initialTarget: WalkieTarget,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -483,13 +488,16 @@ fun WalkieTalkieContent(
 
     // While no one is in range the screen is a radar; it steps back behind anything on the tape.
     val tapeShowing by remember(river) { derivedStateOf { !river.isQuiet(frameMs, RIVER_VISIBLE_MS) } }
+    val access by accessPrompts.state.collectAsStateWithLifecycle()
+    // With nearby chat off nothing is being looked for, and the card above says so.
+    val isSearching = alone && access.nearby == NearbyStatus.READY
     val radarTarget = when {
-        !alone -> 0f
+        !isSearching -> 0f
         isTransmitting || tapeShowing -> 0.12f
         else -> 1f
     }
     val radarAlpha by animateFloatAsState(radarTarget, tween(600, easing = FastOutSlowInEasing), label = "walkieRadarAlpha")
-    val showAloneCopy = alone && !isTransmitting && !tapeShowing && outcome == null
+    val showAloneCopy = isSearching && !isTransmitting && !tapeShowing && outcome == null
     val aloneShown by animateFloatAsState(
         targetValue = if (showAloneCopy) 1f else 0f,
         animationSpec = tween(if (showAloneCopy) 420 else 180, easing = FastOutSlowInEasing),
@@ -553,6 +561,7 @@ fun WalkieTalkieContent(
         HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
 
         Spacer(Modifier.height(8.dp))
+        NearbyOffCard(accessPrompts, Modifier.padding(bottom = 8.dp))
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,

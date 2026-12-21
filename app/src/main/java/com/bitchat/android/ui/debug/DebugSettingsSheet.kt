@@ -40,10 +40,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import androidx.compose.ui.platform.LocalContext
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
@@ -55,6 +51,7 @@ import kotlinx.coroutines.withContext
 import com.bitchat.android.diagnostics.DebugSettingsManager
 import com.bitchat.android.diagnostics.DebugMessage
 import com.bitchat.android.diagnostics.ConnectionType
+import com.bitchat.android.onboarding.rememberPermissionRequester
 
 @Composable
 fun MeshTopologySection(
@@ -238,37 +235,27 @@ fun DebugSettingsSheet(
 
     // Nothing else asks for these while the transport is off, so enabling it here has to request
     // them or the controller never starts.
-    val wifiAwarePermissions = remember { NearbyPermissions.wifiAware() }
-    val wifiAwarePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ ->
-        // Check live state, not the result map — already-held permissions are filtered out
-        // before launching. ACCESS_LOCAL_NETWORK is defensive and does not block startup.
-        val discoveryGranted = wifiAwarePermissions
-            .filter { it != android.Manifest.permission.ACCESS_LOCAL_NETWORK }
-            .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        if (discoveryGranted) {
+    // ACCESS_LOCAL_NETWORK is defensive and does not block startup.
+    val wifiAwarePermission = rememberPermissionRequester(remember { NearbyPermissions.wifiAware() }) {
+        if (NearbyPermissions.wifiAwareGranted(context)) {
             manager.setWifiAwareEnabled(true)
         } else {
             manager.addDebugMessage(
                 DebugMessage.SystemMessage(
-                    if (android.Manifest.permission.NEARBY_WIFI_DEVICES in wifiAwarePermissions) {
-                        "Wi‑Fi Aware needs the Nearby devices permission"
-                    } else {
+                    if (NearbyPermissions.wifiAwareNeedsLocation) {
                         "Wi‑Fi Aware needs the precise location permission"
+                    } else {
+                        "Wi‑Fi Aware needs the Nearby devices permission"
                     }
                 )
             )
         }
     }
     val enableWifiAware: () -> Unit = {
-        val missing = wifiAwarePermissions.filter {
-            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) {
+        if (NearbyPermissions.wifiAwareGranted(context)) {
             manager.setWifiAwareEnabled(true)
         } else {
-            wifiAwarePermissionLauncher.launch(missing.toTypedArray())
+            wifiAwarePermission.request()
         }
     }
     val wifiAwareDiscovered by manager.wifiAwareDiscovered.collectAsState()

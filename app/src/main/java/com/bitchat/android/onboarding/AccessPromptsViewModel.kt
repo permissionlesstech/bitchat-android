@@ -30,7 +30,11 @@ data class AccessPromptsState(
     /** Someone has been in range, so staying connected in the background now means something. */
     val askBackgroundActivity: Boolean = false,
     /** The moments at which notifications may still be offered. */
-    val notificationMoments: Set<AccessPrompt> = emptySet()
+    val notificationMoments: Set<AccessPrompt> = emptySet(),
+    // What is missing right now, whatever the user has said to the prompts. Settings always offers
+    // these, so that no "not now" is final.
+    val notificationsOff: Boolean = false,
+    val backgroundRestricted: Boolean = false
 )
 
 @HiltViewModel
@@ -66,7 +70,9 @@ class AccessPromptsViewModel internal constructor(
                 nearby = nearby,
                 nearbyMinimized = ask.nearbyMinimized,
                 askBackgroundActivity = met && ask.backgroundActivity,
-                notificationMoments = ask.notificationMoments
+                notificationMoments = ask.notificationMoments,
+                notificationsOff = ask.notificationsOff,
+                backgroundRestricted = ask.backgroundRestricted
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, AccessPromptsState(nearby = startupGate.nearby.value))
 
@@ -102,14 +108,17 @@ class AccessPromptsViewModel internal constructor(
     fun isBatteryOptimized(): Boolean = readiness.isBatteryOptimized()
 
     private fun readAskable(): Askable {
-        val nearbyMinimized = history.hasDeclined(AccessPrompt.NEARBY)
+        val base = Askable(
+            nearbyMinimized = history.hasDeclined(AccessPrompt.NEARBY),
+            notificationsOff = readiness.areNotificationsOff(),
+            backgroundRestricted = readiness.canRunInBackground() && readiness.isBatteryOptimized()
+        )
         // Neither notifications nor background activity can keep their promise otherwise.
-        if (answeredThisVisit || !readiness.canRunInBackground()) return Askable(nearbyMinimized)
+        if (answeredThisVisit || !readiness.canRunInBackground()) return base
 
         // Staying reachable is worth asking about once the user would hear of what arrives.
         return if (readiness.needsNotificationPermission()) {
-            Askable(
-                nearbyMinimized,
+            base.copy(
                 notificationMoments = if (history.isDue(AccessPrompt.NOTIFICATIONS)) {
                     AccessPrompt.notificationMoments.filterTo(mutableSetOf(), history::isDue)
                 } else {
@@ -117,8 +126,7 @@ class AccessPromptsViewModel internal constructor(
                 }
             )
         } else {
-            Askable(
-                nearbyMinimized,
+            base.copy(
                 backgroundActivity = readiness.isBatteryOptimized() &&
                     history.isDue(AccessPrompt.BACKGROUND_ACTIVITY)
             )
@@ -128,6 +136,8 @@ class AccessPromptsViewModel internal constructor(
     private data class Askable(
         val nearbyMinimized: Boolean,
         val backgroundActivity: Boolean = false,
-        val notificationMoments: Set<AccessPrompt> = emptySet()
+        val notificationMoments: Set<AccessPrompt> = emptySet(),
+        val notificationsOff: Boolean,
+        val backgroundRestricted: Boolean
     )
 }

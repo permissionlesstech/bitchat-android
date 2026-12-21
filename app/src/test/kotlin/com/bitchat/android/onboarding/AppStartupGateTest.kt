@@ -21,6 +21,7 @@ internal class FakeReadinessSource(
 ) : ReadinessSource {
     override fun nearbyStatus() = nearby
     override fun needsNotificationPermission() = notificationsMissing
+    override fun areNotificationsOff() = notificationsMissing
     override fun isBatteryOptimized() = batteryOptimized
     override fun canRunInBackground() = backgroundPossible
     override fun radioChanges(): Flow<Unit> = MutableSharedFlow()

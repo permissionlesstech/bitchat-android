@@ -361,4 +361,8 @@
   <string name="prompt_notifications_crew">Vill du veta när någon i %1$s behöver hjälp?</string>
   <string name="prompt_background_activity">Vara nåbar när bitchat är stängt?</string>
   <string name="location_find_chats_desc">Hitta chattar omkring dig</string>
+  <string name="permissions_title">Behörigheter</string>
+  <string name="permission_settings_hint">Tryck på Behörigheter och sedan på %1$s</string>
+  <string name="notifications_off">Aviseringar är av</string>
+  <string name="background_restricted">Android kan stoppa bitchat när appen är stängd</string>
 </resources>

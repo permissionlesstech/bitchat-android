@@ -68,6 +68,7 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import kotlinx.coroutines.delay
@@ -179,7 +180,11 @@ private fun GroupRow(
 }
 
 @Composable
-internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
+internal fun NewGroupSheet(
+    viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
+    onDismiss: () -> Unit
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -211,6 +216,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
         }
         item {
             GroupHeading(R.string.group_add_members_optional)
+            NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
             CandidateList(
                 candidates = candidates,
                 selected = selected,
@@ -243,6 +249,7 @@ internal fun NewGroupSheet(viewModel: ChatViewModel, onDismiss: () -> Unit) {
 internal fun GroupInfoSheet(
     group: BitchatGroup,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit
 ) {
     val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
@@ -339,6 +346,7 @@ internal fun GroupInfoSheet(
         AddMembersSheet(
             group = group,
             viewModel = viewModel,
+            accessPrompts = accessPrompts,
             onAdd = { fingerprints ->
                 isAdding = false
                 change { invite(group.peerID, fingerprints) }
@@ -370,6 +378,7 @@ internal fun GroupInfoSheet(
 private fun AddMembersSheet(
     group: BitchatGroup,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onAdd: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -377,6 +386,7 @@ private fun AddMembersSheet(
     val candidates = inviteCandidates(viewModel)?.filterNot { group.isMember(it.fingerprint) }
     GroupSheet(title = R.string.group_add_members, onDismiss = onDismiss) {
         item {
+            NearbyOffCard(accessPrompts, Modifier.padding(bottom = 12.dp))
             CandidateList(
                 candidates = candidates,
                 selected = selected,

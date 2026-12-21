@@ -384,4 +384,8 @@
   <string name="prompt_notifications_crew">Gusto mo bang malaman kapag may nangangailangan ng tulong sa %1$s?</string>
   <string name="prompt_background_activity">Manatiling naaabot kapag nakasara ang bitchat?</string>
   <string name="location_find_chats_desc">Humanap ng mga chat sa paligid mo</string>
+  <string name="permissions_title">Mga Pahintulot</string>
+  <string name="permission_settings_hint">I-tap ang Mga Pahintulot, tapos %1$s</string>
+  <string name="notifications_off">Naka-off ang mga notification</string>
+  <string name="background_restricted">Maaaring ihinto ng Android ang bitchat kapag nakasara ito</string>
 </resources>

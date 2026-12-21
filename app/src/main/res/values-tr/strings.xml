@@ -361,4 +361,8 @@
   <string name="prompt_notifications_crew">%1$s grubunda birinin yardıma ihtiyacı olduğunda bilmek ister misin?</string>
   <string name="prompt_background_activity">bitchat kapalıyken ulaşılabilir kalmak ister misin?</string>
   <string name="location_find_chats_desc">Çevrendeki sohbetleri bul</string>
+  <string name="permissions_title">İzinler</string>
+  <string name="permission_settings_hint">İzinler\'e, ardından %1$s seçeneğine dokunun</string>
+  <string name="notifications_off">Bildirimler kapalı</string>
+  <string name="background_restricted">Android, bitchat kapalıyken onu durdurabilir</string>
 </resources>

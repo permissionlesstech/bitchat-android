@@ -591,4 +591,8 @@
   <string name="prompt_notifications_crew">%1$s taldean norbaitek laguntza behar duenean jakin nahi duzu?</string>
   <string name="prompt_background_activity">bitchat itxita dagoenean eskuragarri jarraitu?</string>
   <string name="location_find_chats_desc">Aurkitu inguruko txatak</string>
+  <string name="permissions_title">Baimenak</string>
+  <string name="permission_settings_hint">Sakatu Baimenak, eta gero %1$s</string>
+  <string name="notifications_off">Jakinarazpenak desaktibatuta daude</string>
+  <string name="background_restricted">Baliteke Android-ek bitchat gelditzea itxita dagoenean</string>
 </resources>

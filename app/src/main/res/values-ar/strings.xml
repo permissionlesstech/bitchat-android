@@ -379,4 +379,8 @@
   <string name="prompt_notifications_crew">هل تريد معرفة متى يحتاج أحد في %1$s إلى المساعدة؟</string>
   <string name="prompt_background_activity">هل تريد أن تبقى متاحًا عند إغلاق bitchat؟</string>
   <string name="location_find_chats_desc">اعثر على دردشات من حولك</string>
+  <string name="permissions_title">الأذونات</string>
+  <string name="permission_settings_hint">انقر على \"الأذونات\" ثم %1$s</string>
+  <string name="notifications_off">الإشعارات متوقفة</string>
+  <string name="background_restricted">قد يوقف Android تطبيق bitchat عند إغلاقه</string>
 </resources>

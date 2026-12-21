@@ -92,6 +92,7 @@ import kotlinx.coroutines.delay
 fun MeshPeerListSheet(
     isPresented: Boolean,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowVerification: () -> Unit,
     modifier: Modifier = Modifier
@@ -458,6 +459,12 @@ fun MeshPeerListSheet(
                         }
                     }
 
+                    if (selectedLocationChannel !is ChannelID.Location) {
+                        item(key = "nearby_off") {
+                            NearbyOffCard(accessPrompts, Modifier.padding(top = 10.dp))
+                        }
+                    }
+
                     if (selectedLocationChannel !is ChannelID.Location &&
                         bridgeUiState.participants.isNotEmpty()
                     ) {
@@ -522,6 +529,7 @@ fun MeshPeerListSheet(
         if (showNewGroupSheet) {
             NewGroupSheet(
                 viewModel = viewModel,
+                accessPrompts = accessPrompts,
                 onDismiss = {
                     showNewGroupSheet = false
                     // A created group opens its own chat on top of the timeline.
@@ -1763,7 +1771,7 @@ fun PrivateChatSheet(
     val isGroupConversation = GroupIds.isGroup(peerID)
     var showGroupInfo by remember(peerID) { mutableStateOf(false) }
     if (isPresented && showGroupInfo && group != null) {
-        GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
+        GroupInfoSheet(group, viewModel, accessPrompts, onDismiss = { showGroupInfo = false })
     }
     var showCrewRadar by rememberSaveable(peerID) { mutableStateOf(false) }
     val pendingCrewRadarPeer by viewModel.pendingCrewRadarPeer.collectAsStateWithLifecycle()

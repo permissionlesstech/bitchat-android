@@ -72,6 +72,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.util.downloadPhaseLabel
 import com.bitchat.android.hotspot.HotspotActivity
 import com.bitchat.android.net.ArtiTorManager
@@ -79,7 +80,10 @@ import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.nostr.NostrProofOfWork
 import com.bitchat.android.nostr.PoWPreferenceManager
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.spam.SpamFilterPreferences
+import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
+import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.util.ShareableApkVariant
@@ -297,6 +301,26 @@ private fun SettingsToggleRow(
     }
 }
 
+/** The bridge finds its cell by location, so the way to turn that on belongs next to it. */
+@Composable
+private fun BridgeLocationRow() {
+    val context = LocalContext.current
+    val locationManager = remember(context) { LocationChannelManager.getInstance(context) }
+    val access = rememberPlaceFeedLocationAccess(locationManager)
+    val permission by locationManager.permissionState.collectAsStateWithLifecycle()
+    val isLocationOn by locationManager.effectiveLocationEnabled.collectAsStateWithLifecycle()
+    if (isLocationOn && permission == LocationChannelManager.PermissionState.AUTHORIZED) return
+    TextButton(onClick = access.request, modifier = Modifier.padding(start = 42.dp, bottom = 8.dp)) {
+        Text(
+            text = stringResource(
+                if (access.blocker == PlaceFeedLocationBlocker.NONE) R.string.place_feed_enable_location
+                else access.blocker.description
+            ),
+            fontFamily = BitchatFontFamily
+        )
+    }
+}
+
 /**
  * Apple-like About/Settings Sheet with high-quality design
  * Professional UX optimized for checkout scenarios
@@ -305,6 +329,7 @@ private fun SettingsToggleRow(
 @Composable
 fun AboutSheet(
     isPresented: Boolean,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowDebug: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -383,6 +408,8 @@ fun AboutSheet(
                     }
 
                     if (selectedTab == AboutTab.Settings) {
+                    item(key = "missing_access") { MissingAccessSection(accessPrompts) }
+
                     // Appearance Section
                     item(key = "appearance") {
                         Column {
@@ -654,19 +681,22 @@ fun AboutSheet(
                                         enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
                                         exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
                                     ) {
-                                        Text(
-                                            text = bridgeState.activeCell?.let { cell ->
-                                                stringResource(R.string.about_mesh_bridge_cell, cell)
-                                            } ?: stringResource(R.string.about_mesh_bridge_no_cell),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = BitchatFontFamily,
-                                            color = colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(
-                                                start = 54.dp,
-                                                end = 16.dp,
-                                                bottom = 12.dp
+                                        Column {
+                                            Text(
+                                                text = bridgeState.activeCell?.let { cell ->
+                                                    stringResource(R.string.about_mesh_bridge_cell, cell)
+                                                } ?: stringResource(R.string.about_mesh_bridge_no_cell),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontFamily = BitchatFontFamily,
+                                                color = colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(
+                                                    start = 54.dp,
+                                                    end = 16.dp,
+                                                    bottom = 12.dp
+                                                )
                                             )
-                                        )
+                                            if (bridgeState.activeCell == null) BridgeLocationRow()
+                                        }
                                     }
 
                                     HorizontalDivider(

@@ -384,4 +384,8 @@
   <string name="prompt_notifications_crew">%1$s मा कसैलाई मद्दत चाहिँदा थाहा पाउन चाहनुहुन्छ?</string>
   <string name="prompt_background_activity">bitchat बन्द हुँदा पनि सम्पर्कमा रहने?</string>
   <string name="location_find_chats_desc">वरपरका च्याट खोज्नुहोस्</string>
+  <string name="permissions_title">अनुमतिहरू</string>
+  <string name="permission_settings_hint">अनुमतिहरू मा ट्याप गर्नुहोस्, त्यसपछि %1$s</string>
+  <string name="notifications_off">सूचनाहरू बन्द छन्</string>
+  <string name="background_restricted">बन्द हुँदा Android ले bitchat रोक्न सक्छ</string>
 </resources>

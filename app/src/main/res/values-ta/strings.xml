@@ -364,4 +364,8 @@
   <string name="prompt_notifications_crew">%1$s-இல் யாருக்காவது உதவி தேவைப்படும்போது அறிய விரும்புகிறீர்களா?</string>
   <string name="prompt_background_activity">bitchat மூடியிருக்கும்போதும் தொடர்பில் இருக்கவா?</string>
   <string name="location_find_chats_desc">உங்களைச் சுற்றியுள்ள அரட்டைகளைக் கண்டறியுங்கள்</string>
+  <string name="permissions_title">அனுமதிகள்</string>
+  <string name="permission_settings_hint">அனுமதிகள் என்பதைத் தட்டி, பிறகு %1$s என்பதைத் தட்டவும்</string>
+  <string name="notifications_off">அறிவிப்புகள் முடக்கப்பட்டுள்ளன</string>
+  <string name="background_restricted">மூடியிருக்கும்போது Android bitchat-ஐ நிறுத்தக்கூடும்</string>
 </resources>

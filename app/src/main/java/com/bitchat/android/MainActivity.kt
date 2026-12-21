@@ -363,6 +363,7 @@ class MainActivity : OrientationAwareActivity() {
                             MeshPeerListSheet(
                                 isPresented = true,
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(MeshPeerListRoute) },
                                 onShowVerification = { navigator.goTo(VerificationRoute()) }
                             )
@@ -390,6 +391,7 @@ class MainActivity : OrientationAwareActivity() {
                         entry<AboutRoute> {
                             AboutSheet(
                                 isPresented = true,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(AboutRoute) },
                                 onShowDebug = { navigator.goTo(DebugSettingsRoute) }
                             )
@@ -458,6 +460,7 @@ class MainActivity : OrientationAwareActivity() {
                             com.bitchat.android.ui.walkie.WalkieTalkieContent(
                                 initialTarget = route.toWalkieTarget(),
                                 viewModel = chatViewModel,
+                                accessPrompts = accessPrompts,
                                 onDismiss = { navigator.remove(route) }
                             )
                         }

@@ -374,4 +374,8 @@
   <string name="prompt_notifications_crew">Ingin tahu saat ada yang butuh bantuan di %1$s?</string>
   <string name="prompt_background_activity">Tetap bisa dihubungi saat bitchat ditutup?</string>
   <string name="location_find_chats_desc">Temukan obrolan di sekitarmu</string>
+  <string name="permissions_title">Izin</string>
+  <string name="permission_settings_hint">Ketuk Izin, lalu %1$s</string>
+  <string name="notifications_off">Notifikasi nonaktif</string>
+  <string name="background_restricted">Android dapat menghentikan bitchat saat ditutup</string>
 </resources>

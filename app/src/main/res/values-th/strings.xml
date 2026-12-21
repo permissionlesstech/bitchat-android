@@ -373,4 +373,8 @@
   <string name="prompt_notifications_crew">อยากรู้ไหมเมื่อมีคนใน %1$s ต้องการความช่วยเหลือ?</string>
   <string name="prompt_background_activity">ให้ติดต่อคุณได้แม้ปิด bitchat อยู่ไหม?</string>
   <string name="location_find_chats_desc">ค้นหาแชทรอบตัวคุณ</string>
+  <string name="permissions_title">สิทธิ์</string>
+  <string name="permission_settings_hint">แตะ \"สิทธิ์\" แล้วแตะ %1$s</string>
+  <string name="notifications_off">การแจ้งเตือนปิดอยู่</string>
+  <string name="background_restricted">Android อาจหยุด bitchat เมื่อปิดแอป</string>
 </resources>
