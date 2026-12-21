@@ -3,6 +3,7 @@ package com.bitchat.android.mesh
 import android.util.Log
 import com.bitchat.android.protocol.BitchatPacket
 import com.bitchat.android.protocol.MessageType
+import com.bitchat.android.protocol.RelayOnlyMessageTypes
 import com.bitchat.android.model.RoutedPacket
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -185,8 +186,13 @@ class PacketProcessor(
             }
             MessageType.REQUEST_SYNC -> handleRequestSync(routed)
             else -> {
-                // Handle private packet types (address check required)
-                if (packetRelayManager.isPacketAddressedToMe(packet)) {
+                if (messageType == null && !RelayOnlyMessageTypes.contains(packet.type)) {
+                    // Matches iOS: an unrecognized type is unauthenticated and opaque, so
+                    // relaying it would let any peer spend the whole mesh's airtime.
+                    validPacket = false
+                    Log.w(TAG, "Dropping unknown message type: ${packet.type}")
+                } else if (packetRelayManager.isPacketAddressedToMe(packet)) {
+                    // Handle private packet types (address check required)
                     when (messageType) {
                         MessageType.NOISE_HANDSHAKE -> validPacket = handleNoiseHandshake(routed)
                         MessageType.NOISE_ENCRYPTED -> validPacket = handleNoiseEncrypted(routed)
