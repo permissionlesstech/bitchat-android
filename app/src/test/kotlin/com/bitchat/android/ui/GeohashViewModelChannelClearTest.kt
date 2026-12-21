@@ -106,6 +106,8 @@ class GeohashViewModelChannelClearTest {
             scope.cancel()
         }
         AppStateStore.clear()
+        com.bitchat.android.nostr.GeohashAliasRegistry.clear()
+        com.bitchat.android.nostr.GeohashConversationRegistry.clear()
         Dispatchers.resetMain()
     }
 
@@ -176,5 +178,21 @@ class GeohashViewModelChannelClearTest {
 
         assertEquals(ChannelID.Mesh, state.selectedLocationChannel.value)
         assertEquals("#synthetic-room", state.getCurrentChannelValue())
+    }
+
+    @Test
+    fun `startGeohashDM registers normalized alias and geohash conversation`() {
+        val syntheticGeo = GeohashChannel(GeohashChannelLevel.CITY, "s0000")
+        state.setSelectedLocationChannel(ChannelID.Location(syntheticGeo))
+        val pubkeyUpper = "AB".repeat(32)
+        val expectedPubkey = pubkeyUpper.lowercase()
+        val expectedConvKey = "nostr_${expectedPubkey.take(16)}"
+        var openedPeer: String? = null
+
+        viewModel!!.startGeohashDM(pubkeyUpper) { openedPeer = it }
+
+        assertEquals(expectedConvKey, openedPeer)
+        assertEquals(expectedPubkey, com.bitchat.android.nostr.GeohashAliasRegistry.get(expectedConvKey))
+        assertEquals("s0000", com.bitchat.android.nostr.GeohashConversationRegistry.get(expectedConvKey))
     }
 }
