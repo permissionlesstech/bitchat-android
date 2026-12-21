@@ -44,7 +44,10 @@ internal class GroupInbox(
 
     private class KeyRetry(val attempt: Int, val atMs: Long)
 
-    fun onMessage(payload: ByteArray, viaNostr: Boolean) {
+    fun onMessage(payload: ByteArray, viaNostr: Boolean) =
+        handleMessage(payload, viaNostr, allowKeyRequests = true)
+
+    private fun handleMessage(payload: ByteArray, viaNostr: Boolean, allowKeyRequests: Boolean) {
         val envelope = GroupMessageEnvelope.decode(payload) ?: return
         val conversationID = GroupIds.peerID(envelope.groupID)
         val waiting = Waiting(
@@ -59,12 +62,12 @@ internal class GroupInbox(
             return
         }
         if (envelope.epoch < record.group.epoch) return
-        if (envelope.epoch > record.group.epoch) return waitForKey(waiting, record)
+        if (envelope.epoch > record.group.epoch) return waitForKey(waiting, record, allowKeyRequests)
         val plaintext = try {
             GroupCrypto.openMessage(envelope, record.key.bytes)
         } catch (_: GroupCryptoException.DecryptionFailed) {
             // Two admins rotated at once and we hold the key that lost.
-            return waitForKey(waiting, record)
+            return waitForKey(waiting, record, allowKeyRequests)
         } catch (_: GroupCryptoException) {
             return
         }
@@ -88,7 +91,9 @@ internal class GroupInbox(
             if (later.isNotEmpty()) awaitingKey[conversationID] = ArrayDeque(later)
         }
         ready.filter { it.epoch == epoch && it.expiresAtMs > environment.nowMs }
-            .forEach { onMessage(it.payload, viaNostr = it.viaNostr || !allowKeyRequests) }
+            .forEach {
+                handleMessage(it.payload, viaNostr = it.viaNostr, allowKeyRequests = allowKeyRequests)
+            }
         // Messages for an even newer epoch still need asking about.
         if (allowKeyRequests) {
             awaitingKey[conversationID]?.let { scheduleKeyRetry(conversationID) }
@@ -231,9 +236,10 @@ internal class GroupInbox(
         if (store.recordVerifiedRoute(record.group.peerID, member, pubkeyHex)) onRouteLearned()
     }
 
-    private fun waitForKey(waiting: Waiting, record: GroupRecord) {
+    private fun waitForKey(waiting: Waiting, record: GroupRecord, allowKeyRequests: Boolean) {
         if (waiting.viaNostr && record.isUnsolicited) return
         awaitingKey.getOrPut(waiting.conversationID, ::ArrayDeque).enqueue(waiting)
+        if (!allowKeyRequests) return
         askAdmins(record, waiting.epoch)
         scheduleKeyRetry(waiting.conversationID)
     }

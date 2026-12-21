@@ -503,6 +503,40 @@ class GroupCoordinatorTest {
         assertEquals(before, alice.environment.sentStates.size)
     }
 
+    @Test
+    fun `unsolicited Nostr state keeps pending BLE message from a concurrent rotation`() {
+        val group = trip(bob, carol)
+        network.link(bob, carol)
+        alice.coordinator.setAdmin(group, bob.fingerprint, true)
+        network.run()
+        assertTrue(carol.record.isUnsolicited)
+
+        val winningKey = GroupKey(ByteArray(32) { 1 })
+        val losingKey = GroupKey(ByteArray(32) { 2 })
+        val epoch4 = carol.group.copy(epoch = 4)
+        // Carol hears Bob's epoch-4 BLE message first (sealed with the winning key).
+        carol.coordinator.onMessage(
+            message(epoch4, winningKey, bob.person, "concurrent ble"), viaNostr = false
+        )
+        network.run()
+        assertTrue(carol.texts(group).isEmpty())
+
+        // Alice's losing epoch-4 state arrives over Nostr without echoing a new BLE key request.
+        val beforeNostrState = carol.environment.sentStates.size
+        carol.coordinator.onState(
+            GroupStateSender(alice.fingerprint, alice.person.nostr.publicKeyHex),
+            PendingState.KEY_UPDATE,
+            signed(epoch4, alice, losingKey)
+        )
+        network.run()
+        assertEquals(beforeNostrState, carol.environment.sentStates.size)
+        assertTrue(carol.texts(group).isEmpty())
+
+        // When Bob's winning epoch-4 state arrives over BLE, the queued BLE message is delivered.
+        receive(carol, epoch4, bob, PendingState.KEY_UPDATE, winningKey)
+        assertEquals(listOf("concurrent ble"), carol.texts(group))
+    }
+
     // Delivery of states
 
     @Test
