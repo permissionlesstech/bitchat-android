@@ -164,6 +164,11 @@ class GroupProtocolTest {
         assertNull(
             GroupStatePayload.decode(state(plainGroup.copy(members = listOf(author.member())), founder))
         )
+        // An all-zero group key is rejected.
+        val zeroKeyPayload = GroupStatePayload.makeSigned(
+            plainGroup, ByteArray(BitchatGroup.KEY_LENGTH), founder.fingerprint, founder::sign
+        )!!.encode()!!
+        assertNull(GroupStatePayload.decode(zeroKeyPayload))
     }
 
     @Test

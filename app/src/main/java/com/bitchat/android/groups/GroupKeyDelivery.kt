@@ -1,7 +1,5 @@
 package com.bitchat.android.groups
 
-import java.security.SecureRandom
-
 /**
  * Gets the current group state to every member who is owed it.
  *
@@ -33,9 +31,11 @@ internal class GroupKeyDelivery(
 
     private class Answers(val newestRequestMs: Long, val sentAtMs: List<Long>)
 
+    private class RemovedMember(val member: GroupMember, val notice: ByteArray)
+
     private val inFlight = mutableMapOf<Recipient, Attempt>()
     /** People removed from groups we administer since the app started. Kept in memory only. */
-    private val removed = LinkedHashMap<Recipient, GroupMember>()
+    private val removed = LinkedHashMap<Recipient, RemovedMember>()
     /** When each member last got a state again on their return. */
     private val lastReplayMs = mutableMapOf<Recipient, Long>()
     /** The newest request answered for each person, and when recent answers were sent. */
@@ -72,6 +72,10 @@ internal class GroupKeyDelivery(
         timerAtMs = Long.MAX_VALUE
     }
 
+    fun onRosterChanged(group: BitchatGroup) {
+        removed.keys.removeAll { it.conversationID == group.peerID && group.isMember(it.fingerprint) }
+    }
+
     fun removeGroup(conversationID: String) {
         inFlight.keys.removeAll { it.conversationID == conversationID }
         retries.keys.removeAll { it.conversationID == conversationID }
@@ -92,10 +96,10 @@ internal class GroupKeyDelivery(
         val recipient = Recipient(record.group.peerID, senderFingerprint)
         val member = record.group.member(senderFingerprint)
         if (member == null) {
-            // Someone we removed who missed the notice.
+            // Someone we removed who missed the notice. Resend only the frozen removal-epoch notice.
             val former = removed[recipient] ?: return
-            if (request.verify(former.signingKey) && mayAnswer(recipient, request)) {
-                sendRemovalNotice(former, record)
+            if (request.verify(former.member.signingKey) && mayAnswer(recipient, request)) {
+                deliverRemovalNotice(former.member, former.notice)
             }
             return
         }
@@ -109,26 +113,40 @@ internal class GroupKeyDelivery(
     }
 
     /**
-     * Tells a removed member that they are out. The notice carries a random throwaway key: they
-     * must be able to verify the roster without learning the new group key.
+     * Tells a removed member that they are out. The notice is snapshotted once at the removal epoch
+     * with a minimal non-zero throwaway key and only the founder and signer (no other members or
+     * Nostr routes), so retries never leak post-removal roster or routing changes.
      */
     fun notifyRemoved(member: GroupMember, record: GroupRecord) {
+        val notice = buildRemovalNotice(record) ?: return
         val recipient = Recipient(record.group.peerID, member.fingerprint)
         removed.remove(recipient)
-        removed[recipient] = member
+        removed[recipient] = RemovedMember(member, notice)
         while (removed.size > MAX_REMEMBERED_REMOVALS) removed.remove(removed.keys.first())
-        sendRemovalNotice(member, record)
+        deliverRemovalNotice(member, notice)
     }
 
-    private fun sendRemovalNotice(member: GroupMember, record: GroupRecord) {
-        if (!isAdmin(record) || record.group.isMember(member.fingerprint)) {
-            removed.remove(Recipient(record.group.peerID, member.fingerprint))
-            return
-        }
-        val throwaway = GroupKey(
-            ByteArray(BitchatGroup.KEY_LENGTH).also(SecureRandom()::nextBytes)
+    private fun buildRemovalNotice(record: GroupRecord): ByteArray? {
+        val ownFingerprint = environment.myFingerprint() ?: return null
+        val creator = record.group.creator ?: return null
+        val signer = record.group.member(ownFingerprint) ?: return null
+        val minimalMembers = listOf(creator, signer)
+            .distinctBy { it.fingerprint }
+            .map { it.copy(nostrPubkeyHex = null) }
+        val stripped = record.group.copy(
+            members = minimalMembers,
+            adminFingerprints = minimalMembers.map { it.fingerprint },
+            crewModeEnabled = false
         )
-        val notice = signedState(record.group, throwaway) ?: return
+        // Smallest non-zero key so the frozen notice still wins a same-epoch tie-break if the
+        // removed member accepted a concurrent rotation before this notice arrived.
+        val throwaway = GroupKey(
+            ByteArray(BitchatGroup.KEY_LENGTH).also { it[it.lastIndex] = 1 }
+        )
+        return signedState(stripped, throwaway)
+    }
+
+    private fun deliverRemovalNotice(member: GroupMember, notice: ByteArray) {
         environment.connectedPeerID(member.fingerprint)?.let {
             environment.sendState(notice, PendingState.KEY_UPDATE, it)
         }
