@@ -191,10 +191,13 @@ class ConversationRepository constructor(
         }
     }
 
-    suspend fun replaceMessageContentAndWait(messageID: String, content: String): Boolean =
+    suspend fun replaceMessageContentAndWait(
+        expected: BitchatMessage,
+        content: String
+    ): Boolean =
         withContext(dispatcher) {
             try {
-                val result = database.replaceMessageContent(messageID, content)
+                val result = database.replaceMessageContent(expected, content)
                 deleteStoredMedia(result.orphanedMediaPaths)
                 result.replaced
             } catch (error: Exception) {
@@ -469,6 +472,7 @@ internal class ConversationDatabase(
         private const val PRUNE_INTERVAL = 64
         private const val PARTIALLY_DELIVERED_TYPE = 6
         private const val PRUNE_BATCH_SIZE = 256
+        private const val MAX_UNREAD_SHARE_DIVISOR = 4
     }
 
     private val applicationContext = context.applicationContext
@@ -879,62 +883,43 @@ internal class ConversationDatabase(
         if (normalizedID.isBlank()) {
             return ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
         }
+        val normalizedAliases = normalizeAliases(normalizedID, aliases)
         val now = System.currentTimeMillis()
         val orphanedMediaPaths = linkedSetOf<String>()
         var messageInserted = false
         writableDatabase.inTransaction {
             if (isDeletedMessageLocked(this, message.id)) return@inTransaction
+            val existing = findExistingMessageLocked(this, message.id)
+            if (existing != null && !isSameConversationLocked(this, existing.conversationID, normalizedAliases)) {
+                return@inTransaction
+            }
             mergeAliasesLocked(
                 db = this,
                 targetConversationID = normalizedID,
-                aliases = aliases + normalizedID,
+                aliases = normalizedAliases,
                 displayName = displayName,
                 now = now
             )
-            val values = message.toContentValues(normalizedID, isRead)
-            val inserted = insertWithOnConflict(
-                "private_messages",
-                null,
-                values,
-                SQLiteDatabase.CONFLICT_IGNORE
-            )
-            messageInserted = inserted != -1L
-            if (inserted != -1L) {
-                registerAttachmentLocked(this, message)
-            }
-            if (inserted == -1L) {
-                val existingConversation = rawQuery(
-                    "SELECT conversation_id, is_read FROM private_messages WHERE message_id = ?",
-                    arrayOf(message.id)
-                ).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        cursor.string("conversation_id") to cursor.boolean("is_read")
-                    } else {
-                        null
-                    }
-                }
-                if (existingConversation != null) {
-                    val canonicalExisting = resolveStoredConversationLocked(
-                        this,
-                        existingConversation.first
+            if (existing != null) {
+                if (isRead && !existing.isRead) {
+                    update(
+                        "private_messages",
+                        ContentValues().apply { put("is_read", 1) },
+                        "message_id = ?",
+                        arrayOf(message.id)
                     )
-                    if (!canonicalExisting.equals(normalizedID, ignoreCase = true)) {
-                        mergeAliasesLocked(
-                            db = this,
-                            targetConversationID = normalizedID,
-                            aliases = aliases + canonicalExisting,
-                            displayName = displayName,
-                            now = now
-                        )
-                    }
-                    if (isRead && !existingConversation.second) {
-                        update(
-                            "private_messages",
-                            ContentValues().apply { put("is_read", 1) },
-                            "message_id = ?",
-                            arrayOf(message.id)
-                        )
-                    }
+                }
+            } else {
+                val values = message.toContentValues(normalizedID, isRead)
+                val inserted = insertWithOnConflict(
+                    "private_messages",
+                    null,
+                    values,
+                    SQLiteDatabase.CONFLICT_IGNORE
+                )
+                messageInserted = inserted != -1L
+                if (inserted != -1L) {
+                    registerAttachmentLocked(this, message)
                 }
             }
             updateConversationMetadataLocked(this, normalizedID, displayName, now)
@@ -985,15 +970,21 @@ internal class ConversationDatabase(
      * bytes no insert accounted for, so the retention limits are enforced right away.
      * `replaced` is false if the message does not exist (any more).
      */
-    fun replaceMessageContent(messageID: String, content: String): ConversationContentReplacement {
+    fun replaceMessageContent(
+        expected: BitchatMessage,
+        content: String
+    ): ConversationContentReplacement {
         val replaced = writableDatabase.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
                     "FROM private_messages WHERE message_id = ?",
-                arrayOf(messageID)
+                arrayOf(expected.id)
             ).use { cursor ->
                 if (cursor.moveToFirst()) cursor.toMessage() else null
             } ?: return@inTransaction false
+            if (!current.matchesContentReplacementTarget(expected)) {
+                return@inTransaction false
+            }
             val replacement = current.copy(content = content)
             update(
                 "private_messages",
@@ -1001,7 +992,7 @@ internal class ConversationDatabase(
                     put("payload_ciphertext", encryptMessagePayload(replacement))
                 },
                 "message_id = ?",
-                arrayOf(messageID)
+                arrayOf(expected.id)
             )
             registerAttachmentLocked(this, replacement)
             true
@@ -1249,7 +1240,7 @@ internal class ConversationDatabase(
     /**
      * Stores [message] in the place of [oldMessageID], keeping its arrival position, so a message
      * that learns its shared ID does not move to the end of the conversation. Falls back to a
-     * plain upsert when the old row is gone or the new ID is already stored.
+     * plain upsert when the old row is gone; refuses cross-conversation ID collisions.
      */
     fun replaceMessage(
         oldMessageID: String,
@@ -1260,38 +1251,78 @@ internal class ConversationDatabase(
         isRead: Boolean
     ): ConversationUpsertResult {
         val normalizedID = conversationID.trim()
+        if (normalizedID.isBlank()) {
+            return ConversationUpsertResult(inserted = false, orphanedMediaPaths = emptySet())
+        }
+        val normalizedAliases = normalizeAliases(normalizedID, aliases)
         val replaced = writableDatabase.inTransaction {
-            if (normalizedID.isBlank() || isDeletedMessageLocked(this, message.id)) {
-                return@inTransaction null
+            if (isDeletedMessageLocked(this, message.id)) {
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = emptySet()
+                )
             }
-            val sequence = rawQuery(
-                "SELECT arrival_sequence FROM private_messages WHERE message_id = ?",
-                arrayOf(oldMessageID)
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-                ?: return@inTransaction null
-            val newIDStored = rawQuery(
-                "SELECT 1 FROM private_messages WHERE message_id = ?",
-                arrayOf(message.id)
-            ).use { it.moveToFirst() }
-            if (newIDStored) return@inTransaction null
-
+            val existingNew = findExistingMessageLocked(this, message.id)
+            if (existingNew != null) {
+                if (!isSameConversationLocked(this, existingNew.conversationID, normalizedAliases)) {
+                    return@inTransaction ConversationUpsertResult(
+                        inserted = false,
+                        orphanedMediaPaths = emptySet()
+                    )
+                }
+                if (isRead && !existingNew.isRead) {
+                    update(
+                        "private_messages",
+                        ContentValues().apply { put("is_read", 1) },
+                        "message_id = ?",
+                        arrayOf(message.id)
+                    )
+                }
+                val oldRow = findExistingMessageLocked(this, oldMessageID)
+                val orphaned = if (
+                    oldMessageID != message.id &&
+                    oldRow != null &&
+                    isSameConversationLocked(this, oldRow.conversationID, normalizedAliases)
+                ) {
+                    val candidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
+                    delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
+                    unreferencedAttachmentPathsLocked(this, candidates)
+                } else {
+                    emptySet()
+                }
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = orphaned
+                )
+            }
+            val oldRow = findExistingMessageLocked(this, oldMessageID) ?: return@inTransaction null
+            if (!isSameConversationLocked(this, oldRow.conversationID, normalizedAliases)) {
+                return@inTransaction ConversationUpsertResult(
+                    inserted = false,
+                    orphanedMediaPaths = emptySet()
+                )
+            }
+            val now = System.currentTimeMillis()
+            mergeAliasesLocked(
+                db = this,
+                targetConversationID = normalizedID,
+                aliases = normalizedAliases,
+                displayName = displayName,
+                now = now
+            )
             val attachmentCandidates = attachmentCandidatesLocked(this, listOf(oldMessageID))
             delete("private_messages", "message_id = ?", arrayOf(oldMessageID))
             val values = message.toContentValues(normalizedID, isRead)
-                .apply { put("arrival_sequence", sequence) }
+                .apply { put("arrival_sequence", oldRow.arrivalSequence) }
             insertOrThrow("private_messages", null, values)
             registerAttachmentLocked(this, message)
+            updateConversationMetadataLocked(this, normalizedID, displayName, now)
             ConversationUpsertResult(
                 inserted = true,
                 orphanedMediaPaths = unreferencedAttachmentPathsLocked(this, attachmentCandidates)
             )
         }
-        return replaced
-            ?: upsertMessage(normalizedID, aliases, displayName, message, isRead).let { result ->
-                result.copy(
-                    orphanedMediaPaths = result.orphanedMediaPaths + deleteMessage(oldMessageID)
-                )
-            }
+        return replaced ?: upsertMessage(normalizedID, aliases, displayName, message, isRead)
     }
 
     fun deleteMessage(messageID: String): Set<String> =
@@ -1405,49 +1436,74 @@ internal class ConversationDatabase(
                 }
             }
 
+            val maxUnreadMessages = (maxMessagesTotal / MAX_UNREAD_SHARE_DIVISOR).toLong()
+            val maxUnreadPayloadBytes = maxPayloadBytes / MAX_UNREAD_SHARE_DIVISOR
+            val maxUnreadMediaBytes = maxMediaBytes / MAX_UNREAD_SHARE_DIVISOR
             var stats = storageStatsLocked(this)
             while (
                 stats.messageCount > maxMessagesTotal ||
                 stats.payloadBytes > maxPayloadBytes ||
                 stats.mediaBytes > maxMediaBytes
             ) {
-                val candidateLimit = if (stats.messageCount > maxMessagesTotal) {
+                val unreadOverMessageBudget =
+                    stats.messageCount > maxMessagesTotal &&
+                        stats.unreadMessageCount > maxUnreadMessages
+                val unreadOverBudget = unreadOverMessageBudget ||
+                    (stats.payloadBytes > maxPayloadBytes &&
+                        stats.unreadPayloadBytes > maxUnreadPayloadBytes) ||
+                    (stats.mediaBytes > maxMediaBytes &&
+                        stats.unreadMediaBytes > maxUnreadMediaBytes)
+                val candidateLimit = if (unreadOverMessageBudget) {
+                    minOf(
+                        stats.messageCount - maxMessagesTotal,
+                        stats.unreadMessageCount - maxUnreadMessages
+                    ).coerceAtMost(PRUNE_BATCH_SIZE.toLong()).toInt()
+                } else if (!unreadOverBudget && stats.messageCount > maxMessagesTotal) {
                     (stats.messageCount - maxMessagesTotal)
                         .coerceAtMost(PRUNE_BATCH_SIZE.toLong())
                         .toInt()
                 } else {
-                    // Payload sizes vary, so recalculate after each removal instead of
+                    // Payload or media sizes vary, so recalculate after each removal instead of
                     // discarding an entire batch unnecessarily.
                     1
                 }
-                val candidates = pruneCandidatesLocked(
-                    db = this,
-                    readOnly = true,
-                    preserveLatest = true,
-                    limit = candidateLimit
-                ).ifEmpty {
+                val candidates = if (unreadOverBudget) {
                     pruneCandidatesLocked(
                         db = this,
-                        readOnly = false,
+                        readFilter = PruneReadFilter.UNREAD_ONLY,
+                        preserveLatest = false,
+                        limit = candidateLimit
+                    )
+                } else {
+                    pruneCandidatesLocked(
+                        db = this,
+                        readFilter = PruneReadFilter.READ_ONLY,
                         preserveLatest = true,
                         limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    // A store with one message in every conversation still needs a hard bound.
-                    // Prefer retiring read conversations before unread ones.
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = true,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
-                }.ifEmpty {
-                    pruneCandidatesLocked(
-                        db = this,
-                        readOnly = false,
-                        preserveLatest = false,
-                        limit = candidateLimit
-                    )
+                    ).ifEmpty {
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.ANY,
+                            preserveLatest = true,
+                            limit = candidateLimit
+                        )
+                    }.ifEmpty {
+                        // A store with one message in every conversation still needs a hard bound.
+                        // Prefer retiring read conversations before unread ones within the unread budget.
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.READ_ONLY,
+                            preserveLatest = false,
+                            limit = candidateLimit
+                        )
+                    }.ifEmpty {
+                        pruneCandidatesLocked(
+                            db = this,
+                            readFilter = PruneReadFilter.ANY,
+                            preserveLatest = false,
+                            limit = candidateLimit
+                        )
+                    }
                 }
                 if (candidates.isEmpty()) break
                 tombstoneMessagesLocked(this, candidates)
@@ -1691,6 +1747,20 @@ internal class ConversationDatabase(
                         FROM message_attachments
                         GROUP BY path_hash
                     ) AS unique_attachment
+                ), 0),
+                COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(
+                    CASE WHEN is_read = 0 THEN COALESCE(length(payload_ciphertext), 0) ELSE 0 END
+                ), 0),
+                COALESCE((
+                    SELECT SUM(unique_unread_attachment.byte_size)
+                    FROM (
+                        SELECT MAX(ma.byte_size) AS byte_size
+                        FROM message_attachments AS ma
+                        INNER JOIN private_messages AS pm ON pm.message_id = ma.message_id
+                        WHERE pm.is_read = 0
+                        GROUP BY ma.path_hash
+                    ) AS unique_unread_attachment
                 ), 0)
             FROM private_messages
             """.trimIndent(),
@@ -1700,7 +1770,10 @@ internal class ConversationDatabase(
             ConversationStorageStats(
                 messageCount = cursor.getLong(0),
                 payloadBytes = cursor.getLong(1),
-                mediaBytes = cursor.getLong(2)
+                mediaBytes = cursor.getLong(2),
+                unreadMessageCount = cursor.getLong(3),
+                unreadPayloadBytes = cursor.getLong(4),
+                unreadMediaBytes = cursor.getLong(5)
             )
         }
 
@@ -1835,10 +1908,62 @@ internal class ConversationDatabase(
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
+    private data class ExistingMessageRow(
+        val conversationID: String,
+        val arrivalSequence: Long,
+        val isRead: Boolean
+    )
+
+    private enum class PruneReadFilter {
+        ANY,
+        READ_ONLY,
+        UNREAD_ONLY
+    }
+
+    private fun findExistingMessageLocked(
+        db: SQLiteDatabase,
+        messageID: String
+    ): ExistingMessageRow? = db.rawQuery(
+        "SELECT conversation_id, arrival_sequence, is_read FROM private_messages WHERE message_id = ?",
+        arrayOf(messageID)
+    ).use { cursor ->
+        if (cursor.moveToFirst()) {
+            ExistingMessageRow(
+                conversationID = cursor.string("conversation_id"),
+                arrivalSequence = cursor.long("arrival_sequence"),
+                isRead = cursor.boolean("is_read")
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun normalizeAliases(conversationID: String, aliases: Set<String>): Set<String> =
+        (aliases + conversationID)
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .toSet()
+
+    private fun isSameConversationLocked(
+        db: SQLiteDatabase,
+        existingConversationID: String,
+        normalizedAliases: Set<String>
+    ): Boolean {
+        val canonicalExisting = resolveStoredConversationLocked(db, existingConversationID)
+        return normalizedAliases.any { alias ->
+            alias.equals(canonicalExisting, ignoreCase = true) ||
+                resolveStoredConversationLocked(db, alias)
+                    .equals(canonicalExisting, ignoreCase = true)
+        }
+    }
+
     private data class ConversationStorageStats(
         val messageCount: Long,
         val payloadBytes: Long,
-        val mediaBytes: Long
+        val mediaBytes: Long,
+        val unreadMessageCount: Long,
+        val unreadPayloadBytes: Long,
+        val unreadMediaBytes: Long
     )
 
     private data class AttachmentCandidate(
@@ -1854,11 +1979,34 @@ internal class ConversationDatabase(
 
     private fun pruneCandidatesLocked(
         db: SQLiteDatabase,
-        readOnly: Boolean,
+        readFilter: PruneReadFilter,
         preserveLatest: Boolean,
         limit: Int
     ): List<String> {
-        val readClause = if (readOnly) "AND candidate.is_read = 1" else ""
+        val readClause = when (readFilter) {
+            PruneReadFilter.ANY -> ""
+            PruneReadFilter.READ_ONLY -> "AND candidate.is_read = 1"
+            PruneReadFilter.UNREAD_ONLY -> "AND candidate.is_read = 0"
+        }
+        val orderClause = if (readFilter == PruneReadFilter.UNREAD_ONLY) {
+            """
+            EXISTS (
+                SELECT 1
+                FROM private_messages AS read_peer
+                WHERE read_peer.conversation_id = candidate.conversation_id
+                    AND read_peer.is_read = 1
+            ) ASC,
+            NOT EXISTS (
+                SELECT 1
+                FROM private_messages AS newer
+                WHERE newer.conversation_id = candidate.conversation_id
+                    AND newer.arrival_sequence > candidate.arrival_sequence
+            ) ASC,
+            candidate.arrival_sequence ASC
+            """.trimIndent()
+        } else {
+            "candidate.arrival_sequence ASC"
+        }
         val newerMessageClause = if (preserveLatest) {
             """
             AND EXISTS (
@@ -1878,7 +2026,7 @@ internal class ConversationDatabase(
             WHERE 1 = 1
             $newerMessageClause
             $readClause
-            ORDER BY candidate.arrival_sequence ASC
+            ORDER BY $orderClause
             LIMIT $limit
             """.trimIndent(),
             null
@@ -2243,3 +2391,15 @@ internal class ConversationDatabase(
         it == "payload_ciphertext" || it == "received_at"
     }.toTypedArray()
 }
+
+internal fun BitchatMessage.matchesContentReplacementTarget(expected: BitchatMessage): Boolean =
+    id == expected.id &&
+        type == expected.type &&
+        sender == expected.sender &&
+        senderPeerID == expected.senderPeerID &&
+        senderNostrPubkey == expected.senderNostrPubkey &&
+        (content == expected.content ||
+            (type == BitchatMessageType.Audio &&
+                wireMessageID != null &&
+                wireMessageID == expected.wireMessageID &&
+                File(content).name.startsWith("voice_live_")))

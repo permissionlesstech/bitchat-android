@@ -247,6 +247,23 @@ class AppStateStoreTest {
     }
 
     @Test
+    fun `replacePrivateMessage ignores a replacement ID already stored in another conversation`() {
+        val victim = privateMessage("shared-id")
+        val live = privateMessage("live-1").copy(sender = "mallory")
+        AppStateStore.addPrivateMessage("peer-alice", victim)
+        AppStateStore.addPrivateMessage("peer-mallory", live)
+
+        AppStateStore.replacePrivateMessage(
+            "peer-mallory",
+            live.id,
+            victim.copy(sender = "mallory", content = "forged")
+        )
+
+        assertEquals(listOf(victim), AppStateStore.privateMessages.value.getValue("peer-alice"))
+        assertEquals(listOf(live), AppStateStore.privateMessages.value.getValue("peer-mallory"))
+    }
+
+    @Test
     fun `a published location message records the ID others know it by`() {
         val echo = BitchatMessage(id = "temp-1", sender = "me", content = "hi", timestamp = Date(1))
         AppStateStore.addChannelMessage("geo:synthetic", echo)

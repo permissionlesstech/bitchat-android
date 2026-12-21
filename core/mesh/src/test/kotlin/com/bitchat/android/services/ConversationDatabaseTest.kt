@@ -410,21 +410,26 @@ class ConversationDatabaseTest {
             .apply { writeBytes(byteArrayOf(5, 6, 7, 8)) }
         try {
             // Not-yet-downloaded media references take no media bytes.
-            listOf("remote-1" to 1L, "remote-2" to 2L).forEach { (id, time) ->
+            val firstMessage = message("remote-1", "alice", 1L).copy(
+                type = BitchatMessageType.Image,
+                content = "[bitchat-media:v1:reference]"
+            )
+            val secondMessage = message("remote-2", "alice", 2L).copy(
+                type = BitchatMessageType.Image,
+                content = "[bitchat-media:v1:reference]"
+            )
+            listOf(firstMessage, secondMessage).forEach { msg ->
                 database.upsertMessage(
                     "contact_alice",
                     setOf("contact_alice"),
                     "alice",
-                    message(id, "alice", time).copy(
-                        type = BitchatMessageType.Image,
-                        content = "[bitchat-media:v1:reference]"
-                    ),
+                    msg,
                     true
                 )
             }
 
-            val firstDownload = database.replaceMessageContent("remote-1", first.absolutePath)
-            val secondDownload = database.replaceMessageContent("remote-2", second.absolutePath)
+            val firstDownload = database.replaceMessageContent(firstMessage, first.absolutePath)
+            val secondDownload = database.replaceMessageContent(secondMessage, second.absolutePath)
 
             assertTrue(firstDownload.replaced)
             assertTrue(firstDownload.orphanedMediaPaths.isEmpty())
@@ -663,6 +668,174 @@ class ConversationDatabaseTest {
             )
             db.version = 1
         }
+    }
+
+    @Test
+    fun `cross conversation message ID collision in upsert does not merge aliases or mark read`() {
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-1", "alice", 100L), isRead = false)
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-2", "alice", 101L), isRead = false)
+
+        val collision = database.upsertMessage(
+            conversationID = "nostr_mallory",
+            aliases = setOf("nostr_mallory"),
+            displayName = "mallory",
+            message = message("victim-1", "mallory", 200L),
+            isRead = true
+        )
+        database.deleteConversation("nostr_mallory", setOf("nostr_mallory"))
+
+        val snapshot = database.loadSnapshot()
+        assertFalse(collision.inserted)
+        assertEquals(setOf("group_victim"), snapshot.chats.keys)
+        assertEquals(listOf("victim-1", "victim-2"), snapshot.chats.getValue("group_victim").map { it.id })
+        assertFalse("victim-1" in snapshot.readMessageIDs)
+    }
+
+    @Test
+    fun `replaceMessage with message ID from another conversation does not merge or drop live row`() {
+        database.upsertMessage("group_victim", setOf("group_victim"), "Team", message("victim-1", "alice", 100L), isRead = false)
+        database.upsertMessage("group_mallory", setOf("group_mallory"), "Mallory", message("live-1", "mallory", 150L), isRead = false)
+
+        val result = database.replaceMessage(
+            oldMessageID = "live-1",
+            conversationID = "group_mallory",
+            aliases = setOf("group_mallory"),
+            displayName = "Mallory",
+            message = message("victim-1", "mallory", 200L),
+            isRead = true
+        )
+
+        val snapshot = database.loadSnapshot()
+        assertFalse(result.inserted)
+        assertEquals(setOf("group_victim", "group_mallory"), snapshot.chats.keys)
+        assertEquals(listOf("victim-1"), snapshot.chats.getValue("group_victim").map { it.id })
+        assertEquals(listOf("live-1"), snapshot.chats.getValue("group_mallory").map { it.id })
+        assertFalse("victim-1" in snapshot.readMessageIDs)
+    }
+
+    @Test
+    fun `unread DM flood from strangers does not wipe read history`() {
+        database.close()
+        context.deleteDatabase(databaseName)
+        database = ConversationDatabase(
+            context = context,
+            databaseName = databaseName,
+            maxMessagesPerConversation = 10,
+            maxMessagesTotal = 10,
+            maxPayloadBytes = Long.MAX_VALUE,
+            storageCipher = storageCipher
+        )
+        repeat(4) { index ->
+            database.upsertMessage(
+                "contact_alice",
+                setOf("contact_alice"),
+                "alice",
+                message("alice-$index", "alice", index.toLong()),
+                isRead = true
+            )
+        }
+        repeat(2) { index ->
+            database.upsertMessage(
+                "contact_alice",
+                setOf("contact_alice"),
+                "alice",
+                message("alice-unread-$index", "alice", 10L + index),
+                isRead = false
+            )
+        }
+        repeat(15) { index ->
+            database.upsertMessage(
+                "stranger-$index",
+                setOf("stranger-$index"),
+                "stranger $index",
+                message("spam-$index", "stranger $index", 100L + index),
+                isRead = false
+            )
+        }
+
+        database.pruneToRetentionLimits()
+
+        val snapshot = database.loadSnapshot()
+        assertEquals(
+            listOf("alice-0", "alice-1", "alice-2", "alice-3", "alice-unread-0", "alice-unread-1"),
+            snapshot.chats.getValue("contact_alice").map { it.id }
+        )
+        assertTrue(snapshot.chats.values.sumOf { it.size } <= 10)
+    }
+
+    @Test
+    fun `unread payload flood evicts unread spam while single new unread DM survives`() {
+        database.close()
+        context.deleteDatabase(databaseName)
+        database = ConversationDatabase(
+            context = context,
+            databaseName = databaseName,
+            maxMessagesPerConversation = 10,
+            maxMessagesTotal = 10,
+            maxPayloadBytes = 4_000L,
+            storageCipher = storageCipher
+        )
+        repeat(4) { index ->
+            database.upsertMessage(
+                "contact_alice",
+                setOf("contact_alice"),
+                "alice",
+                message("alice-$index", "alice", index.toLong()),
+                isRead = true
+            )
+        }
+        repeat(4) { index ->
+            database.upsertMessage(
+                "stranger-$index",
+                setOf("stranger-$index"),
+                "stranger",
+                message("big-spam-$index", "stranger", 100L + index).copy(content = "x".repeat(1_200)),
+                isRead = false
+            )
+        }
+
+        database.pruneToRetentionLimits()
+
+        val afterFlood = database.loadSnapshot()
+        assertEquals(
+            (0 until 4).map { "alice-$it" },
+            afterFlood.chats.getValue("contact_alice").map { it.id }
+        )
+        assertFalse(afterFlood.chats.containsKey("stranger-0"))
+
+        // A single new unread DM within the unread budget survives when read history is at the cap.
+        database.close()
+        context.deleteDatabase(databaseName)
+        database = ConversationDatabase(
+            context = context,
+            databaseName = databaseName,
+            maxMessagesPerConversation = 10,
+            maxMessagesTotal = 8,
+            maxPayloadBytes = Long.MAX_VALUE,
+            storageCipher = storageCipher
+        )
+        repeat(8) { index ->
+            database.upsertMessage(
+                "contact_alice",
+                setOf("contact_alice"),
+                "alice",
+                message("read-$index", "alice", index.toLong()),
+                isRead = true
+            )
+        }
+        database.upsertMessage(
+            "contact_bob",
+            setOf("contact_bob"),
+            "bob",
+            message("bob-new", "bob", 99L),
+            isRead = false
+        )
+
+        database.pruneToRetentionLimits()
+
+        val afterNewDm = database.loadSnapshot()
+        assertEquals(listOf("bob-new"), afterNewDm.chats.getValue("contact_bob").map { it.id })
+        assertEquals(8, afterNewDm.chats.values.sumOf { it.size })
     }
 
     private fun message(id: String, sender: String, timestamp: Long) = BitchatMessage(

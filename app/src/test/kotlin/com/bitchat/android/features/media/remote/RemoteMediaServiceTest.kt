@@ -318,6 +318,68 @@ class RemoteMediaServiceTest {
     }
 
     @Test
+    fun `colliding remote media download cannot overwrite another message`(): Unit = runBlocking {
+        val victim = BitchatMessage(
+            id = "victim-msg",
+            sender = "alice",
+            content = "Meet at 5pm",
+            type = BitchatMessageType.Message,
+            timestamp = Date(1),
+            isPrivate = true,
+            senderPeerID = contact
+        )
+        storeMessage(victim, contact)
+        val (marker, blob) = markerFor(jpeg(8, 8))
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+        val spoofed = received("victim-msg", marker).copy(
+            sender = "mallory",
+            senderPeerID = "1122334455667788"
+        )
+
+        service.load(spoofed)
+
+        awaitFailure("victim-msg")
+        assertTrue(incomingFiles().isEmpty())
+        assertEquals("Meet at 5pm", message("victim-msg").content)
+        val stored = repository.loadConversationAndWait(contact)!!.chats.values.flatten()
+        assertEquals("Meet at 5pm", stored.single { it.id == "victim-msg" }.content)
+    }
+
+    @Test
+    fun `live voice group note that falls back to remote reference still downloads`(): Unit = runBlocking {
+        val audio = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        val sealed = RemoteMediaCipher.seal(audio)
+        val marker = sealed
+            .referenceAt(server.url("/stored").toString(), "audio/mp4", "voice_0102030405060708.m4a")
+            .encode()
+        val liveAbsorbed = BitchatMessage(
+            id = "group-voice-1",
+            sender = "alice",
+            content = "/cache/voice_live_0102030405060708_peer_1.aac",
+            type = BitchatMessageType.Audio,
+            timestamp = Date(1),
+            isPrivate = true,
+            senderPeerID = contact,
+            wireMessageID = "group-voice-1"
+        )
+        storeMessage(liveAbsorbed, group)
+        val fallbackNote = liveAbsorbed.copy(content = marker)
+        AppStateStore.upsertPrivateMessage(group, fallbackNote)
+        server.enqueue(MockResponse.Builder().body(Buffer().write(sealed.blob)).build())
+
+        service.load(fallbackNote)
+
+        val loaded = awaitMessage("group-voice-1") { it.content != marker }
+        try {
+            assertArrayEquals(audio, File(loaded.content).readBytes())
+            val stored = repository.loadConversationAndWait(group)!!.chats.values.flatten()
+            assertEquals(loaded.content, stored.single { it.id == "group-voice-1" }.content)
+        } finally {
+            File(loaded.content).delete()
+        }
+    }
+
+    @Test
     fun `only photos and voice notes within the size limit are accepted`() {
         fun reason(mimeType: String, size: Int) =
             service.rejectionReason(file(ByteArray(size), mimeType))

@@ -226,7 +226,7 @@ class RemoteMediaService internal constructor(
         launchTracked(downloads, message.id) {
             _loads.update { it + (message.id to RemoteMediaLoad.Loading) }
             val failure = try {
-                download(reference, message.id)
+                download(reference, message)
                 null
             } catch (error: RemoteMediaException) {
                 error.reason
@@ -244,7 +244,7 @@ class RemoteMediaService internal constructor(
         }
     }
 
-    private suspend fun download(reference: RemoteMediaReference, messageID: String) {
+    private suspend fun download(reference: RemoteMediaReference, message: BitchatMessage) {
         // Same scope as sending: other files are not fetched, even from trusted contacts.
         if (reference.messageType == BitchatMessageType.File) {
             throw RemoteMediaException(Reason.UNSUPPORTED_TYPE)
@@ -274,7 +274,7 @@ class RemoteMediaService internal constructor(
             // Known before the message switches to the photo, so its card is laid out at the
             // photo's shape from its first frame instead of resizing once the header is read.
             imageBounds?.let { (width, height) -> ImageUtils.rememberImageBounds(path, width, height) }
-            if (!AppStateStore.replacePrivateMessageContent(messageID, path)) {
+            if (!AppStateStore.replacePrivateMessageContent(message, path)) {
                 FileUtils.deleteStoredMediaPaths(context, listOf(path))
                 throw RemoteMediaException(Reason.STORAGE)
             }

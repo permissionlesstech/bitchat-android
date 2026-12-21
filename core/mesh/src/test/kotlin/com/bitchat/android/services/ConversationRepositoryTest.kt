@@ -165,8 +165,8 @@ class ConversationRepositoryTest {
         )
         repository.upsertMessage("peer-alice", setOf("peer-alice"), "alice", message, isRead = true)
 
-        assertTrue(runBlocking { repository.replaceMessageContentAndWait("photo", "/photo.jpg") })
-        assertFalse(runBlocking { repository.replaceMessageContentAndWait("missing", "/x.jpg") })
+        assertTrue(runBlocking { repository.replaceMessageContentAndWait(message, "/photo.jpg") })
+        assertFalse(runBlocking { repository.replaceMessageContentAndWait(message.copy(id = "missing"), "/x.jpg") })
 
         val stored = runBlocking { repository.loadConversationAndWait("peer-alice") }!!
         assertEquals(listOf(message.copy(content = "/photo.jpg")), stored.chats.values.flatten())

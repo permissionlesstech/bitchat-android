@@ -371,6 +371,7 @@ object AppStateStore {
             if (privateConversationWritesSuspended) return
             val canonicalID = ContactDirectory.canonicalConversationId(peerID)
             val map = _privateMessages.value.toMutableMap()
+            if (messageExistsInOtherConversationLocked(map, canonicalID, msg.id)) return
             val matchingKey = map.keys.firstOrNull {
                 ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
             } ?: canonicalID
@@ -413,6 +414,7 @@ object AppStateStore {
             if (privateConversationWritesSuspended) return
             val canonicalID = ContactDirectory.canonicalConversationId(peerID)
             val map = _privateMessages.value.toMutableMap()
+            if (messageExistsInOtherConversationLocked(map, canonicalID, replacement.id)) return
             val matchingKey = map.keys.firstOrNull {
                 ContactDirectory.canonicalConversationId(it).equals(canonicalID, ignoreCase = true)
             } ?: canonicalID
@@ -617,24 +619,36 @@ object AppStateStore {
         }
     }
 
+    private fun messageExistsInOtherConversationLocked(
+        chats: Map<String, List<BitchatMessage>>,
+        canonicalID: String,
+        messageID: String
+    ): Boolean = chats.any { (key, messages) ->
+        !ContactDirectory.canonicalConversationId(key).equals(canonicalID, ignoreCase = true) &&
+            messages.any { it.id == messageID }
+    }
+
     /**
      * Points a received media message at its downloaded file. Returns false if the change could not
      * be stored or the message no longer exists; the caller then still owns the file. Once stored,
      * the file belongs to the message even if this process's view of it was cleared meanwhile.
      */
-    suspend fun replacePrivateMessageContent(messageID: String, content: String): Boolean {
+    suspend fun replacePrivateMessageContent(expected: BitchatMessage, content: String): Boolean {
         val (repository, generation) = synchronized(this) {
             if (privateConversationWritesSuspended) return false
             conversationRepository to privateConversationGeneration
         }
-        if (repository?.replaceMessageContentAndWait(messageID, content) != true) return false
+        if (repository?.replaceMessageContentAndWait(expected, content) != true) return false
         synchronized(this) {
             if (generation != privateConversationGeneration) return true
             _privateMessages.value = _privateMessages.value.mapValues { (_, messages) ->
-                if (messages.none { it.id == messageID }) {
+                if (messages.none { it.matchesContentReplacementTarget(expected) }) {
                     messages
                 } else {
-                    messages.map { if (it.id == messageID) it.copy(content = content) else it }
+                    messages.map {
+                        if (it.matchesContentReplacementTarget(expected)) it.copy(content = content)
+                        else it
+                    }
                 }
             }
         }
