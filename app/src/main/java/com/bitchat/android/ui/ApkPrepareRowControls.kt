@@ -113,12 +113,10 @@ internal fun ApkPrepareRowIconButton(
                 icon = icon,
                 contentDescription = description,
                 onClick = onClick,
-                size = 40.dp,
-                iconSize = 19.dp,
-                elevated = false,
+                iconSize = 21.dp,
+                flat = true,
                 enabled = enabled,
-                tint = tint,
-                container = palette.sunken
+                tint = tint
             )
         }
     }

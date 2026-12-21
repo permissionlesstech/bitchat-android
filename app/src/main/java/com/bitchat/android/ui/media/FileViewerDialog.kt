@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +25,7 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDialogAction
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.features.file.FileUtils
@@ -38,7 +37,7 @@ import java.io.File
 /**
  * Dialog for a received file: what it is, and a way to keep or open it.
  *
- * Soft Paper: a paper dialog with the file shown as a card-in-card (a glyph tile, the name in
+ * Soft Paper: a paper dialog with the file shown as a card-in-card (a glyph, the name in
  * sans, size and type as a whispered mono caption) and one ink action.
  */
 @Composable
@@ -84,10 +83,7 @@ fun FileViewerDialog(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            PaperRowIcon(
-                icon = Icons.AutoMirrored.Outlined.InsertDriveFile,
-                container = palette.card
-            )
+            PaperRowIcon(icon = PaperIcons.File)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)

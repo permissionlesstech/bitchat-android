@@ -15,16 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.GppMaybe
-import androidx.compose.material.icons.outlined.NoEncryption
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Warning as OutlinedWarning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +48,8 @@ import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
@@ -98,7 +91,7 @@ fun SecurityVerificationSheet(
 
         if (peerID == null) {
             PaperEmptyState(
-                icon = Icons.Outlined.Fingerprint,
+                icon = PaperIcons.Fingerprint,
                 title = stringResource(R.string.fingerprint_no_peer),
                 modifier = Modifier.padding(top = 24.dp),
             )
@@ -191,11 +184,11 @@ private fun buildStatusInfo(
         else -> stringResource(R.string.fingerprint_status_uninitialized)
     }
     val icon = when {
-        isVerified -> Icons.Filled.Verified
-        sessionState == "handshaking" -> Icons.Outlined.Sync
-        sessionState == "failed" -> Icons.Outlined.OutlinedWarning
-        sessionState == "established" -> Icons.Filled.Lock
-        else -> Icons.Outlined.NoEncryption
+        isVerified -> PaperIcons.BadgeCheck
+        sessionState == "handshaking" -> PaperIcons.RefreshCw
+        sessionState == "failed" -> PaperIcons.TriangleAlert
+        sessionState == "established" -> PaperIcons.Lock
+        else -> PaperIcons.LockOpen
     }
     // Colour is information: green when the channel is secure, warm red when it broke, and
     // plain ink for the in-between states.
@@ -225,22 +218,7 @@ private fun SecurityStatusCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        if (statusInfo.emphasized) statusInfo.tint.copy(alpha = 0.12f) else palette.sunken,
-                        RoundedCornerShape(14.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = statusInfo.icon,
-                    contentDescription = null,
-                    tint = statusInfo.tint,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            PaperRowIcon(icon = statusInfo.icon, tint = statusInfo.tint)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -288,7 +266,7 @@ private fun SecurityVerificationActions(
 
         if (isVerified) {
             VerificationStatusRow(
-                icon = Icons.Filled.Verified,
+                icon = PaperIcons.BadgeCheck,
                 tint = palette.accentGreen,
                 text = stringResource(R.string.fingerprint_verified_label),
                 textTint = palette.accentGreen,
@@ -311,7 +289,7 @@ private fun SecurityVerificationActions(
             )
         } else {
             VerificationStatusRow(
-                icon = Icons.Outlined.GppMaybe,
+                icon = PaperIcons.ShieldAlert,
                 tint = palette.inkMuted,
                 text = stringResource(R.string.fingerprint_not_verified_label),
                 textTint = palette.ink,
@@ -331,7 +309,7 @@ private fun SecurityVerificationActions(
                     text = stringResource(R.string.fingerprint_mark_verified),
                     onClick = { onVerify(fingerprint) },
                     style = PaperButtonStyle.Primary,
-                    leadingIcon = Icons.Filled.Verified,
+                    leadingIcon = PaperIcons.BadgeCheck,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -434,7 +412,7 @@ private fun FingerprintBlock(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Sync,
+                    imageVector = PaperIcons.RefreshCw,
                     contentDescription = null,
                     tint = palette.inkMuted,
                     modifier = Modifier.size(16.dp)

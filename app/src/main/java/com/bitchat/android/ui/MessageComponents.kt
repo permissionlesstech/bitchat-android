@@ -8,8 +8,6 @@ import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
@@ -96,6 +94,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
@@ -1148,7 +1147,7 @@ internal fun CashuPaymentChip(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = PaperIcons.Close,
                         contentDescription = stringResource(R.string.clear),
                         tint = palette.inkMuted,
                         modifier = Modifier.size(14.dp),

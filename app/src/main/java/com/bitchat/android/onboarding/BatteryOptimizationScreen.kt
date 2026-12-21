@@ -2,13 +2,6 @@ package com.bitchat.android.onboarding
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Power
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -16,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
@@ -100,21 +94,21 @@ private fun BatteryOptimizationEnabledContent(
         OnboardingPageHeader(
             eyebrow = stringResource(R.string.battery_optimization_detected_title),
             title = stringResource(R.string.battery_optimization_enabled_title),
-            heroIcon = Icons.Outlined.Power,
+            heroIcon = PaperIcons.Battery,
             heroContentDescription = stringResource(R.string.cd_battery_optimization),
             body = stringResource(R.string.battery_optimization_explanation_short),
         )
 
         OnboardingSectionLabel(
             text = stringResource(R.string.benefits_of_disabling),
-            icon = Icons.Outlined.CheckCircle,
+            icon = PaperIcons.CircleCheck,
             iconContentDescription = stringResource(R.string.cd_benefits),
         )
         OnboardingPointsCard(
             points = bulletPoints(
                 text = stringResource(R.string.battery_benefits_short),
-                icons = listOf(Icons.Outlined.DoneAll, Icons.Outlined.Hub, Icons.Outlined.Link),
-                fallback = Icons.Outlined.CheckCircle,
+                icons = listOf(PaperIcons.CheckCheck, PaperIcons.Mesh, PaperIcons.Link),
+                fallback = PaperIcons.CircleCheck,
             ),
         )
     }
@@ -129,7 +123,7 @@ private fun BatteryOptimizationCheckingContent(modifier: Modifier) {
             body = stringResource(R.string.battery_optimization_success_message),
             hero = {
                 OnboardingHeroIcon(
-                    icon = Icons.Outlined.BatteryStd,
+                    icon = PaperIcons.Battery,
                     contentDescription = stringResource(R.string.cd_checking_battery_optimization),
                     tint = palette.accentGreen,
                 )
@@ -163,7 +157,7 @@ private fun BatteryOptimizationNotSupportedContent(
             body = stringResource(R.string.battery_optimization_not_supported_message),
             hero = {
                 OnboardingHeroIcon(
-                    icon = Icons.Outlined.CheckCircle,
+                    icon = PaperIcons.CircleCheck,
                     contentDescription = stringResource(R.string.cd_not_supported_battery_optimization),
                     tint = palette.accentGreen,
                 )

@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -56,10 +56,12 @@ import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperHeroIconSize
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
@@ -75,7 +77,7 @@ import com.bitchat.android.ui.theme.PaperType
 private val CopyInset = 8.dp
 
 /** Divider inset that starts under a row's text: card padding + icon tile + icon gap. */
-internal val OnboardingRowDividerInset: Dp = PaperSpacing.Card + 36.dp + 14.dp
+internal val OnboardingRowDividerInset: Dp = PaperRowIconInset
 
 /**
  * Full-screen onboarding frame: scrollable content above, actions pinned to the bottom.
@@ -145,41 +147,18 @@ internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
     }
 }
 
-/** A glyph in a soft rounded well: the visual anchor above a headline. */
+private val HeroOpticalInset = 6.dp
+
+/** The bare glyph that anchors a step, above its headline. */
 @Composable
 internal fun OnboardingHeroIcon(
     icon: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tint: Color = LocalPaperPalette.current.ink,
-    lifted: Boolean = true,
 ) {
-    val palette = LocalPaperPalette.current
-    Box(
-        modifier = modifier
-            .size(64.dp)
-            .then(
-                if (lifted) {
-                    Modifier.paperCardWell()
-                } else {
-                    Modifier.background(palette.sunken, RoundedCornerShape(20.dp))
-                }
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(30.dp),
-        )
-    }
+    PaperHeroIcon(icon = icon, contentDescription = contentDescription, tint = tint, modifier = modifier)
 }
-
-/** A lifted card-coloured tile for hero glyphs and the loading mark. */
-@Composable
-private fun Modifier.paperCardWell(): Modifier =
-    paperSurface(LocalPaperPalette.current, RoundedCornerShape(20.dp))
 
 /**
  * Eyebrow, headline and explanation. Left-aligned for reading screens, centred for states.
@@ -343,16 +322,14 @@ internal fun OnboardingSpinner(
     )
 }
 
-/** A spinner resting in a lifted paper tile: the calm loading mark. */
+/** The calm loading mark: a bare spinner in the space a hero glyph would take. */
 @Composable
 internal fun OnboardingLoadingMark(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier
-            .size(72.dp)
-            .paperCardWell(),
+        modifier = modifier.size(PaperHeroIconSize),
         contentAlignment = Alignment.Center,
     ) {
-        OnboardingSpinner()
+        OnboardingSpinner(size = 36.dp)
     }
 }
 
@@ -466,7 +443,10 @@ internal fun ColumnScope.OnboardingPageHeader(
     OnboardingHeroIcon(
         icon = heroIcon,
         contentDescription = heroContentDescription,
-        modifier = Modifier.padding(start = CopyInset),
+        // A glyph has air inside its box; the nudge lines its outline up with the headline.
+        modifier = Modifier
+            .padding(start = CopyInset)
+            .offset(x = -HeroOpticalInset),
     )
     Spacer(Modifier.height(24.dp))
     OnboardingHeadline(title = title, eyebrow = eyebrow, body = body)

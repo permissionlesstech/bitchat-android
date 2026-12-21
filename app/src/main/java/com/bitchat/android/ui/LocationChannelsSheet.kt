@@ -39,14 +39,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.PinDrop
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.outlined.LocationOff
-import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -92,8 +85,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconGap
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -422,7 +419,7 @@ fun LocationChannelsSheet(
                                 PaperButton(
                                     text = stringResource(R.string.enable_location_services),
                                     onClick = { locationManager.enableLocationServices() },
-                                    leadingIcon = Icons.Outlined.MyLocation,
+                                    leadingIcon = PaperIcons.LocateFixed,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 12.dp)
@@ -540,7 +537,7 @@ fun LocationChannelsSheet(
                             }
                         ) {
                             PaperToggleRow(
-                                icon = Icons.Filled.Security,
+                                icon = PaperIcons.ShieldCheck,
                                 title = stringResource(R.string.location_tor_routing_title),
                                 subtitle = stringResource(R.string.location_tor_routing_desc),
                                 checked = torMode == TorMode.ON,
@@ -576,7 +573,7 @@ fun LocationChannelsSheet(
                                     titleColor = palette.accentRed,
                                     leading = {
                                         PaperRowIcon(
-                                            icon = Icons.Outlined.LocationOff,
+                                            icon = PaperIcons.MapPinOff,
                                             tint = palette.accentRed
                                         )
                                     },
@@ -650,11 +647,11 @@ fun LocationChannelsSheet(
 /** Space above a chapter title: a step more than between groups, so chapters read as such. */
 private val ChapterGap = 28.dp
 
-/** Width of a row's leading tile (radio or glyph), matching [PaperRowIcon]. */
-private val ChannelLeadingSize = 36.dp
+/** Width of a row's leading mark (radio or glyph), matching [PaperRowIcon]. */
+private val ChannelLeadingSize = PaperRowIconSlot
 
-/** Divider inset under a channel row's text, after the radio tile. */
-private val ChannelDividerInset = PaperSpacing.Card + ChannelLeadingSize + 14.dp
+/** Divider inset under a channel row's text, after the radio. */
+private val ChannelDividerInset = PaperRowIconInset
 
 @Composable
 private fun ChannelDivider() {
@@ -662,7 +659,8 @@ private fun ChannelDivider() {
 }
 
 /**
- * Opens one of the sheet's two chapters: a glyph tile, a sans title and one muted line.
+ * Opens one of the sheet's two chapters: a bare glyph, a sans title and one muted line,
+ * lined up with the glyphs and titles of the rows below it.
  * Hierarchy, top down: chapter (sans), group (mono label), row.
  */
 @Composable
@@ -676,24 +674,17 @@ private fun ChapterHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 2.dp, bottom = 14.dp)
+            .padding(start = PaperSpacing.Card, bottom = 14.dp)
             .semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(PaperRowIconGap)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(palette.sunken, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = palette.ink,
-                modifier = Modifier.size(21.dp)
-            )
-        }
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier.size(PaperRowIconSlot)
+        )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
@@ -712,7 +703,7 @@ private fun ChapterHeader(
 }
 
 /**
- * Single channel option: a radio tile, a sans title with its people count as a mono label, and a
+ * Single channel option: a radio, a sans title with its people count as a mono label, and a
  * subtitle (geohash and coverage as machine values). The active channel's radio is solid ink.
  */
 @Composable
@@ -886,7 +877,7 @@ private fun ChannelLoadingRow() {
 }
 
 /**
- * Teleport / custom geohash control, the last row of the nearby card: a pin tile, an inline mono
+ * Teleport / custom geohash control, the last row of the nearby card: a pin, an inline mono
  * field, the map button and a Teleport pill that turns solid ink once the geohash is valid.
  */
 @Composable
@@ -913,7 +904,7 @@ private fun CustomGeohashRow(
             .padding(start = PaperSpacing.Card, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PaperRowIcon(icon = Icons.Filled.PinDrop)
+        PaperRowIcon(icon = PaperIcons.MapPin)
 
         Spacer(modifier = Modifier.width(14.dp))
 
@@ -967,11 +958,11 @@ private fun CustomGeohashRow(
 
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             PaperIconButton(
-                icon = Icons.Filled.Map,
+                icon = PaperIcons.Map,
                 contentDescription = stringResource(R.string.cd_open_map),
                 onClick = onOpenMap,
-                elevated = false,
-                container = palette.sunken
+                flat = true,
+                iconSize = 21.dp
             )
         }
 

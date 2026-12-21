@@ -20,19 +20,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -237,53 +237,85 @@ fun PaperToggleRow(
     }
 }
 
-/** Leading glyph tile for a [PaperRow]: an icon in a soft rounded well. */
+/** Width of the column every row glyph is centred in, so titles line up whatever the glyph. */
+val PaperRowIconSlot = 24.dp
+
+/** Space between a row's leading glyph and its text. */
+val PaperRowIconGap = 14.dp
+
+/** Divider inset that starts a rule under the text of a row led by a [PaperRowIcon]. */
+val PaperRowIconInset = PaperSpacing.Card + PaperRowIconSlot + PaperRowIconGap
+
+private val PaperRowIconSize = 22.dp
+
+/**
+ * Leading glyph for a [PaperRow]: a bare outline sitting directly on the card. No tile or tint
+ * behind it, since the card is already a container; colour goes on the glyph itself, and only when
+ * it says something (red for destructive, green for live).
+ */
 @Composable
 fun PaperRowIcon(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     tint: Color = LocalPaperPalette.current.ink,
-    container: Color = LocalPaperPalette.current.sunken,
 ) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .background(container, RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = modifier.size(PaperRowIconSlot), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(PaperRowIconSize),
         )
     }
 }
 
-/** Leading glyph tile for a [PaperRow] backed by a drawable resource. */
+/** Drawable-backed counterpart of [PaperRowIcon]. */
 @Composable
 fun PaperRowIcon(
     @DrawableRes iconRes: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     tint: Color = LocalPaperPalette.current.ink,
-    container: Color = LocalPaperPalette.current.sunken,
 ) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .background(container, RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(19.dp),
-        )
-    }
+    PaperRowIcon(ImageVector.vectorResource(iconRes), modifier, contentDescription, tint)
 }
+
+/** Stroke a [PaperHeroIcon] settles at, whatever its size. */
+private val HeroStroke = 1.9.dp
+
+/** Stroke of the glyph family as a fraction of its box: 1.5 on a 24 grid. */
+private const val GLYPH_STROKE_RATIO = 1.5f / 24f
+
+/**
+ * A large bare glyph: the visual anchor of a page, a dialog or an empty state. It stands on the
+ * page without a tile, and its stroke is held at [HeroStroke] so a big glyph stays as fine as the
+ * list glyphs instead of thickening with size.
+ */
+@Composable
+fun PaperHeroIcon(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    tint: Color = LocalPaperPalette.current.ink,
+    size: Dp = PaperHeroIconSize,
+) {
+    val drawn = remember(icon, size) {
+        icon.withStrokeScale((HeroStroke / (size * GLYPH_STROKE_RATIO)).coerceAtMost(1f))
+    }
+    Icon(
+        imageVector = drawn,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.size(size),
+    )
+}
+
+/** Hero glyph at the centre or head of a full page. */
+val PaperHeroIconSize = 56.dp
+
+/** Hero glyph of an empty or loading state inside a page or card. */
+val PaperEmptyIconSize = 36.dp
 
 /** One-pixel rule. Inside cards, inset it to start under the row text. */
 @Composable
@@ -336,7 +368,7 @@ fun PaperBadge(
     }
 }
 
-/** Calm empty / loading state: a glyph (or spinner) in a well, a title, one line of help. */
+/** Calm empty / loading state: a bare glyph (or spinner), a title, one line of help. */
 @Composable
 fun PaperEmptyState(
     icon: ImageVector,
@@ -347,19 +379,12 @@ fun PaperEmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     PaperEmptyStateLayout(
+        icon = icon,
         title = title,
         body = body,
         loading = loading,
         action = action,
         modifier = modifier,
-        glyph = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = LocalPaperPalette.current.inkMuted,
-                modifier = Modifier.size(24.dp),
-            )
-        },
     )
 }
 
@@ -374,30 +399,23 @@ fun PaperEmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     PaperEmptyStateLayout(
+        icon = ImageVector.vectorResource(iconRes),
         title = title,
         body = body,
         loading = loading,
         action = action,
         modifier = modifier,
-        glyph = {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = LocalPaperPalette.current.inkMuted,
-                modifier = Modifier.size(24.dp),
-            )
-        },
     )
 }
 
 @Composable
 private fun PaperEmptyStateLayout(
+    icon: ImageVector,
     title: String,
     body: String?,
     loading: Boolean,
     action: (@Composable () -> Unit)?,
     modifier: Modifier,
-    glyph: @Composable () -> Unit,
 ) {
     val palette = LocalPaperPalette.current
     Column(
@@ -407,21 +425,17 @@ private fun PaperEmptyStateLayout(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            Modifier
-                .size(52.dp)
-                .background(palette.sunken, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
+        // The spinner takes the glyph's box, so nothing below moves when loading ends.
+        Box(Modifier.size(PaperEmptyIconSize), contentAlignment = Alignment.Center) {
             if (loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
                     color = palette.ink,
                     trackColor = Color.Transparent,
                 )
             } else {
-                glyph()
+                PaperHeroIcon(icon = icon, tint = palette.inkMuted, size = PaperEmptyIconSize)
             }
         }
         Text(

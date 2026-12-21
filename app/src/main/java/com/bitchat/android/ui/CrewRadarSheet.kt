@@ -31,15 +31,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Radar
-import androidx.compose.material.icons.outlined.ShareLocation
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -66,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -99,6 +93,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -310,7 +305,7 @@ private fun CrewSheetTitle(groupName: String, memberCount: Int) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PaperRowIcon(
-            icon = Icons.Outlined.Radar,
+            icon = PaperIcons.Radar,
             tint = palette.accentGreen
         )
         Column {
@@ -488,7 +483,16 @@ private fun MemberAvatar(pin: CrewMemberPin, isSelf: Boolean, showStatus: Boolea
     PeerAvatar(
         name = pin.nickname,
         color = memberColor(pin, isSelf),
-        badge = status?.let { { Text(it.emoji, fontSize = 10.sp) } }
+        badge = status?.let {
+            {
+                Icon(
+                    imageVector = statusIcon(it),
+                    contentDescription = null,
+                    tint = statusTint(it),
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
     )
 }
 
@@ -631,7 +635,7 @@ private fun RadarSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             PaperRowIcon(
-                icon = Icons.Outlined.Radar,
+                icon = PaperIcons.Radar,
                 tint = if (center != null) palette.accentGreen else palette.inkFaint
             )
             SecondaryText(
@@ -770,7 +774,7 @@ private fun FollowPhoneChip(isOn: Boolean, onChange: (Boolean) -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.Explore, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Icon(PaperIcons.Compass, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.crew_follow_phone),
@@ -1083,7 +1087,7 @@ private fun MemberRow(
     val statusLine = if (checkIn != null) {
         stringResource(
             R.string.crew_member_check_in,
-            "${checkIn.value.status.emoji} ${stringResource(statusLabel(checkIn.value.status))}",
+            stringResource(statusLabel(checkIn.value.status)),
             relativeTime(checkIn.sentAtMs, nowMs)
         )
     } else {
@@ -1307,7 +1311,7 @@ private fun DurationChip(share: CrewShare, nowMs: Long, onSelect: (CrewShareDura
                     maxLines = 1
                 )
                 Icon(
-                    Icons.Filled.ArrowDropDown,
+                    PaperIcons.ChevronDown,
                     contentDescription = null,
                     tint = palette.inkFaint,
                     modifier = Modifier.size(18.dp)
@@ -1330,7 +1334,7 @@ private fun DurationChip(share: CrewShare, nowMs: Long, onSelect: (CrewShareDura
                         )
                     },
                     trailingIcon = if (duration == share.duration) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, tint = palette.accentGreen) }
+                        { Icon(PaperIcons.Check, contentDescription = null, tint = palette.accentGreen) }
                     } else {
                         null
                     },
@@ -1361,7 +1365,7 @@ private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         PaperRowIcon(
-            icon = Icons.Outlined.ShareLocation,
+            icon = PaperIcons.MapPinned,
             tint = if (state.isSharing) palette.accentGreen else palette.inkMuted
         )
         Spacer(modifier = Modifier.width(14.dp))
@@ -1529,6 +1533,7 @@ private val PickerStatuses = listOf(
     CrewCheckInStatus.NEED_HELP
 )
 
+/** Four flat choices side by side; the last one sent is green, and asking for help is red. */
 @Composable
 private fun CheckInSection(
     lastCheckIn: CrewCheckInOutcome?,
@@ -1548,34 +1553,22 @@ private fun CheckInSection(
                 isLast -> palette.accentGreen
                 else -> palette.ink
             }
-            val bg = when {
-                isLast -> palette.accentGreen.copy(alpha = if (palette.isDark) 0.16f else 0.12f)
-                status.isUrgent -> palette.accentRed.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
-                else -> palette.sunken.copy(alpha = if (palette.isDark) 0.5f else 0.55f)
-            }
-            val borderColor = when {
-                isLast -> palette.accentGreen.copy(alpha = 0.35f)
-                status.isUrgent -> palette.accentRed.copy(alpha = 0.28f)
-                else -> Color.Transparent
-            }
-            val tileShape = RoundedCornerShape(12.dp)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(tileShape)
-                    .background(bg)
-                    .then(
-                        if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, tileShape)
-                        else Modifier
-                    )
+                    .clip(PaperShapes.Well)
                     .clickable(role = Role.Button) { onCheckIn(status) }
                     .defaultMinSize(minHeight = 68.dp)
                     .padding(horizontal = 4.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
             ) {
-                // The emoji is decoration: TalkBack reads the label alone.
-                Text(status.emoji, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics { })
+                Icon(
+                    imageVector = statusIcon(status),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(26.dp)
+                )
                 Text(
                     text = stringResource(statusLabel(status)),
                     style = MaterialTheme.typography.labelSmall.copy(
@@ -1602,7 +1595,7 @@ private fun CheckInNotes(isSharing: Boolean, lastCheckIn: CrewCheckInOutcome?) {
                 text = if (outcome.isSent) {
                     stringResource(
                         R.string.crew_check_in_sent,
-                        "${outcome.status.emoji} ${stringResource(statusLabel(outcome.status))}"
+                        stringResource(statusLabel(outcome.status))
                     )
                 } else {
                     stringResource(R.string.crew_check_in_failed)
@@ -1620,6 +1613,21 @@ private fun CheckInNotes(isSharing: Boolean, lastCheckIn: CrewCheckInOutcome?) {
             color = palette.inkFaint
         )
     }
+}
+
+/** The glyph for a status in our own interface; the message a check-in posts keeps its emoji. */
+private fun statusIcon(status: CrewCheckInStatus): ImageVector = when (status) {
+    CrewCheckInStatus.SAFE -> PaperIcons.CircleCheck
+    CrewCheckInStatus.MOVING -> PaperIcons.Footprints
+    CrewCheckInStatus.AT_MEETUP -> PaperIcons.MapPin
+    CrewCheckInStatus.NEED_HELP -> PaperIcons.TriangleAlert
+    CrewCheckInStatus.SOS -> PaperIcons.Siren
+}
+
+@Composable
+private fun statusTint(status: CrewCheckInStatus): Color {
+    val palette = LocalPaperPalette.current
+    return if (status.isUrgent) palette.accentRed else palette.accentGreen
 }
 
 @StringRes
@@ -1642,7 +1650,7 @@ private fun PrivacyFooter() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            Icons.Outlined.Lock,
+            PaperIcons.Lock,
             contentDescription = null,
             tint = palette.inkFaint,
             modifier = Modifier.size(13.dp)

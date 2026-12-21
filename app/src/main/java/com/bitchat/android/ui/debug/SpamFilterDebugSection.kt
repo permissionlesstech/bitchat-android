@@ -2,8 +2,6 @@ package com.bitchat.android.ui.debug
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +9,7 @@ import androidx.compose.ui.Modifier
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamFilterPreferences
@@ -28,7 +27,7 @@ fun SpamFilterDebugSection() {
 
     DebugCard(
         title = "Spam filter",
-        icon = Icons.Filled.FilterAlt,
+        icon = PaperIcons.Funnel,
         trailing = {
             PaperSwitch(checked = filterEnabled, onCheckedChange = SpamFilterPreferences::setEnabled)
         }

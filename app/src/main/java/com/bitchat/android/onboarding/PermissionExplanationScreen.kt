@@ -3,18 +3,6 @@ package com.bitchat.android.onboarding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Power
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
@@ -57,14 +46,14 @@ fun PermissionExplanationScreen(
         // Privacy assurance: the first thing people should read.
         OnboardingSectionLabel(
             text = stringResource(R.string.privacy_protected),
-            icon = Icons.Outlined.Security,
+            icon = PaperIcons.ShieldCheck,
             iconContentDescription = stringResource(R.string.cd_privacy_protected),
         )
         OnboardingPointsCard(
             points = bulletPoints(
                 text = stringResource(R.string.privacy_bullets),
-                icons = listOf(Icons.Outlined.VisibilityOff, Icons.Outlined.Bluetooth, Icons.Outlined.Public),
-                fallback = Icons.Outlined.Security,
+                icons = listOf(PaperIcons.EyeOff, PaperIcons.Bluetooth, PaperIcons.Globe),
+                fallback = PaperIcons.ShieldCheck,
             ),
         )
 
@@ -82,7 +71,7 @@ fun PermissionExplanationScreen(
                     trailing = if (category.isGranted) {
                         {
                             Icon(
-                                imageVector = Icons.Filled.CheckCircle,
+                                imageVector = PaperIcons.CircleCheck,
                                 contentDescription = null,
                                 tint = palette.accentGreen,
                                 modifier = Modifier.size(20.dp),
@@ -99,13 +88,13 @@ fun PermissionExplanationScreen(
 
 private fun getPermissionIcon(permissionType: PermissionType): ImageVector {
     return when (permissionType) {
-        PermissionType.NEARBY_DEVICES -> Icons.Outlined.Bluetooth
-        PermissionType.PRECISE_LOCATION -> Icons.Outlined.LocationOn
-        PermissionType.BACKGROUND_LOCATION -> Icons.Outlined.LocationOn
-        PermissionType.MICROPHONE -> Icons.Outlined.Mic
-        PermissionType.NOTIFICATIONS -> Icons.Outlined.Notifications
-        PermissionType.WIFI_AWARE -> Icons.Outlined.Wifi
-        PermissionType.BATTERY_OPTIMIZATION -> Icons.Outlined.Power
-        PermissionType.OTHER -> Icons.Outlined.Settings
+        PermissionType.NEARBY_DEVICES -> PaperIcons.Bluetooth
+        PermissionType.PRECISE_LOCATION -> PaperIcons.MapPin
+        PermissionType.BACKGROUND_LOCATION -> PaperIcons.MapPin
+        PermissionType.MICROPHONE -> PaperIcons.Mic
+        PermissionType.NOTIFICATIONS -> PaperIcons.Bell
+        PermissionType.WIFI_AWARE -> PaperIcons.Wifi
+        PermissionType.BATTERY_OPTIMIZATION -> PaperIcons.Battery
+        PermissionType.OTHER -> PaperIcons.Settings
     }
 }

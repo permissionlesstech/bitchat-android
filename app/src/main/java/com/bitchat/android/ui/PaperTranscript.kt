@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -55,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRuleLabel
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.text.AnnotatedClickableText
@@ -195,7 +193,7 @@ fun PaperSenderLine(
         PaperDot(color = dot, size = 8.dp)
         if (message.isBridged) {
             Icon(
-                imageVector = Icons.Filled.Hub,
+                imageVector = PaperIcons.Mesh,
                 contentDescription = stringResource(R.string.cd_bridged_message),
                 tint = palette.inkFaint,
                 modifier = Modifier.size(12.dp),
@@ -241,7 +239,7 @@ fun PaperMessageMeta(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (failed) {
-            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
+            Icon(PaperIcons.CircleAlert, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
         }
         val text = buildString {
             append(timeFormatter.format(message.timestamp))

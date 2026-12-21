@@ -55,19 +55,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.EmojiFlags
-import androidx.compose.material.icons.outlined.EmojiFoodBeverage
-import androidx.compose.material.icons.outlined.EmojiNature
-import androidx.compose.material.icons.outlined.EmojiObjects
-import androidx.compose.material.icons.outlined.EmojiPeople
-import androidx.compose.material.icons.outlined.EmojiSymbols
-import androidx.compose.material.icons.outlined.EmojiTransportation
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -124,6 +111,7 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
@@ -370,7 +358,7 @@ private fun EmojiSearchField(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    PaperIcons.Search,
                     contentDescription = null,
                     tint = palette.inkFaint,
                     modifier = Modifier.size(20.dp),
@@ -394,19 +382,12 @@ private fun EmojiSearchField(
                             .clickable(onClickLabel = stringResource(R.string.cd_clear_search)) { onQueryChange("") },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            Modifier
-                                .size(22.dp)
-                                .background(palette.sunken, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_clear_search),
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
+                        Icon(
+                            PaperIcons.Close,
+                            contentDescription = stringResource(R.string.cd_clear_search),
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }
@@ -567,7 +548,7 @@ private fun EmojiGrid(
 
         if (isSearch && content.items.isEmpty()) {
             PaperEmptyState(
-                icon = Icons.Outlined.Search,
+                icon = PaperIcons.Search,
                 title = stringResource(R.string.emoji_search_empty, query),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -811,16 +792,16 @@ private fun SkinTonePopup(state: SkinTonePopupState, onPick: (String) -> Unit) {
 
 private val EmojiCategory.icon: ImageVector
     get() = when (this) {
-        EmojiCategory.RECENT -> Icons.Outlined.Schedule
-        EmojiCategory.SMILEYS -> Icons.Outlined.EmojiEmotions
-        EmojiCategory.PEOPLE -> Icons.Outlined.EmojiPeople
-        EmojiCategory.ANIMALS -> Icons.Outlined.EmojiNature
-        EmojiCategory.FOOD -> Icons.Outlined.EmojiFoodBeverage
-        EmojiCategory.TRAVEL -> Icons.Outlined.EmojiTransportation
-        EmojiCategory.ACTIVITY -> Icons.Outlined.EmojiEvents
-        EmojiCategory.OBJECTS -> Icons.Outlined.EmojiObjects
-        EmojiCategory.SYMBOLS -> Icons.Outlined.EmojiSymbols
-        EmojiCategory.FLAGS -> Icons.Outlined.EmojiFlags
+        EmojiCategory.RECENT -> PaperIcons.Clock
+        EmojiCategory.SMILEYS -> PaperIcons.Smile
+        EmojiCategory.PEOPLE -> PaperIcons.PersonStanding
+        EmojiCategory.ANIMALS -> PaperIcons.Leaf
+        EmojiCategory.FOOD -> PaperIcons.Utensils
+        EmojiCategory.TRAVEL -> PaperIcons.Car
+        EmojiCategory.ACTIVITY -> PaperIcons.Trophy
+        EmojiCategory.OBJECTS -> PaperIcons.Lightbulb
+        EmojiCategory.SYMBOLS -> PaperIcons.Heart
+        EmojiCategory.FLAGS -> PaperIcons.Flag
     }
 
 private val EmojiCategory.title: Int

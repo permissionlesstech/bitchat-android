@@ -23,6 +23,8 @@ uppercase labels for times, states, and identifiers.
    centered in a 48dp touch target, rows are at least 56dp tall.
 6. **Sans to read, mono to label.** Both Paper and Matrix use the platform sans for readable prose
    and Geist Mono for labels and machine values.
+7. **Glyphs are flat.** An icon sits directly on its page or card, never on a tile or disc of its
+   own: the card is already the container. See [Icons](#icons).
 
 ## Themes & Tokens
 
@@ -70,7 +72,7 @@ roles.
 ## Components
 
 `core/ui/component/paper/` holds the modular kit (`PaperSurface.kt`, `PaperButtons.kt`,
-`PaperLists.kt`, `PaperControls.kt`, `PaperOverlays.kt`). Prefer these over raw Material
+`PaperLists.kt`, `PaperIcons.kt`, `PaperControls.kt`, `PaperOverlays.kt`). Prefer these over raw Material
 components:
 
 - `Modifier.paperCard()` / `paperSurface()`, `PaperCard`, `PaperCardSlice`, `PaperCallout`: lifted
@@ -92,12 +94,40 @@ components:
   sheets, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
 
+## Icons
+
+Every glyph is an open outline from one family, `PaperIcons` (`PaperIcons.kt`, drawn from Lucide on a
+24 grid with a 1.5 stroke and round ends). The `ic_spec_*` drawables are drawn at the same weight,
+so the two mix in one list. Do not add Material `Icons`: their heavier stroke and filled variants
+read as a second family.
+
+| Where | How |
+| --- | --- |
+| List and settings rows | `PaperRowIcon`: 22dp glyph in a 24dp slot, 14dp before the text. Dividers start at `PaperRowIconInset`. |
+| Middle or head of a page | `PaperHeroIcon` at `PaperHeroIconSize` (56dp) |
+| Empty and loading states | `PaperEmptyState`: `PaperHeroIcon` at `PaperEmptyIconSize` (36dp); the spinner takes the same box |
+| Dialogs | `PaperHeroIcon` at 32dp |
+| Buttons inside a card or composer | `PaperIconButton(flat = true)`: a bare glyph, still a 48dp target |
+| Header buttons, floating controls, armed send | `PaperIconButton`: a disc, because nothing else contains them |
+
+- **Stroke.** `PaperHeroIcon` holds its stroke at 1.9dp, so a large glyph stays as fine as a small one.
+- **Colour.** `ink`, or `inkMuted` when the row is quiet. An accent only when it says something: red
+  for destructive or failed, green for live or verified.
+- **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
+  tile.
+- **One glyph per concept.** Mesh links are `Mesh`, Tor and privacy are `ShieldCheck`, proof of work
+  is `Gauge`, a place is `MapPin`, a group is `Users`, a channel is `Hash`.
+- **Solid shapes** are kept for state and playback: small verified badges, favourites, bookmarked,
+  play and pause, and the bearing arrow in Crew Radar.
+- **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
+
 ## Chat transcript
 
 - Other people: `card` bubbles, 22dp corners tightening to 8dp where cards of one run meet; a name
   with a peer-colour dot above the first card of a run.
 - You: `selfBubble` cards (`ink` in Paper, emerald/phosphor green in Matrix) with `onSelfBubble`
   text, aligned to the end.
+- Files show a `File` outline in their type's colour beside the name and a `PDF · 180 KB` line.
 - Labels under the last card of a run: `09:16 ✓✓`. A failed send drops out of `selfBubble` onto a
   plain `card` with a red hairline, and its label turns red: `⚠ 09:16 NOT DELIVERED`.
 - Images are framed figures with a caption line (`IMG · 1600×1200 · 184 KB`) and a thin progress

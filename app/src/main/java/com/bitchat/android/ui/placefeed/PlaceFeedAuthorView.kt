@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +26,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
@@ -187,7 +186,7 @@ internal fun PlaceFeedAuthorView(
                                 titleColor = if (isBlocked) palette.ink else palette.accentRed,
                                 leading = {
                                     PaperRowIcon(
-                                        icon = Icons.Outlined.Block,
+                                        icon = PaperIcons.Ban,
                                         tint = if (isBlocked) palette.ink else palette.accentRed
                                     )
                                 },

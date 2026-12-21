@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,6 +75,7 @@ import androidx.compose.ui.zIndex
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.model.BitchatMessage
@@ -373,13 +372,10 @@ private fun ReactionBar(
             onChoose = onChoose,
         ) {
             Icon(
-                imageVector = Icons.Filled.Add,
+                imageVector = PaperIcons.Plus,
                 contentDescription = null,
                 tint = palette.inkMuted,
-                modifier = Modifier
-                    .size(30.dp)
-                    .background(palette.sunken, CircleShape)
-                    .padding(5.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }

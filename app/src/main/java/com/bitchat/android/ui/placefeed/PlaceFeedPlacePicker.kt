@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -31,10 +30,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.PinDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,6 +59,7 @@ import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -81,7 +78,7 @@ import com.bitchat.android.ui.theme.PaperType
  * authorized), bookmarks, or any geohash typed by hand. Nothing here touches location unless the
  * user taps "Use my location".
  *
- * Rows use the location sheet's Soft Paper geometry: a glyph tile (solid ink once selected), a
+ * Rows use the location sheet's Soft Paper geometry: a glyph (ink once selected), a
  * sans title over the geohash as a mono value, grouped in white cards under mono labels.
  */
 @Composable
@@ -166,7 +163,7 @@ internal fun PlaceFeedPlacePicker(
                         PlaceRow(
                             title = activeChannel.locationName ?: stringResource(R.string.place_feed_picker_active_channel),
                             subtitle = "#${activeChannel.geohash}",
-                            iconRes = R.drawable.ic_spec_globe,
+                            icon = PaperIcons.Globe,
                             selected = current?.geohash == activeChannel.geohash,
                             onClick = { onPick(activeChannel) }
                         )
@@ -202,7 +199,7 @@ internal fun PlaceFeedPlacePicker(
                                 title = name ?: levelLabel(channel.level),
                                 subtitle = "#${channel.geohash}",
                                 caption = if (name != null) levelLabel(channel.level) else null,
-                                iconRes = R.drawable.ic_spec_on_location_person,
+                                icon = PaperIcons.MapPin,
                                 selected = current?.geohash == channel.geohash,
                                 onClick = {
                                     onPick(
@@ -232,7 +229,7 @@ internal fun PlaceFeedPlacePicker(
                             PlaceRow(
                                 title = name ?: "#$geohash",
                                 subtitle = if (name != null) "#$geohash" else null,
-                                iconRes = R.drawable.ic_spec_bookmark_filled,
+                                icon = PaperIcons.Bookmark,
                                 selected = current?.geohash == geohash,
                                 onClick = {
                                     onPick(
@@ -292,14 +289,14 @@ private fun levelLabel(level: GeohashChannelLevel): String = when (level) {
 }
 
 /**
- * A place to read: glyph tile, sans title, and the geohash as a mono value. The selected place's
- * tile turns solid ink, the same mark the location sheet uses for the active channel.
+ * A place to read: a glyph, a sans title, and the geohash as a mono value. The selected place's
+ * glyph turns ink, its title bold, and it carries a check, the mark every pick-one list here uses.
  */
 @Composable
 private fun PlaceRow(
     title: String,
     subtitle: String?,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     caption: String? = null
@@ -314,11 +311,7 @@ private fun PlaceRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PaperRowIcon(
-            iconRes = iconRes,
-            tint = if (selected) palette.onInk else palette.ink,
-            container = if (selected) palette.ink else palette.sunken
-        )
+        PaperRowIcon(icon = icon, tint = if (selected) palette.ink else palette.inkMuted)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
@@ -343,6 +336,14 @@ private fun PlaceRow(
                 }
             }
         }
+        if (selected) {
+            Icon(
+                imageVector = PaperIcons.Check,
+                contentDescription = null,
+                tint = palette.ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -353,10 +354,10 @@ private fun EnableLocationRow(title: String, subtitle: String, onClick: () -> Un
     PaperRow(
         title = title,
         subtitle = subtitle,
-        leading = { PaperRowIcon(iconRes = R.drawable.ic_spec_on_location_person) },
+        leading = { PaperRowIcon(icon = PaperIcons.MapPin) },
         trailing = {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = PaperIcons.ChevronRight,
                 contentDescription = null,
                 tint = palette.inkFaint,
                 modifier = Modifier.size(20.dp)
@@ -420,7 +421,7 @@ private fun GeohashRow(
             .padding(start = PaperSpacing.Card, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PaperRowIcon(icon = Icons.Filled.PinDrop)
+        PaperRowIcon(icon = PaperIcons.MapPin)
         Spacer(Modifier.width(14.dp))
         Text(
             text = stringResource(R.string.hash_symbol),
@@ -461,11 +462,11 @@ private fun GeohashRow(
         )
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             PaperIconButton(
-                icon = Icons.Filled.Map,
+                icon = PaperIcons.Map,
                 contentDescription = stringResource(R.string.cd_open_map),
                 onClick = onOpenMap,
-                elevated = false,
-                container = palette.sunken
+                flat = true,
+                iconSize = 21.dp
             )
         }
         PaperButton(

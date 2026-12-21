@@ -1,8 +1,5 @@
 package com.bitchat.android.ui.debug
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.services.meshgraph.MeshGraphService
 import kotlin.math.*
 import kotlin.random.Random
@@ -498,8 +496,8 @@ fun ForceDirectedMeshGraph(
         edgeMarkers.forEach { marker ->
             Icon(
                 imageVector = when (marker.transport) {
-                    EdgeTransport.WIFI -> Icons.Filled.Wifi
-                    EdgeTransport.BLE -> Icons.Outlined.Bluetooth
+                    EdgeTransport.WIFI -> PaperIcons.Wifi
+                    EdgeTransport.BLE -> PaperIcons.Bluetooth
                 },
                 contentDescription = null,
                 tint = palette.inkMuted,

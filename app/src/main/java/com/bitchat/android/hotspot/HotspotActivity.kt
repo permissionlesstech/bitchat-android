@@ -23,20 +23,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -72,7 +62,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperGroup
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -236,24 +231,7 @@ private fun ExistingGroupConfirmation(
     )
 }
 
-/** A soft glyph tile used as the hero of a state. */
-@Composable
-private fun HeroGlyph(
-    icon: ImageVector,
-    tint: Color = LocalPaperPalette.current.ink,
-    container: Color = LocalPaperPalette.current.sunken,
-) {
-    Box(
-        modifier = Modifier
-            .size(72.dp)
-            .background(container, RoundedCornerShape(22.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(34.dp))
-    }
-}
-
-/** One numbered step: the number in a small mono disc, the instruction in sans. */
+/** One numbered step: a muted mono number, the instruction in sans. */
 @Composable
 private fun StepRow(number: Int, text: String) {
     val palette = LocalPaperPalette.current
@@ -266,12 +244,10 @@ private fun StepRow(number: Int, text: String) {
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
-            modifier = Modifier
-                .size(28.dp)
-                .background(palette.sunken, CircleShape),
+            modifier = Modifier.width(PaperRowIconSlot),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = number.toString(), style = PaperType.monoValue, color = palette.ink)
+            Text(text = number.toString(), style = PaperType.monoValue, color = palette.inkMuted)
         }
         Text(
             text = text,
@@ -287,7 +263,7 @@ private fun StepRow(number: Int, text: String) {
 private fun StepsGroup(title: String, steps: List<String>) {
     PaperGroup(title = title) {
         steps.forEachIndexed { index, step ->
-            if (index > 0) PaperDivider(startInset = PaperSpacing.Card + 28.dp + 14.dp)
+            if (index > 0) PaperDivider(startInset = PaperRowIconInset)
             StepRow(number = index + 1, text = step)
         }
     }
@@ -315,7 +291,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            HeroGlyph(icon = Icons.Outlined.WifiTethering)
+            PaperHeroIcon(icon = PaperIcons.RadioTower)
 
             Text(
                 text = "Offline App Sharing",
@@ -337,7 +313,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             // Permission rationale (if needed)
             if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
                 PaperCallout(
-                    icon = Icons.Outlined.Info,
+                    icon = PaperIcons.Info,
                     title = "Permission required",
                     iconTint = palette.ink,
                     body = when {
@@ -352,7 +328,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             }
 
             PaperCallout(
-                icon = Icons.Outlined.ErrorOutline,
+                icon = PaperIcons.CircleAlert,
                 title = "Note",
                 body = "This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.",
                 iconTint = palette.accentOrange
@@ -374,7 +350,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
                     permissionState.launchMultiplePermissionRequest()
                 }
             },
-            leadingIcon = Icons.Default.Wifi,
+            leadingIcon = PaperIcons.Wifi,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PaperSpacing.Screen, vertical = PaperSpacing.Screen)
@@ -429,19 +405,7 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(palette.accentGreen.copy(alpha = if (palette.isDark) 0.18f else 0.12f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Wifi,
-                        contentDescription = null,
-                        tint = palette.accentGreen,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                PaperRowIcon(icon = PaperIcons.Wifi, tint = palette.accentGreen)
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -655,12 +619,11 @@ private fun CredentialRow(
             )
         }
         PaperIconButton(
-            icon = Icons.Default.ContentCopy,
+            icon = PaperIcons.Copy,
             contentDescription = "Copy",
             onClick = onCopy,
-            elevated = false,
-            container = palette.sunken,
-            iconSize = 18.dp
+            flat = true,
+            iconSize = 21.dp
         )
     }
 }
@@ -679,11 +642,7 @@ fun ErrorScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        HeroGlyph(
-            icon = Icons.Outlined.ErrorOutline,
-            tint = palette.accentRed,
-            container = palette.accentRed.copy(alpha = if (palette.isDark) 0.16f else 0.10f)
-        )
+        PaperHeroIcon(icon = PaperIcons.CircleAlert, tint = palette.accentRed)
 
         Spacer(modifier = Modifier.height(20.dp))
 

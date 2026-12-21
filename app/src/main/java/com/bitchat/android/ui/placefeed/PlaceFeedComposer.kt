@@ -29,12 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +61,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.nostr.NostrProtocol
@@ -239,7 +234,7 @@ internal fun PlaceFeedComposer(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = PaperIcons.Close,
                             contentDescription = stringResource(R.string.place_feed_cancel_reply),
                             tint = palette.inkMuted,
                             modifier = Modifier.size(16.dp)
@@ -379,7 +374,7 @@ internal fun PlaceFeedComposer(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 ComposerDisc(
-                    container = palette.sunken,
+                    container = Color.Transparent,
                     contentDescription = stringResource(R.string.place_feed_photo),
                     modifier = Modifier.pressScaleClickable(
                         onClick = {
@@ -392,7 +387,7 @@ internal fun PlaceFeedComposer(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                        imageVector = PaperIcons.ImagePlus,
                         contentDescription = null,
                         tint = if (canAttach) palette.ink else palette.inkFaint,
                         modifier = Modifier.size(ComposerIconSize)
@@ -412,9 +407,9 @@ internal fun PlaceFeedComposer(
 /** Same geometry as the chat composer pill. */
 private val ComposerFieldMinHeight = 52.dp
 private val ComposerFieldShape = RoundedCornerShape(ComposerFieldMinHeight / 2)
-private val ComposerIconSize = 20.dp
+private val ComposerIconSize = 22.dp
 
-/** A 40.dp touch target holding a 36.dp disc, the composer's action geometry. */
+/** A 40.dp touch target around a 36.dp disc, the composer's action geometry; bare when transparent. */
 @Composable
 private fun ComposerDisc(
     container: Color,
@@ -470,7 +465,7 @@ private fun ExpiryChip(draft: PlaceFeedDraft) {
         PlaceFeedChip(
             text = draft.expiry.label(),
             selected = !draft.expiry.isPermanent,
-            icon = Icons.Outlined.Timer,
+            icon = PaperIcons.Timer,
             restingColor = palette.sunken,
             role = Role.DropdownList,
             onClickLabel = stringResource(R.string.place_feed_expiry_title),
@@ -499,7 +494,7 @@ private fun ExpiryChip(draft: PlaceFeedDraft) {
                     trailingIcon = {
                         if (selected) {
                             Icon(
-                                imageVector = Icons.Filled.Check,
+                                imageVector = PaperIcons.Check,
                                 contentDescription = null,
                                 tint = palette.ink,
                                 modifier = Modifier.size(18.dp)
@@ -548,7 +543,7 @@ private fun PendingAttachmentPill(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Outlined.AddPhotoAlternate,
+            imageVector = PaperIcons.ImagePlus,
             contentDescription = null,
             tint = palette.ink,
             modifier = Modifier.size(14.dp)
@@ -570,7 +565,7 @@ private fun PendingAttachmentPill(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = stringResource(R.string.place_feed_photo_remove),
                 tint = if (removeEnabled) palette.ink else palette.inkFaint,
                 modifier = Modifier.size(13.dp)
@@ -579,7 +574,7 @@ private fun PendingAttachmentPill(
     }
 }
 
-/** The ink send disc: sunken while there is nothing to send, ink once armed or sending. */
+/** Send: a bare arrow while there is nothing to send, on an ink disc once armed or sending. */
 @Composable
 private fun SendButton(
     enabled: Boolean,
@@ -595,7 +590,7 @@ private fun SendButton(
     }
     val armed = enabled || isSending
     val container by animateColorAsState(
-        targetValue = if (armed) palette.action else palette.sunken,
+        targetValue = if (armed) palette.action else palette.action.copy(alpha = 0f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedSendFill"
     )
@@ -614,7 +609,7 @@ private fun SendButton(
             )
         } else {
             Icon(
-                imageVector = Icons.Filled.ArrowUpward,
+                imageVector = PaperIcons.ArrowUp,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(ComposerIconSize)

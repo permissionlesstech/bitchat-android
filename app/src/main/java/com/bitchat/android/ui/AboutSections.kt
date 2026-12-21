@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderColors
@@ -25,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,13 +35,12 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
-import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperGroup
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.icon.BitChatIcon
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -81,8 +77,8 @@ internal val SheetRowDividerInset = SheetRowHorizontal + SheetRowLeadingSlot + S
 /** Selection indicator sized for [SheetRowLeadingSlot]. */
 internal val SheetRowSelectedDot = 12.dp
 
-/** Inset for dividers between [PaperRow]s that carry a 36dp leading tile. */
-internal val PaperRowDividerInset = PaperSpacing.Card + 36.dp + 14.dp
+/** Inset for dividers between [PaperRow]s that carry a leading glyph. */
+internal val PaperRowDividerInset = PaperRowIconInset
 
 /**
  * Two top-level views of the sheet: what the app is and how to drive it, versus the knobs.
@@ -167,7 +163,7 @@ internal fun SheetCardDivider() {
 }
 
 /**
- * App identity card: the logo on an ink tile, the wordmark in sans, the tagline and the version
+ * App identity card: the bare logo, the wordmark in sans, the tagline and the version
  * as a quiet mono label.
  */
 @Composable
@@ -187,19 +183,12 @@ internal fun AboutHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .background(palette.action, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = BitChatIcon,
-                    contentDescription = null,
-                    tint = palette.onAction,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
+            Icon(
+                imageVector = BitChatIcon,
+                contentDescription = null,
+                tint = palette.action,
+                modifier = Modifier.size(52.dp)
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -269,7 +258,7 @@ internal fun AboutTabBar(
     )
 }
 
-/** A read-only row: drawable tile, a title and an optional muted body that may wrap freely. */
+/** A read-only row: a glyph, a title and an optional muted body that may wrap freely. */
 @Composable
 private fun AboutReadingRow(
     @DrawableRes iconRes: Int,
@@ -320,7 +309,7 @@ internal fun AboutHowToUseSection(modifier: Modifier = Modifier) {
         R.drawable.ic_spec_bookmark_outline to R.string.about_howto_bookmark,
         R.drawable.ic_spec_mention to R.string.about_howto_mention,
         R.drawable.ic_spec_command to R.string.about_howto_commands,
-        R.drawable.ic_spec_waveform to R.string.about_howto_panic,
+        R.drawable.ic_spec_panic to R.string.about_howto_panic,
     )
 
     PaperGroup(
@@ -337,7 +326,7 @@ internal fun AboutHowToUseSection(modifier: Modifier = Modifier) {
 }
 
 /**
- * What the app is: four capabilities, each a glyph tile, a title and one explanatory line.
+ * What the app is: four capabilities, each a glyph, a title and one explanatory line.
  */
 @Composable
 internal fun AboutFeatureCard(modifier: Modifier = Modifier) {
@@ -421,30 +410,6 @@ internal fun SheetSectionLabel(
                 bottom = PaperSpacing.Label
             )
     )
-}
-
-/**
- * Circular paper badge holding a section's icon, used at the top of the sheets.
- */
-@Composable
-internal fun SheetHeaderBadge(
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalPaperPalette.current
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .paperSurface(palette, CircleShape, palette.card, PaperElevation.Raised),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = palette.ink,
-            modifier = Modifier.size(22.dp)
-        )
-    }
 }
 
 /**

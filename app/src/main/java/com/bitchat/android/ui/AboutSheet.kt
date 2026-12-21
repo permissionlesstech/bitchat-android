@@ -33,29 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +70,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
@@ -199,7 +177,7 @@ private fun LanguageMenuItem(
         trailingIcon = {
             if (selected) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = PaperIcons.Check,
                     contentDescription = null,
                     tint = palette.ink,
                 )
@@ -326,7 +304,7 @@ fun AboutSheet(
                                     text = stringResource(R.string.about_debug_settings),
                                     onClick = onShowDebug,
                                     style = PaperButtonStyle.Tonal,
-                                    leadingIcon = Icons.Outlined.BugReport,
+                                    leadingIcon = PaperIcons.Bug,
                                     compact = true
                                 )
                             }
@@ -398,7 +376,7 @@ private fun AppearanceGroup() {
         title = stringResource(R.string.about_section_theme)
     ) {
         AppearanceChoiceRow(
-            icon = Icons.Outlined.Contrast,
+            icon = PaperIcons.Contrast,
             options = listOf(ThemePreference.System, ThemePreference.Light, ThemePreference.Dark),
             selected = themePref,
             onSelect = { ThemePreferenceManager.set(context, it) },
@@ -412,7 +390,7 @@ private fun AppearanceGroup() {
         )
         PaperDivider(startInset = PaperRowDividerInset)
         AppearanceChoiceRow(
-            icon = Icons.Outlined.Palette,
+            icon = PaperIcons.Palette,
             options = listOf(ChatUiMode.Paper, ChatUiMode.Matrix),
             selected = chatUiMode,
             onSelect = { ChatUiModeManager.set(context, it) },
@@ -454,7 +432,7 @@ private fun LanguageGroup() {
             PaperGroup(title = stringResource(R.string.about_language)) {
                 PaperRow(
                     title = stringResource(R.string.about_app_language),
-                    leading = { PaperRowIcon(Icons.Outlined.Language) },
+                    leading = { PaperRowIcon(PaperIcons.Languages) },
                     trailing = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -471,7 +449,7 @@ private fun LanguageGroup() {
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Icon(
-                                imageVector = Icons.Filled.UnfoldMore,
+                                imageVector = PaperIcons.ChevronsUpDown,
                                 contentDescription = null,
                                 tint = palette.inkFaint,
                                 modifier = Modifier.size(18.dp),
@@ -539,7 +517,7 @@ private fun GeneralSettingsGroup() {
     ) {
         // Background Mode Toggle
         PaperToggleRow(
-            icon = Icons.Filled.Bluetooth,
+            icon = PaperIcons.Bluetooth,
             title = stringResource(R.string.about_background_title),
             subtitle = stringResource(R.string.about_background_desc),
             checked = backgroundEnabled,
@@ -557,7 +535,7 @@ private fun GeneralSettingsGroup() {
         PaperDivider(startInset = PaperRowDividerInset)
 
         PaperToggleRow(
-            icon = Icons.Filled.Mic,
+            icon = PaperIcons.Mic,
             title = "Live push-to-talk",
             subtitle = "Play voice bursts live on the mesh; voice notes are always sent on release",
             checked = liveVoiceEnabled,
@@ -571,7 +549,7 @@ private fun GeneralSettingsGroup() {
 
         // Proof of Work Toggle, with its difficulty revealed underneath while it is on.
         PaperToggleRow(
-            icon = Icons.Filled.Speed,
+            icon = PaperIcons.Gauge,
             title = stringResource(R.string.about_pow),
             subtitle = stringResource(R.string.about_pow_tip),
             checked = powEnabled,
@@ -636,7 +614,7 @@ private fun GeneralSettingsGroup() {
 
         // Spam Filter Toggle
         PaperToggleRow(
-            icon = Icons.Filled.FilterAlt,
+            icon = PaperIcons.Funnel,
             title = stringResource(R.string.about_spam_filter_title),
             subtitle = stringResource(R.string.about_spam_filter_desc),
             checked = spamFilterEnabled,
@@ -675,7 +653,7 @@ private fun NetworkGroup() {
     ) {
         // Tor Toggle
         PaperToggleRow(
-            icon = Icons.Filled.Security,
+            icon = PaperIcons.ShieldCheck,
             title = stringResource(R.string.about_tor_title),
             subtitle = stringResource(R.string.about_tor_route),
             checked = torMode.value == TorMode.ON,
@@ -729,7 +707,7 @@ private fun NetworkGroup() {
 
         // Mesh Bridge & Internet Gateway Toggle (unified, off by default)
         PaperToggleRow(
-            icon = Icons.Filled.Hub,
+            icon = PaperIcons.Mesh,
             title = stringResource(R.string.about_mesh_bridge_title),
             subtitle = stringResource(R.string.about_mesh_bridge_desc),
             checked = bridgeState.enabled,
@@ -834,9 +812,9 @@ private fun ShareAppGroup() {
         ) {
             PaperRowIcon(
                 icon = if (shareableApk != null) {
-                    Icons.Default.Share
+                    PaperIcons.Share
                 } else {
-                    Icons.Default.CloudDownload
+                    PaperIcons.CloudDownload
                 }
             )
 
@@ -884,7 +862,7 @@ private fun ShareAppGroup() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Warning,
+                                    imageVector = PaperIcons.TriangleAlert,
                                     contentDescription = stringResource(
                                         R.string.prepare_apk_update_warning
                                     ),
@@ -960,7 +938,7 @@ private fun ShareAppGroup() {
             when (apkStatus) {
                 is ApkPreparationStatus.Downloading ->
                     ApkPrepareRowIconButton(
-                        icon = Icons.Default.Close,
+                        icon = PaperIcons.Close,
                         description = stringResource(
                             R.string.prepare_apk_stop
                         ),
@@ -976,7 +954,7 @@ private fun ShareAppGroup() {
                         UniversalApkManager.ApkSource.INSTALLED
                     ) {
                         ApkPrepareRowIconButton(
-                            icon = Icons.Default.CloudDownload,
+                            icon = PaperIcons.CloudDownload,
                             description = stringResource(
                                 R.string.prepare_apk_get_universal
                             ),
@@ -991,7 +969,7 @@ private fun ShareAppGroup() {
                         UniversalApkManager.ApkSource.DOWNLOADED
                     ) {
                         ApkPrepareRowIconButton(
-                            icon = Icons.Default.Delete,
+                            icon = PaperIcons.Trash,
                             description = stringResource(
                                 R.string.prepare_apk_button_delete
                             ),
@@ -1007,7 +985,7 @@ private fun ShareAppGroup() {
                 is ApkPreparationStatus.Resumable,
                 is ApkPreparationStatus.Error ->
                     ApkPrepareRowIconButton(
-                        icon = Icons.Default.Refresh,
+                        icon = PaperIcons.RotateCw,
                         description = stringResource(
                             R.string.prepare_apk_retry
                         ),
@@ -1037,7 +1015,7 @@ private fun ShareAppGroup() {
                 PaperRow(
                     title = stringResource(R.string.hotspot_share_via),
                     subtitle = stringResource(R.string.hotspot_share_via_subtitle),
-                    leading = { PaperRowIcon(Icons.Default.Wifi) },
+                    leading = { PaperRowIcon(PaperIcons.Wifi) },
                     trailing = { RowChevron() },
                     onClick = { apkViewModel.onEvent(ApkUiEvent.HotspotShareClicked) }
                 )
@@ -1048,7 +1026,7 @@ private fun ShareAppGroup() {
                 PaperRow(
                     title = stringResource(R.string.hotspot_share_other),
                     subtitle = stringResource(R.string.hotspot_share_other_subtitle),
-                    leading = { PaperRowIcon(Icons.Default.Bluetooth) },
+                    leading = { PaperRowIcon(PaperIcons.Bluetooth) },
                     trailing = { RowChevron() },
                     onClick = { apkViewModel.onEvent(ApkUiEvent.AppShareClicked) }
                 )
@@ -1069,7 +1047,7 @@ private fun ShareAppGroup() {
     if (apkUiState.showPrepareDialog) {
         PaperAlertDialog(
             onDismissRequest = { apkViewModel.onEvent(ApkUiEvent.DismissPrepareDialog) },
-            icon = Icons.Default.CloudDownload,
+            icon = PaperIcons.CloudDownload,
             title = stringResource(
                 if (availableUpdate != null) {
                     R.string.prepare_apk_update_dialog_title
@@ -1105,7 +1083,7 @@ private fun ShareAppGroup() {
         val sizeMB = (apkStatus as? ApkPreparationStatus.Ready)?.sizeMB ?: 0
         PaperAlertDialog(
             onDismissRequest = { apkViewModel.onEvent(ApkUiEvent.DismissDeleteDialog) },
-            icon = Icons.Default.Delete,
+            icon = PaperIcons.Trash,
             title = stringResource(R.string.prepare_apk_delete_confirm),
             text = stringResource(R.string.prepare_apk_delete_message, sizeMB),
             confirm = PaperDialogAction(
@@ -1126,7 +1104,7 @@ private fun ShareAppGroup() {
 @Composable
 private fun RowChevron() {
     Icon(
-        imageVector = Icons.Default.ChevronRight,
+        imageVector = PaperIcons.ChevronRight,
         contentDescription = null,
         tint = LocalPaperPalette.current.inkFaint,
         modifier = Modifier.size(20.dp)
@@ -1197,7 +1175,7 @@ private fun ApkShareExplanationDialog(
 
         PaperAlertDialog(
             onDismissRequest = onDismiss,
-            icon = Icons.Default.Share,
+            icon = PaperIcons.Share,
             title = stringResource(R.string.share_apk_title),
             confirm = PaperDialogAction(
                 text = stringResource(R.string.share_apk_confirm),
@@ -1225,7 +1203,7 @@ private fun ApkShareExplanationDialog(
                     verticalAlignment = Alignment.Top
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Info,
+                        imageVector = PaperIcons.Info,
                         contentDescription = null,
                         tint = palette.ink,
                         modifier = Modifier.size(18.dp)

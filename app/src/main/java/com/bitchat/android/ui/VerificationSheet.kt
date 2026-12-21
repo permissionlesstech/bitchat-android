@@ -30,11 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
@@ -262,11 +261,10 @@ private fun MyQrTabContent(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.QrCode2,
-                    contentDescription = null,
+                PaperHeroIcon(
+                    icon = PaperIcons.QrCode,
                     tint = palette.inkFaint,
-                    modifier = Modifier.size(36.dp)
+                    size = PaperEmptyIconSize
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
@@ -355,19 +353,7 @@ private fun ScanTabContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .background(palette.sunken, RoundedCornerShape(18.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.QrCodeScanner,
-                                contentDescription = null,
-                                tint = palette.ink,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
+                        PaperHeroIcon(icon = PaperIcons.ScanQrCode)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.verify_camera_permission),

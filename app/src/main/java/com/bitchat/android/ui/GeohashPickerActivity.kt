@@ -22,20 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Pinch
-import androidx.compose.material.icons.outlined._360
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +52,7 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
@@ -442,7 +429,7 @@ private fun PickerTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PaperIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            icon = PaperIcons.ArrowLeft,
             contentDescription = stringResource(R.string.back),
             onClick = onClose,
             size = ControlSize,
@@ -507,8 +494,8 @@ private fun LiveActivityChip(
                 color = if (live) palette.ink else palette.inkMuted
             )
             if (live || snapshot.channels.isNotEmpty()) {
-                StatValue(Icons.Outlined.ChatBubbleOutline, compactCount(snapshot.activeChats))
-                StatValue(Icons.Filled.Person, compactCount(snapshot.totalOnline))
+                StatValue(PaperIcons.MessageCircle, compactCount(snapshot.activeChats))
+                StatValue(PaperIcons.User, compactCount(snapshot.totalOnline))
             }
         }
     }
@@ -550,7 +537,7 @@ private fun ZoomRail(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PaperIconButton(
-            icon = Icons.Filled.Public,
+            icon = PaperIcons.Globe,
             contentDescription = stringResource(R.string.cd_show_whole_globe),
             onClick = onWholeGlobe,
             size = ControlSize,
@@ -565,7 +552,7 @@ private fun ZoomRail(
                     modifier = Modifier.size(ControlSize)
                 ) {
                     Icon(
-                        Icons.Filled.Add,
+                        PaperIcons.Plus,
                         contentDescription = stringResource(R.string.cd_increase_precision),
                         tint = railIconTint(canZoomIn)
                     )
@@ -597,7 +584,7 @@ private fun ZoomRail(
                     modifier = Modifier.size(ControlSize)
                 ) {
                     Icon(
-                        Icons.Filled.Remove,
+                        PaperIcons.Minus,
                         contentDescription = stringResource(R.string.cd_decrease_precision),
                         tint = railIconTint(canZoomOut)
                     )
@@ -633,10 +620,10 @@ private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                GestureHint(Icons.Outlined._360, stringResource(R.string.globe_hint_drag))
-                GestureHint(Icons.Outlined.Pinch, stringResource(R.string.globe_hint_pinch))
+                GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
+                GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
                 if (showTapHint) {
-                    GestureHint(Icons.Outlined.TouchApp, stringResource(R.string.globe_hint_tap))
+                    GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
                 }
             }
         }
@@ -720,7 +707,7 @@ private fun SelectionSummary(
                 text = stringResource(R.string.join),
                 onClick = onJoin,
                 enabled = geohash.isNotEmpty(),
-                leadingIcon = Icons.AutoMirrored.Filled.ArrowForward
+                leadingIcon = PaperIcons.ArrowRight
             )
         }
         if (busiestInside != null) {
@@ -728,7 +715,7 @@ private fun SelectionSummary(
             ChannelRow(
                 channel = busiestInside,
                 colors = colors,
-                leadingIcon = Icons.Outlined.LocalFireDepartment,
+                leadingIcon = PaperIcons.Flame,
                 onClick = { onFocus(busiestInside.geohash) }
             )
         }
@@ -761,9 +748,9 @@ private fun ChannelActivityLine(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         PaperDot(color = markerColor(channel.messages, colors))
-        StatValue(Icons.Filled.Person, compactCount(channel.people))
+        StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(Icons.Outlined.ChatBubbleOutline, "${compactCount(channel.messages)}/h")
+            StatValue(PaperIcons.MessageCircle, "${compactCount(channel.messages)}/h")
         }
     }
 }
@@ -783,15 +770,15 @@ private fun ClusterList(
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatValue(
-                Icons.Outlined.Layers,
+                PaperIcons.Layers,
                 compactCount(channels.size),
                 tint = palette.ink
             )
             Spacer(Modifier.width(14.dp))
-            StatValue(Icons.Filled.Person, compactCount(estimateDistinctPeople(channels)))
+            StatValue(PaperIcons.User, compactCount(estimateDistinctPeople(channels)))
             Spacer(Modifier.weight(1f))
             PaperIconButton(
-                icon = Icons.Filled.Close,
+                icon = PaperIcons.Close,
                 contentDescription = stringResource(R.string.cd_close),
                 onClick = onDismiss,
                 size = 36.dp,
@@ -843,12 +830,12 @@ private fun ChannelRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        StatValue(Icons.Filled.Person, compactCount(channel.people))
+        StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(Icons.Outlined.ChatBubbleOutline, "${compactCount(channel.messages)}/h")
+            StatValue(PaperIcons.MessageCircle, "${compactCount(channel.messages)}/h")
         }
         Icon(
-            Icons.AutoMirrored.Filled.ArrowForward,
+            PaperIcons.ArrowRight,
             contentDescription = null,
             tint = palette.inkFaint,
             modifier = Modifier.size(16.dp)

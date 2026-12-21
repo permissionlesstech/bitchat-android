@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +34,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
-import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
@@ -63,7 +61,7 @@ fun MediaPickerOptions(
 
     Box(modifier = modifier) {
         PaperIconButton(
-            icon = Icons.Filled.Add,
+            icon = PaperIcons.Plus,
             contentDescription = stringResource(R.string.cd_pick_media),
             onClick = { showOptions = !showOptions },
             size = TriggerSize,
@@ -91,7 +89,7 @@ fun MediaPickerOptions(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         onImagePick?.let { imagePick ->
                             AttachmentTile(
-                                icon = Icons.Outlined.Image,
+                                icon = PaperIcons.Image,
                                 label = stringResource(R.string.media_type_image),
                                 onClick = {
                                     showOptions = false
@@ -101,7 +99,7 @@ fun MediaPickerOptions(
                         }
                         onFilePick?.let { filePick ->
                             AttachmentTile(
-                                icon = Icons.AutoMirrored.Outlined.InsertDriveFile,
+                                icon = PaperIcons.File,
                                 label = stringResource(R.string.media_type_file),
                                 onClick = {
                                     showOptions = false
@@ -116,7 +114,7 @@ fun MediaPickerOptions(
     }
 }
 
-/** One attachment kind: a glyph in a soft well over a short sans label, 72dp across. */
+/** One attachment kind: a bare glyph over a short sans label, 72dp across. */
 @Composable
 private fun AttachmentTile(
     icon: ImageVector,
@@ -132,9 +130,14 @@ private fun AttachmentTile(
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        PaperRowIcon(icon = icon)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier.size(26.dp)
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

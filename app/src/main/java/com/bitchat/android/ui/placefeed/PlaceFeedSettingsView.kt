@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,8 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +43,7 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
@@ -126,7 +125,7 @@ internal fun PlaceFeedSettingsView(
                     CheckRow(
                         title = stringResource(R.string.place_feed_identity_persona),
                         subtitle = stringResource(R.string.place_feed_identity_persona_desc),
-                        iconRes = R.drawable.ic_spec_shuffle,
+                        icon = PaperIcons.Shuffle,
                         selected = identityMode == PostingIdentityMode.PLACE_PERSONA,
                         onClick = { PlaceFeedPreferences.setPostingIdentityMode(PostingIdentityMode.PLACE_PERSONA) }
                     )
@@ -134,7 +133,7 @@ internal fun PlaceFeedSettingsView(
                     CheckRow(
                         title = stringResource(R.string.place_feed_identity_public),
                         subtitle = stringResource(R.string.place_feed_identity_public_desc),
-                        iconRes = R.drawable.ic_spec_person,
+                        icon = PaperIcons.User,
                         selected = identityMode == PostingIdentityMode.PUBLIC_IDENTITY,
                         onClick = { PlaceFeedPreferences.setPostingIdentityMode(PostingIdentityMode.PUBLIC_IDENTITY) }
                     )
@@ -155,7 +154,7 @@ internal fun PlaceFeedSettingsView(
                     ToggleRow(
                         title = stringResource(R.string.place_feed_settings_pow_toggle),
                         subtitle = stringResource(R.string.place_feed_settings_pow_desc),
-                        iconRes = R.drawable.ic_spec_command,
+                        icon = PaperIcons.Gauge,
                         checked = powEnabled,
                         onCheckedChange = { PoWPreferenceManager.setPowEnabled(it) }
                     )
@@ -190,7 +189,7 @@ internal fun PlaceFeedSettingsView(
                     ToggleRow(
                         title = stringResource(R.string.place_feed_settings_neighbors),
                         subtitle = stringResource(R.string.place_feed_settings_neighbors_desc),
-                        iconRes = R.drawable.ic_spec_range,
+                        icon = PaperIcons.Radio,
                         checked = includeNeighbors,
                         onCheckedChange = {
                             PlaceFeedPreferences.setIncludeNeighborCells(it)
@@ -231,7 +230,7 @@ internal fun PlaceFeedSettingsView(
                     ToggleRow(
                         title = stringResource(R.string.place_feed_settings_autoload),
                         subtitle = stringResource(R.string.place_feed_settings_autoload_desc),
-                        iconRes = R.drawable.ic_spec_eye_off,
+                        icon = PaperIcons.Image,
                         checked = autoLoadMedia,
                         onCheckedChange = { PlaceFeedPreferences.setAutoLoadMedia(it) }
                     )
@@ -249,7 +248,7 @@ internal fun PlaceFeedSettingsView(
                     StatusRow(
                         title = stringResource(R.string.place_feed_settings_tor),
                         subtitle = stringResource(R.string.place_feed_settings_tor_desc),
-                        iconRes = R.drawable.ic_spec_globe,
+                        icon = PaperIcons.ShieldCheck,
                         status = torLabel,
                         statusColor = torColor
                     )
@@ -267,7 +266,7 @@ internal fun PlaceFeedSettingsView(
                         )
                     } else {
                         blockedPubkeys.forEachIndexed { index, pubkey ->
-                            if (index > 0) PlaceFeedRowDivider()
+                            if (index > 0) PlaceFeedRowDivider(startInset = PaperSpacing.Card + BlockedAvatarSize + 14.dp)
                             BlockedRow(pubkey = pubkey, onUnblock = { onUnblock(pubkey) })
                         }
                     }
@@ -282,7 +281,7 @@ internal fun PlaceFeedSettingsView(
 private fun CheckRow(
     title: String,
     subtitle: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -296,10 +295,10 @@ private fun CheckRow(
         title = title,
         subtitle = subtitle,
         modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        leading = { PaperRowIcon(iconRes = iconRes) },
+        leading = { PaperRowIcon(icon = icon) },
         trailing = {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = PaperIcons.Check,
                 contentDescription = null,
                 tint = palette.ink,
                 modifier = Modifier
@@ -316,7 +315,7 @@ private fun CheckRow(
 private fun ToggleRow(
     title: String,
     subtitle: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -324,7 +323,7 @@ private fun ToggleRow(
         title = title,
         subtitle = subtitle,
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        leading = { PaperRowIcon(iconRes = iconRes) },
+        leading = { PaperRowIcon(icon = icon) },
         trailing = { PaperSwitch(checked = checked, onCheckedChange = null) },
         subtitleMaxLines = 3
     )
@@ -335,14 +334,14 @@ private fun ToggleRow(
 private fun StatusRow(
     title: String,
     subtitle: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     status: String,
     statusColor: Color
 ) {
     PaperRow(
         title = title,
         subtitle = subtitle,
-        leading = { PaperRowIcon(iconRes = iconRes) },
+        leading = { PaperRowIcon(icon = icon) },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PaperDot(color = statusColor, size = 7.dp)
@@ -389,6 +388,8 @@ private fun ChoiceBlock(
     }
 }
 
+private val BlockedAvatarSize = 36.dp
+
 /** A blocked key: its identity disc, the short npub as a machine value, and an Unblock pill. */
 @Composable
 private fun BlockedRow(pubkey: String, onUnblock: () -> Unit) {
@@ -402,7 +403,7 @@ private fun BlockedRow(pubkey: String, onUnblock: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PlaceFeedAvatar(name = pubkey, color = authorColor(pubkey), size = PlaceFeedRowIconSize)
+        PlaceFeedAvatar(name = pubkey, color = authorColor(pubkey), size = BlockedAvatarSize)
         Text(
             text = npub?.let(::shortNpub) ?: pubkey.take(16),
             style = PaperType.monoValue,

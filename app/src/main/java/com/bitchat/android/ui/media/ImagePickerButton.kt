@@ -1,9 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Camera
-import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material.icons.filled.PhotoCamera
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -23,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.ImageUtils
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
@@ -133,7 +130,7 @@ fun ImagePickerButton(
         )
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.PhotoCamera,
+            imageVector = PaperIcons.Camera,
             contentDescription = stringResource(com.bitchat.android.R.string.pick_image),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

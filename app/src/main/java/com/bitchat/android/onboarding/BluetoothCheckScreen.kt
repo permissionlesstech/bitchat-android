@@ -1,16 +1,10 @@
 package com.bitchat.android.onboarding
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.BluetoothDisabled
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
@@ -74,7 +68,7 @@ private fun BluetoothDisabledContent(
     ) {
         OnboardingPageHeader(
             title = stringResource(R.string.bluetooth_recommended),
-            heroIcon = Icons.Outlined.Bluetooth,
+            heroIcon = PaperIcons.Bluetooth,
             heroContentDescription = stringResource(R.string.cd_bluetooth),
             body = stringResource(R.string.bluetooth_needs_for),
         )
@@ -82,12 +76,12 @@ private fun BluetoothDisabledContent(
             points = bulletPoints(
                 text = stringResource(R.string.bluetooth_needs_bullets),
                 icons = listOf(
-                    Icons.Outlined.PersonSearch,
-                    Icons.Outlined.Hub,
-                    Icons.Outlined.Forum,
-                    Icons.Outlined.CloudOff,
+                    PaperIcons.UserSearch,
+                    PaperIcons.Mesh,
+                    PaperIcons.MessagesSquare,
+                    PaperIcons.CloudOff,
                 ),
-                fallback = Icons.Outlined.Bluetooth,
+                fallback = PaperIcons.Bluetooth,
             ),
         )
     }
@@ -113,10 +107,9 @@ private fun BluetoothNotSupportedContent(
             body = stringResource(R.string.bluetooth_unsupported_explanation),
             hero = {
                 OnboardingHeroIcon(
-                    icon = Icons.Outlined.BluetoothDisabled,
+                    icon = PaperIcons.BluetoothOff,
                     contentDescription = null,
                     tint = palette.accentRed,
-                    lifted = false,
                 )
             },
         )

@@ -1,9 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.FileDownload
 import android.content.ContentValues
 import android.os.Build
 import android.provider.MediaStore
@@ -12,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,13 +21,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.PaperType
@@ -113,7 +110,7 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                     }
                     Spacer(Modifier.weight(1f))
                     PaperIconButton(
-                        icon = Icons.Outlined.FileDownload,
+                        icon = PaperIcons.Download,
                         contentDescription = stringResource(R.string.cd_save_current_image),
                         onClick = { saveToDownloads(context, imagePaths[pagerState.currentPage]) },
                         size = ViewerButtonSize,
@@ -123,7 +120,7 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                         container = ViewerControl
                     )
                     PaperIconButton(
-                        icon = Icons.Filled.Close,
+                        icon = PaperIcons.Close,
                         contentDescription = stringResource(R.string.cd_close),
                         onClick = onClose,
                         size = ViewerButtonSize,
@@ -146,19 +143,11 @@ private fun ImageUnavailable() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .background(ViewerControl, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.BrokenImage,
-                contentDescription = null,
-                tint = ViewerContent.copy(alpha = 0.7f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        PaperHeroIcon(
+            icon = PaperIcons.ImageOff,
+            tint = ViewerContent.copy(alpha = 0.7f),
+            size = PaperEmptyIconSize
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.image_unavailable),

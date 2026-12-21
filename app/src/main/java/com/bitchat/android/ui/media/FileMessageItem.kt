@@ -6,16 +6,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
@@ -32,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -44,6 +39,8 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.PaperPalette
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.features.file.FileUtils
@@ -108,7 +105,6 @@ fun FileMessageItem(
     val bubble = LocalPaperBubbleStyle.current
     val content = bubble?.content ?: palette.ink
     val muted = bubble?.muted ?: palette.inkMuted
-    val well = bubble?.well ?: palette.sunken
     val ext = remember(fileName, mimeType) { fileTypeLabel(fileName, mimeType) }
     val openLabel = stringResource(com.bitchat.android.R.string.cd_file)
 
@@ -139,21 +135,11 @@ fun FileMessageItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // A folded sheet with the type stamped on it.
-            Box(
-                modifier = Modifier
-                    .size(width = 40.dp, height = 46.dp)
-                    .background(well, RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomStart = 6.dp, bottomEnd = 6.dp)),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Text(
-                    text = ext,
-                    style = PaperType.monoLabel,
-                    color = fileTypeColor(ext, palette, onInk = bubble?.isInk == true, fallback = muted),
-                    modifier = Modifier.padding(bottom = 7.dp),
-                    maxLines = 1,
-                )
-            }
+            PaperHeroIcon(
+                icon = PaperIcons.File,
+                tint = fileTypeColor(ext, palette, onInk = bubble?.isInk == true, fallback = muted),
+                size = 30.dp,
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -170,7 +156,7 @@ fun FileMessageItem(
                     text = if (sendProgress != null) {
                         "${FileUtils.formatFileSize((fileSize * sendProgress).toLong())} / ${FileUtils.formatFileSize(fileSize)}"
                     } else {
-                        FileUtils.formatFileSize(fileSize)
+                        "$ext · ${FileUtils.formatFileSize(fileSize)}"
                     },
                     style = PaperType.monoValue,
                     color = muted,

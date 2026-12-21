@@ -5,8 +5,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -20,6 +18,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
@@ -272,7 +271,7 @@ fun VoiceRecordButton(
             }
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.Mic,
+            imageVector = PaperIcons.Mic,
             contentDescription = stringResource(com.bitchat.android.R.string.cd_record_voice),
             tint = tint,
             modifier = Modifier.size(ComposerIconSize)

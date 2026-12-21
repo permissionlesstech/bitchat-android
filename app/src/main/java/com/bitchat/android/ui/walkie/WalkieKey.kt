@@ -433,9 +433,9 @@ private fun DrawScope.drawKey(
     }
 }
 
-/** A microphone: a capsule in a cradle on a short stand. */
+/** A microphone outline in the manner of `PaperIcons.Mic`: a capsule in a cradle on a short stand. */
 private fun DrawScope.drawMic(color: Color, center: Offset) {
-    val stroke = 2.2.dp.toPx()
+    val stroke = 2.dp.toPx()
     val capsuleWidth = 10.dp.toPx()
     val capsuleHeight = 17.dp.toPx()
     val top = center.y - 14.dp.toPx()
@@ -443,7 +443,8 @@ private fun DrawScope.drawMic(color: Color, center: Offset) {
         color = color,
         topLeft = Offset(center.x - capsuleWidth / 2f, top),
         size = Size(capsuleWidth, capsuleHeight),
-        cornerRadius = CornerRadius(capsuleWidth / 2f)
+        cornerRadius = CornerRadius(capsuleWidth / 2f),
+        style = Stroke(width = stroke)
     )
     val cradle = 8.5.dp.toPx()
     drawArc(

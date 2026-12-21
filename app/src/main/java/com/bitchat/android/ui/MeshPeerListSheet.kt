@@ -1,8 +1,10 @@
 package com.bitchat.android.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.filled.Verified
+import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
+import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
@@ -24,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,7 +87,6 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -233,13 +233,13 @@ fun MeshPeerListSheet(
                                     )
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Outlined.Search, contentDescription = null)
+                                    Icon(PaperIcons.Search, contentDescription = null)
                                 },
                                 trailingIcon = if (conversationQuery.isNotEmpty()) {
                                     {
                                         IconButton(onClick = { conversationQuery = "" }) {
                                             Icon(
-                                                Icons.Outlined.Close,
+                                                PaperIcons.Close,
                                                 contentDescription = stringResource(R.string.clear)
                                             )
                                         }
@@ -279,9 +279,8 @@ fun MeshPeerListSheet(
                                 ConversationSectionStatus(
                                     icon = {
                                         PaperRowIcon(
-                                            icon = Icons.Outlined.Warning,
-                                            tint = palette.accentRed,
-                                            container = palette.accentRed.copy(alpha = 0.12f)
+                                            icon = PaperIcons.TriangleAlert,
+                                            tint = palette.accentRed
                                         )
                                     },
                                     text = stringResource(R.string.conversation_storage_error)
@@ -301,7 +300,7 @@ fun MeshPeerListSheet(
                         filteredConversations.isEmpty() -> {
                             item(key = "private_conversations_no_results") {
                                 ConversationEmptyCard(
-                                    icon = Icons.Outlined.SearchOff,
+                                    icon = PaperIcons.SearchX,
                                     text = stringResource(R.string.no_conversation_results)
                                 )
                             }
@@ -499,7 +498,7 @@ fun MeshPeerListSheet(
                     actions = {
                         if (selectedLocationChannel !is ChannelID.Location) {
                             PaperIconButton(
-                                icon = Icons.Outlined.QrCode,
+                                icon = PaperIcons.QrCode,
                                 contentDescription = stringResource(R.string.verify_title),
                                 onClick = onShowVerification,
                                 size = 36.dp,
@@ -552,7 +551,7 @@ fun MeshPeerListSheet(
                 stringResource(R.string.conversation_restore_failed)
             PaperAlertDialog(
                 onDismissRequest = { pendingConversationDelete = null },
-                icon = Icons.Outlined.Delete,
+                icon = PaperIcons.Trash,
                 title = stringResource(R.string.delete_conversation_title),
                 text = stringResource(
                     R.string.delete_conversation_message,
@@ -608,7 +607,10 @@ internal val PeerRowMinHeight = 60.dp
 internal val PeerRowDividerInset = PaperSpacing.Card + 44.dp + 12.dp
 
 /** Rules between channel rows start under the channel name, past the `#` tile. */
-private val ChannelRowDividerInset = PaperSpacing.Card + 36.dp + 14.dp
+private val ChannelRowDividerInset = PaperRowIconInset
+
+/** The `#` of the channel being read, in the heavier cut that goes with its bold name. */
+private val SelectedHash by lazy(LazyThreadSafetyMode.NONE) { PaperIcons.Hash.withStrokeScale(1.5f) }
 
 @Composable
 private fun ChannelRow(
@@ -629,23 +631,11 @@ private fun ChannelRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // The current channel's tile turns to solid ink, the way the user's own content does.
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .background(
-                    if (isSelected) palette.ink else palette.sunken,
-                    RoundedCornerShape(11.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "#",
-                fontFamily = BitchatFontFamily,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isSelected) palette.onInk else palette.inkMuted
-            )
-        }
+        // The current channel's mark is solid ink at a heavier stroke; the others stay quiet.
+        PaperRowIcon(
+            icon = if (isSelected) SelectedHash else PaperIcons.Hash,
+            tint = if (isSelected) palette.ink else palette.inkMuted
+        )
 
         Text(
             text = channel,
@@ -661,13 +651,12 @@ private fun ChannelRow(
         PeerUnreadBadge(count = unreadCount)
 
         PaperIconButton(
-            icon = Icons.Filled.Close,
+            icon = PaperIcons.Close,
             contentDescription = stringResource(R.string.close_plain),
             onClick = onLeaveChannel,
             size = 32.dp,
-            iconSize = 16.dp,
-            elevated = false,
-            container = palette.sunken,
+            iconSize = 18.dp,
+            flat = true,
             tint = palette.inkMuted
         )
     }
@@ -705,7 +694,7 @@ internal fun PeerSheetSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MonoLabel(text = title, style = PaperType.monoSection)
+                MonoLabel(text = title, style = PaperType.monoSection, color = palette.sectionLabel)
                 AnimatedCount(
                     count = count,
                     style = PaperType.monoSection,
@@ -1021,9 +1010,7 @@ private fun ConversationSectionStatus(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                icon()
-            }
+            icon()
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1033,7 +1020,7 @@ private fun ConversationSectionStatus(
     }
 }
 
-/** Empty conversations, or a search with no matches: a glyph in a well and one calm line. */
+/** Empty conversations, or a search with no matches: a bare glyph and one calm line. */
 @Composable
 private fun ConversationEmptyCard(
     icon: ImageVector,
@@ -1166,10 +1153,10 @@ private fun ConversationSwipeItem(
                     ) {
                         Icon(
                             imageVector = if (startToEnd) {
-                                if (markRead) Icons.Outlined.MarkEmailRead
-                                else Icons.Outlined.MarkEmailUnread
+                                if (markRead) PaperIcons.MailOpen
+                                else PaperIcons.Mail
                             } else {
-                                Icons.Outlined.Delete
+                                PaperIcons.Trash
                             },
                             contentDescription = null,
                             tint = foreground,
@@ -1387,7 +1374,7 @@ private fun ConversationRow(
                     )
 
                     else -> Icon(
-                        imageVector = Icons.Outlined.Circle,
+                        imageVector = PaperIcons.Circle,
                         contentDescription = stringResource(R.string.offline_not_in_mesh),
                         modifier = Modifier.size(10.dp),
                         tint = palette.inkFaint
@@ -1429,7 +1416,7 @@ private fun ConversationRow(
                     }
                     if (conversation.isPinned) {
                         Icon(
-                            Icons.Filled.PushPin,
+                            PaperIcons.Pin,
                             contentDescription = pinDescription,
                             modifier = Modifier
                                 .padding(start = 6.dp)
@@ -1439,7 +1426,7 @@ private fun ConversationRow(
                     }
                     if (conversation.isMuted) {
                         Icon(
-                            Icons.Outlined.NotificationsOff,
+                            PaperIcons.BellOff,
                             contentDescription = muteDescription,
                             modifier = Modifier
                                 .padding(start = 6.dp)
@@ -1483,7 +1470,7 @@ private fun ConversationRow(
                 modifier = Modifier.size(44.dp)
             ) {
                 Icon(
-                    Icons.Default.MoreVert,
+                    PaperIcons.EllipsisVertical,
                     contentDescription = stringResource(R.string.conversation_actions),
                     tint = palette.inkFaint,
                     modifier = Modifier.size(20.dp)
@@ -1495,7 +1482,7 @@ private fun ConversationRow(
             ) {
                 ConversationMenuItem(
                     text = pinDescription,
-                    icon = Icons.Filled.PushPin,
+                    icon = PaperIcons.Pin,
                     onClick = {
                         showActions = false
                         onTogglePinned()
@@ -1503,7 +1490,7 @@ private fun ConversationRow(
                 )
                 ConversationMenuItem(
                     text = muteDescription,
-                    icon = Icons.Outlined.NotificationsOff,
+                    icon = PaperIcons.BellOff,
                     onClick = {
                         showActions = false
                         onToggleMuted()
@@ -1512,9 +1499,9 @@ private fun ConversationRow(
                 ConversationMenuItem(
                     text = readActionDescription,
                     icon = if (isUnread) {
-                        Icons.Outlined.MarkEmailRead
+                        PaperIcons.MailOpen
                     } else {
-                        Icons.Outlined.MarkEmailUnread
+                        PaperIcons.Mail
                     },
                     onClick = {
                         showActions = false
@@ -1523,7 +1510,7 @@ private fun ConversationRow(
                 )
                 ConversationMenuItem(
                     text = stringResource(R.string.delete),
-                    icon = Icons.Outlined.Delete,
+                    icon = PaperIcons.Trash,
                     destructive = true,
                     onClick = {
                         showActions = false
@@ -1658,7 +1645,7 @@ private fun PeerItem(
                     )
 
                     else -> Icon(
-                        imageVector = Icons.Outlined.Circle,
+                        imageVector = PaperIcons.Circle,
                         contentDescription = stringResource(R.string.cd_offline_favorite),
                         modifier = Modifier.size(10.dp),
                         tint = palette.inkFaint
@@ -2060,7 +2047,7 @@ fun PrivateChatSheet(
                             exit = fadeOut(tween(BitchatMotion.QUICK_MS)),
                         ) {
                             PaperIconButton(
-                                icon = Icons.Filled.ArrowDownward,
+                                icon = PaperIcons.ArrowDown,
                                 contentDescription = stringResource(R.string.cd_scroll_to_bottom),
                                 onClick = { forceScrollToBottom = !forceScrollToBottom },
                                 size = 44.dp,
@@ -2125,7 +2112,7 @@ fun PrivateChatSheet(
                                     contentDescription = stringResource(R.string.cd_crew_radar)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Radar,
+                                        imageVector = PaperIcons.Radar,
                                         contentDescription = null,
                                         modifier = Modifier.size(HeaderIconSize),
                                         tint = palette.inkMuted
@@ -2136,7 +2123,7 @@ fun PrivateChatSheet(
                                     contentDescription = stringResource(R.string.group_info)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Info,
+                                        imageVector = PaperIcons.Info,
                                         contentDescription = null,
                                         modifier = Modifier.size(HeaderIconSize),
                                         tint = palette.inkMuted
@@ -2259,7 +2246,7 @@ private fun BridgedPeopleSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    PaperRowIcon(icon = Icons.Filled.Hub, tint = palette.inkMuted)
+                    PaperRowIcon(icon = PaperIcons.Mesh, tint = palette.inkMuted)
                     Text(
                         text = person.displayName,
                         style = MaterialTheme.typography.bodyLarge,

@@ -1,7 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.mesh.MeshService
 import com.bitchat.android.model.BitchatMessage
 import java.text.SimpleDateFormat
@@ -80,7 +79,7 @@ fun AudioMessageItem(
             if (showCancel) {
                 Spacer(Modifier.width(8.dp))
                 com.bitchat.android.core.ui.component.paper.PaperIconButton(
-                    icon = Icons.Filled.Close,
+                    icon = PaperIcons.Close,
                     contentDescription = stringResource(R.string.cd_cancel),
                     onClick = { onCancelTransfer?.invoke(message) },
                     size = 28.dp,

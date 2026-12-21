@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.remote.RemoteMediaLoad
 import com.bitchat.android.features.media.remote.RemoteMediaService
 import com.bitchat.android.model.BitchatMessage
@@ -156,7 +154,7 @@ internal fun RemoteMediaMessageItem(
                     )
                 } else {
                     Icon(
-                        imageVector = if (load == null) Icons.Filled.Download else Icons.Filled.Refresh,
+                        imageVector = if (load == null) PaperIcons.Download else PaperIcons.RotateCw,
                         contentDescription = null,
                         tint = bubble?.container ?: palette.paper,
                         modifier = Modifier.size(18.dp)

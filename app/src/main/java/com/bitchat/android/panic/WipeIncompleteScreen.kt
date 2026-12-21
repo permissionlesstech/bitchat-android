@@ -2,14 +2,13 @@ package com.bitchat.android.panic
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.onboarding.OnboardingCenteredFrame
 import com.bitchat.android.onboarding.OnboardingHeroIcon
 import com.bitchat.android.onboarding.OnboardingStatus
@@ -48,10 +47,9 @@ fun WipeIncompleteScreen(
             body = stringResource(R.string.wipe_incomplete_body),
             hero = {
                 OnboardingHeroIcon(
-                    icon = Icons.Outlined.ErrorOutline,
+                    icon = PaperIcons.CircleAlert,
                     contentDescription = null,
                     tint = palette.accentRed,
-                    lifted = false,
                 )
             },
         )

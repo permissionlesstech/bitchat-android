@@ -2,6 +2,7 @@ package com.bitchat.android.ui
 
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
@@ -11,8 +12,6 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 // [Goose] TODO: Replace inline file attachment stub with FilePickerButton abstraction that dispatches via FileShareDispatcher
 
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -454,7 +453,7 @@ fun MessageInput(
                         contentDescription = scopeDescription
                     ) { tint ->
                         Icon(
-                            imageVector = if (bridgeNearbyOnly) Icons.Filled.Sensors else Icons.Filled.Hub,
+                            imageVector = if (bridgeNearbyOnly) PaperIcons.Radio else PaperIcons.Mesh,
                             contentDescription = null,
                             tint = tint,
                             modifier = Modifier.size(18.dp)
@@ -806,7 +805,7 @@ private fun RecordingCancelButton(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = "Cancel recording",
                 tint = tint,
                 modifier = Modifier.size(ComposerIconSize)
@@ -843,7 +842,7 @@ private fun SendButton(
         ) { onSend() }
     ) { tint ->
         Icon(
-            imageVector = Icons.Filled.ArrowUpward,
+            imageVector = PaperIcons.ArrowUp,
             contentDescription = stringResource(id = R.string.send_message),
             modifier = Modifier.size(ComposerIconSize),
             tint = tint

@@ -3,14 +3,11 @@ package com.bitchat.android.ui
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.em
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.PaperSansFamily
 import com.bitchat.android.ui.theme.PaperType
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -669,7 +666,7 @@ fun PeerCounter(
         ) {
             val bridgeCyan = palette.accentPurple
             Icon(
-                imageVector = Icons.Filled.Hub,
+                imageVector = PaperIcons.Mesh,
                 contentDescription = stringResource(R.string.cd_bridged_peers, bridgedPeerCount),
                 modifier = Modifier.size(15.dp),
                 tint = bridgeCyan

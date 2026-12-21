@@ -7,14 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BluetoothSearching
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.TravelExplore
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperCard
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -86,7 +79,7 @@ private fun LocationDisabledContent(
     ) {
         OnboardingPageHeader(
             title = stringResource(R.string.location_services_required),
-            heroIcon = Icons.Outlined.LocationOn,
+            heroIcon = PaperIcons.MapPin,
             heroContentDescription = stringResource(R.string.cd_location_services),
             body = stringResource(R.string.location_needs_for),
         )
@@ -94,12 +87,12 @@ private fun LocationDisabledContent(
             points = bulletPoints(
                 text = stringResource(R.string.location_needs_bullets),
                 icons = listOf(
-                    Icons.Outlined.BluetoothSearching,
-                    Icons.Outlined.PersonSearch,
-                    Icons.Outlined.TravelExplore,
-                    Icons.Outlined.VisibilityOff,
+                    PaperIcons.BluetoothSearching,
+                    PaperIcons.UserSearch,
+                    PaperIcons.Globe,
+                    PaperIcons.EyeOff,
                 ),
-                fallback = Icons.Outlined.LocationOn,
+                fallback = PaperIcons.MapPin,
             ),
         )
 
@@ -113,7 +106,7 @@ private fun LocationDisabledContent(
                 verticalAlignment = Alignment.Top,
             ) {
                 PaperRowIcon(
-                    icon = Icons.Outlined.Security,
+                    icon = PaperIcons.ShieldCheck,
                     contentDescription = stringResource(R.string.cd_privacy),
                 )
                 Column(
@@ -145,10 +138,9 @@ private fun LocationNotAvailableContent(modifier: Modifier) {
             body = stringResource(R.string.location_unavailable_explanation),
             hero = {
                 OnboardingHeroIcon(
-                    icon = Icons.Outlined.ErrorOutline,
+                    icon = PaperIcons.CircleAlert,
                     contentDescription = stringResource(R.string.cd_error),
                     tint = palette.accentRed,
-                    lifted = false,
                 )
             },
         )

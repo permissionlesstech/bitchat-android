@@ -34,18 +34,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.SettingsEthernet
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -87,6 +75,7 @@ import com.bitchat.android.core.ui.component.paper.PaperChip
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -114,7 +103,7 @@ import com.bitchat.android.diagnostics.ConnectionType
 // MARK: - Soft Paper building blocks for the developer sheet
 
 /**
- * One developer section: a white card with a glyph tile and a sans title, an optional trailing
+ * One developer section: a white card with a glyph and a sans title, an optional trailing
  * control (usually the section's master switch), then dense content.
  */
 @Composable
@@ -317,14 +306,14 @@ fun MeshTopologySection(
 
     DebugCard(
         title = "Mesh topology",
-        icon = Icons.Filled.Hub,
+        icon = PaperIcons.Mesh,
         trailing = if (nodes.isNotEmpty()) {
             { PaperBadge(text = "${nodes.size} · ${edges.size}") }
         } else null
     ) {
         if (nodes.isEmpty()) {
             PaperEmptyState(
-                icon = Icons.Filled.Hub,
+                icon = PaperIcons.Mesh,
                 title = "No gossip yet",
                 modifier = Modifier
                     .background(palette.sunken.copy(alpha = 0.5f), PaperShapes.CardSmall)
@@ -380,7 +369,7 @@ private fun DistributionInfoSection(info: DistributionInfoProvider.DistributionI
     val context = LocalContext.current
     val palette = LocalPaperPalette.current
 
-    DebugCard(title = "Distribution info", icon = Icons.Filled.Devices) {
+    DebugCard(title = "Distribution info", icon = PaperIcons.MonitorSmartphone) {
         if (info == null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -423,7 +412,7 @@ private fun DistributionInfoSection(info: DistributionInfoProvider.DistributionI
                         Toast.makeText(context, "Certificate fingerprint copied", Toast.LENGTH_SHORT).show()
                     },
                     style = PaperButtonStyle.Tonal,
-                    leadingIcon = Icons.Filled.ContentCopy,
+                    leadingIcon = PaperIcons.Copy,
                     compact = true
                 )
             }
@@ -602,7 +591,7 @@ fun DebugSettingsSheet(
                 item {
                     DebugCard(
                         title = stringResource(R.string.debug_verbose_logging),
-                        icon = Icons.Filled.Terminal,
+                        icon = PaperIcons.Terminal,
                         trailing = {
                             PaperSwitch(checked = verboseLogging, onCheckedChange = { manager.setVerboseLoggingEnabled(it) })
                         }
@@ -624,7 +613,7 @@ fun DebugSettingsSheet(
 
                 // GATT controls
                 item {
-                    DebugCard(title = stringResource(R.string.debug_bluetooth_roles), icon = Icons.Filled.Bluetooth) {
+                    DebugCard(title = stringResource(R.string.debug_bluetooth_roles), icon = PaperIcons.Bluetooth) {
                         DebugToggleLine(
                             label = stringResource(R.string.debug_gatt_server),
                             checked = gattServerEnabled,
@@ -683,12 +672,12 @@ fun DebugSettingsSheet(
 
                 // Transport toggles (BLE + Wi‑Fi Aware)
                 item {
-                    DebugCard(title = "Transports", icon = Icons.Filled.Devices) {
+                    DebugCard(title = "Transports", icon = PaperIcons.MonitorSmartphone) {
                         DebugToggleLine(
                             label = "BLE",
                             checked = bleEnabled,
                             onCheckedChange = { manager.setBleEnabled(it) },
-                            leadingIcon = Icons.Filled.Bluetooth
+                            leadingIcon = PaperIcons.Bluetooth
                         )
                         DebugToggleLine(
                             label = "Wi‑Fi Aware",
@@ -697,7 +686,7 @@ fun DebugSettingsSheet(
                             onCheckedChange = { on ->
                                 if (on) enableWifiAware() else manager.setWifiAwareEnabled(false)
                             },
-                            leadingIcon = Icons.Filled.Wifi,
+                            leadingIcon = PaperIcons.Wifi,
                             meta = when {
                                 !wifiAwareSupported -> "unsupported"
                                 wifiAwareAvailable -> "available"
@@ -717,7 +706,7 @@ fun DebugSettingsSheet(
                 item {
                     DebugCard(
                         title = stringResource(R.string.debug_packet_relay),
-                        icon = Icons.Filled.PowerSettingsNew,
+                        icon = PaperIcons.Power,
                         trailing = {
                             PaperSwitch(checked = packetRelayed, onCheckedChange = { manager.setPacketRelayEnabled(it) })
                         }
@@ -762,13 +751,13 @@ fun DebugSettingsSheet(
                                 text = "Per Device",
                                 selected = graphMode == GraphMode.PER_DEVICE,
                                 onClick = { graphMode = GraphMode.PER_DEVICE },
-                                leadingIcon = Icons.Filled.Devices
+                                leadingIcon = PaperIcons.MonitorSmartphone
                             )
                             PaperChip(
                                 text = "Per Peer",
                                 selected = graphMode == GraphMode.PER_PEER,
                                 onClick = { graphMode = GraphMode.PER_PEER },
-                                leadingIcon = Icons.Filled.SettingsEthernet
+                                leadingIcon = PaperIcons.EthernetPort
                             )
                         }
 
@@ -944,7 +933,7 @@ fun DebugSettingsSheet(
                     }
                     DebugCard(
                         title = "Wi‑Fi Aware",
-                        icon = Icons.Filled.WifiTethering,
+                        icon = PaperIcons.RadioTower,
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1002,7 +991,7 @@ fun DebugSettingsSheet(
 
                 // Sync settings
                 item {
-                    DebugCard(title = stringResource(R.string.debug_sync_settings), icon = Icons.Filled.Sync) {
+                    DebugCard(title = stringResource(R.string.debug_sync_settings), icon = PaperIcons.RefreshCw) {
                         DebugSliderLine(
                             label = stringResource(R.string.debug_max_packets_per_sync_fmt, seenCapacity),
                             valueText = null,
@@ -1037,7 +1026,7 @@ fun DebugSettingsSheet(
                 item {
                     DebugCard(
                         title = stringResource(R.string.debug_connected_devices),
-                        icon = Icons.Filled.Devices,
+                        icon = PaperIcons.MonitorSmartphone,
                         trailing = { PaperBadge(text = connectedDevices.size.toString()) }
                     ) {
                         val localAddr = remember { meshService.connectionManager.getLocalAdapterAddress() }
@@ -1073,7 +1062,7 @@ fun DebugSettingsSheet(
                 item {
                     DebugCard(
                         title = stringResource(R.string.debug_recent_scan_results),
-                        icon = Icons.Filled.Bluetooth,
+                        icon = PaperIcons.Bluetooth,
                         trailing = { PaperBadge(text = scanResults.size.toString()) }
                     ) {
                         if (scanResults.isEmpty()) {
@@ -1099,7 +1088,7 @@ fun DebugSettingsSheet(
                 item {
                     DebugCard(
                         title = stringResource(R.string.debug_debug_console),
-                        icon = Icons.Filled.BugReport,
+                        icon = PaperIcons.Bug,
                         trailing = {
                             DebugPillAction(
                                 text = stringResource(R.string.debug_clear),
@@ -1145,7 +1134,7 @@ fun DebugSettingsSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.BugReport,
+                            imageVector = PaperIcons.Bug,
                             contentDescription = null,
                             tint = palette.ink,
                             modifier = Modifier.size(20.dp)

@@ -1,7 +1,5 @@
 package com.bitchat.android.ui.media
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.media.ImageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -216,7 +215,7 @@ private fun ImageMessageCard(
                 }
                 if (showCancel) {
                     com.bitchat.android.core.ui.component.paper.PaperIconButton(
-                        icon = Icons.Filled.Close,
+                        icon = PaperIcons.Close,
                         contentDescription = stringResource(com.bitchat.android.R.string.cd_cancel),
                         onClick = { onCancelTransfer?.invoke(message) },
                         modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),

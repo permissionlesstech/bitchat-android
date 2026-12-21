@@ -71,7 +71,7 @@ fun PaperAlertDialog(
         iconContentColor = palette.ink,
         titleContentColor = palette.ink,
         textContentColor = palette.inkMuted,
-        icon = icon?.let { { PaperRowIcon(it) } },
+        icon = icon?.let { { PaperHeroIcon(it, size = 32.dp) } },
         title = { Text(title, style = PaperType.title) },
         text = if (content != null || text != null) {
             {

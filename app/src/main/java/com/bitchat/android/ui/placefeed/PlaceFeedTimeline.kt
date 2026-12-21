@@ -34,16 +34,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -81,6 +74,7 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperEmptyState
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -181,7 +175,7 @@ internal fun PlaceFeedTimeline(
             actions = {
                 if (showFeed) {
                     PlaceFeedTopBarAction(
-                        imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                        imageVector = if (searchOpen) PaperIcons.Close else PaperIcons.Search,
                         description = stringResource(
                             if (searchOpen) R.string.close_plain else R.string.place_feed_search
                         ),
@@ -195,7 +189,7 @@ internal fun PlaceFeedTimeline(
                     )
                 }
                 PlaceFeedTopBarAction(
-                    imageVector = Icons.Outlined.Settings,
+                    imageVector = PaperIcons.Settings,
                     description = stringResource(R.string.place_feed_settings_title),
                     onClick = onOpenSettings
                 )
@@ -449,19 +443,12 @@ private fun PlaceTitle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .background(palette.sunken, RoundedCornerShape(11.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_spec_place_feed),
-                contentDescription = null,
-                tint = palette.ink,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_spec_place_feed),
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier.size(24.dp)
+        )
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -479,7 +466,7 @@ private fun PlaceTitle(
                 )
                 if (onClick != null) {
                     Icon(
-                        imageVector = Icons.Filled.ExpandMore,
+                        imageVector = PaperIcons.ChevronDown,
                         contentDescription = null,
                         tint = palette.inkFaint,
                         modifier = Modifier.size(18.dp)
@@ -555,7 +542,7 @@ private fun FeedRail(query: PlaceFeedQuery) {
         PlaceFeedChip(
             text = query.sort.label(),
             selected = false,
-            icon = Icons.Filled.SwapVert,
+            icon = PaperIcons.ArrowUpDown,
             restingColor = LocalPaperPalette.current.sunken,
             role = Role.Button,
             onClickLabel = stringResource(R.string.place_feed_sort_toggle, next.label()),
@@ -618,7 +605,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Search,
+                    imageVector = PaperIcons.Search,
                     contentDescription = null,
                     tint = palette.inkFaint,
                     modifier = Modifier.size(18.dp)
@@ -668,7 +655,7 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Close,
+                imageVector = PaperIcons.Close,
                 contentDescription = stringResource(R.string.dismiss),
                 tint = palette.inkMuted,
                 modifier = Modifier.size(16.dp)

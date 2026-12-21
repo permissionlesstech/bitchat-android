@@ -160,7 +160,9 @@ fun PaperButton(
 /**
  * A round icon button: a visual disc of [size] centered inside a minimum 48dp touch target.
  *
- * By default a paper circle lifted off the page; pass [filled] for the solid ink variant.
+ * By default a paper circle lifted off the page; pass [filled] for the solid ink variant, or [flat]
+ * for a bare glyph. Inside a card or a composer a button is flat: the surface it sits on is already
+ * the container, and a disc there would be a shape within a shape.
  */
 @Composable
 fun PaperIconButton(
@@ -172,6 +174,7 @@ fun PaperIconButton(
     iconSize: Dp = 19.dp,
     filled: Boolean = false,
     elevated: Boolean = true,
+    flat: Boolean = false,
     enabled: Boolean = true,
     tint: Color? = null,
     container: Color? = null,
@@ -180,7 +183,11 @@ fun PaperIconButton(
     val palette = LocalPaperPalette.current
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction)
-    val bg = container ?: if (filled) palette.action else palette.card
+    val bg = container ?: when {
+        flat -> Color.Transparent
+        filled -> palette.action
+        else -> palette.card
+    }
     val fg = tint ?: if (filled) palette.onAction else palette.ink
     Box(
         modifier = modifier
@@ -199,7 +206,7 @@ fun PaperIconButton(
                 .scale(scale)
                 .size(size)
                 .then(
-                    if (elevated && !filled) {
+                    if (elevated && !filled && !flat) {
                         Modifier.paperSurface(palette, CircleShape, bg, PaperElevation.Raised)
                     } else {
                         Modifier.clip(CircleShape).background(bg, CircleShape)

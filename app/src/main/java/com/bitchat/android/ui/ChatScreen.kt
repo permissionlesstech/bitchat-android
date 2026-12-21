@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
 import android.os.Build
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.ui.theme.BitchatFontFamily
 // [Goose] Bridge file share events to ViewModel via dispatcher is installed in ChatScreen composition
 
@@ -8,8 +9,6 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -396,7 +395,7 @@ fun ChatScreen(
                 ) {
                     // A floating paper disc, lifted above the transcript by its shadow.
                     com.bitchat.android.core.ui.component.paper.PaperIconButton(
-                        icon = Icons.Filled.ArrowDownward,
+                        icon = PaperIcons.ArrowDown,
                         contentDescription = stringResource(com.bitchat.android.R.string.cd_scroll_to_bottom),
                         onClick = { forceScrollToBottom = !forceScrollToBottom },
                         size = 44.dp,

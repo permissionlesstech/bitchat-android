@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Reply
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,8 +24,10 @@ import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.geohash.ChannelID
@@ -46,7 +43,7 @@ import com.bitchat.android.ui.theme.PaperType
  * Actions for a tapped user or message: copy, message privately, block.
  *
  * Soft Paper: a sans title for the person, a muted line of help, the actions grouped in one card
- * with glyph tiles, and a tonal pill to back out.
+ * with bare glyphs, and a tonal pill to back out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,7 +103,7 @@ fun ChatUserSheet(
                 copyableMessage?.let { message ->
                     add {
                         UserActionRow(
-                            icon = Icons.Outlined.ContentCopy,
+                            icon = PaperIcons.Copy,
                             title = stringResource(R.string.action_copy_message_title),
                             subtitle = stringResource(R.string.action_copy_message_subtitle),
                             onClick = {
@@ -122,7 +119,7 @@ fun ChatUserSheet(
                     if (userActions.canSendPrivateMessage) {
                         add {
                             UserActionRow(
-                                icon = Icons.Outlined.Email,
+                                icon = PaperIcons.Mail,
                                 title = stringResource(R.string.action_private_message_title, targetNickname),
                                 subtitle = stringResource(R.string.action_private_message_subtitle),
                                 onClick = {
@@ -134,7 +131,7 @@ fun ChatUserSheet(
                     }
                     add {
                         UserActionRow(
-                            icon = Icons.Outlined.Block,
+                            icon = PaperIcons.Ban,
                             title = stringResource(R.string.action_block_title, targetNickname),
                             subtitle = stringResource(R.string.action_block_subtitle),
                             destructive = true,
@@ -166,8 +163,8 @@ fun ChatUserSheet(
     }
 }
 
-/** Rules inside the action card start under the row text, past the glyph tile. */
-private val UserActionDividerInset = PaperSpacing.Card + 36.dp + 14.dp
+/** Rules inside the action card start under the row text, past the glyph. */
+private val UserActionDividerInset = PaperRowIconInset
 
 /** What can be done about the author of [message], or about [nickname] when there is none. */
 internal class MessageUserActions(
@@ -288,7 +285,7 @@ internal fun messageMenuActions(
         title = stringResource(R.string.action_reply_title),
         color = colorScheme.onSurface,
         onClick = { onReply(message) },
-        icon = Icons.AutoMirrored.Outlined.Reply
+        icon = PaperIcons.Reply
     ) else null
     // Only text: a media message holds a file path, or the key to a file still on a server.
     // A reply copies what its author wrote, without the quote.
@@ -298,7 +295,7 @@ internal fun messageMenuActions(
         onClick = {
             clipboardManager.setText(AnnotatedString(MessageReplyCodec.bodyOf(message.content)))
         },
-        icon = Icons.Outlined.ContentCopy
+        icon = PaperIcons.Copy
     ) else null
     val myNickname by viewModel.nickname.collectAsState()
     if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(reply, copy)
@@ -313,7 +310,7 @@ internal fun messageMenuActions(
                 title = stringResource(R.string.action_private_message_title, nickname),
                 color = colorScheme.onSurface,
                 onClick = actions::sendPrivateMessage,
-                icon = Icons.Outlined.Email
+                icon = PaperIcons.Mail
             )
         } else {
             null
@@ -322,7 +319,7 @@ internal fun messageMenuActions(
             title = stringResource(R.string.action_block_title, nickname),
             color = colorScheme.error,
             onClick = actions::block,
-            icon = Icons.Outlined.Block
+            icon = PaperIcons.Ban
         )
     )
 }
@@ -342,11 +339,7 @@ private fun UserActionRow(
         subtitle = subtitle,
         titleColor = tint,
         leading = {
-            PaperRowIcon(
-                icon = icon,
-                tint = tint,
-                container = if (destructive) palette.accentRed.copy(alpha = 0.12f) else palette.sunken
-            )
+            PaperRowIcon(icon = icon, tint = tint)
         },
         onClick = onClick
     )

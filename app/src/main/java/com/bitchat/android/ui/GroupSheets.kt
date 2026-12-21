@@ -12,19 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,9 +59,12 @@ import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperRow
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
@@ -81,16 +78,12 @@ import com.bitchat.android.groups.GroupContact
 import com.bitchat.android.groups.GroupMember
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.groups.MemberRoute
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 import kotlinx.coroutines.delay
 
-/** Leading glyph tile size shared by group and member rows. */
-private val GroupGlyphSize = 36.dp
-
 /** Divider inset so rules start under the row text, past the leading glyph. */
-private val GroupRowDividerInset = PaperSpacing.Card + GroupGlyphSize + 14.dp
+private val GroupRowDividerInset = PaperRowIconInset
 
 /** Divider inset for rows led by a [PeerAvatar]. */
 private val GroupPersonDividerInset = PaperSpacing.Card + 44.dp + 12.dp
@@ -175,30 +168,19 @@ private fun GroupRow(
 }
 
 /**
- * The `#` tile that stands for a group. An unread group gets an orange dot on its corner, the
- * same colour as every other "something is waiting for you" mark.
+ * The people glyph that stands for a group. An unread group gets an orange dot on its corner, the same
+ * colour as every other "something is waiting for you" mark.
  */
 @Composable
-private fun GroupGlyph(hasUnread: Boolean, size: androidx.compose.ui.unit.Dp = GroupGlyphSize) {
+private fun GroupGlyph(hasUnread: Boolean) {
     val palette = LocalPaperPalette.current
-    Box(modifier = Modifier.size(size)) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .background(palette.sunken, RoundedCornerShape(size * 0.3f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "#",
-                fontFamily = BitchatFontFamily,
-                style = if (size > GroupGlyphSize) PaperType.title else MaterialTheme.typography.titleMedium,
-                color = palette.inkMuted
-            )
-        }
+    Box {
+        PaperRowIcon(icon = PaperIcons.Users, tint = if (hasUnread) palette.ink else palette.inkMuted)
         if (hasUnread) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-3).dp)
                     .size(12.dp)
                     .background(palette.card, CircleShape)
                     .padding(2.dp)
@@ -310,14 +292,14 @@ internal fun GroupInfoSheet(
     }
 
     GroupSheet(title = R.string.group_info, onDismiss = onDismiss) {
-        // Identity of the group: a large # tile, its name, and a whispered member count.
+        // Identity of the group: a large bare glyph, its name, and a whispered member count.
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                GroupGlyph(hasUnread = false, size = 64.dp)
+                PaperHeroIcon(icon = PaperIcons.Users)
                 Text(
                     text = "#${group.name}",
                     style = PaperType.title,
@@ -369,7 +351,7 @@ internal fun GroupInfoSheet(
                 }
                 if (canManage && group.members.size < BitchatGroup.MAX_MEMBERS) {
                     PaperDivider(startInset = GroupRowDividerInset)
-                    AddRow(R.string.group_add_members, icon = Icons.Outlined.PersonAddAlt) {
+                    AddRow(R.string.group_add_members, icon = PaperIcons.UserPlus) {
                         isAdding = true
                     }
                 }
@@ -383,9 +365,8 @@ internal fun GroupInfoSheet(
                     enabled = !isBusy,
                     leading = {
                         PaperRowIcon(
-                            icon = Icons.AutoMirrored.Outlined.Logout,
-                            tint = palette.accentRed,
-                            container = palette.accentRed.copy(alpha = 0.12f)
+                            icon = PaperIcons.LogOut,
+                            tint = palette.accentRed
                         )
                     },
                     onClick = { isLeaving = true }
@@ -488,7 +469,7 @@ private fun MemberRow(
         if (!canManage) return@PersonRow
         Box {
             PaperIconButton(
-                icon = Icons.Filled.MoreVert,
+                icon = PaperIcons.EllipsisVertical,
                 contentDescription = stringResource(
                     R.string.cd_group_member_actions, member.nickname
                 ),
@@ -565,7 +546,7 @@ private fun CandidateList(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PaperRowIcon(icon = Icons.Outlined.PersonAddAlt, tint = palette.inkMuted)
+                PaperRowIcon(icon = PaperIcons.UserPlus, tint = palette.inkMuted)
                 SecondaryText(stringResource(emptyText), modifier = Modifier.weight(1f))
             }
         }
@@ -615,7 +596,7 @@ private fun PaperCheckMark(checked: Boolean) {
     ) {
         if (checked) {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = PaperIcons.Check,
                 contentDescription = null,
                 tint = palette.onAction,
                 modifier = Modifier.size(16.dp)
@@ -679,7 +660,7 @@ private fun PersonRow(
 @Composable
 private fun AddRow(
     @StringRes label: Int,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Add,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = PaperIcons.Plus,
     onClick: () -> Unit
 ) {
     PaperRow(

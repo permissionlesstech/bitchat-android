@@ -24,9 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +55,8 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperCard
@@ -262,7 +261,7 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.MoreHoriz,
+                imageVector = PaperIcons.Ellipsis,
                 contentDescription = stringResource(R.string.place_feed_more_actions),
                 tint = palette.inkFaint,
                 modifier = Modifier.size(18.dp)
@@ -479,7 +478,7 @@ private fun PlaceFeedAddReaction(existing: Set<String>, onPick: (String) -> Unit
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.AddReaction,
+                imageVector = PaperIcons.SmilePlus,
                 contentDescription = stringResource(R.string.place_feed_action_react),
                 tint = palette.inkFaint,
                 modifier = Modifier.size(18.dp)
@@ -603,19 +602,7 @@ private fun PlaceFeedAttachment(
 private fun PhotoPlaceholderLabel(title: String, subtitle: String?, tint: Color, monoSubtitle: Boolean) {
     val palette = LocalPaperPalette.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(palette.card, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_spec_eye_off),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        PaperHeroIcon(icon = PaperIcons.EyeOff, tint = tint, size = 28.dp)
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,

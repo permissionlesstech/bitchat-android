@@ -1,8 +1,6 @@
 package com.bitchat.android.ui.media
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
+import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
@@ -134,7 +133,7 @@ fun PaperFileMessage(
                     trailing = if (showCancel) {
                         {
                             PaperIconButton(
-                                icon = Icons.Filled.Close,
+                                icon = PaperIcons.Close,
                                 contentDescription = stringResource(R.string.cd_cancel),
                                 onClick = { onCancelTransfer?.invoke(message) },
                                 size = 30.dp,
