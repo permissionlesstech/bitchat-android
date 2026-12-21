@@ -65,7 +65,7 @@ fun WaveformPreview(
     // surface; the played portion uses the theme accent, which is tuned per light/dark scheme.
     baseColor: Color = (LocalPaperBubbleStyle.current?.faint ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
     playedColor: Color = (LocalPaperBubbleStyle.current?.content ?: MaterialTheme.colorScheme.onSurface),
-    sendingColor: Color = LocalPaperPalette.current.accentGreen,
+    sendingColor: Color = playedColor,
     bars: Int = 36,
     onLoaded: ((FloatArray) -> Unit)? = null,
     onSeek: ((Float) -> Unit)? = null

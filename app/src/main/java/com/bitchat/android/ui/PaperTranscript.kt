@@ -127,7 +127,7 @@ fun paperBubbleStyle(palette: PaperPalette, isSelf: Boolean): PaperBubbleStyle =
         content = palette.ink,
         muted = palette.inkMuted,
         faint = palette.inkFaint,
-        link = palette.accentGreen,
+        link = palette.link,
         well = palette.sunken,
         isInk = false,
     )
@@ -457,7 +457,7 @@ fun PaperSystemLine(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PaperDot(color = palette.accentGreen, size = 6.dp)
+            PaperDot(color = palette.sectionLabel, size = 6.dp)
             Spacer(Modifier.width(7.dp))
             Text(
                 text = buildAnnotatedString {

@@ -498,7 +498,7 @@ fun MessageInput(
                         CombinedVisualTransformation(
                             listOf(
                                 SlashCommandVisualTransformation(
-                                    commandColor = palette.accentGreen,
+                                    commandColor = palette.link,
                                     commandBackground = palette.sunken,
                                 ),
                                 MentionVisualTransformation(

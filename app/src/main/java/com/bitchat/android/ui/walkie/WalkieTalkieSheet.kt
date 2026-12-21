@@ -191,7 +191,7 @@ fun WalkieTalkieContent(
         is WalkieTarget.Direct -> c.displayName
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
-        WalkieTarget.PublicMesh -> palette.accentGreen
+        WalkieTarget.PublicMesh -> palette.action
         is WalkieTarget.Direct -> colorForPeer(PeerIdentity.mesh(c.meshPeerID), palette)
     }
     val stations = channels.map { c ->
@@ -375,6 +375,8 @@ fun WalkieTalkieContent(
     val nearLimit = keyMode == KeyMode.ON_AIR && pastWarning
     val accent = when {
         keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
+        // In Paper the key is you, like your voice on the screen; in Matrix it is the channel.
+        deck.isFlat -> if (nearLimit) palette.accentRed else palette.accentOrange
         nearLimit -> palette.accentOrange
         else -> channelColor
     }
@@ -578,8 +580,9 @@ fun WalkieTalkieContent(
             if (radarAlpha > 0.01f) {
                 WalkieRadar(
                     alpha = { radarAlpha },
-                    beam = palette.accentGreen,
+                    beam = palette.instrument,
                     you = palette.accentOrange,
+                    isFlat = deck.isFlat,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -679,7 +682,7 @@ private fun AloneCopy() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = stringResource(R.string.walkie_alone_title),
-            fontFamily = BitchatFontFamily,
+            fontFamily = walkieDeckColors().nameFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = colorScheme.onSurface,
@@ -752,7 +755,7 @@ private fun ChannelLine(
                     Text(
                         text = label,
                         style = style,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         color = tint,
                         maxLines = 1,
@@ -807,6 +810,10 @@ private fun WalkieScreen(
                     brush = Brush.verticalGradient(listOf(colors.screenTop, colors.screenBottom)),
                     cornerRadius = radius
                 )
+                if (colors.isFlat) {
+                    drawRoundRect(color = colors.screenRim, cornerRadius = radius, style = Stroke(width = 1.dp.toPx()))
+                    return@drawBehind
+                }
                 // A soft pool of light off-centre, as if the panel were lit from behind.
                 drawRect(
                     brush = Brush.radialGradient(
@@ -867,7 +874,7 @@ private fun ScreenStatus(headline: Pair<String, Color>?, lamp: Color?, end: Stri
                     }
                     Text(
                         text = line.first,
-                        fontFamily = BitchatFontFamily,
+                        fontFamily = walkieDeckColors().nameFont,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                         color = line.second,

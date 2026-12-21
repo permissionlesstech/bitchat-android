@@ -213,9 +213,11 @@ fun PaperProgressBar(
     fraction: Float? = null,
     modifier: Modifier = Modifier,
     color: Color? = null,
+    trackColor: Color? = null,
 ) {
     val palette = LocalPaperPalette.current
     val fill = color ?: palette.action
+    val track = trackColor ?: palette.sunken
     if (fraction == null) {
         LinearProgressIndicator(
             modifier = modifier
@@ -223,7 +225,7 @@ fun PaperProgressBar(
                 .height(3.dp)
                 .clip(PaperShapes.Pill),
             color = fill,
-            trackColor = palette.sunken,
+            trackColor = track,
             strokeCap = StrokeCap.Round,
         )
         return
@@ -233,7 +235,7 @@ fun PaperProgressBar(
             .fillMaxWidth()
             .height(3.dp)
             .clip(PaperShapes.Pill)
-            .background(palette.sunken),
+            .background(track),
     ) {
         Box(
             Modifier

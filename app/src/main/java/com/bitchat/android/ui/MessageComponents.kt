@@ -481,7 +481,7 @@ fun MessagesList(
     // Tapping a quote scrolls to the message it quotes and lights it up briefly, as on iOS.
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val highlightColor = LocalPaperPalette.current.accentGreen
+    val highlightColor = LocalPaperPalette.current.link
     var highlightedID by remember(conversationKey) { mutableStateOf<String?>(null) }
     val highlight = remember(conversationKey) { Animatable(0f) }
     var jump by remember(conversationKey) { mutableStateOf<Job?>(null) }
@@ -1220,7 +1220,7 @@ internal fun CashuPaymentChip(
                 Text(
                     text = stringResource(R.string.cashu_redeem_wallet),
                     style = MaterialTheme.typography.labelLarge,
-                    color = palette.accentGreen,
+                    color = palette.link,
                     maxLines = 1,
                 )
             }

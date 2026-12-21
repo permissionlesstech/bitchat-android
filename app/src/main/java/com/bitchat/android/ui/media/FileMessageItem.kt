@@ -168,7 +168,9 @@ fun FileMessageItem(
         if (sendProgress != null) {
             PaperProgressBar(
                 fraction = sendProgress,
-                color = if (bubble?.isInk == true) palette.onInk else palette.accentGreen,
+                // On your own solid bubble the track has to come from the bubble, or the bar looks full.
+                color = bubble?.content ?: palette.action,
+                trackColor = bubble?.faint?.copy(alpha = 0.35f),
                 modifier = Modifier.padding(start = if (framed) 12.dp else 2.dp, end = if (framed) 12.dp else 2.dp, bottom = if (framed) 12.dp else 4.dp, top = 2.dp),
             )
         }
@@ -237,7 +239,7 @@ private fun fileTypeColor(
         "PDF", "MP4", "MOV", "VID" -> palette.accentRed
         "ZIP", "RAR", "7Z", "APK" -> palette.accentOrange
         "JPG", "JPEG", "PNG", "GIF", "WEBP", "IMG" -> palette.accentPurple
-        "MP3", "WAV", "M4A", "OGG", "AUD" -> palette.accentGreen
+        "MP3", "WAV", "M4A", "OGG", "AUD" -> palette.link
         else -> fallback
     }
 }

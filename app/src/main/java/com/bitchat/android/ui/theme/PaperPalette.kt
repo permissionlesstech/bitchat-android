@@ -70,7 +70,10 @@ data class PaperPalette(
     val sectionLabel: Color,
 
     // MARK: - Accents & paired foregrounds
-    /** Positive accent: links, "connected", success, the live dot. */
+    /**
+     * It is working, or it worked: online, connected, delivered, verified, sharing live. Never
+     * decoration or a link; those are [link], [action] or [instrument].
+     */
     val accentGreen: Color,
     val onAccentGreen: Color,
     /** Self, mentions targeting you, unread DMs. */
@@ -82,6 +85,17 @@ data class PaperPalette(
     /** Failures and destructive actions. */
     val accentRed: Color,
     val onAccentRed: Color,
+    /** Something in text or on a card that opens when tapped: blue ink in Paper, green in Matrix. */
+    val link: Color,
+
+    // MARK: - Instruments
+    /** Radar beams, rings and bearings: grey ink in Paper, phosphor in Matrix. */
+    val instrument: Color,
+    /**
+     * True when the walkie-talkie is drawn as flat stationery (Paper). Otherwise it is lit
+     * hardware with scanlines, glass chips and a glow (Matrix).
+     */
+    val flatInstruments: Boolean,
 
     /** Shadow tint for elevated cards in light variants. */
     val shadow: Color,
@@ -127,14 +141,17 @@ val LightPaperPalette = PaperPalette(
     composerSurface = Color(0xFFFFFFFF),
     composerBorder = Color(0xFFE2DED6),
     sectionLabel = Color(0xFF6B6760),
-    accentGreen = Color(0xFF1B7E36),
+    accentGreen = Color(0xFF2F7A45),
     onAccentGreen = Color.White,
     accentOrange = Color(0xFFB54E08),
     onAccentOrange = Color.White,
-    accentPurple = Color(0xFF7B42B5),
+    accentPurple = Color(0xFF83407E),
     onAccentPurple = Color.White,
-    accentRed = Color(0xFFC7320A),
+    accentRed = Color(0xFFB3261E),
     onAccentRed = Color.White,
+    link = Color(0xFF2A549E),
+    instrument = Color(0xFF6B6760),
+    flatInstruments = true,
     shadow = Color(0xFF141414),
     peerColors = PeerColorStyle(saturation = 0.62f, value = 0.55f),
 )
@@ -160,14 +177,17 @@ val DarkPaperPalette = PaperPalette(
     composerSurface = Color(0xFF1D1C1A),
     composerBorder = Color(0xFF2E2B28),
     sectionLabel = Color(0xFF969188),
-    accentGreen = Color(0xFF5BC97A),
+    accentGreen = Color(0xFF7DC493),
     onAccentGreen = Color(0xFF0B1F10),
-    accentOrange = Color(0xFFFF9F43),
+    accentOrange = Color(0xFFE9A45B),
     onAccentOrange = Color(0xFF141414),
-    accentPurple = Color(0xFFC08CF2),
+    accentPurple = Color(0xFFD69BD0),
     onAccentPurple = Color(0xFF141414),
-    accentRed = Color(0xFFFF7A59),
+    accentRed = Color(0xFFF0806E),
     onAccentRed = Color(0xFF141414),
+    link = Color(0xFF93B4E8),
+    instrument = Color(0xFF969188),
+    flatInstruments = true,
     shadow = Color(0xFF000000),
     peerColors = PeerColorStyle(saturation = 0.45f, value = 0.85f),
 )
@@ -201,6 +221,9 @@ val LightMatrixPalette = PaperPalette(
     onAccentPurple = Color(0xFFFFFFFF),
     accentRed = Color(0xFFD70015),
     onAccentRed = Color(0xFFFFFFFF),
+    link = Color(0xFF197E35),
+    instrument = Color(0xFF197E35),
+    flatInstruments = false,
     shadow = Color(0xFF131A13),
     peerColors = PeerColorStyle(saturation = 0.62f, value = 0.55f),
 )
@@ -234,6 +257,9 @@ val DarkMatrixPalette = PaperPalette(
     onAccentPurple = Color(0xFF000000),
     accentRed = Color(0xFFFF453A),
     onAccentRed = Color(0xFF000000),
+    link = Color(0xFF32D74B),
+    instrument = Color(0xFF32D74B),
+    flatInstruments = false,
     shadow = Color(0xFF000000),
     peerColors = PeerColorStyle(saturation = 0.45f, value = 0.85f),
 )

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.core.ui.component.paper.PaperIcons
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import java.net.URL
@@ -42,7 +43,7 @@ fun LinkPreviewPill(
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
-    val textColor = colorScheme.secondary
+    val textColor = LocalPaperPalette.current.link
     val backgroundColor = colorScheme.secondaryContainer.copy(alpha = 0.35f)
     val borderColor = textColor.copy(alpha = 0.3f)
     
@@ -93,7 +94,7 @@ fun LinkPreviewPill(
                         imageVector = PaperIcons.Link,
                         contentDescription = stringResource(com.bitchat.android.R.string.cd_link),
                         modifier = Modifier.size(24.dp),
-                        tint = colorScheme.secondary
+                        tint = textColor
                     )
                 }
             }

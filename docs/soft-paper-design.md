@@ -10,9 +10,12 @@ uppercase labels for times, states, and identifiers.
 
 1. **One architecture, two themes.** Paper and Matrix share every component, spacing rhythm, and
    bubble/card layout; theme differences flow exclusively through `PaperPalette` semantic tokens
-   (`action`, `selfBubble`, `segmented*`, `composer*`, `sectionLabel`, `useCardHairline`).
-2. **Colour is information.** A peer's identity hue (a dot, a mention, a reply rail), green for
-   links and "it worked" (and primary actions/own bubbles in Matrix), warm red for failures.
+   (`action`, `selfBubble`, `segmented*`, `composer*`, `sectionLabel`, `link`, `instrument`, `useCardHairline`,
+   `flatInstruments`).
+2. **Colour is information.** In Paper everything is ink until it has something to say: green when
+   it is working or it worked, blue when it opens something, orange for you, red for failures, plum
+   for the internet, and a peer's own hue for that peer. Matrix spends its green freely, on actions,
+   links and instruments too; that is what sets the two apart.
 3. **Metadata whispers.** Times, delivery states, hop counts, sizes and IDs are tiny uppercase mono
    labels *outside* the thing they describe (`09:16 · READ · 2 HOPS`), never inside the reading
    line.
@@ -56,10 +59,12 @@ on its own true-black OLED theme with zero diff. Material colour schemes live in
 | `composerSurface` | `#FFFFFF` | `#1D1C1A` | `#FAFAFA` | `#0B0B0B` | Floating composer pill fill |
 | `composerBorder` | `#E2DED6` | `#2E2B28` | `#CBD6CB` | `#2C392E` | Floating composer pill border |
 | `sectionLabel` | `#6B6760` | `#969188` | `#197E35` | `#32D74B` | Uppercase mono section headers |
-| `accentGreen` | `#1B7E36` | `#5BC97A` | `#197E35` | `#32D74B` | Links, connected, success (`colorScheme.secondary`) |
-| `accentRed` | `#C7320A` | `#FF7A59` | `#D70015` | `#FF453A` | Failures, destructive (`colorScheme.error`) |
-| `accentOrange` | `#B54E08` | `#FF9F43` | `#B85000` | `#FF9F0A` | Self in mentions, unread DMs |
-| `accentPurple` | `#7B42B5` | `#C08CF2` | `#7E3AF2` | `#BF5AF2` | Nostr reachability |
+| `accentGreen` | `#2F7A45` | `#7DC493` | `#197E35` | `#32D74B` | Working or worked: online, connected, delivered, verified, sharing (`colorScheme.secondary`) |
+| `link` | `#2A549E` | `#93B4E8` | `#197E35` | `#32D74B` | Links, typed commands, "Redeem in wallet", the flash on a quoted message |
+| `instrument` | `#6B6760` | `#969188` | `#197E35` | `#32D74B` | Radar beams, rings and ticks |
+| `accentRed` | `#B3261E` | `#F0806E` | `#D70015` | `#FF453A` | Failures, destructive (`colorScheme.error`) |
+| `accentOrange` | `#B54E08` | `#E9A45B` | `#B85000` | `#FF9F0A` | You: self in mentions, on air, unread DMs |
+| `accentPurple` | `#83407E` | `#D69BD0` | `#7E3AF2` | `#BF5AF2` | Nostr reachability |
 
 Every foreground/background pair across all four palettes—including `onAction`/`action`,
 `onSelfBubble`/`selfBubble`, `onSegmentedThumb`/`segmentedThumb`, `sectionLabel`, and every accent
@@ -112,7 +117,8 @@ read as a second family.
 
 - **Stroke.** `PaperHeroIcon` holds its stroke at 1.9dp, so a large glyph stays as fine as a small one.
 - **Colour.** `ink`, or `inkMuted` when the row is quiet. An accent only when it says something: red
-  for destructive or failed, green for live or verified.
+  for destructive or failed, green for live or verified. Work still in progress is not green yet:
+  an upload bar is `action`.
 - **Selection.** A trailing check, with the row's glyph in `ink` and its title bold. Never an inverted
   tile.
 - **One glyph per concept.** Mesh links are `Mesh`, Tor and privacy are `ShieldCheck`, proof of work
@@ -134,10 +140,19 @@ read as a second family.
 
 - The order is alert, sharing, radar, crew. An alert or a running share is a tinted card with a
   hairline in its accent (red or green); everything else is a plain `card`.
-- The beam, rings and compass use `accentGreen`, urgent members `accentRed`, and ourselves
-  `accentOrange`.
+- The beam and rings use `instrument` and the compass `action`, so in Paper the only colours on the
+  dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
 - Share durations and everyday check-ins are segmented tracks. **Need help** and **SOS** sit apart
   in a red wash and turn solid once sent.
+
+## Walkie-talkie
+
+- `WalkieDeckColors.of(palette)` picks its materials. In Matrix it is lit hardware: a phosphor
+  screen with scanlines, glass chips and a glowing key in the channel's colour.
+- In Paper (`flatInstruments`) it is stationery: a plain `card`, a solid `action` chip and key, no
+  glow and no rules on the screen. The key turns `accentOrange` while you talk, like your voice on
+  the screen, and `accentRed` near the time limit or when letting go would cancel.
+- Names and statements use the sans in Paper; times and hints stay mono.
 
 ## Chat transcript
 

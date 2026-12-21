@@ -88,6 +88,7 @@ private val RingThickness = 2.dp
 
 /** How far the glow reaches past the disc at full voice. */
 private val GlowReach = 30.dp
+private val FlatHaloReach = 22.dp
 
 /** The disc sits a little above centre to leave room for the hint underneath. */
 private val DiscLift = 9.dp
@@ -371,9 +372,15 @@ private fun DrawScope.drawKey(
     drawRoundRect(color = colors.wellRim, cornerRadius = wellRadius, style = Stroke(width = 1.dp.toPx()))
 
     translate(left = shake) {
-        // The glow: light behind the disc that swells with the voice. It is the level meter.
+        // Behind the disc, light (or a plain halo in Paper) swells with the voice. It is the level meter.
         val glow = lit * (0.45f + 0.55f * level.coerceIn(0f, 1f)) + cancel * 0.6f
-        if (glow > 0.01f) {
+        if (glow > 0.01f && colors.isFlat) {
+            drawCircle(
+                color = tint.copy(alpha = 0.14f * maxOf(lit, cancel).coerceIn(0f, 1f)),
+                radius = radius + RingGap.toPx() + FlatHaloReach.toPx() * level.coerceIn(0f, 1f) * lit,
+                center = center
+            )
+        } else if (glow > 0.01f) {
             val reach = radius + GlowReach.toPx() * (0.55f + 0.45f * level.coerceIn(0f, 1f) * lit + 0.2f * cancel)
             drawCircle(
                 brush = Brush.radialGradient(
@@ -426,10 +433,10 @@ private fun DrawScope.drawKey(
         }
 
         // The glyph: a microphone, which gives way to climbing chevrons when a release would cancel.
-        val litInk = lerp(accent, Color.Black, 0.8f)
-        val ink = lerp(colors.glyph.copy(alpha = 0.75f + 0.25f * breath), litInk, lit)
+        val litInk = colors.glyphLit ?: lerp(accent, Color.Black, 0.8f)
+        val ink = lerp(colors.glyph.copy(alpha = if (colors.isFlat) 1f else 0.75f + 0.25f * breath), litInk, lit)
         if (cancel < 0.99f) drawMic(ink.copy(alpha = ink.alpha * (1f - cancel)), center)
-        if (cancel > 0.01f) drawChevrons(Color(0xFF3A0805).copy(alpha = 0.9f * cancel), center, climb)
+        if (cancel > 0.01f) drawChevrons(colors.glyphCancel.copy(alpha = 0.9f * cancel), center, climb)
     }
 }
 

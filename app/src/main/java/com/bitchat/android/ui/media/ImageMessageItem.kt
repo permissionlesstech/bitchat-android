@@ -232,7 +232,7 @@ private fun ImageMessageCard(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(10.dp),
-                        color = palette.accentGreen,
+                        color = palette.action,
                     )
                 }
             }

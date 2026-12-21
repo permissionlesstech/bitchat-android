@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bitchat.android.ui.theme.BitchatFontFamily
 import kotlin.math.pow
 
 /**
@@ -71,11 +70,11 @@ internal fun WalkieRiver(
     idleAlpha: () -> Float = { 1f }
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = remember {
-        TextStyle(fontFamily = BitchatFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+    val labelStyle = remember(colors.nameFont) {
+        TextStyle(fontFamily = colors.nameFont, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
     }
-    val labelCache = remember { HashMap<String, TextLayoutResult>() }
-    val additive = colors.isDark
+    val labelCache = remember(labelStyle) { HashMap<String, TextLayoutResult>() }
+    val additive = colors.isDark && !colors.isFlat
 
     // Offscreen, so overlapping voices add up against each other rather than against the screen.
     Canvas(modifier = modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
@@ -238,6 +237,15 @@ internal fun WalkieRiver(
         val accent = nowColor().let { it.copy(alpha = it.alpha * idle) }
         val nowX = right + 4.dp.toPx()
         val lineHalf = maxHeight / 2f + 6.dp.toPx()
+        if (colors.isFlat) {
+            drawRect(
+                color = accent.copy(alpha = accent.alpha * 0.35f),
+                topLeft = Offset(nowX - 0.75.dp.toPx(), mid - lineHalf),
+                size = Size(1.5.dp.toPx(), lineHalf * 2f)
+            )
+            drawCircle(accent, radius = 3.dp.toPx(), center = Offset(nowX, mid))
+            return@Canvas
+        }
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,

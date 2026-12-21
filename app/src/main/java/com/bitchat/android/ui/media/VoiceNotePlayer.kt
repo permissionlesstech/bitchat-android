@@ -178,7 +178,7 @@ fun VoiceNotePlayer(
             path = path,
             sendProgress = progressOverride,
             playbackProgress = if (progressOverride == null) progress else null,
-            sendingColor = progressColor ?: palette.accentGreen,
+            sendingColor = progressColor ?: paper?.content ?: palette.action,
             onSeek = seekTo
         )
         val shownMs = if (isPlaying || progress in 0.001f..0.999f) (durationMs * progress).toInt() else durationMs

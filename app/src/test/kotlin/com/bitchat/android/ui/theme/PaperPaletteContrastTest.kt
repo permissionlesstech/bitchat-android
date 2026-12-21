@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -33,6 +34,24 @@ class PaperPaletteContrastTest {
     fun darkMatrixPaletteMeetsWcagAA() {
         assertPaletteContrast("DarkMatrix", DarkMatrixPalette)
     }
+
+    @Test
+    fun paperSpendsGreenOnlyOnThingsThatWork() {
+        for (p in listOf(LightPaperPalette, DarkPaperPalette)) {
+            for (color in listOf(p.action, p.selfBubble, p.sectionLabel, p.instrument, p.link)) {
+                assertFalse("$color reads as green", isGreen(color))
+            }
+            assertTrue("accentGreen stays green", isGreen(p.accentGreen))
+        }
+        for (p in listOf(LightMatrixPalette, DarkMatrixPalette)) {
+            for (color in listOf(p.action, p.selfBubble, p.sectionLabel, p.instrument, p.link)) {
+                assertTrue("$color should be green", isGreen(color))
+            }
+        }
+    }
+
+    /** Green clearly leads both other channels. */
+    private fun isGreen(c: Color): Boolean = c.green > c.red + 0.08f && c.green > c.blue + 0.08f
 
     private fun assertPaletteContrast(name: String, p: PaperPalette) {
         val surfaces = listOf(
@@ -70,6 +89,9 @@ class PaperPaletteContrastTest {
             assertContrast("$name on-$accentName on $accentName", onAccent, accent, minRatio = 4.5)
             assertContrast("$name $accentName on paper", accent, p.paper, minRatio = 4.5)
             assertContrast("$name $accentName on card", accent, p.card, minRatio = 4.5)
+        }
+        for ((bgName, bg) in listOf("paper" to p.paper, "card" to p.card)) {
+            assertContrast("$name link on $bgName", p.link, bg, minRatio = 4.5)
         }
     }
 

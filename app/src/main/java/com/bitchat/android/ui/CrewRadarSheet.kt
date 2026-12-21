@@ -318,7 +318,7 @@ private fun CrewSheetTitle(groupName: String, memberCount: Int) {
     ) {
         PaperRowIcon(
             icon = PaperIcons.Radar,
-            tint = palette.accentGreen
+            tint = palette.action
         )
         Column {
             Text(
@@ -647,7 +647,7 @@ private fun RadarSection(
         ) {
             PaperRowIcon(
                 icon = PaperIcons.Radar,
-                tint = if (center != null) palette.accentGreen else palette.inkFaint
+                tint = if (center != null) palette.action else palette.inkFaint
             )
             SecondaryText(
                 text = when {
@@ -716,7 +716,7 @@ private fun RadarSection(
             ) {
                 RadarSweep(
                     targets = vectors.map { it.target(scaleMeters, palette.accentRed) },
-                    color = palette.accentGreen,
+                    color = palette.instrument,
                     heading = heading,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -758,9 +758,9 @@ private fun RadarSection(
 @Composable
 private fun CompassChip(isOn: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
-    val tint = if (isOn) palette.accentGreen else palette.inkMuted
+    val tint = if (isOn) palette.action else palette.inkMuted
     val bg = if (isOn) {
-        palette.accentGreen.copy(alpha = if (palette.isDark) 0.16f else 0.11f)
+        palette.action.copy(alpha = if (palette.isDark) 0.16f else 0.11f)
     } else {
         palette.sunken
     }
@@ -778,7 +778,7 @@ private fun CompassChip(isOn: Boolean, onChange: (Boolean) -> Unit, modifier: Mo
                 .clip(PaperShapes.Pill)
                 .background(bg)
                 .then(
-                    if (isOn) Modifier.border(1.dp, palette.accentGreen.copy(alpha = 0.30f), PaperShapes.Pill)
+                    if (isOn) Modifier.border(1.dp, palette.action.copy(alpha = 0.30f), PaperShapes.Pill)
                     else Modifier
                 )
                 .defaultMinSize(minHeight = 32.dp)
@@ -844,7 +844,7 @@ private fun RadarCanvas(
     modifier: Modifier
 ) {
     val palette = LocalPaperPalette.current
-    val radarAccent = palette.accentGreen
+    val radarAccent = palette.instrument
     val urgentAccent = palette.accentRed
     val textMeasurer = rememberTextMeasurer()
     val cardinals = listOf(
