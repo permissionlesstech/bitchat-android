@@ -1207,9 +1207,13 @@ class NotificationManager(
 
         val totalMessages = pendingGeohashNotifications.values.sumOf { it.size }
         val geohashCount = pendingGeohashNotifications.size
-        val totalAttention = pendingGeohashNotifications.values.sumOf { notifications ->
-            notifications.count { it.isMention || it.isReply }
+        val totalMentions = pendingGeohashNotifications.values.sumOf { notifications ->
+            notifications.count { it.isMention }
         }
+        val totalReplies = pendingGeohashNotifications.values.sumOf { notifications ->
+            notifications.count { it.isReply }
+        }
+        val totalAttention = totalMentions + totalReplies
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -1222,10 +1226,15 @@ class NotificationManager(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val contentTitle = if (totalAttention > 0) {
-            text(R.string.notification_geohash_summary_title_mentions, totalAttention)
-        } else {
-            text(R.string.notification_geohash_summary_title)
+        val contentTitle = when {
+            totalReplies > 0 && totalMentions == 0 ->
+                text(R.string.notification_geohash_summary_title_replies, totalReplies)
+            totalReplies > 0 && totalMentions > 0 ->
+                text(R.string.notification_geohash_summary_title_attention, totalAttention)
+            totalMentions > 0 ->
+                text(R.string.notification_geohash_summary_title_mentions, totalMentions)
+            else ->
+                text(R.string.notification_geohash_summary_title)
         }
 
         val contentText = text(R.string.notification_geohash_summary_text, totalMessages, geohashCount)

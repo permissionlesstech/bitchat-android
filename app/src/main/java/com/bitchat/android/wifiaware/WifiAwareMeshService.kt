@@ -225,12 +225,15 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 },
                 onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
                     try {
-                        serviceNotificationManager.syncFocusFromApp()
-                        serviceNotificationManager.showFavoriteNotification(
-                            conversationID = conversationID,
-                            senderNickname = senderNickname,
-                            isMutual = isMutual
-                        )
+                        com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
+                            .notifyFavoriteIfAllowed(
+                                context = context,
+                                conversationID = conversationID,
+                                senderNickname = senderNickname,
+                                isMutual = isMutual,
+                                notificationManager = serviceNotificationManager,
+                                peerFingerprintLookup = ::getPeerFingerprint
+                            )
                     } catch (_: Exception) { }
                 }
             )
@@ -246,19 +249,33 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 .admitToAppState(message)
         ) return false
 
-        if (
-            delegate == null && message.isPrivate && message.sender != "system" &&
-            com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
-        ) {
-            try {
-                val senderPeerID = message.senderPeerID
-                if (senderPeerID != null) {
-                    val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
-                    val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
-                    serviceNotificationManager.setAppBackgroundState(true)
-                    serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
-                }
-            } catch (_: Exception) { }
+        if (delegate == null) {
+            if (
+                message.isPrivate && message.sender != "system" &&
+                com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
+            ) {
+                try {
+                    val senderPeerID = message.senderPeerID
+                    if (senderPeerID != null) {
+                        val nick = try { meshCore.getPeerNickname(senderPeerID) } catch (_: Exception) { null } ?: senderPeerID
+                        val preview = com.bitchat.android.service.notifications.NotificationTextUtils.buildPrivateMessagePreview(message)
+                        serviceNotificationManager.setAppBackgroundState(true)
+                        serviceNotificationManager.showPrivateMessageNotification(senderPeerID, nick, preview)
+                    }
+                } catch (_: Exception) { }
+            } else if (!message.isPrivate && message.channel == null) {
+                try {
+                    com.bitchat.android.service.notifications.MeshBackgroundNotificationHelper
+                        .notifyPublicMeshAttentionIfNeeded(
+                            context = context,
+                            message = message,
+                            myPeerID = myPeerID,
+                            notificationManager = serviceNotificationManager,
+                            peerNicknameLookup = meshCore::getPeerNickname,
+                            peerFingerprintLookup = ::getPeerFingerprint
+                        )
+                } catch (_: Exception) { }
+            }
         }
         return true
     }

@@ -373,7 +373,7 @@ class NotificationManagerTest {
         assertNotNull(geoSummary)
         assertEquals(Notification.VISIBILITY_PRIVATE, geoSummary.visibility)
         assertNotNull(geoSummary.publicVersion)
-        assertEquals("bitchat - 3 mentions", geoSummary.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("bitchat - 3 replies", geoSummary.extras.getString(Notification.EXTRA_TITLE))
     }
 
     @Test
@@ -489,6 +489,86 @@ class NotificationManagerTest {
             senderPeerID = dmPeerID
         )
         assertNotNull(shadowOf(systemManager).getNotification(4000))
+    }
+
+    @Test
+    fun `background mesh helper notifies public replies and mentions while blocking muted panic and blocked senders`() {
+        val replyMsg = com.bitchat.android.model.BitchatMessage(
+            sender = "alice",
+            content = "> @bob: are you nearby?\nyes, right here",
+            timestamp = java.util.Date(),
+            isRelay = false,
+            isPrivate = false,
+            senderPeerID = dmPeerID
+        )
+
+        // Panic suspended -> suppressed
+        MeshBackgroundNotificationHelper.notifyPublicMeshAttentionIfNeeded(
+            context = application,
+            message = replyMsg,
+            myPeerID = "fedcba9876543210",
+            notificationManager = manager,
+            isPanicSuspended = { true },
+            isFingerprintBlocked = { false },
+            currentNicknameProvider = { "bob" }
+        )
+        assertNull(shadowOf(systemManager).getNotification(4000))
+
+        // Blocked sender -> suppressed
+        MeshBackgroundNotificationHelper.notifyPublicMeshAttentionIfNeeded(
+            context = application,
+            message = replyMsg,
+            myPeerID = "fedcba9876543210",
+            notificationManager = manager,
+            peerFingerprintLookup = { "fp_blocked" },
+            isPanicSuspended = { false },
+            isFingerprintBlocked = { it == "fp_blocked" },
+            currentNicknameProvider = { "bob" }
+        )
+        assertNull(shadowOf(systemManager).getNotification(4000))
+
+        // Allowed background public mesh reply -> notifies
+        MeshBackgroundNotificationHelper.notifyPublicMeshAttentionIfNeeded(
+            context = application,
+            message = replyMsg,
+            myPeerID = "fedcba9876543210",
+            notificationManager = manager,
+            peerNicknameLookup = { "alice" },
+            peerFingerprintLookup = { "fp_ok" },
+            isPanicSuspended = { false },
+            isFingerprintBlocked = { false },
+            currentNicknameProvider = { "bob" }
+        )
+        val meshNotif = shadowOf(systemManager).getNotification(4000)
+        assertNotNull(meshNotif)
+        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("alice: yes, right here", meshNotif.extras.getString(Notification.EXTRA_TEXT))
+
+        // Blocked / panic-suspended mesh favorite -> suppressed
+        val favId = NotificationManager.favoriteNotificationId(dmPeerID)
+        MeshBackgroundNotificationHelper.notifyFavoriteIfAllowed(
+            context = application,
+            conversationID = dmPeerID,
+            senderNickname = "alice",
+            isMutual = true,
+            notificationManager = manager,
+            peerFingerprintLookup = { "fp_blocked" },
+            isPanicSuspended = { false },
+            isFingerprintBlocked = { it == "fp_blocked" }
+        )
+        assertNull(shadowOf(systemManager).getNotification(favId))
+
+        MeshBackgroundNotificationHelper.notifyFavoriteIfAllowed(
+            context = application,
+            conversationID = dmPeerID,
+            senderNickname = "alice",
+            isMutual = true,
+            notificationManager = manager,
+            peerFingerprintLookup = { "fp_ok" },
+            isPanicSuspended = { true },
+            isFingerprintBlocked = { false }
+        )
+        assertNull(shadowOf(systemManager).getNotification(favId))
     }
 
     @Test

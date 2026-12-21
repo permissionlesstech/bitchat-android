@@ -237,6 +237,8 @@
   <string name="notification_messages_in">Messages in %1$s</string>
   <string name="notification_joined_conversation">%1$s joined the conversation</string>
   <string name="notification_geohash_summary_title_mentions">bitchat - %1$d mentions</string>
+  <string name="notification_geohash_summary_title_replies" tools:ignore="MissingTranslation">bitchat - %1$d replies</string>
+  <string name="notification_geohash_summary_title_attention" tools:ignore="MissingTranslation">bitchat - %1$d replies and mentions</string>
   <string name="notification_geohash_summary_title">bitchat - Location chats</string>
   <string name="notification_geohash_summary_text">%1$d messages from %2$d locations</string>
   <string name="notification_mesh_mention_title_singular">Mentioned in Mesh Chat</string>

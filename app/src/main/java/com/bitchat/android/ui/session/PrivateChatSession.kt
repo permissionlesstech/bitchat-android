@@ -61,6 +61,8 @@ class PrivateChatSession @Inject constructor(
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         if (openCrewRadar) {
             _pendingCrewRadarPeer.value = conversationID
+        } else {
+            clearPendingCrewRadar(conversationID)
         }
         state.setPrivateChatSheetPeer(conversationID)
         onNavigateToPrivateChat?.invoke(conversationID)
@@ -70,6 +72,13 @@ class PrivateChatSession @Inject constructor(
         val pending = _pendingCrewRadarPeer.value ?: return false
         if (!isSameConversation(pending, peerID)) return false
         return _pendingCrewRadarPeer.compareAndSet(pending, null)
+    }
+
+    private fun clearPendingCrewRadar(peerID: String?) {
+        val pending = _pendingCrewRadarPeer.value ?: return
+        if (peerID == null || isSameConversation(pending, peerID)) {
+            _pendingCrewRadarPeer.compareAndSet(pending, null)
+        }
     }
 
     fun hideSheet() {
@@ -175,6 +184,7 @@ class PrivateChatSession @Inject constructor(
         }
         notificationManager.setCurrentPrivateChatPeer(null)
         notificationManager.clearMeshMentionNotifications()
+        clearPendingCrewRadar(expectedConversationID ?: conversationToRelease)
         hideSheet()
         if (expectedConversationID != null) {
             onClosePrivateChat?.invoke(expectedConversationID)
@@ -213,6 +223,7 @@ class PrivateChatSession @Inject constructor(
         }
         notificationManager.setCurrentPrivateChatPeer(null)
         notificationManager.clearMeshMentionNotifications()
+        clearPendingCrewRadar(peerID)
         hideSheet()
         onClosePrivateChat?.invoke(peerID)
     }
