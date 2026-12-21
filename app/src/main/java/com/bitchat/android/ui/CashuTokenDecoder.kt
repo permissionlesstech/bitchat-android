@@ -134,11 +134,12 @@ object CashuTokenDecoder {
 
     private fun decodeV3(payload: ByteArray, strict: Boolean): TokenInfo? = runCatching {
         val json = decodeTokenUtf8(payload) ?: return null
-        if (strict && hasDuplicateOrInvalidJson(json)) return null
+        if (hasDuplicateOrInvalidJson(json)) return null
         val root = JsonParser.parseString(json).asJsonObject
         val entries = root.getAsJsonArray("token")?.takeIf { it.size() > 0 } ?: return null
         var total = 0L
         var sawAmount = false
+        var canonicalMintUrl: String? = null
         var mintHost: String? = null
         for (entryElement in entries) {
             val entry = entryElement.takeIf { it.isJsonObject }?.asJsonObject
@@ -146,12 +147,13 @@ object CashuTokenDecoder {
                 if (strict) return null
                 continue
             }
-            if (mintHost == null) mintHost = sanitizeHost(entry.get("mint")?.takeIf { it.isJsonPrimitive }?.asString)
             val proofs = entry.get("proofs")?.takeIf { it.isJsonArray }?.asJsonArray
             if (proofs == null || proofs.size() == 0) {
                 if (strict) return null
                 continue
             }
+            var entryTotal = 0L
+            var entrySawAmount = false
             for (proofElement in proofs) {
                 val amountElement = proofElement.takeIf { it.isJsonObject }?.asJsonObject?.get("amount")
                 val value = amountElement?.takeIf {
@@ -161,10 +163,29 @@ object CashuTokenDecoder {
                     if (strict) return null
                     continue
                 }
-                if (total > MAX_AMOUNT - value) return null
-                total += value
-                sawAmount = true
+                if (entryTotal > MAX_AMOUNT - value) return null
+                entryTotal += value
+                entrySawAmount = true
             }
+            if (!entrySawAmount) continue
+            val rawMint = entry.get("mint")?.takeIf { !it.isJsonNull }
+            val parsedMint = if (rawMint != null) {
+                rawMint.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                    ?.asString
+                    ?.let(::canonicalMint)
+                    ?: return null
+            } else {
+                null
+            }
+            if (sawAmount) {
+                if (parsedMint?.first != canonicalMintUrl) return null
+            } else {
+                canonicalMintUrl = parsedMint?.first
+                mintHost = parsedMint?.second
+            }
+            if (total > MAX_AMOUNT - entryTotal) return null
+            total += entryTotal
+            sawAmount = true
         }
         TokenInfo(
             version = 'A',
@@ -232,9 +253,9 @@ object CashuTokenDecoder {
 
     /**
      * Gson keeps only one value when a JSON object repeats a key (including via `\uXXXX`
-     * escapes), so the displayed total or metadata and the bytes `/pay` forwards could
-     * disagree. Strict mode walks the stream with [JsonReader] to reject duplicate object
-     * keys and non-strict JSON syntax.
+     * escapes), so the displayed total or metadata and the bytes a wallet redeems could
+     * disagree. Both display and strict decoding walk the stream with [JsonReader] to
+     * reject duplicate object keys and non-strict JSON syntax.
      */
     private fun hasDuplicateOrInvalidJson(json: String): Boolean = runCatching {
         JsonReader(StringReader(json)).use { reader ->
@@ -282,12 +303,27 @@ object CashuTokenDecoder {
         }
     }
 
-    private fun sanitizeHost(value: String?): String? = value
-        ?.takeIf { it.length <= 512 }
-        ?.let { runCatching { URI(it).host }.getOrNull() }
-        ?.takeIf { it.isNotEmpty() }
-        ?.lowercase()
-        ?.take(48)
+    private fun canonicalMint(value: String?): Pair<String, String>? {
+        val raw = value?.takeIf { it.length <= 512 } ?: return null
+        val uri = runCatching { URI(raw) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)?.takeIf { it == "http" || it == "https" } ?: return null
+        if (uri.rawUserInfo != null) return null
+        val host = uri.host?.takeIf { it.isNotEmpty() }?.lowercase(Locale.ROOT) ?: return null
+        if (uri.port != -1 && uri.port !in 1..65535) return null
+        val defaultPort = if (scheme == "https") 443 else 80
+        val port = uri.port.takeIf { it != -1 && it != defaultPort }
+        val path = uri.rawPath.orEmpty().trimEnd('/')
+        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+        val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
+        val canonical = buildString {
+            append(scheme).append("://").append(host)
+            if (port != null) append(':').append(port)
+            append(path).append(query).append(fragment)
+        }
+        return canonical to host.take(48)
+    }
+
+    private fun sanitizeHost(value: String?): String? = canonicalMint(value)?.second
 
     private fun sanitizeUnit(value: String?): String? =
         value?.takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isLetterOrDigit) }

@@ -15,8 +15,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
-import android.net.Uri
 import android.view.accessibility.AccessibilityManager
+import androidx.core.net.toUri
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -100,6 +100,8 @@ import com.bitchat.android.model.DeliveryStatus
 import com.bitchat.android.model.MessageReaction
 import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.model.ReactionAggregator
+import com.bitchat.android.net.TorMode
+import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
 import com.bitchat.android.ui.reactions.ReactionPickerState
@@ -129,6 +131,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bitchat.android.core.ui.component.paper.MonoLabel
+import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
+import com.bitchat.android.core.ui.component.paper.PaperDialogAction
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -1156,7 +1161,8 @@ internal fun CashuPaymentChip(
     val primaryLabel = listOfNotNull(info?.displayAmount?.let(RtlBidiHelper::isolateLtr), info?.mintHost)
         .joinToString(" · ")
         .ifEmpty { stringResource(R.string.cashu_pay_via) }
-    var showMenu by remember { mutableStateOf(false) }
+    var showMenu by remember(token) { mutableStateOf(false) }
+    var pendingWebConfirm by remember(token) { mutableStateOf<CashuWebConfirmReason?>(null) }
 
     val palette = LocalPaperPalette.current
     val ticketLabel = stringResource(R.string.cashu_ticket_label)
@@ -1213,7 +1219,7 @@ internal fun CashuPaymentChip(
                 .height(IntrinsicSize.Min)
                 .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
                 .combinedClickable(
-                    onClick = onClick ?: { redeemCashu(context, token, preferWallet = true) },
+                    onClick = onClick ?: { pendingWebConfirm = redeemCashu(context, token, preferWallet = true) },
                     onLongClick = { showMenu = true }
                 )
                 .semantics {
@@ -1291,15 +1297,39 @@ internal fun CashuPaymentChip(
                 PaperMenuAction(
                     title = stringResource(R.string.cashu_redeem_wallet),
                     icon = PaperIcons.Download,
-                    onClick = { redeemCashu(context, token, preferWallet = true) }
+                    onClick = { pendingWebConfirm = redeemCashu(context, token, preferWallet = true) }
                 ),
                 PaperMenuAction(
                     title = stringResource(R.string.cashu_redeem_web),
                     icon = PaperIcons.Globe,
-                    onClick = { redeemCashu(context, token, preferWallet = false) }
+                    onClick = { pendingWebConfirm = redeemCashu(context, token, preferWallet = false) }
                 )
             )
         )
+        pendingWebConfirm?.let { reason ->
+            val messageRes = when (reason) {
+                CashuWebConfirmReason.NO_WALLET_TOR_ON -> R.string.cashu_web_confirm_no_wallet_tor_message
+                CashuWebConfirmReason.NO_WALLET_TOR_OFF -> R.string.cashu_web_confirm_no_wallet_message
+                CashuWebConfirmReason.WEB_TOR_ON -> R.string.cashu_web_confirm_tor_message
+            }
+            PaperAlertDialog(
+                onDismissRequest = { pendingWebConfirm = null },
+                title = stringResource(R.string.cashu_web_confirm_title),
+                text = stringResource(messageRes),
+                confirm = PaperDialogAction(
+                    text = stringResource(R.string.cashu_web_confirm_action),
+                    onClick = {
+                        pendingWebConfirm = null
+                        openCashuWebRedeem(context, token)
+                    }
+                ),
+                dismiss = PaperDialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { pendingWebConfirm = null },
+                    style = PaperButtonStyle.Text
+                )
+            )
+        }
     }
 }
 
@@ -1323,20 +1353,56 @@ private fun CashuPerforation(color: Color) {
     }
 }
 
-private fun redeemCashu(context: Context, token: String, preferWallet: Boolean) {
+internal enum class CashuWebConfirmReason {
+    NO_WALLET_TOR_ON,
+    NO_WALLET_TOR_OFF,
+    WEB_TOR_ON,
+}
+
+internal fun redeemCashu(
+    context: Context,
+    token: String,
+    preferWallet: Boolean,
+    startActivity: (Intent) -> Unit = { context.startActivity(it) },
+): CashuWebConfirmReason? {
     val wallet = CashuTokenDecoder.walletUri(token)
-    val web = CashuTokenDecoder.webRedeemUri(token) ?: return
+    val web = CashuTokenDecoder.webRedeemUri(token) ?: return null
+    val torEnabled = TorPreferenceManager.get(context) == TorMode.ON
     if (preferWallet && wallet != null) {
-        val walletIntent = Intent(Intent.ACTION_VIEW, Uri.parse(wallet))
+        val walletIntent = Intent(Intent.ACTION_VIEW, wallet.toUri())
         try {
-            context.startActivity(walletIntent)
-            return
+            startActivity(walletIntent)
+            return null
         } catch (_: ActivityNotFoundException) {
-            // No wallet registered for cashu:, so use the explicit web fallback.
+            return if (torEnabled) {
+                CashuWebConfirmReason.NO_WALLET_TOR_ON
+            } else {
+                CashuWebConfirmReason.NO_WALLET_TOR_OFF
+            }
         }
     }
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web))) }
+    if (torEnabled) {
+        return CashuWebConfirmReason.WEB_TOR_ON
+    }
+    openCashuWebRedeem(web, startActivity)
+    return null
 }
+
+internal fun openCashuWebRedeem(
+    context: Context,
+    token: String,
+    startActivity: (Intent) -> Unit = { context.startActivity(it) },
+): Boolean {
+    val web = CashuTokenDecoder.webRedeemUri(token) ?: return false
+    return openCashuWebRedeem(web, startActivity)
+}
+
+private fun openCashuWebRedeem(
+    webUri: String,
+    startActivity: (Intent) -> Unit,
+): Boolean = runCatching {
+    startActivity(Intent(Intent.ACTION_VIEW, webUri.toUri()))
+}.isSuccess
 
 /**
  * Per-check target colours for the delivery marker.

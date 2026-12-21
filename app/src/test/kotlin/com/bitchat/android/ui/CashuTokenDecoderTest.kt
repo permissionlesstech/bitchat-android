@@ -82,15 +82,15 @@ class CashuTokenDecoderTest {
     }
 
     @Test
-    fun `strict v3 rejects a proof that repeats amount`() {
+    fun `v3 rejects a proof that repeats amount in both strict and display modes`() {
         val token = v3Token("""{"token":[{"proofs":[{"amount":1,"amount":4}]}]}""")
 
         assertNull(CashuTokenDecoder.decode(token, strict = true))
-        assertEquals(4L, CashuTokenDecoder.decode(token)?.amount)
+        assertNull(CashuTokenDecoder.decode(token))
     }
 
     @Test
-    fun `strict v3 rejects unicode-escaped and duplicate object keys`() {
+    fun `v3 rejects unicode-escaped and duplicate object keys in strict and display modes`() {
         val payloads = listOf(
             """{"token":[{"proofs":[{"amount":1,"\u0061mount":4}]}]}""",
             """{"token":[{"proofs":[{"amount":1}],"proofs":[{"amount":4}]}]}""",
@@ -102,7 +102,46 @@ class CashuTokenDecoderTest {
         for (payload in payloads) {
             val token = v3Token(payload)
             assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertNull("Expected display mode to reject $payload", CashuTokenDecoder.decode(token))
         }
+    }
+
+    @Test
+    fun `v3 rejects multi-mint and mixed-mint tokens in strict and display modes`() {
+        val spoofedPayloads = listOf(
+            """{"token":[{"mint":"https://trusted.example","proofs":[{"amount":1}]},{"mint":"https://attacker.example","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://trusted.example","proofs":[{"amount":1}]},{"proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"proofs":[{"amount":999999}]},{"mint":"https://trusted.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"mint":"https://mint.example/trusted","proofs":[{"amount":1}]},{"mint":"https://mint.example/fake","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://mint.example:443","proofs":[{"amount":1}]},{"mint":"https://mint.example:3338","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"http://mint.example","proofs":[{"amount":1}]},{"mint":"https://mint.example","proofs":[{"amount":999999}]}]}""",
+            """{"token":[{"mint":"https://trusted.example@attacker.example","proofs":[{"amount":1}]}]}""",
+            """{"token":[{"mint":"javascript://trusted.example/x","proofs":[{"amount":1}]}]}"""
+        )
+
+        for (payload in spoofedPayloads) {
+            val token = v3Token(payload)
+            assertNull("Expected strict mode to reject $payload", CashuTokenDecoder.decode(token, strict = true))
+            assertNull("Expected display mode to reject $payload", CashuTokenDecoder.decode(token))
+        }
+    }
+
+    @Test
+    fun `v3 sums multiple entries for the same canonical mint and ignores proof-less mint spoofing`() {
+        val sameMint = v3Token(
+            """{"token":[{"mint":"https://MINT.example.com/","proofs":[{"amount":1}]},{"mint":"https://mint.example.com:443","proofs":[{"amount":4}]}]}"""
+        )
+        val sameMintInfo = CashuTokenDecoder.decode(sameMint, strict = true)
+        assertEquals(5L, sameMintInfo?.amount)
+        assertEquals("mint.example.com", sameMintInfo?.mintHost)
+
+        val prooflessFirst = v3Token(
+            """{"token":[{"mint":"https://trusted.example","proofs":[]},{"mint":"https://attacker.example","proofs":[{"amount":1000}]}]}"""
+        )
+        assertNull(CashuTokenDecoder.decode(prooflessFirst, strict = true))
+        val displayInfo = CashuTokenDecoder.decode(prooflessFirst)
+        assertEquals(1000L, displayInfo?.amount)
+        assertEquals("attacker.example", displayInfo?.mintHost)
     }
 
     @Test
