@@ -3,8 +3,6 @@
     <!-- TODO: Chinese (Traditional) translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review. Also corrected Simplified->Traditional script errors in verify_*/fingerprint_* strings. -->
   <string name="dismiss">關閉</string>
-    <string name="skip">跳過</string>
-    <string name="bluetooth_recommended">建議開啟藍牙</string>
     <string name="mesh_service_notification_content">Mesh 運行中 — %1$d 個節點</string>
 
   <string name="verify_title">驗證</string>
@@ -61,14 +59,6 @@
   <string name="no_one_connected">目前沒有人連線</string>
   <string name="emergency_clear_hint">連續點三下以清除所有資料</string>
   <string name="your_network">網路</string>
-  <string name="battery_optimization_detected">偵測到電池最佳化</string>
-  <string name="battery_optimization_disabled">已停用電池最佳化</string>
-  <string name="battery_optimization_checking">正在檢查電池最佳化</string>
-  <string name="battery_optimization_why_disable">為什麼要停用電池最佳化？</string>
-  <string name="battery_optimization_explanation">bitchat 需要在背景執行，以維持與附近裝置的 mesh 網路連線。電池最佳化可能會中斷這些連線，導致訊息延遲或遺失。\n\n停用電池最佳化可確保可靠的點對點傳訊。</string>
-  <string name="battery_optimization_disable_button">停用電池最佳化</string>
-  <string name="battery_optimization_note">注意：你之後可以在 Android 設定 &gt; 應用程式 &gt; bitchat &gt; 電池 中變更此設定</string>
-  <string name="battery_optimization_not_supported_explanation">你的裝置不需要電池最佳化設定。bitchat 將正常運作。</string>
   <string name="retry">重試</string>
   <string name="notification_summary_more">還有 %1$d 則</string>
   <string name="notification_messages_from_people">來自 %2$d 位使用者的 %1$d 則訊息</string>
@@ -206,7 +196,6 @@
   <string name="location_channels_title">#位置頻道</string>
   <string name="location_channels_desc">使用地理雜湊頻道與你附近的人聊天。僅分享粗略的地理雜湊，絕不分享精確的 GPS 位置。請勿對此畫面截圖或分享，以保護你的隱私。</string>
   <string name="grant_location_permission">授予位置權限</string>
-  <string name="location_permission_denied">位置權限已遭拒。請至設定中啟用以使用位置頻道。</string>
   <string name="location_permission_granted">✓ 位置權限已授予</string>
   <string name="checking_permissions">正在檢查權限…</string>
   <string name="finding_nearby_channels">正在尋找附近的頻道…</string>
@@ -215,7 +204,6 @@
   <string name="invalid_geohash">無效的地理雜湊</string>
   <string name="teleport">傳送</string>
   <string name="disable_location_services">停用位置服務</string>
-  <string name="enable_location_services">啟用位置服務</string>
   <string name="mesh_label">mesh</string>
   <string name="location_level_block">街區</string>
   <string name="location_level_neighborhood">鄰里</string>
@@ -256,20 +244,10 @@
   <string name="debug_question_mark">？</string>
   <string name="debug_role_server">作為伺服器（我們主機）</string>
   <string name="debug_role_client">作為客戶端（我們連線）</string>
-  <string name="location_services_required">需要位置服務</string>
-  <string name="background_location_settings_tip">請在下一個畫面選擇「一律允許」。</string>
   <string name="open_location_settings">開啟位置設定</string>
-  <string name="location_services_unavailable">位置服務無法使用</string>
-  <string name="enable_bluetooth">啟用藍牙</string>
-  <string name="bluetooth_not_supported">不支援藍牙</string>
-  <string name="continue_btn">繼續</string>
-  <string name="initializing_mesh_network">正在初始化 mesh 網路</string>
-  <string name="dot">。</string>
   <string name="setup_not_complete">設定尚未完成</string>
   <string name="try_again">再試一次</string>
   <string name="open_settings">開啟設定</string>
-  <string name="grant_permissions">授予權限</string>
-  <string name="location_tracking_warning">bitchat 不會追蹤你的位置</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">附近沒有人…</string>
@@ -317,20 +295,6 @@
   <string name="notification_file_generic">📎</string>
   <string name="cd_play_voice">播放</string>
   <string name="cd_pause_voice">暫停</string>
-  <string name="onboarding_privacy">不追蹤。藍牙聊天無需連網；geohash 聊天使用網際網路。</string>
-  <string name="location_privacy_note">bitchat 絕不追蹤你的位置。</string>
-  <string name="perm_granted">已授予</string>
-  <string name="perm_nearby_devices_desc">透過藍牙與附近的人聊天。</string>
-  <string name="perm_location_desc">Android 要求此權限才能掃描藍牙裝置。</string>
-  <string name="perm_wifi_aware_desc">透過 Wi‑Fi 與附近的人聊天。</string>
-  <string name="perm_background_location_desc">應用程式關閉時也能找到附近的人。</string>
-  <string name="perm_notifications_desc">收到私人訊息時通知你。</string>
-  <string name="perm_background_activity_desc">應用程式關閉時保持 mesh 連線。</string>
-  <string name="perm_type_nearby_devices">附近的裝置</string>
-  <string name="perm_type_precise_location">精確位置</string>
-  <string name="perm_type_background_location">背景位置</string>
-  <string name="perm_type_notifications">通知</string>
-  <string name="perm_type_background_activity">背景活動</string>
   <string name="pwd_prompt_title">輸入頻道密碼</string>
   <string name="pwd_prompt_message">頻道 %1$s 受密碼保護。請輸入密碼以加入。</string>
   <string name="pwd_label">密碼</string>
@@ -379,4 +343,18 @@
   <string name="walkie_a11y_next_channel">下一個頻道</string>
   <string name="walkie_a11y_previous_channel">上一個頻道</string>
   <string name="walkie_alone_title">範圍內還沒有人</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">開啟附近聊天</string>
+  <string name="nearby_card_body">透過藍牙傳訊息給身邊的人，不需要網路。</string>
+  <string name="nearby_card_location_note">Android 還需要位置權限才能尋找藍牙裝置。bitchat 絕不會追蹤你。</string>
+  <string name="nearby_off">附近聊天已關閉</string>
+  <string name="nearby_bluetooth_off">藍牙已關閉</string>
+  <string name="nearby_location_off">定位已關閉</string>
+  <string name="turn_on">開啟</string>
+  <string name="not_now">暫時不要</string>
+  <string name="prompt_notifications">想在 %1$s 回覆時收到通知嗎？</string>
+  <string name="prompt_notifications_group">想在 %1$s 有人回覆時收到通知嗎？</string>
+  <string name="prompt_background_activity">關閉 bitchat 後仍保持連線？</string>
+  <string name="location_find_chats_desc">尋找你周圍的聊天</string>
 </resources>

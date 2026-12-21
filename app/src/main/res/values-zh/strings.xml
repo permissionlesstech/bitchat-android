@@ -24,16 +24,7 @@
     <string name="your_network">网络</string>
 
     <!-- 电池优化 -->
-    <string name="battery_optimization_detected">检测到电池优化</string>
-    <string name="battery_optimization_disabled">电池优化已禁用</string>
-    <string name="battery_optimization_checking">正在检查电池优化</string>
-    <string name="battery_optimization_why_disable">为何禁用电池优化？</string>
-    <string name="battery_optimization_explanation">bitchat 在后台运行以保持与附近设备的 mesh 连接。电池优化可能中断连接，导致消息延迟或丢失。\n\n禁用可确保可靠的点对点消息。</string>
-    <string name="battery_optimization_disable_button">禁用电池优化</string>
-    <string name="battery_optimization_note">备注：稍后可在 设置 &gt; 应用 &gt; bitchat &gt; 电池 中更改。</string>
-    <string name="battery_optimization_not_supported_explanation">你的设备不需要电池优化设置。bitchat 将正常运行。</string>
     <string name="retry">重试</string>
-    <string name="skip">跳过</string>
 
     <!-- 通知 -->
     <string name="notification_summary_more">以及另外 %1$d 条</string>
@@ -172,7 +163,6 @@
     <string name="location_channels_title">#地点频道</string>
     <string name="location_channels_desc">使用 geohash 频道与附近的人聊天。仅共享粗略的 geohash，从不共享精确 GPS。为保护隐私，请勿截图或分享此页面。</string>
     <string name="grant_location_permission">授予定位权限</string>
-    <string name="location_permission_denied">定位权限被拒。请在设置中启用以使用地点频道。</string>
     <string name="open_settings">打开设置</string>
     <string name="location_permission_granted">\u2713 已授予定位权限</string>
     <string name="checking_permissions">正在检查权限…</string>
@@ -182,7 +172,6 @@
     <string name="invalid_geohash">无效的 geohash</string>
     <string name="teleport">传送</string>
     <string name="disable_location_services">禁用定位服务</string>
-    <string name="enable_location_services">启用定位服务</string>
     <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">街区</string>
@@ -224,18 +213,9 @@
     <string name="debug_role_client">作为客户端（我们连接）</string>
 
     <!-- 入门屏幕 -->
-    <string name="location_services_required">需要定位服务</string>
     <string name="open_location_settings">打开定位设置</string>
-    <string name="location_services_unavailable">定位服务不可用</string>
-    <string name="enable_bluetooth">启用 Bluetooth</string>
-    <string name="bluetooth_not_supported">不支持 Bluetooth</string>
-    <string name="continue_btn">继续</string>
-    <string name="initializing_mesh_network">正在初始化 mesh 网络</string>
-    <string name="dot">.</string>
     <string name="setup_not_complete">设置未完成</string>
     <string name="try_again">重试</string>
-    <string name="grant_permissions">授予权限</string>
-    <string name="location_tracking_warning">bitchat 不会跟踪你的位置</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">附近无人…</string>
@@ -290,23 +270,6 @@
     <string name="cd_play_voice">播放</string>
     <string name="cd_pause_voice">暂停</string>
 
-    <!-- 权限描述 -->
-    <string name="onboarding_privacy">不追踪。蓝牙聊天无需联网；geohash 聊天使用互联网。</string>
-    <string name="location_privacy_note">bitchat 绝不追踪你的位置。</string>
-    <string name="perm_granted">已授予</string>
-    <string name="perm_nearby_devices_desc">通过蓝牙与附近的人聊天。</string>
-    <string name="perm_location_desc">Android 要求此权限才能扫描蓝牙设备。</string>
-    <string name="perm_wifi_aware_desc">通过 Wi‑Fi 与附近的人聊天。</string>
-    <string name="perm_background_location_desc">应用关闭时也能发现附近的人。</string>
-    <string name="perm_notifications_desc">收到私信时通知你。</string>
-    <string name="perm_background_activity_desc">应用关闭时保持 mesh 连接。</string>
-    <string name="perm_type_nearby_devices">附近设备</string>
-    <string name="perm_type_precise_location">精确位置</string>
-    <string name="perm_type_background_location">后台位置</string>
-    <string name="perm_type_notifications">通知</string>
-    <string name="perm_type_background_activity">后台活动</string>
-    <string name="background_location_settings_tip">请在下一个界面选择“始终允许”。</string>
-
     <!-- 密码提示对话框 -->
     <string name="pwd_prompt_title">输入频道密码</string>
     <string name="pwd_prompt_message">频道 %1$s 已受密码保护。请输入密码以加入。</string>
@@ -326,7 +289,6 @@
     </plurals>
 
   <string name="dismiss">关闭</string>
-    <string name="bluetooth_recommended">建议开启蓝牙</string>
     <string name="mesh_service_notification_content">Mesh 运行中 — %1$d 个节点</string>
 
   <string name="verify_title">验证</string>
@@ -403,4 +365,18 @@
     <string name="walkie_a11y_next_channel">下一个频道</string>
     <string name="walkie_a11y_previous_channel">上一个频道</string>
     <string name="walkie_alone_title">范围内还没有人</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">开启附近聊天</string>
+  <string name="nearby_card_body">通过蓝牙给身边的人发消息，无需联网。</string>
+  <string name="nearby_card_location_note">Android 还需要位置权限才能查找蓝牙设备。bitchat 绝不会跟踪你。</string>
+  <string name="nearby_off">附近聊天已关闭</string>
+  <string name="nearby_bluetooth_off">蓝牙已关闭</string>
+  <string name="nearby_location_off">位置信息已关闭</string>
+  <string name="turn_on">开启</string>
+  <string name="not_now">暂不</string>
+  <string name="prompt_notifications">想在 %1$s 回复时收到通知吗？</string>
+  <string name="prompt_notifications_group">想在 %1$s 有人回复时收到通知吗？</string>
+  <string name="prompt_background_activity">关闭 bitchat 后仍保持在线？</string>
+  <string name="location_find_chats_desc">查找你周围的聊天</string>
 </resources>

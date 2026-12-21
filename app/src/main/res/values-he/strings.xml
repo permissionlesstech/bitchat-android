@@ -3,8 +3,6 @@
     <!-- TODO: Hebrew translations -->
     <!-- Machine-translated (Claude) — pending native-speaker review -->
   <string name="dismiss">סגור</string>
-    <string name="skip">דלג</string>
-    <string name="bluetooth_recommended">מומלץ Bluetooth</string>
     <string name="mesh_service_notification_content">רשת Mesh פועלת — %1$d עמיתים</string>
 
   <string name="verify_title">אימות</string>
@@ -61,14 +59,6 @@
   <string name="no_one_connected">אף אחד לא מחובר</string>
   <string name="emergency_clear_hint">הקש שלוש פעמים כדי למחוק את כל הנתונים</string>
   <string name="your_network">רשת</string>
-  <string name="battery_optimization_detected">זוהה ייעול צריכת סוללה</string>
-  <string name="battery_optimization_disabled">ייעול צריכת סוללה מבוטל</string>
-  <string name="battery_optimization_checking">בודק ייעול צריכת סוללה</string>
-  <string name="battery_optimization_why_disable">מדוע לבטל ייעול צריכת סוללה?</string>
-  <string name="battery_optimization_explanation">bitchat פועל ברקע כדי לשמור על חיבורי רשת Mesh עם מכשירים קרובים. ייעול צריכת סוללה עלול לשבש חיבורים אלה, ולגרום לעיכוב או לאובדן הודעות.\n\nביטול ייעול צריכת הסוללה מבטיח העברת הודעות אמינה בין עמיתים.</string>
-  <string name="battery_optimization_disable_button">בטל ייעול צריכת סוללה</string>
-  <string name="battery_optimization_note">הערה: תוכל לשנות הגדרה זו מאוחר יותר בהגדרות אנדרואיד &gt; אפליקציות &gt; bitchat &gt; סוללה</string>
-  <string name="battery_optimization_not_supported_explanation">המכשיר שלך אינו דורש הגדרות ייעול צריכת סוללה. bitchat יפעל כרגיל.</string>
   <string name="retry">נסה שוב</string>
   <string name="notification_summary_more">ועוד %1$d</string>
   <string name="notification_messages_from_people">%1$d הודעות מ-%2$d אנשים</string>
@@ -210,7 +200,6 @@
   <string name="location_channels_title">#ערוצי מיקום</string>
   <string name="location_channels_desc">שוחח עם אנשים בקרבתך באמצעות ערוצי geohash. משותף רק geohash גס, לעולם לא מיקום GPS מדויק. אל תצלם מסך או תשתף מסך זה כדי להגן על פרטיותך.</string>
   <string name="grant_location_permission">הענק הרשאת מיקום</string>
-  <string name="location_permission_denied">הרשאת המיקום נדחתה. אפשר בהגדרות כדי להשתמש בערוצי מיקום.</string>
   <string name="location_permission_granted">✓ הרשאת מיקום ניתנה</string>
   <string name="checking_permissions">בודק הרשאות...</string>
   <string name="finding_nearby_channels">מחפש ערוצים בקרבת מקום…</string>
@@ -219,7 +208,6 @@
   <string name="invalid_geohash">geohash לא תקין</string>
   <string name="teleport">טלפורט</string>
   <string name="disable_location_services">בטל שירותי מיקום</string>
-  <string name="enable_location_services">אפשר שירותי מיקום</string>
   <string name="mesh_label">mesh</string>
   <string name="location_level_block">רחוב</string>
   <string name="location_level_neighborhood">שכונה</string>
@@ -260,20 +248,10 @@
   <string name="debug_question_mark">?</string>
   <string name="debug_role_server">כשרת (אנחנו מארחים)</string>
   <string name="debug_role_client">כלקוח (אנחנו מתחברים)</string>
-  <string name="location_services_required">נדרשים שירותי מיקום</string>
-  <string name="background_location_settings_tip">יש לבחור „אפשר תמיד” במסך הבא.</string>
   <string name="open_location_settings">פתח הגדרות מיקום</string>
-  <string name="location_services_unavailable">שירותי מיקום אינם זמינים</string>
-  <string name="enable_bluetooth">אפשר Bluetooth</string>
-  <string name="bluetooth_not_supported">Bluetooth אינו נתמך</string>
-  <string name="continue_btn">המשך</string>
-  <string name="initializing_mesh_network">מאתחל רשת Mesh</string>
-  <string name="dot">.</string>
   <string name="setup_not_complete">ההגדרה לא הושלמה</string>
   <string name="try_again">נסה שוב</string>
   <string name="open_settings">פתח הגדרות</string>
-  <string name="grant_permissions">הענק הרשאות</string>
-  <string name="location_tracking_warning">bitchat לא עוקב אחר המיקום שלך</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">אין אף אחד בסביבה...</string>
@@ -321,20 +299,6 @@
   <string name="notification_file_generic">📎</string>
   <string name="cd_play_voice">נגן</string>
   <string name="cd_pause_voice">השהה</string>
-  <string name="onboarding_privacy">ללא מעקב. צ׳אטים ב-Bluetooth פועלים ללא אינטרנט; צ׳אטים של geohash משתמשים באינטרנט.</string>
-  <string name="location_privacy_note">bitchat אף פעם לא עוקב אחר המיקום שלך.</string>
-  <string name="perm_granted">אושר</string>
-  <string name="perm_nearby_devices_desc">צ׳אט עם אנשים קרובים דרך Bluetooth.</string>
-  <string name="perm_location_desc">נדרש על ידי Android לסריקת מכשירי Bluetooth.</string>
-  <string name="perm_wifi_aware_desc">צ׳אט עם אנשים קרובים דרך Wi‑Fi.</string>
-  <string name="perm_background_location_desc">מציאת אנשים כשהאפליקציה סגורה.</string>
-  <string name="perm_notifications_desc">לדעת כשמתקבלת הודעה פרטית.</string>
-  <string name="perm_background_activity_desc">שמירה על חיבורי הרשת כשהאפליקציה סגורה.</string>
-  <string name="perm_type_nearby_devices">מכשירים קרובים</string>
-  <string name="perm_type_precise_location">מיקום מדויק</string>
-  <string name="perm_type_background_location">מיקום ברקע</string>
-  <string name="perm_type_notifications">התראות</string>
-  <string name="perm_type_background_activity">פעילות ברקע</string>
   <string name="pwd_prompt_title">הזן סיסמת ערוץ</string>
   <string name="pwd_prompt_message">הערוץ %1$s מוגן בסיסמה. הזן את הסיסמה כדי להצטרף.</string>
   <string name="pwd_label">סיסמה</string>
@@ -384,4 +348,18 @@
   <string name="walkie_a11y_next_channel">הערוץ הבא</string>
   <string name="walkie_a11y_previous_channel">הערוץ הקודם</string>
   <string name="walkie_alone_title">עדיין אין אף אחד בטווח</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">הפעלת צ׳אט קרוב</string>
+  <string name="nearby_card_body">אפשר לכתוב לאנשים סביבך ב‑Bluetooth, בלי אינטרנט.</string>
+  <string name="nearby_card_location_note">Android צריך גם גישה למיקום כדי למצוא מכשירי Bluetooth. ‏bitchat אף פעם לא עוקב אחריך.</string>
+  <string name="nearby_off">הצ׳אט הקרוב כבוי</string>
+  <string name="nearby_bluetooth_off">ה‑Bluetooth כבוי</string>
+  <string name="nearby_location_off">המיקום כבוי</string>
+  <string name="turn_on">הפעלה</string>
+  <string name="not_now">לא עכשיו</string>
+  <string name="prompt_notifications">לקבל עדכון כשתגיע תשובה מ‑%1$s?</string>
+  <string name="prompt_notifications_group">לקבל עדכון כשמישהו עונה ב‑%1$s?</string>
+  <string name="prompt_background_activity">להישאר זמינים כש‑bitchat סגור?</string>
+  <string name="location_find_chats_desc">מציאת צ׳אטים סביבך</string>
 </resources>

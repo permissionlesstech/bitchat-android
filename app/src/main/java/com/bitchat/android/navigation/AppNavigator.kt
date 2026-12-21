@@ -128,8 +128,8 @@ class AppNavigator @Inject constructor() : Navigator {
 
     /**
      * Transitions the root destination to [desiredRoot], preserving an active [ChatRoute] stack
-     * across temporary non-chat detours (such as Bluetooth turning off and showing
-     * [OnboardingRoute]) so returning to [ChatRoute] restores the user's open screen.
+     * across temporary non-chat detours (such as showing
+     * [StartupErrorRoute]) so returning to [ChatRoute] restores the user's open screen.
      *
      * Transient [SheetRoute] overlays are stripped from the snapshot.
      */

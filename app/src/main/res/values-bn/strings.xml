@@ -24,16 +24,7 @@
     <string name="your_network">নেটওয়ার্ক</string>
 
     <!-- ব্যাটারি অপ্টিমাইজেশন -->
-    <string name="battery_optimization_detected">ব্যাটারি অপ্টিমাইজেশন সনাক্ত</string>
-    <string name="battery_optimization_disabled">ব্যাটারি অপ্টিমাইজেশন নিষ্ক্রিয়</string>
-    <string name="battery_optimization_checking">ব্যাটারি অপ্টিমাইজেশন পরীক্ষা করা হচ্ছে</string>
-    <string name="battery_optimization_why_disable">কেন ব্যাটারি অপ্টিমাইজেশন নিষ্ক্রিয় করবেন?</string>
-    <string name="battery_optimization_explanation">bitchat ব্যাকগ্রাউন্ডে চলে কাছাকাছি ডিভাইসগুলির সাথে মেশ সংযোগ বজায় রাখতে। ব্যাটারি অপ্টিমাইজেশন এই সংযোগগুলি বাধাগ্রস্ত করতে পারে, যার ফলে বার্তা বিলম্বিত বা হারিয়ে যেতে পারে।\n\nব্যাটারি অপ্টিমাইজেশন নিষ্ক্রিয় করা নির্ভরযোগ্য পিয়ার-টু-পিয়ার যোগাযোগ নিশ্চিত করে।</string>
-    <string name="battery_optimization_disable_button">ব্যাটারি অপ্টিমাইজেশন নিষ্ক্রিয় করুন</string>
-    <string name="battery_optimization_note">নোট: আপনি পরে Android Settings &gt; Apps &gt; bitchat &gt; Battery এ এটি পরিবর্তন করতে পারেন।</string>
-    <string name="battery_optimization_not_supported_explanation">আপনার ডিভাইসে ব্যাটারি অপ্টিমাইজেশন সেটিংসের প্রয়োজন নেই। bitchat স্বাভাবিকভাবে চলবে।</string>
     <string name="retry">আবার চেষ্টা করুন</string>
-    <string name="skip">এড়িয়ে যান</string>
 
     <!-- বিজ্ঞপ্তি -->
     <string name="notification_summary_more">এবং %1$d আরো</string>
@@ -179,7 +170,6 @@
     <string name="location_channels_title">#অবস্থান চ্যানেল</string>
     <string name="location_channels_desc">জিওহ্যাশ চ্যানেলের মাধ্যমে আপনার কাছাকাছি মানুষদের সাথে চ্যাট করুন। শুধুমাত্র রূঢ় জিওহ্যাশ শেয়ার করা হয়, সঠিক GPS ডেটা নয়। গোপনীয়তার জন্য দয়া করে এই ভিউ স্ক্রিনশট করবেন না বা শেয়ার করবেন না।</string>
     <string name="grant_location_permission">অবস্থান অনুমতি দিন</string>
-    <string name="location_permission_denied">অবস্থান অনুমতি প্রত্যাখ্যাত। অবস্থান চ্যানেল ব্যবহার করতে সেটিংসে সক্ষম করুন।</string>
     <string name="open_settings">সেটিংস খুলুন</string>
     <string name="location_permission_granted">\u2713 অবস্থান অনুমতি দেওয়া হয়েছে</string>
     <string name="checking_permissions">অনুমতি পরীক্ষা করা হচ্ছে …</string>
@@ -189,7 +179,6 @@
     <string name="invalid_geohash">অবৈধ জিওহ্যাশ</string>
     <string name="teleport">টেলিপোর্ট</string>
     <string name="disable_location_services">অবস্থান সেবা নিষ্ক্রিয় করুন</string>
-    <string name="enable_location_services">অবস্থান সেবা সক্রিয় করুন</string>
     <string name="mesh_label">মেশ</string>
     <string name="location_level_block">ব্লক</string>
     <string name="location_level_neighborhood">আশপাশ</string>
@@ -233,17 +222,9 @@
     <string name="debug_role_client">ক্লায়েন্ট হিসেবে (আমরা সংযোগ করি)</string>
 
     <!-- অনবোর্ডিং স্ক্রিন -->
-    <string name="location_services_required">অবস্থান সেবা প্রয়োজন</string>
     <string name="open_location_settings">অবস্থান সেটিংস খুলুন</string>
-    <string name="location_services_unavailable">অবস্থান সেবা অনুপলব্ধ</string>
-    <string name="enable_bluetooth">ব্লুটুথ সক্রিয় করুন</string>
-    <string name="bluetooth_not_supported">ব্লুটুথ সমর্থিত নয়</string>
-    <string name="continue_btn">চালিয়ে যান</string>
-    <string name="initializing_mesh_network">মেশ নেটওয়ার্ক শুরু করা হচ্ছে</string>
     <string name="setup_not_complete">সেটআপ সম্পূর্ণ নয়</string>
     <string name="try_again">আবার চেষ্টা করুন</string>
-    <string name="grant_permissions">অনুমতি দিন</string>
-    <string name="location_tracking_warning">bitchat আপনার অবস্থান ট্র্যাক করে না</string>
     <string name="nobody_around">কেউ আশেপাশে নেই …</string>
     <string name="you_suffix"> (আপনি)</string>
     <string name="type_a_message_placeholder">বার্তা টাইপ করুন …</string>
@@ -280,23 +261,6 @@
     <string name="cd_play_voice">প্লে করুন</string>
     <string name="cd_pause_voice">বিরাম</string>
 
-    <!-- অনুমতি বিবরণ -->
-    <string name="onboarding_privacy">কোনো ট্র্যাকিং নেই। ব্লুটুথ চ্যাট অফলাইনে চলে; geohash চ্যাট ইন্টারনেট ব্যবহার করে।</string>
-    <string name="location_privacy_note">bitchat কখনও আপনার অবস্থান ট্র্যাক করে না।</string>
-    <string name="perm_granted">অনুমোদিত</string>
-    <string name="perm_nearby_devices_desc">ব্লুটুথে কাছের মানুষের সঙ্গে চ্যাট করুন।</string>
-    <string name="perm_location_desc">ব্লুটুথ ডিভাইস স্ক্যান করতে Android-এর এটি প্রয়োজন।</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi-তে কাছের মানুষের সঙ্গে চ্যাট করুন।</string>
-    <string name="perm_background_location_desc">অ্যাপ বন্ধ থাকলেও মানুষ খুঁজুন।</string>
-    <string name="perm_notifications_desc">ব্যক্তিগত বার্তা এলে জানুন।</string>
-    <string name="perm_background_activity_desc">অ্যাপ বন্ধ থাকলেও মেশ সংযোগ চালু রাখুন।</string>
-    <string name="perm_type_nearby_devices">কাছাকাছি ডিভাইস</string>
-    <string name="perm_type_precise_location">সঠিক অবস্থান</string>
-    <string name="perm_type_background_location">ব্যাকগ্রাউন্ড অবস্থান</string>
-    <string name="perm_type_notifications">বিজ্ঞপ্তি</string>
-    <string name="perm_type_background_activity">ব্যাকগ্রাউন্ড কার্যকলাপ</string>
-    <string name="background_location_settings_tip">পরের স্ক্রিনে “সব সময় অনুমতি দিন” বেছে নিন।</string>
-
     <!-- পাসওয়ার্ড ডায়ালগ -->
     <string name="pwd_prompt_title">চ্যানেল পাসওয়ার্ড লিখুন</string>
     <string name="pwd_prompt_message">চ্যানেল %1$s পাসওয়ার্ড দিয়ে সুরক্ষিত। যোগ দিতে পাসওয়ার্ড লিখুন।</string>
@@ -315,7 +279,6 @@
         <item quantity="other">%d জন</item>
     </plurals>
 
-    <string name="bluetooth_recommended">ব্লুটুথ প্রস্তাবিত</string>
     <string name="mesh_service_notification_content">মেশ চলছে — %1$d পিয়ার</string>
 
   <string name="verify_title">verify</string>
@@ -392,4 +355,18 @@
     <string name="walkie_a11y_next_channel">পরের চ্যানেল</string>
     <string name="walkie_a11y_previous_channel">আগের চ্যানেল</string>
     <string name="walkie_alone_title">এখনও কেউ রেঞ্জে নেই</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">কাছাকাছি চ্যাট চালু করুন</string>
+  <string name="nearby_card_body">ব্লুটুথে আশেপাশের মানুষকে বার্তা পাঠান। ইন্টারনেট লাগে না।</string>
+  <string name="nearby_card_location_note">ব্লুটুথ ডিভাইস খুঁজতে Android-এর অবস্থানের অনুমতিও লাগে। bitchat কখনও আপনাকে ট্র্যাক করে না।</string>
+  <string name="nearby_off">কাছাকাছি চ্যাট বন্ধ আছে</string>
+  <string name="nearby_bluetooth_off">ব্লুটুথ বন্ধ আছে</string>
+  <string name="nearby_location_off">অবস্থান বন্ধ আছে</string>
+  <string name="turn_on">চালু করুন</string>
+  <string name="not_now">এখন নয়</string>
+  <string name="prompt_notifications">%1$s উত্তর দিলে জানতে চান?</string>
+  <string name="prompt_notifications_group">%1$s-এ কেউ উত্তর দিলে জানতে চান?</string>
+  <string name="prompt_background_activity">bitchat বন্ধ থাকলেও যোগাযোগে থাকতে চান?</string>
+  <string name="location_find_chats_desc">আশেপাশের চ্যাট খুঁজুন</string>
 </resources>

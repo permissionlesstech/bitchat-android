@@ -73,10 +73,9 @@ import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.services.VerificationService
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -314,13 +313,12 @@ private fun MyQrTabContent(
     }
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun ScanTabContent(
     accent: Color,
     onScan: (String) -> Unit
 ) {
-    val permissionState = rememberPermissionState(android.Manifest.permission.CAMERA)
+    val permissionState = rememberPermissionRequester(CameraPermission)
     
     Column(
         modifier = Modifier
@@ -329,7 +327,7 @@ private fun ScanTabContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (permissionState.status.isGranted) {
+        if (permissionState.isGranted) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -392,11 +390,13 @@ private fun ScanTabContent(
                 )
                 Spacer(modifier = Modifier.height(32.dp))
                 Button(
-                    onClick = { permissionState.launchPermissionRequest() },
+                    onClick = permissionState::request,
                     colors = ButtonDefaults.buttonColors(containerColor = accent)
                 ) {
                     Text(
-                        text = stringResource(R.string.verify_request_camera),
+                        text = stringResource(
+                            if (permissionState.isBlocked) R.string.open_settings else R.string.verify_request_camera
+                        ),
                         fontFamily = BitchatFontFamily
                     )
                 }

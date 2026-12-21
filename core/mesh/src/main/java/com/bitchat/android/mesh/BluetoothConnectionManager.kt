@@ -2,6 +2,7 @@ package com.bitchat.android.mesh
 
 import android.bluetooth.*
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.bitchat.android.model.RoutedPacket
 import com.bitchat.android.protocol.BitchatPacket
@@ -18,7 +19,7 @@ class BluetoothConnectionManager(
     private val context: Context, 
     private val myPeerID: String,
     private val fragmentManager: FragmentManager? = null,
-    requireLocationPermission: Boolean = true,
+    requireLocationPermission: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
 ) {
     
     companion object {

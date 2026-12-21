@@ -106,10 +106,10 @@ You have complete control:
 
 ## Location Data & Permissions
 
-To provide the core functionality of bitchat, we access your device's location data. This access is necessary for the following specific purposes:
+bitchat asks for location only when you use a feature that needs it, and never for access in the background:
 
-### 1. Bluetooth Low Energy (BLE) Scanning
-- **Why we need it:** The Android operating system requires Location permission to scan for nearby Bluetooth LE devices (especially on Android 11 and lower). This is a system-level requirement because Bluetooth scans can theoretically be used to derive location.
+### 1. Bluetooth Low Energy (BLE) Scanning (Android 11 and lower only)
+- **Why we need it:** Android 11 and lower require Location permission to scan for nearby Bluetooth LE devices. This is a system-level requirement because Bluetooth scans can theoretically be used to derive location. On Android 12 and newer, nearby chat needs no location access, and bitchat declares to the system that it never derives location from Bluetooth scans.
 - **How we use it:** We use this permission strictly to discover other bitchat peers nearby for the "Bluetooth Mesh Chat" mode.
 - **Privacy protection:** We do not record or store your location during this process. The data is processed instantaneously by the Android system to facilitate the connection.
 

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Machine-translated (Claude) — pending native-speaker review -->
 <resources>
-        <string name="skip">Skip</string>
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">மெஷ் இயங்குகிறது — %1$d பியர்ஸ்</string>
 
   <string name="verify_title">சரிபார்</string>
@@ -59,14 +57,6 @@
   <string name="no_one_connected">யாரும் இணைக்கப்படவில்லை</string>
   <string name="emergency_clear_hint">அனைத்து தரவையும் அழிக்க மூன்று முறை தட்டவும்</string>
   <string name="your_network">நெட்வொர்க்</string>
-  <string name="battery_optimization_detected">பேட்டரி ஆப்டிமைசேஷன் கண்டறியப்பட்டது</string>
-  <string name="battery_optimization_disabled">பேட்டரி ஆப்டிமைசேஷன் முடக்கப்பட்டது</string>
-  <string name="battery_optimization_checking">பேட்டரி ஆப்டிமைசேஷனைச் சரிபார்க்கிறது</string>
-  <string name="battery_optimization_why_disable">பேட்டரி ஆப்டிமைசேஷனை ஏன் முடக்க வேண்டும்?</string>
-  <string name="battery_optimization_explanation">அருகிலுள்ள சாதனங்களுடன் மெஷ் நெட்வொர்க் இணைப்புகளைப் பராமரிக்க bitchat பின்னணியில் இயங்குகிறது. பேட்டரி ஆப்டிமைசேஷன் இந்த இணைப்புகளை தடுக்கலாம், இதனால் செய்திகள் தாமதமாகலாம் அல்லது தவறவிடப்படலாம்.\n\nபேட்டரி ஆப்டிமைசேஷனை முடக்குவது நம்பகமான பியர்-டு-பியர் செய்தி அனுப்புதலை உறுதி செய்கிறது.</string>
-  <string name="battery_optimization_disable_button">பேட்டரி ஆப்டிமைசேஷனை முடக்கு</string>
-  <string name="battery_optimization_note">குறிப்பு: Android அமைப்புகள் &gt; ஆப்ஸ் &gt; bitchat &gt; பேட்டரி என்பதில் இந்த அமைப்பை பின்னர் மாற்றலாம்</string>
-  <string name="battery_optimization_not_supported_explanation">உங்கள் சாதனத்திற்கு பேட்டரி ஆப்டிமைசேஷன் அமைப்புகள் தேவையில்லை. bitchat சாதாரணமாக இயங்கும்.</string>
   <string name="retry">மீண்டும் முயற்சி</string>
   <string name="notification_summary_more">மற்றும் %1$d மேலும்</string>
   <string name="notification_messages_from_people">%2$d நபர்களிடமிருந்து %1$d செய்திகள்</string>
@@ -211,7 +201,6 @@
   <string name="location_channels_title">#இருப்பிட சேனல்கள்</string>
   <string name="location_channels_desc">ஜியோஹாஷ் சேனல்களைப் பயன்படுத்தி உங்களுக்கு அருகிலுள்ளவர்களுடன் அரட்டையடியுங்கள். ஒரு தோராயமான ஜியோஹாஷ் மட்டுமே பகிரப்படும், துல்லியமான ஜிபிஎஸ் ஒருபோதும் இல்லை. உங்கள் தனியுரிமையைப் பாதுகாக்க இந்த திரையை ஸ்க்ரீன்ஷாட் எடுக்காதீர்கள் அல்லது பகிர வேண்டாம்.</string>
   <string name="grant_location_permission">இருப்பிட அனுமதி வழங்கு</string>
-  <string name="location_permission_denied">இருப்பிட அனுமதி மறுக்கப்பட்டது. இருப்பிட சேனல்களைப் பயன்படுத்த அமைப்புகளில் இயக்கவும்.</string>
   <string name="location_permission_granted">✓ இருப்பிட அனுமதி வழங்கப்பட்டது</string>
   <string name="checking_permissions">அனுமதிகளைச் சரிபார்க்கிறது…</string>
   <string name="finding_nearby_channels">அருகிலுள்ள சேனல்களைக் கண்டறிகிறது…</string>
@@ -220,7 +209,6 @@
   <string name="invalid_geohash">தவறான ஜியோஹாஷ்</string>
   <string name="teleport">டெலிபோர்ட்</string>
   <string name="disable_location_services">இருப்பிட சேவைகளை முடக்கு</string>
-  <string name="enable_location_services">இருப்பிட சேவைகளை இயக்கு</string>
   <string name="mesh_label">மெஷ்</string>
   <string name="location_level_block">பிளாக்</string>
   <string name="location_level_neighborhood">அக்கம்</string>
@@ -262,20 +250,10 @@
   <string name="debug_question_mark">?</string>
   <string name="debug_role_server">சர்வராக (நாங்கள் ஹோஸ்ட் செய்கிறோம்)</string>
   <string name="debug_role_client">கிளையன்டாக (நாங்கள் இணைக்கிறோம்)</string>
-  <string name="location_services_required">இருப்பிட சேவைகள் தேவை</string>
-  <string name="background_location_settings_tip">அடுத்த திரையில் “எப்போதும் அனுமதி” என்பதைத் தேர்ந்தெடுக்கவும்.</string>
   <string name="open_location_settings">இருப்பிட அமைப்புகளைத் திற</string>
-  <string name="location_services_unavailable">இருப்பிட சேவைகள் கிடைக்கவில்லை</string>
-  <string name="enable_bluetooth">Bluetooth ஐ இயக்கு</string>
-  <string name="bluetooth_not_supported">Bluetooth ஆதரிக்கப்படவில்லை</string>
-  <string name="continue_btn">தொடரவும்</string>
-  <string name="initializing_mesh_network">மெஷ் நெட்வொர்க்கைத் தொடங்குகிறது</string>
-  <string name="dot">.</string>
   <string name="setup_not_complete">அமைப்பு முடிக்கப்படவில்லை</string>
   <string name="try_again">மீண்டும் முயற்சி</string>
   <string name="open_settings">அமைப்புகளைத் திற</string>
-  <string name="grant_permissions">அனுமதிகளை வழங்கு</string>
-  <string name="location_tracking_warning">bitchat உங்கள் இருப்பிடத்தை கண்காணிக்காது</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">யாரும் அருகில் இல்லை…</string>
@@ -323,20 +301,6 @@
   <string name="notification_file_generic">📎</string>
   <string name="cd_play_voice">இயக்கு</string>
   <string name="cd_pause_voice">இடைநிறுத்து</string>
-  <string name="onboarding_privacy">கண்காணிப்பு இல்லை. புளூடூத் அரட்டைகள் ஆஃப்லைனில் இயங்கும்; geohash அரட்டைகள் இணையத்தைப் பயன்படுத்தும்.</string>
-  <string name="location_privacy_note">bitchat உங்கள் இருப்பிடத்தை ஒருபோதும் கண்காணிக்காது.</string>
-  <string name="perm_granted">அனுமதிக்கப்பட்டது</string>
-  <string name="perm_nearby_devices_desc">புளூடூத் மூலம் அருகில் உள்ளவர்களுடன் அரட்டையடிக்கவும்.</string>
-  <string name="perm_location_desc">புளூடூத் சாதனங்களைத் தேட Android-க்கு இது தேவை.</string>
-  <string name="perm_wifi_aware_desc">Wi‑Fi மூலம் அருகில் உள்ளவர்களுடன் அரட்டையடிக்கவும்.</string>
-  <string name="perm_background_location_desc">ஆப் மூடியிருக்கும்போதும் நபர்களைக் கண்டறியவும்.</string>
-  <string name="perm_notifications_desc">தனிப்பட்ட செய்தி வரும்போது அறியவும்.</string>
-  <string name="perm_background_activity_desc">ஆப் மூடியிருக்கும்போதும் மெஷ் இணைப்புகளைத் தக்கவைக்கவும்.</string>
-  <string name="perm_type_nearby_devices">அருகிலுள்ள சாதனங்கள்</string>
-  <string name="perm_type_precise_location">துல்லியமான இருப்பிடம்</string>
-  <string name="perm_type_background_location">பின்னணி இருப்பிடம்</string>
-  <string name="perm_type_notifications">அறிவிப்புகள்</string>
-  <string name="perm_type_background_activity">பின்னணிச் செயல்பாடு</string>
   <string name="pwd_prompt_title">சேனல் கடவுச்சொல்லை உள்ளிடவும்</string>
   <string name="pwd_prompt_message">%1$s சேனல் கடவுச்சொல் பாதுகாக்கப்பட்டுள்ளது. சேர கடவுச்சொல்லை உள்ளிடவும்.</string>
   <string name="pwd_label">கடவுச்சொல்</string>
@@ -381,4 +345,18 @@
   <string name="walkie_a11y_next_channel">அடுத்த சேனல்</string>
   <string name="walkie_a11y_previous_channel">முந்தைய சேனல்</string>
   <string name="walkie_alone_title">இன்னும் யாரும் வரம்பில் இல்லை</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">அருகிலுள்ள அரட்டையை இயக்கு</string>
+  <string name="nearby_card_body">புளூடூத் மூலம் உங்களைச் சுற்றியுள்ளவர்களுக்குச் செய்தி அனுப்புங்கள். இணையம் தேவையில்லை.</string>
+  <string name="nearby_card_location_note">புளூடூத் சாதனங்களைக் கண்டறிய Android-க்கு இருப்பிட அணுகலும் தேவை. bitchat உங்களை ஒருபோதும் கண்காணிக்காது.</string>
+  <string name="nearby_off">அருகிலுள்ள அரட்டை முடக்கத்தில் உள்ளது</string>
+  <string name="nearby_bluetooth_off">புளூடூத் முடக்கத்தில் உள்ளது</string>
+  <string name="nearby_location_off">இருப்பிடம் முடக்கத்தில் உள்ளது</string>
+  <string name="turn_on">இயக்கு</string>
+  <string name="not_now">இப்போது வேண்டாம்</string>
+  <string name="prompt_notifications">%1$s பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_notifications_group">%1$s-இல் யாராவது பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
+  <string name="prompt_background_activity">bitchat மூடியிருக்கும்போதும் தொடர்பில் இருக்கவா?</string>
+  <string name="location_find_chats_desc">உங்களைச் சுற்றியுள்ள அரட்டைகளைக் கண்டறியுங்கள்</string>
 </resources>

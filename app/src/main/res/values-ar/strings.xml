@@ -24,16 +24,7 @@
     <string name="your_network">شبكتك</string>
 
     <!-- تحسين البطارية -->
-    <string name="battery_optimization_detected">تم اكتشاف تحسين البطارية</string>
-    <string name="battery_optimization_disabled">تحسين البطارية معطّل</string>
-    <string name="battery_optimization_checking">جارٍ التحقق من تحسين البطارية</string>
-    <string name="battery_optimization_why_disable">لماذا تعطيل تحسين البطارية؟</string>
-    <string name="battery_optimization_explanation">تعمل bitchat في الخلفية للحفاظ على اتصالات الشبكة المتشابكة مع الأجهزة القريبة. قد يقطع تحسين البطارية هذه الاتصالات مما يؤدي إلى تأخير الرسائل أو فقدانها.\n\nيساعد تعطيل تحسين البطارية في ضمان اتصال موثوق بين النظراء.</string>
-    <string name="battery_optimization_disable_button">تعطيل تحسين البطارية</string>
-    <string name="battery_optimization_note">ملاحظة: يمكنك تغيير ذلك لاحقًا من إعدادات أندرويد &gt; التطبيقات &gt; bitchat &gt; البطارية.</string>
-    <string name="battery_optimization_not_supported_explanation">جهازك لا يحتاج إلى إعدادات تحسين البطارية. ستعمل bitchat بشكل طبيعي.</string>
     <string name="retry">إعادة المحاولة</string>
-    <string name="skip">تخطي</string>
 
     <!-- الإشعارات -->
     <string name="notification_summary_more">و%1$d إضافية</string>
@@ -183,7 +174,6 @@
     <string name="location_channels_title">#قنوات الموقع</string>
     <string name="location_channels_desc">دردش مع أشخاص قريبين منك عبر قنوات geohash. تتم مشاركة geohash تقريبي فقط، وليس بيانات GPS الدقيقة. للحفاظ على خصوصيتك، لا تلتقط لقطات شاشة ولا تشارك هذه الشاشة.</string>
     <string name="grant_location_permission">منح إذن الموقع</string>
-    <string name="location_permission_denied">تم رفض إذن الموقع. فعّله من الإعدادات لاستخدام قنوات الموقع.</string>
     <string name="open_settings">فتح الإعدادات</string>
     <string name="location_permission_granted">\u2713 تم منح إذن الموقع</string>
     <string name="checking_permissions">جارٍ التحقق من الأذونات…</string>
@@ -193,7 +183,6 @@
     <string name="invalid_geohash">geohash غير صالح</string>
     <string name="teleport">انتقال</string>
     <string name="disable_location_services">تعطيل خدمات الموقع</string>
-    <string name="enable_location_services">تمكين خدمات الموقع</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">مربّع سكني</string>
     <string name="location_level_neighborhood">حيّ</string>
@@ -237,17 +226,9 @@
     <string name="debug_role_client">كعميل (نحن نتصل)</string>
 
     <!-- شاشات البدء -->
-    <string name="location_services_required">خدمات الموقع مطلوبة</string>
     <string name="open_location_settings">فتح إعدادات الموقع</string>
-    <string name="location_services_unavailable">خدمات الموقع غير متاحة</string>
-    <string name="enable_bluetooth">تفعيل البلوتوث</string>
-    <string name="bluetooth_not_supported">البلوتوث غير مدعوم</string>
-    <string name="continue_btn">متابعة</string>
-    <string name="initializing_mesh_network">جارٍ تهيئة شبكة mesh</string>
     <string name="setup_not_complete">الإعداد غير مكتمل</string>
     <string name="try_again">حاول مرة أخرى</string>
-    <string name="grant_permissions">منح الأذونات</string>
-    <string name="location_tracking_warning">bitchat لا يتتبع موقعك</string>
     <string name="nobody_around">لا أحد هنا…</string>
     <string name="you_suffix"> (أنت)</string>
     <string name="type_a_message_placeholder">اكتب رسالة…</string>
@@ -284,23 +265,6 @@
     <string name="cd_play_voice">تشغيل</string>
     <string name="cd_pause_voice">إيقاف مؤقت</string>
 
-    <!-- أوصاف الأذونات -->
-    <string name="onboarding_privacy">بلا تتبّع. محادثات البلوتوث تعمل دون إنترنت، ومحادثات geohash تستخدم الإنترنت.</string>
-    <string name="location_privacy_note">لا يتتبّع bitchat موقعك أبدًا.</string>
-    <string name="perm_granted">ممنوح</string>
-    <string name="perm_nearby_devices_desc">الدردشة مع القريبين منك عبر البلوتوث.</string>
-    <string name="perm_location_desc">يشترطه Android للبحث عن أجهزة البلوتوث.</string>
-    <string name="perm_wifi_aware_desc">الدردشة مع القريبين منك عبر Wi‑Fi.</string>
-    <string name="perm_background_location_desc">العثور على الأشخاص والتطبيق مغلق.</string>
-    <string name="perm_notifications_desc">معرفة وصول رسالة خاصة إليك.</string>
-    <string name="perm_background_activity_desc">إبقاء اتصالات الشبكة نشطة والتطبيق مغلق.</string>
-    <string name="perm_type_nearby_devices">الأجهزة القريبة</string>
-    <string name="perm_type_precise_location">موقع دقيق</string>
-    <string name="perm_type_background_location">الموقع في الخلفية</string>
-    <string name="perm_type_notifications">إشعارات</string>
-    <string name="perm_type_background_activity">النشاط في الخلفية</string>
-    <string name="background_location_settings_tip">اختر «السماح طوال الوقت» في الشاشة التالية.</string>
-
     <!-- مربع كلمة المرور -->
     <string name="pwd_prompt_title">أدخل كلمة مرور القناة</string>
     <string name="pwd_prompt_message">القناة %1$s محمية بكلمة مرور. أدخل كلمة المرور للانضمام.</string>
@@ -320,7 +284,6 @@
     </plurals>
 
   <string name="dismiss">إغلاق</string>
-    <string name="bluetooth_recommended">بلوتوث موصى به</string>
     <string name="mesh_service_notification_content">الشبكة تعمل — %1$d أقران</string>
 
   <string name="verify_title">verify</string>
@@ -397,4 +360,18 @@
     <string name="walkie_a11y_next_channel">القناة التالية</string>
     <string name="walkie_a11y_previous_channel">القناة السابقة</string>
     <string name="walkie_alone_title">لا أحد في النطاق بعد</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">تشغيل الدردشة القريبة</string>
+  <string name="nearby_card_body">راسِل من حولك عبر البلوتوث دون الحاجة إلى إنترنت.</string>
+  <string name="nearby_card_location_note">يحتاج Android أيضًا إلى الوصول إلى الموقع للعثور على أجهزة البلوتوث. لا يتتبّعك bitchat أبدًا.</string>
+  <string name="nearby_off">الدردشة القريبة متوقفة</string>
+  <string name="nearby_bluetooth_off">البلوتوث متوقف</string>
+  <string name="nearby_location_off">الموقع متوقف</string>
+  <string name="turn_on">تشغيل</string>
+  <string name="not_now">ليس الآن</string>
+  <string name="prompt_notifications">هل تريد معرفة متى يرد %1$s؟</string>
+  <string name="prompt_notifications_group">هل تريد معرفة متى يرد أحد في %1$s؟</string>
+  <string name="prompt_background_activity">هل تريد أن تبقى متاحًا عند إغلاق bitchat؟</string>
+  <string name="location_find_chats_desc">اعثر على دردشات من حولك</string>
 </resources>

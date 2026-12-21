@@ -65,6 +65,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.model.BitchatMessageType
+import com.bitchat.android.model.OwnMessages
 import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -72,6 +73,7 @@ import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.nostr.AccountNostrConversations
 import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
+import com.bitchat.android.onboarding.AccessPromptsViewModel
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import com.bitchat.android.util.hexEncodedString
@@ -1740,6 +1742,7 @@ fun PrivateChatSheet(
     isPresented: Boolean,
     peerID: String,
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onDismiss: () -> Unit,
     onShowSecurityVerification: (String) -> Unit = { viewModel.showSecurityVerificationSheet() },
     onOpenWalkieTalkie: (com.bitchat.android.ui.walkie.WalkieTarget.Direct) -> Unit = {}
@@ -1996,6 +1999,19 @@ fun PrivateChatSheet(
                             messageText = resolved
                         }
                     }
+
+                    val myPeerID = viewModel.meshServiceFacade.myPeerID
+                    val awaitingReply = remember(messages, nickname, isGroupConversation) {
+                        messages.any(
+                            OwnMessages.matcher(myPeerID, nickname.takeUnless { isGroupConversation })
+                        )
+                    }
+                    NotificationPrompt(
+                        viewModel = accessPrompts,
+                        conversationName = group?.name ?: displayName,
+                        isGroup = isGroupConversation,
+                        awaitingReply = awaitingReply
+                    )
 
                     ChatInputSection(
                         messageText = messageText,

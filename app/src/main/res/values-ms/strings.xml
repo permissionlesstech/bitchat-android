@@ -21,16 +21,7 @@
     <string name="your_network">Rangkaian</string>
 
     <!-- Battery Optimization Strings -->
-    <string name="battery_optimization_detected">Pengoptimuman Bateri Dikesan</string>
-    <string name="battery_optimization_disabled">Pengoptimuman Bateri Dilumpuhkan</string>
-    <string name="battery_optimization_checking">Menyemak Pengoptimuman Bateri</string>
-    <string name="battery_optimization_why_disable">Kenapa lumpuhkan pengoptimuman bateri?</string>
-    <string name="battery_optimization_explanation">bitchat berjalan di latar belakang untuk mengekalkan sambungan rangkaian mesh dengan peranti berdekatan. Pengoptimuman bateri boleh mengganggu sambungan ini, menyebabkan mesej lewat atau terlepas.\n\nMelumpuhkan pengoptimuman bateri memastikan pemesejan rakan-ke-rakan yang boleh dipercayai.</string>
-    <string name="battery_optimization_disable_button">Lumpuhkan Pengoptimuman Bateri</string>
-    <string name="battery_optimization_note">Nota: Anda boleh menukar tetapan ini kemudian dalam Tetapan Android > Apl > bitchat > Bateri</string>
-    <string name="battery_optimization_not_supported_explanation">Peranti anda tidak memerlukan tetapan pengoptimuman bateri. bitchat akan berjalan seperti biasa.</string>
     <string name="retry">Cuba Lagi</string>
-  <string name="skip">Skip</string>
 
   <!-- Notifications -->
   <string name="notification_summary_more">dan %1$d lagi</string>
@@ -181,12 +172,10 @@
     <string name="action_private_message_title">mesej %1$s</string>
     <string name="action_private_message_subtitle">hantar mesej peribadi</string>
 
-
   <!-- Location channels sheet -->
   <string name="location_channels_title">#saluran lokasi</string>
   <string name="location_channels_desc">berbual dengan orang berdekatan anda menggunakan saluran geohash. hanya geohash kasar dikongsi, tidak sekali-kali gps tepat. jangan ambil tangkapan skrin atau kongsi skrin ini untuk melindungi privasi anda.</string>
   <string name="grant_location_permission">berikan kebenaran lokasi</string>
-  <string name="location_permission_denied">kebenaran lokasi ditolak. aktifkan dalam tetapan untuk menggunakan saluran lokasi.</string>
 
   <string name="location_permission_granted">✓ kebenaran lokasi diberikan</string>
   <string name="checking_permissions">menyemak kebenaran...</string>
@@ -196,7 +185,6 @@
   <string name="invalid_geohash">geohash tidak sah</string>
   <string name="teleport">teleport</string>
   <string name="disable_location_services">lumpuhkan perkhidmatan lokasi</string>
-  <string name="enable_location_services">aktifkan perkhidmatan lokasi</string>
   <string name="mesh_label">mesh</string>
   <string name="location_level_block">blok</string>
   <string name="location_level_neighborhood">kejiranan</string>
@@ -281,20 +269,10 @@
   <string name="debug_role_client">sebagai klien (kami sambung)</string>
 
   <!-- Onboarding screens -->
-  <string name="location_services_required">Perkhidmatan Lokasi Diperlukan</string>
-  <string name="background_location_settings_tip">Pilih “Benarkan sepanjang masa” pada skrin seterusnya.</string>
   <string name="open_location_settings">Buka Tetapan Lokasi</string>
-  <string name="location_services_unavailable">Perkhidmatan Lokasi Tidak Tersedia</string>
-  <string name="enable_bluetooth">Aktifkan Bluetooth</string>
-  <string name="bluetooth_not_supported">Bluetooth Tidak Disokong</string>
-  <string name="continue_btn">Teruskan</string>
-  <string name="initializing_mesh_network">Memulakan rangkaian mesh</string>
-  <string name="dot">.</string>
   <string name="setup_not_complete">Persediaan Tidak Lengkap</string>
   <string name="try_again">Cuba Lagi</string>
   <string name="open_settings">Buka Tetapan</string>
-  <string name="grant_permissions">Berikan Kebenaran</string>
-  <string name="location_tracking_warning">bitchat TIDAK menjejaki lokasi anda</string>
   <string name="at_symbol">@</string>
   <string name="channel_count_prefix"> · ⧉ </string>
   <string name="nobody_around">tiada sesiapa berdekatan...</string>
@@ -349,22 +327,6 @@
   <string name="cd_play_voice">Main</string>
   <string name="cd_pause_voice">Jeda</string>
 
-  <!-- Permission descriptions -->
-  <string name="onboarding_privacy">Tiada penjejakan. Sembang Bluetooth kekal luar talian; sembang geohash menggunakan internet.</string>
-  <string name="location_privacy_note">bitchat tidak pernah menjejak lokasi anda.</string>
-  <string name="perm_granted">Dibenarkan</string>
-  <string name="perm_nearby_devices_desc">Bersembang dengan orang berdekatan melalui Bluetooth.</string>
-  <string name="perm_location_desc">Android memerlukannya untuk mengimbas peranti Bluetooth.</string>
-  <string name="perm_wifi_aware_desc">Bersembang dengan orang berdekatan melalui Wi‑Fi.</string>
-  <string name="perm_background_location_desc">Cari orang semasa aplikasi ditutup.</string>
-  <string name="perm_notifications_desc">Ketahui apabila anda menerima mesej peribadi.</string>
-  <string name="perm_background_activity_desc">Kekalkan sambungan mesh semasa aplikasi ditutup.</string>
-  <string name="perm_type_nearby_devices">Peranti Berdekatan</string>
-  <string name="perm_type_precise_location">Lokasi Tepat</string>
-  <string name="perm_type_background_location">Lokasi Latar Belakang</string>
-  <string name="perm_type_notifications">Pemberitahuan</string>
-  <string name="perm_type_background_activity">Aktiviti Latar Belakang</string>
-
   <!-- Password prompt dialog -->
   <string name="pwd_prompt_title">Masukkan Kata Laluan Saluran</string>
   <string name="pwd_prompt_message">Saluran %1$s dilindungi kata laluan. Masukkan kata laluan untuk menyertai.</string>
@@ -382,7 +344,6 @@
     <item quantity="other">%d orang</item>
   </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Disyorkan</string>
     <string name="about_language">Bahasa</string>
     <string name="about_app_language">Bahasa aplikasi</string>
     <string name="about_system_default">Lalai sistem</string>
@@ -421,4 +382,18 @@
   <string name="walkie_a11y_next_channel">Saluran seterusnya</string>
   <string name="walkie_a11y_previous_channel">Saluran sebelumnya</string>
   <string name="walkie_alone_title">Belum ada sesiapa dalam julat</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">Hidupkan sembang berdekatan</string>
+  <string name="nearby_card_body">Hantar mesej kepada orang di sekeliling anda melalui Bluetooth. Tanpa internet.</string>
+  <string name="nearby_card_location_note">Android juga memerlukan akses lokasi untuk mencari peranti Bluetooth. bitchat tidak pernah menjejaki anda.</string>
+  <string name="nearby_off">Sembang berdekatan dimatikan</string>
+  <string name="nearby_bluetooth_off">Bluetooth dimatikan</string>
+  <string name="nearby_location_off">Lokasi dimatikan</string>
+  <string name="turn_on">Hidupkan</string>
+  <string name="not_now">Bukan sekarang</string>
+  <string name="prompt_notifications">Mahu tahu apabila %1$s membalas?</string>
+  <string name="prompt_notifications_group">Mahu tahu apabila seseorang membalas dalam %1$s?</string>
+  <string name="prompt_background_activity">Kekal boleh dihubungi apabila bitchat ditutup?</string>
+  <string name="location_find_chats_desc">Cari sembang di sekeliling anda</string>
 </resources>

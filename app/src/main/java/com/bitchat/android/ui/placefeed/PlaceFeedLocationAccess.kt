@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -21,18 +22,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitchat.android.R
 import com.bitchat.android.geohash.LocationChannelManager
 
-/** What still stands between the user and nearby cells, for the picker's "Use my location" row. */
-internal enum class PlaceFeedLocationBlocker {
+/** What still stands between the user and nearby cells, for the "Use my location" row. */
+internal enum class PlaceFeedLocationBlocker(@StringRes val description: Int) {
     /** Nothing the system needs: tapping asks for permission or turns the app toggle on. */
-    NONE,
+    NONE(R.string.place_feed_enable_location_desc),
 
     /** Runtime permission was denied without "ask again"; only app settings can grant it. */
-    PERMISSION_BLOCKED,
+    PERMISSION_BLOCKED(R.string.open_settings),
 
     /** Permission is granted but device location is off. */
-    SYSTEM_LOCATION_OFF
+    SYSTEM_LOCATION_OFF(R.string.open_location_settings)
 }
 
 @Immutable
@@ -47,10 +49,10 @@ internal val LocationPermissions = arrayOf(
 )
 
 /**
- * The "Use my location" flow, following the location sheet's gates: runtime permission first
+ * The "Use my location" flow, shared with the location sheet: runtime permission first
  * (or app settings once it is permanently denied), then system location, and the app's own
  * location toggle only once permission is actually granted. State is re-synced on every resume
- * while the Place Feed is shown, so returning from Settings picks up what changed there.
+ * while it is shown, so returning from Settings picks up what changed there.
  *
  * Location is only requested after the user taps the row; resuming never starts it on its own.
  */
@@ -126,7 +128,6 @@ internal fun rememberPlaceFeedLocationAccess(
     }
 }
 
-/** Same destination as the location sheet's "Open Settings" for a denied permission. */
 internal fun openAppDetailsSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = Uri.fromParts("package", context.packageName, null)

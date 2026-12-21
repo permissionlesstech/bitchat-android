@@ -39,11 +39,15 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.onboarding.AccessPrompt
+import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.onboarding.NearbyStatus
 import com.bitchat.android.ui.media.FullScreenImageViewer
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.reactions.ReactionPickerHost
@@ -62,6 +66,7 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
 @Composable
 fun ChatScreen(
     viewModel: ChatViewModel,
+    accessPrompts: AccessPromptsViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
     onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
     onOpenLocationChannels: () -> Unit = {},
@@ -204,6 +209,19 @@ fun ChatScreen(
         displayMessages, knownMentionPeers, conversationKey
     )
 
+    // Nearby chat is offered right where its messages would be: a card while the timeline is empty,
+    // a slim banner once there is something to read or the user has said "not now".
+    val access by accessPrompts.state.collectAsStateWithLifecycle()
+    val nearbySwitch = rememberNearbySwitch(accessPrompts, access.nearby)
+    val nearbyMissing = access.nearby != NearbyStatus.READY &&
+        (currentChannel != null || selectedLocationChannel !is ChannelID.Location)
+    val showNearbyBanner = nearbyMissing && (access.nearbyMinimized || displayMessages.isNotEmpty())
+    val showNearbyCard = nearbyMissing && !showNearbyBanner
+    LifecycleResumeEffect(accessPrompts) {
+        accessPrompts.refresh()
+        onPauseOrDispose { }
+    }
+
     // Determine whether to show media buttons (only hide in geohash location chats)
     val showMediaButtons = when {
         currentChannel != null -> true
@@ -223,6 +241,7 @@ fun ChatScreen(
         // heights are reserved as list padding instead of as layout space. The composer's height
         // varies (suggestion rows, wrapped lines), so it is measured rather than assumed.
         var composerHeight by remember { mutableStateOf(0.dp) }
+        var nearbyBannerHeight by remember { mutableStateOf(0.dp) }
         val density = LocalDensity.current
 
         // Main content area that responds to keyboard/window insets
@@ -254,7 +273,7 @@ fun ChatScreen(
                 conversationKey = conversationKey,
                 replyLabels = replyLabels,
                 contentPadding = PaddingValues(
-                    top = statusBarHeight + headerHeight,
+                    top = statusBarHeight + headerHeight + nearbyBannerHeight,
                     bottom = composerHeight
                 ),
                 forceScrollToBottom = forceScrollToBottom,
@@ -307,6 +326,37 @@ fun ChatScreen(
                 }
             )
 
+            // Held through the exit animation, when the status already reads as resolved.
+            var shownNearbyStatus by remember { mutableStateOf(access.nearby) }
+            if (nearbyMissing) shownNearbyStatus = access.nearby
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showNearbyCard,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(top = statusBarHeight + headerHeight, bottom = composerHeight),
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS))
+            ) {
+                NearbyCard(
+                    status = shownNearbyStatus,
+                    nearbySwitch = nearbySwitch,
+                    onNotNow = { accessPrompts.onDeclined(AccessPrompt.NEARBY) },
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showNearbyBanner,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = statusBarHeight + headerHeight)
+                    .onSizeChanged { nearbyBannerHeight = with(density) { it.height.toDp() } },
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) + expandVertically(),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically()
+            ) {
+                NearbyBanner(status = shownNearbyStatus, nearbySwitch = nearbySwitch)
+            }
+
             // Input area - overlays the bottom of the conversation
         // Bridge file share from lower-level input to ViewModel
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -315,12 +365,15 @@ fun ChatScreen(
         }
     }
 
-    ChatInputSection(
+    Column(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .onSizeChanged { size ->
                 composerHeight = with(density) { size.height.toDp() }
-            },
+            }
+    ) {
+    BackgroundActivityPrompt(accessPrompts)
+    ChatInputSection(
         messageText = messageText,
         onMessageTextChange = { newText: TextFieldValue ->
             messageText = newText
@@ -392,6 +445,7 @@ fun ChatScreen(
                 replyAccent = replyAccent,
                 onCancelReply = { viewModel.cancelReply(composerKey) }
             )
+    }
           }
         }
 

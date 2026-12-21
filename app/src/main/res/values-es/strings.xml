@@ -24,16 +24,7 @@
     <string name="your_network">Tu red</string>
 
     <!-- Optimización de batería -->
-    <string name="battery_optimization_detected">Optimización de batería detectada</string>
-    <string name="battery_optimization_disabled">Optimización de batería deshabilitada</string>
-    <string name="battery_optimization_checking">Verificando optimización de batería</string>
-    <string name="battery_optimization_why_disable">¿Por qué deshabilitar la optimización de batería?</string>
-    <string name="battery_optimization_explanation">bitchat funciona en segundo plano para mantener conexiones de red mesh con dispositivos cercanos. La optimización de batería puede interrumpir estas conexiones, causando que los mensajes lleguen tarde o se pierdan.\n\nDeshabilitar la optimización de batería asegura una comunicación peer-to-peer confiable.</string>
-    <string name="battery_optimization_disable_button">Deshabilitar optimización de batería</string>
-    <string name="battery_optimization_note">Nota: Puedes cambiar esto más tarde en Configuración de Android > Apps > bitchat > Batería.</string>
-    <string name="battery_optimization_not_supported_explanation">Tu dispositivo no requiere configuraciones de optimización de batería. bitchat funcionará normalmente.</string>
     <string name="retry">Reintentar</string>
-    <string name="skip">Omitir</string>
 
     <!-- Notificaciones -->
     <string name="notification_summary_more">y %1$d más</string>
@@ -180,7 +171,6 @@
     <string name="location_channels_title">#Canales de ubicación</string>
     <string name="location_channels_desc">Chatea con personas cerca de ti a través de canales geohash. Solo se comparte un geohash aproximado, nunca datos GPS exactos. Para preservar tu privacidad, no tomes capturas de pantalla ni compartas esta pantalla.</string>
     <string name="grant_location_permission">Otorgar permiso de ubicación</string>
-    <string name="location_permission_denied">Permiso de ubicación denegado. Habilítalo en configuraciones para usar canales de ubicación.</string>
     <string name="open_settings">Abrir configuraciones</string>
     <string name="location_permission_granted">\u2713 Permiso de ubicación otorgado</string>
     <string name="checking_permissions">Verificando permisos…</string>
@@ -190,7 +180,6 @@
     <string name="invalid_geohash">Geohash inválido</string>
     <string name="teleport">teletransportar</string>
     <string name="disable_location_services">Deshabilitar servicios de ubicación</string>
-    <string name="enable_location_services">Habilitar servicios de ubicación</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">Cuadra</string>
     <string name="location_level_neighborhood">Barrio</string>
@@ -234,17 +223,9 @@
     <string name="debug_role_client">como cliente (nosotros conectamos)</string>
 
     <!-- Pantallas de incorporación -->
-    <string name="location_services_required">Servicios de ubicación requeridos</string>
     <string name="open_location_settings">Abrir configuraciones de ubicación</string>
-    <string name="location_services_unavailable">Servicios de ubicación no disponibles</string>
-    <string name="enable_bluetooth">Habilitar Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth no soportado</string>
-    <string name="continue_btn">Continuar</string>
-    <string name="initializing_mesh_network">Inicializando red mesh</string>
     <string name="setup_not_complete">Configuración no completada</string>
     <string name="try_again">Intentar de nuevo</string>
-    <string name="grant_permissions">Otorgar permisos</string>
-    <string name="location_tracking_warning">bitchat NO rastrea tu ubicación</string>
     <string name="nobody_around">nadie por aquí…</string>
     <string name="you_suffix"> (tú)</string>
     <string name="type_a_message_placeholder">Escribe un mensaje…</string>
@@ -281,23 +262,6 @@
     <string name="cd_play_voice">Reproducir</string>
     <string name="cd_pause_voice">Pausar</string>
 
-    <!-- Descripciones de permisos -->
-    <string name="onboarding_privacy">Sin rastreo. Los chats por Bluetooth no usan internet; los de geohash sí.</string>
-    <string name="location_privacy_note">bitchat nunca rastrea tu ubicación.</string>
-    <string name="perm_granted">Concedido</string>
-    <string name="perm_nearby_devices_desc">Chatea con personas cercanas por Bluetooth.</string>
-    <string name="perm_location_desc">Android la exige para buscar dispositivos Bluetooth.</string>
-    <string name="perm_wifi_aware_desc">Chatea con personas cercanas por Wi‑Fi.</string>
-    <string name="perm_background_location_desc">Encuentra personas con la app cerrada.</string>
-    <string name="perm_notifications_desc">Entérate cuando recibas un mensaje privado.</string>
-    <string name="perm_background_activity_desc">Mantén las conexiones de la red con la app cerrada.</string>
-    <string name="perm_type_nearby_devices">Dispositivos cercanos</string>
-    <string name="perm_type_precise_location">Ubicación precisa</string>
-    <string name="perm_type_background_location">Ubicación en segundo plano</string>
-    <string name="perm_type_notifications">Notificaciones</string>
-    <string name="perm_type_background_activity">Actividad en segundo plano</string>
-    <string name="background_location_settings_tip">Elige «Permitir todo el tiempo» en la siguiente pantalla.</string>
-
     <!-- Diálogo de contraseña -->
     <string name="pwd_prompt_title">Ingresar contraseña del canal</string>
     <string name="pwd_prompt_message">El canal %1$s está protegido con contraseña. Ingresa la contraseña para unirte.</string>
@@ -317,7 +281,6 @@
     </plurals>
 
   <string name="dismiss">cerrar</string>
-    <string name="bluetooth_recommended">Bluetooth recomendado</string>
     <string name="mesh_service_notification_content">Mesh en ejecución — %1$d pares</string>
 
   <string name="verify_title">verificar</string>
@@ -394,4 +357,18 @@
     <string name="walkie_a11y_next_channel">Canal siguiente</string>
     <string name="walkie_a11y_previous_channel">Canal anterior</string>
     <string name="walkie_alone_title">Aún no hay nadie al alcance</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">Activar el chat cercano</string>
+  <string name="nearby_card_body">Escribe a la gente a tu alrededor por Bluetooth. Sin internet.</string>
+  <string name="nearby_card_location_note">Android también necesita acceso a la ubicación para encontrar dispositivos Bluetooth. bitchat nunca te rastrea.</string>
+  <string name="nearby_off">El chat cercano está desactivado</string>
+  <string name="nearby_bluetooth_off">El Bluetooth está desactivado</string>
+  <string name="nearby_location_off">La ubicación está desactivada</string>
+  <string name="turn_on">Activar</string>
+  <string name="not_now">Ahora no</string>
+  <string name="prompt_notifications">¿Quieres saber cuándo responde %1$s?</string>
+  <string name="prompt_notifications_group">¿Quieres saber cuándo alguien responde en %1$s?</string>
+  <string name="prompt_background_activity">¿Seguir disponible cuando bitchat esté cerrado?</string>
+  <string name="location_find_chats_desc">Encuentra chats a tu alrededor</string>
 </resources>

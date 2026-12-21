@@ -24,16 +24,7 @@
     <string name="your_network">آپ کا نیٹ ورک</string>
 
     <!-- بیٹری کی اصلاح -->
-    <string name="battery_optimization_detected">بیٹری کی اصلاح کا پتہ چلا</string>
-    <string name="battery_optimization_disabled">بیٹری کی اصلاح بند ہے</string>
-    <string name="battery_optimization_checking">بیٹری کی اصلاح چیک کر رہے ہیں</string>
-    <string name="battery_optimization_why_disable">بیٹری کی اصلاح کیوں بند کریں؟</string>
-    <string name="battery_optimization_explanation">bitchat قریبی آلات کے ساتھ میش کنیکشن برقرار رکھنے کے لیے پس منظر میں چلتا ہے۔ بیٹری کی اصلاح ان کنیکشنز کو خراب کر سکتی ہے، جس سے پیغامات دیر سے پہنچیں یا کھو جائیں۔\n\nبیٹری کی اصلاح بند کرنا قابل اعتماد پیئر‑ٹو‑پیئر کمیونیکیشن کو یقینی بناتا ہے۔</string>
-    <string name="battery_optimization_disable_button">بیٹری کی اصلاح بند کریں</string>
-    <string name="battery_optimization_note">نوٹ: آپ بعد میں Android سیٹنگز &gt; ایپس &gt; bitchat &gt; بیٹری میں اسے تبدیل کر سکتے ہیں۔</string>
-    <string name="battery_optimization_not_supported_explanation">آپ کے آلے کو بیٹری کی اصلاح کی سیٹنگز کی ضرورت نہیں۔ bitchat عام طور پر چلے گا۔</string>
     <string name="retry">دوبارہ کوشش کریں</string>
-    <string name="skip">چھوڑیں</string>
 
     <!-- نوٹیفیکیشنز -->
     <string name="notification_summary_more">اور %1$d مزید</string>
@@ -179,7 +170,6 @@
     <string name="location_channels_title">#مقام چینلز</string>
     <string name="location_channels_desc">geohash چینلز کے ذریعے اپنے قریب کے لوگوں سے چیٹ کریں۔ صرف ایک مبہم geohash شیئر کیا جاتا ہے، کبھی درست GPS ڈیٹا نہیں۔ اپنی پرائیویسی کے لیے، اس اسکرین کا اسکرین شاٹ نہ لیں اور اسے شیئر نہ کریں۔</string>
     <string name="grant_location_permission">مقام کی اجازت دیں</string>
-    <string name="location_permission_denied">مقام کی اجازت منع کی گئی۔ مقام چینلز استعمال کرنے کے لیے سیٹنگز میں فعال کریں۔</string>
     <string name="open_settings">سیٹنگز کھولیں</string>
     <string name="location_permission_granted">\u2713 مقام کی اجازت دی گئی</string>
     <string name="checking_permissions">اجازات چیک کر رہے ہیں…</string>
@@ -189,7 +179,6 @@
     <string name="invalid_geohash">غلط geohash</string>
     <string name="teleport">ٹیلی پورٹ</string>
     <string name="disable_location_services">مقام کی خدمات بند کریں</string>
-    <string name="enable_location_services">مقام کی خدمات چالو کریں</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">محلہ</string>
@@ -233,17 +222,9 @@
     <string name="debug_role_client">کلائنٹ کے طور پر (ہم کنیکٹ کرتے ہیں)</string>
 
     <!-- آن بورڈنگ اسکرینز -->
-    <string name="location_services_required">مقام کی خدمات ضروری</string>
     <string name="open_location_settings">مقام سیٹنگز کھولیں</string>
-    <string name="location_services_unavailable">مقام کی خدمات دستیاب نہیں</string>
-    <string name="enable_bluetooth">Bluetooth فعال کریں</string>
-    <string name="bluetooth_not_supported">Bluetooth تعاون یافتہ نہیں</string>
-    <string name="continue_btn">جاری رکھیں</string>
-    <string name="initializing_mesh_network">میش نیٹ ورک شروع کر رہے ہیں</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نہیں</string>
     <string name="try_again">دوبارہ کوشش کریں</string>
-    <string name="grant_permissions">اجازات دیں</string>
-    <string name="location_tracking_warning">bitchat آپ کا مقام ٹریک نہیں کرتا</string>
     <string name="nobody_around">یہاں کوئی نہیں…</string>
     <string name="you_suffix"> (آپ)</string>
     <string name="type_a_message_placeholder">پیغام لکھیں…</string>
@@ -280,23 +261,6 @@
     <string name="cd_play_voice">چلائیں</string>
     <string name="cd_pause_voice">روکیں</string>
 
-    <!-- اجازات کی تفصیل -->
-    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ بلوٹوتھ چیٹس آف لائن رہتی ہیں؛ geohash چیٹس انٹرنیٹ استعمال کرتی ہیں۔</string>
-    <string name="location_privacy_note">bitchat کبھی آپ کے مقام کو ٹریک نہیں کرتا۔</string>
-    <string name="perm_granted">اجازت مل گئی</string>
-    <string name="perm_nearby_devices_desc">بلوٹوتھ کے ذریعے قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_location_desc">بلوٹوتھ آلات تلاش کرنے کے لیے Android کو اس کی ضرورت ہے۔</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi کے ذریعے قریبی لوگوں سے چیٹ کریں۔</string>
-    <string name="perm_background_location_desc">ایپ بند ہونے پر بھی لوگوں کو تلاش کریں۔</string>
-    <string name="perm_notifications_desc">نجی پیغام آنے پر جانیں۔</string>
-    <string name="perm_background_activity_desc">ایپ بند ہونے پر بھی میش کنکشن برقرار رکھیں۔</string>
-    <string name="perm_type_nearby_devices">قریبی آلات</string>
-    <string name="perm_type_precise_location">درست مقام</string>
-    <string name="perm_type_background_location">پس منظر میں مقام</string>
-    <string name="perm_type_notifications">نوٹیفیکیشنز</string>
-    <string name="perm_type_background_activity">پس منظر کی سرگرمی</string>
-    <string name="background_location_settings_tip">اگلی اسکرین پر “ہر وقت اجازت دیں” منتخب کریں۔</string>
-
     <!-- پاس ورڈ ڈائیلاگ -->
     <string name="pwd_prompt_title">چینل پاس ورڈ داخل کریں</string>
     <string name="pwd_prompt_message">چینل %1$s پاس ورڈ سے محفوظ ہے۔ شامل ہونے کے لیے پاس ورڈ داخل کریں۔</string>
@@ -316,7 +280,6 @@
     </plurals>
 
   <string name="dismiss">بند کریں</string>
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">میش چل رہا ہے — %1$d ساتھی</string>
 
   <string name="verify_title">verify</string>
@@ -393,4 +356,18 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">ابھی کوئی رینج میں نہیں</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">قریبی چیٹ آن کریں</string>
+  <string name="nearby_card_body">بلوٹوتھ کے ذریعے اپنے آس پاس کے لوگوں کو پیغام بھیجیں۔ انٹرنیٹ کی ضرورت نہیں۔</string>
+  <string name="nearby_card_location_note">بلوٹوتھ آلات تلاش کرنے کے لیے Android کو مقام تک رسائی بھی درکار ہے۔ bitchat کبھی آپ کو ٹریک نہیں کرتا۔</string>
+  <string name="nearby_off">قریبی چیٹ بند ہے</string>
+  <string name="nearby_bluetooth_off">بلوٹوتھ بند ہے</string>
+  <string name="nearby_location_off">مقام بند ہے</string>
+  <string name="turn_on">آن کریں</string>
+  <string name="not_now">ابھی نہیں</string>
+  <string name="prompt_notifications">کیا آپ جاننا چاہتے ہیں جب %1$s جواب دے؟</string>
+  <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں جواب دے؟</string>
+  <string name="prompt_background_activity">bitchat بند ہونے پر بھی رابطے میں رہیں؟</string>
+  <string name="location_find_chats_desc">اپنے آس پاس کی چیٹس تلاش کریں</string>
 </resources>

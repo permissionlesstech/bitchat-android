@@ -24,16 +24,7 @@
     <string name="your_network">เครือข่ายของคุณ</string>
 
     <!-- การเพิ่มประสิทธิภาพแบตเตอรี่ -->
-    <string name="battery_optimization_detected">ตรวจพบการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_disabled">ปิดการเพิ่มประสิทธิภาพแบตเตอรี่แล้ว</string>
-    <string name="battery_optimization_checking">กำลังตรวจสอบการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_why_disable">ทำไมต้องปิดการเพิ่มประสิทธิภาพแบตเตอรี่?</string>
-    <string name="battery_optimization_explanation">bitchat ทำงานเบื้องหลังเพื่อคงการเชื่อมต่อแบบเมชกับอุปกรณ์ใกล้เคียง การเพิ่มประสิทธิภาพแบตเตอรี่อาจขัดจังหวะการเชื่อมต่อเหล่านี้ ทำให้ข้อความล่าช้าหรือสูญหาย\n\nการปิดการเพิ่มประสิทธิภาพแบตเตอรี่ช่วยให้การสื่อสารแบบเพียร์ทูเพียร์เชื่อถือได้</string>
-    <string name="battery_optimization_disable_button">ปิดการเพิ่มประสิทธิภาพแบตเตอรี่</string>
-    <string name="battery_optimization_note">หมายเหตุ: คุณสามารถเปลี่ยนได้ภายหลังที่ การตั้งค่า Android &gt; แอป &gt; bitchat &gt; แบตเตอรี่</string>
-    <string name="battery_optimization_not_supported_explanation">อุปกรณ์ของคุณไม่ต้องการการตั้งค่าการเพิ่มประสิทธิภาพแบตเตอรี่ bitchat จะทำงานตามปกติ</string>
     <string name="retry">ลองอีกครั้ง</string>
-    <string name="skip">ข้าม</string>
 
     <!-- การแจ้งเตือน -->
     <string name="notification_summary_more">และอีก %1$d</string>
@@ -178,7 +169,6 @@
     <string name="location_channels_title">#ช่องตามตำแหน่ง</string>
     <string name="location_channels_desc">แชทกับผู้คนใกล้คุณผ่านช่อง geohash จะแชร์เฉพาะ geohash โดยคร่าว ๆ เท่านั้น ไม่ใช่ข้อมูล GPS ที่แม่นยำ เพื่อคุ้มครองความเป็นส่วนตัวของคุณ โปรดอย่าถ่ายภาพหน้าจอหรือแชร์หน้าจอนี้</string>
     <string name="grant_location_permission">ให้สิทธิ์ตำแหน่ง</string>
-    <string name="location_permission_denied">ปฏิเสธสิทธิ์ตำแหน่ง เปิดใช้งานในการตั้งค่าเพื่อใช้ช่องตามตำแหน่ง</string>
     <string name="open_settings">เปิดการตั้งค่า</string>
     <string name="location_permission_granted">\u2713 อนุญาตตำแหน่งแล้ว</string>
     <string name="checking_permissions">กำลังตรวจสอบสิทธิ์…</string>
@@ -188,7 +178,6 @@
     <string name="invalid_geohash">geohash ไม่ถูกต้อง</string>
     <string name="teleport">เทเลพอร์ต</string>
     <string name="disable_location_services">ปิดบริการตำแหน่ง</string>
-    <string name="enable_location_services">เปิดบริการตำแหน่ง</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">บล็อก</string>
     <string name="location_level_neighborhood">ละแวกใกล้เคียง</string>
@@ -232,17 +221,9 @@
     <string name="debug_role_client">ในบทบาทไคลเอนต์ (เราเชื่อมต่อ)</string>
 
     <!-- หน้าจอเริ่มต้นใช้งาน -->
-    <string name="location_services_required">ต้องใช้บริการตำแหน่ง</string>
     <string name="open_location_settings">เปิดการตั้งค่าตำแหน่ง</string>
-    <string name="location_services_unavailable">ไม่สามารถใช้บริการตำแหน่งได้</string>
-    <string name="enable_bluetooth">เปิดบลูทูธ</string>
-    <string name="bluetooth_not_supported">ไม่รองรับบลูทูธ</string>
-    <string name="continue_btn">ดำเนินการต่อ</string>
-    <string name="initializing_mesh_network">กำลังเริ่มต้นเครือข่ายเมช</string>
     <string name="setup_not_complete">ตั้งค่าไม่เสร็จสมบูรณ์</string>
     <string name="try_again">ลองอีกครั้ง</string>
-    <string name="grant_permissions">ให้สิทธิ์</string>
-    <string name="location_tracking_warning">bitchat ไม่ติดตามตำแหน่งของคุณ</string>
     <string name="nobody_around">ไม่มีใครอยู่ใกล้…</string>
     <string name="you_suffix"> (คุณ)</string>
     <string name="type_a_message_placeholder">พิมพ์ข้อความ…</string>
@@ -279,23 +260,6 @@
     <string name="cd_play_voice">เล่น</string>
     <string name="cd_pause_voice">หยุดชั่วคราว</string>
 
-    <!-- คำอธิบายสิทธิ์ -->
-    <string name="onboarding_privacy">ไม่มีการติดตาม แชตผ่านบลูทูธทำงานแบบออฟไลน์ ส่วนแชต geohash ใช้อินเทอร์เน็ต</string>
-    <string name="location_privacy_note">bitchat ไม่เคยติดตามตำแหน่งของคุณ</string>
-    <string name="perm_granted">อนุญาตแล้ว</string>
-    <string name="perm_nearby_devices_desc">แชตกับคนใกล้เคียงผ่านบลูทูธ</string>
-    <string name="perm_location_desc">Android กำหนดให้ใช้เพื่อสแกนหาอุปกรณ์บลูทูธ</string>
-    <string name="perm_wifi_aware_desc">แชตกับคนใกล้เคียงผ่าน Wi‑Fi</string>
-    <string name="perm_background_location_desc">ค้นหาผู้คนขณะปิดแอป</string>
-    <string name="perm_notifications_desc">รับรู้เมื่อมีข้อความส่วนตัว</string>
-    <string name="perm_background_activity_desc">คงการเชื่อมต่อเครือข่ายเมชไว้ขณะปิดแอป</string>
-    <string name="perm_type_nearby_devices">อุปกรณ์ใกล้เคียง</string>
-    <string name="perm_type_precise_location">ตำแหน่งที่แม่นยำ</string>
-    <string name="perm_type_background_location">ตำแหน่งในเบื้องหลัง</string>
-    <string name="perm_type_notifications">การแจ้งเตือน</string>
-    <string name="perm_type_background_activity">กิจกรรมในเบื้องหลัง</string>
-    <string name="background_location_settings_tip">เลือก “อนุญาตตลอดเวลา” ในหน้าจอถัดไป</string>
-
     <!-- กล่องโต้ตอบรหัสผ่าน -->
     <string name="pwd_prompt_title">ป้อนรหัสผ่านของช่อง</string>
     <string name="pwd_prompt_message">ช่อง %1$s มีการป้องกันด้วยรหัสผ่าน ป้อนรหัสผ่านเพื่อเข้าร่วม</string>
@@ -314,7 +278,6 @@
         <item quantity="other">%d คน</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">Mesh กำลังทำงาน — %1$d เพื่อน</string>
 
   <string name="verify_title">verify</string>
@@ -391,4 +354,18 @@
     <string name="walkie_a11y_next_channel">ช่องถัดไป</string>
     <string name="walkie_a11y_previous_channel">ช่องก่อนหน้า</string>
     <string name="walkie_alone_title">ยังไม่มีใครอยู่ในระยะ</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">เปิดแชทใกล้เคียง</string>
+  <string name="nearby_card_body">ส่งข้อความถึงคนรอบตัวผ่านบลูทูธ ไม่ต้องใช้อินเทอร์เน็ต</string>
+  <string name="nearby_card_location_note">Android ต้องใช้สิทธิ์เข้าถึงตำแหน่งเพื่อค้นหาอุปกรณ์บลูทูธด้วย bitchat ไม่เคยติดตามคุณ</string>
+  <string name="nearby_off">แชทใกล้เคียงปิดอยู่</string>
+  <string name="nearby_bluetooth_off">บลูทูธปิดอยู่</string>
+  <string name="nearby_location_off">ตำแหน่งปิดอยู่</string>
+  <string name="turn_on">เปิด</string>
+  <string name="not_now">ไว้ทีหลัง</string>
+  <string name="prompt_notifications">อยากรู้ไหมเมื่อ %1$s ตอบกลับ?</string>
+  <string name="prompt_notifications_group">อยากรู้ไหมเมื่อมีคนตอบใน %1$s?</string>
+  <string name="prompt_background_activity">ให้ติดต่อคุณได้แม้ปิด bitchat อยู่ไหม?</string>
+  <string name="location_find_chats_desc">ค้นหาแชทรอบตัวคุณ</string>
 </resources>

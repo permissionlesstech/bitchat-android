@@ -19,16 +19,7 @@
     <string name="emergency_clear_hint">Tüm verileri silmek için üç kez dokun</string>
     <string name="your_network">Ağ</string>
 
-    <string name="battery_optimization_detected">Pil optimizasyonu algılandı</string>
-    <string name="battery_optimization_disabled">Pil optimizasyonu devre dışı</string>
-    <string name="battery_optimization_checking">Pil optimizasyonu kontrol ediliyor</string>
-    <string name="battery_optimization_why_disable">Neden devre dışı bırakmalı?</string>
-    <string name="battery_optimization_explanation">bitchat yakındaki cihazlarla mesh bağlantısını sürdürmek için arka planda çalışır. Pil optimizasyonu bu bağlantıları kesebilir ve mesajlar gecikebilir/ kaybolabilir.\n\nDevre dışı bırakmak güvenilir eşler arası mesajlaşmayı sağlar.</string>
-    <string name="battery_optimization_disable_button">Optimizasyonu kapat</string>
-    <string name="battery_optimization_note">Not: Daha sonra Ayarlar &gt; Uygulamalar &gt; bitchat &gt; Pil üzerinden değiştirebilirsin.</string>
-    <string name="battery_optimization_not_supported_explanation">Cihazının pil optimizasyonu ayarlarına ihtiyacı yok. bitchat normal çalışır.</string>
     <string name="retry">Yeniden dene</string>
-    <string name="skip">Atla</string>
 
     <string name="notification_summary_more">ve %1$d daha</string>
     <string name="notification_messages_from_people">%2$d kişiden %1$d mesaj</string>
@@ -159,7 +150,6 @@
     <string name="location_channels_title">#konum kanalları</string>
     <string name="location_channels_desc">yakındaki insanlarla geohash kanallarıyla sohbet et. yalnızca kabaca geohash paylaşılır, kesin gps asla değil. gizliliğin için ekran görüntüsü alma ve paylaşma.</string>
     <string name="grant_location_permission">konum izni ver</string>
-    <string name="location_permission_denied">konum izni reddedildi. konum kanalları için ayarlardan etkinleştir.</string>
     <string name="open_settings">Ayarları aç</string>
     <string name="location_permission_granted">\u2713 konum izni verildi</string>
     <string name="checking_permissions">izinler kontrol ediliyor…</string>
@@ -169,7 +159,6 @@
     <string name="invalid_geohash">geçersiz geohash</string>
     <string name="teleport">teleport</string>
     <string name="disable_location_services">konum servislerini kapat</string>
-    <string name="enable_location_services">konum servislerini aç</string>
     <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">blok</string>
@@ -209,18 +198,9 @@
     <string name="debug_role_server">sunucu olarak (barındırıyoruz)</string>
     <string name="debug_role_client">istemci olarak (bağlanıyoruz)</string>
 
-    <string name="location_services_required">Konum servisleri gerekli</string>
     <string name="open_location_settings">Konum ayarlarını aç</string>
-    <string name="location_services_unavailable">Konum servisleri kullanılamıyor</string>
-    <string name="enable_bluetooth">Bluetooth’u aç</string>
-    <string name="bluetooth_not_supported">Bluetooth desteklenmiyor</string>
-    <string name="continue_btn">Devam</string>
-    <string name="initializing_mesh_network">Mesh ağı başlatılıyor</string>
-    <string name="dot">.</string>
     <string name="setup_not_complete">Kurulum tamamlanmadı</string>
     <string name="try_again">Yeniden dene</string>
-    <string name="grant_permissions">İzin ver</string>
-    <string name="location_tracking_warning">bitchat konumunu takip etmez</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">yakında kimse yok…</string>
@@ -271,23 +251,6 @@
     <string name="cd_play_voice">Oynat</string>
     <string name="cd_pause_voice">Duraklat</string>
 
-    <string name="onboarding_privacy">Takip yok. Bluetooth sohbetleri çevrimdışı kalır; geohash sohbetleri interneti kullanır.</string>
-    <string name="location_privacy_note">bitchat konumunuzu asla takip etmez.</string>
-    <string name="perm_granted">İzin verildi</string>
-    <string name="perm_nearby_devices_desc">Yakındaki kişilerle Bluetooth üzerinden sohbet edin.</string>
-    <string name="perm_location_desc">Android, Bluetooth cihazlarını taramak için bunu zorunlu kılar.</string>
-    <string name="perm_wifi_aware_desc">Yakındaki kişilerle Wi‑Fi üzerinden sohbet edin.</string>
-    <string name="perm_background_location_desc">Uygulama kapalıyken kişileri bulun.</string>
-    <string name="perm_notifications_desc">Özel mesaj aldığınızda haberiniz olsun.</string>
-    <string name="perm_background_activity_desc">Uygulama kapalıyken mesh bağlantılarını koruyun.</string>
-    <string name="perm_type_nearby_devices">Yakın cihazlar</string>
-    <string name="perm_type_precise_location">Hassas konum</string>
-    <string name="perm_type_background_location">Arka Plan Konumu</string>
-    <string name="perm_type_notifications">Bildirimler</string>
-    <string name="perm_type_background_activity">Arka Plan Etkinliği</string>
-    <string name="background_location_settings_tip">Sonraki ekranda “Her zaman izin ver” seçeneğini belirleyin.</string>
-
-
     <string name="pwd_prompt_title">Kanal parolasını gir</string>
     <string name="pwd_prompt_message">%1$s kanalı parolalıdır. Katılmak için parola gir.</string>
     <string name="pwd_label">Parola</string>
@@ -303,7 +266,6 @@
         <item quantity="other">%d kişi</item>
     </plurals>
   <string name="dismiss">kapat</string>
-    <string name="bluetooth_recommended">Bluetooth Önerilir</string>
     <string name="mesh_service_notification_content">Mesh çalışıyor — %1$d eş</string>
 
   <string name="verify_title">verify</string>
@@ -380,4 +342,18 @@
     <string name="walkie_a11y_next_channel">Sonraki kanal</string>
     <string name="walkie_a11y_previous_channel">Önceki kanal</string>
     <string name="walkie_alone_title">Henüz menzilde kimse yok</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">Yakındaki sohbeti aç</string>
+  <string name="nearby_card_body">Çevrendeki insanlara Bluetooth ile mesaj gönder. İnternet gerekmez.</string>
+  <string name="nearby_card_location_note">Android, Bluetooth cihazlarını bulmak için konum erişimine de ihtiyaç duyar. bitchat seni asla takip etmez.</string>
+  <string name="nearby_off">Yakındaki sohbet kapalı</string>
+  <string name="nearby_bluetooth_off">Bluetooth kapalı</string>
+  <string name="nearby_location_off">Konum kapalı</string>
+  <string name="turn_on">Aç</string>
+  <string name="not_now">Şimdi değil</string>
+  <string name="prompt_notifications">%1$s yanıt verdiğinde bilmek ister misin?</string>
+  <string name="prompt_notifications_group">%1$s grubunda biri yanıt verdiğinde bilmek ister misin?</string>
+  <string name="prompt_background_activity">bitchat kapalıyken ulaşılabilir kalmak ister misin?</string>
+  <string name="location_find_chats_desc">Çevrendeki sohbetleri bul</string>
 </resources>

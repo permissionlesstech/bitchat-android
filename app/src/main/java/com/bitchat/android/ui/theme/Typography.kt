@@ -44,7 +44,7 @@ val Typography = Typography(
         fontSize = (BASE_FONT_SIZE + 3).sp,
         lineHeight = (BASE_FONT_SIZE + 9).sp
     ),
-    // Previously unset, which leaked the Roboto default into onboarding + sheet titles.
+    // Previously unset, which leaked the Roboto default into sheet titles.
     headlineLarge = TextStyle(
         fontFamily = BitchatFontFamily,
         fontWeight = FontWeight.Bold,

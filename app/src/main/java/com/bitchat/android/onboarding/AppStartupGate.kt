@@ -11,6 +11,7 @@ import com.bitchat.android.ui.session.MeshAccess
 import com.bitchat.android.wifiaware.WifiAwareController
 import dagger.Lazy
 import dagger.hilt.android.scopes.ActivityRetainedScoped
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,26 +23,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class AppPhase {
-    CHECKING,
-    ONBOARDING,
-    INITIALIZING,
+    STARTING,
     READY,
     INIT_FAILED
 }
 
 /**
- * Retained coordinator owning the top-level startup lifecycle (`CHECKING` -> `ONBOARDING` ->
- * `INITIALIZING` -> `READY` / `INIT_FAILED`). Runs initialization on [ChatSessionScope] so
- * configuration changes never cancel or fail startup.
+ * Retained coordinator owning app startup and what nearby chat still needs from the user.
+ *
+ * Startup never waits for permissions or radios: the app opens into chat, and [nearby] says what
+ * to offer there. Runs initialization on [ChatSessionScope] so configuration changes never cancel
+ * or fail startup.
  */
 @ActivityRetainedScoped
 class AppStartupGate internal constructor(
     private val readiness: ReadinessSource,
-    private val bluetoothSkipSession: BluetoothSkipSession,
     private val scope: CoroutineScope,
     private val syncLocationPermissions: () -> Unit,
     private val startWifiAwareIfPossible: () -> Unit,
     private val performInit: suspend () -> Unit,
+    private val startMesh: () -> Unit,
+    private val pauseBluetooth: () -> Unit,
     private val postInitDelayMs: Long,
     private val attachForegroundDelegate: () -> Unit = {}
 ) {
@@ -57,14 +59,12 @@ class AppStartupGate internal constructor(
     constructor(
         application: Application,
         readiness: ReadinessSource,
-        bluetoothSkipSession: BluetoothSkipSession,
         sessionScope: ChatSessionScope,
         meshAccess: MeshAccess,
         chatMeshDelegate: ChatMeshDelegate,
         locationChannelManager: Lazy<LocationChannelManager>
     ) : this(
         readiness = readiness,
-        bluetoothSkipSession = bluetoothSkipSession,
         scope = sessionScope.scope,
         syncLocationPermissions = {
             runCatching { locationChannelManager.get().syncPermissionState() }
@@ -77,146 +77,90 @@ class AppStartupGate internal constructor(
             PlaceFeedInitializer.initialize(application)
             meshAccess.unified.startServices()
         },
+        startMesh = { meshAccess.unified.startServices() },
+        pauseBluetooth = { meshAccess.bluetooth.setBleTransportEnabled(false) },
         postInitDelayMs = DEFAULT_POST_INIT_DELAY_MS,
         attachForegroundDelegate = {
             meshAccess.unified.delegate = chatMeshDelegate
         }
     )
 
-    private val _phase = MutableStateFlow(AppPhase.CHECKING)
+    private val _phase = MutableStateFlow(AppPhase.STARTING)
     val phase: StateFlow<AppPhase> = _phase.asStateFlow()
+
+    private val _nearby = MutableStateFlow(readiness.nearbyStatus())
+    val nearby: StateFlow<NearbyStatus> = _nearby.asStateFlow()
 
     private val _initError = MutableStateFlow<String?>(null)
     val initError: StateFlow<String?> = _initError.asStateFlow()
 
-    private val _retrying = MutableStateFlow(false)
-    val retrying: StateFlow<Boolean> = _retrying.asStateFlow()
-
     private val started = AtomicBoolean(false)
-    private val initCompletedPending = AtomicBoolean(false)
     private val isActivityResumed = AtomicBoolean(false)
     private var initJob: Job? = null
-
-    val isFirstTimeLaunch: Boolean
-        get() = readiness.isFirstTimeLaunch()
 
     fun setForegroundServiceRequester(requester: (() -> Unit)?) {
         requestForegroundService = requester
     }
 
     /**
-     * Evaluates initial device readiness once per retained session. Safe to call on every
-     * Activity `onCreate` (idempotent across rotation).
+     * Starts initialization once per retained session. Safe to call on every Activity `onCreate`
+     * (idempotent across rotation).
      */
     fun startIfNeeded() {
         if (!started.compareAndSet(false, true)) return
-        evaluateInitialStep()
-    }
-
-    /**
-     * Called by [OnboardingViewModel] once [nextStep] reports [OnboardingStep.Ready].
-     */
-    fun onOnboardingReady() {
-        if (_phase.value == AppPhase.INITIALIZING || _phase.value == AppPhase.READY) return
-        _initError.value = null
         startInitialization()
     }
 
-    /**
-     * Retries from [AppPhase.INIT_FAILED] by re-checking readiness and restarting onboarding or
-     * initialization.
-     */
+    /** Retries from [AppPhase.INIT_FAILED]. */
     fun retry() {
-        _retrying.value = true
-        _initError.value = null
-        evaluateInitialStep()
+        if (_phase.value == AppPhase.INIT_FAILED) startInitialization()
     }
 
-    /**
-     * Returns true once after transitioning into [AppPhase.READY] so the Activity can consume
-     * pending notification/verification intents exactly once.
-     */
-    fun takeInitCompleted(): Boolean = initCompletedPending.getAndSet(false)
-
-    /**
-     * Called on Activity `onResume`. Syncs live-location permissions and verifies radios were not
-     * disabled while the app was backgrounded.
-     */
+    /** Called on Activity `onResume`: permissions and radios may have changed outside the app. */
     fun onResumed() {
         isActivityResumed.set(true)
         syncLocationPermissions()
-        if (_phase.value != AppPhase.READY) return
-
-        val snap = readiness.snapshot(bluetoothSkipSession.isSkipped.value)
-        if ((snap.bleRequired && !snap.bluetoothSkipped && snap.bluetooth != BluetoothStatus.ENABLED) ||
-            snap.location != LocationStatus.ENABLED
-        ) {
-            Log.w(TAG, "Required radio disabled while backgrounded; returning to onboarding")
-            _phase.value = AppPhase.ONBOARDING
-            return
-        }
-        startWifiAwareIfPossible()
+        refreshNearby()
+        if (_phase.value == AppPhase.READY) startWifiAwareIfPossible()
     }
 
     fun onPaused() {
         isActivityResumed.set(false)
     }
 
-    /**
-     * Reacts to live Bluetooth / Location system broadcasts while in [AppPhase.READY].
-     */
-    fun onSystemEvent(event: SystemEvent) {
-        if (_phase.value != AppPhase.READY) return
-        when (event) {
-            is SystemEvent.BluetoothChanged -> {
-                if (event.status != BluetoothStatus.ENABLED &&
-                    readiness.isBleRequired() &&
-                    !bluetoothSkipSession.isSkipped.value
-                ) {
-                    Log.w(TAG, "Bluetooth disabled while active; returning to onboarding")
-                    _phase.value = AppPhase.ONBOARDING
-                }
-            }
-            is SystemEvent.LocationChanged -> {
-                if (event.status != LocationStatus.ENABLED) {
-                    Log.w(TAG, "Location disabled while active; returning to onboarding")
-                    _phase.value = AppPhase.ONBOARDING
-                } else {
-                    startWifiAwareIfPossible()
-                }
-            }
-        }
+    /** Called when Bluetooth or device location is switched on or off while the app is open. */
+    fun onRadiosChanged() {
+        refreshNearby()
+        if (_phase.value == AppPhase.READY) startWifiAwareIfPossible()
     }
 
-    private fun evaluateInitialStep() {
-        val step = nextStep(readiness.snapshot(bluetoothSkipSession.isSkipped.value))
-        if (step == OnboardingStep.Ready) {
-            startInitialization()
-        } else {
-            _phase.value = AppPhase.ONBOARDING
+    /**
+     * Re-reads what nearby chat needs, and brings the mesh up the moment nothing is missing.
+     * Initialization starts the mesh itself, so changes before [AppPhase.READY] are picked up then.
+     */
+    fun refreshNearby() {
+        if (_phase.value != AppPhase.READY) return
+        val previous = _nearby.value
+        val current = readiness.nearbyStatus()
+        if (current == previous) return
+        _nearby.value = current
+        if (current == NearbyStatus.READY) {
+            startMesh()
+            requestForegroundService?.invoke()
+        } else if (current == NearbyStatus.BLUETOOTH_OFF && previous == NearbyStatus.READY) {
+            // The radio dropped every link; without this the mesh would ignore the next start.
+            pauseBluetooth()
         }
     }
 
     private fun startInitialization() {
         initJob?.cancel()
-        _phase.value = AppPhase.INITIALIZING
+        _phase.value = AppPhase.STARTING
         _initError.value = null
+        _nearby.value = readiness.nearbyStatus()
 
         initJob = scope.launch {
             try {
-                if (!readiness.areRequiredPermissionsGranted()) {
-                    Log.w(TAG, "Required permissions missing during initialization")
-                    _initError.value =
-                        "Some required permissions were revoked. Please grant all required permissions to continue."
-                    _phase.value = AppPhase.INIT_FAILED
-                    return@launch
-                }
-
-                if (readiness.isFirstTimeLaunch()) {
-                    // Permissions were already granted, so onboarding never had to request them.
-                    readiness.markOnboardingComplete()
-                }
-
                 performInit()
                 if (isActivityResumed.get()) {
                     attachForegroundDelegate()
@@ -227,13 +171,14 @@ class AppStartupGate internal constructor(
                 }
 
                 syncLocationPermissions()
-                _retrying.value = false
-                initCompletedPending.set(true)
                 _phase.value = AppPhase.READY
+                refreshNearby()
                 if (isActivityResumed.get()) {
                     attachForegroundDelegate()
                 }
                 Log.i(TAG, "App initialization complete")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to initialize app", e)
                 _initError.value = "Failed to initialize the app: ${e.message}"

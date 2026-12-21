@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.walkie
 
-import android.Manifest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -92,15 +91,14 @@ import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ChatViewModel
 import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.ui.theme.colorForPeer
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -156,7 +154,6 @@ fun WalkieTalkieSheet(
 /** The light beside the channel name: a live link, a voice-note-only link, or still looking. */
 private enum class LinkLamp { LIVE, NOTE, SEARCHING }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun WalkieTalkieContent(
     initialTarget: WalkieTarget,
@@ -231,7 +228,7 @@ fun WalkieTalkieContent(
         onDispose { liveVoice.clearWalkieTuning() }
     }
 
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val micPermission = rememberPermissionRequester(MicrophonePermission)
     val scope = rememberCoroutineScope()
     val transmitter = remember(channel.channelKey) {
         val sendTo = channel.peerIDOrNull
@@ -631,8 +628,8 @@ fun WalkieTalkieContent(
             a11yTalk = stringResource(R.string.walkie_a11y_talk),
             a11ySend = stringResource(R.string.walkie_a11y_send),
             onPress = {
-                if (micPermission.status !is PermissionStatus.Granted) {
-                    micPermission.launchPermissionRequest()
+                if (!micPermission.isGranted) {
+                    micPermission.request()
                     false
                 } else {
                     outcome = null

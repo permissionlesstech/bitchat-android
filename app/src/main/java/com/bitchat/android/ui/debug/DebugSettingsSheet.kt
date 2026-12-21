@@ -44,7 +44,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.bitchat.android.onboarding.PermissionManager
+import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -236,9 +236,9 @@ fun DebugSettingsSheet(
     val wifiAwareEnabled by manager.wifiAwareEnabled.collectAsState()
     val wifiAwareVerbose by manager.wifiAwareVerbose.collectAsState()
 
-    // Onboarding only asks for these when the toggle is already on, and it defaults to off,
-    // so enabling from here has to request them or the controller never starts.
-    val wifiAwarePermissions = remember { PermissionManager(context).wifiAwarePermissions() }
+    // Nothing else asks for these while the transport is off, so enabling it here has to request
+    // them or the controller never starts.
+    val wifiAwarePermissions = remember { NearbyPermissions.wifiAware() }
     val wifiAwarePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->

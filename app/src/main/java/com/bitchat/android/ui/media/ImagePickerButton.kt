@@ -4,8 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoCamera
-import android.Manifest
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,9 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.bitchat.android.features.media.ImageUtils
+import com.bitchat.android.onboarding.CameraPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import com.bitchat.android.ui.ComposerActionSurface
 import com.bitchat.android.ui.ComposerIconSize
 import java.io.File
@@ -79,12 +78,8 @@ fun ImagePickerButton(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            startCameraCapture()
-        }
+    val cameraPermission = rememberPermissionRequester(CameraPermission) { granted ->
+        if (granted) startCameraCapture()
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -99,11 +94,7 @@ fun ImagePickerButton(
             indication = null,
             onClick = { imagePicker.launch("image/*") },
             onLongClick = {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                    startCameraCapture()
-                } else {
-                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                }
+                if (cameraPermission.isGranted) startCameraCapture() else cameraPermission.request()
             }
         )
     ) { tint ->

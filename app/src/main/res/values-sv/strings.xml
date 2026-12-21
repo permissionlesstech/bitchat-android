@@ -19,16 +19,7 @@
     <string name="emergency_clear_hint">Tryck tre gånger för att rensa all data</string>
     <string name="your_network">Nätverk</string>
 
-    <string name="battery_optimization_detected">Batterioptimering upptäckt</string>
-    <string name="battery_optimization_disabled">Batterioptimering inaktiverad</string>
-    <string name="battery_optimization_checking">Kontrollerar batterioptimering</string>
-    <string name="battery_optimization_why_disable">Varför inaktivera?</string>
-    <string name="battery_optimization_explanation">bitchat körs i bakgrunden för att upprätthålla mesh-anslutningar till enheter i närheten. Batterioptimering kan avbryta dessa och orsaka fördröjda eller missade meddelanden.\n\nAtt inaktivera säkerställer tillförlitlig P2P-meddelandetrafik.</string>
-    <string name="battery_optimization_disable_button">Inaktivera optimering</string>
-    <string name="battery_optimization_note">Obs: kan ändras senare i Android-inställningar &gt; Appar &gt; bitchat &gt; Batteri</string>
-    <string name="battery_optimization_not_supported_explanation">Din enhet kräver inte batterioptimeringsinställningar. bitchat körs normalt.</string>
     <string name="retry">Försök igen</string>
-    <string name="skip">Hoppa över</string>
 
     <string name="notification_summary_more">och %1$d till</string>
     <string name="notification_messages_from_people">%1$d meddelanden från %2$d personer</string>
@@ -159,7 +150,6 @@
     <string name="location_channels_title">#platskanaler</string>
     <string name="location_channels_desc">chatta med folk nära dig via geohash‑kanaler. endast en grov geohash delas, aldrig exakt gps. ta inte skärmdumpar eller dela skärmen för att skydda din integritet.</string>
     <string name="grant_location_permission">ge platsbehörighet</string>
-    <string name="location_permission_denied">platsbehörighet nekades. aktivera i inställningar för att använda platskanaler.</string>
     <string name="open_settings">Öppna inställningar</string>
     <string name="location_permission_granted">\u2713 platsbehörighet beviljad</string>
     <string name="checking_permissions">kontrollerar behörigheter…</string>
@@ -169,7 +159,6 @@
     <string name="invalid_geohash">ogiltig geohash</string>
     <string name="teleport">teleportera</string>
     <string name="disable_location_services">inaktivera platstjänster</string>
-    <string name="enable_location_services">aktivera platstjänster</string>
     <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">kvarter</string>
@@ -209,18 +198,9 @@
     <string name="debug_role_server">som server (vi hostar)</string>
     <string name="debug_role_client">som klient (vi ansluter)</string>
 
-    <string name="location_services_required">Platstjänster krävs</string>
     <string name="open_location_settings">Öppna platsinställningar</string>
-    <string name="location_services_unavailable">Platstjänster inte tillgängliga</string>
-    <string name="enable_bluetooth">Aktivera Bluetooth</string>
-    <string name="bluetooth_not_supported">Bluetooth stöds inte</string>
-    <string name="continue_btn">Fortsätt</string>
-    <string name="initializing_mesh_network">Initierar mesh‑nätverk</string>
-    <string name="dot">.</string>
     <string name="setup_not_complete">Slutför inte inställningen</string>
     <string name="try_again">Försök igen</string>
-    <string name="grant_permissions">Ge behörigheter</string>
-    <string name="location_tracking_warning">bitchat spårar INTE din plats</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">ingen i närheten…</string>
@@ -271,23 +251,6 @@
     <string name="cd_play_voice">Spela</string>
     <string name="cd_pause_voice">Pausa</string>
 
-    <string name="onboarding_privacy">Ingen spårning. Bluetooth-chattar är offline; geohash-chattar använder internet.</string>
-    <string name="location_privacy_note">bitchat spårar aldrig din plats.</string>
-    <string name="perm_granted">Beviljad</string>
-    <string name="perm_nearby_devices_desc">Chatta med folk i närheten via Bluetooth.</string>
-    <string name="perm_location_desc">Android kräver det för att söka efter Bluetooth-enheter.</string>
-    <string name="perm_wifi_aware_desc">Chatta med folk i närheten via wifi.</string>
-    <string name="perm_background_location_desc">Hitta folk när appen är stängd.</string>
-    <string name="perm_notifications_desc">Få veta när du får ett privat meddelande.</string>
-    <string name="perm_background_activity_desc">Behåll mesh-anslutningar när appen är stängd.</string>
-    <string name="perm_type_nearby_devices">Enheter i närheten</string>
-    <string name="perm_type_precise_location">Exakt plats</string>
-    <string name="perm_type_background_location">Plats i bakgrunden</string>
-    <string name="perm_type_notifications">Aviseringar</string>
-    <string name="perm_type_background_activity">Bakgrundsaktivitet</string>
-    <string name="background_location_settings_tip">Välj ”Tillåt alltid” på nästa skärm.</string>
-
-
     <string name="pwd_prompt_title">Ange kanalens lösenord</string>
     <string name="pwd_prompt_message">Kanal %1$s är lösenordsskyddad. Ange lösenordet för att gå med.</string>
     <string name="pwd_label">Lösenord</string>
@@ -303,7 +266,6 @@
         <item quantity="other">%d personer</item>
     </plurals>
   <string name="dismiss">stäng</string>
-    <string name="bluetooth_recommended">Bluetooth rekommenderas</string>
     <string name="mesh_service_notification_content">Mesh körs — %1$d peers</string>
 
   <string name="verify_title">verify</string>
@@ -380,4 +342,18 @@
     <string name="walkie_a11y_next_channel">Nästa kanal</string>
     <string name="walkie_a11y_previous_channel">Föregående kanal</string>
     <string name="walkie_alone_title">Ingen inom räckhåll än</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">Slå på chatt i närheten</string>
+  <string name="nearby_card_body">Skriv till folk omkring dig via Bluetooth. Inget internet behövs.</string>
+  <string name="nearby_card_location_note">Android behöver också platsåtkomst för att hitta Bluetooth-enheter. bitchat spårar dig aldrig.</string>
+  <string name="nearby_off">Chatt i närheten är av</string>
+  <string name="nearby_bluetooth_off">Bluetooth är av</string>
+  <string name="nearby_location_off">Plats är av</string>
+  <string name="turn_on">Slå på</string>
+  <string name="not_now">Inte nu</string>
+  <string name="prompt_notifications">Vill du veta när %1$s svarar?</string>
+  <string name="prompt_notifications_group">Vill du veta när någon svarar i %1$s?</string>
+  <string name="prompt_background_activity">Vara nåbar när bitchat är stängt?</string>
+  <string name="location_find_chats_desc">Hitta chattar omkring dig</string>
 </resources>

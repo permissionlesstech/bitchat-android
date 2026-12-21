@@ -24,16 +24,7 @@
     <string name="your_network">نیٹ ورک</string>
 
     <!-- بیٹری آپٹمائزیشن -->
-    <string name="battery_optimization_detected">بیٹری آپٹمائزیشن لبھیا گیا</string>
-    <string name="battery_optimization_disabled">بیٹری آپٹمائزیشن بند اے</string>
-    <string name="battery_optimization_checking">بیٹری آپٹمائزیشن چیک ہورہی اے</string>
-    <string name="battery_optimization_why_disable">بیٹری آپٹمائزیشن کیوں بند کریے؟</string>
-    <string name="battery_optimization_explanation">bitchat پس منظر وچ چلدا اے تے نیڑے ڈیوائس نال میش کنکشن برقرار رکھدا اے۔ بیٹری آپٹمائزیشن ایہ کنکشناں نوں روک سکدی اے، جِنہ نال پیغام لیٹ یا غائب ہوسکدے نیں۔\n\nبیٹری آپٹمائزیشن بند کرن نال معتبر ہم رتبہ رابطہ یقینی ہوندا اے۔</string>
-    <string name="battery_optimization_disable_button">بیٹری آپٹمائزیشن بند کرو</string>
-    <string name="battery_optimization_note">نوٹ: تُسی ایہ بعد وچ Android سیٹنگز &gt; ایپس &gt; bitchat &gt; بیٹری وچ بدَل سکدے او۔</string>
-    <string name="battery_optimization_not_supported_explanation">توانڈے ڈیوائس نوں بیٹری آپٹمائزیشن سیٹنگ دی لوڑ نئیں۔ bitchat عام طرح چلّو گا۔</string>
     <string name="retry">فیر کوشِش کرو</string>
-    <string name="skip">سکِپ</string>
 
     <!-- نوٹیفکیشن -->
     <string name="notification_summary_more">تے %1$d ہور</string>
@@ -179,7 +170,6 @@
     <string name="location_channels_title">#لوکیشن چینل</string>
     <string name="location_channels_desc">geohash چینلاں راہین اپنے نیڑے والے لوکاں نال چیٹ کرو۔ صرف اوکھا geohash شیئر ہوندا اے، ٹھیک GPS ڈیٹا نئیں۔ پرائیویسی لئی مہربانی کر کے ایہہ ویو اسکرین شاٹ یا شیئر نہ کرو۔</string>
     <string name="grant_location_permission">لوکیشن دی اجازت دو</string>
-    <string name="location_permission_denied">لوکیشن دی اجازت رد ہوگئی۔ لوکیشن چینل لئی سیٹنگز وچ فعال کرو۔</string>
     <string name="open_settings">سیٹنگز کھولو</string>
     <string name="location_permission_granted">\u2713 لوکیشن دی اجازت مل گئی</string>
     <string name="checking_permissions">اجازت چیک ہورہی اے …</string>
@@ -189,7 +179,6 @@
     <string name="invalid_geohash">غلط geohash</string>
     <string name="teleport">ٹیلپورٹ</string>
     <string name="disable_location_services">لوکیشن سروسز بند کرو</string>
-    <string name="enable_location_services">لوکیشن سروسز چالو کرو</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">پڑوس</string>
@@ -233,17 +222,9 @@
     <string name="debug_role_client">کلائنٹ (اسی جُڑدے آں)</string>
 
     <!-- آن بورڈنگ سکرینا -->
-    <string name="location_services_required">لوکیشن سروسز لازمی نیں</string>
     <string name="open_location_settings">لوکیشن سیٹنگز کھولو</string>
-    <string name="location_services_unavailable">لوکیشن سروسز دستیاب نئیں</string>
-    <string name="enable_bluetooth">بلوٹوتھ چالو کرو</string>
-    <string name="bluetooth_not_supported">بلوٹوتھ سپورٹڈ نئیں</string>
-    <string name="continue_btn">جاری رکھو</string>
-    <string name="initializing_mesh_network">میش نیٹ ورک شروع ہورہا اے</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نئیں</string>
     <string name="try_again">فیر کوشِش کرو</string>
-    <string name="grant_permissions">اجازت دو</string>
-    <string name="location_tracking_warning">bitchat توانڈی لوکیشن نئیں ٹریک کردا</string>
     <string name="nobody_around">کوئی وی نیڑے نئیں …</string>
     <string name="you_suffix"> (تُسی)</string>
     <string name="type_a_message_placeholder">پیغام لکھو …</string>
@@ -280,23 +261,6 @@
     <string name="cd_play_voice">چلاؤ</string>
     <string name="cd_pause_voice">روکੋ</string>
 
-    <!-- اجازت دیاں وضاحتاں -->
-    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ بلوٹوتھ چیٹ آف لائن رہندی اے؛ geohash چیٹ انٹرنیٹ ورتدی اے۔</string>
-    <string name="location_privacy_note">bitchat تہاڈی لوکیشن کدے ٹریک نہیں کردا۔</string>
-    <string name="perm_granted">اجازت مل گئی</string>
-    <string name="perm_nearby_devices_desc">بلوٹوتھ راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
-    <string name="perm_location_desc">بلوٹوتھ ڈیوائساں لبھن لئی Android نوں ایہدی لوڑ اے۔</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi راہیں نیڑے دے لوکاں نال چیٹ کرو۔</string>
-    <string name="perm_background_location_desc">ایپ بند ہووے تاں وی لوکاں نوں لبھو۔</string>
-    <string name="perm_notifications_desc">نجی سنیہا آوے تے پتا لگے۔</string>
-    <string name="perm_background_activity_desc">ایپ بند ہووے تاں وی میش کنکشن قائم رکھو۔</string>
-    <string name="perm_type_nearby_devices">نیڑے ڈیوائس</string>
-    <string name="perm_type_precise_location">ٹھیک لوکیشن</string>
-    <string name="perm_type_background_location">پچھوکڑ لوکیشن</string>
-    <string name="perm_type_notifications">نوٹیفکیشن</string>
-    <string name="perm_type_background_activity">پچھوکڑ سرگرمی</string>
-    <string name="background_location_settings_tip">اگلی سکرین تے “ہر ویلے اجازت دیو” چنو۔</string>
-
     <!-- پاس ورڈ ڈائیلاگ -->
     <string name="pwd_prompt_title">چینل دا پاس ورڈ لکھو</string>
     <string name="pwd_prompt_message">چینل %1$s پاس ورڈ نال محفوظ اے۔ شامل ہون لئی پاس ورڈ لکھو۔</string>
@@ -315,7 +279,6 @@
         <item quantity="other">%d بندے</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">میش چل رہا ہے — %1$d ساتھی</string>
 
   <string name="verify_title">verify</string>
@@ -392,4 +355,18 @@
     <string name="walkie_a11y_next_channel">اگلا چینل</string>
     <string name="walkie_a11y_previous_channel">پچھلا چینل</string>
     <string name="walkie_alone_title">حالے کوئی رینج وچ نہیں</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">نیڑے دی گل بات چالو کرو</string>
+  <string name="nearby_card_body">بلوٹوتھ راہیں آلے دوالے دے لوکاں نوں سنیہا گھلو۔ انٹرنیٹ دی لوڑ نہیں۔</string>
+  <string name="nearby_card_location_note">بلوٹوتھ آلے لبھن لئی Android نوں مقام تک رسائی وی چاہیدی اے۔ bitchat کدے وی تہاڈا پِچھا نہیں کردا۔</string>
+  <string name="nearby_off">نیڑے دی گل بات بند اے</string>
+  <string name="nearby_bluetooth_off">بلوٹوتھ بند اے</string>
+  <string name="nearby_location_off">مقام بند اے</string>
+  <string name="turn_on">چالو کرو</string>
+  <string name="not_now">ہُن نہیں</string>
+  <string name="prompt_notifications">کیہ تسیں جاننا چاہندے او جدوں %1$s جواب دیوے؟</string>
+  <string name="prompt_notifications_group">کیہ تسیں جاننا چاہندے او جدوں کوئی %1$s وچ جواب دیوے؟</string>
+  <string name="prompt_background_activity">bitchat بند ہون تے وی رابطے وچ رہو؟</string>
+  <string name="location_find_chats_desc">آلے دوالے دیاں گلاں باتاں لبھو</string>
 </resources>

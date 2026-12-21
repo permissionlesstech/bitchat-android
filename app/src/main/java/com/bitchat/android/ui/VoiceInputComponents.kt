@@ -1,6 +1,5 @@
 package com.bitchat.android.ui
 
-import android.Manifest
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,9 +20,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.features.voice.VoiceRecorder
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import com.bitchat.android.onboarding.MicrophonePermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -58,7 +56,6 @@ private const val MaxRecordingMs = 10_000L
 /** Tail kept after release so the last syllable is not clipped. */
 private const val ReleaseTailMs = 500L
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun VoiceRecordButton(
     modifier: Modifier = Modifier,
@@ -93,7 +90,7 @@ fun VoiceRecordButton(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
-    val micPermission = rememberPermissionState(Manifest.permission.RECORD_AUDIO)
+    val micPermission = rememberPermissionRequester(MicrophonePermission)
 
     var isCapturing by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
@@ -161,8 +158,8 @@ fun VoiceRecordButton(
                     // Guard 2: never start a second capture on top of a live one.
                     if (isCapturing) return@awaitEachGesture
 
-                    if (micPermission.status !is PermissionStatus.Granted) {
-                        micPermission.launchPermissionRequest()
+                    if (!micPermission.isGranted) {
+                        micPermission.request()
                         return@awaitEachGesture
                     }
 

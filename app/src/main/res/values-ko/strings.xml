@@ -24,16 +24,7 @@
     <string name="your_network">네트워크</string>
 
     <!-- 배터리 최적화 -->
-    <string name="battery_optimization_detected">배터리 최적화 감지됨</string>
-    <string name="battery_optimization_disabled">배터리 최적화 비활성화됨</string>
-    <string name="battery_optimization_checking">배터리 최적화 확인 중</string>
-    <string name="battery_optimization_why_disable">왜 배터리 최적화를 끄나요?</string>
-    <string name="battery_optimization_explanation">bitchat은 근처 기기와의 메쉬 연결을 유지하기 위해 백그라운드에서 동작합니다. 배터리 최적화는 이러한 연결을 중단시켜 메시지가 지연되거나 손실될 수 있습니다.\n\n배터리 최적화를 끄면 신뢰할 수 있는 P2P 통신이 보장됩니다.</string>
-    <string name="battery_optimization_disable_button">배터리 최적화 끄기</string>
-    <string name="battery_optimization_note">참고: 이후 Android 설정 &gt; 앱 &gt; bitchat &gt; 배터리에서 변경할 수 있습니다.</string>
-    <string name="battery_optimization_not_supported_explanation">이 기기는 배터리 최적화 설정이 필요하지 않습니다. bitchat은 정상적으로 동작합니다.</string>
     <string name="retry">다시 시도</string>
-    <string name="skip">건너뛰기</string>
 
     <!-- 알림 -->
     <string name="notification_summary_more">그리고 %1$d개 더</string>
@@ -178,7 +169,6 @@
     <string name="location_channels_title">#위치 채널</string>
     <string name="location_channels_desc">geohash 채널을 통해 주변 사람들과 채팅하세요. 정확한 GPS 데이터가 아닌 대략적인 geohash만 공유됩니다. 개인 정보 보호를 위해 이 화면을 스크린샷하거나 공유하지 마세요.</string>
     <string name="grant_location_permission">위치 권한 허용</string>
-    <string name="location_permission_denied">위치 권한이 거부되었습니다. 위치 채널을 사용하려면 설정에서 활성화하세요.</string>
     <string name="open_settings">설정 열기</string>
     <string name="location_permission_granted">\u2713 위치 권한 허용됨</string>
     <string name="checking_permissions">권한 확인 중 …</string>
@@ -188,7 +178,6 @@
     <string name="invalid_geohash">유효하지 않은 geohash</string>
     <string name="teleport">텔레포트</string>
     <string name="disable_location_services">위치 서비스 비활성화</string>
-    <string name="enable_location_services">위치 서비스 활성화</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">블록</string>
     <string name="location_level_neighborhood">이웃</string>
@@ -232,17 +221,9 @@
     <string name="debug_role_client">클라이언트로서 (우리가 연결)</string>
 
     <!-- 온보딩 화면 -->
-    <string name="location_services_required">위치 서비스 필요</string>
     <string name="open_location_settings">위치 설정 열기</string>
-    <string name="location_services_unavailable">위치 서비스를 사용할 수 없음</string>
-    <string name="enable_bluetooth">블루투스 켜기</string>
-    <string name="bluetooth_not_supported">블루투스 미지원</string>
-    <string name="continue_btn">계속</string>
-    <string name="initializing_mesh_network">메쉬 네트워크 초기화 중</string>
     <string name="setup_not_complete">설정이 완료되지 않았습니다</string>
     <string name="try_again">다시 시도</string>
-    <string name="grant_permissions">권한 허용</string>
-    <string name="location_tracking_warning">bitchat은 사용자의 위치를 추적하지 않습니다</string>
     <string name="nobody_around">주변에 아무도 없음 …</string>
     <string name="you_suffix"> (나)</string>
     <string name="type_a_message_placeholder">메시지 입력 …</string>
@@ -279,23 +260,6 @@
     <string name="cd_play_voice">재생</string>
     <string name="cd_pause_voice">일시정지</string>
 
-    <!-- 권한 설명 -->
-    <string name="onboarding_privacy">추적하지 않습니다. 블루투스 채팅은 오프라인으로, geohash 채팅은 인터넷으로 작동합니다.</string>
-    <string name="location_privacy_note">bitchat은 위치를 절대 추적하지 않습니다.</string>
-    <string name="perm_granted">허용됨</string>
-    <string name="perm_nearby_devices_desc">블루투스로 주변 사람과 채팅합니다.</string>
-    <string name="perm_location_desc">블루투스 기기를 검색하려면 Android에서 요구합니다.</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi로 주변 사람과 채팅합니다.</string>
-    <string name="perm_background_location_desc">앱이 닫혀 있어도 사람을 찾습니다.</string>
-    <string name="perm_notifications_desc">비공개 메시지가 오면 알려줍니다.</string>
-    <string name="perm_background_activity_desc">앱이 닫혀 있어도 메시 연결을 유지합니다.</string>
-    <string name="perm_type_nearby_devices">근처 기기</string>
-    <string name="perm_type_precise_location">정확한 위치</string>
-    <string name="perm_type_background_location">백그라운드 위치</string>
-    <string name="perm_type_notifications">알림</string>
-    <string name="perm_type_background_activity">백그라운드 활동</string>
-    <string name="background_location_settings_tip">다음 화면에서 ‘항상 허용’을 선택하세요.</string>
-
     <!-- 비밀번호 대화상자 -->
     <string name="pwd_prompt_title">채널 비밀번호 입력</string>
     <string name="pwd_prompt_message">채널 %1$s은 비밀번호로 보호됩니다. 참여하려면 비밀번호를 입력하세요.</string>
@@ -315,7 +279,6 @@
     </plurals>
 
   <string name="dismiss">닫기</string>
-    <string name="bluetooth_recommended">블루투스 권장</string>
     <string name="mesh_service_notification_content">메시 실행 중 — %1$d 피어</string>
 
   <string name="verify_title">verify</string>
@@ -392,4 +355,18 @@
     <string name="walkie_a11y_next_channel">다음 채널</string>
     <string name="walkie_a11y_previous_channel">이전 채널</string>
     <string name="walkie_alone_title">아직 범위 안에 아무도 없어요</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">주변 채팅 켜기</string>
+  <string name="nearby_card_body">Bluetooth로 주변 사람에게 메시지를 보내세요. 인터넷이 필요 없습니다.</string>
+  <string name="nearby_card_location_note">Android에서는 Bluetooth 기기를 찾으려면 위치 접근 권한도 필요합니다. bitchat은 절대 사용자를 추적하지 않습니다.</string>
+  <string name="nearby_off">주변 채팅이 꺼져 있음</string>
+  <string name="nearby_bluetooth_off">Bluetooth가 꺼져 있음</string>
+  <string name="nearby_location_off">위치가 꺼져 있음</string>
+  <string name="turn_on">켜기</string>
+  <string name="not_now">나중에</string>
+  <string name="prompt_notifications">%1$s님이 답장하면 알려 드릴까요?</string>
+  <string name="prompt_notifications_group">%1$s에 답장이 오면 알려 드릴까요?</string>
+  <string name="prompt_background_activity">bitchat을 닫아도 연락을 받으시겠어요?</string>
+  <string name="location_find_chats_desc">주변 채팅 찾기</string>
 </resources>

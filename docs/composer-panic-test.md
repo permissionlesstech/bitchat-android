@@ -48,7 +48,7 @@ The default emulator port is `5558`, and the private ADB server port is `5088`. 
 - Creates a temporary Android Virtual Device (AVD) and deletes it during cleanup.
 - Installs IPv4 and IPv6 rules that reject external network traffic before installing the app. It checks that each rejection rule is first in its OUTPUT chain before installation and after the tests. These endpoint checks do not continuously monitor rule changes or traffic.
 - Turns off device Wi-Fi, mobile data and Bluetooth.
-- Enables the disposable emulator's device-wide location setting for onboarding and grants the test app Bluetooth and location permissions. The test app's own location feature remains disabled.
+- Leaves every runtime permission ungranted: the app opens into chat without them. The test app's own location feature remains disabled.
 - Keeps the screen awake, dismisses the keyguard and stops the dedicated test app before starting instrumentation.
 - Runs all nine tests and requires a successful nine-test result.
 - Retains emulator and instrumentation logs locally. Failure summaries include a test identifier, recognized framework exception type and test-source location when available; they omit raw assertion values and device logs.

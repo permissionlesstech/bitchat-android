@@ -24,16 +24,7 @@
     <string name="your_network">თქვენი ქსელი</string>
 
     <!-- ბატარეის ოპტიმიზაცია -->
-    <string name="battery_optimization_detected">ბატარეის ოპტიმიზაცია აღმოჩნდა</string>
-    <string name="battery_optimization_disabled">ბატარეის ოპტიმიზაცია გამორთულია</string>
-    <string name="battery_optimization_checking">ბატარეის ოპტიმიზაციის შემოწმება</string>
-    <string name="battery_optimization_why_disable">რატომ უნდა გამოირთოს ბატარეის ოპტიმიზაცია?</string>
-    <string name="battery_optimization_explanation">bitchat მუშაობს ფონში, რათა ახლომდებარე მოწყობილობებთან mesh-კავშირები შეინარჩუნოს. ბატარეის ოპტიმიზაციამ შეიძლება დააწყვეტინოს ეს კავშირები, რის გამოც შეტყობინებები დაგვიანდეს ან დაიკარგოს.\n\nბატარეის ოპტიმიზაციის გამორთვა უზრუნველყოფს სანდო peer-to-peer კომუნიკაციას.</string>
-    <string name="battery_optimization_disable_button">ბატარეის ოპტიმიზაციის გამორთვა</string>
-    <string name="battery_optimization_note">შენიშვნა: შეგიძლიათ შეცვალოთ მოგვიანებით Android-ის პარამეტრებში &gt; აპები &gt; bitchat &gt; ბატარეა.</string>
-    <string name="battery_optimization_not_supported_explanation">თქვენს მოწყობილობას ბატარეის ოპტიმიზაცია არ სჭირდება. bitchat ჩვეულებრივ იმუშავებს.</string>
     <string name="retry">კვლავ ცდა</string>
-    <string name="skip">გამოტოვება</string>
 
     <!-- შეტყობინებები -->
     <string name="notification_summary_more">და კიდევ %1$d</string>
@@ -179,7 +170,6 @@
     <string name="location_channels_title">#მდებარეობის არხები</string>
     <string name="location_channels_desc">ესაუბრეთ თქვენს ახლოს მყოფ ადამიანებს geohash არხებით. იზიარება მხოლოდApprox geohash, არასოდეს ზუსტი GPS მონაცემები. თქვენი კონფიდენციალურობის დასაცავად ნუ გადაიღებთ სკრინშოტებს და ნუ გააზიარებთ ამ ეკრანს.</string>
     <string name="grant_location_permission">მდებარეობის ნებართვის მინიჭება</string>
-    <string name="location_permission_denied">მდებარეობის ნებართვა უარყოფილია. ჩართეთ პარამეტრებში მდებარეობის არხების გამოსაყენებლად.</string>
     <string name="open_settings">პარამეტრების გახსნა</string>
     <string name="location_permission_granted">\u2713 მდებარეობის ნებართვა მინიჭებულია</string>
     <string name="checking_permissions">ნებართვების შემოწმება…</string>
@@ -189,7 +179,6 @@
     <string name="invalid_geohash">არასწორი geohash</string>
     <string name="teleport">ტელეპორტი</string>
     <string name="disable_location_services">მდებარეობის სერვისების გამორთვა</string>
-    <string name="enable_location_services">მდებარეობის სერვისების ჩართვა</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">კვარტალი</string>
     <string name="location_level_neighborhood">ახლომდებარე რაიონი</string>
@@ -233,17 +222,9 @@
     <string name="debug_role_client">კლიენტის როლში (ჩვენ ვუკავშირდებით)</string>
 
     <!-- ონბორდინგის ეკრანები -->
-    <string name="location_services_required">მდებარეობის სერვისებია საჭირო</string>
     <string name="open_location_settings">მდებარეობის პარამეტრების გახსნა</string>
-    <string name="location_services_unavailable">მდებარეობის სერვისები მიუწვდომელია</string>
-    <string name="enable_bluetooth">Bluetooth-ის ჩართვა</string>
-    <string name="bluetooth_not_supported">Bluetooth არ მხარდაჭერილია</string>
-    <string name="continue_btn">გაგრძელება</string>
-    <string name="initializing_mesh_network">mesh ქსელის ინიციალიზაცია</string>
     <string name="setup_not_complete">მოწყობა დაუსრულებელია</string>
     <string name="try_again">კვლავ ცდა</string>
-    <string name="grant_permissions">ნებართვების მინიჭება</string>
-    <string name="location_tracking_warning">bitchat არ აკონტროლებს თქვენს მდებარეობას</string>
     <string name="nobody_around">არავინ არის ახლოს…</string>
     <string name="you_suffix"> (თქვენ)</string>
     <string name="type_a_message_placeholder">შეიყვანეთ შეტყობინება…</string>
@@ -280,23 +261,6 @@
     <string name="cd_play_voice">დაკვრა</string>
     <string name="cd_pause_voice">პაუზა</string>
 
-    <!-- ნებართვების აღწერები -->
-    <string name="onboarding_privacy">თვალთვალის გარეშე. Bluetooth ჩატები ოფლაინ მუშაობს; geohash ჩატები ინტერნეტს იყენებს.</string>
-    <string name="location_privacy_note">bitchat არასდროს თვალყურს არ ადევნებს თქვენს მდებარეობას.</string>
-    <string name="perm_granted">ნებადართულია</string>
-    <string name="perm_nearby_devices_desc">ესაუბრეთ ახლომახლო მყოფებს Bluetooth-ით.</string>
-    <string name="perm_location_desc">Android ამას მოითხოვს Bluetooth მოწყობილობების საძებნად.</string>
-    <string name="perm_wifi_aware_desc">ესაუბრეთ ახლომახლო მყოფებს Wi‑Fi-ით.</string>
-    <string name="perm_background_location_desc">იპოვეთ ადამიანები, როცა აპი დახურულია.</string>
-    <string name="perm_notifications_desc">გაიგეთ, როცა პირად შეტყობინებას მიიღებთ.</string>
-    <string name="perm_background_activity_desc">შეინარჩუნეთ mesh კავშირები, როცა აპი დახურულია.</string>
-    <string name="perm_type_nearby_devices">ახლომდებარე მოწყობილობები</string>
-    <string name="perm_type_precise_location">ზუსტი მდებარეობა</string>
-    <string name="perm_type_background_location">ფონური მდებარეობა</string>
-    <string name="perm_type_notifications">შეტყობინებები</string>
-    <string name="perm_type_background_activity">ფონური აქტივობა</string>
-    <string name="background_location_settings_tip">შემდეგ ეკრანზე აირჩიეთ „ყოველთვის დაშვება“.</string>
-
     <!-- პაროლის დიალოგი -->
     <string name="pwd_prompt_title">შეიყვანეთ არხის პაროლი</string>
     <string name="pwd_prompt_message">არხი %1$s დაცულია პაროლით. შეიყვანეთ პაროლი შესაერთებლად.</string>
@@ -315,7 +279,6 @@
         <item quantity="other">%d ადამიანი</item>
     </plurals>
 
-    <string name="bluetooth_recommended">Bluetooth Recommended</string>
     <string name="mesh_service_notification_content">Mesh გაშვებულია — %1$d პირები</string>
 
   <string name="verify_title">verify</string>
@@ -392,4 +355,18 @@
     <string name="walkie_a11y_next_channel">შემდეგი არხი</string>
     <string name="walkie_a11y_previous_channel">წინა არხი</string>
     <string name="walkie_alone_title">დიაპაზონში ჯერ არავინაა</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">ახლომახლო ჩატის ჩართვა</string>
+  <string name="nearby_card_body">მისწერე გარშემო მყოფებს Bluetooth-ით. ინტერნეტი საჭირო არ არის.</string>
+  <string name="nearby_card_location_note">Bluetooth მოწყობილობების საპოვნელად Android-ს მდებარეობაზე წვდომაც სჭირდება. bitchat არასოდეს გითვალთვალებს.</string>
+  <string name="nearby_off">ახლომახლო ჩატი გამორთულია</string>
+  <string name="nearby_bluetooth_off">Bluetooth გამორთულია</string>
+  <string name="nearby_location_off">მდებარეობა გამორთულია</string>
+  <string name="turn_on">ჩართვა</string>
+  <string name="not_now">ახლა არა</string>
+  <string name="prompt_notifications">გსურს იცოდე, როდის გიპასუხებს %1$s?</string>
+  <string name="prompt_notifications_group">გსურს იცოდე, როდის უპასუხებს ვინმე %1$s-ში?</string>
+  <string name="prompt_background_activity">დარჩე ხელმისაწვდომი, როცა bitchat დახურულია?</string>
+  <string name="location_find_chats_desc">იპოვე ჩატები შენს გარშემო</string>
 </resources>

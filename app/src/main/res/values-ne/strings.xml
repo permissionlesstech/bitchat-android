@@ -24,16 +24,7 @@
     <string name="your_network">सञ्जाल</string>
 
     <!-- ब्याट्री अनुकूलन -->
-    <string name="battery_optimization_detected">ब्याट्री अनुकूलन भेटियो</string>
-    <string name="battery_optimization_disabled">ब्याट्री अनुकूलन बन्द</string>
-    <string name="battery_optimization_checking">ब्याट्री अनुकूलन जाँचिँदै</string>
-    <string name="battery_optimization_why_disable">ब्याट्री अनुकूलन किन बन्द गर्ने?</string>
-    <string name="battery_optimization_explanation">bitchat पछाडिबाट चल्छ ताकि नजिकका यन्त्रहरूसँग मेष जडान कायम रहोस्। ब्याट्री अनुकूलनले यी जडान विच्छेद गराउन सक्छ, जसले सन्देश ढिलो वा हराउन सक्छ।\n\nअनुकूलन बन्द गर्दा भरपर्दो peer‑to‑peer सन्देश सुनिश्चित हुन्छ।</string>
-    <string name="battery_optimization_disable_button">ब्याट्री अनुकूलन बन्द गर्नुहोस्</string>
-    <string name="battery_optimization_note">नोट: यो सेटिङ पछि Android सेटिङहरू &gt; Apps &gt; bitchat &gt; Battery मा परिवर्तन गर्न सकिन्छ।</string>
-    <string name="battery_optimization_not_supported_explanation">तपाईंको यन्त्रलाई ब्याट्री अनुकूलन सेटिङ आवश्यक छैन। bitchat सामान्य रूपमा चल्नेछ।</string>
     <string name="retry">फेरि प्रयास गर्नुहोस्</string>
-    <string name="skip">बेवास्ता गर्नुहोस्</string>
 
     <!-- सूचनाहरू -->
     <string name="notification_summary_more">र %1$d थप</string>
@@ -173,7 +164,6 @@
     <string name="location_channels_title">#स्थान च्यानल</string>
     <string name="location_channels_desc">तपाईंको वरिपरिका मानिसहरूसँग geohash च्यानल प्रयोग गरी च्याट गर्नुहोस्। केवल सामान्य geohash साझा हुन्छ, कहिल्यै ठ्याक्कै GPS होइन। गोपनीयताका लागि स्क्रिनसट नलिनुहोस् र नबाँड्नुहोस्।</string>
     <string name="grant_location_permission">स्थान अनुमति दिनुहोस्</string>
-    <string name="location_permission_denied">स्थान अनुमति अस्वीकार। स्थान च्यानल प्रयोग गर्न सेटिङमा सक्षम गर्नुहोस्।</string>
     <string name="open_settings">सेटिङ खोल्नुहोस्</string>
     <string name="location_permission_granted">\u2713 स्थान अनुमति दिइयो</string>
     <string name="checking_permissions">अनुमति जाँचिँदै…</string>
@@ -183,7 +173,6 @@
     <string name="invalid_geohash">अवैध geohash</string>
     <string name="teleport">टेलिपोर्ट</string>
     <string name="disable_location_services">स्थान सेवाहरू बन्द गर्नुहोस्</string>
-    <string name="enable_location_services">स्थान सेवाहरू सुरु गर्नुहोस्</string>
     <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="mesh_label">mesh</string>
     <string name="location_level_block">ब्लक</string>
@@ -225,18 +214,9 @@
     <string name="debug_role_client">क्लाइन्टको रूपमा (हामी जडान गर्छौं)</string>
 
     <!-- अनबोर्डिङ स्क्रिन -->
-    <string name="location_services_required">स्थान सेवाहरू आवश्यक</string>
     <string name="open_location_settings">स्थान सेटिङ खोल्नुहोस्</string>
-    <string name="location_services_unavailable">स्थान सेवाहरू उपलब्ध छैनन्</string>
-    <string name="enable_bluetooth">ब्लुटुथ सक्षम गर्नुहोस्</string>
-    <string name="bluetooth_not_supported">ब्लुटुथ समर्थित छैन</string>
-    <string name="continue_btn">जारी राख्नुहोस्</string>
-    <string name="initializing_mesh_network">मेष सञ्जाल सुरु गर्दै</string>
-    <string name="dot">.</string>
     <string name="setup_not_complete">सेटअप पूरा भएन</string>
     <string name="try_again">फेरि प्रयास गर्नुहोस्</string>
-    <string name="grant_permissions">अनुमति दिनुहोस्</string>
-    <string name="location_tracking_warning">bitchat ले तपाईंको स्थान पछ्याउँदैन</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
     <string name="nobody_around">वरिपरि कोही छैन…</string>
@@ -291,23 +271,6 @@
     <string name="cd_play_voice">प्ले</string>
     <string name="cd_pause_voice">पज</string>
 
-    <!-- अनुमति विवरण -->
-    <string name="onboarding_privacy">कुनै ट्र्याकिङ छैन। ब्लुटुथ च्याट अफलाइन चल्छ; geohash च्याटले इन्टरनेट प्रयोग गर्छ।</string>
-    <string name="location_privacy_note">bitchat ले तपाईंको स्थान कहिल्यै ट्र्याक गर्दैन।</string>
-    <string name="perm_granted">अनुमति दिइयो</string>
-    <string name="perm_nearby_devices_desc">ब्लुटुथमार्फत नजिकका मानिससँग च्याट गर्नुहोस्।</string>
-    <string name="perm_location_desc">ब्लुटुथ यन्त्र स्क्यान गर्न Android लाई यो चाहिन्छ।</string>
-    <string name="perm_wifi_aware_desc">Wi‑Fi मार्फत नजिकका मानिससँग च्याट गर्नुहोस्।</string>
-    <string name="perm_background_location_desc">एप बन्द हुँदा पनि मानिस फेला पार्नुहोस्।</string>
-    <string name="perm_notifications_desc">निजी सन्देश आउँदा थाहा पाउनुहोस्।</string>
-    <string name="perm_background_activity_desc">एप बन्द हुँदा पनि मेस जडान कायम राख्नुहोस्।</string>
-    <string name="perm_type_nearby_devices">नजिकका यन्त्रहरू</string>
-    <string name="perm_type_precise_location">ठ्याक्कै स्थान</string>
-    <string name="perm_type_background_location">पृष्ठभूमि स्थान</string>
-    <string name="perm_type_notifications">सूचना</string>
-    <string name="perm_type_background_activity">पृष्ठभूमि गतिविधि</string>
-    <string name="background_location_settings_tip">अर्को स्क्रिनमा “सधैँ अनुमति दिनुहोस्” छान्नुहोस्।</string>
-
     <!-- पासवर्ड संवाद -->
     <string name="pwd_prompt_title">च्यानल पासवर्ड प्रविष्ट गर्नुहोस्</string>
     <string name="pwd_prompt_message">%1$s च्यानल पासवर्ड सुरक्षित छ। जडान हुन पासवर्ड लेख्नुहोस्।</string>
@@ -326,7 +289,6 @@
         <item quantity="other">%d जना</item>
     </plurals>
 
-    <string name="bluetooth_recommended">ब्लुटुथ सिफारिस गरिएको</string>
     <string name="mesh_service_notification_content">मेश चलिरहेको छ — %1$d पियर्स</string>
 
   <string name="verify_title">verify</string>
@@ -403,4 +365,18 @@
     <string name="walkie_a11y_next_channel">अर्को च्यानल</string>
     <string name="walkie_a11y_previous_channel">अघिल्लो च्यानल</string>
     <string name="walkie_alone_title">अझै कोही दायरामा छैन</string>
+
+  <!-- Permissions, asked for where they are used -->
+  <string name="nearby_card_title">नजिकको च्याट खोल्नुहोस्</string>
+  <string name="nearby_card_body">ब्लुटुथमार्फत वरपरका मानिसहरूलाई सन्देश पठाउनुहोस्। इन्टरनेट चाहिँदैन।</string>
+  <string name="nearby_card_location_note">ब्लुटुथ उपकरण खोज्न Android लाई स्थान पहुँच पनि चाहिन्छ। bitchat ले तपाईंलाई कहिल्यै ट्र्याक गर्दैन।</string>
+  <string name="nearby_off">नजिकको च्याट बन्द छ</string>
+  <string name="nearby_bluetooth_off">ब्लुटुथ बन्द छ</string>
+  <string name="nearby_location_off">स्थान बन्द छ</string>
+  <string name="turn_on">खोल्नुहोस्</string>
+  <string name="not_now">अहिले होइन</string>
+  <string name="prompt_notifications">%1$s ले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_notifications_group">%1$s मा कसैले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
+  <string name="prompt_background_activity">bitchat बन्द हुँदा पनि सम्पर्कमा रहने?</string>
+  <string name="location_find_chats_desc">वरपरका च्याट खोज्नुहोस्</string>
 </resources>

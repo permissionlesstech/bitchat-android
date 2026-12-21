@@ -21,7 +21,7 @@ object LaunchIntentPolicy {
  * Retained per-session state for pending notification and verification deep-link intents.
  *
  * Surviving configuration changes guarantees that rotating the device before [com.bitchat.android.onboarding.AppPhase.READY]
- * (or receiving `onNewIntent` while on `OnboardingRoute`) delivers the intent once `READY` is
+ * (or receiving `onNewIntent` while on `StartupErrorRoute`) delivers the intent once `READY` is
  * reached, while still suppressing replays after rotation post-handling, process death, Recents
  * relaunches, or panic wipes.
  */

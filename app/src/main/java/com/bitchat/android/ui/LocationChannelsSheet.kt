@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Public
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,6 +67,8 @@ import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.net.TorMode
 import com.bitchat.android.net.TorPreferenceManager
+import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
+import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
 import com.bitchat.android.wifiaware.WifiAwareController
@@ -109,6 +110,7 @@ fun LocationChannelsSheet(
 ) {
     val context = LocalContext.current
     val locationManager = LocationChannelManager.getInstance(context)
+    val locationAccess = rememberPlaceFeedLocationAccess(locationManager)
     val bookmarksStore = remember { GeohashBookmarksStore.getInstance(context) }
 
     val permissionState by locationManager.permissionState.collectAsStateWithLifecycle()
@@ -358,65 +360,12 @@ fun LocationChannelsSheet(
                         }
                     }
 
-                    if (locationServicesEnabled &&
-                        permissionState == LocationChannelManager.PermissionState.DENIED
-                    ) {
-                        item(key = "permissions") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding)
-                                    .padding(top = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.location_permission_denied),
-                                    fontSize = 12.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    color = colorScheme.error
-                                )
-                                TextButton(
-                                    onClick = {
-                                        val intent =
-                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                data = Uri.fromParts(
-                                                    "package",
-                                                    context.packageName,
-                                                    null
-                                                )
-                                            }
-                                        context.startActivity(intent)
-                                    },
-                                    contentPadding = PaddingValues(0.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.open_settings),
-                                        fontSize = 12.sp,
-                                        fontFamily = BitchatFontFamily
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     // Nearby location channels and the control for teleporting somewhere new.
                     item(key = "channels_card") {
                         Column {
                             AboutSectionLabel(
                                 text = stringResource(R.string.location_channels_nearby)
                             )
-                            if (!appLocationEnabled) {
-                                SheetDestructiveButton(
-                                    text = stringResource(R.string.enable_location_services),
-                                    isDestructive = false,
-                                    onClick = { locationManager.enableLocationServices() },
-                                    modifier = Modifier.padding(
-                                        start = AboutHorizontalPadding,
-                                        end = AboutHorizontalPadding,
-                                        bottom = 10.dp
-                                    )
-                                )
-                            }
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -425,7 +374,27 @@ fun LocationChannelsSheet(
                                 shape = AboutCardShape
                             ) {
                                 Column {
-                                    if (locationServicesEnabled) {
+                                    if (!locationServicesEnabled ||
+                                        permissionState != LocationChannelManager.PermissionState.AUTHORIZED
+                                    ) {
+                                        // Location is asked for here, by the feature that needs it.
+                                        ChannelOptionRow(
+                                            title = stringResource(R.string.place_feed_enable_location),
+                                            subtitle = stringResource(
+                                                if (locationAccess.blocker == PlaceFeedLocationBlocker.NONE) {
+                                                    R.string.location_find_chats_desc
+                                                } else {
+                                                    locationAccess.blocker.description
+                                                }
+                                            ),
+                                            isSelected = false,
+                                            participantCount = 0,
+                                            titleColor = standardGreen,
+                                            leadingIconRes = R.drawable.ic_spec_on_location_person,
+                                            onClick = locationAccess.request
+                                        )
+                                        SheetCardDivider()
+                                    } else {
                                         if (nearbyChannels.isNotEmpty()) {
                                             nearbyChannels.forEachIndexed { index, channel ->
                                                 if (index > 0) SheetCardDivider()
