@@ -122,13 +122,10 @@
 
     <!-- 一般のコンテンツ記述 -->
     <string name="cd_warning">警告</string>
-    <string name="cd_unread_message">未読メッセージ</string>
     <string name="cd_open_map">地図を開く</string>
     <string name="cd_remove_bookmark">ブックマークを削除</string>
     <string name="cd_teleport">テレポート</string>
     <string name="cd_leave_channel">チャンネルから退出</string>
-    <string name="cd_reachable_via_nostr">Nostr 経由で到達可能</string>
-    <string name="cd_offline_favorite">お気に入り (オフライン)</string>
     <string name="cd_decrease_precision">精度を下げる</string>
     <string name="cd_increase_precision">精度を上げる</string>
     <string name="cd_scroll_to_bottom">一番下へスクロール</string>
@@ -243,7 +240,6 @@
     <string name="try_again">再試行</string>
     <string name="grant_permissions">権限を付与</string>
     <string name="location_tracking_warning">bitchat はあなたの位置情報を追跡しません</string>
-    <string name="nobody_around">誰もいません…</string>
     <string name="you_suffix"> (あなた)</string>
     <string name="type_a_message_placeholder">メッセージを入力…</string>
     <string name="mention">メンション</string>

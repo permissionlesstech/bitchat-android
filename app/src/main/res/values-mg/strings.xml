@@ -123,13 +123,10 @@
 
     <!-- Famaritana votoaty ankapobeny -->
     <string name="cd_warning">Fampitandremana</string>
-    <string name="cd_unread_message">Hafatra tsy voavaky</string>
     <string name="cd_open_map">Hanokatra sarintany</string>
     <string name="cd_remove_bookmark">Hanesorana bookmark</string>
     <string name="cd_teleport">Hamindra toerana</string>
     <string name="cd_leave_channel">Hiala amin\'ny fantsona</string>
-    <string name="cd_reachable_via_nostr">Azo tratrarina amin\'ny alalan\'ny Nostr</string>
-    <string name="cd_offline_favorite">Ankafizina tsy an-tserasera</string>
     <string name="cd_decrease_precision">Hampihenana ny fahamarinana</string>
     <string name="cd_increase_precision">Hampitombo ny fahamarinana</string>
     <string name="cd_scroll_to_bottom">Hidina any ambany</string>
@@ -247,7 +244,6 @@
     <string name="location_tracking_warning">Ny bitchat dia TSY manaraka ny toerananao</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="nobody_around">tsy misy olona manodidina...</string>
     <string name="you_suffix"> (ianao)</string>
     <string name="type_a_message_placeholder">soraty hafatra...</string>
     <string name="mention_suggestion_at">@%1$s</string>

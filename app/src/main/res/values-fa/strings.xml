@@ -123,13 +123,10 @@
 
     <!-- توضیحات عمومی محتوا -->
     <string name="cd_warning">هشدار</string>
-    <string name="cd_unread_message">پیام خوانده‌نشده</string>
     <string name="cd_open_map">باز کردن نقشه</string>
     <string name="cd_remove_bookmark">حذف نشانک</string>
     <string name="cd_teleport">انتقال</string>
     <string name="cd_leave_channel">خروج از کانال</string>
-    <string name="cd_reachable_via_nostr">قابل دسترس از طریق Nostr</string>
-    <string name="cd_offline_favorite">دلخواه (آفلاین)</string>
     <string name="cd_decrease_precision">کاهش دقت</string>
     <string name="cd_increase_precision">افزایش دقت</string>
     <string name="cd_scroll_to_bottom">اسکرول به پایین</string>
@@ -244,7 +241,6 @@
     <string name="try_again">تلاش دوباره</string>
     <string name="grant_permissions">اعطای مجوزها</string>
     <string name="location_tracking_warning">bitchat موقعیت شما را پیگیری نمی‌کند</string>
-    <string name="nobody_around">کسی در اطراف نیست …</string>
     <string name="you_suffix"> (شما)</string>
     <string name="type_a_message_placeholder">نوشتن پیام …</string>
     <string name="mention">ذکر</string>

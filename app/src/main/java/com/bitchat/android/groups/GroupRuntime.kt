@@ -98,6 +98,7 @@ class GroupRuntime private constructor(private val context: Context) {
 
     val groups: StateFlow<List<BitchatGroup>> get() = store.groups
     val unseenGroupIDs: StateFlow<Set<String>> get() = store.unseenGroupIDs
+    val groupAddedAtMs: StateFlow<Map<String, Long>> get() = store.groupAddedAtMs
 
     /** Crew Mode pins and check-ins by conversation ID. Memory only. */
     val crewPins: StateFlow<Map<String, CrewGroupPins>> get() = crewRadar.pins
@@ -151,6 +152,11 @@ class GroupRuntime private constructor(private val context: Context) {
     suspend fun leave(conversationID: String?) = command { leave(conversationID) }
 
     suspend fun list() = command { list() }
+
+    /** Stops pointing out a group we were added to, without opening it. */
+    suspend fun markSeen(conversationID: String) = withContext(dispatcher) {
+        if (!isSuspended) coordinator.markSeen(conversationID)
+    }
 
     /** Returns whether the message was accepted, so that a refused draft can be kept. */
     suspend fun send(content: String, conversationID: String): Boolean =

@@ -124,13 +124,10 @@
 
     <!-- Descriptions génériques -->
     <string name="cd_warning">Avertissement</string>
-    <string name="cd_unread_message">Message non lu</string>
     <string name="cd_open_map">Ouvrir la carte</string>
     <string name="cd_remove_bookmark">Retirer le signet</string>
     <string name="cd_teleport">Téléporter</string>
     <string name="cd_leave_channel">Quitter le canal</string>
-    <string name="cd_reachable_via_nostr">Joignable via Nostr</string>
-    <string name="cd_offline_favorite">Favori (hors‑ligne)</string>
     <string name="cd_decrease_precision">Diminuer la précision</string>
     <string name="cd_increase_precision">Augmenter la précision</string>
     <string name="cd_scroll_to_bottom">Aller en bas</string>
@@ -241,7 +238,6 @@
     <string name="location_tracking_warning">bitchat ne suit PAS ta position</string>
     <string name="at_symbol">@</string>
     <string name="channel_count_prefix"> · ⧉ </string>
-    <string name="nobody_around">personne aux alentours…</string>
     <string name="you_suffix"> (toi)</string>
     <string name="type_a_message_placeholder">écrire un message…</string>
     <string name="mention_suggestion_at">@%1$s</string>

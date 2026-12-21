@@ -122,13 +122,10 @@
 
     <!-- Deskripsi konten umum -->
     <string name="cd_warning">Peringatan</string>
-    <string name="cd_unread_message">Pesan yang belum dibaca</string>
     <string name="cd_open_map">Buka peta</string>
     <string name="cd_remove_bookmark">Hapus bookmark</string>
     <string name="cd_teleport">Teleportasi</string>
     <string name="cd_leave_channel">Keluar dari channel</string>
-    <string name="cd_reachable_via_nostr">Dapat dijangkau melalui Nostr</string>
-    <string name="cd_offline_favorite">Favorit (offline)</string>
     <string name="cd_decrease_precision">Kurangi presisi</string>
     <string name="cd_increase_precision">Tingkatkan presisi</string>
     <string name="cd_scroll_to_bottom">Gulir ke bawah</string>
@@ -243,7 +240,6 @@
     <string name="try_again">Coba lagi</string>
     <string name="grant_permissions">Berikan izin</string>
     <string name="location_tracking_warning">bitchat TIDAK melacak lokasi Anda</string>
-    <string name="nobody_around">tidak ada orang di sekitar …</string>
     <string name="you_suffix"> (Anda)</string>
     <string name="type_a_message_placeholder">Ketik pesan …</string>
     <string name="mention">sebut</string>

@@ -123,13 +123,10 @@
 
     <!-- Algemene content-beschrijvingen -->
     <string name="cd_warning">Waarschuwing</string>
-    <string name="cd_unread_message">Ongelezen bericht</string>
     <string name="cd_open_map">Kaart openen</string>
     <string name="cd_remove_bookmark">Bladwijzer verwijderen</string>
     <string name="cd_teleport">Teleporteren</string>
     <string name="cd_leave_channel">Kanaal verlaten</string>
-    <string name="cd_reachable_via_nostr">Bereikbaar via Nostr</string>
-    <string name="cd_offline_favorite">Offline favoriet</string>
     <string name="cd_decrease_precision">Precisie verlagen</string>
     <string name="cd_increase_precision">Precisie verhogen</string>
     <string name="cd_scroll_to_bottom">Naar beneden scrollen</string>
@@ -244,7 +241,6 @@
     <string name="try_again">Opnieuw proberen</string>
     <string name="grant_permissions">Toestemmingen verlenen</string>
     <string name="location_tracking_warning">bitchat volgt NIET uw locatie</string>
-    <string name="nobody_around">niemand in de buurt…</string>
     <string name="you_suffix"> (jij)</string>
     <string name="type_a_message_placeholder">typ een bericht…</string>
     <string name="mention">vermelden</string>

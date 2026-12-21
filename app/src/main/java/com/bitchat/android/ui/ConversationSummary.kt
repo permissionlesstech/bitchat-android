@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.DeliveryStatus
@@ -9,7 +10,8 @@ import com.bitchat.android.model.mediaFileName
 import com.bitchat.android.services.PrivateMessageArrivalOrder
 
 /**
- * Presence-independent presentation state for every retained private conversation.
+ * Presence-independent presentation state for every retained private conversation, whether with
+ * one person or, when [group] is set, with a private group.
  */
 internal data class ConversationSummary(
     val conversationID: String,
@@ -31,8 +33,20 @@ internal data class ConversationSummary(
     val sourceGeohash: String? = null,
     val isPinned: Boolean = false,
     val isMuted: Boolean = false,
-    val draft: String? = null
-)
+    val draft: String? = null,
+    val group: BitchatGroup? = null,
+    /** Who wrote the previewed message. Set only for groups, and not for system notices. */
+    val latestSenderName: String? = null,
+    /** A group we were added to and have not opened yet. */
+    val isNewGroup: Boolean = false
+) {
+    /** False for a group nobody has written to yet. */
+    val hasMessages: Boolean get() = group == null || latestActivityOrder != NO_MESSAGES
+
+    companion object {
+        const val NO_MESSAGES = -1L
+    }
+}
 
 internal fun buildConversationSummaries(
     unreadConversationIDs: Set<String>,
@@ -74,32 +88,17 @@ internal fun buildConversationSummaries(
         val messages = sourceMessages.distinctBy { it.id }
         if (messages.isEmpty()) return@mapNotNull null
 
-        fun activityOrder(message: BitchatMessage): Long =
-            PrivateMessageArrivalOrder.sequenceOf(message.id) ?: message.timestamp.time
-
-        val latest = messages.maxWithOrNull(
-            compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }
-        ) ?: return@mapNotNull null
+        val latest = messages.maxWithOrNull(messageArrivalOrder) ?: return@mapNotNull null
         fun isOutgoing(message: BitchatMessage): Boolean =
             message.sender.lowercase() in currentUsers ||
                 message.senderPeerID?.lowercase() in currentUsers
 
-        // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
-        val preview = if (MessageReactionCodec.isReaction(latest)) {
-            ReactionHistory.latestForPreview(
-                messages.sortedWith(compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }),
-                ::isOutgoing
-            ) ?: latest
-        } else {
-            latest
-        }
+        val preview = previewedMessage(messages, latest, ::isOutgoing)
 
         val incoming = messages.filterNot {
             isOutgoing(it) || it.sender == "system"
         }
-        val latestIncoming = incoming.maxWithOrNull(
-            compareBy<BitchatMessage>(::activityOrder).thenBy { it.id }
-        )
+        val latestIncoming = incoming.maxWithOrNull(messageArrivalOrder)
         val canonicalUnread = conversationID.lowercase() in unreadCanonicalIDs
         val persistedUnreadCount = unreadCountsByCanonicalID[conversationID.lowercase()] ?: 0
         val unreadCount = maxOf(
@@ -129,9 +128,8 @@ internal fun buildConversationSummaries(
             conversationID = conversationID,
             displayName = displayName,
             unreadCount = unreadCount,
-            latestMessageAt =
-                PrivateMessageArrivalOrder.receivedAtOf(latest.id) ?: latest.timestamp.time,
-            latestActivityOrder = activityOrder(latest),
+            latestMessageAt = latest.receivedAt(),
+            latestActivityOrder = latest.arrivalOrder(),
             latestMessageType = preview.type,
             latestMessagePreview = preview.conversationPreview(),
             latestReaction = MessageReactionCodec.parse(preview)?.emoji,
@@ -147,6 +145,78 @@ internal fun buildConversationSummaries(
                 .mapTo(mutableSetOf()) { it.lowercase() }
         )
     }
+}
+
+/**
+ * One summary for every group, including those without messages yet, which count as active since
+ * they were created or joined.
+ */
+internal fun buildGroupConversationSummaries(
+    groups: List<BitchatGroup>,
+    newGroupIDs: Set<String>,
+    addedAtMs: Map<String, Long>,
+    unreadConversationIDs: Set<String>,
+    privateChats: Map<String, List<BitchatMessage>>,
+    myPeerID: String,
+    myNickname: String,
+    persistedUnreadCounts: Map<String, Int> = emptyMap()
+): List<ConversationSummary> = groups.map { group ->
+    val conversationID = group.peerID
+    val messages = privateChats[conversationID].orEmpty()
+    val memberIDs = group.members.mapTo(HashSet()) { it.fingerprint.take(GROUP_SENDER_ID_LENGTH) }
+
+    // Our own peer ID changes between sessions and members can share a nickname, so a nickname
+    // match only counts when no member is known by the sender's ID.
+    fun isOutgoing(message: BitchatMessage): Boolean =
+        message.senderPeerID.equals(myPeerID, ignoreCase = true) ||
+            (message.sender == myNickname && message.senderPeerID?.lowercase() !in memberIDs)
+
+    val latest = messages.maxWithOrNull(messageArrivalOrder)
+    val preview = latest?.let { previewedMessage(messages, it, ::isOutgoing, isGroup = true) }
+    ConversationSummary(
+        conversationID = conversationID,
+        displayName = group.name,
+        unreadCount = maxOf(
+            persistedUnreadCounts[conversationID] ?: 0,
+            if (conversationID in unreadConversationIDs && messages.isNotEmpty()) 1 else 0
+        ),
+        latestMessageAt = latest?.receivedAt() ?: addedAtMs[conversationID] ?: 0,
+        latestActivityOrder = latest?.arrivalOrder() ?: ConversationSummary.NO_MESSAGES,
+        latestMessageType = preview?.type ?: BitchatMessageType.Message,
+        latestMessagePreview = preview?.conversationPreview().orEmpty(),
+        latestReaction = preview?.let(MessageReactionCodec::parse)?.emoji,
+        latestMessageIsOutgoing = preview != null && isOutgoing(preview),
+        latestDeliveryStatus = preview?.deliveryStatus,
+        transport = DirectMessageTransport.MESH,
+        nostrPubkey = null,
+        identityAliases = setOf(conversationID),
+        group = group,
+        latestSenderName = preview?.sender?.takeUnless { it.isBlank() || it == "system" },
+        isNewGroup = conversationID in newGroupIDs
+    )
+}
+
+private fun BitchatMessage.arrivalOrder(): Long =
+    PrivateMessageArrivalOrder.sequenceOf(id) ?: timestamp.time
+
+private fun BitchatMessage.receivedAt(): Long =
+    PrivateMessageArrivalOrder.receivedAtOf(id) ?: timestamp.time
+
+private val messageArrivalOrder =
+    compareBy<BitchatMessage> { it.arrivalOrder() }.thenBy { it.id }
+
+/** [latest], or what came before it when it is a reaction that was taken back. */
+private fun previewedMessage(
+    messages: List<BitchatMessage>,
+    latest: BitchatMessage,
+    isOutgoing: (BitchatMessage) -> Boolean,
+    isGroup: Boolean = false
+): BitchatMessage {
+    // Order only matters when a reaction is newest, so ordinary conversations skip the sort.
+    if (!MessageReactionCodec.isReaction(latest)) return latest
+    return ReactionHistory.latestForPreview(
+        messages.sortedWith(messageArrivalOrder), isOutgoing, isGroup
+    ) ?: latest
 }
 
 internal fun resolveConversationDisplayName(
@@ -247,12 +317,12 @@ private fun geohashNickname(
     return null
 }
 
+/** Pinned first, then by latest activity alone, so people and groups share one timeline. */
 internal fun sortConversationSummaries(
     conversations: List<ConversationSummary>
 ): List<ConversationSummary> = conversations.sortedWith(
-    compareByDescending<ConversationSummary> { it.isConnected }
-        .thenByDescending { it.isPinned }
-        .thenByDescending { it.unreadCount > 0 }
+    compareByDescending<ConversationSummary> { it.isPinned }
+        .thenByDescending { it.latestMessageAt }
         .thenByDescending { it.latestActivityOrder }
         .thenBy { it.displayName.lowercase() }
         .thenBy { it.conversationID }
@@ -275,3 +345,5 @@ private fun BitchatMessage.conversationPreview(): String {
 
 private val CONVERSATION_PREVIEW_WHITESPACE = Regex("\\s+")
 private const val MAX_CONVERSATION_PREVIEW_LENGTH = 240
+/** Group messages carry this much of the author's fingerprint as their sender ID. */
+private const val GROUP_SENDER_ID_LENGTH = 16
