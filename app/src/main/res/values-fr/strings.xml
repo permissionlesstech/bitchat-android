@@ -195,7 +195,6 @@
 
     <!-- Debug / Diagnostics -->
     <string name="debug_tools">outils de debug</string>
-    <string name="debug_tools_desc">outils développeur pour diagnostic et contrôle</string>
     <string name="debug_verbose_logging">journalisation verbeuse</string>
     <string name="debug_bluetooth_roles">rôles Bluetooth</string>
     <string name="debug_gatt_server">serveur GATT</string>
@@ -203,7 +202,6 @@
     <string name="debug_max_server">max serveur</string>
     <string name="debug_gatt_client">client GATT</string>
     <string name="debug_max_client">max client</string>
-    <string name="debug_overall_connections_fmt">connexions : %1$d / %2$d</string>
     <string name="debug_max_overall">max global</string>
     <string name="debug_packet_relay">relais de paquets</string>
     <string name="debug_since_start_fmt">depuis le début : %1$d</string>
@@ -212,8 +210,6 @@
     <string name="debug_max_gcs_filter_size_fmt">taille max du filtre GCS : %1$d octets (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR cible : %1$.2f%%</string>
     <string name="debug_connected_devices">appareils connectés</string>
-    <string name="debug_our_device_id_fmt">ID de notre appareil : %1$s</string>
-    <string name="debug_none">aucun</string>
     <string name="debug_disconnect">déconnecter</string>
     <string name="debug_recent_scan_results">résultats de scan récents</string>
     <string name="debug_connect">connecter</string>
@@ -222,7 +218,6 @@
     <string name="debug_relays_window_fmt">dernières 10s : %1$d • 1m : %2$d • 15m : %3$d</string>
     <string name="debug_derived_p_fmt">P dérivé : %1$s • nb max estimé : %2$s</string>
     <string name="debug_direct_suffix"> • direct</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">en tant que serveur (nous hébergeons)</string>
     <string name="debug_role_client">en tant que client (nous nous connectons)</string>
 

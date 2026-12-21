@@ -226,7 +226,6 @@
     <string name="location_level_province">województwo</string>
     <string name="location_level_region">region</string>
     <string name="debug_tools">narzędzia debugowania</string>
-    <string name="debug_tools_desc">narzędzia deweloperskie do diagnostyki i kontroli</string>
     <string name="debug_verbose_logging">szczegółowe logowanie</string>
     <string name="debug_verbose_hint">loguje dołączenia/odejścia peerów, kierunek połączenia, trasowanie pakietów i przekaźniki</string>
     <string name="debug_bluetooth_roles">role bluetooth</string>
@@ -235,7 +234,6 @@
     <string name="debug_max_server">maks. serwer</string>
     <string name="debug_gatt_client">klient gatt</string>
     <string name="debug_max_client">maks. klient</string>
-    <string name="debug_overall_connections_fmt">połączenia: %1$d / %2$d</string>
     <string name="debug_max_overall">maks. ogółem</string>
     <string name="debug_packet_relay">przekazywanie pakietów</string>
     <string name="debug_since_start_fmt">od startu: %1$d</string>
@@ -245,8 +243,6 @@
     <string name="debug_max_gcs_filter_size_fmt">maks. rozmiar filtra GCS: %1$d bajtów (128–1024)</string>
     <string name="debug_target_fpr_fmt">docelowy FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">połączone urządzenia</string>
-    <string name="debug_our_device_id_fmt">id naszego urządzenia: %1$s</string>
-    <string name="debug_none">brak</string>
     <string name="debug_disconnect">rozłącz</string>
     <string name="debug_recent_scan_results">ostatnie wyniki skanowania</string>
     <string name="debug_connect">połącz</string>
@@ -255,8 +251,6 @@
     <string name="debug_relays_window_fmt">ostatnie 10s: %1$d • 1min: %2$d • 15min: %3$d</string>
     <string name="debug_derived_p_fmt">wyliczone P: %1$s • szac. maks. elementów: %2$s</string>
     <string name="debug_direct_suffix"> • bezpośrednio</string>
-    <string name="debug_rssi_fmt">RSSI: %1$s</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">jako serwer (hostujemy)</string>
     <string name="debug_role_client">jako klient (łączymy się)</string>
     <string name="location_services_required">Wymagane usługi lokalizacji</string>

@@ -199,7 +199,6 @@
 
     <!-- Debug / Diagnostik -->
     <string name="debug_tools">Alat debug</string>
-    <string name="debug_tools_desc">Alat pengembang untuk diagnostik dan kontrol</string>
     <string name="debug_verbose_logging">logging verbose</string>
     <string name="debug_verbose_hint">Log bergabung/keluar peer, arah koneksi, penerusan paket dan relay</string>
     <string name="debug_bluetooth_roles">Peran Bluetooth</string>
@@ -208,7 +207,6 @@
     <string name="debug_max_server">server maks</string>
     <string name="debug_gatt_client">GATT Client</string>
     <string name="debug_max_client">client maks</string>
-    <string name="debug_overall_connections_fmt">Koneksi: %1$d / %2$d</string>
     <string name="debug_max_overall">maks keseluruhan</string>
     <string name="debug_packet_relay">Packet Relay</string>
     <string name="debug_since_start_fmt">sejak mulai: %1$d</string>
@@ -218,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">ukuran filter GCS maks: %1$d Byte (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR target: %1$.2f%%</string>
     <string name="debug_connected_devices">perangkat terhubung</string>
-    <string name="debug_our_device_id_fmt">ID perangkat kami: %1$s</string>
-    <string name="debug_none">tidak ada</string>
     <string name="debug_disconnect">putuskan koneksi</string>
     <string name="debug_recent_scan_results">perangkat yang baru dipindai</string>
     <string name="debug_connect">hubungkan</string>

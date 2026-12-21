@@ -13,6 +13,7 @@ import com.bitchat.android.model.NoisePayloadType
 import com.bitchat.android.nostr.NostrRelayManager
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactIdentityResolver
+import com.bitchat.android.service.MeshForegroundService
 import com.bitchat.android.service.notifications.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,16 @@ class GroupRuntime private constructor(private val context: Context) {
     init {
         val (groupVault, outboxVault) = SealedFileVault.open(context, "groups", "outbox")
         store = GroupStore(groupVault)
-        environment = AndroidGroupEnvironment(context, ::post)
+        environment = AndroidGroupEnvironment(
+            context = context,
+            post = ::post,
+            canSendCrewLocation = { conversationID ->
+                !isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID)
+            },
+            isGroupActive = { conversationID ->
+                !isSuspended && store.group(conversationID) != null
+            }
+        )
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
         // Leaving a group, being removed or a wipe can end the last share as well.
         scope.launch { crewRadar.sharing.collect { syncCrewLocationAccess() } }
@@ -158,12 +168,21 @@ class GroupRuntime private constructor(private val context: Context) {
 
     /**
      * Shares our live location with the group for [duration], from now. Starting again while
-     * sharing sets a new end.
+     * sharing sets a new end. Ignored if we are no longer a member of [conversationID].
      */
     fun startCrewSharing(conversationID: String, duration: CrewShareDuration) {
         if (isSuspended || !GroupIds.isGroup(conversationID)) return
+        val group = store.group(conversationID) ?: return
         crewRadar.startSharing(conversationID, duration)
+        val sharing = crewRadar.sharing.value
+        val namesById = store.groups.value.associate { it.peerID to it.name }
+        val names = sharing.keys.sorted()
+            .mapNotNull { id -> (namesById[id] ?: group.name.takeIf { id == conversationID })?.takeIf(String::isNotBlank) }
+        CrewSharingNotificationState.update(sharing.size, names)
         syncCrewLocationAccess()
+        // Ensure a location foreground service runs even when background BLE mesh is disabled
+        // or Bluetooth permissions were not granted, so Crew sharing survives backgrounding.
+        runCatching { MeshForegroundService.start(context) }
     }
 
     fun stopCrewSharing(conversationID: String) {
@@ -172,7 +191,7 @@ class GroupRuntime private constructor(private val context: Context) {
     }
 
     fun stopAllCrewSharing() {
-        crewRadar.sharing.value.keys.toList().forEach(crewRadar::stopSharing)
+        crewRadar.stopAllSharing()
         CrewSharingNotificationState.clear()
         syncCrewLocationAccess()
     }
@@ -194,9 +213,12 @@ class GroupRuntime private constructor(private val context: Context) {
         conversationID: String,
         location: CrewLocationBeacon,
         viaRelays: Boolean
-    ): Boolean = withContext(dispatcher) {
-        !isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID) &&
-            coordinator.sendCrewLocation(conversationID, location, viaRelays)
+    ): CrewPinDispatch = withContext(dispatcher) {
+        if (!isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID)) {
+            coordinator.sendCrewLocationDetailed(conversationID, location, viaRelays)
+        } else {
+            CrewPinDispatch.NOT_SENT
+        }
     }
 
     /** Sends a check-in. A [location] is dropped unless sharing and location access still hold. */

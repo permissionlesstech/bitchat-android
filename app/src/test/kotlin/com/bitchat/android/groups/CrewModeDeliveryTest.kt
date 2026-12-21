@@ -227,7 +227,14 @@ class CrewModeDeliveryTest {
         val received = bob.crewRadar.activePins(group).single()
         assertEquals(pin, received.location?.value)
         assertEquals(CrewCheckInPayload(CrewCheckInStatus.SOS, 70), received.checkIn?.value)
-        assertFalse(GroupMessageEnvelope.decode(alice.environment.broadcasts.last())!!.isSilentTelemetry)
+        val rawCheckInBroadcast = alice.environment.broadcasts.last()
+        val checkInEnvelope = GroupMessageEnvelope.decode(rawCheckInBroadcast)!!
+        assertFalse(checkInEnvelope.isSilentTelemetry)
+        assertNull(GroupCrypto.openMessage(checkInEnvelope, alice.record.key.bytes).senderNostrPubkeyHex)
+        assertTrue(
+            "Expected located check-in payload <= 460 bytes so urgent SOS stays unfragmented on BLE, was ${rawCheckInBroadcast.size}",
+            rawCheckInBroadcast.size <= 460
+        )
         assertFalse(alice.environment.gossipRecorded.last())
         assertNothingStored(writes)
     }
@@ -271,13 +278,14 @@ class CrewModeDeliveryTest {
         network.unlink(alice, bob)
         val text = "⚠️ Need help · 70%"
 
-        assertTrue(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, pin))
+        assertFalse(alice.coordinator.sendCrewCheckIn(group, CrewCheckInStatus.NEED_HELP, pin))
         network.run()
 
         assertEquals(
             DeliveryStatus.Failed(alice.environment.text(R.string.group_message_not_delivered)),
             alice.status(text)
         )
+        assertTrue(alice.crewRadar.activePins(group).isEmpty())
         assertTrue(alice.outbox.messages.isEmpty())
     }
 

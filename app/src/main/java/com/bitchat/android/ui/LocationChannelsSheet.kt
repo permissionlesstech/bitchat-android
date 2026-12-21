@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -77,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperBadge
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperCard
@@ -94,8 +90,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIconSlot
 import com.bitchat.android.core.ui.component.paper.PaperSectionHeader
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.PaperSwitch
-import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.geohash.ChannelID
@@ -103,9 +97,6 @@ import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.net.TorMode
-import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -515,43 +506,6 @@ fun LocationChannelsSheet(
                                     modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp)
                                 )
                             }
-                        }
-                    }
-
-                    item(key = "tor_routing") {
-                        val torProvider = remember { ArtiTorManager.getInstance() }
-                        val torAvailable = remember { torProvider.isTorAvailable() }
-                        var torMode by remember { mutableStateOf(TorPreferenceManager.get(context)) }
-
-                        PaperGroup(
-                            modifier = Modifier.padding(
-                                start = PaperSpacing.Screen,
-                                end = PaperSpacing.Screen,
-                                top = PaperSpacing.Group
-                            ),
-                            title = stringResource(R.string.about_network),
-                            footer = if (!torAvailable) {
-                                stringResource(R.string.tor_not_available_in_this_build)
-                            } else {
-                                null
-                            }
-                        ) {
-                            PaperToggleRow(
-                                icon = PaperIcons.ShieldCheck,
-                                title = stringResource(R.string.location_tor_routing_title),
-                                subtitle = stringResource(R.string.location_tor_routing_desc),
-                                checked = torMode == TorMode.ON,
-                                enabled = torAvailable,
-                                statusIndicator = {
-                                    PaperBadge(text = stringResource(R.string.badge_recommended))
-                                },
-                                onCheckedChange = { enabled ->
-                                    if (torAvailable) {
-                                        torMode = if (enabled) TorMode.ON else TorMode.OFF
-                                        TorPreferenceManager.set(context, torMode)
-                                    }
-                                }
-                            )
                         }
                     }
 

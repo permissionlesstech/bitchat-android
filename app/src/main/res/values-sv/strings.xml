@@ -186,7 +186,6 @@
     <string name="debug_max_server">max server</string>
     <string name="debug_gatt_client">GATT‑klient</string>
     <string name="debug_max_client">max klient</string>
-    <string name="debug_overall_connections_fmt">anslutningar: %1$d / %2$d</string>
     <string name="debug_max_overall">max totalt</string>
     <string name="debug_packet_relay">paketrelä</string>
     <string name="debug_since_start_fmt">sedan start: %1$d</string>
@@ -195,8 +194,6 @@
     <string name="debug_max_gcs_filter_size_fmt">max GCS‑filterstorlek: %1$d byte (128–1024)</string>
     <string name="debug_target_fpr_fmt">mål‑FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">anslutna enheter</string>
-    <string name="debug_our_device_id_fmt">vår enhets‑ID: %1$s</string>
-    <string name="debug_none">ingen</string>
     <string name="debug_disconnect">koppla från</string>
     <string name="debug_recent_scan_results">senaste skanningsresultat</string>
     <string name="debug_connect">anslut</string>
@@ -205,7 +202,6 @@
     <string name="debug_relays_window_fmt">senaste 10 s: %1$d • 1 m: %2$d • 15 m: %3$d</string>
     <string name="debug_derived_p_fmt">härlett P: %1$s • uppsk. max element: %2$s</string>
     <string name="debug_direct_suffix"> • direkt</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">som server (vi hostar)</string>
     <string name="debug_role_client">som klient (vi ansluter)</string>
 

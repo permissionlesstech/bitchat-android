@@ -224,7 +224,6 @@
     <string name="location_level_region">регіон</string>
     <string name="dismiss">закрити</string>
     <string name="debug_tools">інструменти розробника</string>
-    <string name="debug_tools_desc">утиліти розробника для діагностики та контролю</string>
     <string name="debug_verbose_logging">детальне логування</string>
     <string name="debug_verbose_hint">логує приєднання/вихід пірів, напрямок з’єднання, маршрутизацію та ретрансляцію пакетів</string>
     <string name="debug_bluetooth_roles">ролі bluetooth</string>
@@ -233,7 +232,6 @@
     <string name="debug_max_server">макс. сервер</string>
     <string name="debug_gatt_client">gatt-клієнт</string>
     <string name="debug_max_client">макс. клієнт</string>
-    <string name="debug_overall_connections_fmt">з’єднання: %1$d / %2$d</string>
     <string name="debug_max_overall">макс. загалом</string>
     <string name="debug_packet_relay">ретрансляція пакетів</string>
     <string name="debug_since_start_fmt">з початку: %1$d</string>
@@ -243,8 +241,6 @@
     <string name="debug_max_gcs_filter_size_fmt">макс. розмір GCS-фільтра: %1$d байт (128–1024)</string>
     <string name="debug_target_fpr_fmt">цільовий FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">підключені пристрої</string>
-    <string name="debug_our_device_id_fmt">id нашого пристрою: %1$s</string>
-    <string name="debug_none">немає</string>
     <string name="debug_disconnect">від’єднати</string>
     <string name="debug_recent_scan_results">останні результати сканування</string>
     <string name="debug_connect">підключити</string>
@@ -253,8 +249,6 @@
     <string name="debug_relays_window_fmt">останні 10с: %1$d • 1хв: %2$d • 15хв: %3$d</string>
     <string name="debug_derived_p_fmt">обчислене P: %1$s • оцінка макс. елементів: %2$s</string>
     <string name="debug_direct_suffix"> • напряму</string>
-    <string name="debug_rssi_fmt">RSSI: %1$s</string>
-    <string name="debug_question_mark">?</string>
     <string name="debug_role_server">як сервер (ми хостимо)</string>
     <string name="debug_role_client">як клієнт (ми підключаємось)</string>
     <string name="location_services_required">Потрібні служби геолокації</string>

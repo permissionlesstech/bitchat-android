@@ -199,7 +199,6 @@
 
     <!-- ดีบัก / วินิจฉัย -->
     <string name="debug_tools">เครื่องมือดีบัก</string>
-    <string name="debug_tools_desc">เครื่องมือสำหรับนักพัฒนาสำหรับการวินิจฉัยและควบคุม</string>
     <string name="debug_verbose_logging">การบันทึกแบบละเอียด</string>
     <string name="debug_verbose_hint">บันทึกการเข้าร่วม/ออกของเพียร์ ทิศทางการเชื่อมต่อ การส่งต่อแพ็กเก็ต และรีเลย์</string>
     <string name="debug_bluetooth_roles">บทบาทบลูทูธ</string>
@@ -208,7 +207,6 @@
     <string name="debug_max_server">สูงสุดของเซิร์ฟเวอร์</string>
     <string name="debug_gatt_client">ไคลเอนต์ GATT</string>
     <string name="debug_max_client">สูงสุดของไคลเอนต์</string>
-    <string name="debug_overall_connections_fmt">การเชื่อมต่อ: %1$d / %2$d</string>
     <string name="debug_max_overall">รวมสูงสุด</string>
     <string name="debug_packet_relay">การส่งต่อแพ็กเก็ต</string>
     <string name="debug_since_start_fmt">ตั้งแต่เริ่มต้น: %1$d</string>
@@ -218,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">ขนาดตัวกรอง GCS สูงสุด: %1$d ไบต์ (128–1024)</string>
     <string name="debug_target_fpr_fmt">อัตราบวกเทียมเป้าหมาย: %1$.2f%%</string>
     <string name="debug_connected_devices">อุปกรณ์ที่เชื่อมต่อ</string>
-    <string name="debug_our_device_id_fmt">รหัสอุปกรณ์ของเรา: %1$s</string>
-    <string name="debug_none">ไม่มี</string>
     <string name="debug_disconnect">ตัดการเชื่อมต่อ</string>
     <string name="debug_recent_scan_results">อุปกรณ์ที่สแกนล่าสุด</string>
     <string name="debug_connect">เชื่อมต่อ</string>

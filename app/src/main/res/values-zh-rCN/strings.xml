@@ -223,7 +223,6 @@
   <string name="location_level_province">省份</string>
   <string name="location_level_region">地区</string>
   <string name="debug_tools">调试工具</string>
-  <string name="debug_tools_desc">用于诊断和控制的开发者工具</string>
   <string name="debug_verbose_logging">详细日志</string>
   <string name="debug_verbose_hint">记录节点加入/离开、连接方向、数据包路由与中继情况</string>
   <string name="debug_bluetooth_roles">蓝牙角色</string>
@@ -232,7 +231,6 @@
   <string name="debug_max_server">最大服务端数</string>
   <string name="debug_gatt_client">GATT 客户端</string>
   <string name="debug_max_client">最大客户端数</string>
-  <string name="debug_overall_connections_fmt">连接数：%1$d / %2$d</string>
   <string name="debug_max_overall">最大总连接数</string>
   <string name="debug_packet_relay">数据包中继</string>
   <string name="debug_since_start_fmt">启动以来：%1$d</string>
@@ -242,8 +240,6 @@
   <string name="debug_max_gcs_filter_size_fmt">最大 GCS 过滤器大小：%1$d 字节（128–1024）</string>
   <string name="debug_target_fpr_fmt">目标 FPR：%1$.2f%%</string>
   <string name="debug_connected_devices">已连接设备</string>
-  <string name="debug_our_device_id_fmt">本机设备 ID：%1$s</string>
-  <string name="debug_none">无</string>
   <string name="debug_disconnect">断开连接</string>
   <string name="debug_recent_scan_results">最近的扫描结果</string>
   <string name="debug_connect">连接</string>
@@ -252,8 +248,6 @@
   <string name="debug_relays_window_fmt">最近 10 秒：%1$d • 1 分钟：%2$d • 15 分钟：%3$d</string>
   <string name="debug_derived_p_fmt">推导 P：%1$s • 预估最大元素数：%2$s</string>
   <string name="debug_direct_suffix"> • 直连</string>
-  <string name="debug_rssi_fmt">RSSI：%1$s</string>
-  <string name="debug_question_mark">?</string>
   <string name="debug_role_server">作为服务端（我方托管）</string>
   <string name="debug_role_client">作为客户端（我方连接）</string>
   <string name="location_services_required">需要位置服务</string>

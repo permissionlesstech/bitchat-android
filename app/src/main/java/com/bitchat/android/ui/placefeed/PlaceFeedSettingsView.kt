@@ -61,6 +61,7 @@ import com.bitchat.android.nostr.placefeed.PlaceFeedSort
 import com.bitchat.android.nostr.placefeed.PostingIdentityMode
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.torStatusDisplay
 import com.bitchat.android.ui.theme.PaperType
 
 /**
@@ -235,22 +236,16 @@ internal fun PlaceFeedSettingsView(
                         onCheckedChange = { PlaceFeedPreferences.setAutoLoadMedia(it) }
                     )
                     PlaceFeedRowDivider()
-                    // Green only once Tor is actually up, red when it is off; in between is neutral.
-                    val (torLabel, torColor) = when {
-                        torMode == TorMode.OFF || torStatus.mode == TorMode.OFF ->
-                            stringResource(R.string.place_feed_tor_off) to palette.accentRed
-                        torStatus.running && torStatus.bootstrapPercent >= 100 ->
-                            stringResource(R.string.place_feed_tor_connected) to palette.accentGreen
-                        torStatus.running ->
-                            stringResource(R.string.place_feed_tor_connecting, torStatus.bootstrapPercent) to palette.inkMuted
-                        else -> stringResource(R.string.place_feed_tor_starting) to palette.inkMuted
-                    }
+                    // The preference flips before the service reacts, so it decides "off".
+                    val tor = torStatusDisplay(
+                        if (torMode == TorMode.OFF) torStatus.copy(mode = TorMode.OFF) else torStatus
+                    )
                     StatusRow(
                         title = stringResource(R.string.place_feed_settings_tor),
                         subtitle = stringResource(R.string.place_feed_settings_tor_desc),
                         icon = PaperIcons.ShieldCheck,
-                        status = torLabel,
-                        statusColor = torColor
+                        status = tor.label,
+                        statusColor = tor.color
                     )
                 }
             }

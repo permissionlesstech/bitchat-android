@@ -3,7 +3,6 @@ package com.bitchat.android.ui
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -30,10 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,6 +59,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,7 +86,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
-import com.bitchat.android.core.ui.component.paper.PaperSwitch
 import com.bitchat.android.core.ui.component.paper.PaperToggleRow
 import com.bitchat.android.core.ui.component.paper.paperTextFieldColors
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
@@ -633,12 +631,6 @@ private fun NetworkGroup() {
     val torProvider = remember { ArtiTorManager.getInstance() }
     val torStatus by torProvider.statusFlow.collectAsState()
     val torAvailable = remember { torProvider.isTorAvailable() }
-    val torStatusColor = when {
-        torStatus.running && torStatus.bootstrapPercent >= 100 -> palette.accentGreen
-        torStatus.running -> palette.accentOrange
-        else -> palette.accentRed
-    }
-
     val bridgeRuntime = remember(context) {
         com.bitchat.android.bridge.BridgeRuntime.getInstance(context)
     }
@@ -665,43 +657,18 @@ private fun NetworkGroup() {
             },
             enabled = torAvailable,
             statusIndicator = if (torMode.value == TorMode.ON) {
-                { PaperDot(color = torStatusColor) }
+                {
+                    // The preference flips before Arti reacts, so avoid flashing "off".
+                    val display = torStatusDisplay(
+                        if (torStatus.mode == TorMode.OFF) torStatus.copy(mode = TorMode.ON) else torStatus
+                    )
+                    PaperDot(
+                        color = display.color,
+                        modifier = Modifier.semantics { contentDescription = display.label }
+                    )
+                }
             } else null
         )
-        RowDetail(visible = torMode.value == TorMode.ON) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.sunken, PaperShapes.Well)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PaperDot(color = torStatusColor)
-                    Text(
-                        text = if (torStatus.running) {
-                            stringResource(R.string.about_tor_connected, torStatus.bootstrapPercent)
-                        } else {
-                            stringResource(R.string.about_tor_disconnected)
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.ink
-                    )
-                }
-                if (torStatus.lastLogLine.isNotEmpty()) {
-                    Text(
-                        text = torStatus.lastLogLine.take(120),
-                        style = PaperType.monoValue,
-                        color = palette.inkFaint,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
 
         PaperDivider(startInset = PaperRowDividerInset)
 

@@ -229,7 +229,17 @@ internal class GroupCoordinator(
         conversationID: String,
         location: CrewLocationBeacon,
         viaRelays: Boolean = true
-    ): Boolean = load() && messages.sendCrewLocation(conversationID, location, viaRelays)
+    ): Boolean = sendCrewLocationDetailed(conversationID, location, viaRelays).accepted
+
+    internal fun sendCrewLocationDetailed(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): CrewPinDispatch = if (load()) {
+        messages.sendCrewLocationDetailed(conversationID, location, viaRelays)
+    } else {
+        CrewPinDispatch.NOT_SENT
+    }
 
     /**
      * Sends a Crew Mode check-in, with our pin if [location] is set. Without a pin it is queued
@@ -444,6 +454,7 @@ internal class GroupCoordinator(
     private fun forget(group: BitchatGroup, throughEpoch: Long): Boolean {
         val conversationID = group.peerID
         if (!store.remove(conversationID, throughEpoch)) return false
+        environment.cancelPendingNostr(conversationID)
         messages.removeGroup(conversationID)
         keys.removeGroup(conversationID)
         inbox.removeGroup(conversationID)

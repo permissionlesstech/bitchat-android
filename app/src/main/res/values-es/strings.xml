@@ -201,7 +201,6 @@
 
     <!-- Debug / Diagnóstico -->
     <string name="debug_tools">Herramientas de depuración</string>
-    <string name="debug_tools_desc">Herramientas de desarrollador para diagnóstico y control</string>
     <string name="debug_verbose_logging">registro detallado</string>
     <string name="debug_verbose_hint">Registra uniones/salidas de pares, dirección de conexión, retransmisión de paquetes y repetidores</string>
     <string name="debug_bluetooth_roles">Roles de Bluetooth</string>
@@ -210,7 +209,6 @@
     <string name="debug_max_server">máx. servidor</string>
     <string name="debug_gatt_client">Cliente GATT</string>
     <string name="debug_max_client">máx. cliente</string>
-    <string name="debug_overall_connections_fmt">Conexiones: %1$d / %2$d</string>
     <string name="debug_max_overall">máx. general</string>
     <string name="debug_packet_relay">Retransmisión de paquetes</string>
     <string name="debug_since_start_fmt">desde inicio: %1$d</string>
@@ -220,8 +218,6 @@
     <string name="debug_max_gcs_filter_size_fmt">máx. tamaño del filtro GCS: %1$d bytes (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR objetivo: %1$.2f%%</string>
     <string name="debug_connected_devices">dispositivos conectados</string>
-    <string name="debug_our_device_id_fmt">nuestro ID de dispositivo: %1$s</string>
-    <string name="debug_none">ninguno</string>
     <string name="debug_disconnect">desconectar</string>
     <string name="debug_recent_scan_results">dispositivos escaneados recientemente</string>
     <string name="debug_connect">conectar</string>

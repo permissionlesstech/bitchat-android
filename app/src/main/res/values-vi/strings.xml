@@ -199,7 +199,6 @@
 
     <!-- Debug / Chẩn đoán -->
     <string name="debug_tools">Công cụ debug</string>
-    <string name="debug_tools_desc">Công cụ nhà phát triển cho chẩn đoán và điều khiển</string>
     <string name="debug_verbose_logging">ghi log chi tiết</string>
     <string name="debug_verbose_hint">Ghi log peer join/leave, hướng kết nối, chuyển tiếp gói và relay</string>
     <string name="debug_bluetooth_roles">Vai trò Bluetooth</string>
@@ -208,7 +207,6 @@
     <string name="debug_max_server">server tối đa</string>
     <string name="debug_gatt_client">GATT Client</string>
     <string name="debug_max_client">client tối đa</string>
-    <string name="debug_overall_connections_fmt">Kết nối: %1$d / %2$d</string>
     <string name="debug_max_overall">tối đa tổng</string>
     <string name="debug_packet_relay">Packet Relay</string>
     <string name="debug_since_start_fmt">từ lúc bắt đầu: %1$d</string>
@@ -218,8 +216,6 @@
     <string name="debug_max_gcs_filter_size_fmt">kích thước bộ lọc GCS tối đa: %1$d Byte (128–1024)</string>
     <string name="debug_target_fpr_fmt">FPR mục tiêu: %1$.2f%%</string>
     <string name="debug_connected_devices">thiết bị đã kết nối</string>
-    <string name="debug_our_device_id_fmt">ID thiết bị của chúng tôi: %1$s</string>
-    <string name="debug_none">không có</string>
     <string name="debug_disconnect">ngắt kết nối</string>
     <string name="debug_recent_scan_results">thiết bị được quét gần đây</string>
     <string name="debug_connect">kết nối</string>

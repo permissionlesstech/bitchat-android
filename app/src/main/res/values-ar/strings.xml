@@ -204,7 +204,6 @@
 
     <!-- التصحيح / التشخيص -->
     <string name="debug_tools">أدوات التصحيح</string>
-    <string name="debug_tools_desc">أدوات المطوّر للتشخيص والتحكم</string>
     <string name="debug_verbose_logging">سجل تفصيلي</string>
     <string name="debug_verbose_hint">تسجّل انضمام/مغادرة الأقران، اتجاه الاتصال، تمرير الحزم والمرحلين</string>
     <string name="debug_bluetooth_roles">أدوار البلوتوث</string>
@@ -213,7 +212,6 @@
     <string name="debug_max_server">الحد الأقصى للخادم</string>
     <string name="debug_gatt_client">عميل GATT</string>
     <string name="debug_max_client">الحد الأقصى للعميل</string>
-    <string name="debug_overall_connections_fmt">الاتصالات: %1$d / %2$d</string>
     <string name="debug_max_overall">الحد الأقصى الكلي</string>
     <string name="debug_packet_relay">تمرير الحزم</string>
     <string name="debug_since_start_fmt">منذ البدء: %1$d</string>
@@ -223,8 +221,6 @@
     <string name="debug_max_gcs_filter_size_fmt">الحد الأقصى لحجم مرشح GCS: %1$d بايت (128–1024)</string>
     <string name="debug_target_fpr_fmt">نسبة الإيجابيات الكاذبة المستهدفة: %1$.2f%%</string>
     <string name="debug_connected_devices">الأجهزة المتصلة</string>
-    <string name="debug_our_device_id_fmt">معرّف جهازنا: %1$s</string>
-    <string name="debug_none">لا شيء</string>
     <string name="debug_disconnect">قطع الاتصال</string>
     <string name="debug_recent_scan_results">الأجهزة التي تم فحصها مؤخرًا</string>
     <string name="debug_connect">اتصال</string>

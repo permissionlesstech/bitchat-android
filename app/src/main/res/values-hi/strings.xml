@@ -200,7 +200,6 @@
 
     <!-- डिबग / निदान -->
     <string name="debug_tools">डिबग उपकरण</string>
-    <string name="debug_tools_desc">निदान और नियंत्रण के लिए डेवलपर टूल</string>
     <string name="debug_verbose_logging">विस्तृत लॉगिंग</string>
     <string name="debug_verbose_hint">पीयर जुड़ना/छोड़ना, कनेक्शन दिशा, पैकेट रिले और रिले को लॉग करता है</string>
     <string name="debug_bluetooth_roles">Bluetooth भूमिकाएँ</string>
@@ -209,7 +208,6 @@
     <string name="debug_max_server">अधिकतम सर्वर</string>
     <string name="debug_gatt_client">GATT क्लाइंट</string>
     <string name="debug_max_client">अधिकतम क्लाइंट</string>
-    <string name="debug_overall_connections_fmt">कनेक्शन: %1$d / %2$d</string>
     <string name="debug_max_overall">कुल अधिकतम</string>
     <string name="debug_packet_relay">पैकेट रिले</string>
     <string name="debug_since_start_fmt">आरंभ से: %1$d</string>
@@ -219,8 +217,6 @@
     <string name="debug_max_gcs_filter_size_fmt">अधिकतम GCS फ़िल्टर आकार: %1$d बाइट (128–1024)</string>
     <string name="debug_target_fpr_fmt">लक्ष्य FPR: %1$.2f%%</string>
     <string name="debug_connected_devices">कनेक्टेड डिवाइस</string>
-    <string name="debug_our_device_id_fmt">हमारा डिवाइस ID: %1$s</string>
-    <string name="debug_none">कोई नहीं</string>
     <string name="debug_disconnect">डिसकनेक्ट</string>
     <string name="debug_recent_scan_results">हाल में स्कैन किए डिवाइस</string>
     <string name="debug_connect">कनेक्ट</string>
