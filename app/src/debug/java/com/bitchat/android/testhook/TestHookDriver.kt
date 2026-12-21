@@ -6,6 +6,7 @@ import android.util.Log
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.features.media.remote.RemoteMediaService
+import com.bitchat.android.features.media.remote.WalkieMediaSendOptions
 import com.bitchat.android.features.voice.LiveVoiceEvent
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
@@ -14,6 +15,8 @@ import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.LiveVoiceCapture
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
+import com.bitchat.android.groups.MemberRoute
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.identity.SecureIdentityStateManager
 import com.bitchat.android.mesh.BluetoothMeshService
 import com.bitchat.android.mesh.MeshCore
@@ -797,7 +800,9 @@ object TestHookDriver {
         val internetListeners = groups.internetListenerCount(group)
         val meshTarget = groups.liveVoiceTarget(group)
         val target = meshTarget ?: run {
-            if (!allowInternetFallback || !groups.canReachWalkieOverInternet(group)) {
+            val hasKnownInternetRoute = allowInternetFallback && groups.isMember(group) &&
+                groups.memberRoutes(group).values.any { it == MemberRoute.NOSTR }
+            if (!hasKnownInternetRoute) {
                 return err("ptt_send", "no group member in range")
             }
             val rawGroupID = GroupIds.groupID(group)
@@ -827,20 +832,30 @@ object TestHookDriver {
             forceRead = true
         )
         if (!shown) return err("ptt_send", "the note could not be saved to the group")
-        // Walkie metadata hook
-        RemoteMediaService.getInstance(context).send(group, "", messageID, burst.note)
+        val burstIdHex = LiveVoiceManager.burstIDFromVoiceFileName(burst.file.name)
+        val walkiePtt = burstIdHex?.let { WalkiePttPayload.fromBurstIdHex(it, durationMs) }
+        RemoteMediaService.getInstance(context).send(
+            group,
+            "",
+            messageID,
+            burst.note,
+            WalkieMediaSendOptions(walkiePtt = walkiePtt, streamedLiveOverMesh = usedMesh)
+        )
         val status = withTimeoutOrNull(timeoutMs) {
             AppStateStore.privateMessages
                 .mapNotNull { chats ->
                     chats[group].orEmpty().firstOrNull { it.id == messageID }?.deliveryStatus
                 }
-                .first { it !is DeliveryStatus.PartiallyDelivered }
+                .first {
+                    it !is DeliveryStatus.PartiallyDelivered &&
+                        (usedMesh || it !is DeliveryStatus.Sending)
+                }
         }
         return burst.result("group", durationMs)
             .put("live", usedMesh)
             .put("transport", if (usedMesh) "mesh+internet" else "internet")
             .put("listeners", listeners)
-            .put("internet_listeners", internetListeners)
+            .put("internet_listeners", groups.internetListenerCount(group).coerceAtLeast(internetListeners))
             .put("note_status", status?.javaClass?.simpleName)
     }
 

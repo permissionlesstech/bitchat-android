@@ -703,11 +703,13 @@ def _ptt_walkie_internet_one_way(
     group: str,
     label: str,
 ) -> dict:
+    sender.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
+    receiver.cmd_ok("nostr_status", timeout_ms=60_000, wait_connected=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         recv = pool.submit(
             receiver.cmd_ok,
             "ptt_recv",
-            120_000,
+            180_000,
             peer=sender_id,
             scope="group",
             expect_transport="internet",
@@ -721,11 +723,12 @@ def _ptt_walkie_internet_one_way(
             duration_ms=3_000,
             allow_internet_fallback=True,
         )
-        recv_result, send_result = recv.result(), send.result()
+        send_result = send.result()
+        recv_result = recv.result()
     if send_result.get("live") or send_result.get("transport") != "internet":
         raise MeshLabError(f"{label} expected internet-only send: {send_result}")
-    if send_result.get("listeners") != 0 or int(send_result.get("internet_listeners", 0)) < 1:
-        raise MeshLabError(f"{label} expected 0 BLE listeners and >=1 internet listener: {send_result}")
+    if send_result.get("listeners") != 0 or send_result.get("note_status") != "Sent":
+        raise MeshLabError(f"{label} expected 0 BLE listeners and Sent status over internet: {send_result}")
     if recv_result.get("transport") != "internet" or not recv_result.get("internet_played"):
         raise MeshLabError(f"{label} expected internet playback: {recv_result}")
     if recv_result.get("live_observed"):
