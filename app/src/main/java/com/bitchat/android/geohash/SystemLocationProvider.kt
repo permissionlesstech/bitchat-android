@@ -38,10 +38,32 @@ internal class SystemLocationProvider(
         var timeoutRunnable: Runnable? = null
     }
 
+    private class ContinuousRequest {
+        var closed: Boolean = false
+        val listeners = mutableListOf<LocationListener>()
+    }
+
     // Map to keep track of listeners to unregister them later (one listener per provider
     // because Android's LocationManager keys listener registrations by listener identity).
-    private val activeListeners = mutableMapOf<(Location) -> Unit, MutableList<LocationListener>>()
+    private val activeListeners = mutableMapOf<(Location) -> Unit, ContinuousRequest>()
     private val oneShotRequests = mutableSetOf<OneShotRequest>()
+
+    private fun closeContinuousRequest(request: ContinuousRequest): Boolean {
+        val listenersToRemove: List<LocationListener>
+        synchronized(activeListeners) {
+            if (request.closed) return false
+            request.closed = true
+            listenersToRemove = request.listeners.toList()
+            request.listeners.clear()
+        }
+        listenersToRemove.forEach { listener ->
+            try {
+                locationManager.removeUpdates(listener)
+            } catch (_: Exception) {
+            }
+        }
+        return true
+    }
 
     /**
      * Atomically transitions [request] to closed, detaching and cleaning up all registered
@@ -270,8 +292,15 @@ internal class SystemLocationProvider(
             // replaces an existing registration when the same listener instance is reused.
             val allProviders = runCatching { locationManager.allProviders }.getOrDefault(emptyList())
             val candidateProviders = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            val registeredListeners = mutableListOf<LocationListener>()
+            val request = ContinuousRequest()
+            val previousRequest = synchronized(activeListeners) {
+                activeListeners.put(callback, request)
+            }
+            if (previousRequest != null) {
+                closeContinuousRequest(previousRequest)
+            }
 
+            var registeredCount = 0
             for (provider in candidateProviders) {
                 val present = provider in allProviders ||
                     runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
@@ -284,6 +313,15 @@ internal class SystemLocationProvider(
                         override fun onProviderEnabled(provider: String) {}
                         override fun onProviderDisabled(provider: String) {}
                     }
+                    val attached = synchronized(activeListeners) {
+                        if (request.closed || activeListeners[callback] !== request) {
+                            false
+                        } else {
+                            request.listeners.add(listener)
+                            true
+                        }
+                    }
+                    if (!attached) break
                     try {
                         locationManager.requestLocationUpdates(
                             provider,
@@ -292,19 +330,28 @@ internal class SystemLocationProvider(
                             listener,
                             Looper.getMainLooper()
                         )
-                        registeredListeners.add(listener)
+                        registeredCount++
+                        if (synchronized(activeListeners) { request.closed }) {
+                            runCatching { locationManager.removeUpdates(listener) }
+                            break
+                        }
                         Log.d(TAG, "Registered updates for $provider")
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to register updates for $provider")
+                        synchronized(activeListeners) {
+                            request.listeners.remove(listener)
+                        }
                     }
                 }
             }
 
-            if (registeredListeners.isNotEmpty()) {
+            if (registeredCount == 0) {
                 synchronized(activeListeners) {
-                    activeListeners.getOrPut(callback) { mutableListOf() }.addAll(registeredListeners)
+                    if (activeListeners[callback] === request) {
+                        activeListeners.remove(callback)
+                    }
                 }
-            } else {
+                closeContinuousRequest(request)
                 Log.w(TAG, "No providers available for continuous updates")
             }
 
@@ -315,17 +362,10 @@ internal class SystemLocationProvider(
 
     override fun removeLocationUpdates(callback: (Location) -> Unit) {
         try {
-            val listeners = synchronized(activeListeners) {
+            val request = synchronized(activeListeners) {
                 activeListeners.remove(callback)
             }
-
-            listeners?.forEach { listener ->
-                try {
-                    locationManager.removeUpdates(listener)
-                } catch (_: Exception) {
-                }
-            }
-            if (!listeners.isNullOrEmpty()) {
+            if (request != null && closeContinuousRequest(request)) {
                 Log.d(TAG, "Removed location updates")
             }
         } catch (e: Exception) {
@@ -336,14 +376,12 @@ internal class SystemLocationProvider(
     override fun cancel() {
         try {
             // Cancel continuous updates
-            synchronized(activeListeners) {
-                for ((_, listeners) in activeListeners) {
-                    listeners.forEach { listener ->
-                        try { locationManager.removeUpdates(listener) } catch (_: Exception) {}
-                    }
-                }
+            val pendingContinuous = synchronized(activeListeners) {
+                val all = activeListeners.values.toList()
                 activeListeners.clear()
+                all
             }
+            pendingContinuous.forEach { closeContinuousRequest(it) }
 
             // Cancel one-shot requests
             val pendingOneShot = synchronized(oneShotRequests) {

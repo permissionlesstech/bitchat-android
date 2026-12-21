@@ -40,7 +40,8 @@ import kotlinx.coroutines.launch
 internal class AndroidGroupEnvironment(
     private val context: Context,
     private val post: (() -> Unit) -> Unit,
-    private val canSendCrewLocation: (String) -> Boolean = { true }
+    private val canSendCrewLocation: (String) -> Boolean = { true },
+    private val isGroupActive: (String) -> Boolean = { true }
 ) : GroupEnvironment {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val relays by lazy { NostrRelayManager.getInstance(context) }
@@ -208,7 +209,7 @@ internal class AndroidGroupEnvironment(
             pubkeyHex = pubkeyHex,
             ephemeral = false,
             owner = conversationID?.let(::groupOwner),
-            deliveryGuard = null,
+            deliveryGuard = conversationID?.let { id -> { isGroupActive(id) } },
             onResult = onResult
         )
     }
@@ -223,7 +224,7 @@ internal class AndroidGroupEnvironment(
         pubkeyHex = pubkeyHex,
         ephemeral = false,
         owner = conversationID?.let(::groupOwner),
-        deliveryGuard = null,
+        deliveryGuard = conversationID?.let { id -> { isGroupActive(id) } },
         onResult = onResult
     )
 
@@ -302,9 +303,11 @@ internal class AndroidGroupEnvironment(
                             resolver.resolveIfStale(pubkeyHex)
                         } else {
                             resolver.deliverToMissedInboxRelays(pubkeyHex, extraRelays) { missedRelays ->
+                                if (deliveryGuard?.invoke() == false) return@deliverToMissedInboxRelays
                                 relays.sendEventToInboxRelays(
                                     event = event,
                                     inboxRelayUrls = missedRelays,
+                                    deliveryGuard = deliveryGuard,
                                     owner = owner,
                                     ttlMs = ttlMs
                                 )

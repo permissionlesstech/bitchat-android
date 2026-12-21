@@ -74,6 +74,9 @@ class GroupRuntime private constructor(private val context: Context) {
             post = ::post,
             canSendCrewLocation = { conversationID ->
                 !isSuspended && crewConsent.allowsReading && crewRadar.isSharing(conversationID)
+            },
+            isGroupActive = { conversationID ->
+                !isSuspended && store.group(conversationID) != null
             }
         )
         coordinator = GroupCoordinator(store, GroupOutbox(outboxVault), environment, crewRadar)
