@@ -355,6 +355,8 @@
   <string name="nearby_bluetooth_off">Bluetooth выключен</string>
   <string name="nearby_location_off">Геолокация выключена</string>
   <string name="turn_on">Включить</string>
+  <string name="location_use_precise">Использовать точное местоположение</string>
+  <string name="location_approximate_desc">Местоположение приблизительное, поэтому небольшие каналы могут быть неточными.</string>
   <string name="not_now">Не сейчас</string>
   <string name="prompt_notifications">Сообщить, когда %1$s ответит?</string>
   <string name="prompt_notifications_group">Сообщить, когда кто-то напишет в %1$s?</string>

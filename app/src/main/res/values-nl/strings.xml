@@ -388,6 +388,8 @@
   <string name="nearby_bluetooth_off">Bluetooth staat uit</string>
   <string name="nearby_location_off">Locatie staat uit</string>
   <string name="turn_on">Aanzetten</string>
+  <string name="location_use_precise">Exacte locatie gebruiken</string>
+  <string name="location_approximate_desc">De locatie is bij benadering, dus kleine kanalen kunnen ernaast zitten.</string>
   <string name="not_now">Niet nu</string>
   <string name="prompt_notifications">Wil je weten wanneer %1$s antwoordt?</string>
   <string name="prompt_notifications_group">Wil je weten wanneer iemand schrijft in %1$s?</string>

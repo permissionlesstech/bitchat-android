@@ -104,11 +104,17 @@
     </plurals>
     <string name="crew_alert_sos" tools:ignore="MissingTranslation">%1$s sent SOS</string>
     <string name="crew_alert_need_help" tools:ignore="MissingTranslation">%1$s needs help</string>
-    <string name="crew_alert_share_to_see" tools:ignore="MissingTranslation">Share your location to see the way.</string>
+    <string name="crew_alert_show_position" tools:ignore="MissingTranslation">Show my position to see the way</string>
+    <string name="crew_show_position" tools:ignore="MissingTranslation">Show my position</string>
+    <string name="crew_show_position_note" tools:ignore="MissingTranslation">On this phone only. Not shared.</string>
+    <string name="crew_offer_share_title" tools:ignore="MissingTranslation">Share your location?</string>
+    <string name="crew_offer_share_text" tools:ignore="MissingTranslation">So #%1$s can find you. You can stop at any time.</string>
+    <string name="crew_offer_share_confirm" tools:ignore="MissingTranslation">Share</string>
+    <string name="crew_location_needs_precise" tools:ignore="MissingTranslation">Needs precise location.</string>
     <string name="crew_alert_battery" tools:ignore="MissingTranslation">battery %1$d%%</string>
     <string name="crew_compass" tools:ignore="MissingTranslation">Compass</string>
     <string name="cd_crew_compass" tools:ignore="MissingTranslation">Compass, turns the radar with your phone</string>
-    <string name="crew_radar_one_pin" tools:ignore="MissingTranslation">Only %1$s is sharing. Share yours to see distances.</string>
+    <string name="crew_radar_one_pin" tools:ignore="MissingTranslation">Only %1$s is sharing.</string>
     <string name="crew_radar_center_local" tools:ignore="MissingTranslation">Centered on you · not shared</string>
     <string name="crew_radar_center_member" tools:ignore="MissingTranslation">Centered on %1$s</string>
     <string name="crew_radar_center_middle" tools:ignore="MissingTranslation">Centered on the crew</string>
@@ -133,6 +139,7 @@
         <item quantity="other">%d hours</item>
     </plurals>
     <string name="crew_share_note" tools:ignore="MissingTranslation">Group only. Gone %1$s after you stop.</string>
+    <string name="crew_share_pauses" tools:ignore="MissingTranslation">Pauses when you leave bitchat, because Run in Background is off.</string>
     <string name="crew_just_now" tools:ignore="MissingTranslation">just now</string>
     <plurals name="crew_minutes_left" tools:ignore="MissingTranslation">
         <item quantity="one">%d min left</item>
@@ -245,6 +252,9 @@
   <string name="mesh_service_channel_name">Mesh Background Service</string>
   <string name="mesh_service_channel_desc">Keeps the Bluetooth mesh running in the background</string>
     <string name="mesh_service_notification_content">Mesh running — %1$d peers</string>
+    <string name="crew_service_notification_sharing_one" tools:ignore="MissingTranslation">Sharing live location with %1$s</string>
+    <string name="crew_service_notification_sharing_many" tools:ignore="MissingTranslation">Sharing live location with %1$d groups</string>
+    <string name="crew_service_notification_sharing_generic" tools:ignore="MissingTranslation">Sharing live location</string>
     <string name="mesh_service_notification_sharing_one" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$s</string>
     <string name="mesh_service_notification_sharing_many" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$d groups</string>
     <string name="mesh_service_notification_sharing_generic" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location</string>
@@ -1007,6 +1017,8 @@
   <string name="nearby_bluetooth_off">Bluetooth is off</string>
   <string name="nearby_location_off">Location is off</string>
   <string name="turn_on">Turn on</string>
+  <string name="location_use_precise">Use precise location</string>
+  <string name="location_approximate_desc">Location is approximate, so small channels may be off.</string>
   <string name="not_now">Not now</string>
   <string name="prompt_notifications">Want to know when %1$s replies?</string>
   <string name="prompt_notifications_group">Want to know when someone writes in %1$s?</string>

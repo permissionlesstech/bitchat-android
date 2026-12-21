@@ -382,6 +382,8 @@
   <string name="nearby_bluetooth_off">Maty ny Bluetooth</string>
   <string name="nearby_location_off">Maty ny toerana</string>
   <string name="turn_on">Alefaso</string>
+  <string name="location_use_precise">Ampiasao ny toerana marina</string>
+  <string name="location_approximate_desc">Tombantombana ny toerana, ka mety ho diso ny fantsona kely.</string>
   <string name="not_now">Tsy izao</string>
   <string name="prompt_notifications">Tianao ho fantatra ve rehefa mamaly i %1$s?</string>
   <string name="prompt_notifications_group">Tianao ho fantatra ve rehefa misy manoratra ao amin’ny %1$s?</string>

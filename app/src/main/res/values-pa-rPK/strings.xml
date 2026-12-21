@@ -364,6 +364,8 @@
   <string name="nearby_bluetooth_off">بلوٹوتھ بند اے</string>
   <string name="nearby_location_off">مقام بند اے</string>
   <string name="turn_on">چالو کرو</string>
+  <string name="location_use_precise">ٹھیک ٹھیک مقام ورتو</string>
+  <string name="location_approximate_desc">مقام اندازے نال اے، ایس لئی نکے چینل غلط ہو سکدے نیں۔</string>
   <string name="not_now">ہُن نہیں</string>
   <string name="prompt_notifications">کیہ تسیں جاننا چاہندے او جدوں %1$s جواب دیوے؟</string>
   <string name="prompt_notifications_group">کیہ تسیں جاننا چاہندے او جدوں کوئی %1$s وچ لکھے؟</string>

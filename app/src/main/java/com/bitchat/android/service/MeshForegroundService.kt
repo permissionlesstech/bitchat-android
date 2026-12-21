@@ -11,13 +11,18 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.bitchat.android.MainActivity
 import com.bitchat.android.R
+import com.bitchat.android.groups.CrewSharingNotificationState
+import com.bitchat.android.groups.CrewSharingSnapshot
+import com.bitchat.android.groups.hasPreciseLocationPermission
 import com.bitchat.android.mesh.BluetoothMeshService
+import com.bitchat.android.onboarding.NearbyPermissions
 import com.bitchat.android.panic.StartupWipe
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -71,7 +76,7 @@ class MeshForegroundService : Service() {
             val intent = Intent(context, MeshForegroundService::class.java).apply { action = ACTION_START }
 
             // Only launch as an FGS when onStartCommand can promote immediately.
-            val shouldStartForeground = canRunInBackground(context)
+            val shouldStartForeground = mayRun(context)
 
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (shouldStartForeground) {
@@ -111,24 +116,20 @@ class MeshForegroundService : Service() {
             context.startService(intent)
         }
 
-        /** Without this the app is only reachable, and can only notify, while it is open. */
-        fun canRunInBackground(context: Context): Boolean {
-            return MeshServicePreferences.isBackgroundEnabled(true) &&
-                    hasBluetoothPermissionsStatic(context)
-        }
+        /**
+         * Whether messages can arrive, and so notify, with the app closed. A crew share alone
+         * keeps the service running too, but only for as long as it lasts.
+         */
+        fun canRunInBackground(context: Context): Boolean =
+            MeshServicePreferences.isBackgroundEnabled(true) && NearbyPermissions.bluetoothGranted(context)
 
-        private fun hasBluetoothPermissionsStatic(ctx: Context): Boolean {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.BLUETOOTH_ADVERTISE) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            } else {
-                val fine = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                val coarse = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                fine || coarse
-            }
-        }
+        /** Whether the service has anything to do that Android allows it to do. */
+        private fun mayRun(context: Context): Boolean =
+            canRunInBackground(context) ||
+                (MeshServicePreferences.isBackgroundEnabled(true) && canShareLocation(context))
 
+        private fun canShareLocation(context: Context): Boolean =
+            CrewSharingNotificationState.snapshot.value.isSharing && hasPreciseLocationPermission(context)
     }
 
     private lateinit var notificationManager: NotificationManagerCompat
@@ -145,8 +146,8 @@ class MeshForegroundService : Service() {
     private var isInForeground: Boolean = false
     private var isShuttingDown: Boolean = false
     private var lastNotifiedPeerCount: Int? = null
-    private var lastNotifiedSharing: com.bitchat.android.groups.CrewSharingSnapshot =
-        com.bitchat.android.groups.CrewSharingSnapshot()
+    private var lastNotifiedSharing: CrewSharingSnapshot =
+        CrewSharingSnapshot()
     private var lastNotificationUpdateAtMs: Long = 0L
     private var pendingNotificationJob: Job? = null
     private val minNotificationUpdateIntervalMs = 5_000L
@@ -199,7 +200,7 @@ class MeshForegroundService : Service() {
         }
         if (crewSharingJob?.isActive != true) {
             crewSharingJob = scope.launch {
-                com.bitchat.android.groups.CrewSharingNotificationState.snapshot
+                CrewSharingNotificationState.snapshot
                     .collect {
                         if (isInForeground) updateNotification(force = true)
                     }
@@ -279,11 +280,9 @@ class MeshForegroundService : Service() {
             }
             ACTION_STOP_CREW_SHARING -> {
                 com.bitchat.android.groups.GroupRuntime.tryGetInstance()?.stopAllCrewSharing()
-                com.bitchat.android.groups.CrewSharingNotificationState.clear()
-                if (isInForeground) {
-                    updateNotification(force = true)
-                    return START_STICKY
-                }
+                CrewSharingNotificationState.clear()
+                if (isInForeground) updateNotification(force = true)
+                if (isInForeground) return START_STICKY
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -295,11 +294,12 @@ class MeshForegroundService : Service() {
         val foregroundLaunch = intent?.action == ACTION_START
         // Promote before constructing transports, loading identity storage, or starting
         // mesh work. Android's foreground deadline includes time spent in onCreate().
-        if (!isInForeground && (foregroundLaunch || canRunInBackground())) {
+        // Also when promoted already: a crew share that has just begun adds the location type.
+        if (foregroundLaunch || (!isInForeground && mayRun(this))) {
             val count = getUnifiedActivePeerCount()
-            val sharing = com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
+            val sharing = CrewSharingNotificationState.snapshot.value
             val notification = buildNotification(count, sharing)
-            if (!startForegroundCompat(notification)) {
+            if (!startForegroundCompat(notification) && !isInForeground) {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -308,7 +308,7 @@ class MeshForegroundService : Service() {
             lastNotifiedSharing = sharing
         }
 
-        if (!isInForeground || !canRunInBackground()) {
+        if (!isInForeground || !mayRun(this)) {
             if (isInForeground) stopForeground(true)
             isInForeground = false
             clearMeshNotifications()
@@ -320,9 +320,6 @@ class MeshForegroundService : Service() {
         ensureMeshStarted()
         return START_STICKY
     }
-
-    private fun canRunInBackground(): Boolean =
-        MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()
 
     private fun ensureMeshStarted() {
         if (isShuttingDown || MeshServiceHolder.isPanicSuspended()) return
@@ -353,9 +350,9 @@ class MeshForegroundService : Service() {
             return
         }
         val count = getUnifiedActivePeerCount()
-        val sharing = com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
+        val sharing = CrewSharingNotificationState.snapshot.value
         val sharingChanged = sharing != lastNotifiedSharing
-        if (MeshServicePreferences.isBackgroundEnabled(true) && hasAllRequiredPermissions()) {
+        if (mayRun(this)) {
             val nowMs = android.os.SystemClock.elapsedRealtime()
             if (sharingChanged || shouldUpdateNotification(lastNotifiedPeerCount, count, nowMs, lastNotificationUpdateAtMs, minNotificationUpdateIntervalMs, force)) {
                 pendingNotificationJob?.cancel()
@@ -382,22 +379,16 @@ class MeshForegroundService : Service() {
             clearMeshNotifications()
             isInForeground = false
             lastNotifiedPeerCount = null
-            lastNotifiedSharing = com.bitchat.android.groups.CrewSharingSnapshot()
+            lastNotifiedSharing = CrewSharingSnapshot()
             lastNotificationUpdateAtMs = 0L
+            // Without Bluetooth access a crew share was all that kept the service running.
+            stopSelf()
         }
     }
 
     private fun clearMeshNotifications() {
         notificationManager.cancel(NOTIFICATION_ID)
         peerAvailabilityNotifier.clear()
-    }
-
-    private fun hasAllRequiredPermissions(): Boolean {
-        // For starting FGS with connectedDevice|dataSync, we need:
-        // - Foreground service permissions (declared in manifest)
-        // - One of the device-related permissions (we request BL perms at runtime)
-        // POST_NOTIFICATIONS controls notification-drawer visibility, not FGS eligibility.
-        return hasBluetoothPermissions()
     }
 
     private fun getUnifiedActivePeerCount(): Int {
@@ -408,23 +399,10 @@ class MeshForegroundService : Service() {
         }
     }
 
-    private fun hasBluetoothPermissions(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_ADVERTISE) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        } else {
-            // Prior to S, scanning requires location permissions
-            val fine = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            val coarse = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            fine || coarse
-        }
-    }
-
     internal fun buildNotification(
         activePeers: Int,
-        sharing: com.bitchat.android.groups.CrewSharingSnapshot =
-            com.bitchat.android.groups.CrewSharingNotificationState.snapshot.value
+        sharing: CrewSharingSnapshot =
+            CrewSharingNotificationState.snapshot.value
     ): Notification {
         val openIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -441,7 +419,15 @@ class MeshForegroundService : Service() {
 
         val title = getString(R.string.app_name)
         val baseContent = getString(R.string.mesh_service_notification_content, activePeers)
+        val isMeshRunning = NearbyPermissions.bluetoothGranted(this)
         val content = when {
+            !isMeshRunning && sharing.isSharing -> when {
+                sharing.activeCount == 1 && sharing.groupNames.size == 1 ->
+                    getString(R.string.crew_service_notification_sharing_one, sharing.groupNames.single())
+                sharing.activeCount > 1 ->
+                    getString(R.string.crew_service_notification_sharing_many, sharing.activeCount)
+                else -> getString(R.string.crew_service_notification_sharing_generic)
+            }
             !sharing.isSharing -> baseContent
             sharing.activeCount == 1 && sharing.groupNames.size == 1 ->
                 getString(R.string.mesh_service_notification_sharing_one, activePeers, sharing.groupNames.single())
@@ -453,7 +439,8 @@ class MeshForegroundService : Service() {
 
         val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
-            .setContentText(baseContent)
+            // The lock screen does not tell that a share is running.
+            .setContentText(baseContent.takeIf { isMeshRunning })
             .setSmallIcon(R.drawable.ic_notification)
             .build()
 
@@ -510,24 +497,19 @@ class MeshForegroundService : Service() {
         }
     }
 
-    private fun hasLocationPermission(): Boolean {
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        return fine || coarse
-    }
-
     private fun startForegroundCompat(notification: Notification): Boolean = try {
-        if (Build.VERSION.SDK_INT >= 34) {
-            val type = if (hasLocationPermission()) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val bluetoothGranted = NearbyPermissions.bluetoothGranted(this)
+            val type = foregroundServiceTypes(
+                bluetoothGranted = bluetoothGranted,
+                locationGranted = hasPreciseLocationPermission(this),
+                isSharingLocation = CrewSharingNotificationState.snapshot.value.isSharing
+            )
             try {
                 startForeground(NOTIFICATION_ID, notification, type)
             } catch (e: SecurityException) {
-                // Fallback for cases where "While In Use" permission exists but background start is restricted
-                if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0) {
+                // Location cannot be added from the background; the mesh still can run without it.
+                if (bluetoothGranted && type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0) {
                     Log.i("MeshForegroundService", "Location foreground type unavailable; trying connected device")
                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
                 } else {
@@ -577,4 +559,31 @@ internal fun shouldUpdateNotification(
     if (lastNotifiedCount == currentCount) return false
     if (force || lastNotifiedCount == null) return true
     return (nowMs - lastUpdatedAtMs) >= minIntervalMs
+}
+
+/**
+ * What the service tells Android it is doing. Location is part of it only while a crew share
+ * runs, so that nothing else can read it in the background; Android 11 and older also need it to
+ * find peers there.
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+internal fun foregroundServiceTypes(
+    bluetoothGranted: Boolean,
+    locationGranted: Boolean,
+    isSharingLocation: Boolean,
+    scanNeedsLocation: Boolean = NearbyPermissions.scanNeedsLocation
+): Int {
+    val location = if (locationGranted && (isSharingLocation || scanNeedsLocation)) {
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+    } else {
+        0
+    }
+    // With neither, the service was started for something that has just ended; it still has to
+    // promote itself once before it stops.
+    val connectedDevice = if (bluetoothGranted || location == 0) {
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+    } else {
+        0
+    }
+    return connectedDevice or location
 }

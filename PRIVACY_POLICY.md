@@ -106,7 +106,7 @@ You have complete control:
 
 ## Location Data & Permissions
 
-bitchat asks for location only when you use a feature that needs it, and never for access in the background:
+bitchat asks for location only when you use a feature that needs it, and never for the "all the time" location permission:
 
 ### 1. Bluetooth Low Energy (BLE) Scanning (Android 11 and lower only)
 - **Why we need it:** Android 11 and lower require Location permission to scan for nearby Bluetooth LE devices. This is a system-level requirement because Bluetooth scans can theoretically be used to derive location. On Android 12 and newer, nearby chat needs no location access, and bitchat declares to the system that it never derives location from Bluetooth scans.
@@ -120,6 +120,13 @@ bitchat asks for location only when you use a feature that needs it, and never f
   - Your precise GPS coordinates are **never** sent to any server or peer.
   - Only the coarse geohash (representing an area, not a pinpoint) is shared with the Nostr network.
   - You can use the "Bluetooth Mesh Chat" mode without this feature if you prefer.
+
+### 3. Crew Radar in Private Groups
+- **Why we need it:** To show how far away, and in which direction, members of your group are.
+- **How we use it:** There are two separate switches, both off by default:
+  - **Show my position** reads your location only while the radar is open. It stays on your device and is never sent.
+  - **Share live location** sends your precise position to the members of that group for the time you choose. It keeps running with the app closed, a notification shows it, and you can stop it there at any time.
+- **Privacy protection:** Shared positions are end-to-end encrypted, kept in memory only, and disappear within two minutes after you stop sharing.
 
 **We do not collect, store, or share your location history.** Location data is processed locally on your device to enable these specific features.
 

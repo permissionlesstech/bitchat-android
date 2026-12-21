@@ -369,6 +369,8 @@
   <string name="nearby_bluetooth_off">البلوتوث متوقف</string>
   <string name="nearby_location_off">الموقع متوقف</string>
   <string name="turn_on">تشغيل</string>
+  <string name="location_use_precise">استخدام الموقع الدقيق</string>
+  <string name="location_approximate_desc">الموقع تقريبي، لذا قد لا تكون القنوات الصغيرة صحيحة.</string>
   <string name="not_now">ليس الآن</string>
   <string name="prompt_notifications">هل تريد معرفة متى يرد %1$s؟</string>
   <string name="prompt_notifications_group">هل تريد معرفة متى يكتب أحد في %1$s؟</string>

@@ -39,8 +39,8 @@ internal sealed interface CrewFixResult {
  * memory only.
  *
  * [CrewLocationConsent] decides when reading is allowed: while some group shares, or while a
- * radar is shown and the app's location setting is on. It revokes reading as soon as neither
- * holds, and on a panic wipe. Revoking cancels a pending request and the updates, refuses a fix
+ * radar is shown that shows our own position. It revokes reading as soon as neither holds, and
+ * on a panic wipe. Revoking cancels a pending request and the updates, refuses a fix
  * that arrives afterwards and forgets the last one.
  */
 internal class CrewPinLocator(
@@ -49,7 +49,7 @@ internal class CrewPinLocator(
     providerFactory: (isAllowed: () -> Boolean) -> LocationProvider =
         { isAllowed -> createLocationProvider(context, isAllowed) },
     private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
-    private val hasPermission: () -> Boolean = { hasLocationPermission(context) },
+    private val hasPermission: () -> Boolean = { hasPreciseLocationPermission(context) },
     private val isSystemLocationOn: () -> Boolean = { isSystemLocationEnabled(context) }
 ) {
     // Crew Mode's own gate, which [CrewLocationConsent] opens and closes.
@@ -179,10 +179,13 @@ internal class CrewPinLocator(
     }
 }
 
-internal fun hasLocationPermission(context: Context): Boolean = listOf(
-    Manifest.permission.ACCESS_FINE_LOCATION,
-    Manifest.permission.ACCESS_COARSE_LOCATION
-).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+/**
+ * Crew Mode reads the location only with precise access. Android refreshes an approximate one every
+ * few minutes at best, and keeps doing so for a request that was made before the user upgraded it.
+ */
+internal fun hasPreciseLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
 
 internal fun isSystemLocationEnabled(context: Context): Boolean = runCatching {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager

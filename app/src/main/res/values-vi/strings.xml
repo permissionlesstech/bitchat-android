@@ -363,6 +363,8 @@
   <string name="nearby_bluetooth_off">Bluetooth đang tắt</string>
   <string name="nearby_location_off">Vị trí đang tắt</string>
   <string name="turn_on">Bật</string>
+  <string name="location_use_precise">Dùng vị trí chính xác</string>
+  <string name="location_approximate_desc">Vị trí chỉ là gần đúng nên các kênh nhỏ có thể bị lệch.</string>
   <string name="not_now">Để sau</string>
   <string name="prompt_notifications">Bạn muốn biết khi %1$s trả lời?</string>
   <string name="prompt_notifications_group">Bạn muốn biết khi có người viết trong %1$s?</string>

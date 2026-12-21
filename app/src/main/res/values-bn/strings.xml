@@ -364,6 +364,8 @@
   <string name="nearby_bluetooth_off">ব্লুটুথ বন্ধ আছে</string>
   <string name="nearby_location_off">অবস্থান বন্ধ আছে</string>
   <string name="turn_on">চালু করুন</string>
+  <string name="location_use_precise">সঠিক অবস্থান ব্যবহার করুন</string>
+  <string name="location_approximate_desc">অবস্থান আনুমানিক, তাই ছোট চ্যানেলগুলো ভুল হতে পারে।</string>
   <string name="not_now">এখন নয়</string>
   <string name="prompt_notifications">%1$s উত্তর দিলে জানতে চান?</string>
   <string name="prompt_notifications_group">%1$s-এ কেউ লিখলে জানতে চান?</string>

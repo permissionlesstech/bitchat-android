@@ -364,6 +364,8 @@
   <string name="nearby_bluetooth_off">بلوتوث خاموش است</string>
   <string name="nearby_location_off">مکان خاموش است</string>
   <string name="turn_on">روشن کردن</string>
+  <string name="location_use_precise">استفاده از مکان دقیق</string>
+  <string name="location_approximate_desc">مکان تقریبی است، بنابراین کانال‌های کوچک ممکن است درست نباشند.</string>
   <string name="not_now">اکنون نه</string>
   <string name="prompt_notifications">می‌خواهید بدانید %1$s چه زمانی پاسخ می‌دهد؟</string>
   <string name="prompt_notifications_group">می‌خواهید بدانید چه زمانی کسی در %1$s می‌نویسد؟</string>

@@ -351,6 +351,8 @@
   <string name="nearby_bluetooth_off">蓝牙已关闭</string>
   <string name="nearby_location_off">位置信息已关闭</string>
   <string name="turn_on">开启</string>
+  <string name="location_use_precise">使用精确位置</string>
+  <string name="location_approximate_desc">当前为大致位置，小范围频道可能不准确。</string>
   <string name="not_now">暂不</string>
   <string name="prompt_notifications">想在 %1$s 回复时收到通知吗？</string>
   <string name="prompt_notifications_group">想在 %1$s 有人发言时收到通知吗？</string>

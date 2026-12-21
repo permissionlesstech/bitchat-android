@@ -395,6 +395,18 @@ fun LocationChannelsSheet(
                                         )
                                         SheetCardDivider()
                                     } else {
+                                        if (locationAccess.isApproximate) {
+                                            ChannelOptionRow(
+                                                title = stringResource(R.string.location_use_precise),
+                                                subtitle = stringResource(R.string.location_approximate_desc),
+                                                isSelected = false,
+                                                participantCount = 0,
+                                                titleColor = standardGreen,
+                                                leadingIconRes = R.drawable.ic_spec_on_location_person,
+                                                onClick = locationAccess.requestPrecise
+                                            )
+                                            SheetCardDivider()
+                                        }
                                         if (nearbyChannels.isNotEmpty()) {
                                             nearbyChannels.forEachIndexed { index, channel ->
                                                 if (index > 0) SheetCardDivider()

@@ -555,7 +555,9 @@ internal fun ConfirmationDialog(
     text: String,
     @StringRes confirm: Int,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    @StringRes dismiss: Int = android.R.string.cancel,
+    confirmColor: Color = MaterialTheme.colorScheme.error
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -568,12 +570,12 @@ internal fun ConfirmationDialog(
                     onConfirm()
                 }
             ) {
-                BodyText(stringResource(confirm), color = MaterialTheme.colorScheme.error)
+                BodyText(stringResource(confirm), color = confirmColor)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                BodyText(stringResource(android.R.string.cancel))
+                BodyText(stringResource(dismiss))
             }
         }
     )

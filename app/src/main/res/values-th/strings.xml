@@ -363,6 +363,8 @@
   <string name="nearby_bluetooth_off">บลูทูธปิดอยู่</string>
   <string name="nearby_location_off">ตำแหน่งปิดอยู่</string>
   <string name="turn_on">เปิด</string>
+  <string name="location_use_precise">ใช้ตำแหน่งที่แม่นยำ</string>
+  <string name="location_approximate_desc">ตำแหน่งเป็นค่าโดยประมาณ ช่องขนาดเล็กจึงอาจคลาดเคลื่อน</string>
   <string name="not_now">ไว้ทีหลัง</string>
   <string name="prompt_notifications">อยากรู้ไหมเมื่อ %1$s ตอบกลับ?</string>
   <string name="prompt_notifications_group">อยากรู้ไหมเมื่อมีคนเขียนใน %1$s?</string>

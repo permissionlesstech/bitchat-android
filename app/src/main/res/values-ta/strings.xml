@@ -354,6 +354,8 @@
   <string name="nearby_bluetooth_off">புளூடூத் முடக்கத்தில் உள்ளது</string>
   <string name="nearby_location_off">இருப்பிடம் முடக்கத்தில் உள்ளது</string>
   <string name="turn_on">இயக்கு</string>
+  <string name="location_use_precise">துல்லியமான இருப்பிடத்தைப் பயன்படுத்து</string>
+  <string name="location_approximate_desc">இருப்பிடம் தோராயமானது, எனவே சிறிய சேனல்கள் தவறாக இருக்கலாம்.</string>
   <string name="not_now">இப்போது வேண்டாம்</string>
   <string name="prompt_notifications">%1$s பதிலளிக்கும்போது அறிய விரும்புகிறீர்களா?</string>
   <string name="prompt_notifications_group">%1$s-இல் யாராவது எழுதும்போது அறிய விரும்புகிறீர்களா?</string>

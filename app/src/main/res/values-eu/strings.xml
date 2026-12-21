@@ -581,6 +581,8 @@
   <string name="nearby_bluetooth_off">Bluetootha desaktibatuta dago</string>
   <string name="nearby_location_off">Kokapena desaktibatuta dago</string>
   <string name="turn_on">Aktibatu</string>
+  <string name="location_use_precise">Erabili kokapen zehatza</string>
+  <string name="location_approximate_desc">Kokapena gutxi gorabeherakoa da; kanal txikiak okerrak izan daitezke.</string>
   <string name="not_now">Orain ez</string>
   <string name="prompt_notifications">%1$s erantzuten duenean jakin nahi duzu?</string>
   <string name="prompt_notifications_group">%1$s taldean norbaitek idazten duenean jakin nahi duzu?</string>

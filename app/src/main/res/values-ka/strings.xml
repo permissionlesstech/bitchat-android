@@ -364,6 +364,8 @@
   <string name="nearby_bluetooth_off">Bluetooth გამორთულია</string>
   <string name="nearby_location_off">მდებარეობა გამორთულია</string>
   <string name="turn_on">ჩართვა</string>
+  <string name="location_use_precise">ზუსტი მდებარეობის გამოყენება</string>
+  <string name="location_approximate_desc">მდებარეობა მიახლოებითია, ამიტომ პატარა არხები შეიძლება არასწორი იყოს.</string>
   <string name="not_now">ახლა არა</string>
   <string name="prompt_notifications">გსურს იცოდე, როდის გიპასუხებს %1$s?</string>
   <string name="prompt_notifications_group">გსურს იცოდე, როდის დაწერს ვინმე %1$s-ში?</string>

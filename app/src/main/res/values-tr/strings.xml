@@ -351,6 +351,8 @@
   <string name="nearby_bluetooth_off">Bluetooth kapalı</string>
   <string name="nearby_location_off">Konum kapalı</string>
   <string name="turn_on">Aç</string>
+  <string name="location_use_precise">Kesin konumu kullan</string>
+  <string name="location_approximate_desc">Konum yaklaşık olduğundan küçük kanallar yanlış olabilir.</string>
   <string name="not_now">Şimdi değil</string>
   <string name="prompt_notifications">%1$s yanıt verdiğinde bilmek ister misin?</string>
   <string name="prompt_notifications_group">%1$s grubunda biri yazdığında bilmek ister misin?</string>

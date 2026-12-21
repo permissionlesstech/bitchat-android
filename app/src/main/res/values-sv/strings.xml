@@ -351,6 +351,8 @@
   <string name="nearby_bluetooth_off">Bluetooth är av</string>
   <string name="nearby_location_off">Plats är av</string>
   <string name="turn_on">Slå på</string>
+  <string name="location_use_precise">Använd exakt plats</string>
+  <string name="location_approximate_desc">Platsen är ungefärlig, så små kanaler kan bli fel.</string>
   <string name="not_now">Inte nu</string>
   <string name="prompt_notifications">Vill du veta när %1$s svarar?</string>
   <string name="prompt_notifications_group">Vill du veta när någon skriver i %1$s?</string>

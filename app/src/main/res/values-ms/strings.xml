@@ -391,6 +391,8 @@
   <string name="nearby_bluetooth_off">Bluetooth dimatikan</string>
   <string name="nearby_location_off">Lokasi dimatikan</string>
   <string name="turn_on">Hidupkan</string>
+  <string name="location_use_precise">Guna lokasi tepat</string>
+  <string name="location_approximate_desc">Lokasi adalah anggaran, jadi saluran kecil mungkin tersasar.</string>
   <string name="not_now">Bukan sekarang</string>
   <string name="prompt_notifications">Mahu tahu apabila %1$s membalas?</string>
   <string name="prompt_notifications_group">Mahu tahu apabila seseorang menulis dalam %1$s?</string>

@@ -1,5 +1,6 @@
 package com.bitchat.android.service
 
+import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.Service
@@ -10,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +19,8 @@ import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.spy
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -30,6 +34,11 @@ class MeshForegroundServiceCrewSharingTest {
 
     @Test
     fun `persistent notification reflects active crew live sharing, redacts lockscreen, and offers stop action`() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(
+            Manifest.permission.BLUETOOTH_ADVERTISE,
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN
+        )
         val service = createServiceWithShippedStrings()
 
         val idle = service.buildNotification(activePeers = 2, sharing = CrewSharingSnapshot())
@@ -75,6 +84,24 @@ class MeshForegroundServiceCrewSharingTest {
             multi.extras.getString(Notification.EXTRA_TEXT)
         )
         assertEquals(2, multi.actions?.size)
+    }
+
+    @Test
+    fun `without Bluetooth access the notification speaks of the share alone, and not on the lock screen`() {
+        val service = createServiceWithShippedStrings()
+        doReturn("Sharing live location with Trail Crew").`when`(service).getString(
+            com.bitchat.android.R.string.crew_service_notification_sharing_one,
+            "Trail Crew"
+        )
+        val notification = service.buildNotification(
+            activePeers = 2,
+            sharing = CrewSharingSnapshot(activeCount = 1, groupNames = listOf("Trail Crew"))
+        )
+        assertEquals(
+            "Sharing live location with Trail Crew",
+            notification.extras.getString(Notification.EXTRA_TEXT)
+        )
+        assertNull(notification.publicVersion.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test

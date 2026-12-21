@@ -364,6 +364,8 @@
   <string name="nearby_bluetooth_off">Bluetoothはオフです</string>
   <string name="nearby_location_off">位置情報はオフです</string>
   <string name="turn_on">オンにする</string>
+  <string name="location_use_precise">正確な位置情報を使用</string>
+  <string name="location_approximate_desc">位置情報がおおよそのため、狭い範囲のチャンネルはずれることがあります。</string>
   <string name="not_now">今はしない</string>
   <string name="prompt_notifications">%1$sさんからの返信をお知らせしますか？</string>
   <string name="prompt_notifications_group">%1$sに投稿があったらお知らせしますか？</string>

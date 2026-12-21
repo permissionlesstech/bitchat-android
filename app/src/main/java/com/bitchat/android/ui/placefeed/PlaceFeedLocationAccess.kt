@@ -1,6 +1,5 @@
 package com.bitchat.android.ui.placefeed
 
-import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -9,8 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -19,11 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
 import com.bitchat.android.geohash.LocationChannelManager
+import com.bitchat.android.onboarding.LocationPermission
+import com.bitchat.android.onboarding.PreciseLocationPermission
+import com.bitchat.android.onboarding.rememberPermissionRequester
 
 /** What still stands between the user and nearby cells, for the "Use my location" row. */
 internal enum class PlaceFeedLocationBlocker(@StringRes val description: Int) {
@@ -40,12 +39,10 @@ internal enum class PlaceFeedLocationBlocker(@StringRes val description: Int) {
 @Immutable
 internal class PlaceFeedLocationAccess(
     val blocker: PlaceFeedLocationBlocker,
-    val request: () -> Unit
-)
-
-internal val LocationPermissions = arrayOf(
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-    Manifest.permission.ACCESS_FINE_LOCATION
+    /** Only approximate access was granted, which can be a neighborhood or two off. */
+    val isApproximate: Boolean,
+    val request: () -> Unit,
+    val requestPrecise: () -> Unit
 )
 
 /**
@@ -66,8 +63,6 @@ internal fun rememberPlaceFeedLocationAccess(
 
     // The user tapped "Use my location" and the flow is waiting on a system screen.
     var wantsLocation by rememberSaveable { mutableStateOf(false) }
-    // The last request was denied with "don't ask again": only app settings can grant it now.
-    var permissionBlocked by rememberSaveable { mutableStateOf(false) }
 
     /** Permission is granted: turn the app toggle on, then make sure system location is too. */
     fun continueWithPermission() {
@@ -80,27 +75,17 @@ internal fun rememberPlaceFeedLocationAccess(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
-            continueWithPermission()
-        } else {
-            wantsLocation = false
-            // Denied and the system will no longer show the dialog: send the next tap to settings.
-            permissionBlocked = context.findActivity()?.let { activity ->
-                LocationPermissions.none {
-                    ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-                }
-            } ?: false
-        }
+    val permission = rememberPermissionRequester(LocationPermission, anyOf = true) { granted ->
+        locationManager.syncPermissionState()
+        if (granted) continueWithPermission() else wantsLocation = false
+    }
+    val precise = rememberPermissionRequester(PreciseLocationPermission) { granted ->
+        if (granted) locationManager.refreshChannels()
     }
 
     LifecycleResumeEffect(systemLocationEnabled) {
         val currentPermission = locationManager.syncPermissionState()
         if (currentPermission == LocationChannelManager.PermissionState.AUTHORIZED) {
-            permissionBlocked = false
             if (wantsLocation) {
                 // Back from app or location settings with the missing piece in place.
                 locationManager.enableLocationServices()
@@ -112,20 +97,24 @@ internal fun rememberPlaceFeedLocationAccess(
 
     val blocker = when {
         permissionState != LocationChannelManager.PermissionState.AUTHORIZED ->
-            if (permissionBlocked) PlaceFeedLocationBlocker.PERMISSION_BLOCKED else PlaceFeedLocationBlocker.NONE
+            if (permission.isBlocked) PlaceFeedLocationBlocker.PERMISSION_BLOCKED else PlaceFeedLocationBlocker.NONE
         !systemLocationEnabled -> PlaceFeedLocationBlocker.SYSTEM_LOCATION_OFF
         else -> PlaceFeedLocationBlocker.NONE
     }
 
-    return PlaceFeedLocationAccess(blocker) {
-        wantsLocation = true
-        when {
-            locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED ->
+    return PlaceFeedLocationAccess(
+        blocker = blocker,
+        isApproximate = permission.isGranted && !precise.isGranted,
+        request = {
+            wantsLocation = true
+            if (locationManager.syncPermissionState() == LocationChannelManager.PermissionState.AUTHORIZED) {
                 continueWithPermission()
-            permissionBlocked -> openAppDetailsSettings(context)
-            else -> permissionLauncher.launch(LocationPermissions)
-        }
-    }
+            } else {
+                permission.request()
+            }
+        },
+        requestPrecise = precise::request
+    )
 }
 
 internal fun openAppDetailsSettings(context: Context) {

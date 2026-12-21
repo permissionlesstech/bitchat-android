@@ -363,6 +363,8 @@
   <string name="nearby_bluetooth_off">Bluetooth вимкнено</string>
   <string name="nearby_location_off">Геолокацію вимкнено</string>
   <string name="turn_on">Увімкнути</string>
+  <string name="location_use_precise">Використовувати точне місцезнаходження</string>
+  <string name="location_approximate_desc">Місцезнаходження приблизне, тому малі канали можуть бути неточними.</string>
   <string name="not_now">Не зараз</string>
   <string name="prompt_notifications">Повідомити, коли %1$s відповість?</string>
   <string name="prompt_notifications_group">Повідомити, коли хтось напише у %1$s?</string>

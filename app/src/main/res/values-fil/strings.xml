@@ -374,6 +374,8 @@
   <string name="nearby_bluetooth_off">Naka-off ang Bluetooth</string>
   <string name="nearby_location_off">Naka-off ang lokasyon</string>
   <string name="turn_on">I-on</string>
+  <string name="location_use_precise">Gamitin ang eksaktong lokasyon</string>
+  <string name="location_approximate_desc">Tinatayang lokasyon lang ito, kaya maaaring mali ang maliliit na channel.</string>
   <string name="not_now">Hindi ngayon</string>
   <string name="prompt_notifications">Gusto mo bang malaman kapag sumagot si %1$s?</string>
   <string name="prompt_notifications_group">Gusto mo bang malaman kapag may sumulat sa %1$s?</string>

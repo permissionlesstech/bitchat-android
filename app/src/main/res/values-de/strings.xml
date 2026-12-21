@@ -365,6 +365,8 @@
   <string name="nearby_bluetooth_off">Bluetooth ist aus</string>
   <string name="nearby_location_off">Standort ist aus</string>
   <string name="turn_on">Einschalten</string>
+  <string name="location_use_precise">Genauen Standort verwenden</string>
+  <string name="location_approximate_desc">Der Standort ist ungefähr, kleine Kanäle können daher danebenliegen.</string>
   <string name="not_now">Nicht jetzt</string>
   <string name="prompt_notifications">Möchtest du wissen, wenn %1$s antwortet?</string>
   <string name="prompt_notifications_group">Möchtest du wissen, wenn jemand in %1$s schreibt?</string>

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -58,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -125,6 +127,7 @@ import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
+import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -154,9 +157,15 @@ internal data class CrewRadarState(
     val hasCompass: Boolean,
     /** Whether the radar turns with the phone rather than keeping north up. */
     val followsPhone: Boolean,
+    /** Whether the user shows their own position on the radar without sharing it. */
+    val showsPosition: Boolean = false,
+    /** What keeps [showsPosition] from working. */
+    val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
+    /** Whether a share goes on after the user leaves the app. */
+    val sharesInBackground: Boolean = true,
     /**
-     * Our position read on this device only, while the app's location setting allows it. Never
-     * sent; centers the radar on us while we do not share.
+     * Our position read on this device only, while [showsPosition]. Never sent; centers the
+     * radar on us while we do not share.
      */
     val localPosition: CrewLocationBeacon? = null
 ) {
@@ -172,6 +181,7 @@ internal class CrewRadarActions(
     val onSharingChange: (Boolean) -> Unit,
     /** While sharing, picking a duration starts it again from now. */
     val onDurationChange: (CrewShareDuration) -> Unit,
+    val onShowsPositionChange: (Boolean) -> Unit,
     val onResolveBlocker: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
     val onCheckIn: (CrewCheckInStatus) -> Unit,
@@ -202,6 +212,7 @@ internal fun CrewRadarSheet(
     val shareHealth by crew.shareHealth.collectAsStateWithLifecycle()
     val lastCheckIn by crew.lastCheckIn.collectAsStateWithLifecycle()
     val ownPosition by crew.ownPosition.collectAsStateWithLifecycle()
+    val showsPosition by crew.showsPosition.collectAsStateWithLifecycle()
     val nowMs = rememberClock()
 
     val members = remember(group) { group.members.mapTo(HashSet()) { it.fingerprint } }
@@ -226,6 +237,8 @@ internal fun CrewRadarSheet(
     var followsPhone by rememberSaveable { mutableStateOf(true) }
     val hasCompass = remember(context) { hasCompass(context) }
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
+    // Asked after a call for help has gone out, so that it never holds one back.
+    var offersSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
 
     val state = CrewRadarState(
         groupName = group.name,
@@ -238,6 +251,9 @@ internal fun CrewRadarSheet(
         duration = share?.duration ?: pickedDuration,
         lastCheckIn = lastCheckIn?.takeIf { it.isLiveAt(nowMs) },
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
+        showsPosition = showsPosition,
+        positionBlocker = access.blocker.takeIf { showsPosition } ?: CrewLocationBlocker.NONE,
+        sharesInBackground = MeshServicePreferences.isBackgroundEnabled(true),
         hasCompass = hasCompass,
         followsPhone = followsPhone,
         localPosition = ownPosition
@@ -261,6 +277,10 @@ internal fun CrewRadarSheet(
             pickedDuration = duration
             if (share != null) crew.startSharing(duration)
         },
+        onShowsPositionChange = { shows ->
+            crew.setShowsPosition(shows)
+            if (shows && access.blocker != CrewLocationBlocker.NONE) access.request()
+        },
         onResolveBlocker = access.request,
         onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) },
         onFollowsPhoneChange = { followsPhone = it }
@@ -279,7 +299,16 @@ internal fun CrewRadarSheet(
                 onClose = onDismiss,
                 modifier = Modifier.padding(top = 6.dp)
             )
+            // An alert enters above everything else, where the list would otherwise keep its place
+            // and leave it out of sight.
+            val listState = rememberLazyListState()
+            SideEffect {
+                if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
+                    listState.requestScrollToItem(0)
+                }
+            }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 28.dp)
             ) {
@@ -291,7 +320,7 @@ internal fun CrewRadarSheet(
                 text = stringResource(R.string.prompt_notifications_crew, group.name),
                 relevant = true,
                 // Someone asking for help, us included, comes first.
-                busy = confirming != null || pins.any { it.checkIn?.value?.status?.isUrgent == true }
+                busy = confirming != null || offersSharing || pins.any { it.checkIn?.value?.status?.isUrgent == true }
             )
         }
     }
@@ -301,8 +330,22 @@ internal fun CrewRadarSheet(
             status = status,
             groupName = group.name,
             includesPin = share != null,
-            onConfirm = { crew.checkIn(status) },
+            onConfirm = {
+                crew.checkIn(status)
+                offersSharing = share == null
+            },
             onDismiss = { confirming = null }
+        )
+    }
+    if (offersSharing) {
+        ConfirmationDialog(
+            title = stringResource(R.string.crew_offer_share_title),
+            text = stringResource(R.string.crew_offer_share_text, group.name),
+            confirm = R.string.crew_offer_share_confirm,
+            onConfirm = { actions.onSharingChange(true) },
+            onDismiss = { offersSharing = false },
+            dismiss = R.string.not_now,
+            confirmColor = MaterialTheme.colorScheme.primary
         )
     }
 }
@@ -370,7 +413,16 @@ internal fun LazyListScope.crewRadarItems(
 
     urgent.forEach { pin ->
         item(key = "alert-${pin.fingerprint}") {
-            AlertCard(pin, reference, state.nowMs, turning)
+            AlertCard(
+                pin,
+                reference,
+                state.nowMs,
+                turning,
+                onShowPosition = { actions.onShowsPositionChange(true) }.takeUnless {
+                    state.isSharing ||
+                        (state.showsPosition && state.positionBlocker == CrewLocationBlocker.NONE)
+                }
+            )
         }
     }
     // Right under the alerts, so that sharing is always one tap from being turned off.
@@ -381,6 +433,10 @@ internal fun LazyListScope.crewRadarItems(
         Spacer(modifier = Modifier.height(12.dp))
         CrewCard {
             RadarSection(state, center, others, actions, turning)
+            // Sharing shows us as well, and without anyone else there is nothing to measure to.
+            if (!state.isSharing && (state.showsPosition || others.any { it.location != null })) {
+                PositionControl(state, actions)
+            }
         }
     }
     item(key = "crew") {
@@ -513,7 +569,9 @@ private fun AlertCard(
     pin: CrewMemberPin,
     reference: CrewLocationBeacon?,
     nowMs: Long,
-    heading: () -> Float?
+    heading: () -> Float?,
+    /** Null once we show or share our position, and only wait for it. */
+    onShowPosition: (() -> Unit)?
 ) {
     val colors = MaterialTheme.colorScheme
     val checkIn = pin.checkIn ?: return
@@ -554,47 +612,63 @@ private fun AlertCard(
             .clip(AboutCardShape)
             .background(colors.error.copy(alpha = 0.08f))
             .border(1.dp, colors.error.copy(alpha = 0.35f), AboutCardShape)
-            .padding(16.dp)
-            .clearAndSetSemantics {
-                contentDescription = description
-                liveRegion = LiveRegionMode.Assertive
-            }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MemberAvatar(pin)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.error
-                )
-                SecondaryText(meta)
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    liveRegion = LiveRegionMode.Assertive
+                }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MemberAvatar(pin)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontFamily = BitchatFontFamily,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.error
+                    )
+                    SecondaryText(meta)
+                }
+            }
+            if (vector != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BearingArrow(vector, colors.error, 30.dp, heading)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = distance!!,
+                        fontFamily = BitchatFontFamily,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        SecondaryText(direction!!)
+                        if (detail.isNotEmpty()) TertiaryText(detail)
+                    }
+                }
             }
         }
-        if (vector == null && location != null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            TertiaryText(stringResource(R.string.crew_alert_share_to_see))
+        if (vector == null && location != null && onShowPosition == null) {
+            TertiaryText(
+                stringResource(R.string.crew_share_locating),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            )
         }
-        if (vector != null) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BearingArrow(vector, colors.error, 30.dp, heading)
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = distance!!,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    SecondaryText(direction!!)
-                    if (detail.isNotEmpty()) TertiaryText(detail)
-                }
+        if (vector == null && location != null && onShowPosition != null) {
+            TextButton(
+                onClick = onShowPosition,
+                modifier = Modifier
+                    .padding(start = 4.dp, bottom = 8.dp)
+                    .defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text(stringResource(R.string.crew_alert_show_position), fontFamily = BitchatFontFamily)
             }
         }
     }
@@ -723,6 +797,31 @@ private fun RadarSection(
                     .clearAndSetSemantics { }
             )
         }
+    }
+}
+
+/** Puts us on the radar without telling anyone. */
+@Composable
+private fun PositionControl(state: CrewRadarState, actions: CrewRadarActions) {
+    val colors = MaterialTheme.colorScheme
+    HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+    SwitchRow(
+        title = stringResource(R.string.crew_show_position),
+        subtitle = stringResource(
+            if (state.showsPosition && state.positionBlocker == CrewLocationBlocker.NONE &&
+                state.localPosition == null
+            ) {
+                R.string.crew_share_locating
+            } else {
+                R.string.crew_show_position_note
+            }
+        ),
+        isOn = state.showsPosition,
+        onChange = actions.onShowsPositionChange
+    )
+    if (state.positionBlocker != CrewLocationBlocker.NONE) {
+        HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+        BlockerRow(state.positionBlocker, actions.onResolveBlocker)
     }
 }
 
@@ -1344,6 +1443,16 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
         } else {
             CrewCard { ShareCard(state, actions) }
         }
+        if (!state.sharesInBackground) {
+            TertiaryText(
+                stringResource(R.string.crew_share_pauses),
+                modifier = Modifier.padding(
+                    start = SheetHorizontalPadding + 14.dp,
+                    end = SheetHorizontalPadding,
+                    top = 8.dp
+                )
+            )
+        }
     }
 }
 
@@ -1392,6 +1501,45 @@ private fun ShareRow(
         Spacer(modifier = Modifier.width(8.dp))
         switch()
     }
+}
+
+/** A [ShareRow] of a title and what the switch does, tappable as a whole. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    isOn: Boolean,
+    onChange: (Boolean) -> Unit,
+    isProblem: Boolean = false
+) {
+    val colors = MaterialTheme.colorScheme
+    ShareRow(
+        modifier = Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onChange),
+        text = {
+            Column(
+                modifier = Modifier.padding(ShareTextPadding),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = if (isProblem) colors.error else colors.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+        },
+        switch = { ShareSwitch(isOn = isOn, onChange = null) }
+    )
 }
 
 private val ShareTextPadding = PaddingValues(start = SheetRowHorizontal, top = 10.dp, bottom = 10.dp)
@@ -1522,36 +1670,12 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
 private fun ShareCard(state: CrewRadarState, actions: CrewRadarActions) {
     val colors = MaterialTheme.colorScheme
     val (status, isProblem) = shareStatus(state)
-    ShareRow(
-        modifier = Modifier.toggleable(
-            value = state.isSharing,
-            role = Role.Switch,
-            onValueChange = actions.onSharingChange
-        ),
-        text = {
-            Column(
-                modifier = Modifier.padding(ShareTextPadding),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.crew_share_title),
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.onSurface
-                )
-                Text(
-                    text = status,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = if (isProblem) colors.error else colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
-        },
-        switch = { ShareSwitch(isOn = state.isSharing, onChange = null) }
+    SwitchRow(
+        title = stringResource(R.string.crew_share_title),
+        subtitle = status,
+        isOn = state.isSharing,
+        onChange = actions.onSharingChange,
+        isProblem = isProblem
     )
     if (state.blocker != CrewLocationBlocker.NONE) {
         HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
@@ -1690,6 +1814,9 @@ private fun BlockerRow(blocker: CrewLocationBlocker, onResolve: () -> Unit) {
         CrewLocationBlocker.NEEDS_PERMISSION -> R.string.crew_location_needed to R.string.crew_allow
         CrewLocationBlocker.PERMISSION_BLOCKED ->
             R.string.crew_location_permission_blocked to R.string.crew_open_settings
+        CrewLocationBlocker.NEEDS_PRECISE -> R.string.crew_location_needs_precise to R.string.crew_allow
+        CrewLocationBlocker.PRECISE_BLOCKED ->
+            R.string.crew_location_needs_precise to R.string.crew_open_settings
         CrewLocationBlocker.SYSTEM_OFF -> R.string.crew_location_system_off to R.string.crew_open_settings
         CrewLocationBlocker.NONE -> return
     }

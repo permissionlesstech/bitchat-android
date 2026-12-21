@@ -374,6 +374,8 @@
   <string name="nearby_bluetooth_off">ब्लुटुथ बन्द छ</string>
   <string name="nearby_location_off">स्थान बन्द छ</string>
   <string name="turn_on">खोल्नुहोस्</string>
+  <string name="location_use_precise">सटीक स्थान प्रयोग गर्नुहोस्</string>
+  <string name="location_approximate_desc">स्थान अनुमानित छ, त्यसैले साना च्यानलहरू गलत हुन सक्छन्।</string>
   <string name="not_now">अहिले होइन</string>
   <string name="prompt_notifications">%1$s ले जवाफ दिँदा थाहा पाउन चाहनुहुन्छ?</string>
   <string name="prompt_notifications_group">%1$s मा कसैले लेख्दा थाहा पाउन चाहनुहुन्छ?</string>

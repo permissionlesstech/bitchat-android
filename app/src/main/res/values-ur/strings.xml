@@ -365,6 +365,8 @@
   <string name="nearby_bluetooth_off">بلوٹوتھ بند ہے</string>
   <string name="nearby_location_off">مقام بند ہے</string>
   <string name="turn_on">آن کریں</string>
+  <string name="location_use_precise">درست مقام استعمال کریں</string>
+  <string name="location_approximate_desc">مقام تخمینی ہے، اس لیے چھوٹے چینل غلط ہو سکتے ہیں۔</string>
   <string name="not_now">ابھی نہیں</string>
   <string name="prompt_notifications">کیا آپ جاننا چاہتے ہیں جب %1$s جواب دے؟</string>
   <string name="prompt_notifications_group">کیا آپ جاننا چاہتے ہیں جب کوئی %1$s میں لکھے؟</string>

@@ -357,6 +357,8 @@
   <string name="nearby_bluetooth_off">ה‑Bluetooth כבוי</string>
   <string name="nearby_location_off">המיקום כבוי</string>
   <string name="turn_on">הפעלה</string>
+  <string name="location_use_precise">שימוש במיקום מדויק</string>
+  <string name="location_approximate_desc">המיקום משוער, ולכן ערוצים קטנים עלולים להיות שגויים.</string>
   <string name="not_now">לא עכשיו</string>
   <string name="prompt_notifications">לקבל עדכון כשתגיע תשובה מ‑%1$s?</string>
   <string name="prompt_notifications_group">לקבל עדכון כשמישהו כותב ב‑%1$s?</string>

@@ -391,6 +391,8 @@
   <string name="nearby_bluetooth_off">Il Bluetooth è disattivato</string>
   <string name="nearby_location_off">La posizione è disattivata</string>
   <string name="turn_on">Attiva</string>
+  <string name="location_use_precise">Usa posizione precisa</string>
+  <string name="location_approximate_desc">La posizione è approssimativa: i canali piccoli potrebbero non corrispondere.</string>
   <string name="not_now">Non ora</string>
   <string name="prompt_notifications">Vuoi sapere quando %1$s risponde?</string>
   <string name="prompt_notifications_group">Vuoi sapere quando qualcuno scrive in %1$s?</string>

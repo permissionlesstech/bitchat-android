@@ -21,6 +21,15 @@ import com.bitchat.android.ui.placefeed.openAppDetailsSettings
 internal val MicrophonePermission = listOf(Manifest.permission.RECORD_AUDIO)
 internal val CameraPermission = listOf(Manifest.permission.CAMERA)
 
+/** Android lets the user grant either; ask with `anyOf`, as most features work with both. */
+internal val LocationPermission = listOf(
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+    Manifest.permission.ACCESS_FINE_LOCATION
+)
+
+/** Upgrades approximate access to precise. Android requires asking for the two together. */
+internal val PreciseLocationPermission = LocationPermission.reversed()
+
 /**
  * Asks for [permissions] from the feature that needs them. After repeated denials Android stops
  * showing its dialog, so [request] opens the app's settings instead of doing nothing.
@@ -28,7 +37,9 @@ internal val CameraPermission = listOf(Manifest.permission.CAMERA)
 @Stable
 internal class PermissionRequester(
     private val context: Context,
-    val permissions: List<String>
+    val permissions: List<String>,
+    /** One of [permissions] is enough. */
+    private val anyOf: Boolean = false
 ) {
     private val prefs = context.getSharedPreferences("bitchat_permissions", Context.MODE_PRIVATE)
     private val blockedKey = "blocked_${permissions.firstOrNull()}"
@@ -52,7 +63,7 @@ internal class PermissionRequester(
     }
 
     internal fun refresh() {
-        isGranted = permissions.all(context::isGranted)
+        isGranted = if (anyOf) permissions.any(context::isGranted) else permissions.all(context::isGranted)
         // Once granted, or while Android would still show its dialog, an earlier block is over.
         rememberBlocked(!isGranted && !canAskAgain() && prefs.getBoolean(blockedKey, false))
     }
@@ -76,11 +87,12 @@ internal class PermissionRequester(
 @Composable
 internal fun rememberPermissionRequester(
     permissions: List<String>,
+    anyOf: Boolean = false,
     onResult: (granted: Boolean) -> Unit = {}
 ): PermissionRequester {
     val context = LocalContext.current
     val latestOnResult by rememberUpdatedState(onResult)
-    val requester = remember(context, permissions) { PermissionRequester(context, permissions) }
+    val requester = remember(context, permissions) { PermissionRequester(context, permissions, anyOf) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
