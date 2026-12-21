@@ -380,6 +380,46 @@ class RemoteMediaServiceTest {
     }
 
     @Test
+    fun `same sender reusing a live voice ID in another group cannot overwrite first group recording`(): Unit =
+        runBlocking {
+            val audio = byteArrayOf(9, 8, 7, 6, 5, 4, 3, 2)
+            val sealed = RemoteMediaCipher.seal(audio)
+            val marker = sealed
+                .referenceAt(server.url("/stored").toString(), "audio/mp4", "voice_0102030405060708.m4a")
+                .encode()
+            val livePath = "/cache/voice_live_0102030405060708_peer_1.aac"
+            val groupARow = BitchatMessage(
+                id = "group-voice-shared",
+                sender = "alice",
+                content = livePath,
+                type = BitchatMessageType.Audio,
+                timestamp = Date(1),
+                isPrivate = true,
+                senderPeerID = contact,
+                wireMessageID = "group-voice-shared"
+            )
+            storeMessage(groupARow, group)
+            val otherGroup = GroupIds.peerID(ByteArray(16) { 8 })
+            val spoofedInOtherGroup = groupARow.copy(content = marker)
+            AppStateStore.clear()
+            AppStateStore.restorePrivateConversations(
+                com.bitchat.android.services.PersistedConversationSnapshot(
+                    chats = mapOf(otherGroup to listOf(spoofedInOtherGroup)),
+                    readMessageIDs = emptySet(),
+                    arrivalOrder = listOf(spoofedInOtherGroup.id),
+                    deletedMessageIDs = emptySet()
+                )
+            )
+            server.enqueue(MockResponse.Builder().body(Buffer().write(sealed.blob)).build())
+
+            service.load(spoofedInOtherGroup)
+
+            awaitFailure("group-voice-shared")
+            val stored = repository.loadConversationAndWait(group)!!.chats.values.flatten()
+            assertEquals(livePath, stored.single { it.id == "group-voice-shared" }.content)
+        }
+
+    @Test
     fun `only photos and voice notes within the size limit are accepted`() {
         fun reason(mimeType: String, size: Int) =
             service.rejectionReason(file(ByteArray(size), mimeType))

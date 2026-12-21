@@ -173,6 +173,45 @@ class ConversationRepositoryTest {
     }
 
     @Test
+    fun `cold start addPrivateMessage rejects an older stored message ID before updating memory`() {
+        repository = ConversationRepository(
+            context = context,
+            dispatcher = dispatcher,
+            databaseName = databaseName,
+            storageCipher = InMemoryConversationStorageCipher()
+        )
+        val older = BitchatMessage(
+            id = "older-victim-msg",
+            sender = "alice",
+            content = "older message",
+            timestamp = Date(100L),
+            isPrivate = true
+        )
+        val latest = older.copy(id = "latest-victim-msg", content = "latest message", timestamp = Date(200L))
+        repository.upsertMessage("group_victim", setOf("group_victim"), "Team", older, isRead = true)
+        repository.upsertMessage("group_victim", setOf("group_victim"), "Team", latest, isRead = true)
+        runBlocking { repository.awaitPendingWrites() }
+
+        AppStateStore.clear()
+        AppStateStore.setConversationRepositoryForTest(repository)
+        try {
+            repository.reload(AppStateStore::restorePrivateConversations)
+            runBlocking { repository.awaitPendingWrites() }
+
+            val admitted = AppStateStore.addPrivateMessage(
+                "group_attacker",
+                older.copy(sender = "mallory", content = "colliding")
+            )
+            assertFalse(admitted)
+            assertFalse("group_attacker" in AppStateStore.privateMessages.value)
+            assertFalse("group_attacker" in AppStateStore.unreadPrivateMessageCounts.value)
+        } finally {
+            AppStateStore.setConversationRepositoryForTest(null)
+            AppStateStore.clear()
+        }
+    }
+
+    @Test
     fun `an undone deletion keeps its photos and a finished one removes them`() {
         val cipher = InMemoryConversationStorageCipher()
         repository = openRepository(cipher)

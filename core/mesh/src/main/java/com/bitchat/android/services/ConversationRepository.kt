@@ -193,11 +193,18 @@ class ConversationRepository constructor(
 
     suspend fun replaceMessageContentAndWait(
         expected: BitchatMessage,
-        content: String
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
     ): Boolean =
         withContext(dispatcher) {
             try {
-                val result = database.replaceMessageContent(expected, content)
+                val result = database.replaceMessageContent(
+                    expected = expected,
+                    content = content,
+                    conversationID = conversationID,
+                    aliases = aliases
+                )
                 deleteStoredMedia(result.orphanedMediaPaths)
                 result.replaced
             } catch (error: Exception) {
@@ -439,7 +446,8 @@ data class PersistedConversationSnapshot(
     val displayNames: Map<String, String> = emptyMap(),
     val unreadCounts: Map<String, Int> = emptyMap(),
     val receivedAtByMessageID: Map<String, Long> = emptyMap(),
-    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap()
+    val arrivalSequenceByMessageID: Map<String, Long> = emptyMap(),
+    val storedMessageIDs: Set<String> = emptySet()
 )
 
 /**
@@ -748,7 +756,7 @@ internal class ConversationDatabase(
             selectionArgs = null,
             orderBy = "arrival_sequence ASC",
             displayNameConversationID = null
-        )
+        ).copy(storedMessageIDs = loadStoredMessageIDs())
     }
 
     fun loadConversation(conversationID: String): PersistedConversationSnapshot {
@@ -837,6 +845,22 @@ internal class ConversationDatabase(
                         ?.takeIf(String::isNotBlank)
                         ?.let { put(storedConversationID, it) }
                 }
+            }
+        }
+    }
+
+    private fun loadStoredMessageIDs(): Set<String> {
+        readableDatabase.query(
+            "private_messages",
+            arrayOf("message_id"),
+            null,
+            null,
+            null,
+            null,
+            null
+        ).use { cursor ->
+            return buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(0))
             }
         }
     }
@@ -972,20 +996,38 @@ internal class ConversationDatabase(
      */
     fun replaceMessageContent(
         expected: BitchatMessage,
-        content: String
+        content: String,
+        conversationID: String? = null,
+        aliases: Set<String> = emptySet()
     ): ConversationContentReplacement {
+        val normalizedID = conversationID?.trim()?.takeIf(String::isNotBlank)
+        val normalizedAliases = normalizedID?.let { normalizeAliases(it, aliases) }
         val replaced = writableDatabase.inTransaction {
             val current = rawQuery(
                 "SELECT ${MESSAGE_COLUMNS.joinToString(",")} " +
                     "FROM private_messages WHERE message_id = ?",
                 arrayOf(expected.id)
             ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.toMessage() else null
+                if (cursor.moveToFirst()) {
+                    cursor.string("conversation_id") to cursor.toMessage()
+                } else {
+                    null
+                }
             } ?: return@inTransaction false
-            if (!current.matchesContentReplacementTarget(expected)) {
+            val (storedConversationID, storedMessage) = current
+            val sameConversation = normalizedAliases != null &&
+                isSameConversationLocked(this, storedConversationID, normalizedAliases)
+            if (normalizedAliases != null && !sameConversation) {
                 return@inTransaction false
             }
-            val replacement = current.copy(content = content)
+            if (!storedMessage.matchesContentReplacementTarget(
+                    expected,
+                    allowLiveVoiceFallback = sameConversation
+                )
+            ) {
+                return@inTransaction false
+            }
+            val replacement = storedMessage.copy(content = content)
             update(
                 "private_messages",
                 ContentValues().apply {
@@ -2392,14 +2434,18 @@ internal class ConversationDatabase(
     }.toTypedArray()
 }
 
-internal fun BitchatMessage.matchesContentReplacementTarget(expected: BitchatMessage): Boolean =
+internal fun BitchatMessage.matchesContentReplacementTarget(
+    expected: BitchatMessage,
+    allowLiveVoiceFallback: Boolean = false
+): Boolean =
     id == expected.id &&
         type == expected.type &&
         sender == expected.sender &&
         senderPeerID == expected.senderPeerID &&
         senderNostrPubkey == expected.senderNostrPubkey &&
         (content == expected.content ||
-            (type == BitchatMessageType.Audio &&
+            (allowLiveVoiceFallback &&
+                type == BitchatMessageType.Audio &&
                 wireMessageID != null &&
                 wireMessageID == expected.wireMessageID &&
                 File(content).name.startsWith("voice_live_")))
