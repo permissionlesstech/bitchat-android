@@ -10,20 +10,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -44,8 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,7 +60,6 @@ import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.pressScaleClickable
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.theme.PaperType
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
 
@@ -107,30 +96,25 @@ internal fun rememberNowSeconds(): Long {
 @Composable
 internal fun relativeTimeLabel(createdAtSeconds: Long, nowSeconds: Long): String {
     val delta = (nowSeconds - createdAtSeconds).coerceAtLeast(0L)
-    return when {
-        delta < 60L -> stringResource(R.string.place_feed_time_now)
-        delta < 3_600L -> stringResource(R.string.place_feed_time_minutes, (delta / 60L).toInt())
-        delta < 86_400L -> stringResource(R.string.place_feed_time_hours, (delta / 3_600L).toInt())
-        else -> stringResource(R.string.place_feed_time_days, (delta / 86_400L).toInt())
-    }
+    return if (delta < 60L) stringResource(R.string.place_feed_time_now) else durationLabel(delta)
 }
 
-/** Compact remaining lifetime of an expiring post, e.g. `5h`. */
+/** Remaining lifetime of an expiring post, e.g. `22 h`. */
 @Composable
-internal fun remainingLabel(expiresAtSeconds: Long, nowSeconds: Long): String {
-    val remaining = (expiresAtSeconds - nowSeconds).coerceAtLeast(0L)
-    return when {
-        remaining < 3_600L -> stringResource(R.string.place_feed_time_minutes, (remaining / 60L).toInt().coerceAtLeast(1))
-        remaining < 86_400L -> stringResource(R.string.place_feed_time_hours, (remaining / 3_600L).toInt())
-        else -> stringResource(R.string.place_feed_time_days, (remaining / 86_400L).toInt())
-    }
+internal fun remainingLabel(expiresAtSeconds: Long, nowSeconds: Long): String =
+    durationLabel((expiresAtSeconds - nowSeconds).coerceAtLeast(60L))
+
+/** A length of time in its largest whole unit: `24 min`, `22 h`, `3 d`. A full day reads `24 h`. */
+@Composable
+private fun durationLabel(seconds: Long): String = when {
+    seconds < 3_600L -> stringResource(R.string.place_feed_time_minutes, (seconds / 60L).toInt())
+    seconds <= 86_400L -> stringResource(R.string.place_feed_time_hours, (seconds / 3_600L).toInt())
+    else -> stringResource(R.string.place_feed_time_days, (seconds / 86_400L).toInt())
 }
 
 @Composable
-internal fun PostExpiry.label(): String = when (this) {
-    PostExpiry.PERMANENT -> stringResource(R.string.place_feed_expiry_permanent)
-    else -> shortLabel
-}
+internal fun PostExpiry.label(): String =
+    durationSeconds?.let { durationLabel(it) } ?: stringResource(R.string.place_feed_expiry_permanent)
 
 @Composable
 internal fun PlaceFeedSort.label(): String = when (this) {
@@ -220,8 +204,8 @@ internal fun PlaceFeedTrustMark(trust: PlaceFeedAuthorTrust, size: Dp = 13.dp) {
 internal class PlaceFeedMetaItem(val text: String, val color: Color? = null)
 
 /**
- * Metadata that whispers: tiny uppercase mono labels joined by `·`
- * (`YOU · POW 12 · FADES 5H`). Only states that carry meaning get a hue.
+ * Metadata that whispers: one small faint line joined by `·`
+ * (`You · PoW 12 · Disappears in 5 h`). Only states that carry meaning get a hue.
  */
 @Composable
 internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifier = Modifier) {
@@ -232,12 +216,12 @@ internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifie
             if (index > 0) {
                 withStyle(SpanStyle(color = palette.inkFaint)) { append("  ·  ") }
             }
-            withStyle(SpanStyle(color = item.color ?: palette.inkFaint)) { append(item.text.uppercase()) }
+            withStyle(SpanStyle(color = item.color ?: palette.inkFaint)) { append(item.text) }
         }
     }
     Text(
         text = text,
-        style = PaperType.monoLabel,
+        style = MaterialTheme.typography.bodySmall,
         modifier = modifier
     )
 }

@@ -201,6 +201,7 @@ fun AboutSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
     onShowDebug: (() -> Unit)? = null,
+    onEraseEverything: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -227,7 +228,7 @@ fun AboutSheet(
     )
 
     val palette = LocalPaperPalette.current
-    var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Info) }
+    var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Settings) }
 
     if (isPresented) {
         BitchatScreenContainer(
@@ -290,6 +291,23 @@ fun AboutSheet(
 
                         item(key = "share") {
                             ShareAppGroup()
+                        }
+
+                        item(key = "erase") {
+                            PaperGroup(
+                                modifier = Modifier
+                                    .padding(horizontal = AboutHorizontalPadding)
+                                    .padding(top = PaperSpacing.Group)
+                            ) {
+                                PaperRow(
+                                    title = stringResource(R.string.erase_everything),
+                                    titleColor = palette.accentRed,
+                                    leading = {
+                                        PaperRowIcon(icon = PaperIcons.Trash, tint = palette.accentRed)
+                                    },
+                                    onClick = onEraseEverything
+                                )
+                            }
                         }
                     }
 
@@ -1081,7 +1099,7 @@ private fun ShareAppGroup() {
 
 /** Trailing disclosure glyph for rows that open another screen. */
 @Composable
-private fun RowChevron() {
+internal fun RowChevron() {
     Icon(
         imageVector = PaperIcons.ChevronRight,
         contentDescription = null,

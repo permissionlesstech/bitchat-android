@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.walkie
 
+import com.bitchat.android.ui.HeaderGlyph
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
@@ -548,8 +549,7 @@ fun WalkieTalkieContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ConversationHeader(
-            leadingIconRes = R.drawable.ic_spec_walkie_talkie,
-            leadingIconTint = colorScheme.primary,
+            leading = { HeaderGlyph(R.drawable.ic_spec_walkie_talkie, colorScheme.primary) },
             title = stringResource(R.string.walkie_title)
         ) {
             val dismiss = LocalSheetDismiss.current

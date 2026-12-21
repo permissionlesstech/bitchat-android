@@ -12,7 +12,6 @@
     <string name="send_message">Отправить</string>
     <string name="show_commands">Показать команды</string>
     <string name="back">Назад</string>
-    <string name="people">Люди</string>
     <string name="channels">Каналы</string>
     <string name="online_users">Пользователи онлайн</string>
     <string name="no_one_connected">Нет подключённых</string>
@@ -56,19 +55,12 @@
     <string name="notification_more_locations">и ещё %1$d локаций</string>
     <string name="notification_and_more">и ещё %1$d</string>
 
-    <string name="cd_add_favorite">В избранное</string>
-    <string name="cd_remove_favorite">Убрать из избранного</string>
     <string name="cd_add_bookmark">Добавить закладку</string>
 
-    <string name="cd_nostr_reachable">Доступен через Nostr</string>
-    <string name="cd_unread_private_messages">Непрочитанные личные</string>
     <string name="cd_teleported">Телепортировано</string>
     <string name="cd_open_location_channels">Открыть настройки местоположения и каналов</string>
     <string name="cd_connected_peers">Подключённые узлы</string>
     <string name="cd_geohash_participants">Участники geohash</string>
-    <string name="cd_ready_for_handshake">Готов к рукопожатию</string>
-    <string name="cd_handshake_in_progress">Рукопожатие…</string>
-    <string name="cd_encrypted">Сквозное шифрование</string>
     <string name="cd_handshake_failed">Не удалось договориться</string>
 
     <string name="file_viewer_title">📎 Получен файл</string>
@@ -165,12 +157,9 @@
     <string name="finding_nearby_channels">поиск близких каналов…</string>
     <string name="bookmarked">в закладках</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">некорректный geohash</string>
     <string name="teleport">телепорт</string>
     <string name="disable_location_services">отключить службы локации</string>
     <string name="enable_location_services">включить службы локации</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">квартал</string>
     <string name="location_level_neighborhood">район</string>
     <string name="location_level_city">город</string>
@@ -216,8 +205,6 @@
     <string name="try_again">Повторить</string>
     <string name="grant_permissions">Выдать разрешения</string>
     <string name="location_tracking_warning">bitchat НЕ отслеживает вашу геопозицию</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (вы)</string>
     <string name="type_a_message_placeholder">введите сообщение…</string>
     <string name="mention_suggestion_at">@%1$s</string>

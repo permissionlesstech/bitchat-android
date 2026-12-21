@@ -13,7 +13,6 @@
     <string name="send_message">Hantar</string>
     <string name="show_commands">Tunjukkan arahan</string>
     <string name="back">Kembali</string>
-    <string name="people">Orang</string>
     <string name="channels">Saluran</string>
     <string name="online_users">Pengguna Dalam Talian</string>
     <string name="no_one_connected">Tiada sesiapa yang disambungkan</string>
@@ -61,20 +60,13 @@
     <string name="mesh_service_notification_content">Mesh sedang berjalan — %1$d rakan</string>
 
   <!-- Favorites accessibility -->
-  <string name="cd_add_favorite">Tambah ke kegemaran</string>
-  <string name="cd_remove_favorite">Alih keluar daripada kegemaran</string>
   <string name="cd_add_bookmark">Tambah penanda buku</string>
 
   <!-- Chat header &amp; accessibility -->
-  <string name="cd_nostr_reachable">Boleh dihubungi melalui Nostr</string>
-  <string name="cd_unread_private_messages">Mesej peribadi belum dibaca</string>
   <string name="cd_teleported">Diteleport</string>
   <string name="cd_open_location_channels">Buka tetapan lokasi dan saluran</string>
   <string name="cd_connected_peers">Rakan disambungkan</string>
   <string name="cd_geohash_participants">Peserta geohash</string>
-  <string name="cd_ready_for_handshake">Sedia untuk berjabat tangan</string>
-  <string name="cd_handshake_in_progress">Jabat tangan sedang berlangsung</string>
-  <string name="cd_encrypted">Disulitkan hujung-ke-hujung</string>
   <string name="cd_handshake_failed">Jabat tangan gagal</string>
 
   <!-- File viewer dialog -->
@@ -149,7 +141,6 @@
   <string name="cd_offline_mesh_chat">Sembang Mesh Luar Talian</string>
   <string name="cd_online_geohash_channels">Saluran Geohash Dalam Talian</string>
   <string name="cd_end_to_end_encryption">Penyulitan Hujung-ke-Hujung</string>
-  <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
   <string name="image_page_of">Imej %1$d daripada %2$d</string>
   <string name="image_unavailable">Imej tidak tersedia</string>
@@ -190,11 +181,9 @@
   <string name="finding_nearby_channels">mencari saluran berdekatan…</string>
   <string name="bookmarked">ditanda buku</string>
   <string name="geohash_placeholder">geohash</string>
-  <string name="invalid_geohash">geohash tidak sah</string>
   <string name="teleport">teleport</string>
   <string name="disable_location_services">lumpuhkan perkhidmatan lokasi</string>
   <string name="enable_location_services">aktifkan perkhidmatan lokasi</string>
-  <string name="mesh_label">mesh</string>
   <string name="location_level_block">blok</string>
   <string name="location_level_neighborhood">kejiranan</string>
   <string name="location_level_city">bandar</string>
@@ -286,8 +275,6 @@
   <string name="open_settings">Buka Tetapan</string>
   <string name="grant_permissions">Berikan Kebenaran</string>
   <string name="location_tracking_warning">bitchat TIDAK menjejaki lokasi anda</string>
-  <string name="at_symbol">@</string>
-  <string name="channel_count_prefix"> · ⧉ </string>
   <string name="you_suffix"> (anda)</string>
   <string name="type_a_message_placeholder">taip mesej...</string>
   <string name="mention_suggestion_at">@%1$s</string>

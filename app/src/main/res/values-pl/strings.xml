@@ -57,7 +57,6 @@
     <string name="send_message">Wyślij</string>
     <string name="show_commands">Pokaż komendy</string>
     <string name="back">Wstecz</string>
-    <string name="people">Osoby</string>
     <string name="channels">Kanały</string>
     <string name="online_users">Użytkownicy online</string>
     <string name="no_one_connected">Nikt nie jest połączony</string>
@@ -98,18 +97,11 @@
     <string name="notification_more_locations">i jeszcze %1$d lokalizacji</string>
     <string name="mesh_service_channel_name">Usługa mesh w tle</string>
     <string name="mesh_service_channel_desc">Utrzymuje działanie sieci mesh Bluetooth w tle</string>
-    <string name="cd_add_favorite">Dodaj do ulubionych</string>
-    <string name="cd_remove_favorite">Usuń z ulubionych</string>
     <string name="cd_add_bookmark">Dodaj zakładkę</string>
-    <string name="cd_nostr_reachable">Dostępny przez Nostr</string>
-    <string name="cd_unread_private_messages">Nieprzeczytane wiadomości prywatne</string>
     <string name="cd_teleported">Teleportowany</string>
     <string name="cd_open_location_channels">Otwórz ustawienia lokalizacji i kanałów</string>
     <string name="cd_connected_peers">Połączeni użytkownicy</string>
     <string name="cd_geohash_participants">Uczestnicy geohash</string>
-    <string name="cd_ready_for_handshake">Gotowy do uzgadniania</string>
-    <string name="cd_handshake_in_progress">Uzgadnianie w toku</string>
-    <string name="cd_encrypted">Szyfrowane end-to-end</string>
     <string name="cd_handshake_failed">Uzgadnianie nie powiodło się</string>
     <string name="file_viewer_title">📎 Otrzymano plik</string>
     <string name="file_viewer_name">📄 %1$s</string>
@@ -178,7 +170,6 @@
     <string name="cd_offline_mesh_chat">Czat mesh offline</string>
     <string name="cd_online_geohash_channels">Kanały geohash online</string>
     <string name="cd_end_to_end_encryption">Szyfrowanie end-to-end</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="image_page_of">Obraz %1$d z %2$d</string>
     <string name="image_unavailable">Obraz niedostępny</string>
     <string name="image_saved_to_downloads">Obraz zapisany w Pobranych</string>
@@ -212,11 +203,9 @@
     <string name="finding_nearby_channels">wyszukiwanie pobliskich kanałów…</string>
     <string name="bookmarked">dodano do zakładek</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">nieprawidłowy geohash</string>
     <string name="teleport">teleportuj</string>
     <string name="disable_location_services">wyłącz usługi lokalizacji</string>
     <string name="enable_location_services">włącz usługi lokalizacji</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">blok</string>
     <string name="location_level_neighborhood">dzielnica</string>
     <string name="location_level_city">miasto</string>
@@ -264,8 +253,6 @@
     <string name="open_settings">Otwórz ustawienia</string>
     <string name="grant_permissions">Przyznaj uprawnienia</string>
     <string name="location_tracking_warning">bitchat NIE śledzi Twojej lokalizacji</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (ty)</string>
     <string name="type_a_message_placeholder">napisz wiadomość...</string>
     <string name="mention_suggestion_at">@%1$s</string>

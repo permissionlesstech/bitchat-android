@@ -16,7 +16,6 @@
     <string name="send_message">إرسال</string>
     <string name="show_commands">عرض الأوامر</string>
     <string name="back">رجوع</string>
-    <string name="people">أشخاص</string>
     <string name="channels">القنوات</string>
     <string name="online_users">مستخدمون متصلون</string>
     <string name="no_one_connected">لا أحد متصل</string>
@@ -65,20 +64,13 @@
     <string name="notification_and_more">و%1$d إضافية</string>
 
     <!-- سهولة الوصول للمفضلة -->
-    <string name="cd_add_favorite">إضافة إلى المفضلة</string>
-    <string name="cd_remove_favorite">إزالة من المفضلة</string>
     <string name="cd_add_bookmark">إضافة إشارة مرجعية</string>
 
     <!-- ترويسة الدردشة وسهولة الوصول -->
-    <string name="cd_nostr_reachable">يمكن الوصول عبر Nostr</string>
-    <string name="cd_unread_private_messages">رسائل خاصة غير مقروءة</string>
     <string name="cd_teleported">تم الانتقال</string>
     <string name="cd_open_location_channels">فتح إعدادات الموقع والقنوات</string>
     <string name="cd_connected_peers">الأقران المتصلون</string>
     <string name="cd_geohash_participants">مشاركو geohash</string>
-    <string name="cd_ready_for_handshake">جاهز للمصافحة</string>
-    <string name="cd_handshake_in_progress">المصافحة جارية</string>
-    <string name="cd_encrypted">تشفير طرف إلى طرف</string>
     <string name="cd_handshake_failed">فشلت المصافحة</string>
 
     <!-- مربع عرض الملفات -->
@@ -187,17 +179,14 @@
     <string name="finding_nearby_channels">البحث عن قنوات قريبة…</string>
     <string name="bookmarked">محفوظة</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">geohash غير صالح</string>
     <string name="teleport">انتقال</string>
     <string name="disable_location_services">تعطيل خدمات الموقع</string>
     <string name="enable_location_services">تمكين خدمات الموقع</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">مربّع سكني</string>
     <string name="location_level_neighborhood">حيّ</string>
     <string name="location_level_city">مدينة</string>
     <string name="location_level_province">إقليم</string>
     <string name="location_level_region">منطقة</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- التصحيح / التشخيص -->
     <string name="debug_tools">أدوات التصحيح</string>

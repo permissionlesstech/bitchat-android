@@ -1,5 +1,7 @@
 package com.bitchat.android
 
+import com.bitchat.android.ui.ProfileScreen
+import com.bitchat.android.navigation.ProfileRoute
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -40,7 +42,6 @@ import com.bitchat.android.navigation.BitchatNavDisplay
 import com.bitchat.android.navigation.ChatRoute
 import com.bitchat.android.navigation.ChatUserRoute
 import com.bitchat.android.navigation.DebugSettingsRoute
-import com.bitchat.android.navigation.LaunchIntentPolicy
 import com.bitchat.android.navigation.LocationChannelsRoute
 import com.bitchat.android.navigation.MeshPeerListRoute
 import com.bitchat.android.navigation.OnboardingRoute
@@ -350,7 +351,7 @@ class MainActivity : OrientationAwareActivity() {
                             ChatScreen(
                                 viewModel = chatViewModel,
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
-                                onOpenAbout = { navigator.goTo(AboutRoute) },
+                                onOpenProfile = { navigator.goTo(ProfileRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenChatUser = { nick, msgId ->
@@ -388,11 +389,21 @@ class MainActivity : OrientationAwareActivity() {
                             )
                         }
 
+                        entry<ProfileRoute> {
+                            ProfileScreen(
+                                viewModel = chatViewModel,
+                                onDismiss = { navigator.remove(ProfileRoute) },
+                                onScan = { navigator.goTo(VerificationRoute(scans = true)) },
+                                onOpenSettings = { navigator.goTo(AboutRoute) }
+                            )
+                        }
+
                         entry<AboutRoute> {
                             AboutSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(AboutRoute) },
-                                onShowDebug = { navigator.goTo(DebugSettingsRoute) }
+                                onShowDebug = { navigator.goTo(DebugSettingsRoute) },
+                                onEraseEverything = { showPanicConfirmation = true }
                             )
                         }
 
@@ -425,7 +436,8 @@ class MainActivity : OrientationAwareActivity() {
                                 isPresented = true,
                                 onDismiss = { navigator.remove(route) },
                                 viewModel = chatViewModel,
-                                targetPeerID = route.peerID
+                                targetPeerID = route.peerID,
+                                startsScanning = route.scans
                             )
                         }
 
@@ -477,6 +489,9 @@ class MainActivity : OrientationAwareActivity() {
                             showPanicConfirmation = showPanicConfirmation,
                             onConfirmPanic = {
                                 showPanicConfirmation = false
+                                // Also started from the settings; nothing of the old identity
+                                // may stay on screen.
+                                navigator.popTo(ChatRoute)
                                 composerResetGeneration++
                                 chatViewModel.clearSuggestions()
                                 chatViewModel.panicClearAllData()

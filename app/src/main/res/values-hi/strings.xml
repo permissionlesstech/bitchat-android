@@ -16,7 +16,6 @@
     <string name="send_message">भेजें</string>
     <string name="show_commands">कमांड दिखाएँ</string>
     <string name="back">वापस</string>
-    <string name="people">लोग</string>
     <string name="channels">चैनल</string>
     <string name="online_users">ऑनलाइन उपयोगकर्ता</string>
     <string name="no_one_connected">कोई कनेक्टेड नहीं</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">और %1$d</string>
 
     <!-- पसंद (एक्सेसिबिलिटी) -->
-    <string name="cd_add_favorite">पसंदीदा में जोड़ें</string>
-    <string name="cd_remove_favorite">पसंदीदा से हटाएँ</string>
     <string name="cd_add_bookmark">बुकमार्क जोड़ें</string>
 
     <!-- चैट हेडर &amp; एक्सेसिबिलिटी -->
-    <string name="cd_nostr_reachable">Nostr के माध्यम से उपलब्ध</string>
-    <string name="cd_unread_private_messages">अपठित निजी संदेश</string>
     <string name="cd_teleported">टेलीपोर्ट हुआ</string>
     <string name="cd_open_location_channels">स्थान और चैनल सेटिंग खोलें</string>
     <string name="cd_connected_peers">कनेक्टेड पीयर्स</string>
     <string name="cd_geohash_participants">geohash प्रतिभागी</string>
-    <string name="cd_ready_for_handshake">हैंडशेक के लिए तैयार</string>
-    <string name="cd_handshake_in_progress">हैंडशेक जारी है</string>
-    <string name="cd_encrypted">एंड‑टू‑एंड एन्क्रिप्टेड</string>
     <string name="cd_handshake_failed">हैंडशेक विफल</string>
 
     <!-- फ़ाइल व्यूअर संवाद -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">पास के चैनल ढूँढ़ रहे हैं…</string>
     <string name="bookmarked">बुकमार्क</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">अमान्य geohash</string>
     <string name="teleport">टेलीपोर्ट</string>
     <string name="disable_location_services">स्थान सेवाएँ बंद करें</string>
     <string name="enable_location_services">स्थान सेवाएँ चालू करें</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">ब्लॉक</string>
     <string name="location_level_neighborhood">पड़ोस</string>
     <string name="location_level_city">शहर</string>
     <string name="location_level_province">प्रांत</string>
     <string name="location_level_region">क्षेत्र</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- डिबग / निदान -->
     <string name="debug_tools">डिबग उपकरण</string>

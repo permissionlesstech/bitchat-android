@@ -16,7 +16,6 @@
     <string name="send_message">送信</string>
     <string name="show_commands">コマンドを表示</string>
     <string name="back">戻る</string>
-    <string name="people">人</string>
     <string name="channels">チャンネル</string>
     <string name="online_users">オンラインユーザー</string>
     <string name="no_one_connected">接続中のユーザーはいません</string>
@@ -60,20 +59,13 @@
     <string name="notification_and_more">ほか %1$d</string>
 
     <!-- お気に入り アクセシビリティ -->
-    <string name="cd_add_favorite">お気に入りに追加</string>
-    <string name="cd_remove_favorite">お気に入りから削除</string>
     <string name="cd_add_bookmark">ブックマークに追加</string>
 
     <!-- チャットヘッダー &amp; アクセシビリティ -->
-    <string name="cd_nostr_reachable">Nostr 経由で到達可能</string>
-    <string name="cd_unread_private_messages">未読のプライベートメッセージ</string>
     <string name="cd_teleported">テレポート済み</string>
     <string name="cd_open_location_channels">位置情報とチャンネルの設定を開く</string>
     <string name="cd_connected_peers">接続中のピア</string>
     <string name="cd_geohash_participants">Geohash 参加者</string>
-    <string name="cd_ready_for_handshake">ハンドシェイク準備完了</string>
-    <string name="cd_handshake_in_progress">ハンドシェイク中</string>
-    <string name="cd_encrypted">エンドツーエンド暗号化</string>
     <string name="cd_handshake_failed">ハンドシェイク失敗</string>
 
     <!-- ファイルビューア ダイアログ -->
@@ -182,17 +174,14 @@
     <string name="finding_nearby_channels">近くのチャンネルを検索中…</string>
     <string name="bookmarked">ブックマーク</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">無効な geohash</string>
     <string name="teleport">テレポート</string>
     <string name="disable_location_services">位置情報サービスを無効にする</string>
     <string name="enable_location_services">位置情報サービスを有効にする</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">ブロック</string>
     <string name="location_level_neighborhood">近隣</string>
     <string name="location_level_city">市</string>
     <string name="location_level_province">州 / 県</string>
     <string name="location_level_region">地域</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- デバッグ / 診断 -->
     <string name="debug_tools">デバッグツール</string>

@@ -55,7 +55,6 @@
   <string name="send_message">傳送</string>
   <string name="show_commands">顯示指令</string>
   <string name="back">返回</string>
-  <string name="people">使用者</string>
   <string name="channels">頻道</string>
   <string name="online_users">線上使用者</string>
   <string name="no_one_connected">目前沒有人連線</string>
@@ -96,17 +95,10 @@
   </plurals>
   <string name="mesh_service_channel_name">Mesh 背景服務</string>
   <string name="mesh_service_channel_desc">讓藍牙 mesh 網路在背景持續運作</string>
-  <string name="cd_add_favorite">加入最愛</string>
-  <string name="cd_remove_favorite">從最愛移除</string>
   <string name="cd_add_bookmark">新增書籤</string>
-  <string name="cd_nostr_reachable">可透過 Nostr 連線</string>
-  <string name="cd_unread_private_messages">未讀私訊</string>
   <string name="cd_teleported">已傳送</string>
   <string name="cd_connected_peers">已連線的節點</string>
   <string name="cd_geohash_participants">地理雜湊參與者</string>
-  <string name="cd_ready_for_handshake">準備好進行握手</string>
-  <string name="cd_handshake_in_progress">握手進行中</string>
-  <string name="cd_encrypted">端對端加密</string>
   <string name="cd_handshake_failed">握手失敗</string>
   <string name="file_viewer_title">📎 已收到檔案</string>
   <string name="file_viewer_name">📄 %1$s</string>
@@ -175,7 +167,6 @@
   <string name="cd_offline_mesh_chat">離線 Mesh 聊天</string>
   <string name="cd_online_geohash_channels">線上地理雜湊頻道</string>
   <string name="cd_end_to_end_encryption">端對端加密</string>
-  <string name="location_bluetooth_subtitle">#藍牙 • %1$s</string>
   <string name="image_page_of">圖片 %1$d／%2$d</string>
   <string name="image_unavailable">圖片無法使用</string>
   <string name="image_saved_to_downloads">圖片已儲存至下載資料夾</string>
@@ -209,11 +200,9 @@
   <string name="finding_nearby_channels">正在尋找附近的頻道…</string>
   <string name="bookmarked">已加入書籤</string>
   <string name="geohash_placeholder">地理雜湊</string>
-  <string name="invalid_geohash">無效的地理雜湊</string>
   <string name="teleport">傳送</string>
   <string name="disable_location_services">停用位置服務</string>
   <string name="enable_location_services">啟用位置服務</string>
-  <string name="mesh_label">mesh</string>
   <string name="location_level_block">街區</string>
   <string name="location_level_neighborhood">鄰里</string>
   <string name="location_level_city">城市</string>
@@ -261,8 +250,6 @@
   <string name="open_settings">開啟設定</string>
   <string name="grant_permissions">授予權限</string>
   <string name="location_tracking_warning">bitchat 不會追蹤你的位置</string>
-  <string name="at_symbol">@</string>
-  <string name="channel_count_prefix"> · ⧉ </string>
   <string name="you_suffix"> （你）</string>
   <string name="type_a_message_placeholder">輸入訊息…</string>
   <string name="mention_suggestion_at">@%1$s</string>

@@ -1,5 +1,19 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
@@ -323,7 +337,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                             .widthIn(max = 520.dp)
                             .fillMaxWidth(),
@@ -365,7 +379,8 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                         channel = activity.channel(globeState.selectedGeohash),
                                         busiestInside = busiestInside(activity, globeState.selectedGeohash),
                                         colors = activityColors,
-                                        onJoin = { join(globeState.selectedGeohash) },
+                                        isMapMoving = globeState.isInteracting,
+                                        onTeleport = ::join,
                                         onFocus = ::focusChannel
                                     )
                                 }
@@ -657,8 +672,8 @@ private fun PickerCard(content: @Composable () -> Unit) {
 }
 
 /**
- * The cell under the crosshair: its geohash as the title (a machine value, so mono), its level and
- * coverage as a whispered label, its activity, and the one ink Join pill.
+ * The cell under the crosshair: its geohash, which can also be typed, its level and coverage, its
+ * activity, and the button that takes you there.
  */
 @Composable
 private fun SelectionSummary(
@@ -668,23 +683,39 @@ private fun SelectionSummary(
     channel: GeohashChannelActivity?,
     busiestInside: GeohashChannelActivity?,
     colors: GlobeActivityColors,
-    onJoin: () -> Unit,
+    isMapMoving: Boolean,
+    onTeleport: (String) -> Unit,
     onFocus: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
+    val focusManager = LocalFocusManager.current
+    // What is being typed; null while the geohash follows the map.
+    var typed by remember { mutableStateOf<String?>(null) }
+    val target = (typed ?: geohash).takeIf(Geohash::isValidLowercase)
+    LaunchedEffect(typed) {
+        val place = typed?.takeIf(Geohash::isValidLowercase) ?: return@LaunchedEffect
+        // Turns the globe once the typing pauses, not on every key.
+        delay(TYPING_PAUSE_MS)
+        onFocus(place)
+    }
+    LaunchedEffect(isMapMoving) {
+        if (isMapMoving) {
+            typed = null
+            focusManager.clearFocus()
+        }
+    }
     Column {
+        GeohashField(
+            value = typed ?: geohash,
+            onValueChange = { typed = it },
+            onDone = {
+                focusManager.clearFocus()
+                target?.let(onTeleport)
+            },
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = if (geohash.isNotEmpty()) RtlBidiHelper.isolateLtr("#$geohash") else "…",
-                    style = PaperType.monoValue,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
-                    lineHeight = 26.sp,
-                    color = palette.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
                 MonoLabel(text = "${level.displayName} · $coverage")
                 if (channel != null) {
                     ChannelActivityLine(channel, colors, Modifier.padding(top = 4.dp))
@@ -705,10 +736,9 @@ private fun SelectionSummary(
             }
             Spacer(Modifier.width(12.dp))
             PaperButton(
-                text = stringResource(R.string.join),
-                onClick = onJoin,
-                enabled = geohash.isNotEmpty(),
-                leadingIcon = PaperIcons.ArrowRight
+                text = stringResource(R.string.teleport),
+                onClick = { target?.let(onTeleport) },
+                enabled = target != null
             )
         }
         if (busiestInside != null) {
@@ -721,6 +751,73 @@ private fun SelectionSummary(
             )
         }
     }
+}
+
+private const val TYPING_PAUSE_MS = 500L
+private const val MAX_GEOHASH_LENGTH = 12
+private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
+
+/** The selected geohash in a well, so it reads as something to type into. */
+@Composable
+private fun GeohashField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalPaperPalette.current
+    val style = PaperType.monoValue.copy(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        color = palette.ink,
+        textDirection = TextDirection.Ltr
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = { text ->
+            onValueChange(text.lowercase().filter { it in GEOHASH_ALPHABET }.take(MAX_GEOHASH_LENGTH))
+        },
+        textStyle = style,
+        cursorBrush = SolidColor(palette.action),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+            imeAction = ImeAction.Go
+        ),
+        keyboardActions = KeyboardActions(onGo = { onDone() }),
+        decorationBox = { field ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(palette.sunken, PaperShapes.Well)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = stringResource(R.string.hash_symbol), style = style, color = palette.inkFaint)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.geohash_placeholder),
+                            style = style,
+                            color = palette.inkFaint
+                        )
+                    }
+                    field()
+                }
+                Icon(
+                    imageVector = PaperIcons.Pencil,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = palette.inkFaint
+                )
+            }
+        },
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
 /**

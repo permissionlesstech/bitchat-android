@@ -111,6 +111,8 @@ val LocalPaperBubbleStyle = staticCompositionLocalOf<PaperBubbleStyle?> { null }
 @Immutable
 data class PaperRowContext(
     val endsRun: Boolean = true,
+    /** False in a chat with one person, where the header already says who writes. */
+    val namesSpeaker: Boolean = true,
     val reactions: List<MessageReaction> = emptyList(),
     val onToggleReaction: ((String) -> Unit)? = null,
     /** Sends this message again; offered under the card once it has failed. */
@@ -336,7 +338,7 @@ fun PaperMessageFrame(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (isSelf) Alignment.End else Alignment.Start,
     ) {
-        if (showSender && !isSelf) {
+        if (showSender && !isSelf && row.namesSpeaker) {
             PaperSenderLine(
                 message = message,
                 currentUserNickname = currentUserNickname,

@@ -1,5 +1,20 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.theme.LocalPaperPalette
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +53,56 @@ internal fun ConversationHeaderFade(modifier: Modifier = Modifier) {
             )
     )
 }
+
+/**
+ * Fills a conversation nobody has written in yet with who or what it is, and one line. It waits a
+ * moment, so it never flashes up while the history is still being read.
+ */
+@Composable
+internal fun EmptyConversation(
+    text: String,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    leading: @Composable () -> Unit
+) {
+    val palette = LocalPaperPalette.current
+    val visibility = remember { MutableTransitionState(false) }.apply { targetState = true }
+    AnimatedVisibility(
+        visibleState = visibility,
+        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS, delayMillis = EMPTY_DELAY_MS)),
+        modifier = modifier.fillMaxSize()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            leading()
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.inkMuted,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private const val EMPTY_DELAY_MS = 300
 
 /** Least height the composer may use, whatever the header takes. */
 private val MinComposerRoom: Dp = 160.dp

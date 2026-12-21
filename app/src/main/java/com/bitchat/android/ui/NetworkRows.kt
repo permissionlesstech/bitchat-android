@@ -216,7 +216,7 @@ internal fun reachabilityDescription(
     }
 )
 
-/** Someone we have not written with yet, and in words how they can be reached. */
+/** Someone we have not written with yet. */
 @Composable
 internal fun NetworkPersonRow(
     person: NetworkPerson,
@@ -247,20 +247,19 @@ internal fun NetworkPersonRow(
         },
         modifier = modifier,
         onClick = onClick,
-        details = {
-            PeerPresenceLabel(
-                text = reachabilityDescription(
-                    isConnected = person.isConnected,
-                    isReachableOverNostr = person.isReachableOverNostr,
-                    isWifiAware = person.isWifiAware,
-                    isDirect = person.isDirect
-                ),
-                dotColor = when {
-                    person.isConnected -> palette.accentGreen
-                    person.isReachableOverNostr -> palette.accentPurple
-                    else -> palette.inkFaint
-                }
-            )
+        // The badge says how someone in range is connected. Words are for those who are not.
+        details = if (person.isConnected) null else {
+            {
+                PeerPresenceLabel(
+                    text = reachabilityDescription(
+                        isConnected = false,
+                        isReachableOverNostr = person.isReachableOverNostr,
+                        isWifiAware = false,
+                        isDirect = false
+                    ),
+                    dotColor = if (person.isReachableOverNostr) palette.accentPurple else palette.inkFaint
+                )
+            }
         }
     ) {
         NetworkName(

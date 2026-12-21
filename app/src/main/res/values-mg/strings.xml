@@ -16,7 +16,6 @@
     <string name="send_message">Handefa</string>
     <string name="show_commands">Haneho baiko</string>
     <string name="back">Hiverina</string>
-    <string name="people">Olona</string>
     <string name="channels">Fantsona</string>
     <string name="online_users">Mpampiasa an-tserasera</string>
     <string name="no_one_connected">Tsy misy olona mifandray</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">ary %1$d hafa</string>
 
     <!-- Fahafinaretana momba ny ankafizina -->
-    <string name="cd_add_favorite">Hampidirina amin\'ny ankafizina</string>
-    <string name="cd_remove_favorite">Hanesorana amin\'ny ankafizina</string>
     <string name="cd_add_bookmark">Hanampy bookmark</string>
 
     <!-- Lohan\'ny resaka &amp; fahafaha-miditra -->
-    <string name="cd_nostr_reachable">Azo tratrarina amin\'ny alalan\'ny Nostr</string>
-    <string name="cd_unread_private_messages">Hafatra manokana tsy voavaky</string>
     <string name="cd_teleported">Nafindra toerana</string>
     <string name="cd_open_location_channels">Sokafy ny fikirana toerana sy fantsona</string>
     <string name="cd_connected_peers">Mpiara-miasa mifandray</string>
     <string name="cd_geohash_participants">Mpandray anjara Geohash</string>
-    <string name="cd_ready_for_handshake">Vonona ho amin\'ny fifampiraharahana</string>
-    <string name="cd_handshake_in_progress">Fifampiraharahana mandeha eo</string>
-    <string name="cd_encrypted">Voafono farany amin\'ny farany</string>
     <string name="cd_handshake_failed">Tsy nahomby ny fifampiraharahana</string>
 
     <!-- Fifanakalozan-dresaka momba ny rakitra -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">mitady fantsona akaiky…</string>
     <string name="bookmarked">voaisy bookmark</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">geohash tsy mety</string>
     <string name="teleport">hamindra toerana</string>
     <string name="disable_location_services">hanajanona sampan-draharaham-pitoerana</string>
     <string name="enable_location_services">halefa sampan-draharaham-pitoerana</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">sakana</string>
     <string name="location_level_neighborhood">manodidina</string>
     <string name="location_level_city">tanàna</string>
     <string name="location_level_province">faritany</string>
     <string name="location_level_region">faritra</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- Debug / Diagnostika -->
     <string name="debug_tools">fitaovana debug</string>
@@ -238,8 +227,6 @@
     <string name="try_again">Andramo Indray</string>
     <string name="grant_permissions">Omeo Alalana</string>
     <string name="location_tracking_warning">Ny bitchat dia TSY manaraka ny toerananao</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (ianao)</string>
     <string name="type_a_message_placeholder">soraty hafatra...</string>
     <string name="mention_suggestion_at">@%1$s</string>

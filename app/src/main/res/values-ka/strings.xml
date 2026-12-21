@@ -16,7 +16,6 @@
     <string name="send_message">გაგზავნა</string>
     <string name="show_commands">ბრძანებების ჩვენება</string>
     <string name="back">უკან</string>
-    <string name="people">ხალხი</string>
     <string name="channels">არხები</string>
     <string name="online_users">ონლაინ მომხმარებლები</string>
     <string name="no_one_connected">არავინ არის დაკავშირებული</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">და კიდევ %1$d</string>
 
     <!-- რჩეულების ხელმისაწვდომობა -->
-    <string name="cd_add_favorite">რჩეულებში დამატება</string>
-    <string name="cd_remove_favorite">რჩეულებიდან წაშლა</string>
     <string name="cd_add_bookmark">სანიშნეს დამატება</string>
 
     <!-- ჩათის სათაური &amp; ხელმისაწვდომობა -->
-    <string name="cd_nostr_reachable">მისაწვდომია Nostr-ით</string>
-    <string name="cd_unread_private_messages">წაუკითხავი პირადი შეტყობინებები</string>
     <string name="cd_teleported">ტელეპორტირებული</string>
     <string name="cd_open_location_channels">მდებარეობისა და არხების პარამეტრების გახსნა</string>
     <string name="cd_connected_peers">დაკავშირებული პირები</string>
     <string name="cd_geohash_participants">geohash მონაწილეები</string>
-    <string name="cd_ready_for_handshake">მზადაა ხელის ჩამოსართმევად</string>
-    <string name="cd_handshake_in_progress">მიმდინარეობს ხელის ჩამორთმევა</string>
-    <string name="cd_encrypted">ბოლო-მდე დაშიფვრა</string>
     <string name="cd_handshake_failed">ხელის ჩამორთმევა წარუმატებლად დასრულდა</string>
 
     <!-- ფაილის დამთვალიერებელი დიალოგი -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">ახლომდებარე არხების ძიება…</string>
     <string name="bookmarked">სანიშნეები</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">არასწორი geohash</string>
     <string name="teleport">ტელეპორტი</string>
     <string name="disable_location_services">მდებარეობის სერვისების გამორთვა</string>
     <string name="enable_location_services">მდებარეობის სერვისების ჩართვა</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">კვარტალი</string>
     <string name="location_level_neighborhood">ახლომდებარე რაიონი</string>
     <string name="location_level_city">ქალაქი</string>
     <string name="location_level_province">პროვინცია</string>
     <string name="location_level_region">რეგიონი</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- დებაგი / დიაგნოსტიკა -->
     <string name="debug_tools">დაბაგირების ხელსაწყოები</string>

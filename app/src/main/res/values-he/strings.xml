@@ -55,7 +55,6 @@
   <string name="send_message">שלח</string>
   <string name="show_commands">הצג פקודות</string>
   <string name="back">חזרה</string>
-  <string name="people">אנשים</string>
   <string name="channels">ערוצים</string>
   <string name="online_users">משתמשים מחוברים</string>
   <string name="no_one_connected">אף אחד לא מחובר</string>
@@ -99,18 +98,11 @@
   </plurals>
   <string name="mesh_service_channel_name">שירות רקע של רשת Mesh</string>
   <string name="mesh_service_channel_desc">שומר על פעילות רשת ה-Mesh ברקע</string>
-  <string name="cd_add_favorite">הוסף למועדפים</string>
-  <string name="cd_remove_favorite">הסר מהמועדפים</string>
   <string name="cd_add_bookmark">הוסף סימנייה</string>
-  <string name="cd_nostr_reachable">נגיש דרך Nostr</string>
-  <string name="cd_unread_private_messages">הודעות פרטיות שלא נקראו</string>
   <string name="cd_teleported">טלפורט</string>
   <string name="cd_open_location_channels">פתיחת הגדרות מיקום וערוצים</string>
   <string name="cd_connected_peers">עמיתים מחוברים</string>
   <string name="cd_geohash_participants">משתתפי geohash</string>
-  <string name="cd_ready_for_handshake">מוכן ללחיצת יד</string>
-  <string name="cd_handshake_in_progress">לחיצת יד בתהליך</string>
-  <string name="cd_encrypted">מוצפן מקצה לקצה</string>
   <string name="cd_handshake_failed">לחיצת היד נכשלה</string>
   <string name="file_viewer_title">📎 התקבל קובץ</string>
   <string name="file_viewer_name">📄 %1$s</string>
@@ -179,7 +171,6 @@
   <string name="cd_offline_mesh_chat">צ׳אט Mesh לא מקוון</string>
   <string name="cd_online_geohash_channels">ערוצי geohash מקוונים</string>
   <string name="cd_end_to_end_encryption">הצפנה מקצה לקצה</string>
-  <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
   <string name="image_page_of">תמונה %1$d מתוך %2$d</string>
   <string name="image_unavailable">התמונה אינה זמינה</string>
   <string name="image_saved_to_downloads">התמונה נשמרה בהורדות</string>
@@ -213,11 +204,9 @@
   <string name="finding_nearby_channels">מחפש ערוצים בקרבת מקום…</string>
   <string name="bookmarked">סומן</string>
   <string name="geohash_placeholder">geohash</string>
-  <string name="invalid_geohash">geohash לא תקין</string>
   <string name="teleport">טלפורט</string>
   <string name="disable_location_services">בטל שירותי מיקום</string>
   <string name="enable_location_services">אפשר שירותי מיקום</string>
-  <string name="mesh_label">mesh</string>
   <string name="location_level_block">רחוב</string>
   <string name="location_level_neighborhood">שכונה</string>
   <string name="location_level_city">עיר</string>
@@ -265,8 +254,6 @@
   <string name="open_settings">פתח הגדרות</string>
   <string name="grant_permissions">הענק הרשאות</string>
   <string name="location_tracking_warning">bitchat לא עוקב אחר המיקום שלך</string>
-  <string name="at_symbol">@</string>
-  <string name="channel_count_prefix"> · ⧉ </string>
   <string name="you_suffix"> (אתה)</string>
   <string name="type_a_message_placeholder">הקלד הודעה...</string>
   <string name="mention_suggestion_at">@%1$s</string>

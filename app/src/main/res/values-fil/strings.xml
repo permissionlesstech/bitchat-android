@@ -16,7 +16,6 @@
     <string name="send_message">Ipadala</string>
     <string name="show_commands">Ipakita ang mga utos</string>
     <string name="back">Bumalik</string>
-    <string name="people">Tao</string>
     <string name="channels">Mga Channel</string>
     <string name="online_users">Mga Online na User</string>
     <string name="no_one_connected">Walang nakakonekta</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">at %1$d pa</string>
 
     <!-- Paborito / Accessibility -->
-    <string name="cd_add_favorite">Idagdag sa paborito</string>
-    <string name="cd_remove_favorite">Alisin sa paborito</string>
     <string name="cd_add_bookmark">Mag‑bookmark</string>
 
     <!-- Header at accessibility -->
-    <string name="cd_nostr_reachable">Maabot sa Nostr</string>
-    <string name="cd_unread_private_messages">Hindi nabasang pribadong mensahe</string>
     <string name="cd_teleported">Naiteleport</string>
     <string name="cd_open_location_channels">Buksan ang mga setting ng lokasyon at channel</string>
     <string name="cd_connected_peers">Nakakonektang peers</string>
     <string name="cd_geohash_participants">Mga kalahok sa geohash</string>
-    <string name="cd_ready_for_handshake">Handa para sa handshake</string>
-    <string name="cd_handshake_in_progress">Isinasagawa ang handshake</string>
-    <string name="cd_encrypted">End‑to‑end naka‑encrypt</string>
     <string name="cd_handshake_failed">Bigo ang handshake</string>
 
     <!-- Dialog ng file -->
@@ -177,12 +169,9 @@
     <string name="finding_nearby_channels">naghahanap ng kalapit na channel…</string>
     <string name="bookmarked">na‑bookmark</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">maling geohash</string>
     <string name="teleport">teleport</string>
     <string name="disable_location_services">i‑disable ang location services</string>
     <string name="enable_location_services">i‑enable ang location services</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">bloke</string>
     <string name="location_level_neighborhood">barangay</string>
     <string name="location_level_city">lungsod</string>
@@ -230,8 +219,6 @@
     <string name="try_again">Subukang muli</string>
     <string name="grant_permissions">Payagan</string>
     <string name="location_tracking_warning">HINDI sinusubaybayan ng bitchat ang lokasyon mo</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (ikaw)</string>
     <string name="type_a_message_placeholder">magtype ng mensahe…</string>
     <string name="mention_suggestion_at">@%1$s</string>

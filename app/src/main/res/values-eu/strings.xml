@@ -16,7 +16,6 @@
     <string name="send_message">Bidali</string>
     <string name="show_commands">Erakutsi komandoak</string>
     <string name="back">Atzera</string>
-    <string name="people">Jendea</string>
     <string name="channels">Kanalak</string>
     <string name="online_users">Konektatutako erabiltzaileak</string>
     <string name="no_one_connected">Ez dago inor konektatuta</string>
@@ -66,20 +65,14 @@
     <string name="mesh_service_notification_content">Mesh martxan — %1$d kide</string>
 
     <!-- Favorites accessibility -->
-    <string name="cd_add_favorite">Gehitu gogokoetara</string>
-    <string name="cd_remove_favorite">Kendu gogokoetatik</string>
     <string name="cd_favorite">Gogokoa</string>
     <string name="cd_favorited_you">Gogoko egin zaitu</string>
     <string name="cd_add_bookmark">Gehitu laster-marka</string>
 
     <!-- Chat header &amp; accessibility -->
-    <string name="cd_nostr_reachable">Nostr bidez eskuragarri</string>
-    <string name="cd_unread_private_messages">Mezuak</string>
     <string name="offline_not_in_mesh">Lineaz kanpo · ez dago mesh sarean</string>
     <string name="offline_reachable_via_nostr">Mesh saretik kanpo · Nostr erabilgarri</string>
     <string name="delete">Ezabatu</string>
-    <string name="delete_conversation_title">Elkarrizketa ezabatu?</string>
-    <string name="delete_conversation_message">%1$s erabiltzailearekin duzun elkarrizketa gailu honetatik ezabatu?</string>
     <string name="clear">Garbitu</string>
     <string name="loading_conversations">Elkarrizketa pribatuak kargatzen…</string>
     <string name="conversation_storage_error">Ezin izan dira elkarrizketa pribatuak kargatu</string>
@@ -112,9 +105,6 @@
     <string name="cd_open_location_channels">Ireki kokapenaren eta kanalen ezarpenak</string>
     <string name="cd_connected_peers">Konektatutako kideak</string>
     <string name="cd_geohash_participants">Geohash parte-hartzaileak</string>
-    <string name="cd_ready_for_handshake">Gako-trukerako prest</string>
-    <string name="cd_handshake_in_progress">Gako-trukea abian</string>
-    <string name="cd_encrypted">Muturretik muturrera zifratua</string>
     <string name="cd_handshake_failed">Gako-truketak huts egin du</string>
 
     <!-- One-shot private-media downgrade consent -->
@@ -326,8 +316,6 @@
     <string name="cd_offline_mesh_chat">Lineaz kanpoko mesh txata</string>
     <string name="cd_online_geohash_channels">Lineako geohash kanalak</string>
     <string name="cd_end_to_end_encryption">Muturretik muturrerako zifratzea</string>
-    <string name="location_bluetooth_subtitle">Bluetooth • %1$s</string>
-    <string name="location_bluetooth_wifi_subtitle">Bluetooth • Wifi • %1$s</string>
 
     <string name="image_page_of">%1$d. irudia / %2$d</string>
     <string name="image_unavailable">Irudia ez dago erabilgarri</string>
@@ -360,8 +348,6 @@
     <string name="location_channels_title">Kanalak</string>
     <string name="location_channels_heading">Kokapen-kanalak</string>
     <string name="location_channels_desc">Txateatu gutxi gorabeherako kokapenaren arabera. Ez du inoiz GPS kokapen zehatza partekatzen.</string>
-    <string name="location_channels_nearby">Inguruan</string>
-    <string name="mesh_section_subtitle">Lineaz kanpoko mesh sarea. Ez da internetik behar.</string>
 
     <!-- Location channels sheet: sections and Tor routing -->
     <string name="section_nearby">Inguruan</string>
@@ -380,12 +366,9 @@
     <string name="finding_nearby_channels">Inguruko kanalak bilatzen…</string>
     <string name="bookmarked">Laster-marka gehituta</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">Geohash baliogabea</string>
     <string name="teleport">Teleportatu</string>
     <string name="disable_location_services">Kendu kokapenerako sarbidea</string>
     <string name="enable_location_services">Gaitu kokapen-zerbitzuak</string>
-    <string name="mesh_label">mesh</string>
-    <string name="mesh_title">Mesh</string>
     <string name="location_level_block">Etxadia</string>
     <string name="location_level_neighborhood">Auzoa</string>
     <string name="location_level_city">Hiria</string>

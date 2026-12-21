@@ -158,7 +158,7 @@ internal fun PlaceFeedPostCard(
 }
 
 /**
- * `● name #a1b2 ✓                 12M  [⋯]` with the whispered metadata line beneath.
+ * `● name #a1b2 ✓              12 min  [⋯]` with the whispered metadata line beneath.
  *
  * [avatarSize] scales the identity dot: posts get a slightly larger dot than replies.
  */
@@ -206,8 +206,11 @@ internal fun PlaceFeedAuthorLine(
                 )
                 PlaceFeedTrustMark(meta.trust)
             }
-            MonoLabel(
+            Text(
                 text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkFaint,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp)
             )
             PlaceFeedOverflowMenu(meta = meta, actions = actions)

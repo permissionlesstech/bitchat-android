@@ -1,8 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.theme.LocalPaperPalette
 import android.os.Build
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.ui.theme.BitchatFontFamily
 // [Goose] Bridge file share events to ViewModel via dispatcher is installed in ChatScreen composition
 
 // [Goose] Installing FileShareDispatcher handler in ChatScreen to forward file sends to ViewModel
@@ -22,31 +22,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import com.bitchat.android.R
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.ui.media.FullScreenImageViewer
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.reactions.ReactionPickerHost
@@ -66,7 +50,7 @@ import com.bitchat.android.ui.reactions.rememberReactionPickerState
 fun ChatScreen(
     viewModel: ChatViewModel,
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
-    onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
+    onOpenProfile: () -> Unit = {},
     onOpenLocationChannels: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
@@ -329,6 +313,23 @@ fun ChatScreen(
                 )
             },
             messages = { listPadding ->
+                if (displayMessages.isEmpty()) {
+                    val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
+                    val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
+                    EmptyConversation(
+                        text = stringResource(
+                            if (isAlone) R.string.chat_empty_mesh else R.string.chat_empty
+                        ),
+                        contentPadding = listPadding
+                    ) {
+                        Icon(
+                            imageVector = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                            tint = LocalPaperPalette.current.inkFaint
+                        )
+                    }
+                }
                 MessagesList(
                     timeline = displayMessages,
                     currentUserNickname = nickname,
@@ -416,18 +417,17 @@ fun ChatScreen(
 
         // Floating header - positioned absolutely at top, ignores keyboard
         ChatFloatingHeader(
-            selectedPrivatePeer = null,
             currentChannel = currentChannel,
             nickname = nickname,
             viewModel = viewModel,
             colorScheme = colorScheme,
-            onSidebarToggle = {
+            onMessagesClick = {
                 focusManager.clearFocus()
                 onOpenPeerList()
             },
-            onShowAppInfo = {
+            onProfileClick = {
                 focusManager.clearFocus()
-                onOpenAbout()
+                onOpenProfile()
             },
             onPanicClear = {
                 focusManager.clearFocus()
@@ -669,13 +669,12 @@ private val HeaderFadeHeight = 14.dp
 
 @Composable
 private fun ChatFloatingHeader(
-    selectedPrivatePeer: String?,
     currentChannel: String?,
     nickname: String,
     viewModel: ChatViewModel,
     colorScheme: ColorScheme,
-    onSidebarToggle: () -> Unit,
-    onShowAppInfo: () -> Unit,
+    onMessagesClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onPanicClear: () -> Unit,
     onLocationChannelsClick: () -> Unit
 ) {
@@ -694,19 +693,13 @@ private fun ChatFloatingHeader(
             // exactly. Height and edge insets belong to each header variant, so that a conversation
             // header rendered here and one rendered in a sheet are laid out identically.
             ChatHeaderContent(
-                selectedPrivatePeer = selectedPrivatePeer,
                 currentChannel = currentChannel,
                 nickname = nickname,
                 viewModel = viewModel,
-                onBackClick = {
-                    when {
-                        selectedPrivatePeer != null -> viewModel.endPrivateChat()
-                        currentChannel != null -> viewModel.switchToChannel(null)
-                    }
-                },
-                onSidebarClick = onSidebarToggle,
-                onTripleClick = onPanicClear,
-                onShowAppInfo = onShowAppInfo,
+                onBackClick = { viewModel.switchToChannel(null) },
+                onMessagesClick = onMessagesClick,
+                onProfileClick = onProfileClick,
+                onProfileTripleClick = onPanicClear,
                 onLocationChannelsClick = onLocationChannelsClick
             )
         }

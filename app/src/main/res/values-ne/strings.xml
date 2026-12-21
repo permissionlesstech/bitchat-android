@@ -16,7 +16,6 @@
     <string name="send_message">पठाउनुहोस्</string>
     <string name="show_commands">आज्ञाहरू देखाउनुहोस्</string>
     <string name="back">पछाडि</string>
-    <string name="people">मानिसहरू</string>
     <string name="channels">च्यानलहरू</string>
     <string name="online_users">अनलाइन प्रयोगकर्ता</string>
     <string name="no_one_connected">कसैसँग जडान छैन</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">र %1$d थप</string>
 
     <!-- मनपर्ने / पहुँचयोग्यता -->
-    <string name="cd_add_favorite">मनपर्नेमा थप्नुहोस्</string>
-    <string name="cd_remove_favorite">मनपरिबाट हटाउनुहोस्</string>
     <string name="cd_add_bookmark">बुकमार्क थप्नुहोस्</string>
 
     <!-- च्याट शीर्षक / पहुँचयोग्यता -->
-    <string name="cd_nostr_reachable">Nostr मार्फत पुग्न सकिने</string>
-    <string name="cd_unread_private_messages">नपढिएका निजी सन्देश</string>
     <string name="cd_teleported">टेलिपोर्ट भयो</string>
     <string name="cd_open_location_channels">स्थान र च्यानल सेटिङ खोल्नुहोस्</string>
     <string name="cd_connected_peers">जडान भएका साथीहरू</string>
     <string name="cd_geohash_participants">Geohash सहभागिहरू</string>
-    <string name="cd_ready_for_handshake">ह्यान्डशेकका लागि तयार</string>
-    <string name="cd_handshake_in_progress">ह्यान्डशेक भइरहेको</string>
-    <string name="cd_encrypted">अन्त्यदेखि अन्त्य एनक्रिप्टेड</string>
     <string name="cd_handshake_failed">ह्यान्डशेक असफल</string>
 
     <!-- फाइल दर्शक संवाद -->
@@ -177,12 +169,9 @@
     <string name="finding_nearby_channels">नजिकका च्यानल खोजिँदै…</string>
     <string name="bookmarked">बुकमार्क गरिएको</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">अवैध geohash</string>
     <string name="teleport">टेलिपोर्ट</string>
     <string name="disable_location_services">स्थान सेवाहरू बन्द गर्नुहोस्</string>
     <string name="enable_location_services">स्थान सेवाहरू सुरु गर्नुहोस्</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">ब्लक</string>
     <string name="location_level_neighborhood">छिमेक</string>
     <string name="location_level_city">सहर</string>
@@ -230,8 +219,6 @@
     <string name="try_again">फेरि प्रयास गर्नुहोस्</string>
     <string name="grant_permissions">अनुमति दिनुहोस्</string>
     <string name="location_tracking_warning">bitchat ले तपाईंको स्थान पछ्याउँदैन</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (तपाईं)</string>
     <string name="type_a_message_placeholder">सन्देश टाइप गर्नुहोस्…</string>
     <string name="mention_suggestion_at">@%1$s</string>

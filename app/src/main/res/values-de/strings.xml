@@ -16,7 +16,6 @@
     <string name="send_message">Senden</string>
     <string name="show_commands">Befehle anzeigen</string>
     <string name="back">Zurück</string>
-    <string name="people">Personen</string>
     <string name="channels">Kanäle</string>
     <string name="online_users">Online‑Benutzer</string>
     <string name="no_one_connected">Niemand verbunden</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">und %1$d weitere</string>
 
     <!-- Favoriten Zugänglichkeit -->
-    <string name="cd_add_favorite">Zu Favoriten hinzufügen</string>
-    <string name="cd_remove_favorite">Aus Favoriten entfernen</string>
     <string name="cd_add_bookmark">Lesezeichen hinzufügen</string>
 
     <!-- Chat‑Kopf &amp; Barrierefreiheit -->
-    <string name="cd_nostr_reachable">Über Nostr erreichbar</string>
-    <string name="cd_unread_private_messages">Ungelesene private Nachrichten</string>
     <string name="cd_teleported">Teleportiert</string>
     <string name="cd_open_location_channels">Standort- und Kanaleinstellungen öffnen</string>
     <string name="cd_connected_peers">Verbundenen Peers</string>
     <string name="cd_geohash_participants">Geohash‑Teilnehmer</string>
-    <string name="cd_ready_for_handshake">Bereit für Handshake</string>
-    <string name="cd_handshake_in_progress">Handshake läuft</string>
-    <string name="cd_encrypted">Ende‑zu‑Ende verschlüsselt</string>
     <string name="cd_handshake_failed">Handshake fehlgeschlagen</string>
 
     <!-- Dateiansicht‑Dialog -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">Nahe Kanäle werden gesucht …</string>
     <string name="bookmarked">Lesezeichen</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">Ungültiger Geohash</string>
     <string name="teleport">teleportieren</string>
     <string name="disable_location_services">Standortdienste deaktivieren</string>
     <string name="enable_location_services">Standortdienste aktivieren</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">Block</string>
     <string name="location_level_neighborhood">Nachbarschaft</string>
     <string name="location_level_city">Stadt</string>
     <string name="location_level_province">Provinz</string>
     <string name="location_level_region">Region</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- Debug / Diagnostik -->
     <string name="debug_tools">Debug‑Werkzeuge</string>

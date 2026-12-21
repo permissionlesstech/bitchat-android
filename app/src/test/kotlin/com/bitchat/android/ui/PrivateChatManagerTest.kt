@@ -357,6 +357,21 @@ class PrivateChatManagerTest {
     }
 
     @Test
+    fun `blocking from a screen leaves no notice in the chat`() {
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(ByteArray(32) { 0x46 })
+        val meshService = mock<MeshService>()
+        whenever(meshService.getPeerNicknames()).thenReturn(emptyMap())
+
+        assertTrue(manager.blockPeer(contactID, meshService, announces = false))
+        assertTrue(manager.isPeerBlocked(contactID))
+        assertTrue(manager.unblockPeer(contactID, meshService, announces = false))
+
+        assertFalse(manager.isPeerBlocked(contactID))
+        assertTrue(state.getMessagesValue().isEmpty())
+        assertTrue(state.getPrivateChatsValue().isEmpty())
+    }
+
+    @Test
     fun `unblockPeerByNickname resolves offline contact conversation ID symmetrically`() {
         val offlineKey = ByteArray(32) { 0x55 }
         val fingerprint = ContactIdentityResolver.fingerprintHex(offlineKey)

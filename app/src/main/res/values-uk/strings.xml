@@ -54,7 +54,6 @@
     <string name="send_message">Надіслати</string>
     <string name="show_commands">Показати команди</string>
     <string name="back">Назад</string>
-    <string name="people">Люди</string>
     <string name="channels">Канали</string>
     <string name="online_users">Користувачі онлайн</string>
     <string name="no_one_connected">Немає підключених</string>
@@ -95,18 +94,11 @@
     <string name="notification_more_locations">і ще %1$d місць</string>
     <string name="mesh_service_channel_name">Фонова служба Mesh</string>
     <string name="mesh_service_channel_desc">Підтримує роботу Bluetooth mesh-мережі у фоновому режимі</string>
-    <string name="cd_add_favorite">Додати в обране</string>
-    <string name="cd_remove_favorite">Прибрати з обраного</string>
     <string name="cd_add_bookmark">Додати закладку</string>
-    <string name="cd_nostr_reachable">Доступний через Nostr</string>
-    <string name="cd_unread_private_messages">Непрочитані приватні повідомлення</string>
     <string name="cd_teleported">Телепортовано</string>
     <string name="cd_open_location_channels">Відкрити налаштування розташування та каналів</string>
     <string name="cd_connected_peers">Підключені піри</string>
     <string name="cd_geohash_participants">Учасники геохешу</string>
-    <string name="cd_ready_for_handshake">Готовий до рукостискання</string>
-    <string name="cd_handshake_in_progress">Рукостискання триває</string>
-    <string name="cd_encrypted">Наскрізне шифрування</string>
     <string name="cd_handshake_failed">Рукостискання не вдалося</string>
     <string name="file_viewer_title">📎 Файл отримано</string>
     <string name="file_viewer_name">📄 %1$s</string>
@@ -175,7 +167,6 @@
     <string name="cd_offline_mesh_chat">Офлайн Mesh-чат</string>
     <string name="cd_online_geohash_channels">Онлайн-канали за геохешем</string>
     <string name="cd_end_to_end_encryption">Наскрізне шифрування</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
     <string name="image_page_of">Зображення %1$d з %2$d</string>
     <string name="image_unavailable">Зображення недоступне</string>
     <string name="image_saved_to_downloads">Зображення збережено в Завантаження</string>
@@ -209,11 +200,9 @@
     <string name="finding_nearby_channels">пошук каналів поруч…</string>
     <string name="bookmarked">додано в закладки</string>
     <string name="geohash_placeholder">геохеш</string>
-    <string name="invalid_geohash">недійсний геохеш</string>
     <string name="teleport">телепорт</string>
     <string name="disable_location_services">вимкнути служби геолокації</string>
     <string name="enable_location_services">увімкнути служби геолокації</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">квартал</string>
     <string name="location_level_neighborhood">район</string>
     <string name="location_level_city">місто</string>
@@ -262,8 +251,6 @@
     <string name="open_settings">Відкрити налаштування</string>
     <string name="grant_permissions">Надати дозволи</string>
     <string name="location_tracking_warning">bitchat НЕ відстежує вашу локацію</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (ви)</string>
     <string name="type_a_message_placeholder">введіть повідомлення...</string>
     <string name="mention_suggestion_at">@%1$s</string>

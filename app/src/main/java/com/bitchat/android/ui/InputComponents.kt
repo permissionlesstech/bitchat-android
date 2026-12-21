@@ -29,11 +29,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,7 +81,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -892,52 +889,35 @@ fun CommandSuggestionsBox(
     }
 }
 
+/** One line: the command and what it does, or what to type next once it is chosen. */
 @Composable
 fun CommandSuggestionItem(
     suggestion: CommandSuggestion,
     onClick: () -> Unit
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val palette = LocalPaperPalette.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            // Roomier rows: at 3.dp vertical these were below a comfortable tap height.
+            .then(if (suggestion.isChosen) Modifier else Modifier.clickable { onClick() })
+            .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Show all aliases together
-        val allCommands = if (suggestion.aliases.isNotEmpty()) {
-            listOf(suggestion.command) + suggestion.aliases
-        } else {
-            listOf(suggestion.command)
-        }
-
         Text(
-            text = RtlBidiHelper.isolateLtr(allCommands.joinToString(", ")),
-            style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+            text = RtlBidiHelper.isolateLtr(suggestion.command),
+            style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp),
             color = palette.ink,
+            modifier = Modifier.widthIn(min = 72.dp)
         )
-
-        // Show syntax if any
-        suggestion.syntax?.let { syntax ->
-            Text(
-                text = RtlBidiHelper.isolateLtr(syntax),
-                style = PaperType.monoValue,
-                color = palette.inkMuted,
-            )
-        }
-
-        // Show description
         Text(
-            text = suggestion.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkFaint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            text = stringResource(
+                if (suggestion.isChosen) suggestion.nextStep else suggestion.description
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkMuted
         )
     }
 }

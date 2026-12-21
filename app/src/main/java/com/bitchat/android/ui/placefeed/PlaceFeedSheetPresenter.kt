@@ -317,7 +317,6 @@ fun PlaceFeedSheetPresenter(
     val ui = PlaceFeedUi(
         nowSeconds = nowSeconds,
         autoLoadMedia = autoLoadMedia,
-        personaSuffix = ownPlacePubkey?.takeLast(4),
         isSending = isSending,
         isMining = isMining && isSending,
         metaFor = { post, parentAuthor ->

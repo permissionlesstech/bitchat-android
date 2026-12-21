@@ -16,7 +16,6 @@
     <string name="send_message">ارسال</string>
     <string name="show_commands">نمایش دستورات</string>
     <string name="back">بازگشت</string>
-    <string name="people">افراد</string>
     <string name="channels">کانال‌ها</string>
     <string name="online_users">کاربران آنلاین</string>
     <string name="no_one_connected">هیچ‌کس متصل نیست</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">و %1$d مورد دیگر</string>
 
     <!-- دسترسی‌پذیری موارد دلخواه -->
-    <string name="cd_add_favorite">افزودن به موارد دلخواه</string>
-    <string name="cd_remove_favorite">حذف از موارد دلخواه</string>
     <string name="cd_add_bookmark">افزودن نشانک</string>
 
     <!-- سربرگ چت و دسترسی‌پذیری -->
-    <string name="cd_nostr_reachable">قابل دسترس از طریق Nostr</string>
-    <string name="cd_unread_private_messages">پیام‌های خصوصی خوانده‌نشده</string>
     <string name="cd_teleported">انتقال مکانی</string>
     <string name="cd_open_location_channels">باز کردن تنظیمات مکان و کانال‌ها</string>
     <string name="cd_connected_peers">همتایان متصل</string>
     <string name="cd_geohash_participants">شرکت‌کنندگان geohash</string>
-    <string name="cd_ready_for_handshake">آمادهٔ دست‌دهی</string>
-    <string name="cd_handshake_in_progress">دست‌دهی در حال انجام</string>
-    <string name="cd_encrypted">رمزگذاری سرتاسری</string>
     <string name="cd_handshake_failed">دست‌دهی ناموفق بود</string>
 
     <!-- گفت‌وگوگر نمایش فایل -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">در حال یافتن کانال‌های نزدیک …</string>
     <string name="bookmarked">نشانک شده</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">geohash نامعتبر است</string>
     <string name="teleport">انتقال مکانی</string>
     <string name="disable_location_services">غیرفعال‌کردن خدمات مکان</string>
     <string name="enable_location_services">فعال‌کردن خدمات مکان</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">بلوک</string>
     <string name="location_level_neighborhood">محله</string>
     <string name="location_level_city">شهر</string>
     <string name="location_level_province">استان</string>
     <string name="location_level_region">منطقه</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- اشکال‌زدایی / عیب‌یابی -->
     <string name="debug_tools">ابزارهای اشکال‌زدایی</string>

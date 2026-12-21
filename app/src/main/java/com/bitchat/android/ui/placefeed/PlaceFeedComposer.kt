@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.Context
 import android.net.Uri
@@ -61,7 +64,6 @@ import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperCard
 import com.bitchat.android.nostr.NostrProtocol
 import com.bitchat.android.nostr.placefeed.PlaceFeedMediaService
@@ -163,7 +165,6 @@ internal fun rememberPlaceFeedDrafts(placeGeohash: String?): PlaceFeedDrafts = r
 internal fun PlaceFeedComposer(
     draft: PlaceFeedDraft,
     placeholder: String,
-    personaSuffix: String?,
     isSending: Boolean,
     isMining: Boolean,
     onSend: () -> Unit,
@@ -252,8 +253,8 @@ internal fun PlaceFeedComposer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IdentityChip(draft = draft, personaSuffix = personaSuffix)
-            ExpiryChip(draft = draft)
+            IdentityChip(draft)
+            ExpiryChip(draft)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 val remaining = PlaceFeedValidation.MAX_COMPOSER_BYTES - draft.text.toByteArray(Charsets.UTF_8).size
                 when {
@@ -432,61 +433,89 @@ private fun ComposerDisc(
     }
 }
 
+/** Who the post is from. Both choices say what they mean, so the public one is never a stray tap. */
 @Composable
-private fun IdentityChip(draft: PlaceFeedDraft, personaSuffix: String?) {
-    val isPersona = draft.identityMode == PostingIdentityMode.PLACE_PERSONA
-    PlaceFeedChip(
-        text = if (isPersona) {
-            personaSuffix?.let { stringResource(R.string.place_feed_identity_persona_suffix, it) }
-                ?: stringResource(R.string.place_feed_identity_persona_short)
-        } else {
-            stringResource(R.string.place_feed_identity_public_short)
-        },
-        selected = !isPersona,
-        iconRes = if (isPersona) R.drawable.ic_spec_shuffle else R.drawable.ic_spec_person,
-        restingColor = LocalPaperPalette.current.sunken,
-        role = Role.Switch,
-        onClick = {
-            draft.identityMode = if (isPersona) {
-                PostingIdentityMode.PUBLIC_IDENTITY
-            } else {
-                PostingIdentityMode.PLACE_PERSONA
-            }
-        }
+private fun IdentityChip(draft: PlaceFeedDraft) {
+    val isPublic = draft.identityMode == PostingIdentityMode.PUBLIC_IDENTITY
+    ChoiceChip(
+        text = stringResource(
+            if (isPublic) R.string.place_feed_identity_public_short else R.string.place_feed_identity_persona_short
+        ),
+        selected = isPublic,
+        menuTitle = stringResource(R.string.place_feed_settings_identity),
+        options = PostingIdentityMode.entries,
+        chosen = draft.identityMode,
+        optionLabel = { it.menuLabel() },
+        onChoose = { draft.identityMode = it },
+        iconRes = if (isPublic) R.drawable.ic_spec_person else R.drawable.ic_spec_shuffle
     )
 }
 
 @Composable
+private fun PostingIdentityMode.menuLabel(): String = stringResource(
+    when (this) {
+        PostingIdentityMode.PLACE_PERSONA -> R.string.place_feed_identity_persona
+        PostingIdentityMode.PUBLIC_IDENTITY -> R.string.place_feed_identity_public
+    }
+)
+
+@Composable
 private fun ExpiryChip(draft: PlaceFeedDraft) {
+    ChoiceChip(
+        text = draft.expiry.label(),
+        selected = !draft.expiry.isPermanent,
+        menuTitle = stringResource(R.string.place_feed_expiry_title),
+        options = PlaceFeedExpiryOrder,
+        chosen = draft.expiry,
+        optionLabel = { expiryMenuLabel(it) },
+        onChoose = { draft.expiry = it },
+        icon = PaperIcons.Timer
+    )
+}
+
+/** A composer chip that opens a small menu of its options, the chosen one ticked. */
+@Composable
+private fun <T> ChoiceChip(
+    text: String,
+    selected: Boolean,
+    menuTitle: String,
+    options: List<T>,
+    chosen: T,
+    optionLabel: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+    @DrawableRes iconRes: Int? = null,
+    icon: ImageVector? = null
+) {
     val palette = LocalPaperPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         PlaceFeedChip(
-            text = draft.expiry.label(),
-            selected = !draft.expiry.isPermanent,
-            icon = PaperIcons.Timer,
+            text = text,
+            selected = selected,
+            iconRes = iconRes,
+            icon = icon,
             restingColor = palette.sunken,
             role = Role.DropdownList,
-            onClickLabel = stringResource(R.string.place_feed_expiry_title),
+            onClickLabel = menuTitle,
             onClick = { expanded = true }
         )
         PaperDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            PlaceFeedExpiryOrder.forEach { option ->
-                val selected = option == draft.expiry
+            options.forEach { option ->
+                val isChosen = option == chosen
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = expiryMenuLabel(option),
+                            text = optionLabel(option),
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
                             color = palette.ink
                         )
                     },
                     trailingIcon = {
-                        if (selected) {
+                        if (isChosen) {
                             Icon(
                                 imageVector = PaperIcons.Check,
                                 contentDescription = null,
@@ -496,9 +525,10 @@ private fun ExpiryChip(draft: PlaceFeedDraft) {
                         }
                     },
                     onClick = {
-                        draft.expiry = option
+                        onChoose(option)
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.semantics { this.selected = isChosen }
                 )
             }
         }
@@ -517,7 +547,7 @@ internal val PlaceFeedExpiryOrder = listOf(
 @Composable
 internal fun expiryMenuLabel(option: PostExpiry): String = when (option) {
     PostExpiry.PERMANENT -> stringResource(R.string.place_feed_expiry_permanent_long)
-    else -> stringResource(R.string.place_feed_expiry_fades_after, option.shortLabel)
+    else -> stringResource(R.string.place_feed_expiry_fades_after, option.label())
 }
 
 /** A picked photo waiting to be posted: a sunken pill with its caption as a mono label. */

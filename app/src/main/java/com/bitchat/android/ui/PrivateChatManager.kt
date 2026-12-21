@@ -190,8 +190,13 @@ class PrivateChatManager(
         if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
             return true
         }
+        return nostrPubkeysOf(peerID).any { dataManager.isGeohashUserBlocked(it) }
+    }
+
+    /** Every Nostr key, in lowercase hex, that [peerID] is known to write with. */
+    fun nostrPubkeysOf(peerID: String): Set<String> {
         val resolution = runCatching { ContactDirectory.resolve(peerID) }.getOrNull()
-        val candidatePubkeys = buildSet {
+        return buildSet {
             ContactIdentityResolver.nostrPubkeyHex(peerID)?.let { add(it.lowercase()) }
             runCatching { AccountNostrConversations.pubkeyHex(peerID) }.getOrNull()
                 ?.let { add(it.lowercase()) }
@@ -200,7 +205,6 @@ class PrivateChatManager(
             GeohashAliasRegistry.get(peerID)?.let(ContactIdentityResolver::nostrPubkeyHex)
                 ?.let { add(it.lowercase()) }
         }
-        return candidatePubkeys.any { dataManager.isGeohashUserBlocked(it) }
     }
 
     fun toggleFavorite(peerID: String) {
@@ -298,7 +302,8 @@ class PrivateChatManager(
             }
     }
 
-    fun blockPeer(peerID: String, meshService: MeshService): Boolean {
+    /** Set [announces] to false where the screen itself shows that the person is blocked. */
+    fun blockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean {
         val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null) {
             dataManager.addBlockedUser(fingerprint)
@@ -322,14 +327,16 @@ class PrivateChatManager(
                 }
             }
 
-            val peerNickname = getPeerNickname(peerID, meshService)
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "blocked user $peerNickname",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            if (announces) {
+                val peerNickname = getPeerNickname(peerID, meshService)
+                val systemMessage = BitchatMessage(
+                    sender = "system",
+                    content = "blocked user $peerNickname",
+                    timestamp = Date(),
+                    isRelay = false
+                )
+                messageManager.addCommandReply(systemMessage)
+            }
 
             // End private chat if currently in one with this peer
             val selectedPeer = state.getSelectedPrivateChatPeerValue()
@@ -345,19 +352,21 @@ class PrivateChatManager(
         return false
     }
 
-    fun unblockPeer(peerID: String, meshService: MeshService): Boolean {
+    fun unblockPeer(peerID: String, meshService: MeshService, announces: Boolean = true): Boolean {
         val fingerprint = resolvePeerFingerprint(peerID)
         if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
             dataManager.removeBlockedUser(fingerprint)
 
-            val peerNickname = getPeerNickname(peerID, meshService)
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "unblocked user $peerNickname",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+            if (announces) {
+                val peerNickname = getPeerNickname(peerID, meshService)
+                val systemMessage = BitchatMessage(
+                    sender = "system",
+                    content = "unblocked user $peerNickname",
+                    timestamp = Date(),
+                    isRelay = false
+                )
+                messageManager.addCommandReply(systemMessage)
+            }
             return true
         }
         return false

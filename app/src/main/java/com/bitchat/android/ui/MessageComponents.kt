@@ -25,21 +25,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,7 +44,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +57,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,9 +70,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -91,14 +81,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -117,12 +104,10 @@ import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.spam.SpamVerdict
 import com.bitchat.android.ui.reactions.ReactionPickerState
 import com.bitchat.android.ui.reactions.trackReactionHold
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.ChatVisualTokens
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.MessageBodyTextStyle
-import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.model.MessageReplyCodec
 import com.bitchat.android.ui.replies.QuotedMessagePreview
 import com.bitchat.android.ui.replies.QuotedReplies
@@ -133,12 +118,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -147,13 +130,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperDropdownMenu
-import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.PaperType
 import java.text.SimpleDateFormat
-import java.util.Locale
 
 
 // VoiceNotePlayer moved to com.bitchat.android.ui.media.VoiceNotePlayer
@@ -661,6 +642,7 @@ fun MessagesList(
                 message = message,
                 messages = messages,
                 endsRun = endsRun,
+                namesSpeaker = isGroupConversation || !message.isPrivate,
                 shownQuote = shownQuote,
                 onQuoteClick = { shownQuote?.let { showQuoted(message, it) } },
                 currentUserNickname = currentUserNickname,
@@ -709,6 +691,8 @@ fun MessageItem(
     messages: List<BitchatMessage> = emptyList(),
     /** Whether this is the last message of its author's run (meta label sits under it). */
     endsRun: Boolean = true,
+    /** False in a chat with one person, where the header already says who writes. */
+    namesSpeaker: Boolean = true,
     /** The quote at the top of a reply, or null for any other message. */
     shownQuote: ShownQuote? = null,
     onQuoteClick: () -> Unit = {},
@@ -741,9 +725,10 @@ fun MessageItem(
     val latestRetry by rememberUpdatedState(onRetryFailed)
     val canRetry = onRetryFailed != null
     val latestMessage by rememberUpdatedState(message)
-    val rowContext = remember(endsRun, reactions, canRetry) {
+    val rowContext = remember(endsRun, namesSpeaker, reactions, canRetry) {
         PaperRowContext(
             endsRun = endsRun,
+            namesSpeaker = namesSpeaker,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
             onRetryFailed = if (canRetry) ({ latestRetry?.invoke(latestMessage) }) else null,
@@ -1031,6 +1016,10 @@ private fun PaperTextMessage(
         )
     }
     val hasBody = bodyText.isNotBlank()
+    // A few emoji alone need no card. A reply keeps it for its quote, a failed send for its frame.
+    val emojiSize = remember(displayMessage.content) { emojiOnlySize(displayMessage.content) }
+    val isBareEmoji = emojiSize != null && quoteBlock == null &&
+        message.deliveryStatus !is DeliveryStatus.Failed
     PaperMessageFrame(
         message = message,
         currentUserNickname = currentUserNickname,
@@ -1040,15 +1029,19 @@ private fun PaperTextMessage(
         onNicknameClick = onNicknameClick,
         onLongPress = onLongPress,
         modifier = modifier,
-        card = hasBody || quoteBlock != null,
+        card = (hasBody || quoteBlock != null) && !isBareEmoji,
         below = below,
     ) {
         // A payment with no words has no card: an empty padded column would push its ticket down.
         if (hasBody || quoteBlock != null) Column(
-            modifier = Modifier.padding(
-                horizontal = ChatVisualTokens.BubblePaddingHorizontal,
-                vertical = ChatVisualTokens.BubblePaddingVertical,
-            ),
+            modifier = if (isBareEmoji) {
+                Modifier.padding(horizontal = 4.dp)
+            } else {
+                Modifier.padding(
+                    horizontal = ChatVisualTokens.BubblePaddingHorizontal,
+                    vertical = ChatVisualTokens.BubblePaddingVertical,
+                )
+            },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             quoteBlock?.invoke()
@@ -1080,7 +1073,7 @@ private fun PaperTextMessage(
                     style = MessageBodyTextStyle.copy(
                         color = style.content,
                         textDirection = TextDirection.Content,
-                    ),
+                    ).let { if (emojiSize == null) it else it.copy(fontSize = emojiSize, lineHeight = emojiSize * 1.25f) },
                 )
             }
         }

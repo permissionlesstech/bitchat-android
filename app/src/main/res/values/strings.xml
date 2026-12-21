@@ -18,10 +18,8 @@
     <string name="send_message">Send</string>
     <string name="show_commands">Show commands</string>
     <string name="back">Back</string>
-    <string name="people">People</string>
     <string name="channels">Channels</string>
     <string name="private_group" tools:ignore="MissingTranslation">Private group</string>
-    <string name="cd_group_chat" tools:ignore="MissingTranslation">Private group chat</string>
     <plurals name="group_member_count" tools:ignore="MissingTranslation">
         <item quantity="one">%1$d member</item>
         <item quantity="other">%1$d members</item>
@@ -115,7 +113,7 @@
     <string name="cd_crew_compass" tools:ignore="MissingTranslation">Compass, turns the radar with your phone</string>
     <string name="crew_radar_one_pin" tools:ignore="MissingTranslation">Only %1$s is sharing. Share yours to see distances.</string>
     <string name="crew_radar_center_local" tools:ignore="MissingTranslation">Centered on you · not shared</string>
-    <string name="crew_radar_center_member" tools:ignore="MissingTranslation">Centered on %1$s</string>
+    <string name="crew_radar_center_member" tools:ignore="MissingTranslation">Distances from %1$s</string>
     <string name="crew_radar_center_middle" tools:ignore="MissingTranslation">Centered on the crew</string>
     <string name="crew_radar_no_pins" tools:ignore="MissingTranslation">No one is sharing yet.</string>
     <string name="crew_radar_no_other_pins" tools:ignore="MissingTranslation">No one else is sharing yet.</string>
@@ -168,6 +166,7 @@
     <string name="crew_status_meetup_short" tools:ignore="MissingTranslation">Meetup</string>
     <string name="crew_status_need_help" tools:ignore="MissingTranslation">Need help</string>
     <string name="crew_status_sos" tools:ignore="MissingTranslation">SOS</string>
+    <string name="crew_sos_hold" tools:ignore="MissingTranslation">Hold for SOS</string>
     <string name="crew_check_in_failed" tools:ignore="MissingTranslation">Check-in not sent.</string>
     <string name="crew_confirm_sos_title" tools:ignore="MissingTranslation">Send SOS?</string>
     <string name="crew_confirm_need_help_title" tools:ignore="MissingTranslation">Ask for help?</string>
@@ -179,7 +178,6 @@
     <string name="crew_you" tools:ignore="MissingTranslation">You</string>
     <string name="crew_not_checked_in" tools:ignore="MissingTranslation">Not checked in</string>
     <string name="crew_member_is_center" tools:ignore="MissingTranslation">center</string>
-    <string name="crew_member_from" tools:ignore="MissingTranslation">from %1$s</string>
     <string name="cd_crew_member_from" tools:ignore="MissingTranslation">%1$s, %2$s from %3$s</string>
     <string name="crew_member_no_reference" tools:ignore="MissingTranslation">sharing</string>
     <string name="crew_member_no_pin" tools:ignore="MissingTranslation">no pin</string>
@@ -209,6 +207,43 @@
     <string name="no_one_connected">No one connected</string>
     <string name="emergency_clear_hint">Triple tap to clear all data</string>
     <string name="messages_title">Messages</string>
+    <string name="cd_messages_unread" tools:ignore="MissingTranslation">Messages, unread</string>
+    <string name="profile_title" tools:ignore="MissingTranslation">Profile</string>
+    <string name="person_mute" tools:ignore="MissingTranslation">Mute</string>
+    <string name="person_block" tools:ignore="MissingTranslation">Block</string>
+    <string name="person_unblock" tools:ignore="MissingTranslation">Unblock</string>
+    <string name="person_unblock_title" tools:ignore="MissingTranslation">Unblock %1$s?</string>
+    <string name="person_unblock_text" tools:ignore="MissingTranslation">You will get their messages again.</string>
+    <string name="person_block_title" tools:ignore="MissingTranslation">Block %1$s?</string>
+    <string name="person_block_text" tools:ignore="MissingTranslation">You won\'t get their messages. To unblock them, tap them in Messages.</string>
+    <string name="command_clear" tools:ignore="MissingTranslation">Clear this chat</string>
+    <string name="command_clear_next" tools:ignore="MissingTranslation">Send to clear this chat</string>
+    <string name="command_hug" tools:ignore="MissingTranslation">Send a hug</string>
+    <string name="command_name_next" tools:ignore="MissingTranslation">Type a name, then send</string>
+    <string name="command_join" tools:ignore="MissingTranslation">Join or create a channel</string>
+    <string name="command_join_next" tools:ignore="MissingTranslation">Type a channel name, then send</string>
+    <string name="command_pay" tools:ignore="MissingTranslation">Send Cashu ecash</string>
+    <string name="command_pay_next" tools:ignore="MissingTranslation">Paste a Cashu token, then send</string>
+    <string name="command_slap" tools:ignore="MissingTranslation">Slap someone with a trout</string>
+    <string name="command_unblock" tools:ignore="MissingTranslation">Unblock someone</string>
+    <string name="command_block" tools:ignore="MissingTranslation">Block someone</string>
+    <string name="command_channels" tools:ignore="MissingTranslation">List your channels</string>
+    <string name="command_channels_next" tools:ignore="MissingTranslation">Send to list your channels</string>
+    <string name="command_group" tools:ignore="MissingTranslation">Manage a private group</string>
+    <string name="command_group_next" tools:ignore="MissingTranslation">Type create, invite, remove, leave or list</string>
+    <string name="command_message" tools:ignore="MissingTranslation">Write to someone privately</string>
+    <string name="command_message_next" tools:ignore="MissingTranslation">Type a name and a message, then send</string>
+    <string name="command_who" tools:ignore="MissingTranslation">See who is around</string>
+    <string name="command_who_next" tools:ignore="MissingTranslation">Send to see who is around</string>
+    <string name="command_pass" tools:ignore="MissingTranslation">Set the channel password</string>
+    <string name="command_pass_next" tools:ignore="MissingTranslation">Type a new password, then send</string>
+    <string name="erase_everything" tools:ignore="MissingTranslation">Erase everything</string>
+    <string name="chat_empty_mesh" tools:ignore="MissingTranslation">No one nearby yet</string>
+    <string name="chat_empty" tools:ignore="MissingTranslation">No messages yet</string>
+    <string name="chat_empty_private" tools:ignore="MissingTranslation">Say hi</string>
+    <string name="channels_nearby" tools:ignore="MissingTranslation">Bluetooth</string>
+    <string name="channels_nearby_wifi" tools:ignore="MissingTranslation">Bluetooth and Wi-Fi</string>
+    <string name="channels_teleport_subtitle" tools:ignore="MissingTranslation">Pick a place on the map or type a geohash</string>
     
     <!-- Battery Optimization Strings -->
     <string name="battery_optimization_detected">Battery Optimization Detected</string>
@@ -269,8 +304,6 @@
     <string name="notification_action_stop_sharing" tools:ignore="MissingTranslation">Stop sharing</string>
 
   <!-- Favorites accessibility -->
-  <string name="cd_add_favorite">Add to favorites</string>
-  <string name="cd_remove_favorite">Remove from favorites</string>
   <string name="cd_favorite">Favorite</string>
   <string name="cd_favorited_you">Favorited you</string>
   <string name="cd_add_bookmark">Add bookmark</string>
@@ -284,13 +317,9 @@
   <string name="cd_delivery_partial">Message sending, %1$d of %2$d parts delivered</string>
   <string name="a11y_incoming_message">New message from %1$s: %2$s</string>
   <string name="a11y_incoming_voice_message">Voice message</string>
-  <string name="cd_nostr_reachable">Nostr reachable</string>
-  <string name="cd_unread_private_messages">Messages</string>
   <string name="offline_not_in_mesh">Offline · not in mesh</string>
   <string name="offline_reachable_via_nostr">Offline from mesh · Nostr available</string>
   <string name="delete">Delete</string>
-  <string name="delete_conversation_title">Delete conversation?</string>
-  <string name="delete_conversation_message">Delete your conversation with %1$s from this device?</string>
   <string name="clear">Clear</string>
   <string name="loading_conversations">Loading private conversations…</string>
   <string name="conversation_storage_error">Private conversations could not be loaded</string>
@@ -350,9 +379,6 @@
   <string name="cd_open_location_channels">Open location and channel settings</string>
   <string name="cd_connected_peers">Connected peers</string>
   <string name="cd_geohash_participants">Geohash participants</string>
-  <string name="cd_ready_for_handshake">Ready for handshake</string>
-  <string name="cd_handshake_in_progress">Handshake in progress</string>
-  <string name="cd_encrypted">End-to-end encrypted</string>
   <string name="cd_handshake_failed">Handshake failed</string>
 
   <!-- One-shot private-media downgrade consent -->
@@ -361,9 +387,9 @@
   <string name="private_media_legacy_send_once" tools:ignore="MissingTranslation">Send this file once</string>
 
   <!-- Panic wipe confirmation and outcome -->
-  <string name="panic_confirm_title" tools:ignore="MissingTranslation">Wipe all data?</string>
+  <string name="panic_confirm_title" tools:ignore="MissingTranslation">Erase everything?</string>
   <string name="panic_confirm_body" tools:ignore="MissingTranslation">This permanently deletes your identity, keys, messages, and media on this device and creates a new identity. It can\'t be undone.</string>
-  <string name="panic_confirm_action" tools:ignore="MissingTranslation">Wipe</string>
+  <string name="panic_confirm_action" tools:ignore="MissingTranslation">Erase</string>
   <string name="system_panic_completed" tools:ignore="MissingTranslation">all data wiped — new identity created</string>
   <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
   <string name="wipe_incomplete_title" tools:ignore="MissingTranslation">Wipe didn\'t finish</string>
@@ -379,7 +405,6 @@
   <string name="file_viewer_open_save">📂 Open / Save</string>
   <string name="close_with_emoji">❌ Close</string>
   <string name="pick_image">Pick image</string>
-  <string name="image_caption_prefix" tools:ignore="MissingTranslation">IMG</string>
   <string name="cd_save_current_image">Save current image</string>
   <string name="cd_close">Close</string>
   <string name="toast_image_saved">Image saved to Downloads</string>
@@ -592,8 +617,6 @@
   <string name="cd_offline_mesh_chat">Offline Mesh Chat</string>
   <string name="cd_online_geohash_channels">Online Geohash Channels</string>
   <string name="cd_end_to_end_encryption">End-to-End Encryption</string>
-  <string name="location_bluetooth_subtitle">Bluetooth • %1$s</string>
-  <string name="location_bluetooth_wifi_subtitle">Bluetooth • Wifi • %1$s</string>
 
   <string name="image_page_of">Image %1$d of %2$d</string>
   <string name="image_unavailable">Image unavailable</string>
@@ -645,8 +668,6 @@
   <string name="location_channels_title">Channels</string>
   <string name="location_channels_heading">Location Channels</string>
   <string name="location_channels_desc">Chat by coarse location. Never shares exact GPS.</string>
-  <string name="location_channels_nearby">Nearby</string>
-  <string name="mesh_section_subtitle">Offline mesh. No internet required.</string>
 
   <!-- Location channels sheet: sections and Tor routing -->
   <string name="section_nearby">Nearby</string>
@@ -665,12 +686,9 @@
   <string name="finding_nearby_channels">Finding nearby channels…</string>
   <string name="bookmarked">Bookmarked</string>
   <string name="geohash_placeholder">geohash</string>
-  <string name="invalid_geohash">Invalid geohash</string>
   <string name="teleport">Teleport</string>
   <string name="disable_location_services">Remove location access</string>
   <string name="enable_location_services">Enable location services</string>
-  <string name="mesh_label">mesh</string>
-  <string name="mesh_title">Mesh</string>
   <string name="location_level_block">Block</string>
   <string name="location_level_neighborhood">Neighborhood</string>
   <string name="location_level_city">City</string>
@@ -706,14 +724,14 @@
   <string name="place_feed_sort_toggle">Sort: %s</string>
   <string name="place_feed_retry">Retry</string>
   <string name="place_feed_time_now">now</string>
-  <string name="place_feed_time_minutes">%dm</string>
-  <string name="place_feed_time_hours">%dh</string>
-  <string name="place_feed_time_days">%dd</string>
-  <string name="place_feed_tag_you">you</string>
-  <string name="place_feed_tag_urgent">urgent</string>
+  <string name="place_feed_time_minutes">%d min</string>
+  <string name="place_feed_time_hours">%d h</string>
+  <string name="place_feed_time_days">%d d</string>
+  <string name="place_feed_tag_you">You</string>
+  <string name="place_feed_tag_urgent">Urgent</string>
   <string name="place_feed_tag_pow">PoW %d</string>
-  <string name="place_feed_tag_teleported">teleported</string>
-  <string name="place_feed_tag_fades">fades %s</string>
+  <string name="place_feed_tag_teleported">Teleported</string>
+  <string name="place_feed_tag_fades">Disappears in %s</string>
   <string name="place_feed_replying_to_short">↳ %s</string>
   <string name="place_feed_trust_verified">Verified in person</string>
   <string name="place_feed_trust_favorite">Favorite</string>
@@ -739,13 +757,12 @@
   <string name="place_feed_reply_placeholder">Write a reply</string>
   <string name="place_feed_replying_to">Replying to %s</string>
   <string name="place_feed_cancel_reply">Cancel reply</string>
-  <string name="place_feed_identity_persona_short">persona</string>
-  <string name="place_feed_identity_persona_suffix">persona #%s</string>
-  <string name="place_feed_identity_public_short">public</string>
+  <string name="place_feed_identity_persona_short">Anonymous</string>
+  <string name="place_feed_identity_public_short">Public</string>
   <string name="place_feed_expiry_title">Post lifetime</string>
   <string name="place_feed_expiry_permanent">∞</string>
-  <string name="place_feed_expiry_permanent_long">Never expires</string>
-  <string name="place_feed_expiry_fades_after">Expires after %s</string>
+  <string name="place_feed_expiry_permanent_long">Never disappears</string>
+  <string name="place_feed_expiry_fades_after">Disappears after %s</string>
   <string name="place_feed_send">Post</string>
   <string name="place_feed_sending">Posting</string>
   <string name="place_feed_mining">Mining proof of work</string>
@@ -789,10 +806,10 @@
   <string name="place_feed_enable_location_desc">Stays on this device</string>
   <string name="place_feed_settings_title">Settings</string>
   <string name="place_feed_settings_identity">Post as</string>
-  <string name="place_feed_identity_persona">Place persona</string>
-  <string name="place_feed_identity_persona_desc">Unlinkable key for each place</string>
-  <string name="place_feed_identity_public">Public key</string>
-  <string name="place_feed_identity_public_desc">Same key everywhere</string>
+  <string name="place_feed_identity_persona">Anonymous here</string>
+  <string name="place_feed_identity_persona_desc">A different key for each place</string>
+  <string name="place_feed_identity_public">My public profile</string>
+  <string name="place_feed_identity_public_desc">The same key everywhere</string>
   <string name="place_feed_settings_posting">Posting</string>
   <string name="place_feed_settings_expiry">Post lifetime</string>
   <string name="place_feed_settings_pow_toggle">Proof of work</string>
@@ -935,9 +952,7 @@
   <string name="open_settings">Open Settings</string>
   <string name="grant_permissions">Grant Permissions</string>
   <string name="location_tracking_warning">bitchat does NOT track your location</string>
-  <string name="at_symbol">@</string>
   <string name="cd_open_about">Open About</string>
-  <string name="channel_count_prefix"> · ⧉ </string>
   <string name="you_suffix"> (you)</string>
   <string name="type_a_message_placeholder">Type a message…</string>
   <string name="mention_suggestion_at">@%1$s</string>

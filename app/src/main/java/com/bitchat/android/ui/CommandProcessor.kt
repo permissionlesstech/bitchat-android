@@ -34,21 +34,43 @@ class CommandProcessor(
     private val coroutineScope: CoroutineScope? = null
 ) {
     
-    // Available commands list
-    private val baseCommands = listOf(
-        CommandSuggestion("/block", listOf("/ban"), "[nickname]", "block or list blocked peers"),
-        CommandSuggestion("/channels", emptyList(), null, "show all discovered channels"),
-        CommandSuggestion("/clear", emptyList(), null, "clear chat messages"),
-        CommandSuggestion("/group", emptyList(), "<create|invite|remove|leave|list>", "manage private groups"),
-        CommandSuggestion("/hug", emptyList(), "<nickname>", "send someone a warm hug"),
-        CommandSuggestion("/j", listOf("/join"), "<channel> [password]", "join or create a channel"),
-        CommandSuggestion("/m", listOf("/msg"), "<nickname> [message]", "send private message"),
-        CommandSuggestion("/pay", emptyList(), "<token> [public]", "send a Cashu ecash token"),
-        CommandSuggestion("/slap", emptyList(), "<nickname>", "slap someone with a trout"),
-        CommandSuggestion("/unblock", emptyList(), "<nickname>", "unblock a peer"),
-        CommandSuggestion("/w", emptyList(), null, "see who's online")
+    private val commands = listOf(
+        CommandSuggestion("/clear", description = R.string.command_clear, nextStep = R.string.command_clear_next),
+        CommandSuggestion("/hug", description = R.string.command_hug, nextStep = R.string.command_name_next),
+        CommandSuggestion(
+            "/j", listOf("/join"),
+            description = R.string.command_join, nextStep = R.string.command_join_next
+        ),
+        CommandSuggestion("/pay", description = R.string.command_pay, nextStep = R.string.command_pay_next),
+        CommandSuggestion("/slap", description = R.string.command_slap, nextStep = R.string.command_name_next),
+        CommandSuggestion("/unblock", description = R.string.command_unblock, nextStep = R.string.command_name_next),
+        CommandSuggestion(
+            "/block", listOf("/ban"),
+            description = R.string.command_block, nextStep = R.string.command_name_next, isListed = false
+        ),
+        CommandSuggestion(
+            "/channels",
+            description = R.string.command_channels, nextStep = R.string.command_channels_next, isListed = false
+        ),
+        CommandSuggestion(
+            "/group",
+            description = R.string.command_group, nextStep = R.string.command_group_next, isListed = false
+        ),
+        CommandSuggestion(
+            "/m", listOf("/msg"),
+            description = R.string.command_message, nextStep = R.string.command_message_next, isListed = false
+        ),
+        CommandSuggestion(
+            "/w",
+            description = R.string.command_who, nextStep = R.string.command_who_next, isListed = false
+        )
     )
-    
+
+    /** Only inside a channel. */
+    private val passwordCommand = CommandSuggestion(
+        "/pass", description = R.string.command_pass, nextStep = R.string.command_pass_next
+    )
+
     // MARK: - Command Processing
     
     fun processCommand(
@@ -564,60 +586,45 @@ class CommandProcessor(
             return
         }
         
-        // Get all available commands based on context
-        val allCommands = getAllAvailableCommands()
-        
-        // Filter commands based on input
-        val filteredCommands = filterCommands(allCommands, input.lowercase())
-        
-        if (filteredCommands.isNotEmpty()) {
-            state.setCommandSuggestions(filteredCommands)
-            state.setShowCommandSuggestions(true)
-        } else {
-            state.setShowCommandSuggestions(false)
-            state.setCommandSuggestions(emptyList())
+        val typed = input.lowercase()
+        val word = typed.trimEnd()
+        val suggestions = when {
+            // The command is there and nothing follows it yet: say what comes next.
+            typed != word && !word.contains(' ') ->
+                availableCommands().filter { it.answersTo(word) }.map { it.copy(isChosen = true) }
+            else ->
+                availableCommands().filter { it.isListed && it.startsWith(typed) }
+                    .sortedBy { it.command }
         }
+        state.setCommandSuggestions(suggestions)
+        state.setShowCommandSuggestions(suggestions.isNotEmpty())
     }
-    
-    private fun getAllAvailableCommands(): List<CommandSuggestion> {
-        // Add channel-specific commands if in a channel
-        val channelCommands = if (state.getCurrentChannelValue() != null) {
-            listOf(
-                CommandSuggestion("/pass", emptyList(), "[password]", "change channel password"),
-                CommandSuggestion("/save", emptyList(), null, "save channel messages locally"),
-                CommandSuggestion("/transfer", emptyList(), "<nickname>", "transfer channel ownership")
-            )
-        } else {
-            emptyList()
-        }
-        
+
+    private fun CommandSuggestion.answersTo(name: String) = command == name || name in aliases
+
+    private fun CommandSuggestion.startsWith(input: String) =
+        command.startsWith(input) || aliases.any { it.startsWith(input) }
+
+    private fun availableCommands(): List<CommandSuggestion> {
         val selectedPeer = state.getSelectedPrivateChatPeerValue()
         val isLocationChannel = state.selectedLocationChannel.value is ChannelID.Location
-        val isPublicGeohash = selectedPeer == null && isLocationChannel
         val isGeohashContext = isLocationChannel ||
             selectedPeer?.startsWith("nostr_") == true ||
             selectedPeer?.startsWith("nostr:") == true
-        return (baseCommands + channelCommands).filterNot {
-            (isPublicGeohash && it.command == "/pay") ||
-                (isGeohashContext && it.command == "/group")
+        val all = if (state.getCurrentChannelValue() != null) commands + passwordCommand else commands
+        return all.filterNot {
+            (it.command == "/pay" && selectedPeer == null && isLocationChannel) ||
+                (it.command == "/group" && isGeohashContext)
         }
     }
-    
-    private fun filterCommands(commands: List<CommandSuggestion>, input: String): List<CommandSuggestion> {
-        return commands.filter { command ->
-            // Check primary command
-            command.command.startsWith(input) ||
-            // Check aliases
-            command.aliases.any { it.startsWith(input) }
-        }.sortedBy { it.command }
-    }
-    
+
+    /** Returns the text for the composer and moves on to the next step of the command. */
     fun selectCommandSuggestion(suggestion: CommandSuggestion): String {
-        state.setShowCommandSuggestions(false)
-        state.setCommandSuggestions(emptyList())
-        return "${suggestion.command} "
+        val text = "${suggestion.command} "
+        updateCommandSuggestions(text)
+        return text
     }
-    
+
     // MARK: - Mention Autocomplete
     
     fun updateMentionSuggestions(

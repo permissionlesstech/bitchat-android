@@ -52,9 +52,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.set
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.set
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
@@ -74,7 +74,6 @@ import com.bitchat.android.core.ui.component.paper.PaperSegmented
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.services.VerificationService
@@ -103,11 +102,12 @@ fun VerificationSheet(
     onDismiss: () -> Unit,
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier,
-    targetPeerID: String? = null
+    targetPeerID: String? = null,
+    startsScanning: Boolean = false
 ) {
     if (!isPresented) return
 
-    var selectedTab by remember { mutableStateOf(0) } // 0 = My Code, 1 = Scan
+    var selectedTab by remember { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val npub = remember { viewModel.getCurrentNpub() }
 
@@ -245,14 +245,7 @@ private fun MyQrTabContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         if (qrString.isNotBlank()) {
-            // The code is printed on white even at night: it is an image, not a surface.
-            Box(
-                modifier = Modifier
-                    .paperSurface(palette, PaperShapes.Card, QrPaper, PaperElevation.Floating)
-                    .padding(20.dp) // Quiet zone
-            ) {
-                QRCodeImage(data = qrString, size = 240.dp)
-            }
+            QrCard(data = qrString, size = 240.dp)
         } else {
             Column(
                 modifier = Modifier
@@ -442,6 +435,18 @@ private fun ScannerView(
             implementationMode = ImplementationMode.EMBEDDED,
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+/** The code is printed on white even at night: it is an image, not a surface. */
+@Composable
+internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .paperSurface(LocalPaperPalette.current, PaperShapes.Card, QrPaper, PaperElevation.Floating)
+            .padding(20.dp) // Quiet zone
+    ) {
+        QRCodeImage(data = data, size = size)
     }
 }
 

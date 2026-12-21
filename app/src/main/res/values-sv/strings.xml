@@ -12,7 +12,6 @@
     <string name="send_message">Skicka</string>
     <string name="show_commands">Visa kommandon</string>
     <string name="back">Tillbaka</string>
-    <string name="people">Personer</string>
     <string name="channels">Kanaler</string>
     <string name="online_users">Användare online</string>
     <string name="no_one_connected">Ingen ansluten</string>
@@ -54,19 +53,12 @@
     <string name="notification_more_locations">och %1$d fler platser</string>
     <string name="notification_and_more">och %1$d till</string>
 
-    <string name="cd_add_favorite">Lägg till som favorit</string>
-    <string name="cd_remove_favorite">Ta bort favorit</string>
     <string name="cd_add_bookmark">Lägg till bokmärke</string>
 
-    <string name="cd_nostr_reachable">Nås via Nostr</string>
-    <string name="cd_unread_private_messages">Olästa privata meddelanden</string>
     <string name="cd_teleported">Teleporterad</string>
     <string name="cd_open_location_channels">Öppna plats- och kanalinställningar</string>
     <string name="cd_connected_peers">Anslutna noder</string>
     <string name="cd_geohash_participants">Geohash‑deltagare</string>
-    <string name="cd_ready_for_handshake">Redo för handshake</string>
-    <string name="cd_handshake_in_progress">Handshake pågår</string>
-    <string name="cd_encrypted">Ända‑till‑ända‑krypterat</string>
     <string name="cd_handshake_failed">Handshake misslyckades</string>
 
     <string name="file_viewer_title">📎 Fil mottagen</string>
@@ -163,12 +155,9 @@
     <string name="finding_nearby_channels">söker efter kanaler i närheten…</string>
     <string name="bookmarked">bokmärkt</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">ogiltig geohash</string>
     <string name="teleport">teleportera</string>
     <string name="disable_location_services">inaktivera platstjänster</string>
     <string name="enable_location_services">aktivera platstjänster</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">kvarter</string>
     <string name="location_level_neighborhood">grannskap</string>
     <string name="location_level_city">stad</string>
@@ -214,8 +203,6 @@
     <string name="try_again">Försök igen</string>
     <string name="grant_permissions">Ge behörigheter</string>
     <string name="location_tracking_warning">bitchat spårar INTE din plats</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (du)</string>
     <string name="type_a_message_placeholder">skriv ett meddelande…</string>
     <string name="mention_suggestion_at">@%1$s</string>

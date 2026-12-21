@@ -1,5 +1,16 @@
 package com.bitchat.android.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.app.Application
@@ -71,7 +82,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -179,6 +189,8 @@ internal class CrewRadarActions(
     val onResolveBlocker: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
     val onCheckIn: (CrewCheckInStatus) -> Unit,
+    /** SOS, already confirmed by holding its button. */
+    val onSosHeld: () -> Unit,
     val onFollowsPhoneChange: (Boolean) -> Unit
 )
 
@@ -266,6 +278,7 @@ internal fun CrewRadarSheet(
         },
         onResolveBlocker = access.request,
         onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) },
+        onSosHeld = { crew.checkIn(CrewCheckInStatus.SOS) },
         onFollowsPhoneChange = { followsPhone = it }
     )
     val heading = rememberDeviceHeading(
@@ -390,7 +403,8 @@ internal fun LazyListScope.crewRadarItems(
                     pin = state.pins.firstOrNull { it.fingerprint == state.myFingerprint },
                     lastCheckIn = state.lastCheckIn,
                     nowMs = state.nowMs,
-                    onCheckIn = actions.onCheckIn
+                    onCheckIn = actions.onCheckIn,
+                    onSosHeld = actions.onSosHeld
                 )
                 rosterOrder(others, rosterCenter).forEachIndexed { index, pin ->
                     PaperDivider(startInset = if (index == 0) 0.dp else CrewMemberDividerInset)
@@ -1179,7 +1193,8 @@ private fun OwnRow(
     pin: CrewMemberPin?,
     lastCheckIn: CrewCheckInOutcome?,
     nowMs: Long,
-    onCheckIn: (CrewCheckInStatus) -> Unit
+    onCheckIn: (CrewCheckInStatus) -> Unit,
+    onSosHeld: () -> Unit
 ) {
     val hasFailed = lastCheckIn?.isSent == false
     val checkIn = pin?.checkIn
@@ -1217,7 +1232,7 @@ private fun OwnRow(
             )
         }
     }
-    CheckInButtons(status, onCheckIn)
+    CheckInButtons(status, onCheckIn, onSosHeld)
 }
 
 @Composable
@@ -1303,16 +1318,6 @@ private fun MemberRow(
                         PaperType.monoValue
                     },
                     color = if (vector != null) palette.ink else palette.inkFaint
-                )
-            }
-            if (vector != null && fromName != null) {
-                Text(
-                    text = stringResource(R.string.crew_member_from, fromName),
-                    style = PaperType.monoValue.copy(fontSize = 11.sp, lineHeight = 15.sp),
-                    color = palette.inkFaint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 96.dp)
                 )
             }
             pin.batteryPercent?.let { BatteryLevel(it) }
@@ -1759,14 +1764,16 @@ private fun segmentTint(isSelected: Boolean): Color {
     return tint
 }
 
-/** Everyday statuses in one track, and the two that alert the crew set apart beneath it. */
+/** The statuses in one track, and beneath it SOS, which takes a hold. */
 @Composable
-private fun CheckInButtons(current: CrewCheckInStatus?, onCheckIn: (CrewCheckInStatus) -> Unit) {
-    val palette = LocalPaperPalette.current
-    val urgentWash = if (palette.isDark) 0.16f else 0.10f
+private fun CheckInButtons(
+    current: CrewCheckInStatus?,
+    onCheckIn: (CrewCheckInStatus) -> Unit,
+    onSosHeld: () -> Unit
+) {
     Column(
         modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = PaperSpacing.Card),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -1775,34 +1782,15 @@ private fun CheckInButtons(current: CrewCheckInStatus?, onCheckIn: (CrewCheckInS
                 .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf(CrewCheckInStatus.SAFE, CrewCheckInStatus.MOVING, CrewCheckInStatus.AT_MEETUP).forEach {
-                val isCurrent = it == current
-                CheckInButton(
-                    status = it,
-                    isCurrent = isCurrent,
-                    surface = Modifier.segment(isCurrent),
-                    tint = segmentTint(isCurrent),
-                    onClick = { onCheckIn(it) }
-                )
+            CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }.forEach {
+                CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
             }
         }
-        Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(CrewCheckInStatus.NEED_HELP, CrewCheckInStatus.SOS).forEach {
-                val isCurrent = it == current
-                CheckInButton(
-                    status = it,
-                    isCurrent = isCurrent,
-                    surface = Modifier
-                        .clip(SegmentShape)
-                        .background(if (isCurrent) palette.accentRed else palette.accentRed.copy(alpha = urgentWash)),
-                    tint = if (isCurrent) palette.onAccentRed else palette.accentRed,
-                    onClick = { onCheckIn(it) }
-                )
-            }
-        }
+        SosButton(
+            onHeld = onSosHeld,
+            // Holding is out of reach with a screen reader, so there SOS asks first.
+            onAccessibilityClick = { onCheckIn(CrewCheckInStatus.SOS) }
+        )
     }
 }
 
@@ -1810,51 +1798,99 @@ private fun CheckInButtons(current: CrewCheckInStatus?, onCheckIn: (CrewCheckInS
 private fun RowScope.CheckInButton(
     status: CrewCheckInStatus,
     isCurrent: Boolean,
-    surface: Modifier,
-    tint: Color,
     onClick: () -> Unit
 ) {
-    // Beside the icon, a label in large type would not fit a third of a phone.
-    val isStacked = LocalDensity.current.fontScale > 1.15f
     val description = stringResource(statusLabel(status))
-    val label = stringResource(shortStatusLabel(status))
-    val content: @Composable () -> Unit = {
-        Icon(statusIcon(status), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    val tint = segmentTint(isCurrent)
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .segment(isCurrent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                selected = isCurrent
+                onClick { onClick(); true }
+            }
+            .defaultMinSize(minHeight = 56.dp)
+            .padding(horizontal = 2.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        Icon(statusIcon(status), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
-            text = label,
+            text = stringResource(shortStatusLabel(status)),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isCurrent || status.isUrgent) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
             color = tint,
             textAlign = TextAlign.Center
         )
     }
-    Box(
+}
+
+private const val SOS_HOLD_MS = 1_500
+
+/** Sends SOS once held long enough. It fills up meanwhile, and empties when let go too early. */
+@Composable
+private fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
+    val palette = LocalPaperPalette.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val fill = remember { Animatable(0f) }
+    val currentOnHeld by rememberUpdatedState(onHeld)
+    val label = stringResource(R.string.crew_sos_hold)
+    Row(
         modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .then(surface)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                contentDescription = description
-                selected = isCurrent
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(PaperShapes.Pill)
+            .background(palette.accentRed)
+            .drawBehind {
+                val width = size.width * fill.value
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                drawRect(
+                    color = Color.Black.copy(alpha = 0.28f),
+                    topLeft = Offset(left, 0f),
+                    size = Size(width, size.height)
+                )
             }
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val hold = scope.launch {
+                            fill.animateTo(1f, tween(SOS_HOLD_MS, easing = LinearEasing))
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnHeld()
+                        }
+                        tryAwaitRelease()
+                        hold.cancel()
+                        scope.launch { fill.animateTo(0f, tween(BitchatMotion.STANDARD_MS)) }
+                    }
+                )
+            }
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                onClick { onAccessibilityClick(); true }
+            }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
     ) {
-        if (isStacked) {
-            Column(
-                modifier = Modifier.clearAndSetSemantics { },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) { content() }
-        } else {
-            Row(
-                modifier = Modifier.clearAndSetSemantics { },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) { content() }
-        }
+        Icon(
+            statusIcon(CrewCheckInStatus.SOS),
+            contentDescription = null,
+            tint = palette.onAccentRed,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onAccentRed
+        )
     }
 }
 

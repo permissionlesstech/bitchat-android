@@ -97,7 +97,6 @@ import kotlinx.coroutines.delay
 internal class PlaceFeedUi(
     val nowSeconds: Long,
     val autoLoadMedia: Boolean,
-    val personaSuffix: String?,
     val isSending: Boolean,
     val isMining: Boolean,
     val metaFor: (post: PlaceFeedPost, parentAuthor: String?) -> PlaceFeedPostMeta,
@@ -373,7 +372,6 @@ internal fun PlaceFeedTimeline(
         PlaceFeedComposer(
             draft = draft,
             placeholder = stringResource(R.string.place_feed_composer_placeholder),
-            personaSuffix = ui.personaSuffix,
             isSending = ui.isSending,
             isMining = ui.isMining,
             onSend = onSend

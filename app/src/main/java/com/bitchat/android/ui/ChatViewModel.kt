@@ -1,13 +1,8 @@
 package com.bitchat.android.ui
 
 import android.app.Application
-import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.bitchat.android.R
-import com.bitchat.android.favorites.FavoritesPersistenceService
-import com.bitchat.android.features.file.FileUtils
 import com.bitchat.android.bridge.BridgeRuntime
 import com.bitchat.android.bridge.BridgeUiState
 import com.bitchat.android.features.media.remote.RemoteMediaService
@@ -15,7 +10,6 @@ import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceTarget
 import com.bitchat.android.features.voice.VoiceRecorder
 import com.bitchat.android.geohash.ChannelID
-import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.LocationChannelManager
 import com.bitchat.android.groups.BitchatGroup
 import com.bitchat.android.groups.GroupCommandResult
@@ -39,9 +33,7 @@ import com.bitchat.android.services.DeletedPrivateConversation
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
-import com.bitchat.android.spam.SpamFilter
 import com.bitchat.android.diagnostics.DebugSettingsManager
-import com.bitchat.android.ui.reactions.emoji.clearEmojiPickerHistory
 import com.bitchat.android.ui.session.ChatMeshDelegate
 import com.bitchat.android.ui.session.ChatSessionScope
 import com.bitchat.android.ui.session.ChatSessionStartup
@@ -58,7 +50,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.random.Random
 import com.bitchat.android.services.DataManager
 import com.bitchat.android.service.notifications.NotificationManager
 
@@ -241,7 +232,6 @@ class ChatViewModel @Inject constructor(
                 conversationListPreferences = conversationListPreferences,
                 seenMessageStore = seenMessageStore,
                 contactFavorites = contactFavorites,
-                geohashSession = geohashSession,
                 privateChatSession = privateChatSession,
                 groupRuntime = groupRuntime,
                 meshAccess = meshAccess,
@@ -554,6 +544,12 @@ class ChatViewModel @Inject constructor(
     internal fun toggleConversationPinned(conversationID: String) =
         conversationDirectory.toggleConversationPinned(conversationID)
 
+    internal val mutedConversationIDs: StateFlow<Set<String>> =
+        conversationDirectory.mutedConversationIDs
+
+    internal fun isConversationMuted(conversationID: String): Boolean =
+        conversationDirectory.isConversationMuted(conversationID)
+
     internal fun toggleConversationMuted(conversationID: String) =
         conversationDirectory.toggleConversationMuted(conversationID)
 
@@ -562,10 +558,6 @@ class ChatViewModel @Inject constructor(
 
     internal fun setConversationDraft(conversationID: String?, text: String) =
         conversationDirectory.setConversationDraft(conversationID, text)
-
-    fun openLatestUnreadPrivateChat() {
-        conversationDirectory.openLatestUnreadPrivateChat()
-    }
 
     // MARK: - Messaging, Replies, Reactions, Autocomplete
     fun sendMessage(content: String, onAccepted: (Boolean) -> Unit = {}) =
@@ -669,6 +661,28 @@ class ChatViewModel @Inject constructor(
         messageManager.removeGeohashMessagesFromSender(pubkey)
         bridgeRuntime.onSenderBlocked(pubkey)
         messageManager.addSystemMessage("blocked $targetNickname")
+    }
+
+    /**
+     * Blocks the other side of a private conversation: a mesh contact by fingerprint, anyone else
+     * by Nostr key. Closes their chat. False when neither identity is known.
+     */
+    internal fun blockConversation(peerID: String, displayName: String): Boolean {
+        if (!privateChatManager.blockPeer(peerID, meshAccess.unified, announces = false)) {
+            val pubkeys = privateChatManager.nostrPubkeysOf(peerID)
+            if (pubkeys.isEmpty()) return false
+            pubkeys.forEach { geohashSession.blockUserInGeohash(displayName, it) }
+        }
+        privateChatSession.closeIfShowing(peerID)
+        return true
+    }
+
+    /** Lifts every block that [PrivateChatManager.isPeerBlocked] finds. */
+    internal fun unblockConversation(peerID: String) {
+        privateChatManager.unblockPeer(peerID, meshAccess.unified, announces = false)
+        privateChatManager.nostrPubkeysOf(peerID)
+            .filter(dataManager::isGeohashUserBlocked)
+            .forEach(dataManager::removeGeohashBlockedUser)
     }
 
     fun getBlockedNostrPubkeys(): Set<String> =

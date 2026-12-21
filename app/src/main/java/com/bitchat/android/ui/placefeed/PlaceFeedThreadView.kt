@@ -145,7 +145,6 @@ internal fun PlaceFeedThreadView(
         PlaceFeedComposer(
             draft = draft,
             placeholder = stringResource(R.string.place_feed_reply_placeholder),
-            personaSuffix = ui.personaSuffix,
             isSending = ui.isSending,
             isMining = ui.isMining,
             onSend = onSend,

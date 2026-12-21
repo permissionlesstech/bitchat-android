@@ -94,9 +94,9 @@ components:
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
-  chat, about, channels, Place Feed, verification, debug) slide in from the side, so their header
+  chat, profile, settings, channels, Place Feed, verification, debug) slide in from the side, so their header
   offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
-  sheets, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
+  sheets, a person's profile, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
   which one they are in; a sheet opened from inside a page still gets its close button.
 
 ## Icons
@@ -142,8 +142,38 @@ read as a second family.
   hairline in its accent (red or green); everything else is a plain `card`.
 - The beam and rings use `instrument` and the compass `action`, so in Paper the only colours on the
   dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
-- Share durations and everyday check-ins are segmented tracks. **Need help** and **SOS** sit apart
-  in a red wash and turn solid once sent.
+- Share durations and the four check-ins (Safe, Moving, Meetup, Need help) are segmented tracks.
+- **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
+  nothing. TalkBack asks for a confirmation instead of a hold.
+- When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
+
+## Header and profiles
+
+- The main header has three targets: your avatar (your profile), the current channel with its people
+  count (Channels) and Messages, with an orange dot while something is unread. Muted conversations
+  never raise the dot. Three taps on the avatar still ask to erase everything.
+- **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
+  the last row of Settings, in red.
+- In a private chat the avatar and name are one target. It opens the person's profile: Verify,
+  Favorite, Mute, Block. In a group it opens the group's members.
+- A chat is encrypted unless the header says otherwise: a lock appears only when the secure session
+  failed, open and red.
+- Blocking closes the chat. Tapping a blocked person in Messages offers to unblock them.
+
+## Channels
+
+- "Nearby" with its transport comes first, then one card with a row for each place around you, wider
+  with every row. A row shows the level and the name of the place, or the geohash while the name is
+  unknown. A people count is shown only when there is one.
+- **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
+- Place Feed is a row of this page, not a header button.
+
+## Place Feed
+
+- Times are words: `24 min`, `Disappears in 22 h`. The line under a name is sentence case in the sans;
+  proof of work stays on it as `PoW 16`.
+- The identity chip opens a menu with "Anonymous here" and "My public profile". One tap never
+  switches identity.
 
 ## Walkie-talkie
 
@@ -174,8 +204,13 @@ read as a second family.
 - A private chat opens complete and at its newest message. Its history loads before the screen is
   pushed.
 - Holding a message near the composer lifts the conversation, so the menu always fits below it.
-- Images are framed figures with a caption line (`IMG · 1600×1200 · 184 KB`) and a thin progress
-  bar while sending.
+- Images are framed figures without a caption, and a thin progress bar while sending.
+- A message of up to six emoji is large and has no bubble.
+- Names appear only where more than two people can write, never in a private chat.
+- An empty chat says one thing: "No one nearby yet", "No messages yet", or the person's avatar and
+  name with "Say hi".
+- Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
+  also have a button still work but are not listed.
 - Voice notes: a round play button, a bar waveform, and a mono duration.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
 - Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
@@ -194,6 +229,7 @@ read as a second family.
 - Someone out of range has a grey avatar and a muted name. Green marks a mesh link, purple Nostr.
 - Swipe toward the end to mark as read (ink on sunken), the other way to delete or leave (red).
   A long press offers the same actions, plus pin and mute.
+- Deleting a chat happens at once and offers "Undo". Leaving a group cannot be undone, so it asks.
 - An unread count is orange, or grey in a muted conversation.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
 

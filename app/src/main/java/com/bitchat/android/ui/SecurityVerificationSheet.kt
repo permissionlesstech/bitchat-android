@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -176,17 +175,11 @@ private fun buildStatusInfo(
     sessionState: String?,
     palette: PaperPalette
 ): SecurityStatusInfo {
-    val text = when {
-        isVerified -> stringResource(R.string.fingerprint_status_verified)
-        sessionState == "established" -> stringResource(R.string.fingerprint_status_encrypted)
-        sessionState == "handshaking" -> stringResource(R.string.fingerprint_status_handshaking)
-        sessionState == "failed" -> stringResource(R.string.fingerprint_status_failed)
-        else -> stringResource(R.string.fingerprint_status_uninitialized)
-    }
+    val text = stringResource(conversationSecurityLabel(isVerified, sessionState))
     val icon = when {
         isVerified -> PaperIcons.BadgeCheck
         sessionState == "handshaking" -> PaperIcons.RefreshCw
-        sessionState == "failed" -> PaperIcons.TriangleAlert
+        sessionState?.startsWith("failed") == true -> PaperIcons.TriangleAlert
         sessionState == "established" -> PaperIcons.Lock
         else -> PaperIcons.LockOpen
     }
@@ -194,12 +187,12 @@ private fun buildStatusInfo(
     // plain ink for the in-between states.
     val tint = when {
         isVerified -> palette.accentGreen
-        sessionState == "failed" -> palette.accentRed
+        sessionState?.startsWith("failed") == true -> palette.accentRed
         sessionState == "established" -> palette.accentGreen
         sessionState == "handshaking" -> palette.inkMuted
         else -> palette.inkFaint
     }
-    val emphasized = isVerified || sessionState == "established" || sessionState == "failed"
+    val emphasized = isVerified || sessionState == "established" || sessionState?.startsWith("failed") == true
     return SecurityStatusInfo(text, icon, tint, emphasized)
 }
 

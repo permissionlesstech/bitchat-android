@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.material3.MaterialTheme
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -212,7 +213,11 @@ internal fun PlaceFeedAuthorView(
                         onClick = { onOpenPost(post) },
                         contentPadding = PaddingValues(horizontal = PaperSpacing.Card, vertical = 14.dp)
                     ) {
-                        MonoLabel(text = relativeTimeLabel(post.createdAtSeconds, nowSeconds))
+                        Text(
+                            text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkFaint
+                        )
                         Text(
                             text = post.content,
                             style = ChatVisualTokens.MessageBodyStyle,

@@ -16,7 +16,6 @@
     <string name="send_message">发送</string>
     <string name="show_commands">显示命令</string>
     <string name="back">返回</string>
-    <string name="people">成员</string>
     <string name="channels">频道</string>
     <string name="online_users">在线用户</string>
     <string name="no_one_connected">无人连接</string>
@@ -60,20 +59,13 @@
     <string name="notification_and_more">以及另外 %1$d 条</string>
 
     <!-- 收藏 / 可访问性 -->
-    <string name="cd_add_favorite">加入收藏</string>
-    <string name="cd_remove_favorite">移出收藏</string>
     <string name="cd_add_bookmark">添加书签</string>
 
     <!-- 聊天头部 / 可访问性 -->
-    <string name="cd_nostr_reachable">可通过 Nostr 联系</string>
-    <string name="cd_unread_private_messages">未读私信</string>
     <string name="cd_teleported">已传送</string>
     <string name="cd_open_location_channels">打开位置和频道设置</string>
     <string name="cd_connected_peers">已连接节点</string>
     <string name="cd_geohash_participants">Geohash 参与者</string>
-    <string name="cd_ready_for_handshake">准备握手</string>
-    <string name="cd_handshake_in_progress">握手中</string>
-    <string name="cd_encrypted">端到端加密</string>
     <string name="cd_handshake_failed">握手失败</string>
 
     <!-- 文件查看对话框 -->
@@ -176,12 +168,9 @@
     <string name="finding_nearby_channels">正在查找附近频道…</string>
     <string name="bookmarked">已收藏</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">无效的 geohash</string>
     <string name="teleport">传送</string>
     <string name="disable_location_services">禁用定位服务</string>
     <string name="enable_location_services">启用定位服务</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">街区</string>
     <string name="location_level_neighborhood">社区</string>
     <string name="location_level_city">城市</string>
@@ -229,8 +218,6 @@
     <string name="try_again">重试</string>
     <string name="grant_permissions">授予权限</string>
     <string name="location_tracking_warning">bitchat 不会跟踪你的位置</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (你)</string>
     <string name="type_a_message_placeholder">输入消息…</string>
     <string name="mention_suggestion_at">@%1$s</string>

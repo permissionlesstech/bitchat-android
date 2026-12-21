@@ -16,7 +16,6 @@
     <string name="send_message">پھجو</string>
     <string name="show_commands">کمانڈ وکھاؤ</string>
     <string name="back">واپس</string>
-    <string name="people">لوگ</string>
     <string name="channels">چینل</string>
     <string name="online_users">آن لائن یوزر</string>
     <string name="no_one_connected">کوئی وی منسلک نہیں</string>
@@ -61,20 +60,13 @@
     <string name="notification_and_more">تے %1$d ہور</string>
 
     <!-- پسندیدہ رسائی پذیری -->
-    <string name="cd_add_favorite">پسندیدہ وچ پاؤ</string>
-    <string name="cd_remove_favorite">پسندیدہ توں ہٹاؤ</string>
     <string name="cd_add_bookmark">بُک مارک پاؤ</string>
 
     <!-- چیٹ ہیڈر &amp; رسائی پذیری -->
-    <string name="cd_nostr_reachable">Nostr راہین پہنچ ممکن اے</string>
-    <string name="cd_unread_private_messages">انہ پڑھیا ذاتی پیغام</string>
     <string name="cd_teleported">ٹیلپورٹ کیتا گیا</string>
     <string name="cd_open_location_channels">مقام تے چینل دیاں ترتیباں کھولو</string>
     <string name="cd_connected_peers">جُڑے پیئر</string>
     <string name="cd_geohash_participants">geohash شریک</string>
-    <string name="cd_ready_for_handshake">ہینڈشیک لئی تیار</string>
-    <string name="cd_handshake_in_progress">ہینڈشیک جاری</string>
-    <string name="cd_encrypted">اینڈ ٹو اینڈ انکرپٹڈ</string>
     <string name="cd_handshake_failed">ہینڈشیک فیل ہویا</string>
 
     <!-- فائل ویؤر ڈائیلاگ -->
@@ -183,17 +175,14 @@
     <string name="finding_nearby_channels">نیڑے چینل لبھ رہے آں …</string>
     <string name="bookmarked">بُک مارک ہویا</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">غلط geohash</string>
     <string name="teleport">ٹیلپورٹ</string>
     <string name="disable_location_services">لوکیشن سروسز بند کرو</string>
     <string name="enable_location_services">لوکیشن سروسز چالو کرو</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">بلاک</string>
     <string name="location_level_neighborhood">پڑوس</string>
     <string name="location_level_city">شہر</string>
     <string name="location_level_province">صوبہ</string>
     <string name="location_level_region">خطہ</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- ڈیبگ / تشخیص -->
     <string name="debug_tools">ڈی بگ ٹول</string>

@@ -137,6 +137,20 @@ internal fun PeerAvatar(
     }
 }
 
+/** Your own avatar: a plain disc in the orange that marks you everywhere, without status marks. */
+@Composable
+internal fun OwnAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(avatarWash(palette.accentOrange, palette), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        AvatarInitial(name = name, color = palette.accentOrange, size = size)
+    }
+}
+
 /** One member in the mosaic of a group. */
 @Immutable
 internal data class AvatarMember(val name: String, val color: Color)

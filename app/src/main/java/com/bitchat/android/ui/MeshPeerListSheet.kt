@@ -1,20 +1,15 @@
 package com.bitchat.android.ui
 
+import android.content.Context
+import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.util.RtlBidiHelper
-import com.bitchat.android.ui.theme.animatePaperColorAsState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Verified
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.withStrokeScale
 import com.bitchat.android.ui.reactions.ReactionPickerHost
 import com.bitchat.android.ui.reactions.rememberReactionPickerState
 import com.bitchat.android.R
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,9 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -39,6 +32,7 @@ import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.LocalPresentation
 import com.bitchat.android.core.ui.component.sheet.Presentation
+import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIconButton
 import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -58,7 +52,6 @@ import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
 import kotlinx.coroutines.launch
 import com.bitchat.android.services.ConversationStoreState
-import kotlinx.coroutines.CoroutineScope
 
 /**
  * Everyone we can talk to: conversations and favorites in one list, then the rest of the mesh or
@@ -125,20 +118,34 @@ fun MeshPeerListSheet(
         shownOthers.size + shownBridged.size + (shownGeohashPeople?.count ?: 0)
 
     var showsNewGroup by rememberSaveable { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<ConversationSummary?>(null) }
+    var leaving by remember { mutableStateOf<ConversationSummary?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    fun openConversation(conversationID: String) {
-        viewModel.showPrivateChatSheet(conversationID, onOpening = onDismiss)
+    val context = LocalContext.current
+    // A blocked person has no chat to open, so their row offers to unblock them.
+    var unblocking by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun openConversation(conversationID: String, name: String) {
+        if (viewModel.privateChatManager.isPeerBlocked(conversationID)) {
+            unblocking = conversationID to name
+        } else {
+            viewModel.showPrivateChatSheet(conversationID, onOpening = onDismiss)
+        }
     }
     val conversationActions = ConversationActions(
-        onOpen = { openConversation(it.conversationID) },
+        onOpen = { openConversation(it.conversationID, it.displayName) },
         onTogglePinned = { viewModel.toggleConversationPinned(it.conversationID) },
         onToggleMuted = { viewModel.toggleConversationMuted(it.conversationID) },
         onSetRead = { conversation, isRead ->
             scope.launch { viewModel.setConversationRead(conversation.conversationID, isRead) }
         },
-        onRemove = { removing = it }
+        // A chat can be brought back, so it goes at once. Leaving a group cannot be undone.
+        onRemove = { conversation ->
+            if (conversation.group != null) {
+                leaving = conversation
+            } else {
+                scope.launch { deleteWithUndo(conversation, viewModel, snackbarHostState, context) }
+            }
+        }
     )
 
     val listState = rememberLazyListState()
@@ -235,7 +242,7 @@ fun MeshPeerListSheet(
                     isLast = row == firstCardRows - 1,
                     modifier = Modifier.animateItem()
                 ) {
-                    NetworkPersonRow(person = person, onClick = { openConversation(person.peerID) })
+                    NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
                 }
             }
 
@@ -261,7 +268,7 @@ fun MeshPeerListSheet(
                                 if (channel.startsWith("@")) {
                                     val name = channel.removePrefix("@")
                                     peerNicknames.entries.firstOrNull { it.value == name }
-                                        ?.let { openConversation(it.key) }
+                                        ?.let { openConversation(it.key, name) }
                                 } else {
                                     viewModel.switchToChannel(channel)
                                     onDismiss()
@@ -286,7 +293,7 @@ fun MeshPeerListSheet(
             if (shownOthers.isNotEmpty()) {
                 item(key = "people_label", contentType = "label") {
                     NetworkSectionLabel(
-                        text = stringResource(R.string.people),
+                        text = stringResource(R.string.section_nearby),
                         count = shownOthers.size,
                         countDescription = stringResource(R.string.people_count_title, shownOthers.size)
                     )
@@ -301,7 +308,7 @@ fun MeshPeerListSheet(
                         isLast = index == shownOthers.lastIndex,
                         modifier = Modifier.animateItem()
                     ) {
-                        NetworkPersonRow(person = person, onClick = { openConversation(person.peerID) })
+                        NetworkPersonRow(person = person, onClick = { openConversation(person.peerID, person.displayName) })
                     }
                 }
             }
@@ -378,72 +385,57 @@ fun MeshPeerListSheet(
             }
         )
     }
-    removing?.let { conversation ->
-        if (conversation.group != null) {
-            ConfirmationDialog(
-                title = stringResource(R.string.group_leave_title),
-                text = stringResource(R.string.group_leave_explanation),
-                confirm = R.string.group_leave,
-                onConfirm = {
-                    viewModel.changeGroup({ leave(conversation.conversationID) }) { result ->
-                        if (!result.success) {
-                            scope.launch { snackbarHostState.showSnackbar(result.message) }
-                        }
+    unblocking?.let { (conversationID, name) ->
+        ConfirmationDialog(
+            title = stringResource(R.string.person_unblock_title, name),
+            text = stringResource(R.string.person_unblock_text),
+            confirm = R.string.person_unblock,
+            onConfirm = {
+                viewModel.unblockConversation(conversationID)
+                openConversation(conversationID, name)
+            },
+            onDismiss = { unblocking = null },
+            confirmStyle = PaperButtonStyle.Primary
+        )
+    }
+    leaving?.let { conversation ->
+        ConfirmationDialog(
+            title = stringResource(R.string.group_leave_title),
+            text = stringResource(R.string.group_leave_explanation),
+            confirm = R.string.group_leave,
+            onConfirm = {
+                viewModel.changeGroup({ leave(conversation.conversationID) }) { result ->
+                    if (!result.success) {
+                        scope.launch { snackbarHostState.showSnackbar(result.message) }
                     }
-                },
-                onDismiss = { removing = null }
-            )
-        } else {
-            DeleteConversationDialog(
-                conversation = conversation,
-                viewModel = viewModel,
-                scope = scope,
-                snackbarHostState = snackbarHostState,
-                onDismiss = { removing = null }
-            )
-        }
+                }
+            },
+            onDismiss = { leaving = null }
+        )
     }
 }
 
-/** Asks before deleting [conversation], then offers to undo it for a while. */
-@Composable
-private fun DeleteConversationDialog(
+/** Deletes [conversation] and offers for a while to bring it back. */
+private suspend fun deleteWithUndo(
     conversation: ConversationSummary,
     viewModel: ChatViewModel,
-    scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
-    onDismiss: () -> Unit
+    context: Context
 ) {
-    val deleteFailed = stringResource(R.string.conversation_delete_failed)
-    val deleted = stringResource(R.string.conversation_deleted, conversation.displayName)
-    val undo = stringResource(R.string.undo)
-    val restoreFailed = stringResource(R.string.conversation_restore_failed)
-    ConfirmationDialog(
-        title = stringResource(R.string.delete_conversation_title),
-        text = stringResource(R.string.delete_conversation_message, conversation.displayName),
-        confirm = R.string.delete,
-        onConfirm = {
-            scope.launch {
-                val deletion = viewModel.deletePrivateConversation(conversation.conversationID)
-                if (deletion == null) {
-                    snackbarHostState.showSnackbar(deleteFailed)
-                    return@launch
-                }
-                val result = snackbarHostState.showSnackbar(
-                    message = deleted,
-                    actionLabel = undo,
-                    withDismissAction = true,
-                    duration = SnackbarDuration.Long
-                )
-                if (result == SnackbarResult.ActionPerformed &&
-                    !viewModel.restoreDeletedConversation(deletion)
-                ) {
-                    snackbarHostState.showSnackbar(restoreFailed)
-                }
-            }
-        },
-        onDismiss = onDismiss
+    val deletion = viewModel.deletePrivateConversation(conversation.conversationID)
+    if (deletion == null) {
+        snackbarHostState.showSnackbar(context.getString(R.string.conversation_delete_failed))
+        return
+    }
+    val result = snackbarHostState.showSnackbar(
+        message = context.getString(R.string.conversation_deleted, conversation.displayName),
+        actionLabel = context.getString(R.string.undo),
+        withDismissAction = true,
+        duration = SnackbarDuration.Long
     )
+    if (result == SnackbarResult.ActionPerformed && !viewModel.restoreDeletedConversation(deletion)) {
+        snackbarHostState.showSnackbar(context.getString(R.string.conversation_restore_failed))
+    }
 }
 
 /** The `#` of the channel being read, in the heavier cut that goes with its bold name. */
@@ -654,50 +646,60 @@ fun PrivateChatSheet(
             favoriteRelationship?.theyFavoritedUs == true
     }
 
-    // Celebrate being favorited: a springy wobble of the header star. Springs rather than
-    // keyframed tweens, matching the app's press feedback, so the settle overshoots slightly.
-    val starWobbleRotation = remember { Animatable(0f) }
-    val starWobbleScale = remember { Animatable(1f) }
-    var previousTheyFavoritedUs by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(theyFavoritedUs) {
-        val wasFavoritedUs = previousTheyFavoritedUs
-        previousTheyFavoritedUs = theyFavoritedUs
-        if (theyFavoritedUs && wasFavoritedUs == false) {
-            starWobbleRotation.snapTo(-16f)
-            starWobbleScale.snapTo(1.35f)
-            launch {
-                starWobbleRotation.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium)
-                )
-            }
-            launch {
-                starWobbleScale.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessHigh
-                    )
-                )
-            }
-        }
-    }
-
     val isVerified = remember(peerID, verifiedFingerprints) {
         viewModel.isPeerVerified(peerID, verifiedFingerprints)
     }
 
     val palette = LocalPaperPalette.current
-    // Three-state star: grey outline (no relation), orange outline (they favorited us),
-    // filled orange (we favorited them, mutual or not).
-    val favoriteStarTint by animatePaperColorAsState(
-        targetValue = when {
-            isFavorite || theyFavoritedUs -> palette.accentOrange
-            else -> palette.inkMuted
-        },
-        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-        label = "favoriteStarTint"
+    val isReachedOverNostr = isNostrPeer || isNostrReachableFavorite
+    val hasFailedSession = !isReachedOverNostr && sessionState?.startsWith("failed") == true
+    val personColor = colorForPeer(
+        (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })
+            ?.let(viewModel::peerIdentityForNostrPubkey)
+            ?: viewModel.peerIdentityForMeshPeer(peerID),
+        palette
     )
+    val personAvatar: @Composable () -> Unit = {
+        PeerAvatar(
+            name = if (isNostrPeer) titleText.substringAfterLast('@') else displayName,
+            color = personColor,
+            isFavorite = isFavorite,
+            theyFavoritedUs = theyFavoritedUs,
+            isVerified = isVerified,
+            isOffline = !isConnected && !isReachedOverNostr,
+            badge = if (!isConnected && !isReachedOverNostr) null else {
+                { ReachabilityBadge(isConnected = !isReachedOverNostr, isWifiAware = isWifiAware, isDirect = isDirect) }
+            }
+        )
+    }
+    val myFingerprint = remember { viewModel.getMyFingerprint().lowercase() }
+    val conversationAvatar: @Composable () -> Unit = {
+        if (group != null) {
+            GroupAvatar(
+                name = group.name,
+                color = personColor,
+                members = groupAvatarMembers(group.members, myFingerprint, palette),
+                size = 40.dp
+            )
+        } else {
+            personAvatar()
+        }
+    }
+    var showPersonProfile by remember(peerID) { mutableStateOf(false) }
+    if (isPresented && showPersonProfile && !isGroupConversation) {
+        PersonProfileSheet(
+            peerID = peerID,
+            name = if (isNostrPeer) titleText else displayName,
+            viewModel = viewModel,
+            canFavorite = !isStandardNostrContact,
+            isFavorite = isFavorite,
+            isVerified = isVerified,
+            sessionState = sessionState,
+            avatar = personAvatar,
+            onVerify = if (isNostrPeer) null else ({ onShowSecurityVerification(peerID) }),
+            onDismiss = { showPersonProfile = false }
+        )
+    }
     // Live voice runs over Noise sessions on the mesh: with one person, or each group member.
     val walkieTarget = when {
         isGroupConversation -> group?.let {
@@ -828,6 +830,14 @@ fun PrivateChatSheet(
                         )
                     },
                     messages = { listPadding ->
+                        if (messages.isEmpty()) {
+                            EmptyConversation(
+                                title = group?.name ?: titleText,
+                                text = stringResource(R.string.chat_empty_private),
+                                contentPadding = listPadding,
+                                leading = conversationAvatar
+                            )
+                        }
                         MessagesList(
                             timeline = messages,
                             currentUserNickname = nickname,
@@ -882,30 +892,12 @@ fun PrivateChatSheet(
                             } else {
                                 null
                             },
-                            leadingIconRes = if (isGroupConversation) {
-                                R.drawable.ic_spec_people
-                            } else {
-                                conversationTransportIcon(
-                                    isReachedOverInternet = isNostrPeer || isNostrReachableFavorite,
-                                    isWifiAware = isWifiAware,
-                                    isDirect = isDirect
-                                )
-                            },
-                            // Colour is information: purple when the peer is reached over Nostr,
-                            // green while the mesh link is up, ink for a group.
-                            leadingIconTint = when {
-                                isGroupConversation -> palette.ink
-                                isNostrPeer || isNostrReachableFavorite -> palette.accentPurple
-                                isConnected -> palette.accentGreen
-                                else -> palette.inkFaint
-                            },
-                            leadingContentDescription = when {
-                                isGroupConversation -> stringResource(R.string.cd_group_chat)
-                                isNostrPeer || isNostrReachableFavorite ->
-                                    stringResource(R.string.cd_nostr_reachable)
-                                else -> null
-                            },
-                            title = titleText
+                            leading = conversationAvatar,
+                            title = titleText,
+                            onTitleClick = {
+                                focusManager.clearFocus()
+                                if (group != null) showGroupInfo = true else showPersonProfile = true
+                            }
                         ) {
                             if (group != null) {
                                 ConversationHeaderAction(
@@ -916,80 +908,22 @@ fun PrivateChatSheet(
                                         imageVector = PaperIcons.Radar,
                                         contentDescription = null,
                                         modifier = Modifier.size(HeaderIconSize),
-                                        tint = palette.inkMuted
-                                    )
-                                }
-                                ConversationHeaderAction(
-                                    onClick = { showGroupInfo = true },
-                                    contentDescription = stringResource(R.string.group_info)
-                                ) {
-                                    Icon(
-                                        imageVector = PaperIcons.Info,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(HeaderIconSize),
-                                        tint = palette.inkMuted
+                                        tint = palette.ink
                                     )
                                 }
                             }
-                            // Favorites, verification and the Noise session belong to one peer.
-                            if (!isGroupConversation) {
-                                if (!isStandardNostrContact) {
-                                    ConversationHeaderAction(
-                                        onClick = { viewModel.toggleFavorite(peerID) },
-                                        contentDescription = if (isFavorite) {
-                                            stringResource(R.string.cd_remove_favorite)
-                                        } else {
-                                            stringResource(R.string.cd_add_favorite)
-                                        }
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                if (isFavorite) {
-                                                    R.drawable.ic_spec_star_filled
-                                                } else {
-                                                    R.drawable.ic_spec_star
-                                                }
-                                            ),
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(HeaderIconSize)
-                                                .graphicsLayer {
-                                                    rotationZ = starWobbleRotation.value
-                                                    scaleX = starWobbleScale.value
-                                                    scaleY = starWobbleScale.value
-                                                },
-                                            tint = favoriteStarTint
-                                        )
-                                    }
-                                }
-
-                                if (isVerified) {
-                                    ConversationHeaderStatus {
-                                        Icon(
-                                            imageVector = Icons.Filled.Verified,
-                                            contentDescription = stringResource(
-                                                R.string.fingerprint_verified_label
-                                            ),
-                                            modifier = Modifier.size(HeaderIconSize),
-                                            tint = palette.accentGreen
-                                        )
-                                    }
-                                }
-
-                                // Keep the lock outermost: from the trailing edge inward the security
-                                // cluster reads (close, as a sheet) encryption, verification, favorite.
-                                if (!isNostrPeer && !isNostrReachableFavorite) {
-                                    ConversationHeaderAction(
-                                        onClick = { onShowSecurityVerification(peerID) },
-                                        contentDescription = stringResource(R.string.verify_title)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            NoiseSessionIcon(
-                                                sessionState = sessionState,
-                                                modifier = Modifier.size(HeaderIconSize)
-                                            )
-                                        }
-                                    }
+                            // A chat is encrypted unless this says otherwise.
+                            if (!isGroupConversation && hasFailedSession) {
+                                ConversationHeaderAction(
+                                    onClick = { onShowSecurityVerification(peerID) },
+                                    contentDescription = stringResource(R.string.cd_handshake_failed)
+                                ) {
+                                    Icon(
+                                        imageVector = PaperIcons.LockOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(HeaderIconSize),
+                                        tint = palette.accentRed
+                                    )
                                 }
                             }
 

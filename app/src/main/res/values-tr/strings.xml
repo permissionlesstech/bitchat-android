@@ -12,7 +12,6 @@
     <string name="send_message">Gönder</string>
     <string name="show_commands">Komutları göster</string>
     <string name="back">Geri</string>
-    <string name="people">Kişiler</string>
     <string name="channels">Kanallar</string>
     <string name="online_users">Çevrimiçi kullanıcılar</string>
     <string name="no_one_connected">Bağlı kimse yok</string>
@@ -54,19 +53,12 @@
     <string name="notification_more_locations">ve %1$d konum daha</string>
     <string name="notification_and_more">ve %1$d daha</string>
 
-    <string name="cd_add_favorite">Sık kullanılanlara ekle</string>
-    <string name="cd_remove_favorite">Sık kullanılandan kaldır</string>
     <string name="cd_add_bookmark">Yer imi ekle</string>
 
-    <string name="cd_nostr_reachable">Nostr üzerinden ulaşılabilir</string>
-    <string name="cd_unread_private_messages">Okunmamış özel mesaj</string>
     <string name="cd_teleported">Teleport edildi</string>
     <string name="cd_open_location_channels">Konum ve kanal ayarlarını aç</string>
     <string name="cd_connected_peers">Bağlı eşler</string>
     <string name="cd_geohash_participants">Geohash katılımcıları</string>
-    <string name="cd_ready_for_handshake">El sıkışmaya hazır</string>
-    <string name="cd_handshake_in_progress">El sıkışma sürüyor</string>
-    <string name="cd_encrypted">Uçtan uca şifreli</string>
     <string name="cd_handshake_failed">El sıkışma başarısız</string>
 
     <string name="file_viewer_title">📎 Dosya alındı</string>
@@ -163,12 +155,9 @@
     <string name="finding_nearby_channels">yakın kanallar aranıyor…</string>
     <string name="bookmarked">yer imli</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">geçersiz geohash</string>
     <string name="teleport">teleport</string>
     <string name="disable_location_services">konum servislerini kapat</string>
     <string name="enable_location_services">konum servislerini aç</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">blok</string>
     <string name="location_level_neighborhood">mahalle</string>
     <string name="location_level_city">şehir</string>
@@ -214,8 +203,6 @@
     <string name="try_again">Yeniden dene</string>
     <string name="grant_permissions">İzin ver</string>
     <string name="location_tracking_warning">bitchat konumunu takip etmez</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (sen)</string>
     <string name="type_a_message_placeholder">mesaj yaz…</string>
     <string name="mention_suggestion_at">@%1$s</string>

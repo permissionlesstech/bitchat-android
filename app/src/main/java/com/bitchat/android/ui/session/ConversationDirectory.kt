@@ -1,19 +1,15 @@
 package com.bitchat.android.ui.session
 
 import com.bitchat.android.ui.unknownPersonLabel
-import com.bitchat.android.R
 import android.app.Application
-import android.util.Log
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
 import com.bitchat.android.groups.GroupIds
 import com.bitchat.android.groups.GroupRuntime
-import com.bitchat.android.nostr.GeohashAliasRegistry
 import com.bitchat.android.nostr.GeohashConversationRegistry
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.services.ContactIdentityResolver
-import com.bitchat.android.services.ConversationAliasResolver
 import com.bitchat.android.services.ConversationListPreferences
 import com.bitchat.android.services.DeletedPrivateConversation
 import com.bitchat.android.services.SeenMessageStore
@@ -66,7 +62,6 @@ class ConversationDirectory @Inject constructor(
     private val conversationListPreferences: ConversationListPreferences,
     private val seenMessageStore: SeenMessageStore,
     private val contactFavorites: ContactFavorites,
-    private val geohashSession: GeohashSession,
     private val privateChatSession: PrivateChatSession,
     private val groupRuntime: GroupRuntime,
     private val meshAccess: MeshAccess,
@@ -438,6 +433,11 @@ class ConversationDirectory @Inject constructor(
         conversationListPreferences.togglePinned(conversationID)
     }
 
+    val mutedConversationIDs: StateFlow<Set<String>> = conversationListPreferences.muted
+
+    fun isConversationMuted(conversationID: String): Boolean =
+        conversationListPreferences.isMuted(conversationID)
+
     fun toggleConversationMuted(conversationID: String) {
         conversationListPreferences.toggleMuted(conversationID)
     }
@@ -452,56 +452,5 @@ class ConversationDirectory @Inject constructor(
     fun setConversationDraft(conversationID: String?, text: String) {
         if (conversationID.isNullOrBlank()) return
         conversationListPreferences.setDraft(conversationID, text)
-    }
-
-    fun openLatestUnreadPrivateChat(): String? {
-        return try {
-            val unreadKeys = state.getUnreadPrivateMessagesValue()
-            if (unreadKeys.isEmpty()) return null
-
-            val me = state.getNicknameValue() ?: meshAccess.myPeerID
-            val chats = state.getPrivateChatsValue()
-
-            var bestKey: String? = null
-            var bestTime: Long = Long.MIN_VALUE
-
-            unreadKeys.forEach { key ->
-                val list = chats[key]
-                if (!list.isNullOrEmpty()) {
-                    val latestIncoming = list.lastOrNull { it.sender != me }
-                    val candidateTime = (latestIncoming ?: list.last()).timestamp.time
-                    if (candidateTime > bestTime) {
-                        bestTime = candidateTime
-                        bestKey = key
-                    }
-                }
-            }
-
-            val targetKey = bestKey ?: unreadKeys.firstOrNull() ?: return null
-            val openPeer = if (targetKey.startsWith("nostr_")) {
-                geohashSession.ensureGeohashDMSubscriptionForConversation(targetKey)
-                targetKey
-            } else {
-                val mesh = meshAccess.unified
-                val canonical = ConversationAliasResolver.resolveCanonicalPeerID(
-                    selectedPeerID = targetKey,
-                    connectedPeers = state.getConnectedPeersValue(),
-                    meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
-                    nostrPubHexForAlias = { alias ->
-                        com.bitchat.android.nostr.NostrPeerInteropStore.shared.accountDmPubkey(alias)
-                            ?: GeohashAliasRegistry.get(alias)
-                    },
-                    findNoiseKeyForNostr = { key ->
-                        FavoritesPersistenceService.shared.findNoiseKey(key)
-                    }
-                )
-                canonical ?: targetKey
-            }
-            privateChatSession.showSheet(openPeer)
-            openPeer
-        } catch (e: Exception) {
-            Log.w(TAG, "openLatestUnreadPrivateChat failed: ${e.message}")
-            null
-        }
     }
 }

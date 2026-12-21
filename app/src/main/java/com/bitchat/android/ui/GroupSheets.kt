@@ -644,7 +644,8 @@ internal fun ConfirmationDialog(
     text: String,
     @StringRes confirm: Int,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    confirmStyle: PaperButtonStyle = PaperButtonStyle.Destructive
 ) {
     PaperAlertDialog(
         onDismissRequest = onDismiss,
@@ -656,7 +657,7 @@ internal fun ConfirmationDialog(
                 onDismiss()
                 onConfirm()
             },
-            style = PaperButtonStyle.Destructive
+            style = confirmStyle
         ),
         dismiss = PaperDialogAction(
             text = stringResource(android.R.string.cancel),

@@ -16,7 +16,6 @@
     <string name="send_message">Envoyer</string>
     <string name="show_commands">Afficher les commandes</string>
     <string name="back">Retour</string>
-    <string name="people">Personnes</string>
     <string name="channels">Canaux</string>
     <string name="online_users">Utilisateurs en ligne</string>
     <string name="no_one_connected">Personne connecté</string>
@@ -62,20 +61,13 @@
     <string name="notification_and_more">et %1$d de plus</string>
 
     <!-- Favoris / accessibilité -->
-    <string name="cd_add_favorite">Ajouter aux favoris</string>
-    <string name="cd_remove_favorite">Retirer des favoris</string>
     <string name="cd_add_bookmark">Ajouter un signet</string>
 
     <!-- En‑tête de chat &amp; accessibilité -->
-    <string name="cd_nostr_reachable">Joignable via Nostr</string>
-    <string name="cd_unread_private_messages">Messages privés non lus</string>
     <string name="cd_teleported">Téléporté</string>
     <string name="cd_open_location_channels">Ouvrir les réglages de localisation et des canaux</string>
     <string name="cd_connected_peers">Pairs connectés</string>
     <string name="cd_geohash_participants">Participants geohash</string>
-    <string name="cd_ready_for_handshake">Prêt pour l’échange de clés</string>
-    <string name="cd_handshake_in_progress">Échange de clés en cours</string>
-    <string name="cd_encrypted">Chiffré de bout en bout</string>
     <string name="cd_handshake_failed">Échec de l’échange</string>
 
     <!-- Dialogue de fichier -->
@@ -178,12 +170,9 @@
     <string name="finding_nearby_channels">recherche des canaux à proximité…</string>
     <string name="bookmarked">ajouté aux favoris</string>
     <string name="geohash_placeholder">geohash</string>
-    <string name="invalid_geohash">geohash invalide</string>
     <string name="teleport">téléporter</string>
     <string name="disable_location_services">désactiver les services de localisation</string>
     <string name="enable_location_services">activer les services de localisation</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">bloc</string>
     <string name="location_level_neighborhood">quartier</string>
     <string name="location_level_city">ville</string>
@@ -231,8 +220,6 @@
     <string name="try_again">Réessayer</string>
     <string name="grant_permissions">Accorder les autorisations</string>
     <string name="location_tracking_warning">bitchat ne suit PAS ta position</string>
-    <string name="at_symbol">@</string>
-    <string name="channel_count_prefix"> · ⧉ </string>
     <string name="you_suffix"> (toi)</string>
     <string name="type_a_message_placeholder">écrire un message…</string>
     <string name="mention_suggestion_at">@%1$s</string>

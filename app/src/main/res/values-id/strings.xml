@@ -16,7 +16,6 @@
     <string name="send_message">Kirim</string>
     <string name="show_commands">Tampilkan perintah</string>
     <string name="back">Kembali</string>
-    <string name="people">Orang</string>
     <string name="channels">Channel</string>
     <string name="online_users">Pengguna online</string>
     <string name="no_one_connected">Tidak ada yang terhubung</string>
@@ -60,20 +59,13 @@
     <string name="notification_and_more">dan %1$d lagi</string>
 
     <!-- Aksesibilitas favorit -->
-    <string name="cd_add_favorite">Tambah ke favorit</string>
-    <string name="cd_remove_favorite">Hapus dari favorit</string>
     <string name="cd_add_bookmark">Tambah bookmark</string>
 
     <!-- Header chat &amp; aksesibilitas -->
-    <string name="cd_nostr_reachable">Dapat dijangkau melalui Nostr</string>
-    <string name="cd_unread_private_messages">Pesan pribadi yang belum dibaca</string>
     <string name="cd_teleported">Diteleportasi</string>
     <string name="cd_open_location_channels">Buka pengaturan lokasi dan channel</string>
     <string name="cd_connected_peers">Peer yang terhubung</string>
     <string name="cd_geohash_participants">Peserta geohash</string>
-    <string name="cd_ready_for_handshake">Siap untuk handshake</string>
-    <string name="cd_handshake_in_progress">Handshake sedang berlangsung</string>
-    <string name="cd_encrypted">Terenkripsi end-to-end</string>
     <string name="cd_handshake_failed">Handshake gagal</string>
 
     <!-- Dialog penampil file -->
@@ -182,17 +174,14 @@
     <string name="finding_nearby_channels">Mencari channel terdekat …</string>
     <string name="bookmarked">Dibookmark</string>
     <string name="geohash_placeholder">Geohash</string>
-    <string name="invalid_geohash">Geohash tidak valid</string>
     <string name="teleport">teleportasi</string>
     <string name="disable_location_services">Nonaktifkan layanan lokasi</string>
     <string name="enable_location_services">Aktifkan layanan lokasi</string>
-    <string name="mesh_label">mesh</string>
     <string name="location_level_block">Blok</string>
     <string name="location_level_neighborhood">Lingkungan</string>
     <string name="location_level_city">Kota</string>
     <string name="location_level_province">Provinsi</string>
     <string name="location_level_region">Wilayah</string>
-    <string name="location_bluetooth_subtitle">#bluetooth • %1$s</string>
 
     <!-- Debug / Diagnostik -->
     <string name="debug_tools">Alat debug</string>
