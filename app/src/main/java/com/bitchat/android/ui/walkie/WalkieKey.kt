@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.walkie
 
+import androidx.compose.ui.platform.LocalDensity
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,7 +17,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,6 +92,7 @@ private val FlatHaloReach = 22.dp
 
 /** The disc sits a little above centre to leave room for the hint underneath. */
 private val DiscLift = 9.dp
+private val HintSize = 9.sp
 
 /** How much the disc gives under the thumb: a flat key presses in, it does not sink. */
 private const val PRESS_SCALE = 0.05f
@@ -197,10 +198,12 @@ internal fun WalkieKey(
     val latestHaptics by rememberUpdatedState(haptics)
     val latestTransmitting by rememberUpdatedState(transmitting)
 
+    // The label under the key grows with the text size; the key stays clear of it.
+    val hintGrowth = with(LocalDensity.current) { (HintSize.toDp() - HintSize.value.dp) * 1.4f }.coerceAtLeast(0.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WalkieKeyHeight)
+            .height(WalkieKeyHeight + hintGrowth)
             .semantics {
                 role = Role.Button
                 contentDescription = a11yLabel
@@ -251,7 +254,7 @@ internal fun WalkieKey(
                 }
             }
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxWidth().height(WalkieKeyHeight)) {
             drawKey(
                 colors = colors,
                 accent = glowColor,
@@ -278,7 +281,7 @@ internal fun WalkieKey(
             animationSpec = tween(BitchatMotion.STANDARD_MS),
             label = "walkieKeyReadout"
         )
-        val readoutOffset = Modifier.padding(bottom = DiscLift * 2)
+        val readoutOffset = Modifier.padding(bottom = DiscLift * 2 + hintGrowth)
         Readout(start, valueColor, colors, Modifier.align(Alignment.CenterStart).then(readoutOffset).padding(start = 10.dp))
         Readout(end, valueColor, colors, Modifier.align(Alignment.CenterEnd).then(readoutOffset).padding(end = 10.dp))
         val hintAlpha by animateFloatAsState(
@@ -289,7 +292,7 @@ internal fun WalkieKey(
         Text(
             text = hint,
             fontFamily = BitchatFontFamily,
-            fontSize = 9.sp,
+            fontSize = HintSize,
             letterSpacing = 0.14.em,
             color = colors.labelDim,
             maxLines = 1,

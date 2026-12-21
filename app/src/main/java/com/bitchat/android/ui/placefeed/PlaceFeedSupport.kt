@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.avatarInitial
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -223,7 +224,7 @@ internal fun PlaceFeedMetaLine(items: List<PlaceFeedMetaItem>, modifier: Modifie
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
         modifier = modifier
     )
 }
@@ -251,14 +252,14 @@ internal fun PlaceFeedChip(
     val palette = LocalPaperPalette.current
     val resting = restingColor ?: palette.card
     val container by animatePaperColorAsState(
-        targetValue = if (selected) palette.ink else resting,
+        targetValue = if (selected) palette.action else resting,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChipFill"
     )
     val content by animatePaperColorAsState(
         targetValue = when {
             !enabled -> palette.inkFaint
-            selected -> palette.onInk
+            selected -> palette.onAction
             else -> palette.ink
         },
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),

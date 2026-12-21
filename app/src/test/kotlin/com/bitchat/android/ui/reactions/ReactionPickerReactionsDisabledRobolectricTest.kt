@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -67,7 +67,7 @@ class ReactionPickerReactionsDisabledRobolectricTest {
             Box(Modifier.fillMaxSize()) {
                 ReactionPickerHost(
                     state = state,
-                    menuActions = { listOf(MessageMenuAction("Copy", Color.Unspecified, onClick = {})) },
+                    menuActions = { listOf(PaperMenuAction("Copy", onClick = {})) },
                     onReact = { _, emoji -> reacted += emoji },
                     reactionsEnabled = reactionsEnabled,
                 )

@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +76,8 @@ internal fun PlaceFeedThreadView(
 
     Column(modifier = Modifier.fillMaxSize()) {
         BitchatSheetTopBar(
+            backgroundAlpha = rememberTopBarAlpha(listState),
+            modifier = Modifier.zIndex(1f),
             onClose = onClose,
             navigationIcon = { BackIcon(onBack) },
             title = { SubViewTitle(stringResource(R.string.place_feed_thread_title)) }

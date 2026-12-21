@@ -1,6 +1,9 @@
 package com.bitchat.android.ui.walkie
 
-import com.bitchat.android.ui.HeaderGlyph
+import com.bitchat.android.core.ui.component.paper.PaperSpacing
+import com.bitchat.android.core.ui.component.paper.PaperRowIcon
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
@@ -39,7 +42,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,14 +89,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.features.voice.LiveVoiceManager
 import com.bitchat.android.features.voice.LiveVoicePreferences
 import com.bitchat.android.features.voice.LiveVoiceScope
 import com.bitchat.android.ui.ChatViewModel
-import com.bitchat.android.ui.ConversationHeader
 import com.bitchat.android.ui.PeerIdentity
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -129,7 +128,6 @@ private const val RELEASE_MS = 140f
 /** Each of your takes is its own voice on the tape, so a discarded one can fade on its own. */
 private const val TAKE_VOICE_PREFIX = "self:"
 
-private const val MESH_LABEL = "#mesh"
 
 /**
  * The phone's walkie-talkie, styled as a piece of radio hardware.
@@ -195,10 +193,11 @@ fun WalkieTalkieContent(
     val selectedIndex = channels.indexOfFirst { it.channelKey == target.channelKey }.coerceAtLeast(0)
     val channel = channels.getOrElse(selectedIndex) { target }
 
+    val nearbyLabel = stringResource(R.string.section_nearby)
     fun labelOf(c: WalkieTarget): String = when (c) {
-        WalkieTarget.PublicMesh -> MESH_LABEL
+        WalkieTarget.PublicMesh -> nearbyLabel
         is WalkieTarget.Direct -> c.displayName
-        is WalkieTarget.Group -> "#" + c.name
+        is WalkieTarget.Group -> c.name
     }
     fun colorOf(c: WalkieTarget): Color = when (c) {
         WalkieTarget.PublicMesh -> palette.action
@@ -548,16 +547,18 @@ fun WalkieTalkieContent(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ConversationHeader(
-            leading = { HeaderGlyph(R.drawable.ic_spec_walkie_talkie, colorScheme.primary) },
-            title = stringResource(R.string.walkie_title)
-        ) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-        }
-        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
-
-        Spacer(Modifier.height(8.dp))
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PaperRowIcon(iconRes = R.drawable.ic_spec_walkie_talkie, tint = palette.action)
+                    BitchatSheetTitle(text = stringResource(R.string.walkie_title))
+                }
+            }
+        )
         WalkieTuner(
             stations = stations,
             selectedIndex = selectedIndex,
@@ -608,7 +609,7 @@ fun WalkieTalkieContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = PaperSpacing.Screen)
         ) {
             if (radarAlpha > 0.01f) {
                 WalkieRadar(

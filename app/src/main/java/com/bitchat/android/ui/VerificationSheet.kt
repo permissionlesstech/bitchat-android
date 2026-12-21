@@ -1,7 +1,6 @@
 package com.bitchat.android.ui
 
-import androidx.compose.foundation.layout.heightIn
-import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -31,7 +30,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,13 +67,9 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.BackButton
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.core.ui.component.sheet.LocalPresentation
-import com.bitchat.android.core.ui.component.sheet.Presentation
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -86,7 +80,6 @@ import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.services.VerificationService
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -131,20 +124,10 @@ fun VerificationSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            // Header
-            VerificationHeader(
+            BitchatSheetTopBar(
                 onClose = onDismiss,
-                modifier = Modifier.padding(
-                    // BackButton's 40.dp disc sits inside a 48.dp touch target (+4.dp inset), so
-                    // 12.dp lands the visual circle at the 16.dp screen margin.
-                    start = if (LocalPresentation.current == Presentation.Page) {
-                        PaperSpacing.Screen - 4.dp
-                    } else {
-                        PaperSpacing.Screen + 4.dp
-                    },
-                    end = PaperSpacing.Screen - 4.dp,
-                    bottom = 8.dp
-                )
+                title = { BitchatSheetTitle(text = stringResource(R.string.verify_title)) },
+                modifier = Modifier.padding(bottom = 8.dp)
             )
 
             // Tabs: one sunken track, the selected side lifted as a card.
@@ -203,30 +186,6 @@ fun VerificationSheet(
 }
 
 @Composable
-private fun VerificationHeader(
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isPage = LocalPresentation.current == Presentation.Page
-    Row(
-        // As tall as every other page header, so the back button does not move between pages.
-        modifier = modifier.fillMaxWidth().heightIn(min = PageHeaderHeight),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isPage) {
-            BackButton(onClick = onClose, modifier = Modifier.padding(end = 12.dp))
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            BitchatSheetTitle(text = stringResource(R.string.verify_title))
-        }
-        if (!isPage) {
-            val dismiss = LocalSheetDismiss.current
-            CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
-        }
-    }
-}
-
-@Composable
 private fun MyQrTabContent(
     qrString: String,
     nickname: String
@@ -241,15 +200,6 @@ private fun MyQrTabContent(
         verticalArrangement = Arrangement.Top
     ) {
         Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = stringResource(R.string.verify_my_qr_title),
-            style = MaterialTheme.typography.bodyLarge,
-            color = palette.inkMuted,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
 
         if (qrString.isNotBlank()) {
             QrCard(data = qrString, size = 240.dp)
@@ -274,6 +224,15 @@ private fun MyQrTabContent(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.verify_my_qr_title),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.inkMuted,
+            textAlign = TextAlign.Center
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -478,12 +437,21 @@ internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+private class QrCodeImage(val data: String, val sizePx: Int, val image: ImageBitmap)
+
+/** The last code drawn: ours, which every page shows. Main thread only. */
+private var lastQrCode: QrCodeImage? = null
+
 @Composable
 private fun QRCodeImage(data: String, size: Dp) {
     val sizePx = with(LocalDensity.current) { size.toPx().toInt() }
     // Keeps the last code on screen while the next one is drawn.
-    val bitmap by produceState<ImageBitmap?>(null, data, sizePx) {
-        value = withContext(Dispatchers.Default) { generateQrBitmap(data, sizePx)?.asImageBitmap() }
+    // Remembered beyond the page too, so coming back to it does not flash an empty card.
+    val bitmap by produceState(lastQrCode?.takeIf { it.data == data && it.sizePx == sizePx }?.image, data, sizePx) {
+        if (value != null && lastQrCode?.image === value) return@produceState
+        val image = withContext(Dispatchers.Default) { generateQrBitmap(data, sizePx)?.asImageBitmap() }
+        value = image
+        lastQrCode = image?.let { QrCodeImage(data, sizePx, it) }
     }
     Box(modifier = Modifier.size(size)) {
         bitmap?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.matchParentSize()) }

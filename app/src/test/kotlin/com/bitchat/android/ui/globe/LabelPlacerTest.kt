@@ -35,4 +35,23 @@ class LabelPlacerTest {
         placer.reset(emptyList(), Offset.Zero, padding = 0f)
         assertTrue(placer.claim(0f, 0f, 10f, 10f))
     }
+
+    @Test
+    fun `a name may touch its own dot but no other`() {
+        val placer = LabelPlacer().apply { reset(emptyList(), Offset.Zero, padding = 3f) }
+        val ownDot = placer.block(0f, 0f, 4f, 4f)
+        placer.block(60f, 0f, 64f, 4f)
+
+        assertFalse("runs into the next city's dot", placer.claim(6f, 0f, 62f, 6f, own = ownDot))
+        assertTrue(placer.claim(6f, 0f, 50f, 6f, own = ownDot))
+    }
+
+    @Test
+    fun `more boxes than fit at first are all kept`() {
+        val placer = LabelPlacer().apply { reset(emptyList(), Offset.Zero, padding = 0f) }
+        repeat(200) { placer.block(it * 10f, 0f, it * 10f + 5f, 5f) }
+
+        assertFalse(placer.claim(1_991f, 1f, 1_994f, 4f))
+        assertTrue(placer.claim(1_996f, 1f, 1_999f, 4f))
+    }
 }

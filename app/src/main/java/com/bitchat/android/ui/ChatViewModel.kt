@@ -624,6 +624,12 @@ class ChatViewModel @Inject constructor(
     fun showMeshPeerList() = state.setShowMeshPeerList(true)
     fun hideMeshPeerList() = state.setShowMeshPeerList(false)
     val pendingCrewRadarPeer: StateFlow<String?> = privateChatSession.pendingCrewRadarPeer
+
+    /** The chat whose whole history is loaded; see [PrivateChatSession.loadedConversationID]. */
+    val loadedConversationID: StateFlow<String?> = privateChatSession.loadedConversationID
+
+    fun isSameConversation(first: String, second: String): Boolean =
+        privateChatSession.isSameConversation(first, second)
     fun showPrivateChatSheet(
         peerID: String,
         openCrewRadar: Boolean = false,

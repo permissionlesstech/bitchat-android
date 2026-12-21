@@ -1,5 +1,11 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.MaterialTheme
 import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.layout.Arrangement
@@ -78,18 +84,22 @@ internal fun PlaceFeedAuthorView(
         }
     }
 
+    val listState = rememberLazyListState()
     Column(modifier = Modifier.fillMaxSize()) {
         BitchatSheetTopBar(
+            backgroundAlpha = rememberTopBarAlpha(listState),
+            modifier = Modifier.zIndex(1f),
             onClose = onClose,
             navigationIcon = { BackIcon(onBack) },
             title = { SubViewTitle(stringResource(R.string.place_feed_author_title)) }
         )
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = PlaceFeedHorizontalPadding,
                 end = PlaceFeedHorizontalPadding,
-                bottom = 32.dp
+                bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

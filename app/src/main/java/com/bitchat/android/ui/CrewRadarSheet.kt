@@ -1,5 +1,15 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import com.bitchat.android.ui.theme.sosHoldFill
 import androidx.compose.runtime.withFrameMillis
@@ -157,6 +167,8 @@ internal data class CrewRadarState(
     val groupName: String,
     val memberCount: Int,
     val myFingerprint: String,
+    /** Our nickname in the group, whose letter stands on our avatar. */
+    val myNickname: String = "",
     val pins: List<CrewMemberPin>,
     val nowMs: Long,
     /** Our live location share with this group, or null when we do not share. */
@@ -248,6 +260,7 @@ internal fun CrewRadarSheet(
         groupName = group.name,
         memberCount = group.members.size,
         myFingerprint = myFingerprint,
+        myNickname = group.members.firstOrNull { it.fingerprint == myFingerprint }?.nickname.orEmpty(),
         pins = pins,
         nowMs = nowMs,
         share = share,
@@ -290,20 +303,27 @@ internal fun CrewRadarSheet(
         referenceLongitude = center?.longitude
     )
 
-    BitchatBottomSheet(onDismissRequest = onDismiss) {
+    BitchatBottomSheet(
+        onDismissRequest = onDismiss,
+        // The list runs on behind the navigation bar and pads itself.
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        val listState = rememberAlertListState(urgentPins(pins, myFingerprint).map { it.fingerprint })
         Column(modifier = Modifier.fillMaxSize()) {
             BitchatSheetTopBar(
                 title = { CrewSheetTitle(state.groupName, state.memberCount) },
-                onClose = onDismiss
+                onClose = onDismiss,
+                backgroundAlpha = rememberTopBarAlpha(listState),
+                modifier = Modifier.zIndex(1f)
             )
             LazyColumn(
-                state = rememberAlertListState(urgentPins(pins, myFingerprint).map { it.fingerprint }),
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = PaperSpacing.Screen,
                     end = PaperSpacing.Screen,
                     top = 8.dp,
-                    bottom = 28.dp
+                    bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -343,10 +363,9 @@ private fun CrewSheetTitle(groupName: String, memberCount: Int) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() }
             )
-            // Separate texts so the group name keeps its "#" in front in RTL layouts.
             Row {
                 Text(
-                    text = RtlBidiHelper.isolateLtr("#$groupName"),
+                    text = groupName,
                     style = PaperType.monoValue.copy(fontSize = 11.sp),
                     color = palette.inkFaint,
                     maxLines = 1,
@@ -354,9 +373,13 @@ private fun CrewSheetTitle(groupName: String, memberCount: Int) {
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 Text(
-                    text = " · " +
-                        pluralStringResource(R.plurals.crew_member_count, memberCount, memberCount),
+                    text = " · ",
                     style = PaperType.monoValue.copy(fontSize = 11.sp),
+                    color = palette.inkFaint
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.crew_member_count, memberCount, memberCount),
+                    style = PaperType.monoValue.copy(fontSize = 11.sp, textDirection = TextDirection.Content),
                     color = palette.inkFaint,
                     maxLines = 1
                 )
@@ -402,6 +425,7 @@ internal fun LazyListScope.crewRadarItems(
             PaperSectionHeader(text = stringResource(R.string.crew_members))
             PaperCard(modifier = Modifier.fillMaxWidth()) {
                 OwnRow(
+                    nickname = state.myNickname,
                     pin = state.pins.firstOrNull { it.fingerprint == state.myFingerprint },
                     lastCheckIn = state.lastCheckIn,
                     nowMs = state.nowMs,
@@ -1262,6 +1286,7 @@ private fun InlineOrStacked(
 /** Our own status and, right beneath it, the buttons that change it. */
 @Composable
 private fun OwnRow(
+    nickname: String,
     pin: CrewMemberPin?,
     lastCheckIn: CrewCheckInOutcome?,
     nowMs: Long,
@@ -1285,7 +1310,7 @@ private fun OwnRow(
         }
     ) {
         PeerAvatar(
-            name = name,
+            name = nickname.ifBlank { name },
             color = LocalPaperPalette.current.accentOrange,
             modifier = Modifier.clearAndSetSemantics { }
         )
@@ -1299,7 +1324,7 @@ private fun OwnRow(
         pin?.location?.value?.accuracyMeters?.takeIf { it in 1 until 0xFFFF }?.let {
             Text(
                 text = stringResource(R.string.crew_accuracy, formatDistance(it.toDouble())),
-                style = PaperType.monoValue,
+                style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
                 color = LocalPaperPalette.current.inkFaint
             )
         }
@@ -1445,11 +1470,12 @@ private const val LOW_BATTERY_PERCENT = 20
 @Composable
 private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
     val share = state.share
-    Column(modifier = Modifier.animateContentSize()) {
-        if (share != null && state.blocker == CrewLocationBlocker.NONE) {
-            LiveShareCard(share, state, actions)
-        } else {
-            PaperCard(modifier = Modifier.fillMaxWidth()) {
+    if (share != null && state.blocker == CrewLocationBlocker.NONE) {
+        LiveShareCard(share, state, actions)
+    } else {
+        // Inside the card, so the card itself grows and shrinks with what it holds.
+        PaperCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.animateContentSize()) {
                 ShareCard(state, actions)
             }
         }
@@ -1520,8 +1546,13 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
         animationSpec = tween(BitchatMotion.STANDARD_MS),
         label = "crewShareDurations"
     )
+    val press = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier.tintedCard(tint)
+        modifier = Modifier
+            .tintedCard(tint)
+            // The whole card answers a press, not just the part beside the switch.
+            .indication(press, LocalIndication.current)
+            .animateContentSize()
     ) {
         ShareRow(
             text = {
@@ -1530,7 +1561,11 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clickable(role = Role.Button) { isChoosing = !isChoosing }
+                        .clickable(
+                            interactionSource = press,
+                            indication = null,
+                            role = Role.Button
+                        ) { isChoosing = !isChoosing }
                         .semantics {
                             contentDescription = leftDescription
                             if (isChoosing) {
@@ -1562,7 +1597,7 @@ private fun LiveShareCard(share: CrewShare, state: CrewRadarState, actions: Crew
                     ) {
                         Text(
                             text = left,
-                            style = PaperType.monoValue,
+                            style = PaperType.monoValue.copy(textDirection = TextDirection.Content),
                             color = palette.inkMuted
                         )
                         Spacer(modifier = Modifier.width(2.dp))
@@ -1850,15 +1885,25 @@ private fun CheckInButtons(
         modifier = Modifier.padding(start = PaperSpacing.Card, end = PaperSpacing.Card, bottom = PaperSpacing.Card),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
+        // Two by two in large type, where four side by side would break words apart.
+        val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .segmentTrack()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .segmentTrack(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }.forEach {
-                CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
+            CrewCheckInStatus.entries.filter { it != CrewCheckInStatus.SOS }.chunked(perRow).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    row.forEach {
+                        CheckInButton(status = it, isCurrent = it == current, onClick = { onCheckIn(it) })
+                    }
+                }
             }
         }
         SosButton(

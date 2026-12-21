@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.model.BitchatMessage
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
@@ -133,7 +136,8 @@ fun MeshPeerListSheet(
         if (viewModel.privateChatManager.isPeerBlocked(conversationID)) {
             unblocking = conversationID to name
         } else {
-            viewModel.showPrivateChatSheet(conversationID, onOpening = onDismiss)
+            // Opens on top of this page, so leaving the chat comes back here.
+            viewModel.showPrivateChatSheet(conversationID)
         }
     }
     val conversationActions = ConversationActions(
@@ -299,8 +303,7 @@ fun MeshPeerListSheet(
                 geohashPeopleItems(
                     people = shownGeohashPeople,
                     viewModel = viewModel,
-                    // Closes once the chat is ready to slide in, like the other rows.
-                    onOpen = { person -> viewModel.startGeohashDM(person.id, onOpening = onDismiss) }
+                    onOpen = { person -> viewModel.startGeohashDM(person.id) }
                 )
             }
             if (shownOthers.isNotEmpty()) {
@@ -394,11 +397,8 @@ fun MeshPeerListSheet(
     if (showsNewGroup) {
         NewGroupSheet(
             viewModel = viewModel,
-            onDismiss = {
-                showsNewGroup = false
-                // A created group opens its own chat on top of the timeline.
-                if (viewModel.privateChatSheetPeer.value != null) onDismiss()
-            }
+            // A created group opens its own chat on top of this page.
+            onDismiss = { showsNewGroup = false }
         )
     }
     unblocking?.let { (conversationID, name) ->
@@ -529,6 +529,24 @@ private fun BridgedPersonRow(person: com.bitchat.android.bridge.BridgedParticipa
 }
 
 /**
+ * What an open chat shows. Only the latest message of a chat is kept in memory while it is closed,
+ * so its screen shows nothing until the history is read, and keeps the last full list while it
+ * slides away. Without this, the messages jump around on the way in and out.
+ */
+internal class OpenTimeline {
+    private var shown: List<BitchatMessage>? = null
+    private var wasSelected = false
+
+    /** The messages to draw, or null while the history is still being read. */
+    fun update(live: List<BitchatMessage>, isLoaded: Boolean, isSelected: Boolean): List<BitchatMessage>? {
+        if (isSelected) wasSelected = true
+        val isLeaving = wasSelected && !isSelected
+        if (!isLeaving && (isLoaded || shown != null)) shown = live
+        return shown
+    }
+}
+
+/**
  * Nested Private Chat Sheet - iOS-style nested bottom sheet
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -627,7 +645,7 @@ fun PrivateChatSheet(
     }
     val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
         if (isGroupConversation) {
-            group?.let { RtlBidiHelper.isolateLtr("#${it.name}") } ?: privateGroupLabel
+            group?.name ?: privateGroupLabel
         } else if (accountNostrPubkey != null) {
             contactResolution.displayName
                 ?: favoriteRelationship?.peerNickname?.takeIf {
@@ -650,7 +668,15 @@ fun PrivateChatSheet(
     }
 
     val conversationID = if (isGroupConversation) peerID else contactResolution.conversationID
-    val messages = privateChats[conversationID] ?: privateChats[peerID] ?: emptyList()
+    val loadedConversationID by viewModel.loadedConversationID.collectAsStateWithLifecycle()
+    val selectedConversationID by viewModel.selectedPrivateChatPeer.collectAsStateWithLifecycle()
+    val openTimeline = remember(peerID) { OpenTimeline() }
+    val timeline = openTimeline.update(
+        live = privateChats[conversationID] ?: privateChats[peerID] ?: emptyList(),
+        isLoaded = loadedConversationID?.let { viewModel.isSameConversation(it, peerID) } == true,
+        isSelected = selectedConversationID != null
+    )
+    val messages = timeline.orEmpty()
     // Plain NIP-17 clients have no Noise key, so BitChat favorites cannot reach them.
     val isStandardNostrContact = remember(peerID, messages.size) {
         isNostrPeer && AccountNostrConversations.isStandardNip17Plaintext(peerID)
@@ -794,9 +820,13 @@ fun PrivateChatSheet(
                     }
                 }
 
+                // Measured, since the header and the alert bar grow with the text size.
+                var headerHeight by remember {
+                    mutableStateOf(ChatHeaderHeight + if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp)
+                }
+                val density = LocalDensity.current
                 ConversationScaffold(
-                    topContentPadding = ChatHeaderHeight + ConversationHeaderFadeHeight +
-                        if (crewAlerts.isNotEmpty()) CrewAlertBarHeight else 0.dp,
+                    topContentPadding = headerHeight + ConversationHeaderFadeHeight,
                     modifier = Modifier.fillMaxSize(),
                     composer = {
                         ChatInputSection(
@@ -865,7 +895,7 @@ fun PrivateChatSheet(
                         )
                     },
                     messages = { listPadding ->
-                        if (messages.isEmpty()) {
+                        if (timeline != null && !timeline.hasVisibleMessages()) {
                             EmptyConversation(
                                 title = group?.name ?: titleText,
                                 text = stringResource(R.string.chat_empty_private),
@@ -873,33 +903,35 @@ fun PrivateChatSheet(
                                 leading = conversationAvatar
                             )
                         }
-                        MessagesList(
-                            timeline = messages,
-                            currentUserNickname = nickname,
-                            meshService = viewModel.meshServiceFacade,
-                            modifier = Modifier.fillMaxSize(),
-                            conversationKey = "dm:$peerID",
-                            isGroupConversation = isGroupConversation,
-                            replyLabels = replyLabels,
-                            contentPadding = listPadding,
-                            forceScrollToBottom = forceScrollToBottom,
-                            onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
-                            onNicknameClick = { /* handle mention */ },
-                            reactionPicker = reactionPicker,
-                            // Plain NIP-17 clients would get BitChat's reaction text as a message.
-                            onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
-                                viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
-                            },
-                            onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                            onRetryFailed = { msg ->
-                                // A check-in has to go out as one, with a fresh position.
-                                if (MessageSender.isCrewCheckIn(msg, peerID)) showCrewRadar = true
-                                else viewModel.retryFailedMessage(msg, peerID)
-                            },
-                            onImageClick = { _, paths, index ->
-                                viewedImage = paths to index
-                            }
-                        )
+                        if (timeline != null) {
+                            MessagesList(
+                                timeline = timeline,
+                                currentUserNickname = nickname,
+                                meshService = viewModel.meshServiceFacade,
+                                modifier = Modifier.fillMaxSize(),
+                                conversationKey = "dm:$peerID",
+                                isGroupConversation = isGroupConversation,
+                                replyLabels = replyLabels,
+                                contentPadding = listPadding,
+                                forceScrollToBottom = forceScrollToBottom,
+                                onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
+                                onNicknameClick = { /* handle mention */ },
+                                reactionPicker = reactionPicker,
+                                // Plain NIP-17 clients would get BitChat's reaction text as a message.
+                                onToggleReaction = if (isStandardNostrContact) null else { message, emoji ->
+                                    viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
+                                },
+                                onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
+                                onRetryFailed = { msg ->
+                                    // A check-in has to go out as one, with a fresh position.
+                                    if (MessageSender.isCrewCheckIn(msg, peerID)) showCrewRadar = true
+                                    else viewModel.retryFailedMessage(msg, peerID)
+                                },
+                                onImageClick = { _, paths, index ->
+                                    viewedImage = paths to index
+                                }
+                            )
+                        }
                     },
                     scrollToBottom = {
                         AnimatedVisibility(
@@ -922,75 +954,77 @@ fun PrivateChatSheet(
                 // TopAppBar, so moving between the timeline and a conversation does not shift the
                 // bar's height, insets or type.
                 Column(modifier = Modifier.align(Alignment.TopCenter)) {
-                    Surface(color = palette.paper) {
-                        val isPage = LocalPresentation.current == Presentation.Page
-                        val dismiss = LocalSheetDismiss.current
-                        ConversationHeader(
-                            navigation = if (isPage) {
-                                { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
-                            } else {
-                                null
-                            },
-                            leading = conversationAvatar,
-                            title = titleText,
-                            subtitle = group?.let {
-                                pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
-                            },
-                            onTitleClick = {
-                                focusManager.clearFocus()
-                                if (group != null) showGroupInfo = true else showPersonProfile = true
-                            },
-                            onTitleClickLabel = stringResource(
-                                if (group != null) R.string.group_info else R.string.profile_title
-                            )
-                        ) {
-                            if (group != null) {
-                                ConversationHeaderAction(
-                                    onClick = { showCrewRadar = true },
-                                    contentDescription = stringResource(R.string.cd_crew_radar)
-                                ) {
-                                    // Red with a dot while someone asks for help.
-                                    val alerting = crewAlerts.isNotEmpty()
-                                    Box {
-                                        Icon(
-                                            imageVector = PaperIcons.Radar,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(HeaderIconSize),
-                                            tint = if (alerting) palette.accentRed else palette.ink
-                                        )
-                                        if (alerting) {
-                                            PaperDot(
-                                                color = palette.accentRed,
-                                                size = 7.dp,
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .offset(x = 3.dp, y = (-3).dp)
+                    Column(Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
+                        Surface(color = palette.paper) {
+                            val isPage = LocalPresentation.current == Presentation.Page
+                            val dismiss = LocalSheetDismiss.current
+                            ConversationHeader(
+                                navigation = if (isPage) {
+                                    { BackButton(onClick = onDismiss, modifier = Modifier.padding(end = 2.dp)) }
+                                } else {
+                                    null
+                                },
+                                leading = conversationAvatar,
+                                title = titleText,
+                                subtitle = group?.let {
+                                    pluralStringResource(R.plurals.group_member_count, it.members.size, it.members.size)
+                                },
+                                onTitleClick = {
+                                    focusManager.clearFocus()
+                                    if (group != null) showGroupInfo = true else showPersonProfile = true
+                                },
+                                onTitleClickLabel = stringResource(
+                                    if (group != null) R.string.group_info else R.string.profile_title
+                                )
+                            ) {
+                                if (group != null) {
+                                    ConversationHeaderAction(
+                                        onClick = { showCrewRadar = true },
+                                        contentDescription = stringResource(R.string.cd_crew_radar)
+                                    ) {
+                                        // Red with a dot while someone asks for help.
+                                        val alerting = crewAlerts.isNotEmpty()
+                                        Box {
+                                            Icon(
+                                                imageVector = PaperIcons.Radar,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(HeaderIconSize),
+                                                tint = if (alerting) palette.accentRed else palette.ink
                                             )
+                                            if (alerting) {
+                                                PaperDot(
+                                                    color = palette.accentRed,
+                                                    size = 7.dp,
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .offset(x = 3.dp, y = (-3).dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            // A chat is encrypted unless this says otherwise.
-                            if (!isGroupConversation && hasFailedSession) {
-                                ConversationHeaderAction(
-                                    onClick = { onShowSecurityVerification(peerID) },
-                                    contentDescription = stringResource(R.string.cd_handshake_failed)
-                                ) {
-                                    Icon(
-                                        imageVector = PaperIcons.LockOpen,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(HeaderIconSize),
-                                        tint = palette.accentRed
-                                    )
+                                // A chat is encrypted unless this says otherwise.
+                                if (!isGroupConversation && hasFailedSession) {
+                                    ConversationHeaderAction(
+                                        onClick = { onShowSecurityVerification(peerID) },
+                                        contentDescription = stringResource(R.string.cd_handshake_failed)
+                                    ) {
+                                        Icon(
+                                            imageVector = PaperIcons.LockOpen,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(HeaderIconSize),
+                                            tint = palette.accentRed
+                                        )
+                                    }
+                                }
+
+                                if (!isPage) {
+                                    CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
                                 }
                             }
-
-                            if (!isPage) {
-                                CloseButton(onClick = { dismiss?.invoke() ?: onDismiss() })
-                            }
                         }
+                        CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
                     }
-                    CrewAlertBar(alerts = crewAlerts, onOpen = { showCrewRadar = true })
                     ConversationHeaderFade()
                 }
 

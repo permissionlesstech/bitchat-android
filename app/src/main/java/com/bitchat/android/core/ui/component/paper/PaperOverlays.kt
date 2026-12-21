@@ -1,5 +1,20 @@
 package com.bitchat.android.core.ui.component.paper
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +32,100 @@ import androidx.compose.ui.unit.dp
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
-/** Material dropdown menu dressed as a Soft Paper card. */
+/** One line of a menu. Every menu of the app is made of these. */
+data class PaperMenuAction(
+    val title: String,
+    val icon: ImageVector? = null,
+    val isDestructive: Boolean = false,
+    /** For a menu that picks one of several: true for the current one, which gets a check. */
+    val isSelected: Boolean? = null,
+    val onClick: () -> Unit,
+)
+
+/** A small menu anchored to what opened it: a white card of [PaperMenuItems]. */
+@Composable
+fun PaperDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    actions: List<PaperMenuAction>,
+    modifier: Modifier = Modifier,
+) {
+    PaperDropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) {
+        PaperMenuItems(
+            actions = actions.map { action ->
+                action.copy(
+                    onClick = {
+                        onDismissRequest()
+                        action.onClick()
+                    }
+                )
+            }
+        )
+    }
+}
+
+/** The lines of a menu: a glyph and a label each, with hairlines between them. */
+@Composable
+fun PaperMenuItems(
+    actions: List<PaperMenuAction>,
+    enabled: Boolean = true,
+) {
+    val palette = LocalPaperPalette.current
+    actions.forEachIndexed { index, action ->
+        if (index > 0) {
+            PaperDivider(startInset = if (action.icon != null) MenuTextInset else MenuRowPadding)
+        }
+        val color = if (action.isDestructive) palette.accentRed else palette.ink
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(enabled = enabled, role = Role.Button, onClick = action.onClick)
+                .then(
+                    if (action.isSelected != null) {
+                        Modifier.semantics { selected = action.isSelected }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = MenuRowPadding, vertical = 10.dp),
+        ) {
+            action.icon?.let { icon ->
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color.copy(alpha = MenuIconAlpha),
+                    modifier = Modifier.size(MenuIconSize),
+                )
+                Spacer(Modifier.width(MenuIconGap))
+            }
+            Text(
+                text = action.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (action.isSelected == true) FontWeight.SemiBold else null,
+                color = color,
+                modifier = Modifier.weight(1f),
+            )
+            if (action.isSelected != null) {
+                Spacer(Modifier.width(MenuIconGap))
+                Box(Modifier.size(18.dp)) {
+                    if (action.isSelected) {
+                        Icon(PaperIcons.Check, contentDescription = null, tint = palette.ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val MenuRowPadding = 16.dp
+private val MenuIconSize = 18.dp
+private val MenuIconGap = 14.dp
+private val MenuTextInset = MenuRowPadding + MenuIconSize + MenuIconGap
+private const val MenuIconAlpha = 0.75f
+
+/** Material dropdown menu dressed as a Soft Paper card, for content other than plain lines. */
 @Composable
 fun PaperDropdownMenu(
     expanded: Boolean,
@@ -34,7 +142,8 @@ fun PaperDropdownMenu(
         shape = shape,
         containerColor = palette.card,
         tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
+        // The most a popup window leaves room for; a taller shadow is cut off in a straight line.
+        shadowElevation = 8.dp,
         border = if (palette.useCardHairline) BorderStroke(1.dp, palette.hairline) else null,
         content = content,
     )

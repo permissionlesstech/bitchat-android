@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.model.BitchatMessage
+import com.bitchat.android.model.MessageReactionCodec
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.BitchatMotion
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +57,13 @@ internal fun ConversationHeaderFade(modifier: Modifier = Modifier) {
 }
 
 /**
+ * Whether there is anything to read. Reactions travel as messages of their own and are drawn on
+ * the message they answer, so one whose message is gone leaves the conversation empty.
+ */
+internal fun List<BitchatMessage>.hasVisibleMessages(): Boolean =
+    any { !MessageReactionCodec.isReaction(it) }
+
+/**
  * Fills a conversation nobody has written in yet with who or what it is, and one line. It waits a
  * moment, so it never flashes up while the history is still being read.
  */
@@ -82,22 +91,23 @@ internal fun EmptyConversation(
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
         ) {
             leading()
+            // Set like every empty page: a heading in ink, and anything more under it, muted.
+            Text(
+                text = title ?: text,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.ink,
+                textAlign = TextAlign.Center,
+                maxLines = if (title != null) 1 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (title != null) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.ink,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkMuted,
+                    textAlign = TextAlign.Center
                 )
             }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.inkMuted,
-                textAlign = TextAlign.Center
-            )
         }
     }
 }

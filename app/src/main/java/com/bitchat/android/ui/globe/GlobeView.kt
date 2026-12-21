@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.globe
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.positionInRoot
@@ -209,6 +210,22 @@ fun GlobeView(
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Restart),
         label = "markerPulse"
     )
+    // The names keep clear of the circles, so both layers lay them out alike.
+    fun markersFor(size: Size): List<GlobeMarker> =
+        if (activityColors == null || state.baseRadiusPx <= 0f || activity.isEmpty()) {
+            emptyList()
+        } else {
+            layoutGlobeMarkers(
+                channels = activity,
+                projector = GlobeMath.PreparedProjector(state.centerLat, state.centerLon),
+                cx = size.width / 2f,
+                cy = size.height / 2f,
+                r = state.globeRadiusPx,
+                width = size.width,
+                height = size.height,
+                density = density.density
+            )
+        }
     val currentOnMarkerTap by rememberUpdatedState(onMarkerTap)
     val currentOnBackgroundTap by rememberUpdatedState(onBackgroundTap)
 
@@ -391,25 +408,38 @@ fun GlobeView(
             drawCircle(brush = shading.limb, radius = r + 1, center = center)
             drawCircle(brush = shading.night, radius = r + 1, center = center)
 
-            labelPlacer.reset(obstacles, origin, padding = 4f * density.density)
-            drawCities(
-                cities, state, projector, cx, cy, r, colors,
-                labelPaint, haloPaint, labelTypeface, labelTextSizeSmall, density.density,
-                labelPlacer
-            )
-
             val selected = state.selectedGeohash
             if (selected.isNotEmpty()) {
                 with(renderer) {
                     drawGeohashGrid(selected, preciseProjector, cx, cy, r, colors.accent, colors.grid)
                 }
+            }
+
+            // Everything a name must not touch goes first: the controls, the activity circles,
+            // the crosshair and the selected cell's frame.
+            labelPlacer.reset(obstacles, origin, padding = LABEL_GAP_DP * density.density)
+            markersFor(size).forEach {
+                val reach = it.radius + LABEL_GAP_DP * density.density
+                labelPlacer.block(it.x - reach, it.y - reach, it.x + reach, it.y + reach)
+            }
+            val crosshair = CROSSHAIR_REACH_DP * density.density
+            labelPlacer.block(cx - crosshair, cy - crosshair, cx + crosshair, cy + crosshair)
+            if (selected.isNotEmpty()) {
+                labelPlacer.blockFrame(selected, cx, cy, r, cLat, cLon)
                 drawGeohashLabels(
                     state, cx, cy, r, cLat, cLon, colors,
                     labelPaint, haloPaint, labelTypeface, labelTypefaceBold,
                     labelTextSize, labelTextSizeSmall,
-                    includeNeighbors = true
+                    includeNeighbors = true,
+                    labels = labelPlacer,
+                    belowCrosshair = crosshair
                 )
             }
+            drawCities(
+                cities, state, projector, cx, cy, r, colors,
+                labelPaint, haloPaint, labelTypeface, labelTextSizeSmall, density.density,
+                labelPlacer
+            )
         }
 
         // The crosshair pulses forever; its own layer keeps that from re-drawing the globe.
@@ -418,8 +448,8 @@ fun GlobeView(
             val cy = size.height / 2f
             val crossAlpha = if (state.isInMotion) 0.9f else pulse
             val crossColor = colors.accent.copy(alpha = crossAlpha)
-            val gap = 5 * density.density
-            val len = 9 * density.density
+            val gap = CROSSHAIR_GAP_DP * density.density
+            val len = (CROSSHAIR_REACH_DP - CROSSHAIR_GAP_DP) * density.density
             val strokeW = 1.6f * density.density
             drawLine(crossColor, Offset(cx - gap - len, cy), Offset(cx - gap, cy), strokeW)
             drawLine(crossColor, Offset(cx + gap, cy), Offset(cx + gap + len, cy), strokeW)
@@ -431,23 +461,7 @@ fun GlobeView(
         // count stays readable; their pulse never redraws the globe geometry.
         if (activityColors != null) {
             Canvas(modifier = Modifier.matchParentSize().graphicsLayer()) {
-                val markers = if (state.baseRadiusPx <= 0f || activity.isEmpty()) {
-                    emptyList()
-                } else {
-                    layoutGlobeMarkers(
-                        channels = activity,
-                        projector = GlobeMath.PreparedProjector(
-                            state.centerLat,
-                            state.centerLon
-                        ),
-                        cx = size.width / 2f,
-                        cy = size.height / 2f,
-                        r = state.globeRadiusPx,
-                        width = size.width,
-                        height = size.height,
-                        density = density.density
-                    )
-                }
+                val markers = markersFor(size)
                 markerLayout.markers = markers
                 val frames = markerAnimator.frame(markers, System.nanoTime())
                 val nowSeconds = System.currentTimeMillis() / 1000
@@ -476,35 +490,92 @@ private const val MARKER_TAP_SLOP_DP = 12f
 private const val ATMOSPHERE_SCALE = 1.22f
 private const val COASTLINE_WIDTH_PX = 1.4f
 private const val BORDER_WIDTH_PX = 1.2f
+/** Clear space around every name on the map. */
+private const val LABEL_GAP_DP = 3f
+private const val CROSSHAIR_GAP_DP = 5f
+/** From the crosshair's centre to the tips of its arms. */
+private const val CROSSHAIR_REACH_DP = 14f
+/** Straight pieces that stand in for one side of the selected cell, which curves on the globe. */
+private const val FRAME_STEPS = 12
 
 /**
- * Keeps map labels apart: each one claims its box, and a box that touches one already claimed,
- * or a control floating over the map, is refused. Reused across frames to avoid allocating.
+ * Keeps map labels apart: each one claims its box, and a box that touches one already claimed, or
+ * anything blocked before, is refused. Boxes live in one array that is reused across frames, since
+ * this runs on every frame of a moving map.
  */
 internal class LabelPlacer {
-    private val claimed = ArrayList<FloatArray>()
+    private var boxes = FloatArray(64 * 4)
+    private var count = 0
     private var pad = 0f
 
     fun reset(obstacles: Collection<Rect>, origin: Offset, padding: Float) {
-        claimed.clear()
+        count = 0
         pad = padding
         obstacles.forEach {
-            claimed.add(
-                floatArrayOf(it.left - origin.x, it.top - origin.y, it.right - origin.x, it.bottom - origin.y)
-            )
+            block(it.left - origin.x, it.top - origin.y, it.right - origin.x, it.bottom - origin.y)
         }
     }
 
-    /** True, and the box is now taken, when nothing claimed overlaps it. */
-    fun claim(left: Float, top: Float, right: Float, bottom: Float): Boolean {
-        for (box in claimed) {
-            if (left - pad < box[2] && right + pad > box[0] && top - pad < box[3] && bottom + pad > box[1]) {
+    /** Keeps labels out of this box. Returns its index, for the label that belongs to it. */
+    fun block(left: Float, top: Float, right: Float, bottom: Float): Int {
+        val at = count * 4
+        if (at == boxes.size) boxes = boxes.copyOf(boxes.size * 2)
+        boxes[at] = left
+        boxes[at + 1] = top
+        boxes[at + 2] = right
+        boxes[at + 3] = bottom
+        return count++
+    }
+
+    /**
+     * True, and the box is now taken, when nothing is in its way. [own] is the index of a blocked
+     * box the label may touch, such as the dot it names.
+     */
+    fun claim(left: Float, top: Float, right: Float, bottom: Float, own: Int = -1): Boolean {
+        for (index in 0 until count) {
+            if (index == own) continue
+            val at = index * 4
+            if (left - pad < boxes[at + 2] && right + pad > boxes[at] &&
+                top - pad < boxes[at + 3] && bottom + pad > boxes[at + 1]
+            ) {
                 return false
             }
         }
-        claimed.add(floatArrayOf(left, top, right, bottom))
+        block(left, top, right, bottom)
         return true
     }
+}
+
+/** Blocks the outline of [cell], piece by piece, so that no name is crossed by it. */
+private fun LabelPlacer.blockFrame(
+    cell: String,
+    cx: Float, cy: Float, r: Float,
+    cLat: Double, cLon: Double
+) {
+    val bounds = Geohash.decodeToBounds(cell)
+    fun side(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double) {
+        var lastX = Float.NaN
+        var lastY = Float.NaN
+        for (step in 0..FRAME_STEPS) {
+            val t = step / FRAME_STEPS.toDouble()
+            val point = GlobeMath.project(
+                fromLat + (toLat - fromLat) * t, fromLon + (toLon - fromLon) * t, cLat, cLon
+            )
+            if (point == null || point.cosC < 0.03f) {
+                lastX = Float.NaN
+                continue
+            }
+            val x = cx + point.x * r
+            val y = cy + point.y * r
+            if (!lastX.isNaN()) block(minOf(lastX, x), minOf(lastY, y), maxOf(lastX, x), maxOf(lastY, y))
+            lastX = x
+            lastY = y
+        }
+    }
+    side(bounds.latMin, bounds.lonMin, bounds.latMin, bounds.lonMax)
+    side(bounds.latMax, bounds.lonMin, bounds.latMax, bounds.lonMax)
+    side(bounds.latMin, bounds.lonMin, bounds.latMax, bounds.lonMin)
+    side(bounds.latMin, bounds.lonMax, bounds.latMax, bounds.lonMax)
 }
 
 private fun DrawScope.drawCities(
@@ -529,8 +600,10 @@ private fun DrawScope.drawCities(
         zoom < 40f -> 4
         else -> 10
     }
-    val canvas = drawContext.canvas.nativeCanvas
-    for (city in cities) {
+    // Every dot first, so that a name keeps clear of its neighbours' dots too.
+    val named = zoom >= 2.5f
+    val dots = IntArray(if (named) cities.size else 0)
+    for ((index, city) in cities.withIndex()) {
         if (city.rank > maxRank) continue
         projector.project(city.projectionTerms, 0, projection, 0)
         val cosC = projection[2]
@@ -546,36 +619,52 @@ private fun DrawScope.drawCities(
             else colors.label.copy(alpha = alpha * 0.85f)
         drawCircle(dotColor, radius = dotRadius, center = Offset(sx, sy))
 
-        if (zoom >= 6f || (important && zoom >= 2.5f)) {
-            labelPaint.textSize = textSize
-            labelPaint.typeface = typeface
-            labelPaint.textAlign = Paint.Align.LEFT
-            labelPaint.color = android.graphics.Color.argb(
-                (200 * alpha).toInt(),
-                (colors.label.red * 255).toInt(), (colors.label.green * 255).toInt(), (colors.label.blue * 255).toInt()
-            )
-            haloPaint.textSize = textSize
-            haloPaint.typeface = typeface
-            haloPaint.textAlign = Paint.Align.LEFT
-            haloPaint.strokeWidth = textSize * 0.16f
-            haloPaint.color = android.graphics.Color.argb(
-                (140 * alpha).toInt(),
-                (colors.labelHalo.red * 255).toInt(), (colors.labelHalo.green * 255).toInt(), (colors.labelHalo.blue * 255).toInt()
-            )
-            val tx = sx + dotRadius + 3 * density
-            val ty = sy - ((labelPaint.descent() + labelPaint.ascent()) / 2f)
-            // Cities come most important first, so a name that would overlap one already
-            // drawn, or a control, is the one left out.
-            if (!labels.claim(
-                    left = tx,
-                    top = ty + labelPaint.ascent(),
-                    right = tx + labelPaint.measureText(city.name),
-                    bottom = ty + labelPaint.descent()
-                )
-            ) continue
-            canvas.drawText(city.name, tx, ty, haloPaint)
-            canvas.drawText(city.name, tx, ty, labelPaint)
+        if (named) {
+            // 0 stands for a city that is not on screen.
+            dots[index] = 1 + labels.block(sx - dotRadius, sy - dotRadius, sx + dotRadius, sy + dotRadius)
         }
+    }
+    if (!named) return
+
+    val canvas = drawContext.canvas.nativeCanvas
+    for (paint in arrayOf(labelPaint, haloPaint)) {
+        paint.textSize = textSize
+        paint.typeface = typeface
+        paint.textAlign = Paint.Align.LEFT
+    }
+    haloPaint.strokeWidth = textSize * 0.16f
+    val rise = labelPaint.ascent()
+    val drop = labelPaint.descent()
+    // Cities come most important first, so a name with no room is the one left out.
+    for ((index, city) in cities.withIndex()) {
+        if (dots[index] == 0) continue
+        val important = city.capital || city.megacity
+        if (!important && zoom < 6f) continue
+        projector.project(city.projectionTerms, 0, projection, 0)
+        val alpha = projection[2].coerceIn(0.25f, 1f)
+        val sx = cx + projection[0] * r
+        val sy = cy + projection[1] * r
+        val beside = (if (important) 2.6f else 1.8f) * density + 4 * density
+        val ty = sy - (drop + rise) / 2f
+        val width = labelPaint.measureText(city.name)
+        fun fits(tx: Float) = tx >= 0f && tx + width <= size.width &&
+            labels.claim(tx, ty + rise, tx + width, ty + drop, own = dots[index] - 1)
+        // On the right of its dot, or on the left where the right is taken or off the screen.
+        val tx = when {
+            fits(sx + beside) -> sx + beside
+            fits(sx - beside - width) -> sx - beside - width
+            else -> continue
+        }
+        labelPaint.color = android.graphics.Color.argb(
+            (200 * alpha).toInt(),
+            (colors.label.red * 255).toInt(), (colors.label.green * 255).toInt(), (colors.label.blue * 255).toInt()
+        )
+        haloPaint.color = android.graphics.Color.argb(
+            (140 * alpha).toInt(),
+            (colors.labelHalo.red * 255).toInt(), (colors.labelHalo.green * 255).toInt(), (colors.labelHalo.blue * 255).toInt()
+        )
+        canvas.drawText(city.name, tx, ty, haloPaint)
+        canvas.drawText(city.name, tx, ty, labelPaint)
     }
     labelPaint.textAlign = Paint.Align.CENTER
     haloPaint.textAlign = Paint.Align.CENTER
@@ -592,7 +681,10 @@ private fun DrawScope.drawGeohashLabels(
     labelTypefaceBold: Typeface?,
     selectedSize: Float,
     neighborSize: Float,
-    includeNeighbors: Boolean
+    includeNeighbors: Boolean,
+    labels: LabelPlacer,
+    /** Distance from the centre at which a name clears the crosshair. */
+    belowCrosshair: Float
 ) {
     val selected = state.selectedGeohash
     val cells = linkedSetOf(selected)
@@ -617,7 +709,19 @@ private fun DrawScope.drawGeohashLabels(
                 (colors.label.red * 255).toInt(), (colors.label.green * 255).toInt(), (colors.label.blue * 255).toInt()
             )
         }
-        val baseline = sy - ((paint.descent() + paint.ascent()) / 2f)
+        val halfWidth = paint.measureText(cell) / 2f
+        val halfHeight = (paint.descent() - paint.ascent()) / 2f
+        fun fits(y: Float) =
+            labels.claim(sx - halfWidth, y - halfHeight, sx + halfWidth, y + halfHeight)
+        // In the middle of its cell; the selected one also under or over the crosshair.
+        val clear = belowCrosshair + halfHeight + LABEL_GAP_DP * 2 * density
+        val y = when {
+            fits(sy) -> sy
+            isSelected && fits(cy + clear) -> cy + clear
+            isSelected && fits(cy - clear) -> cy - clear
+            else -> continue
+        }
+        val baseline = y - ((paint.descent() + paint.ascent()) / 2f)
         haloPaint.textSize = paint.textSize
         haloPaint.typeface = paint.typeface
         haloPaint.strokeWidth = paint.textSize * 0.18f

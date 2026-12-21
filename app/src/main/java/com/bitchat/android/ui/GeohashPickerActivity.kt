@@ -1,5 +1,14 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import com.bitchat.android.core.ui.component.sheet.pageTop
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.Layout
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.mutableStateMapOf
@@ -38,8 +47,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -305,6 +312,10 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     finish()
                 }
 
+                // The keyboard leaves little room on a small phone, so the card keeps to the field.
+                val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                val isShortScreen = LocalConfiguration.current.screenHeightDp < 640
+
                 // The floating controls, so the map keeps its names out from under them.
                 val chromeBounds = remember { mutableStateMapOf<String, Rect>() }
                 Box(
@@ -337,102 +348,135 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     EdgeScrim(Alignment.TopCenter, palette.paper, 132.dp)
                     EdgeScrim(Alignment.BottomCenter, palette.paper, 220.dp)
 
-                    PickerTopBar(
-                        status = activityStatus,
-                        snapshot = activity,
-                        onClose = { finish() },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            // Its back button centred where every page header centres its own.
-                            .padding(horizontal = 16.dp, vertical = (PageHeaderHeight - ControlSize) / 2)
-                            .onGloballyPositioned { chromeBounds["top"] = it.boundsInRoot() }
-                    )
-
-                    ZoomRail(
-                        precision = globeState.precision,
-                        canZoomOut = globeState.canZoomOut,
-                        onZoomIn = {
-                            leaveField()
-                            globeState.animatePrecision(globeState.precision + 1)
-                        },
-                        onZoomOut = {
-                            leaveField()
-                            globeState.zoomOut()
-                        },
-                        onWholeGlobe = {
-                            leaveField()
-                            cluster = null
-                            globeState.animateTo(
-                                globeState.centerLat,
-                                globeState.centerLon,
-                                GlobeMath.MIN_ZOOM,
-                                1,
-                                durationMs = 700
+                    PickerChrome(
+                        topBar = {
+                            PickerTopBar(
+                                status = activityStatus,
+                                snapshot = activity,
+                                onClose = { finish() },
+                                modifier = Modifier
+                                    .windowInsetsPadding(WindowInsets.pageTop)
+                                    // Its back button centred where every page header centres its own.
+                                    .padding(horizontal = 16.dp, vertical = (PageHeaderHeight - ControlSize) / 2)
+                                    .onGloballyPositioned { chromeBounds["top"] = it.boundsInRoot() }
                             )
                         },
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 16.dp)
-                            .onGloballyPositioned { chromeBounds["zoom"] = it.boundsInRoot() }
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            .widthIn(max = 520.dp)
-                            .fillMaxWidth()
-                            .onGloballyPositioned { chromeBounds["bottom"] = it.boundsInRoot() },
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        GestureHints(
-                            visible = !hasInteracted,
-                            showTapHint = activity.channels.isNotEmpty()
-                        )
-                        PickerCard {
-                            AnimatedContent(
-                                targetState = cluster,
-                                transitionSpec = {
-                                    fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) togetherWith
-                                        fadeOut(tween(BitchatMotion.QUICK_MS))
+                        zoomRail = {
+                            ZoomRail(
+                                precision = globeState.precision,
+                                canZoomOut = globeState.canZoomOut,
+                                onZoomIn = {
+                                    leaveField()
+                                    globeState.animatePrecision(globeState.precision + 1)
                                 },
-                                label = "pickerCard"
-                            ) { clusterGeohashes ->
-                                if (clusterGeohashes != null) {
-                                    ClusterList(
-                                        geohashes = clusterGeohashes,
-                                        snapshot = activity,
-                                        colors = activityColors,
-                                        onPick = { geohash ->
-                                            cluster = null
-                                            focusChannel(geohash)
-                                        },
-                                        onDismiss = { cluster = null }
+                                onZoomOut = {
+                                    leaveField()
+                                    globeState.zoomOut()
+                                },
+                                onWholeGlobe = {
+                                    leaveField()
+                                    cluster = null
+                                    globeState.animateTo(
+                                        globeState.centerLat,
+                                        globeState.centerLon,
+                                        GlobeMath.MIN_ZOOM,
+                                        1,
+                                        durationMs = 700
                                     )
-                                } else {
-                                    SelectionSummary(
-                                        entry = entry,
-                                        geohash = globeState.selectedGeohash,
-                                        level = geohashLevelForLength(globeState.precision),
-                                        coverage = formatGeohashCoverage(
-                                            globeState.precision,
-                                            preferMetersBelowKm = true
-                                        ),
-                                        channel = activity.activityWithin(globeState.selectedGeohash),
-                                        busiestInside = busiestInside(activity, globeState.selectedGeohash),
-                                        colors = activityColors,
-                                        onTeleport = ::join,
-                                        onTyped = ::showOnMap,
-                                        onPick = ::focusChannel
-                                    )
+                                },
+                                modifier = Modifier
+                                    .padding(end = 16.dp)
+                                    .onGloballyPositioned { chromeBounds["zoom"] = it.boundsInRoot() }
+                            )
+                        },
+                        card = {
+                            PickerCard(
+                                modifier = Modifier
+                                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                                    .widthIn(max = 520.dp)
+                                    .onGloballyPositioned { chromeBounds["bottom"] = it.boundsInRoot() }
+                            ) {
+                                AnimatedContent(
+                                    targetState = cluster,
+                                    transitionSpec = {
+                                        fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) togetherWith
+                                            fadeOut(tween(BitchatMotion.QUICK_MS))
+                                    },
+                                    label = "pickerCard"
+                                ) { clusterGeohashes ->
+                                    if (clusterGeohashes != null) {
+                                        ClusterList(
+                                            geohashes = clusterGeohashes,
+                                            snapshot = activity,
+                                            colors = activityColors,
+                                            onPick = { geohash ->
+                                                cluster = null
+                                                focusChannel(geohash)
+                                            },
+                                            onDismiss = { cluster = null }
+                                        )
+                                    } else {
+                                        SelectionSummary(
+                                            entry = entry,
+                                            geohash = globeState.selectedGeohash,
+                                            level = geohashLevelForLength(globeState.precision),
+                                            coverage = formatGeohashCoverage(
+                                                globeState.precision,
+                                                preferMetersBelowKm = true
+                                            ),
+                                            channel = activity.activityWithin(globeState.selectedGeohash),
+                                            busiestInside = busiestInside(activity, globeState.selectedGeohash)
+                                                    .takeUnless { typing && isShortScreen },
+                                            colors = activityColors,
+                                            onTeleport = ::join,
+                                            onTyped = ::showOnMap,
+                                            onPick = ::focusChannel
+                                        )
+                                    }
                                 }
+                                GestureHints(
+                                    visible = !hasInteracted && !typing,
+                                    showTapHint = activity.channels.isNotEmpty()
+                                )
                             }
                         }
-                    }
+                    )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Places the floating controls over the map: the bar on top, the card at the bottom, and the zoom
+ * buttons halfway down the side. Where the card would cover the buttons, as on a small phone,
+ * they move up above it. Without room for them, as with the keyboard open, they are left out.
+ */
+@Composable
+private fun PickerChrome(
+    topBar: @Composable () -> Unit,
+    zoomRail: @Composable () -> Unit,
+    card: @Composable () -> Unit
+) {
+    Layout(contents = listOf(topBar, zoomRail, card), modifier = Modifier.fillMaxSize()) { slots, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bar = slots[0].map { it.measure(loose) }
+        val rail = slots[1].map { it.measure(loose) }
+        val cards = slots[2].map { it.measure(loose) }
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        layout(width, height) {
+            val gap = 12.dp.roundToPx()
+            val cardTop = height - (cards.maxOfOrNull { it.height } ?: 0)
+            val cardEnd = (width + (cards.maxOfOrNull { it.width } ?: 0)) / 2
+            bar.forEach { it.placeRelative(0, 0) }
+            cards.forEach { it.placeRelative((width - it.width) / 2, height - it.height) }
+            rail.forEach {
+                val x = width - it.width
+                val lowest = (if (x < cardEnd) cardTop - gap else height) - it.height
+                val y = ((height - it.height) / 2).coerceAtMost(lowest)
+                if (y >= (bar.maxOfOrNull { top -> top.height } ?: 0)) it.placeRelative(x, y)
             }
         }
     }
@@ -660,7 +704,7 @@ private fun ZoomRail(
 private fun railIconTint(enabled: Boolean): Color =
     LocalPaperPalette.current.ink.copy(alpha = if (enabled) 1f else DISABLED_ICON_ALPHA)
 
-/** First-run gesture coaching; fades for good once the globe is touched. */
+/** First-run gesture coaching in the card, so it covers none of the map. Gone once it is touched. */
 @Composable
 private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
     var timedOut by remember { mutableStateOf(false) }
@@ -670,22 +714,20 @@ private fun GestureHints(visible: Boolean, showTapHint: Boolean) {
     }
     AnimatedVisibility(
         visible = visible && !timedOut,
-        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) +
-            slideInVertically(tween(BitchatMotion.EMPHASIZED_MS)) { it / 2 },
-        exit = fadeOut(tween(BitchatMotion.EMPHASIZED_MS)) +
-            slideOutVertically(tween(BitchatMotion.EMPHASIZED_MS)) { it / 2 }
+        enter = fadeIn(tween(BitchatMotion.EMPHASIZED_MS)) + expandVertically(tween(BitchatMotion.EMPHASIZED_MS)),
+        exit = fadeOut(tween(BitchatMotion.QUICK_MS)) + shrinkVertically(tween(BitchatMotion.STANDARD_MS))
     ) {
-        ChromeSurface(shape = PaperShapes.Pill) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
-                GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
-                if (showTapHint) {
-                    GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+        ) {
+            GestureHint(PaperIcons.Rotate3d, stringResource(R.string.globe_hint_drag))
+            GestureHint(PaperIcons.ZoomIn, stringResource(R.string.globe_hint_pinch))
+            if (showTapHint) {
+                GestureHint(PaperIcons.Pointer, stringResource(R.string.globe_hint_tap))
             }
         }
     }
@@ -710,9 +752,9 @@ private fun GestureHint(icon: ImageVector, label: String) {
 }
 
 @Composable
-private fun PickerCard(content: @Composable () -> Unit) {
-    ChromeSurface(modifier = Modifier.fillMaxWidth(), shape = PaperShapes.Card) {
-        Box(Modifier.padding(PaperSpacing.Card + 2.dp)) { content() }
+private fun PickerCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    ChromeSurface(modifier = modifier.fillMaxWidth(), shape = PaperShapes.Card) {
+        Column(Modifier.padding(PaperSpacing.Card + 2.dp)) { content() }
     }
 }
 
@@ -829,39 +871,42 @@ private fun GeohashField(
         ),
         keyboardActions = KeyboardActions(onGo = { onDone() }),
         decorationBox = { field ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .background(palette.sunken, PaperShapes.Well)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val label = stringResource(R.string.geohash_placeholder)
-                // Spoken as the name of the field.
-                Text(
-                    text = stringResource(R.string.hash_symbol),
-                    style = style,
-                    color = palette.inkFaint,
-                    modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) }
-                )
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = label,
-                            style = style,
-                            color = palette.inkFaint,
-                            modifier = Modifier.clearAndSetSemantics {}
-                        )
+            // "#" and the geohash are one word, which reads left to right in every language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .background(palette.sunken, PaperShapes.Well)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val label = stringResource(R.string.geohash_placeholder)
+                    // Spoken as the name of the field.
+                    Text(
+                        text = stringResource(R.string.hash_symbol),
+                        style = style,
+                        color = palette.inkFaint,
+                        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) }
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = label,
+                                style = style,
+                                color = palette.inkFaint,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
+                        }
+                        field()
                     }
-                    field()
+                    Icon(
+                        imageVector = PaperIcons.Pencil,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.inkFaint
+                    )
                 }
-                Icon(
-                    imageVector = PaperIcons.Pencil,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = palette.inkFaint
-                )
             }
         },
         modifier = modifier
@@ -898,7 +943,7 @@ private fun ChannelActivityLine(
         PaperDot(color = markerColor(channel.messages, colors))
         StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, "${compactCount(channel.messages)}/h")
+            StatValue(PaperIcons.MessageCircle, RtlBidiHelper.isolateLtr("${compactCount(channel.messages)}/h"))
         }
     }
 }
@@ -980,7 +1025,7 @@ private fun ChannelRow(
         )
         StatValue(PaperIcons.User, compactCount(channel.people))
         if (channel.messages > 0) {
-            StatValue(PaperIcons.MessageCircle, "${compactCount(channel.messages)}/h")
+            StatValue(PaperIcons.MessageCircle, RtlBidiHelper.isolateLtr("${compactCount(channel.messages)}/h"))
         }
         Icon(
             PaperIcons.ArrowRight,

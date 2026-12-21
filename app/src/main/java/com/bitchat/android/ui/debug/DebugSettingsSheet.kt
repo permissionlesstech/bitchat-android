@@ -1,5 +1,10 @@
 package com.bitchat.android.ui.debug
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,7 +102,7 @@ fun DebugSettingsSheet(
         rememberSaveable(it, saver = LazyListState.Saver) { LazyListState() }
     }
 
-    BitchatScreenContainer {
+    BitchatScreenContainer(extendsBehindNavigationBar = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             BitchatSheetTopBar(
                 onClose = onDismiss,
@@ -110,7 +115,7 @@ fun DebugSettingsSheet(
                 label = { stringResource(it.titleRes) },
                 modifier = Modifier
                     .padding(horizontal = PaperSpacing.Screen)
-                    .padding(top = 4.dp, bottom = 10.dp)
+                    .padding(top = 8.dp, bottom = 10.dp)
             )
             val listState = listStates.getValue(tab)
             when (tab) {
@@ -118,7 +123,7 @@ fun DebugSettingsSheet(
                     listState, manager, meshService, graphState, traffic, knownPeerByAddress, knownNicknames
                 )
                 DebugTab.RADIO -> RadioTab(listState, manager, meshService)
-                DebugTab.LOGS -> LogsTab(manager)
+                DebugTab.LOGS -> Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { LogsTab(manager) }
                 DebugTab.APP -> AppTab(listState)
             }
         }
@@ -130,7 +135,9 @@ private fun TabList(state: LazyListState, content: LazyListScope.() -> Unit) {
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(
+            bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        ),
         content = content
     )
 }

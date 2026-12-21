@@ -335,6 +335,7 @@
   <string name="conversation_read">Read</string>
   <string name="conversation_draft_preview">Draft: %1$s</string>
   <string name="conversation_you_preview">You: %1$s</string>
+    <string name="conversation_you_reacted" tools:ignore="MissingTranslation">You reacted %1$s</string>
   <string name="conversation_delete_failed">Conversation could not be deleted</string>
   <string name="conversation_deleted">Deleted conversation with %1$s</string>
   <string name="undo">Undo</string>
@@ -489,13 +490,13 @@
   <string name="cancel_lower">Cancel</string>
 
   <!-- APK Sharing -->
-  <string name="share_bitchat_title">Share BitChat</string>
+  <string name="share_bitchat_title">Share bitchat</string>
   <string name="share_bitchat_subtitle">Share installation file for offline distribution</string>
-  <string name="share_apk_title">Share BitChat App</string>
-  <string name="share_apk_explanation">This will share the BitChat installation file(s) so others can install the app without internet access. Perfect for mesh network expansion!</string>
-  <string name="share_apk_receiver_instructions">The receiver will need to:\n• Enable \"Install from unknown sources\" in Android settings\n• Uninstall BitChat first if already installed (signatures differ)</string>
+  <string name="share_apk_title">Share bitchat App</string>
+  <string name="share_apk_explanation">This will share the bitchat installation file(s) so others can install the app without internet access. Perfect for mesh network expansion!</string>
+  <string name="share_apk_receiver_instructions">The receiver will need to:\n• Enable \"Install from unknown sources\" in Android settings\n• Uninstall bitchat first if already installed (signatures differ)</string>
   <string name="share_apk_confirm">Share App</string>
-  <string name="share_apk_chooser_title">Share BitChat via…</string>
+  <string name="share_apk_chooser_title">Share bitchat via…</string>
   <string name="share_apk_error">Failed to prepare app for sharing. Please try again.</string>
 
   <!-- Universal APK Preparation -->
@@ -555,10 +556,10 @@
   <string name="prepare_apk_error_resume_rejected">%1$s rejected the saved download position. The next attempt will restart the download.</string>
   <string name="prepare_apk_error_incomplete">%1$s download ended before all bytes arrived. It can be resumed.</string>
   <string name="prepare_apk_error_invalid_resume">%1$s returned an invalid resume response. The next attempt will restart the download.</string>
-  <string name="prepare_apk_error_untrusted_key">The APK from %1$s is not signed by a trusted BitChat release key.</string>
+  <string name="prepare_apk_error_untrusted_key">The APK from %1$s is not signed by a trusted bitchat release key.</string>
   <string name="prepare_apk_error_not_universal">%1$s returned an architecture-specific APK, not the required universal APK.</string>
   <string name="prepare_apk_error_apk_unreadable">The downloaded APK could not be read.</string>
-  <string name="prepare_apk_error_not_bitchat">The downloaded file is not a BitChat APK.</string>
+  <string name="prepare_apk_error_not_bitchat">The downloaded file is not a bitchat APK.</string>
   <string name="prepare_apk_error_no_version">The downloaded APK has no version information.</string>
   <string name="prepare_apk_error_source_failed">%1$s download failed.</string>
   <string name="prepare_apk_error_all_sources">All configured APK sources failed.</string>
@@ -581,11 +582,11 @@
 
   <!-- APK Installation -->
   <string name="install_bitchat_title">Install Received APK</string>
-  <string name="install_bitchat_subtitle">Install BitChat from received files</string>
-  <string name="install_apk_dialog_title">Install BitChat Update</string>
-  <string name="install_apk_dialog_message">Install BitChat from the received APK file(s)? This allows offline app distribution in mesh networks.</string>
+  <string name="install_bitchat_subtitle">Install bitchat from received files</string>
+  <string name="install_apk_dialog_title">Install bitchat Update</string>
+  <string name="install_apk_dialog_message">Install bitchat from the received APK file(s)? This allows offline app distribution in mesh networks.</string>
   <string name="install_apk_permission_title">Permission Required</string>
-  <string name="install_apk_permission_message">BitChat needs permission to install packages for self-distribution. Please enable \"Install unknown apps\" in the next screen.</string>
+  <string name="install_apk_permission_message">bitchat needs permission to install packages for self-distribution. Please enable \"Install unknown apps\" in the next screen.</string>
   <string name="install_apk_confirm">Install</string>
   <string name="install_apk_grant_permission">Grant Permission</string>
   <string name="install_apk_select_files">Select APK Files</string>
@@ -1089,17 +1090,17 @@
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
 
     <!-- Offline app sharing over a hotspot -->
-    <string name="hotspot_title" tools:ignore="MissingTranslation">Share BitChat</string>
+    <string name="hotspot_title" tools:ignore="MissingTranslation">Share bitchat</string>
     <string name="hotspot_intro_title" tools:ignore="MissingTranslation">Offline App Sharing</string>
     <string name="hotspot_how_title" tools:ignore="MissingTranslation">How it works</string>
     <string name="hotspot_how_1" tools:ignore="MissingTranslation">Your device creates a Wi-Fi hotspot</string>
     <string name="hotspot_how_2" tools:ignore="MissingTranslation">Others connect to your hotspot</string>
     <string name="hotspot_how_3" tools:ignore="MissingTranslation">They scan a QR code or enter a URL</string>
-    <string name="hotspot_how_4" tools:ignore="MissingTranslation">BitChat downloads directly to their device</string>
+    <string name="hotspot_how_4" tools:ignore="MissingTranslation">bitchat downloads directly to their device</string>
     <string name="hotspot_permission_title" tools:ignore="MissingTranslation">Permission required</string>
-    <string name="hotspot_permission_nearby_and_network" tools:ignore="MissingTranslation">BitChat needs nearby devices and local network access to create a Wi-Fi hotspot and serve the app to connected devices.</string>
-    <string name="hotspot_permission_nearby" tools:ignore="MissingTranslation">BitChat needs nearby devices permission to create a Wi-Fi hotspot for sharing the app offline.</string>
-    <string name="hotspot_permission_location" tools:ignore="MissingTranslation">BitChat needs location permission to create a Wi-Fi hotspot. This is required by Android for Wi-Fi scanning, but no location data is collected.</string>
+    <string name="hotspot_permission_nearby_and_network" tools:ignore="MissingTranslation">bitchat needs nearby devices and local network access to create a Wi-Fi hotspot and serve the app to connected devices.</string>
+    <string name="hotspot_permission_nearby" tools:ignore="MissingTranslation">bitchat needs nearby devices permission to create a Wi-Fi hotspot for sharing the app offline.</string>
+    <string name="hotspot_permission_location" tools:ignore="MissingTranslation">bitchat needs location permission to create a Wi-Fi hotspot. This is required by Android for Wi-Fi scanning, but no location data is collected.</string>
     <string name="hotspot_note_title" tools:ignore="MissingTranslation">Note</string>
     <string name="hotspot_note_body" tools:ignore="MissingTranslation">This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.</string>
     <string name="hotspot_start" tools:ignore="MissingTranslation">Start Hotspot</string>
@@ -1112,7 +1113,7 @@
     <string name="cd_hotspot_wifi_qr" tools:ignore="MissingTranslation">Wi-Fi QR Code</string>
     <string name="hotspot_enter_manually" tools:ignore="MissingTranslation">Or enter manually</string>
     <string name="hotspot_ssid" tools:ignore="MissingTranslation">Network Name (SSID)</string>
-    <string name="hotspot_step_2_title" tools:ignore="MissingTranslation">Step 2: Download BitChat</string>
+    <string name="hotspot_step_2_title" tools:ignore="MissingTranslation">Step 2: Download bitchat</string>
     <string name="hotspot_step_2_body" tools:ignore="MissingTranslation">After connecting to the Wi-Fi, scan this QR code:</string>
     <string name="cd_hotspot_url_qr" tools:ignore="MissingTranslation">Website URL QR Code</string>
     <string name="hotspot_open_in_browser" tools:ignore="MissingTranslation">Or open in browser</string>
@@ -1121,7 +1122,7 @@
     <string name="hotspot_instructions_1" tools:ignore="MissingTranslation">Make sure you\'re connected to the Wi-Fi network above</string>
     <string name="hotspot_instructions_2" tools:ignore="MissingTranslation">Open a web browser on your device</string>
     <string name="hotspot_instructions_3" tools:ignore="MissingTranslation">Visit the URL above or scan the QR code</string>
-    <string name="hotspot_instructions_4" tools:ignore="MissingTranslation">Tap \'Download BitChat\'</string>
+    <string name="hotspot_instructions_4" tools:ignore="MissingTranslation">Tap \'Download bitchat\'</string>
     <string name="hotspot_instructions_5" tools:ignore="MissingTranslation">Install the downloaded APK</string>
     <string name="hotspot_error_title" tools:ignore="MissingTranslation">Error</string>
     <string name="cd_cancel_recording" tools:ignore="MissingTranslation">Cancel recording</string>

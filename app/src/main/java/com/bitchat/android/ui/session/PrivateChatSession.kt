@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.session
 
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import com.bitchat.android.groups.GroupRuntime
@@ -45,6 +46,20 @@ class PrivateChatSession @Inject constructor(
     private var pendingOpen: PendingOpen? = null
 
     private class PendingOpen(val conversationID: String)
+
+    /** A history being read for a chat that is opening, so its screen does not read it again. */
+    @Volatile
+    private var historyRead: HistoryRead? = null
+
+    private class HistoryRead(val conversationID: String, val result: Deferred<Boolean>)
+
+    private val _loadedConversationID = MutableStateFlow<String?>(null)
+
+    /**
+     * The chat whose whole history is in [ChatState.privateChats]. Any other chat may hold only
+     * its latest message, which a screen must not show as if it were the conversation.
+     */
+    val loadedConversationID: StateFlow<String?> = _loadedConversationID.asStateFlow()
 
     private val _pendingCrewRadarPeer = MutableStateFlow<String?>(null)
     val pendingCrewRadarPeer: StateFlow<String?> = _pendingCrewRadarPeer.asStateFlow()
@@ -99,6 +114,8 @@ class PrivateChatSession @Inject constructor(
             val history = async(Dispatchers.IO) {
                 AppStateStore.loadPrivateConversationHistory(conversationID)
             }
+            historyRead = HistoryRead(conversationID, history)
+            history.invokeOnCompletion { if (historyRead?.result === history) historyRead = null }
             val loaded = withTimeoutOrNull(HISTORY_PRELOAD_TIMEOUT_MS) { history.await() } == true
             val stillWanted = pendingOpen === request &&
                 state.getPrivateChatSheetPeerValue()
@@ -113,6 +130,7 @@ class PrivateChatSession @Inject constructor(
                 state.setPrivateChats(
                     ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
                 )
+                _loadedConversationID.value = conversationID
             }
             onOpening()
             onNavigateToPrivateChat?.invoke(conversationID)
@@ -147,7 +165,17 @@ class PrivateChatSession @Inject constructor(
             val active = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
             active != null && isSameConversation(active, conversationID)
         }
-        if (!isActive) AppStateStore.releasePrivateConversationHistory(conversationID)
+        if (!isActive) {
+            forgetLoaded(conversationID)
+            AppStateStore.releasePrivateConversationHistory(conversationID)
+        }
+    }
+
+    private fun forgetLoaded(conversationID: String) {
+        val loaded = _loadedConversationID.value ?: return
+        if (isSameConversation(loaded, conversationID)) {
+            _loadedConversationID.compareAndSet(loaded, null)
+        }
     }
 
     fun consumePendingCrewRadar(peerID: String): Boolean {
@@ -206,7 +234,10 @@ class PrivateChatSession @Inject constructor(
         val token = synchronized(ownerLock) { ++activeOwnerToken }
         val (conversationID, unreadAliases) = withContext(Dispatchers.IO) {
             val canonicalID = ContactDirectory.canonicalConversationId(peerID)
-            AppStateStore.loadPrivateConversationHistory(canonicalID)
+            // Reading decrypts every message, which takes a moment in a long chat: once is enough.
+            val alreadyRead = _loadedConversationID.value?.let { isSameConversation(it, canonicalID) } == true ||
+                historyRead?.takeIf { isSameConversation(it.conversationID, canonicalID) }?.result?.await() == true
+            if (!alreadyRead) AppStateStore.loadPrivateConversationHistory(canonicalID)
             val aliases = matchingUnreadAliases(
                 unreadConversationIDs = state.getUnreadPrivateMessagesValue(),
                 canonicalConversationID = canonicalID,
@@ -222,6 +253,7 @@ class PrivateChatSession @Inject constructor(
                 state.setPrivateChats(
                     ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
                 )
+                _loadedConversationID.value = conversationID
                 val started = privateChatManager.startPrivateChat(
                     peerID = conversationID,
                     meshService = meshAccess.unified,
@@ -237,6 +269,7 @@ class PrivateChatSession @Inject constructor(
                 active == null || !isSameConversation(active, conversationID)
             }
             if (shouldRelease) {
+                forgetLoaded(conversationID)
                 AppStateStore.releasePrivateConversationHistory(conversationID)
             }
             return false
@@ -281,6 +314,7 @@ class PrivateChatSession @Inject constructor(
 
         privateChatManager.endPrivateChat()
         if (conversationToRelease != null) {
+            forgetLoaded(conversationToRelease)
             AppStateStore.releasePrivateConversationHistory(conversationToRelease)
             state.setPrivateChats(
                 ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
@@ -320,6 +354,7 @@ class PrivateChatSession @Inject constructor(
 
         privateChatManager.endPrivateChat()
         if (conversationToRelease != null) {
+            forgetLoaded(conversationToRelease)
             AppStateStore.releasePrivateConversationHistory(conversationToRelease)
             state.setPrivateChats(
                 ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)

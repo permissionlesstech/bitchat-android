@@ -1,5 +1,7 @@
 package com.bitchat.android.onboarding
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -32,10 +34,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -78,50 +78,56 @@ internal fun OnboardingScaffold(
     centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.padding(horizontal = PaperSpacing.Screen)) {
-        if (centered) OnboardingWordmark(modifier = Modifier.padding(top = 20.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = if (centered) Alignment.Center else Alignment.TopCenter,
-        ) {
+    BoxWithConstraints(modifier = modifier) {
+        // The glyph starts at one height on every step, whatever the text under it or the number of
+        // buttons, so nothing jumps from step to step.
+        val glyphTop = maxHeight * GLYPH_TOP_FRACTION
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = PaperSpacing.Screen)) {
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(top = 20.dp, bottom = 24.dp),
-                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-                content = content,
-            )
-        }
-        if (primary != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (secondary != null) {
+                OnboardingWordmark()
+                if (centered) Spacer(Modifier.height(glyphTop))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                    content = content,
+                )
+            }
+            if (primary != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (secondary != null) {
+                        PaperButton(
+                            text = secondary.label,
+                            onClick = secondary.onClick,
+                            style = PaperButtonStyle.Text,
+                            enabled = !isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     PaperButton(
-                        text = secondary.label,
-                        onClick = secondary.onClick,
-                        style = PaperButtonStyle.Text,
-                        enabled = !isLoading,
+                        text = primary.label,
+                        onClick = primary.onClick,
+                        style = primary.style,
+                        loading = isLoading,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                PaperButton(
-                    text = primary.label,
-                    onClick = primary.onClick,
-                    style = primary.style,
-                    loading = isLoading,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
 }
+
+private const val GLYPH_TOP_FRACTION = 0.2f
 
 /** Onboarding step asking for a single thing: glyph, title, and a short explanation. */
 @Composable
@@ -172,22 +178,15 @@ internal fun OnboardingTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The quiet bitchat wordmark that sits at the top of every single-purpose step. */
+/** The bitchat wordmark, the same at the top of every step. */
 @Composable
 private fun OnboardingWordmark(modifier: Modifier = Modifier) {
-    val palette = LocalPaperPalette.current
-    Row(
+    Text(
+        text = stringResource(R.string.app_name),
+        style = PaperType.display,
+        color = LocalPaperPalette.current.ink,
         modifier = modifier.padding(horizontal = OnboardingCopyInset),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PaperDot(color = palette.ink, size = 7.dp)
-        Text(
-            text = stringResource(R.string.app_name),
-            style = PaperType.monoValue.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-            color = palette.ink,
-        )
-    }
+    )
 }
 
 /** The calm loading mark: a thin ink spinner in the space a hero glyph would take. */

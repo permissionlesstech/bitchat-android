@@ -277,7 +277,8 @@ fun paperTextFieldColors(): TextFieldColors {
         focusedContainerColor = palette.card,
         unfocusedContainerColor = palette.card,
         disabledContainerColor = palette.sunken,
-        focusedBorderColor = palette.action,
+        // As quiet as the message field's outline.
+        focusedBorderColor = palette.action.copy(alpha = if (palette.isDark) 0.50f else 0.35f),
         unfocusedBorderColor = palette.hairline,
         cursorColor = palette.action,
         focusedTextColor = palette.ink,

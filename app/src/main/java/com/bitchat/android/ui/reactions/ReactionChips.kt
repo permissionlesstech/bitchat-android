@@ -3,7 +3,7 @@ package com.bitchat.android.ui.reactions
 import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.Role
@@ -127,15 +127,19 @@ fun ReactionChip(
                 .paperSurface(
                     palette = palette,
                     shape = PaperShapes.Pill,
-                    color = bg,
+                    // The ring is the paper itself with the chip inside it. Drawn as a border over
+                    // the chip, its soft edge would let a dark chip through as a thin outer line.
+                    color = if (outlined) palette.paper else bg,
                     elevation = if (isMine || onCard) PaperElevation.Flat else PaperElevation.Raised,
                 )
-                .then(if (outlined) Modifier.border(1.5.dp, palette.paper, PaperShapes.Pill) else Modifier)
+                .then(
+                    if (outlined) Modifier.padding(ChipRing).background(bg, PaperShapes.Pill) else Modifier
+                )
                 .toggleable(value = isMine, role = Role.Checkbox, onValueChange = { onToggle() })
                 // Grows with the font size, which would otherwise clip the emoji.
-                .heightIn(min = 26.dp)
+                .heightIn(min = if (outlined) 26.dp - ChipRing * 2 else 26.dp)
                 .widthIn(min = 36.dp, max = 120.dp)
-                .padding(horizontal = 9.dp, vertical = 3.dp),
+                .padding(horizontal = 9.dp, vertical = if (outlined) 3.dp - ChipRing else 3.dp),
         ) {
             Text(
                 text = emoji,
@@ -164,3 +168,6 @@ private fun Modifier.tuckUnder(): Modifier = layout { measurable, constraints ->
         placeable.place(0, -overlap)
     }
 }
+
+/** Paper between a chip and the bubble it sits on. */
+private val ChipRing = 1.5.dp

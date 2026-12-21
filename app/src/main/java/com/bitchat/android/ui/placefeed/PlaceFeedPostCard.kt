@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.layout.offset
 import com.bitchat.android.ui.reactions.ReactionChip
 import com.bitchat.android.util.RtlBidiHelper
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -206,7 +207,7 @@ internal fun PlaceFeedAuthorLine(
             }
             Text(
                 text = relativeTimeLabel(post.createdAtSeconds, nowSeconds),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                 color = palette.inkFaint,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp)
@@ -270,54 +271,37 @@ private fun PlaceFeedOverflowMenu(meta: PlaceFeedPostMeta, actions: PlaceFeedPos
         }
         PaperDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            actions.onReply?.let { reply ->
-                PlaceFeedMenuItem(stringResource(R.string.place_feed_action_reply)) {
-                    expanded = false
-                    reply()
-                }
-            }
-            PlaceFeedMenuItem(stringResource(R.string.place_feed_view_author)) {
-                expanded = false
-                actions.onOpenAuthor()
-            }
-            PlaceFeedMenuItem(stringResource(R.string.place_feed_copy_npub)) {
-                expanded = false
-                actions.onCopyNpub()
-            }
-            if (meta.isOwn) {
-                actions.onDelete?.let { delete ->
-                    PlaceFeedMenuItem(stringResource(R.string.place_feed_action_delete), destructive = true) {
-                        expanded = false
-                        delete()
+            onDismissRequest = { expanded = false },
+            actions = listOfNotNull(
+                actions.onReply?.let {
+                    PaperMenuAction(stringResource(R.string.place_feed_action_reply), PaperIcons.Reply, onClick = it)
+                },
+                PaperMenuAction(
+                    title = stringResource(R.string.place_feed_view_author),
+                    icon = PaperIcons.User,
+                    onClick = actions.onOpenAuthor
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.place_feed_copy_npub),
+                    icon = PaperIcons.Copy,
+                    onClick = actions.onCopyNpub
+                ),
+                if (meta.isOwn) {
+                    actions.onDelete?.let {
+                        PaperMenuAction(
+                            stringResource(R.string.place_feed_action_delete), PaperIcons.Trash, true, onClick = it
+                        )
+                    }
+                } else {
+                    actions.onBlock?.let {
+                        PaperMenuAction(
+                            stringResource(R.string.place_feed_action_block), PaperIcons.Ban, true, onClick = it
+                        )
                     }
                 }
-            } else {
-                actions.onBlock?.let { block ->
-                    PlaceFeedMenuItem(stringResource(R.string.place_feed_action_block), destructive = true) {
-                        expanded = false
-                        block()
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceFeedMenuItem(text: String, destructive: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (destructive) palette.accentRed else palette.ink
             )
-        },
-        onClick = onClick
-    )
+        )
+    }
 }
 
 /** Post text in the reading sans, then its photos. */

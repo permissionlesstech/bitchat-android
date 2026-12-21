@@ -326,6 +326,42 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
+    fun `a chat counts as loaded from its opening until it is closed`() = runTest(dispatcher) {
+        repeat(3) { index ->
+            conversationRepository.upsertMessage(
+                conversationID = otherPeerID,
+                aliases = setOf(otherPeerID),
+                displayName = "alice",
+                message = BitchatMessage(
+                    id = "loaded-$index",
+                    sender = "alice",
+                    content = "message $index",
+                    timestamp = Date(1_000L * index),
+                    isPrivate = true,
+                    senderPeerID = otherPeerID
+                ),
+                isRead = true
+            )
+        }
+        var opened = false
+        privateChatSession().onNavigateToPrivateChat = { opened = true }
+        assertNull(viewModel.loadedConversationID.value)
+
+        viewModel.showPrivateChatSheet(otherPeerID)
+        awaitRealIo { opened }
+        viewModel.startPrivateChat(otherPeerID)
+        awaitRealIo { viewModel.selectedPrivateChatPeer.value == otherPeerID }
+
+        assertEquals(otherPeerID, viewModel.loadedConversationID.value)
+        assertEquals(3, viewModel.privateChats.value[otherPeerID]?.size)
+
+        viewModel.endPrivateChatIfShowing(otherPeerID)
+
+        assertNull(viewModel.loadedConversationID.value)
+        assertEquals("only the latest stays in memory", 1, viewModel.privateChats.value[otherPeerID]?.size)
+    }
+
+    @Test
     fun `tapping a chat twice while it loads opens it once with its whole history`() =
         runTest(dispatcher) {
             repeat(5) { index ->

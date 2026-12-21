@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
 import androidx.compose.ui.semantics.Role
@@ -326,7 +327,8 @@ fun ConversationHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(ChatHeaderHeight)
+            // Taller only where large text needs it for its two lines.
+            .heightIn(min = ChatHeaderHeight)
             .padding(start = HeaderInsetStart, end = HeaderInsetEnd),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -365,7 +367,7 @@ fun ConversationHeader(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                             color = LocalPaperPalette.current.inkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

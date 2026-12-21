@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -358,31 +358,11 @@ private fun ConversationRow(
 
         // Anchored under the text, where the finger that opened it is not in the way.
         Box(modifier = Modifier.align(Alignment.BottomStart).padding(start = NetworkRowDividerInset)) {
-            PaperDropdownMenu(expanded = showsMenu, onDismissRequest = { showsMenu = false }) {
-                menu.forEach { action ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = action.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (action.isDestructive) palette.accentRed else palette.ink
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = action.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = if (action.isDestructive) palette.accentRed else palette.inkMuted
-                            )
-                        },
-                        onClick = {
-                            showsMenu = false
-                            action.run()
-                        }
-                    )
-                }
-            }
+            PaperDropdownMenu(
+                expanded = showsMenu,
+                onDismissRequest = { showsMenu = false },
+                actions = menu.map { PaperMenuAction(it.label, it.icon, it.isDestructive, onClick = it.run) }
+            )
         }
     }
 }
@@ -410,16 +390,18 @@ private fun conversationPreviewText(conversation: ConversationSummary): String {
             R.plurals.group_member_count, group.members.size, group.members.size
         )
     }
+    if (conversation.latestReaction != null && conversation.latestMessageIsOutgoing) {
+        return stringResource(R.string.conversation_you_reacted, conversation.latestReaction)
+    }
     val text = when {
         conversation.latestReaction != null ->
             stringResource(R.string.reaction_preview, conversation.latestReaction)
         conversation.latestMessageType == BitchatMessageType.Image ->
-            stringResource(R.string.notification_sent_image)
+            stringResource(R.string.reply_preview_photo)
         conversation.latestMessageType == BitchatMessageType.Audio ->
-            stringResource(R.string.notification_sent_voice)
+            stringResource(R.string.reply_preview_voice)
         conversation.latestMessageType == BitchatMessageType.File ->
-            conversation.latestMessagePreview.takeIf(String::isNotBlank)?.let { "📎 $it" }
-                ?: stringResource(R.string.notification_sent_file)
+            conversation.latestMessagePreview.ifBlank { stringResource(R.string.reply_preview_file) }
         else -> conversation.latestMessagePreview.ifBlank { "…" }
     }
     return when {

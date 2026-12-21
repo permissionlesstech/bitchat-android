@@ -1,5 +1,19 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Size
@@ -67,6 +81,30 @@ private fun RowScope.SheetTopBarActions(
  * as you move between them.
  */
 val PageHeaderHeight = 52.dp
+
+/**
+ * What every page keeps clear of at its top: the status bar, or the camera cutout on the phones
+ * where that reaches lower. With only the status bar, a header would add the rest of the cutout
+ * itself and slide over the content below it.
+ */
+val WindowInsets.Companion.pageTop: WindowInsets
+    @Composable
+    get() = statusBars.union(displayCutout.only(WindowInsetsSides.Top))
+
+/** Shows a bar's paper backing and fade only while content is scrolled under it. */
+@Composable
+fun rememberTopBarAlpha(listState: LazyListState): Float {
+    val isScrolled by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    return animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
+        label = "topBarAlpha"
+    ).value
+}
 
 /** Height of the soft ramp under a bar with content scrolling beneath it. */
 private val ScrollFadeHeight = 14.dp

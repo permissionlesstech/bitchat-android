@@ -498,9 +498,7 @@ private fun LanguagePage(onBack: () -> Unit) {
         ) {
             item(key = "languages") {
                 PaperGroup(
-                    modifier = Modifier
-                        .padding(horizontal = AboutHorizontalPadding)
-                        .padding(top = PaperSpacing.Group)
+                    modifier = Modifier.padding(horizontal = AboutHorizontalPadding)
                 ) {
                     options.forEachIndexed { index, (tag, name) ->
                         if (index > 0) PaperDivider(startInset = PaperSpacing.Card)

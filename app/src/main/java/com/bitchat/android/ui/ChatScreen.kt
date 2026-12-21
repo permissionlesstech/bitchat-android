@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperEmptyIconSize
+import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
+import com.bitchat.android.core.ui.component.sheet.pageTop
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import android.os.Build
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -204,7 +207,7 @@ fun ChatScreen(
     ) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val headerHeight = ChatHeaderHeight
-        val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val statusBarHeight = WindowInsets.pageTop.asPaddingValues().calculateTopPadding()
 
         // Bridge file share from lower-level input to ViewModel
         LaunchedEffect(Unit) {
@@ -314,7 +317,7 @@ fun ChatScreen(
                 )
             },
             messages = { listPadding ->
-                if (displayMessages.isEmpty()) {
+                if (!displayMessages.hasVisibleMessages()) {
                     val isMesh = currentChannel == null && selectedLocationChannel !is ChannelID.Location
                     val isAlone = isMesh && connectedPeers.none { it != viewModel.myPeerID }
                     EmptyConversation(
@@ -323,11 +326,10 @@ fun ChatScreen(
                         ),
                         contentPadding = listPadding
                     ) {
-                        Icon(
-                            imageVector = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                            tint = LocalPaperPalette.current.inkFaint
+                        PaperHeroIcon(
+                            icon = if (isAlone) PaperIcons.Mesh else PaperIcons.MessageCircle,
+                            tint = LocalPaperPalette.current.inkMuted,
+                            size = PaperEmptyIconSize
                         )
                     }
                 }
@@ -513,6 +515,8 @@ fun ChatInputSection(
                 Brush.verticalGradient(
                     0f to colorScheme.background.copy(alpha = 0f),
                     0.4f to colorScheme.background.copy(alpha = BarBackgroundAlpha),
+                    // Solid from behind the field down, so no line of an older message shows below it.
+                    0.55f to colorScheme.background,
                     1f to colorScheme.background,
                 )
             )
@@ -687,7 +691,7 @@ private fun ChatFloatingHeader(
                 // Solid paper, extended under the transparent status bar so the system bar reads as
                 // part of the app and no scrolled text shows through behind the title.
                 .background(colorScheme.background)
-                .windowInsetsPadding(WindowInsets.statusBars) // Extend into status bar area
+                .windowInsetsPadding(WindowInsets.pageTop) // Extend into status bar area
                 .readableContentWidth()
         ) {
             // No TopAppBar: it silently injects a 4.dp horizontal pad plus a 12.dp title inset and

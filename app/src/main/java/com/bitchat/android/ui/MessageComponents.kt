@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.draw.clipToBounds
 import com.bitchat.android.util.RtlBidiHelper
@@ -44,7 +45,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -584,7 +584,8 @@ fun MessagesList(
 
             val topSpacing = MessageGrouping.topSpacingFor(
                 isGrouped = isGrouped,
-                isFirstInList = originalIndex == 0,
+                // The rule of a new day brings its own room.
+                isFirstInList = originalIndex == 0 || newDay,
             )
             // Derived, so opening the picker recomposes the one row it belongs to.
             val isPicking by remember(reactionPicker, message.id) {
@@ -1277,31 +1278,28 @@ internal fun CashuPaymentChip(
         }
         PaperDropdownMenu(
             expanded = showMenu,
-            onDismissRequest = { showMenu = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.cashu_copy_token)) },
-                onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Cashu token", token))
-                    showMenu = false
-                }
+            onDismissRequest = { showMenu = false },
+            actions = listOf(
+                PaperMenuAction(
+                    title = stringResource(R.string.cashu_copy_token),
+                    icon = PaperIcons.Copy,
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Cashu token", token))
+                    }
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.cashu_redeem_wallet),
+                    icon = PaperIcons.Download,
+                    onClick = { redeemCashu(context, token, preferWallet = true) }
+                ),
+                PaperMenuAction(
+                    title = stringResource(R.string.cashu_redeem_web),
+                    icon = PaperIcons.Globe,
+                    onClick = { redeemCashu(context, token, preferWallet = false) }
+                )
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.cashu_redeem_wallet)) },
-                onClick = {
-                    showMenu = false
-                    redeemCashu(context, token, preferWallet = true)
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.cashu_redeem_web)) },
-                onClick = {
-                    showMenu = false
-                    redeemCashu(context, token, preferWallet = false)
-                }
-            )
-        }
+        )
     }
 }
 

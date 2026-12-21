@@ -46,7 +46,8 @@ fun VoiceNotePlayer(
     var isPrepared by remember { mutableStateOf(false) }
     var isError by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
-    var durationMs by remember { mutableStateOf(0) }
+    // Known at once for a note seen before, so its length does not pop in after the row.
+    var durationMs by remember(path) { mutableStateOf(KnownDurations[path] ?: 0) }
     // Made and pointed at its file off the main thread: both are calls into the media server,
     // and every voice note that scrolls into view would otherwise make them during the scroll.
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -66,7 +67,6 @@ fun VoiceNotePlayer(
         isPrepared = false
         isError = false
         progress = 0f
-        durationMs = 0
         isPlaying = false
         player?.let { previous ->
             player = null
@@ -98,6 +98,7 @@ fun VoiceNotePlayer(
             mediaPlayer.setOnPreparedListener {
                 isPrepared = true
                 durationMs = try { mediaPlayer.duration } catch (_: Exception) { 0 }
+                if (durationMs > 0) KnownDurations.put(path, durationMs)
             }
             mediaPlayer.setOnCompletionListener {
                 isPlaying = false
@@ -159,7 +160,8 @@ fun VoiceNotePlayer(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(buttonFill.copy(alpha = if (controlsEnabled) 1f else 0.35f))
+                // Preparing takes a moment and is no reason to flash grey.
+                .background(buttonFill.copy(alpha = if (isError || progressOverride != null) 0.35f else 1f))
                 .clickable(enabled = controlsEnabled, role = Role.Button, onClickLabel = playLabel) { isPlaying = !isPlaying }
                 .semantics { contentDescription = playLabel },
             contentAlignment = Alignment.Center,
@@ -186,3 +188,6 @@ fun VoiceNotePlayer(
         Text(text = durText, style = PaperType.monoValue, color = paper?.muted ?: palette.inkMuted)
     }
 }
+
+/** Lengths of the voice notes shown lately, by path. */
+private val KnownDurations = android.util.LruCache<String, Int>(128)

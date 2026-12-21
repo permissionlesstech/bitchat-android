@@ -554,7 +554,8 @@ fun PaperDayDivider(date: Date, modifier: Modifier = Modifier) {
             DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_DATE,
         ).toString()
     }
-    Box(modifier = modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
+    // As much room under the rule as over it.
+    Box(modifier = modifier.fillMaxWidth().padding(vertical = 14.dp)) {
         PaperRuleLabel(text = label)
     }
 }

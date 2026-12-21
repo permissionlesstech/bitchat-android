@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import java.util.Date
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -47,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.MonoLabel
-import com.bitchat.android.core.ui.component.paper.PaperCard
 import com.bitchat.android.core.ui.component.paper.PaperCardSlice
 import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
@@ -401,7 +401,7 @@ internal fun NewGroupButton(
     }
 }
 
-/** One calm card for when the sheet has nothing to list. */
+/** For when the page has nothing to list, set like every other empty page. */
 @Composable
 internal fun NetworkNotice(
     icon: ImageVector,
@@ -410,13 +410,13 @@ internal fun NetworkNotice(
     text: String? = null,
     isLoading: Boolean = false
 ) {
-    PaperCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PaperSpacing.Screen)
-    ) {
-        PaperEmptyState(icon = icon, title = title, body = text, loading = isLoading)
-    }
+    PaperEmptyState(
+        icon = icon,
+        title = title,
+        body = text,
+        loading = isLoading,
+        modifier = modifier.padding(top = 48.dp)
+    )
 }
 
 /** The time today, "Yesterday", the weekday within a week, and the date before that. */
@@ -424,9 +424,10 @@ internal fun NetworkNotice(
 internal fun conversationTimeLabel(timestampMs: Long): String {
     val context = LocalContext.current
     val nowMs = System.currentTimeMillis()
+    val timeFormatter = rememberMessageTimeFormatter()
     return when {
-        DateUtils.isToday(timestampMs) ->
-            DateUtils.formatDateTime(context, timestampMs, DateUtils.FORMAT_SHOW_TIME)
+        // Written exactly as under a message.
+        DateUtils.isToday(timestampMs) -> timeFormatter.format(Date(timestampMs))
         DateUtils.isToday(timestampMs + DateUtils.DAY_IN_MILLIS) ->
             DateUtils.getRelativeTimeSpanString(
                 timestampMs, nowMs, DateUtils.DAY_IN_MILLIS

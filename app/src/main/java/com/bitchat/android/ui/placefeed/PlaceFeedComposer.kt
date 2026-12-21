@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import androidx.compose.ui.focus.onFocusChanged
 import com.bitchat.android.ui.ComposerTextStyle
 import com.bitchat.android.ui.composerOutline
@@ -35,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,7 +57,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -399,7 +398,7 @@ internal fun PlaceFeedComposer(
                     Icon(
                         imageVector = PaperIcons.ImagePlus,
                         contentDescription = null,
-                        tint = if (canAttach) palette.ink else palette.inkFaint,
+                        tint = if (canAttach) palette.inkMuted else palette.inkFaint,
                         modifier = Modifier.size(ComposerIconSize)
                     )
                 }
@@ -511,37 +510,15 @@ private fun <T> ChoiceChip(
         )
         PaperDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            options.forEach { option ->
-                val isChosen = option == chosen
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = optionLabel(option),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
-                            color = palette.ink
-                        )
-                    },
-                    trailingIcon = {
-                        if (isChosen) {
-                            Icon(
-                                imageVector = PaperIcons.Check,
-                                contentDescription = null,
-                                tint = palette.ink,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    },
-                    onClick = {
-                        onChoose(option)
-                        expanded = false
-                    },
-                    modifier = Modifier.semantics { this.selected = isChosen }
+            onDismissRequest = { expanded = false },
+            actions = options.map { option ->
+                PaperMenuAction(
+                    title = optionLabel(option),
+                    isSelected = option == chosen,
+                    onClick = { onChoose(option) }
                 )
             }
-        }
+        )
     }
 }
 

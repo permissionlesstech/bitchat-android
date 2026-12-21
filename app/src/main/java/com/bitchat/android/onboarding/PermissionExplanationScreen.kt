@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bitchat.android.R
@@ -30,7 +29,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIconGap
 import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
-import com.bitchat.android.ui.theme.PaperType
 
 /**
  * Lists what bitchat needs, why, and what is already granted, before requesting permissions.
@@ -49,22 +47,14 @@ fun PermissionExplanationScreen(
         primary = OnboardingButton(stringResource(R.string.grant_permissions), onContinue),
         isLoading = isRequesting
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = OnboardingCopyInset),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = PaperType.display,
-                color = palette.ink,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.onboarding_privacy),
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.inkMuted
-            )
-        }
+        Text(
+            text = stringResource(R.string.onboarding_privacy),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.inkMuted,
+            modifier = Modifier
+                .padding(horizontal = OnboardingCopyInset)
+                .padding(top = 10.dp)
+        )
         Spacer(modifier = Modifier.height(28.dp))
         PaperCard(modifier = Modifier.fillMaxWidth()) {
             permissionCategories.forEachIndexed { index, category ->

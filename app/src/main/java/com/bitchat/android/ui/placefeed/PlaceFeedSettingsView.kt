@@ -1,5 +1,11 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -109,15 +115,19 @@ internal fun PlaceFeedSettingsView(
     val torStatus by remember { ArtiTorManager.getInstance() }.statusFlow.collectAsStateWithLifecycle()
     val torMode = remember(torStatus.mode) { TorPreferenceManager.get(context) }
 
+    val listState = rememberLazyListState()
     Column(modifier = Modifier.fillMaxSize()) {
         BitchatSheetTopBar(
+            backgroundAlpha = rememberTopBarAlpha(listState),
+            modifier = Modifier.zIndex(1f),
             onClose = onClose,
             navigationIcon = { BackIcon(onBack) },
             title = { SubViewTitle(stringResource(R.string.place_feed_settings_title)) }
         )
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp)
+            contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
             item(key = "identity") {
                 PlaceFeedSection(

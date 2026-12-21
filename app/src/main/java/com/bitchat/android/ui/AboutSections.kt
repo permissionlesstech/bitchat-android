@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperRow
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -263,36 +264,13 @@ private fun AboutReadingRow(
     title: String,
     body: String? = null,
 ) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top
-    ) {
-        PaperRowIcon(iconRes = iconRes)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .then(if (body == null) Modifier else Modifier.padding(top = 1.dp)),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = if (body == null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
-                color = palette.ink
-            )
-            if (body != null) {
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.inkMuted
-                )
-            }
-        }
-    }
+    // The rows of the settings next door, so the two tabs read as one page.
+    PaperRow(
+        title = title,
+        subtitle = body,
+        subtitleMaxLines = Int.MAX_VALUE,
+        leading = { PaperRowIcon(iconRes = iconRes) }
+    )
 }
 
 /**

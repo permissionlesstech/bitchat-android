@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
+import com.bitchat.android.core.ui.component.sheet.pageTop
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,7 +61,7 @@ fun BitchatScreenContainer(
                 .then(
                     if (applySystemBarInsets) {
                         Modifier
-                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .windowInsetsPadding(WindowInsets.pageTop)
                             .then(
                                 if (extendsBehindNavigationBar) Modifier
                                 else Modifier.windowInsetsPadding(WindowInsets.navigationBars)

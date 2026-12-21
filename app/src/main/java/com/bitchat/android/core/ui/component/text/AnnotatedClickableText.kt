@@ -110,8 +110,8 @@ fun AnnotatedClickableText(
     val currentOnAnnotationClick by rememberUpdatedState(onAnnotationClick)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
 
-    val highlightPadding = with(LocalDensity.current) { 3.dp.toPx() }
-    val highlightRadius = with(LocalDensity.current) { 6.dp.toPx() }
+    val highlightPadding = with(LocalDensity.current) { 1.dp.toPx() }
+    val highlightRadius = with(LocalDensity.current) { 5.dp.toPx() }
     Text(
         text = text,
         modifier = modifier.drawBehind {

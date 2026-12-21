@@ -71,12 +71,17 @@ fun WaveformPreview(
     onSeek: ((Float) -> Unit)? = null
 ) {
     val cached = remember(path) { VoiceWaveformCache.get(path) }
-    val stateSamples = remember { mutableStateListOf<Float>() }
+    // Filled at once from the cache, so a note seen before never flashes empty.
+    val stateSamples = remember(path) {
+        mutableStateListOf<Float>().apply { cached?.let { addAll(it.atMost120().toList()) } }
+    }
     val progress = (sendProgress ?: playbackProgress)?.coerceIn(0f, 1f) ?: 0f
     LaunchedEffect(cached) {
         if (cached != null) {
-            val normalized = if (cached.size != 120) resampleWave(cached, 120) else cached
-            stateSamples.clear(); stateSamples.addAll(normalized.toList())
+            val normalized = cached.atMost120().toList()
+            if (stateSamples.toList() != normalized) {
+                stateSamples.clear(); stateSamples.addAll(normalized)
+            }
         } else {
             AudioWaveformExtractor.extractAsync(path, sampleCount = 120) { arr ->
                 if (arr != null) {
@@ -100,6 +105,8 @@ fun WaveformPreview(
         onSeek = onSeek
     )
 }
+
+private fun FloatArray.atMost120(): FloatArray = if (size != 120) resampleWave(this, 120) else this
 
 @Composable
 private fun WaveformCanvas(

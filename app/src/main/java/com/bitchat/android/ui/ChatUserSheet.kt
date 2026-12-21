@@ -36,7 +36,7 @@ import com.bitchat.android.geohash.ChannelID
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.model.MessageReplyCodec
-import com.bitchat.android.ui.reactions.MessageMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
 import com.bitchat.android.ui.replies.QuotedReplies
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
@@ -280,20 +280,17 @@ internal fun messageMenuActions(
     aboutAuthor: Boolean,
     /** Starts a quoted reply to the message; null where replies are not offered. */
     onReply: ((BitchatMessage) -> Unit)? = null
-): List<MessageMenuAction> {
-    val colorScheme = MaterialTheme.colorScheme
+): List<PaperMenuAction> {
     val clipboardManager = LocalClipboardManager.current
-    val reply = if (onReply != null && QuotedReplies.canReply(message)) MessageMenuAction(
+    val reply = if (onReply != null && QuotedReplies.canReply(message)) PaperMenuAction(
         title = stringResource(R.string.action_reply_title),
-        color = colorScheme.onSurface,
         onClick = { onReply(message) },
         icon = PaperIcons.Reply
     ) else null
     // Only text: a media message holds a file path, or the key to a file still on a server.
     // A reply copies what its author wrote, without the quote.
-    val copy = if (message.type == BitchatMessageType.Message) MessageMenuAction(
+    val copy = if (message.type == BitchatMessageType.Message) PaperMenuAction(
         title = stringResource(R.string.action_copy_message_title),
-        color = colorScheme.onSurface,
         onClick = {
             clipboardManager.setText(AnnotatedString(MessageReplyCodec.bodyOf(message.content)))
         },
@@ -302,9 +299,8 @@ internal fun messageMenuActions(
     val context = LocalContext.current
     val canSave = message.type == BitchatMessageType.Image && message.remoteMedia == null &&
         com.bitchat.android.ui.media.canSaveImageToDownloads
-    val save = if (canSave) MessageMenuAction(
+    val save = if (canSave) PaperMenuAction(
         title = stringResource(R.string.action_save_photo_title),
-        color = colorScheme.onSurface,
         onClick = { com.bitchat.android.ui.media.saveImageToDownloads(context, message.content.trim()) },
         icon = PaperIcons.Download
     ) else null
@@ -320,18 +316,17 @@ internal fun messageMenuActions(
         copy,
         save,
         if (actions.canSendPrivateMessage) {
-            MessageMenuAction(
+            PaperMenuAction(
                 title = stringResource(R.string.action_private_message_title, nickname),
-                color = colorScheme.onSurface,
                 onClick = actions::sendPrivateMessage,
                 icon = PaperIcons.Mail
             )
         } else {
             null
         },
-        MessageMenuAction(
+        PaperMenuAction(
             title = stringResource(R.string.action_block_title, nickname),
-            color = colorScheme.error,
+            isDestructive = true,
             onClick = actions::block,
             icon = PaperIcons.Ban
         )

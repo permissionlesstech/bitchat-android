@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.composerOutline
+import com.bitchat.android.ui.ComposerTextStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.bitchat.android.util.RtlBidiHelper
@@ -12,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -615,7 +616,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
         value = value,
         onValueChange = { onValueChange(it.take(64)) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.ink),
+        textStyle = ComposerTextStyle.copy(color = palette.ink),
         cursorBrush = SolidColor(palette.action),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = Modifier
@@ -625,7 +626,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
             .paperCard(shape = PaperShapes.Pill)
-            .then(if (focused) Modifier.border(1.5.dp, palette.action, PaperShapes.Pill) else Modifier),
+            .composerOutline(isFocused = focused, shape = PaperShapes.Pill),
         decorationBox = { inner ->
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -642,8 +643,12 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, requestF
                     if (value.isEmpty()) {
                         Text(
                             text = stringResource(R.string.place_feed_search_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.inkFaint
+                            style = ComposerTextStyle,
+                            color = palette.inkFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Clear of the cursor, which sits on the first letter's edge.
+                            modifier = Modifier.padding(start = 2.dp)
                         )
                     }
                     inner()

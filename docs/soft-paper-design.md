@@ -91,6 +91,10 @@ components:
   `paperTextFieldColors()`.
 - `PaperProgressBar` (determinate or indeterminate), `PaperEmptyState` (with `loading`),
   `PaperDot`, `PaperDropdownMenu`, `PaperAlertDialog`.
+- Every menu is a list of `PaperMenuAction`s: a glyph and a label per line with hairlines between
+  them, red for what destroys, a check in a menu that picks one of several. A menu's shadow is at
+  most 8dp tall, which is all the room a popup window has for it.
+- Focused fields share the message field's outline: `action` at 35% (50% at night).
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
 - Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
@@ -100,7 +104,12 @@ components:
   which one they are in; a sheet opened from inside a page still gets its close button.
 - Every header, the chat's included, is `PageHeaderHeight` (52dp) tall, so the way back stays in one
   place from page to page. A second line under a title (a group's member count) is `bodySmall` in
-  `inkMuted`, so a narrow screen cuts the name, never the count.
+  `inkMuted`, so a narrow screen cuts the name, never the count. A chat's header grows with large
+  text and the transcript starts below its measured height.
+- Pages, sheets and the chat start at `WindowInsets.pageTop`: the status bar, or the camera cutout
+  where that reaches lower.
+- Lists in pages and sheets run on behind the navigation bar and fade under the header once scrolled
+  (`rememberTopBarAlpha`). Only a composer or a pinned button stays above the bar.
 - A choice from a long list (the app language) is a page of its own with a trailing check, not a
   menu over the screen.
 - Pages and the chat are at most `ContentMaxWidth` (600dp) wide and centred on the paper
@@ -140,7 +149,7 @@ read as a second family.
 ## Onboarding and recovery
 
 - Each step asks for one thing: `OnboardingPrompt` puts a `PaperHeroIcon`, a headline and one short
-  explanation in the middle of the page. The permission list is the only step made of rows, with a
+  explanation below the bitchat wordmark. The glyph starts at the same height on every step. The permission list is the only step made of rows, with a
   green check on what is already granted.
 - The primary pill is always last, so it sits in the same place on every step; **Skip** is a text
   button above it. While a request is in flight the pill keeps its place and shows a spinner.
@@ -152,7 +161,8 @@ read as a second family.
   hairline in its accent (red or green); everything else is a plain `card`.
 - The beam and rings use `instrument` and the compass `action`, so in Paper the only colours on the
   dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
-- Share durations and the four check-ins (Safe, Moving, Meetup, Need help) are segmented tracks.
+- Share durations and the four check-ins (Safe, Moving, Meetup, Need help) are segmented tracks. In
+  large type the check-ins stand two by two, so no word breaks apart.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
   nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
   with animations off. TalkBack asks for a confirmation instead of a hold.
@@ -184,12 +194,12 @@ read as a second family.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
   Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button.
-- On the map, city names never overlap each other or the floating controls: the more important city
-  keeps its name. An area's activity counts the smaller areas inside it, so a region is not "quiet"
-  while one of its cities is busy.
-
-## Place Feed
-
+- On the map, city names keep clear of each other, of every city dot, activity circle and control,
+  of the crosshair and of the selected cell's frame: the more important city keeps its name. A name
+  that has no room on the right of its dot goes to its left. The zoom buttons move up above the
+  card where it would cover them.
+- An area's activity on the map counts the smaller areas inside it, so a region is not "quiet" while
+  one of its cities is busy.
 - Times are words: `24 min`, `Disappears in 22 h`. The line under a name is sentence case in the sans;
   proof of work stays on it as `PoW 16`.
 - The identity chip opens a menu with "Anonymous here" and "My public profile". One tap never
@@ -210,8 +220,9 @@ read as a second family.
 - The composer's microphone opens it: a tap opens the walkie-talkie, a hold records a voice note.
   The microphone fills with `accentOrange` while someone is talking live in the conversation, and
   with `accentRed` while it records. Recording shows "slide to cancel" beside the waveform.
-- `#mesh` and private groups share the `action` colour, people keep their own. Anything but
-  `#mesh` carries a padlock.
+- Its header is the one every sheet has.
+- Nearby and private groups share the `action` colour, people keep their own. Anything but Nearby
+  carries a padlock.
 
 ## Chat transcript
 
@@ -228,18 +239,22 @@ read as a second family.
 - System lines ("Joined the local mesh") are plain centred `inkMuted` text with no dot; a tap shows
   their time beneath.
 - Mentions are coloured text in the person's colour. Only a mention of you also gets a soft rounded
-  `accentOrange` background, drawn behind the text (`ROUNDED_HIGHLIGHT_TAG`).
+  `accentOrange` background, drawn behind the text (`ROUNDED_HIGHLIGHT_TAG`) and kept inside the
+  spaces around the name.
 - `/hug` and `/slap` read as a centred line without a bubble. Only those exact sentences do, so
   nobody can write a line that looks like an announcement of the app.
 - Times follow the phone's clock setting: `21:05` or `9:05 PM`.
 - A private chat opens complete and at its newest message. Its history loads before the screen is
-  pushed.
+  pushed; a slow one leaves the page empty until it is all there, never showing a part of it. The
+  messages stay in place while the page slides away.
+- Leaving a chat goes back to where it was opened from: Messages, or the channel behind it.
 - Holding a message near the composer lifts the conversation, so the menu always fits below it.
 - Images are framed figures without a caption, and a thin progress bar while sending.
 - A message of up to six emoji is large and has no bubble.
 - Names appear only where more than two people can write, never in a private chat.
 - An empty chat says one thing: "No one nearby yet", "No messages yet", or the person's avatar and
-  name with "Say hi".
+  name with "Say hi". It is set like every `PaperEmptyState`. Reactions whose message is gone do not
+  count as messages.
 - Typing `/` lists one plain line per command. A chosen command shows its next step. Commands that
   also have a button still work but are not listed.
 - Voice notes: a round play button, a bar waveform, and a mono duration.
@@ -264,6 +279,8 @@ read as a second family.
   it. The offer survives a rotation or theme change. The chat's photos, voice notes and files are
   deleted when it ends. Leaving a group cannot be undone, so it asks.
 - An unread count is orange, or grey in a muted conversation.
+- A preview names a photo or voice message in words, without an emoji, and times read as they do in
+  the chat. A group goes by its plain name everywhere: `#` is for channels.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
 
 ## Text and languages

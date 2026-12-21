@@ -1,6 +1,10 @@
 package com.bitchat.android.hotspot
 
-import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
+import com.bitchat.android.core.ui.component.sheet.Presentation
+import com.bitchat.android.core.ui.component.sheet.LocalPresentation
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.os.Build
@@ -11,7 +15,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.BackButton
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperAlertDialog
 import com.bitchat.android.core.ui.component.paper.PaperButton
@@ -188,27 +189,13 @@ fun HotspotScreen(
     }
 }
 
-/** Paper top bar: a lifted back arrow and the screen title in sans. */
+/** The header every page has. */
 @Composable
 private fun HotspotTopBar(onClose: () -> Unit) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.paper)
-            .statusBarsPadding()
-            // As tall as every other page header.
-            .heightIn(min = PageHeaderHeight)
-            .padding(start = 12.dp, end = PaperSpacing.Screen),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        BackButton(onClick = onClose)
-        Text(
-            text = stringResource(R.string.hotspot_title),
-            style = PaperType.title,
-            color = palette.ink,
-            modifier = Modifier.semantics { heading() }
+    CompositionLocalProvider(LocalPresentation provides Presentation.Page) {
+        BitchatSheetTopBar(
+            onClose = onClose,
+            title = { BitchatSheetTitle(text = stringResource(R.string.hotspot_title)) }
         )
     }
 }

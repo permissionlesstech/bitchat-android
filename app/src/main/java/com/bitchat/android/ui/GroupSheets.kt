@@ -1,7 +1,14 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.saveable.listSaver
-import com.bitchat.android.util.RtlBidiHelper
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -264,7 +270,7 @@ internal fun GroupInfoSheet(
                         .clearAndSetSemantics { }
                 )
                 Text(
-                    text = RtlBidiHelper.isolateLtr("#${group.name}"),
+                    text = group.name,
                     style = PaperType.title,
                     color = palette.ink,
                     textAlign = TextAlign.Center,
@@ -325,10 +331,16 @@ internal fun GroupInfoSheet(
                     titleColor = palette.accentRed,
                     enabled = !isBusy,
                     leading = {
-                        PaperRowIcon(
-                            icon = PaperIcons.LogOut,
-                            tint = palette.accentRed
-                        )
+                        // As wide as the avatars above, so the text lines up with their names.
+                        Box(
+                            modifier = Modifier.width(PeerAvatarSize - 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PaperRowIcon(
+                                icon = PaperIcons.LogOut,
+                                tint = palette.accentRed
+                            )
+                        }
                     },
                     onClick = { isLeaving = true }
                 )
@@ -442,36 +454,23 @@ private fun MemberRow(
                 container = Color.Transparent,
                 tint = palette.inkMuted
             )
-            PaperDropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (isAdmin) R.string.group_demote else R.string.group_make_admin
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.ink
-                        )
-                    },
-                    onClick = {
-                        isMenuOpen = false
-                        onSetAdmin(!isAdmin)
-                    }
+            PaperDropdownMenu(
+                expanded = isMenuOpen,
+                onDismissRequest = { isMenuOpen = false },
+                actions = listOf(
+                    PaperMenuAction(
+                        title = stringResource(if (isAdmin) R.string.group_demote else R.string.group_make_admin),
+                        icon = PaperIcons.ShieldCheck,
+                        onClick = { onSetAdmin(!isAdmin) }
+                    ),
+                    PaperMenuAction(
+                        title = stringResource(R.string.group_remove),
+                        icon = PaperIcons.LogOut,
+                        isDestructive = true,
+                        onClick = onRemove
+                    )
                 )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(R.string.group_remove),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.accentRed
-                        )
-                    },
-                    onClick = {
-                        isMenuOpen = false
-                        onRemove()
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -682,13 +681,22 @@ internal fun GroupSheet(
     bottomBar: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    BitchatBottomSheet(onDismissRequest = onDismiss) {
+    val listState = rememberLazyListState()
+    // The list runs on behind the navigation bar, unless a button stays below it.
+    BitchatBottomSheet(
+        onDismissRequest = onDismiss,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
             BitchatSheetTopBar(
                 title = { BitchatSheetTitle(text = stringResource(title)) },
-                onClose = onDismiss
+                onClose = onDismiss,
+                backgroundAlpha = rememberTopBarAlpha(listState),
+                modifier = Modifier.zIndex(1f)
             )
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -696,12 +704,14 @@ internal fun GroupSheet(
                     start = PaperSpacing.Screen,
                     end = PaperSpacing.Screen,
                     top = 8.dp,
-                    bottom = 32.dp
+                    bottom = 32.dp + if (bottomBar == null) navigationBar else 0.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group),
                 content = content
             )
-            bottomBar?.invoke()
+            if (bottomBar != null) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { bottomBar() }
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.bitchat.android.ui
 
-import com.bitchat.android.core.ui.component.sheet.PageHeaderHeight
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.button.CloseButton
 import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
@@ -54,7 +53,6 @@ import com.bitchat.android.core.ui.component.paper.PaperRowIcon
 import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
-import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.services.ContactDirectory
 import com.bitchat.android.ui.theme.PaperPalette
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -88,7 +86,10 @@ fun SecurityVerificationSheet(
     val peerHexRegex = remember { Regex("^[0-9a-fA-F]{16}$") }
 
     Column(modifier = modifier.fillMaxSize()) {
-        SecurityVerificationHeader(onClose = onDismiss)
+        BitchatSheetTopBar(
+            onClose = onDismiss,
+            title = { BitchatSheetTitle(text = stringResource(R.string.security_verification_title)) }
+        )
 
         if (peerID == null) {
             PaperEmptyState(
@@ -150,26 +151,6 @@ fun SecurityVerificationSheet(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SecurityVerificationHeader(
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = PaperSpacing.Screen + 4.dp, end = PaperSpacing.Screen, bottom = 8.dp)
-            // As tall as every other page header.
-            .heightIn(min = PageHeaderHeight),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            BitchatSheetTitle(text = stringResource(R.string.security_verification_title))
-        }
-        val dismiss = LocalSheetDismiss.current
-        CloseButton(onClick = { dismiss?.invoke() ?: onClose() })
     }
 }
 
@@ -386,21 +367,14 @@ private fun FingerprintBlock(
                 PaperDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.fingerprint_copy),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = palette.ink
-                            )
-                        },
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(fingerprint))
-                            showMenu = false
-                        }
+                    actions = listOf(
+                        PaperMenuAction(
+                            title = stringResource(R.string.fingerprint_copy),
+                            icon = PaperIcons.Copy,
+                            onClick = { clipboardManager.setText(AnnotatedString(fingerprint)) }
+                        )
                     )
-                }
+                )
             }
         } else {
             Row(

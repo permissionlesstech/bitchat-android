@@ -17,12 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -31,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +42,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -73,7 +67,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperDivider
+import com.bitchat.android.core.ui.component.paper.PaperMenuAction
+import com.bitchat.android.core.ui.component.paper.PaperMenuItems
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -86,26 +81,11 @@ import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import kotlin.math.roundToInt
 
-/** One row of the menu shown with the emoji bar. */
-data class MessageMenuAction(
-    val title: String,
-    val color: Color,
-    val onClick: () -> Unit,
-    /** Drawn before [title] so the action reads at a glance. */
-    val icon: ImageVector? = null,
-)
-
 private val BarHeight = 52.dp
 private val BarPadding = 6.dp
 private val MaxSlotWidth = 46.dp
 private val MenuWidth = 248.dp
-private val MenuIconSize = 18.dp
-private val MenuIconGap = 14.dp
-private val MenuRowPadding = 16.dp
-/** Where a row's words start, so dividers run under the text and leave the icons free. */
-private val MenuTextInset = MenuRowPadding + MenuIconSize + MenuIconGap
 /** Icons sit a step behind their label, so the words still lead. */
-private const val MenuIconAlpha = 0.75f
 private val EdgeMargin = 12.dp
 private val Gap = 8.dp
 /** Far enough that the chosen emoji clears the fingertip covering its slot. */
@@ -120,7 +100,7 @@ private val MaxLean = 8.dp
 @Composable
 fun ReactionPickerHost(
     state: ReactionPickerState,
-    menuActions: @Composable (BitchatMessage) -> List<MessageMenuAction>,
+    menuActions: @Composable (BitchatMessage) -> List<PaperMenuAction>,
     onReact: (BitchatMessage, String) -> Unit,
     modifier: Modifier = Modifier,
     /** False where the other side cannot receive reactions; the menu still opens. */
@@ -157,7 +137,7 @@ fun ReactionPickerHost(
 @Composable
 private fun ReactionPickerOverlay(
     state: ReactionPickerState,
-    menuActions: @Composable (BitchatMessage) -> List<MessageMenuAction>,
+    menuActions: @Composable (BitchatMessage) -> List<PaperMenuAction>,
     onEmoji: (BitchatMessage, String) -> Unit,
     onMore: (BitchatMessage) -> Unit,
     modifier: Modifier,
@@ -484,7 +464,7 @@ private fun ReactionSlot(
 
 @Composable
 private fun MessageMenu(
-    actions: List<MessageMenuAction>,
+    actions: List<PaperMenuAction>,
     enabled: Boolean,
     onDone: () -> Unit,
 ) {
@@ -497,38 +477,17 @@ private fun MessageMenu(
             .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp)
     ) {
-        actions.forEachIndexed { index, action ->
-            if (index > 0) {
-                PaperDivider(startInset = if (action.icon != null) MenuTextInset else MenuRowPadding)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .clickable(enabled = enabled, role = Role.Button) {
+        PaperMenuItems(
+            actions = actions.map { action ->
+                action.copy(
+                    onClick = {
                         onDone()
                         action.onClick()
                     }
-                    .padding(horizontal = MenuRowPadding, vertical = 10.dp),
-            ) {
-                action.icon?.let { icon ->
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = action.color.copy(alpha = MenuIconAlpha),
-                        modifier = Modifier.size(MenuIconSize),
-                    )
-                    Spacer(Modifier.width(MenuIconGap))
-                }
-                Text(
-                    text = action.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = action.color,
-                    modifier = Modifier.weight(1f),
                 )
-            }
-        }
+            },
+            enabled = enabled
+        )
     }
 }
 

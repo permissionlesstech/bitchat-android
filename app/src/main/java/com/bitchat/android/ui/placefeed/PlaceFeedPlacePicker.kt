@@ -1,5 +1,11 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.ui.zIndex
+import com.bitchat.android.core.ui.component.sheet.rememberTopBarAlpha
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
@@ -141,19 +147,23 @@ internal fun PlaceFeedPlacePicker(
         )
     }
 
+    val listState = rememberLazyListState()
     Column(modifier = Modifier.fillMaxSize()) {
         if (!embedded) {
             BitchatSheetTopBar(
+                backgroundAlpha = rememberTopBarAlpha(listState),
+                modifier = Modifier.zIndex(1f),
                 onClose = onClose,
                 navigationIcon = onBack?.let { back -> { BackIcon(back) } },
                 title = { SubViewTitle(stringResource(R.string.place_feed_picker_title)) }
             )
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),
-            contentPadding = PaddingValues(bottom = 32.dp)
+            contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
             if (activeChannel != null) {
                 item(key = "active") {

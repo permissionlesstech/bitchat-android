@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalContext
 import com.bitchat.android.ui.placefeed.findActivity
 import androidx.compose.ui.semantics.semantics
@@ -65,18 +69,24 @@ fun ProfileScreen(
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
     val qrString = rememberMyQrString(viewModel, nickname)
 
-    BitchatScreenContainer(modifier = modifier) {
+    BitchatScreenContainer(modifier = modifier, extendsBehindNavigationBar = true) {
+        val scrollState = rememberScrollState()
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
             BitchatSheetTopBar(
                 onClose = onDismiss,
-                title = { BitchatSheetTitle(text = stringResource(R.string.profile_title)) }
+                title = { BitchatSheetTitle(text = stringResource(R.string.profile_title)) },
+                backgroundAlpha = if (scrollState.value > 0) 1f else 0f,
+                modifier = Modifier.zIndex(1f)
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = PaperSpacing.Screen)
-                    .padding(top = 12.dp, bottom = 24.dp),
+                    .padding(
+                        top = 12.dp,
+                        bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 OwnAvatar(name = nickname, size = 72.dp)

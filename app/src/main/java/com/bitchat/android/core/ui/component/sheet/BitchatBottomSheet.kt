@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,7 +87,7 @@ fun BitchatBottomSheet(
     // Soft Paper: the sheet is a fresh sheet of the same paper, laid over a warm ink scrim, with a
     // short hairline grip so it reads as something you can pull down.
     ModalBottomSheet(
-        modifier = modifier.statusBarsPadding(),
+        modifier = modifier.windowInsetsPadding(WindowInsets.pageTop),
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         dragHandle = { PaperSheetGrip() },
