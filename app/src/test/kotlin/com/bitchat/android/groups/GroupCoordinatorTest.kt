@@ -131,6 +131,10 @@ class GroupCoordinatorTest {
         assertEquals(
             text(R.string.group_removed_from, "Trip"), bob.environment.systemMessages.last()
         )
+        assertEquals(
+            listOf(GroupRemovedNotification(group, "Trip")),
+            bob.environment.groupRemovedNotifications
+        )
         assertEquals(3, carol.group.epoch)
         // The notice for the removed member must reveal neither key.
         val notice = alice.environment.sentStates.last {
@@ -162,6 +166,10 @@ class GroupCoordinatorTest {
         network.link(bob, dave)
         assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, true).success)
         network.run()
+        assertEquals(
+            listOf(GroupAdminNotification(group, "Trip", isNowAdmin = true)),
+            bob.environment.groupAdminNotifications
+        )
 
         assertTrue(bob.coordinator.invite(group, listOf(dave.fingerprint)).success)
         network.run()
@@ -177,6 +185,13 @@ class GroupCoordinatorTest {
         assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, false).success)
         network.run()
         assertFalse(bob.coordinator.remove(group, dave.fingerprint).success)
+        assertEquals(
+            listOf(
+                GroupAdminNotification(group, "Trip", isNowAdmin = true),
+                GroupAdminNotification(group, "Trip", isNowAdmin = false)
+            ),
+            bob.environment.groupAdminNotifications
+        )
     }
 
     @Test

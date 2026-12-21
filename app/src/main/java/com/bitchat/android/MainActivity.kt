@@ -299,6 +299,13 @@ class MainActivity : OrientationAwareActivity() {
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
+                LaunchedEffect(topRoute) {
+                    val placeFeedFocused = topRoute == PlaceFeedRoute
+                    activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
+                    if (placeFeedFocused) {
+                        activeSession.notificationManager.clearPlaceFeedNotifications()
+                    }
+                }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
                         topRoute is PrivateChatRoute -> {
@@ -598,8 +605,18 @@ class MainActivity : OrientationAwareActivity() {
             NotificationManager.EXTRA_OPEN_GEOHASH_CHAT,
             false
         )
+        val shouldOpenPlaceFeed = intent.getBooleanExtra(
+            NotificationManager.EXTRA_OPEN_PLACE_FEED,
+            false
+        )
 
         when {
+            shouldOpenPlaceFeed -> {
+                if (navigator.popTo(ChatRoute)) {
+                    navigator.goTo(PlaceFeedRoute)
+                    session?.notificationManager?.clearPlaceFeedNotifications()
+                }
+            }
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
                 val openCrewRadar = intent.getBooleanExtra(

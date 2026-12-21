@@ -292,6 +292,20 @@ internal class AndroidGroupEnvironment(
         notifications.showGroupInviteNotification(conversationID, groupName, notice)
     }
 
+    override fun notifyGroupRemoved(conversationID: String, groupName: String) {
+        syncNotificationContext()
+        notifications.showGroupRemovedNotification(conversationID, groupName)
+    }
+
+    override fun notifyGroupAdminChanged(
+        conversationID: String,
+        groupName: String,
+        isNowAdmin: Boolean
+    ) {
+        syncNotificationContext()
+        notifications.showGroupAdminChangedNotification(conversationID, groupName, isNowAdmin)
+    }
+
     override fun notifyCrewCheckIn(
         conversationID: String,
         groupName: String,
@@ -310,8 +324,7 @@ internal class AndroidGroupEnvironment(
     }
 
     private fun syncNotificationContext() {
-        notifications.setAppBackgroundState(!isInForeground())
-        notifications.setCurrentPrivateChatPeer(AppStateStore.selectedPrivateChatPeer.value)
+        notifications.syncFocusFromApp()
     }
 
     private fun isInForeground(): Boolean =

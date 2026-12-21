@@ -671,6 +671,21 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
             }
+
+            override fun onPeerFavoritedUs(
+                conversationID: String,
+                senderNickname: String,
+                isMutual: Boolean
+            ) {
+                try {
+                    serviceNotificationManager.syncFocusFromApp()
+                    serviceNotificationManager.showFavoriteNotification(
+                        conversationID = conversationID,
+                        senderNickname = senderNickname,
+                        isMutual = isMutual
+                    )
+                } catch (_: Exception) { }
+            }
         }
         
         // PacketProcessor delegates

@@ -207,6 +207,17 @@ internal data class GroupInviteNotification(
     val notice: String
 )
 
+internal data class GroupRemovedNotification(
+    val conversationID: String,
+    val groupName: String
+)
+
+internal data class GroupAdminNotification(
+    val conversationID: String,
+    val groupName: String,
+    val isNowAdmin: Boolean
+)
+
 internal data class CrewCheckInNotification(
     val conversationID: String,
     val groupName: String,
@@ -229,6 +240,8 @@ internal class TestEnvironment(
     val systemMessages = mutableListOf<String>()
     val notifications = mutableListOf<String>()
     val groupInviteNotifications = mutableListOf<GroupInviteNotification>()
+    val groupRemovedNotifications = mutableListOf<GroupRemovedNotification>()
+    val groupAdminNotifications = mutableListOf<GroupAdminNotification>()
     val crewCheckInNotifications = mutableListOf<CrewCheckInNotification>()
     val sentStates = mutableListOf<SentState>()
     val broadcasts = mutableListOf<ByteArray>()
@@ -346,6 +359,18 @@ internal class TestEnvironment(
 
     override fun notifyGroupInvite(conversationID: String, groupName: String, notice: String) {
         groupInviteNotifications += GroupInviteNotification(conversationID, groupName, notice)
+    }
+
+    override fun notifyGroupRemoved(conversationID: String, groupName: String) {
+        groupRemovedNotifications += GroupRemovedNotification(conversationID, groupName)
+    }
+
+    override fun notifyGroupAdminChanged(
+        conversationID: String,
+        groupName: String,
+        isNowAdmin: Boolean
+    ) {
+        groupAdminNotifications += GroupAdminNotification(conversationID, groupName, isNowAdmin)
     }
 
     override fun notifyCrewCheckIn(

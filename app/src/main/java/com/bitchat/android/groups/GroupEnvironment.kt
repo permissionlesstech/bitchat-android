@@ -94,6 +94,8 @@ internal interface GroupEnvironment {
     fun isViewing(conversationID: String): Boolean
     fun notify(conversationID: String, title: String, text: String)
     fun notifyGroupInvite(conversationID: String, groupName: String, notice: String)
+    fun notifyGroupRemoved(conversationID: String, groupName: String)
+    fun notifyGroupAdminChanged(conversationID: String, groupName: String, isNowAdmin: Boolean)
     fun notifyCrewCheckIn(
         conversationID: String,
         groupName: String,

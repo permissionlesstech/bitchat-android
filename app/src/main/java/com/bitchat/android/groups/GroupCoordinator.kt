@@ -344,10 +344,14 @@ internal class GroupCoordinator(
         val ownFingerprint = environment.myFingerprint() ?: return
         if (!state.group.isMember(ownFingerprint)) {
             if (existing == null) return
+            val wasViewing = environment.isViewing(existing.group.peerID)
             forget(existing.group, state.group.epoch)
             environment.addSystemMessage(
                 environment.text(R.string.group_removed_from, existing.group.name)
             )
+            if (!wasViewing) {
+                environment.notifyGroupRemoved(existing.group.peerID, existing.group.name)
+            }
             return
         }
 
@@ -370,7 +374,23 @@ internal class GroupCoordinator(
                 else emptyMap()
             )
         }
-        if (existing == null) announceMembership(accepted.group, senderFingerprint)
+        if (existing == null) {
+            announceMembership(accepted.group, senderFingerprint)
+        } else {
+            val wasAdmin = existing.group.isAdmin(ownFingerprint)
+            val isNowAdmin = accepted.group.isAdmin(ownFingerprint)
+            if (wasAdmin != isNowAdmin) {
+                environment.addGroupSystemMessage(
+                    conversationID,
+                    environment.text(
+                        if (isNowAdmin) R.string.group_self_promoted else R.string.group_self_demoted
+                    )
+                )
+                if (!environment.isViewing(conversationID)) {
+                    environment.notifyGroupAdminChanged(conversationID, accepted.group.name, isNowAdmin)
+                }
+            }
+        }
         crewRadar.retainMembers(
             conversationID, accepted.group.members.mapTo(HashSet()) { it.fingerprint }
         )

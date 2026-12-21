@@ -222,6 +222,16 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
                 },
                 leavePayloadProvider = {
                     (delegate?.getNickname() ?: myPeerID).toByteArray(Charsets.UTF_8)
+                },
+                onPeerFavoritedUs = { conversationID, senderNickname, isMutual ->
+                    try {
+                        serviceNotificationManager.syncFocusFromApp()
+                        serviceNotificationManager.showFavoriteNotification(
+                            conversationID = conversationID,
+                            senderNickname = senderNickname,
+                            isMutual = isMutual
+                        )
+                    } catch (_: Exception) { }
                 }
             )
         )
@@ -237,7 +247,7 @@ class WifiAwareMeshService(private val context: Context) : MeshService, Transpor
         ) return false
 
         if (
-            delegate == null && message.isPrivate &&
+            delegate == null && message.isPrivate && message.sender != "system" &&
             com.bitchat.android.services.ReactionNotificationPolicy.shouldNotify(message, myPeerID)
         ) {
             try {

@@ -35,6 +35,7 @@ class NotificationManagerTest {
     private val mutedConversations = mutableSetOf<String>()
 
     private val groupPeerID = "group_0123456789abcdef0123456789abcdef"
+    private val dmPeerID = "0123456789abcdef"
 
     /**
      * JVM unit tests do not package merged Android resources, so load the shipped default catalog
@@ -73,6 +74,8 @@ class NotificationManagerTest {
             application.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager
         systemManager.cancelAll()
         mutedConversations.clear()
+        NotificationFocusState.currentGeohash = null
+        NotificationFocusState.isPlaceFeedVisible = false
         manager = NotificationManager(
             context = application,
             notificationManager = NotificationManagerCompat.from(application),
@@ -84,7 +87,7 @@ class NotificationManagerTest {
     }
 
     @Test
-    fun `group invite notification shows iOS-style title, redacts lockscreen, opens group, and clears`() {
+    fun `group invite notification shows clean title without emojis, redacts lockscreen, opens group, and clears`() {
         val notice = resolveShippedString(R.string.group_joined, "Trail Crew", "alice")
 
         manager.showGroupInviteNotification(groupPeerID, "Trail Crew", notice)
@@ -92,10 +95,7 @@ class NotificationManagerTest {
         val id = NotificationManager.groupInviteNotificationId(groupPeerID)
         val notification = shadowOf(systemManager).getNotification(id)
         assertNotNull(notification)
-        assertEquals(
-            "👥 Added to Trail Crew",
-            notification.extras.getString(Notification.EXTRA_TITLE)
-        )
+        assertEquals("Added to Trail Crew", notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(notice, notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
         assertNotNull(notification.publicVersion)
@@ -115,6 +115,33 @@ class NotificationManagerTest {
 
         manager.clearNotificationsForSender(groupPeerID)
         assertNull(shadowOf(systemManager).getNotification(id))
+    }
+
+    @Test
+    fun `group removal and admin role notifications format cleanly, redact lockscreen, and clear`() {
+        manager.showGroupRemovedNotification(groupPeerID, "Trail Crew")
+        val removedId = NotificationManager.groupRemovedNotificationId(groupPeerID)
+        val removed = shadowOf(systemManager).getNotification(removedId)
+        assertNotNull(removed)
+        assertEquals("Removed from Trail Crew", removed.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("You were removed from #Trail Crew", removed.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Group update", removed.publicVersion.extras.getString(Notification.EXTRA_TITLE))
+
+        manager.showGroupAdminChangedNotification(groupPeerID, "Trail Crew", isNowAdmin = true)
+        val adminId = NotificationManager.groupAdminNotificationId(groupPeerID)
+        val promoted = shadowOf(systemManager).getNotification(adminId)
+        assertNotNull(promoted)
+        assertEquals("Admin in Trail Crew", promoted.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("You are now a group admin", promoted.extras.getString(Notification.EXTRA_TEXT))
+
+        manager.showGroupAdminChangedNotification(groupPeerID, "Trail Crew", isNowAdmin = false)
+        val demoted = shadowOf(systemManager).getNotification(adminId)
+        assertNotNull(demoted)
+        assertEquals("Admin change in Trail Crew", demoted.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("You are no longer a group admin", demoted.extras.getString(Notification.EXTRA_TEXT))
+
+        manager.clearNotificationsForSender(groupPeerID)
+        assertNull(shadowOf(systemManager).getNotification(adminId))
     }
 
     @Test
@@ -158,7 +185,7 @@ class NotificationManagerTest {
         assertEquals(NotificationManager.CREW_CHECK_IN_CHANNEL_ID, urgent.channelId)
         assertEquals(NotificationCompat.CATEGORY_ALARM, urgent.category)
         assertEquals(
-            "🆘 alice sent SOS · Trail Crew",
+            "alice sent SOS · Trail Crew",
             urgent.extras.getString(Notification.EXTRA_TITLE)
         )
         assertEquals(
@@ -198,16 +225,10 @@ class NotificationManagerTest {
         val routine = shadowOf(systemManager).getNotification(routineId)
         assertNotNull(urgent)
         assertNotNull(routine)
-        assertEquals(
-            "⚠️ alice needs help · Trail Crew",
-            urgent.extras.getString(Notification.EXTRA_TITLE)
-        )
-        assertEquals("📍 bob · Trail Crew", routine.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("alice needs help · Trail Crew", urgent.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("bob · Trail Crew", routine.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("At meetup", routine.extras.getString(Notification.EXTRA_TEXT))
-        assertEquals(
-            "Crew check-in",
-            routine.publicVersion.extras.getString(Notification.EXTRA_TITLE)
-        )
+        assertEquals("Crew check-in", routine.publicVersion.extras.getString(Notification.EXTRA_TITLE))
 
         val launchIntent = shadowOf(routine.contentIntent).savedIntent
         assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PRIVATE_CHAT, false))
@@ -217,6 +238,138 @@ class NotificationManagerTest {
         NotificationManager.acknowledgeConversation(application, groupPeerID)
         assertNull(shadowOf(systemManager).getNotification(urgentId))
         assertNull(shadowOf(systemManager).getNotification(routineId))
+    }
+
+    @Test
+    fun `favorite notification shows mutual and one-way guidance, opens DM, and clears`() {
+        manager.showFavoriteNotification(dmPeerID, "alice", isMutual = false)
+        val favId = NotificationManager.favoriteNotificationId(dmPeerID)
+        val oneWay = shadowOf(systemManager).getNotification(favId)
+        assertNotNull(oneWay)
+        assertEquals("alice favorited you", oneWay.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(
+            "Favorite back to keep messaging over Nostr",
+            oneWay.extras.getString(Notification.EXTRA_TEXT)
+        )
+        assertEquals("New favorite", oneWay.publicVersion.extras.getString(Notification.EXTRA_TITLE))
+
+        manager.showFavoriteNotification(dmPeerID, "alice", isMutual = true)
+        val mutual = shadowOf(systemManager).getNotification(favId)
+        assertNotNull(mutual)
+        assertEquals(
+            "Mutual favorite — you can message over Nostr",
+            mutual.extras.getString(Notification.EXTRA_TEXT)
+        )
+
+        val launchIntent = shadowOf(mutual.contentIntent).savedIntent
+        assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PRIVATE_CHAT, false))
+        assertEquals(dmPeerID, launchIntent.getStringExtra(NotificationManager.EXTRA_PEER_ID))
+
+        manager.clearNotificationsForSender(dmPeerID)
+        assertNull(shadowOf(systemManager).getNotification(favId))
+    }
+
+    @Test
+    fun `place feed notifications suppress when Place Feed is focused in foreground and show when unfocused`() {
+        assertNotNull(
+            systemManager.getNotificationChannel(NotificationManager.PLACE_FEED_CHANNEL_ID)
+        )
+
+        manager.setAppBackgroundState(false)
+        manager.setPlaceFeedVisible(true)
+        manager.showPlaceFeedNotification(
+            placeLabel = "Downtown",
+            senderNickname = "alice",
+            body = "See you there",
+            isReaction = false
+        )
+        assertNull(shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID))
+
+        manager.setPlaceFeedVisible(false)
+        manager.showPlaceFeedNotification(
+            placeLabel = "Downtown",
+            senderNickname = "alice",
+            body = "See you there",
+            isReaction = false
+        )
+        val replyNotif = shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID)
+        assertNotNull(replyNotif)
+        assertEquals(NotificationManager.PLACE_FEED_CHANNEL_ID, replyNotif.channelId)
+        assertEquals("Reply in Downtown", replyNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("alice: See you there", replyNotif.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(
+            "Place Feed activity",
+            replyNotif.publicVersion.extras.getString(Notification.EXTRA_TITLE)
+        )
+        val launchIntent = shadowOf(replyNotif.contentIntent).savedIntent
+        assertTrue(launchIntent.getBooleanExtra(NotificationManager.EXTRA_OPEN_PLACE_FEED, false))
+
+        // Backgrounded with Place Feed still on top still notifies.
+        manager.setPlaceFeedVisible(true)
+        manager.setAppBackgroundState(true)
+        manager.showPlaceFeedNotification(
+            placeLabel = "Downtown",
+            senderNickname = "bob",
+            body = "Original post",
+            isReaction = true,
+            reactionText = "+"
+        )
+        val reactionNotif = shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID)
+        assertNotNull(reactionNotif)
+        assertEquals("Reaction in Downtown", reactionNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("bob reacted + to your post", reactionNotif.extras.getString(Notification.EXTRA_TEXT))
+
+        manager.clearPlaceFeedNotifications()
+        assertNull(shadowOf(systemManager).getNotification(NotificationManager.PLACE_FEED_NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `mesh and geohash reply notifications use clean reply titles without emojis`() {
+        manager.showMeshMentionNotification(
+            senderNickname = "alice",
+            messageContent = "> @bob: are we meeting?\nyes, five minutes",
+            senderPeerID = dmPeerID,
+            isReply = true
+        )
+        val meshNotif = shadowOf(systemManager).getNotification(4000)
+        assertNotNull(meshNotif)
+        assertEquals("Reply in Mesh Chat", meshNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("alice: yes, five minutes", meshNotif.extras.getString(Notification.EXTRA_TEXT))
+
+        manager.showGeohashNotification(
+            geohash = "u4pru",
+            senderNickname = "alice#1234",
+            messageContent = "> @bob#abcd: heading out\non my way",
+            isReply = true
+        )
+        val geoNotif = shadowOf(systemManager).getNotification(3000 + "u4pru".hashCode())
+        assertNotNull(geoNotif)
+        assertEquals("Reply in #u4pru", geoNotif.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("alice#1234: on my way", geoNotif.extras.getString(Notification.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `channel notification matcher distinguishes quoted replies, mentions, and geohash suffixes`() {
+        assertEquals(
+            ChannelAttention.REPLY,
+            ChannelNotificationMatcher.classify("> @alice: hello\nsee you soon", "alice")
+        )
+        assertEquals(
+            ChannelAttention.REPLY,
+            ChannelNotificationMatcher.classify("> @alice#1a2b: hello\nsee you soon", "alice", "1a2b")
+        )
+        assertEquals(
+            ChannelAttention.NONE,
+            ChannelNotificationMatcher.classify("> @alice#9999: hello\nsee you soon", "alice", "1a2b")
+        )
+        assertEquals(
+            ChannelAttention.MENTION,
+            ChannelNotificationMatcher.classify("> @carol: hi\nping @alice#1a2b", "alice", "1a2b")
+        )
+        assertEquals(
+            ChannelAttention.NONE,
+            ChannelNotificationMatcher.classify("ping @alice#9999", "alice", "1a2b")
+        )
     }
 
     @Test

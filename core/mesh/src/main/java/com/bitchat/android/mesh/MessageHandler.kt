@@ -816,6 +816,13 @@ class MessageHandler(private val myPeerID: String, private val appContext: andro
                         senderPeerID = conversationID
                     )
                     delegate?.onMessageReceived(sysPrivate)
+                    if (control.isFavorite) {
+                        delegate?.onPeerFavoritedUs(
+                            conversationID = conversationID,
+                            senderNickname = peerInfo.nickname,
+                            isMutual = rel?.isFavorite == true
+                        )
+                    }
                 } catch (_: Exception) {
                     // Best-effort; public notice already delivered
                 }
@@ -908,4 +915,5 @@ interface MessageHandlerDelegate {
         payload: ByteArray
     ) {}
     fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {}
+    fun onPeerFavoritedUs(conversationID: String, senderNickname: String, isMutual: Boolean) {}
 }

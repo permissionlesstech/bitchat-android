@@ -56,6 +56,7 @@ class NotificationManager(
         private const val CHANNEL_ID = "bitchat_dm_notifications"
         private const val GEOHASH_CHANNEL_ID = "bitchat_geohash_notifications"
         internal const val CREW_CHECK_IN_CHANNEL_ID = "bitchat_crew_checkin_notifications"
+        internal const val PLACE_FEED_CHANNEL_ID = "bitchat_place_feed_notifications"
         private const val GROUP_KEY_DM = "bitchat_dm_group"
         private const val GROUP_KEY_GEOHASH = "bitchat_geohash_group"
         private const val NOTIFICATION_REQUEST_CODE = 1000
@@ -63,14 +64,19 @@ class NotificationManager(
         private const val GROUP_INVITE_NOTIFICATION_REQUEST_CODE = 5000
         private const val CREW_CHECK_IN_NOTIFICATION_REQUEST_CODE = 6000
         private const val CREW_URGENT_NOTIFICATION_REQUEST_CODE = 7000
+        private const val GROUP_EVENT_NOTIFICATION_REQUEST_CODE = 8000
+        private const val FAVORITE_NOTIFICATION_REQUEST_CODE = 9000
+        private const val PLACE_FEED_NOTIFICATION_REQUEST_CODE = 9500
         private const val SUMMARY_NOTIFICATION_ID = 999
-      private const val GEOHASH_SUMMARY_NOTIFICATION_ID = 998
+        private const val GEOHASH_SUMMARY_NOTIFICATION_ID = 998
+        internal const val PLACE_FEED_NOTIFICATION_ID = 4001
         private const val MAX_MESSAGES_IN_NOTIFICATION = 25
 
         // Intent extras for notification handling
         const val EXTRA_OPEN_PRIVATE_CHAT = "open_private_chat"
         const val EXTRA_OPEN_GEOHASH_CHAT = "open_geohash_chat"
         const val EXTRA_OPEN_CREW_RADAR = "open_crew_radar"
+        const val EXTRA_OPEN_PLACE_FEED = "open_place_feed"
         const val EXTRA_PEER_ID = "peer_id"
         const val EXTRA_SENDER_NICKNAME = "sender_nickname"
         const val EXTRA_GEOHASH = "geohash"
@@ -82,6 +88,15 @@ class NotificationManager(
 
         internal fun groupInviteNotificationId(conversationID: String): Int =
             "group_invite:$conversationID".hashCode()
+
+        internal fun groupAdminNotificationId(conversationID: String): Int =
+            "group_admin:$conversationID".hashCode()
+
+        internal fun groupRemovedNotificationId(conversationID: String): Int =
+            "group_removed:$conversationID".hashCode()
+
+        internal fun favoriteNotificationId(conversationID: String): Int =
+            "favorite:$conversationID".hashCode()
 
         internal fun crewCheckInNotificationId(conversationID: String, isUrgent: Boolean): Int =
             (if (isUrgent) "crew_urgent:" else "crew_checkin:").plus(conversationID).hashCode()
@@ -101,6 +116,8 @@ class NotificationManager(
                 val compat = NotificationManagerCompat.from(context)
                 compat.cancel(canonicalID.hashCode())
                 compat.cancel(groupInviteNotificationId(canonicalID))
+                compat.cancel(groupAdminNotificationId(canonicalID))
+                compat.cancel(favoriteNotificationId(canonicalID))
                 compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = false))
                 compat.cancel(crewCheckInNotificationId(canonicalID, isUrgent = true))
             }
@@ -125,11 +142,15 @@ class NotificationManager(
     @Volatile
     private var currentGeohash: String? = null
 
+    @Volatile
+    private var isPlaceFeedVisible = false
+
     data class PendingNotification(
         val senderPeerID: String,
         val senderNickname: String, 
         val messageContent: String,
-        val timestamp: Long
+        val timestamp: Long,
+        val isReply: Boolean = false
     )
 
     data class GeohashNotification(
@@ -139,7 +160,8 @@ class NotificationManager(
         val timestamp: Long,
         val isMention: Boolean,
         val isFirstMessage: Boolean,
-        val locationName: String? = null
+        val locationName: String? = null,
+        val isReply: Boolean = false
     )
 
     init {
@@ -187,6 +209,21 @@ class NotificationManager(
                 setShowBadge(true)
             }
             systemNotificationManager.createNotificationChannel(crewChannel)
+
+            // Place Feed notifications channel
+            val placeFeedName = text(R.string.notification_channel_place_feed)
+            val placeFeedDescription =
+                text(R.string.notification_channel_place_feed_description)
+            val placeFeedChannel = NotificationChannel(
+                PLACE_FEED_CHANNEL_ID,
+                placeFeedName,
+                AndroidNotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = placeFeedDescription
+                enableVibration(true)
+                setShowBadge(true)
+            }
+            systemNotificationManager.createNotificationChannel(placeFeedChannel)
         }
     }
 
@@ -213,7 +250,25 @@ class NotificationManager(
      */
     fun setCurrentGeohash(geohash: String?) {
         currentGeohash = geohash
+        NotificationFocusState.currentGeohash = geohash
         Log.d(TAG, "Current geohash changed")
+    }
+
+    fun setPlaceFeedVisible(visible: Boolean) {
+        isPlaceFeedVisible = visible
+        NotificationFocusState.isPlaceFeedVisible = visible
+    }
+
+    /**
+     * Synchronizes this manager instance with process-wide UI focus state before posting from a
+     * background or service-owned runtime.
+     */
+    fun syncFocusFromApp() {
+        isAppInBackground = NotificationFocusState.isAppInBackground()
+        currentPrivateChatPeer = NotificationFocusState.currentPrivateChatPeer()
+            ?.let(ContactDirectory::canonicalConversationId)
+        currentGeohash = NotificationFocusState.currentGeohash
+        isPlaceFeedVisible = NotificationFocusState.isPlaceFeedVisible
     }
 
     /**
@@ -533,7 +588,6 @@ class NotificationManager(
             CrewCheckInStatus.AT_MEETUP ->
                 text(
                     R.string.notification_crew_checkin_title,
-                    checkIn.status.emoji,
                     senderNickname,
                     groupName
                 )
@@ -588,6 +642,223 @@ class NotificationManager(
         CrewCheckInStatus.AT_MEETUP -> R.string.crew_status_at_meetup
         CrewCheckInStatus.NEED_HELP -> R.string.crew_status_need_help
         CrewCheckInStatus.SOS -> R.string.crew_status_sos
+    }
+
+    /**
+     * Show a notification when the user is removed from a private group.
+     */
+    fun showGroupRemovedNotification(groupPeerID: String, groupName: String) {
+        val conversationID = ContactDirectory.canonicalConversationId(groupPeerID)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            GROUP_EVENT_NOTIFICATION_REQUEST_CODE + conversationID.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val title = text(R.string.notification_group_removed_title, groupName)
+        val body = text(R.string.notification_group_removed_body, groupName)
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_group_update_redacted_title))
+            .setContentText(text(R.string.notification_content_hidden))
+            .build()
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+
+        notifySafely(groupRemovedNotificationId(conversationID), builder.build())
+    }
+
+    /**
+     * Show a notification when the user's admin status in a private group changes.
+     */
+    fun showGroupAdminChangedNotification(
+        groupPeerID: String,
+        groupName: String,
+        isNowAdmin: Boolean
+    ) {
+        val conversationID = ContactDirectory.canonicalConversationId(groupPeerID)
+        if (isConversationMuted(conversationID)) return
+        val shouldNotify = isAppInBackground || currentPrivateChatPeer != conversationID
+        if (!shouldNotify) return
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
+            putExtra(EXTRA_PEER_ID, conversationID)
+            putExtra(EXTRA_SENDER_NICKNAME, groupName)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            GROUP_EVENT_NOTIFICATION_REQUEST_CODE + conversationID.hashCode() + 1,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val title = text(
+            if (isNowAdmin) R.string.notification_group_admin_promoted_title
+            else R.string.notification_group_admin_demoted_title,
+            groupName
+        )
+        val body = text(
+            if (isNowAdmin) R.string.notification_group_admin_promoted_body
+            else R.string.notification_group_admin_demoted_body
+        )
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_group_update_redacted_title))
+            .setContentText(text(R.string.notification_content_hidden))
+            .build()
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+
+        notifySafely(groupAdminNotificationId(conversationID), builder.build())
+    }
+
+    /**
+     * Show a notification when another peer adds us as a favorite.
+     */
+    fun showFavoriteNotification(
+        conversationID: String,
+        senderNickname: String,
+        isMutual: Boolean
+    ) {
+        val canonicalID = ContactDirectory.canonicalConversationId(conversationID)
+        if (isConversationMuted(canonicalID)) return
+        val shouldNotify = isAppInBackground || currentPrivateChatPeer != canonicalID
+        if (!shouldNotify) return
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PRIVATE_CHAT, true)
+            putExtra(EXTRA_PEER_ID, canonicalID)
+            putExtra(EXTRA_SENDER_NICKNAME, senderNickname)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            FAVORITE_NOTIFICATION_REQUEST_CODE + canonicalID.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val title = text(R.string.notification_favorite_title, senderNickname)
+        val body = text(
+            if (isMutual) R.string.notification_favorite_body_mutual
+            else R.string.notification_favorite_body_one_way
+        )
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_favorite_redacted_title))
+            .setContentText(text(R.string.notification_content_hidden))
+            .build()
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+
+        notifySafely(favoriteNotificationId(canonicalID), builder.build())
+    }
+
+    /**
+     * Show a notification for a live reply or reaction to one of the user's Place Feed posts.
+     * Suppressed whenever Place Feed is currently visible in the foreground.
+     */
+    fun showPlaceFeedNotification(
+        placeLabel: String,
+        senderNickname: String,
+        body: String,
+        isReaction: Boolean,
+        reactionText: String? = null
+    ) {
+        val shouldNotify = isAppInBackground || !isPlaceFeedVisible
+        if (!shouldNotify) {
+            Log.d(TAG, "Skipping Place Feed notification while Place Feed is focused")
+            return
+        }
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_PLACE_FEED, true)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            PLACE_FEED_NOTIFICATION_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val title = text(
+            if (isReaction) R.string.notification_place_feed_reaction_title
+            else R.string.notification_place_feed_reply_title,
+            placeLabel
+        )
+        val contentText = if (isReaction && !reactionText.isNullOrBlank()) {
+            text(R.string.notification_place_feed_reaction_body, senderNickname, reactionText)
+        } else {
+            "$senderNickname: ${MessageReplyCodec.bodyOf(body)}"
+        }
+        val publicVersion = NotificationCompat.Builder(context, PLACE_FEED_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_place_feed_redacted_title))
+            .setContentText(text(R.string.notification_content_hidden))
+            .build()
+
+        val builder = NotificationCompat.Builder(context, PLACE_FEED_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+
+        notifySafely(PLACE_FEED_NOTIFICATION_ID, builder.build())
+    }
+
+    fun clearPlaceFeedNotifications() {
+        notificationManager.cancel(PLACE_FEED_NOTIFICATION_ID)
     }
 
     fun showVerificationNotification(title: String, body: String, peerID: String? = null) {
@@ -654,7 +925,7 @@ class NotificationManager(
 
         // Add inbox style showing recent senders
         val style = NotificationCompat.InboxStyle()
-            .setBigContentTitle(context.getString(R.string.notification_new_location_messages))
+            .setBigContentTitle(text(R.string.notification_new_messages))
             
         pendingNotifications.entries.take(5).forEach { (peerID, notifications) ->
             val latestNotif = notifications.last()
@@ -692,6 +963,8 @@ class NotificationManager(
         }
         notificationManager.cancel(conversationID.hashCode())
         notificationManager.cancel(groupInviteNotificationId(conversationID))
+        notificationManager.cancel(groupAdminNotificationId(conversationID))
+        notificationManager.cancel(favoriteNotificationId(conversationID))
         notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = false))
         notificationManager.cancel(crewCheckInNotificationId(conversationID, isUrgent = true))
 
@@ -719,7 +992,7 @@ class NotificationManager(
     }
 
     /**
-     * Show a notification for a geohash message with mention or first message
+     * Show a notification for a geohash message with mention, reply, or first message
      */
     fun showGeohashNotification(
         geohash: String,
@@ -727,7 +1000,8 @@ class NotificationManager(
         messageContent: String,
         isMention: Boolean = false,
         isFirstMessage: Boolean = false,
-        locationName: String? = null
+        locationName: String? = null,
+        isReply: Boolean = false
     ) {
         // Only show notifications if app is in background OR user is not viewing this specific geohash
         val shouldNotify = isAppInBackground || (!isAppInBackground && currentGeohash != geohash)
@@ -737,7 +1011,7 @@ class NotificationManager(
             return
         }
 
-        Log.d(TAG, "Showing geohash notification (mention: $isMention, first: $isFirstMessage)")
+        Log.d(TAG, "Showing geohash notification (mention: $isMention, reply: $isReply, first: $isFirstMessage)")
 
         val notification = GeohashNotification(
             geohash = geohash,
@@ -746,7 +1020,8 @@ class NotificationManager(
             timestamp = System.currentTimeMillis(),
             isMention = isMention,
             isFirstMessage = isFirstMessage,
-            locationName = locationName
+            locationName = locationName,
+            isReply = isReply
         )
 
         // Add to pending notifications for this geohash
@@ -768,6 +1043,7 @@ class NotificationManager(
         val latestNotification = notifications.last()
         val messageCount = notifications.size
         val mentionCount = notifications.count { it.isMention }
+        val replyCount = notifications.count { it.isReply }
         val firstMessageCount = notifications.count { it.isFirstMessage }
 
         // Create intent to open the specific geohash chat
@@ -787,17 +1063,32 @@ class NotificationManager(
         // Build notification content with location name if available
         val geohashDisplay = latestNotification.locationName?.let { "$it (#$geohash)" } ?: "#$geohash"
         val contentTitle = when {
-            mentionCount > 0 && firstMessageCount > 0 && messageCount > 1 -> context.getString(R.string.notification_mentions_in_more, geohashDisplay, messageCount - 1)
-            mentionCount > 0 -> if (mentionCount == 1) context.getString(R.string.notification_mentions_in, geohashDisplay) else context.getString(R.string.notification_mentions_in_plural, mentionCount, geohashDisplay)
-            firstMessageCount > 0 -> context.getString(R.string.notification_new_activity_in, geohashDisplay)
-            else -> context.getString(R.string.notification_messages_in, geohashDisplay)
+            replyCount > 0 && mentionCount == 0 && messageCount == 1 ->
+                text(R.string.notification_geohash_reply_in, geohashDisplay)
+            mentionCount > 0 && firstMessageCount > 0 && messageCount > 1 ->
+                text(R.string.notification_mentions_in_more, geohashDisplay, messageCount - 1)
+            mentionCount + replyCount > 0 -> {
+                val attentionCount = mentionCount + replyCount
+                if (attentionCount == 1) text(R.string.notification_mentions_in, geohashDisplay)
+                else text(R.string.notification_mentions_in_plural, attentionCount, geohashDisplay)
+            }
+            firstMessageCount > 0 -> text(R.string.notification_new_activity_in, geohashDisplay)
+            else -> text(R.string.notification_messages_in, geohashDisplay)
         }
 
         val contentText = when {
-            latestNotification.isMention -> "${latestNotification.senderNickname}: ${latestNotification.messageContent}"
-            latestNotification.isFirstMessage -> context.getString(R.string.notification_joined_conversation, latestNotification.senderNickname)
+            latestNotification.isMention || latestNotification.isReply ->
+                "${latestNotification.senderNickname}: ${latestNotification.messageContent}"
+            latestNotification.isFirstMessage ->
+                text(R.string.notification_joined_conversation, latestNotification.senderNickname)
             else -> "${latestNotification.senderNickname}: ${latestNotification.messageContent}"
         }
+
+        val publicVersion = NotificationCompat.Builder(context, GEOHASH_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text(R.string.notification_new_location_messages))
+            .setContentText(text(R.string.notification_content_hidden))
+            .build()
 
         val builder = NotificationCompat.Builder(context, GEOHASH_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -805,8 +1096,16 @@ class NotificationManager(
             .setContentText(contentText)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            .setPriority(if (latestNotification.isMention) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(
+                if (latestNotification.isMention || latestNotification.isReply) {
+                    NotificationCompat.PRIORITY_HIGH
+                } else {
+                    NotificationCompat.PRIORITY_DEFAULT
+                }
+            )
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setShowWhen(true)
             .setWhen(latestNotification.timestamp)
 
@@ -822,12 +1121,7 @@ class NotificationManager(
 
             // Show last few messages in expanded view
             notifications.takeLast(5).forEach { notif ->
-                val prefix = when {
-                    notif.isMention -> "💬 "
-                    notif.isFirstMessage -> "👋 "
-                    else -> ""
-                }
-                style.addLine("$prefix${notif.senderNickname}: ${notif.messageContent}")
+                style.addLine("${notif.senderNickname}: ${notif.messageContent}")
             }
 
             if (messageCount > 5) {
@@ -892,7 +1186,7 @@ class NotificationManager(
 
         // Add inbox style showing recent geohashes
         val style = NotificationCompat.InboxStyle()
-            .setBigContentTitle(context.getString(R.string.notification_new_messages))
+            .setBigContentTitle(text(R.string.notification_new_location_messages))
 
         pendingGeohashNotifications.entries.take(5).forEach { (geohash, notifications) ->
             val mentionCount = notifications.count { it.isMention }
@@ -943,12 +1237,13 @@ class NotificationManager(
     }
 
     /**
-     * Show a notification for a mesh mention (@username format)
+     * Show a notification for a mesh mention (`@username`) or quoted reply to one of our messages.
      */
     fun showMeshMentionNotification(
         senderNickname: String,
         messageContent: String,
-        senderPeerID: String? = null
+        senderPeerID: String? = null,
+        isReply: Boolean = false
     ) {
         // Only show notifications if app is in background OR user is not viewing mesh chat
         // User is viewing mesh chat when: not in private chat AND not in geohash chat
@@ -960,7 +1255,7 @@ class NotificationManager(
             return
         }
 
-        Log.d(TAG, "Showing mesh mention notification from $senderNickname")
+        Log.d(TAG, "Showing mesh notification (reply=$isReply) from $senderNickname")
 
         // Use a special key for mesh mentions to group them together
         val meshMentionKey = "mesh_mentions"
@@ -968,7 +1263,8 @@ class NotificationManager(
             senderPeerID = senderPeerID ?: meshMentionKey,
             senderNickname = senderNickname,
             messageContent = MessageReplyCodec.bodyOf(messageContent),
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            isReply = isReply
         )
 
         // Add to pending notifications for mesh mentions
@@ -989,6 +1285,7 @@ class NotificationManager(
 
         val latestNotification = notifications.last()
         val messageCount = notifications.size
+        val hasReply = notifications.any { it.isReply }
 
         // Create intent to open the mesh chat (no specific peer, just main chat)
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -1004,10 +1301,15 @@ class NotificationManager(
         )
 
         // Build notification content
-        val contentTitle = if (messageCount == 1) {
-            context.getString(R.string.notification_mesh_mention_title_singular)
-        } else {
-            context.getString(R.string.notification_mesh_mention_title_plural, messageCount)
+        val contentTitle = when {
+            messageCount == 1 && latestNotification.isReply ->
+                text(R.string.notification_mesh_reply_title_singular)
+            messageCount == 1 ->
+                text(R.string.notification_mesh_mention_title_singular)
+            hasReply ->
+                text(R.string.notification_mesh_reply_title_plural, messageCount)
+            else ->
+                text(R.string.notification_mesh_mention_title_plural, messageCount)
         }
 
         val contentText = "${latestNotification.senderNickname}: ${latestNotification.messageContent}"
