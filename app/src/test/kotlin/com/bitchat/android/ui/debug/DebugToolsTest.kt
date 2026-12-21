@@ -42,6 +42,18 @@ class DebugToolsTest {
         assertEquals(20, sampler.series.getValue("a").sum())
     }
 
+    @Test
+    fun `reset drops stale history and re-baselines so resumed traffic is not a spike`() {
+        val sampler = RateSampler(window = 4)
+        sampler.sample(mapOf("a" to 10L))
+        assertEquals(listOf(0, 0, 0, 5), sampler.sample(mapOf("a" to 15L))["a"])
+
+        sampler.reset()
+        assertTrue(sampler.series.isEmpty())
+        assertTrue(sampler.sample(mapOf("a" to 500L)).isEmpty())
+        assertEquals(listOf(0, 0, 0, 2), sampler.sample(mapOf("a" to 502L))["a"])
+    }
+
     // MARK: - Topology
 
     private fun graph(vararg ids: String, edges: List<GraphEdge> = emptyList()) = MeshGraphState().apply {

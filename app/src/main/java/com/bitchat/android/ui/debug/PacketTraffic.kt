@@ -60,6 +60,11 @@ internal class RateSampler(private val window: Int = TRAFFIC_WINDOW) {
     var series: Map<String, List<Int>> = emptyMap()
         private set
 
+    fun reset() {
+        previous = null
+        series = emptyMap()
+    }
+
     fun sample(totals: Map<String, Long>): Map<String, List<Int>> {
         // The first sample only sets the baseline: older packets have no known time.
         val baseline = previous ?: totals
@@ -92,6 +97,14 @@ internal class TrafficHistory {
         private set
     var outgoing by mutableStateOf(emptyMap<TrafficGrouping, TrafficData>())
         private set
+
+    /** Drop stale samples and baseline when polling pauses (e.g. app backgrounded). */
+    fun reset() {
+        incomingSamplers.values.forEach(RateSampler::reset)
+        outgoingSamplers.values.forEach(RateSampler::reset)
+        incoming = emptyMap()
+        outgoing = emptyMap()
+    }
 
     /** Call once per second. Pass [refresh] = false when stats were already refreshed off-main. */
     fun sample(manager: DebugSettingsManager, refresh: Boolean = true) {

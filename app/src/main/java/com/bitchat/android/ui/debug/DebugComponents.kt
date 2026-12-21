@@ -275,9 +275,17 @@ internal fun DebugSlider(
     val interactionSource = remember { MutableInteractionSource() }
     var draft by remember(value) { mutableStateOf<Int?>(null) }
     LaunchedEffect(interactionSource) {
+        var dragging = false
         interactionSource.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Cancel || interaction is DragInteraction.Cancel) {
-                draft = null
+            when (interaction) {
+                is DragInteraction.Start -> dragging = true
+                is DragInteraction.Stop -> dragging = false
+                is DragInteraction.Cancel -> {
+                    dragging = false
+                    draft = null
+                }
+                // Only clear on PressCancel when a drag did not take over the gesture.
+                is PressInteraction.Cancel -> if (!dragging) draft = null
             }
         }
     }

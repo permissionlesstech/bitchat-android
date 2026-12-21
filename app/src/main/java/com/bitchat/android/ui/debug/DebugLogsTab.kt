@@ -172,7 +172,8 @@ private fun TorStatusCard() {
                 DebugCaption(
                     when {
                         status.mode == TorMode.OFF -> stringResource(R.string.debug_tor_off_hint)
-                        port != null -> stringResource(R.string.debug_tor_socks_fmt, port)
+                        status.state != ArtiTorManager.TorState.ERROR && port != null ->
+                            stringResource(R.string.debug_tor_socks_fmt, port)
                         else -> stringResource(R.string.about_tor_route)
                     }
                 )

@@ -73,15 +73,19 @@ fun DebugSettingsSheet(
             try {
                 while (true) {
                     val snapshot = pollDebugState(manager, meshService)
-                    val mergedPeers = knownPeerByAddress + snapshot.peerByAddress
-                    if (mergedPeers != knownPeerByAddress) knownPeerByAddress = mergedPeers
-                    val mergedNicks = knownNicknames + snapshot.nicknames
-                    if (mergedNicks != knownNicknames) knownNicknames = mergedNicks
+                    if (snapshot.peerByAddress.any { (k, v) -> knownPeerByAddress[k] != v }) {
+                        knownPeerByAddress = knownPeerByAddress + snapshot.peerByAddress
+                    }
+                    if (snapshot.nicknames.any { (k, v) -> knownNicknames[k] != v }) {
+                        knownNicknames = knownNicknames + snapshot.nicknames
+                    }
                     traffic.sample(manager, refresh = false)
                     delay(1_000L)
                 }
             } finally {
                 manager.setDebugSheetVisible(false)
+                // Packets arriving while backgrounded have no per-second timing; avoid a resume spike.
+                traffic.reset()
             }
         }
     }
