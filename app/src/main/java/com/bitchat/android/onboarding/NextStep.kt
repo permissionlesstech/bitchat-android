@@ -15,14 +15,17 @@ sealed interface OnboardingStep {
 /**
  * Pure decision function mapping a [Readiness] snapshot to the next required onboarding step.
  *
- * - First-time users explain & request permissions before being asked to toggle Bluetooth,
- *   Location, or Battery Optimization.
+ * - First-time users with missing permissions explain & request them before being asked to toggle Bluetooth,
+ *   Location, or Battery Optimization. The explanation is skipped when nothing is left to request.
  * - Returning users check Bluetooth (unless BLE is disabled or skipped for this session),
  *   Location services, Battery Optimization (unless previously skipped), runtime/optional
  *   permissions, and optional background location (unless granted or previously skipped).
  */
 fun nextStep(readiness: Readiness): OnboardingStep {
-    if (readiness.isFirstTimeLaunch) {
+    val hasPermissionsToRequest =
+        !readiness.requiredPermissionsGranted || readiness.hasUnrequestedOptionalPermissions
+
+    if (readiness.isFirstTimeLaunch && hasPermissionsToRequest) {
         return OnboardingStep.PermissionExplanation(readiness.permissionCategories)
     }
 
@@ -38,7 +41,7 @@ fun nextStep(readiness: Readiness): OnboardingStep {
         return OnboardingStep.BatteryOptimizationCheck(readiness.batteryOptimization)
     }
 
-    if (!readiness.requiredPermissionsGranted || readiness.hasUnrequestedOptionalPermissions) {
+    if (hasPermissionsToRequest) {
         return OnboardingStep.PermissionExplanation(readiness.permissionCategories)
     }
 

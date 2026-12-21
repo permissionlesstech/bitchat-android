@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bitchat.android.ui.BitchatScreenContainer
 
 /**
@@ -119,11 +120,15 @@ fun OnboardingRouteContent(
         }
     }
 
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onAction(OnboardingAction.Resumed)
+        onPauseOrDispose {}
+    }
+
     BitchatScreenContainer(modifier = modifier) {
         val contentModifier = Modifier.fillMaxSize()
         when (val state = uiState) {
-            OnboardingUiState.Checking,
-            OnboardingUiState.PermissionRequesting -> {
+            OnboardingUiState.Checking -> {
                 InitializingScreen(modifier = contentModifier)
             }
             is OnboardingUiState.BluetoothCheck -> {
@@ -131,7 +136,6 @@ fun OnboardingRouteContent(
                     modifier = contentModifier,
                     status = state.status,
                     onEnableBluetooth = { viewModel.onAction(OnboardingAction.EnableBluetooth) },
-                    onRetry = { viewModel.onAction(OnboardingAction.RetryBluetooth) },
                     onSkip = { viewModel.onAction(OnboardingAction.SkipBluetooth) },
                     isLoading = state.isLoading
                 )
@@ -141,7 +145,6 @@ fun OnboardingRouteContent(
                     modifier = contentModifier,
                     status = state.status,
                     onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
-                    onRetry = { viewModel.onAction(OnboardingAction.RetryLocation) },
                     isLoading = state.isLoading
                 )
             }
@@ -152,7 +155,6 @@ fun OnboardingRouteContent(
                     onDisableBatteryOptimization = {
                         viewModel.onAction(OnboardingAction.DisableBatteryOptimization)
                     },
-                    onRetry = { viewModel.onAction(OnboardingAction.RetryBatteryOptimization) },
                     onSkip = { viewModel.onAction(OnboardingAction.SkipBatteryOptimization) },
                     isLoading = state.isLoading
                 )
@@ -164,11 +166,18 @@ fun OnboardingRouteContent(
                     onContinue = { viewModel.onAction(OnboardingAction.ContinuePermissions) }
                 )
             }
+            is OnboardingUiState.PermissionRequesting -> {
+                PermissionExplanationScreen(
+                    modifier = contentModifier,
+                    permissionCategories = state.categories,
+                    onContinue = {},
+                    isRequesting = true
+                )
+            }
             OnboardingUiState.BackgroundLocation -> {
                 BackgroundLocationPermissionScreen(
                     modifier = contentModifier,
                     onContinue = { viewModel.onAction(OnboardingAction.ContinueBackgroundLocation) },
-                    onRetry = { viewModel.onAction(OnboardingAction.RetryBackgroundLocation) },
                     onSkip = { viewModel.onAction(OnboardingAction.SkipBackgroundLocation) }
                 )
             }

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import com.bitchat.android.R
 
@@ -255,10 +256,8 @@ class PermissionManager(private val context: Context) {
         categories.add(
             PermissionCategory(
                 type = PermissionType.NEARBY_DEVICES,
-                description = "Required to discover bitchat users via Bluetooth",
                 permissions = bluetoothPermissions,
-                isGranted = bluetoothPermissions.all { isPermissionGranted(it) },
-                systemDescription = "Allow bitchat to connect to nearby devices"
+                isGranted = bluetoothPermissions.all { isPermissionGranted(it) }
             )
         )
 
@@ -271,10 +270,8 @@ class PermissionManager(private val context: Context) {
         categories.add(
             PermissionCategory(
                 type = PermissionType.PRECISE_LOCATION,
-                description = "Required by Android to discover nearby bitchat users via Bluetooth",
                 permissions = locationPermissions,
-                isGranted = locationPermissions.all { isPermissionGranted(it) },
-                systemDescription = "bitchat needs this to scan for nearby devices"
+                isGranted = locationPermissions.all { isPermissionGranted(it) }
             )
         )
 
@@ -284,10 +281,8 @@ class PermissionManager(private val context: Context) {
             categories.add(
                 PermissionCategory(
                     type = PermissionType.WIFI_AWARE,
-                    description = "Enable Wi‑Fi Aware to discover and connect to nearby bitchat users over Wi‑Fi.",
                     permissions = wifiAwarePermissions,
-                    isGranted = wifiAwarePermissions.all { isPermissionGranted(it) },
-                    systemDescription = "Allow bitchat to discover nearby Wi‑Fi devices"
+                    isGranted = wifiAwarePermissions.all { isPermissionGranted(it) }
                 )
             )
         }
@@ -297,10 +292,8 @@ class PermissionManager(private val context: Context) {
             categories.add(
                 PermissionCategory(
                     type = PermissionType.BACKGROUND_LOCATION,
-                    description = context.getString(R.string.perm_background_location_desc),
                     permissions = backgroundPermission,
-                    isGranted = backgroundPermission.all { isPermissionGranted(it) },
-                    systemDescription = context.getString(R.string.perm_background_location_system)
+                    isGranted = backgroundPermission.all { isPermissionGranted(it) }
                 )
             )
         }
@@ -310,25 +303,19 @@ class PermissionManager(private val context: Context) {
             categories.add(
                 PermissionCategory(
                     type = PermissionType.NOTIFICATIONS,
-                    description = "Receive notifications when you receive private messages",
                     permissions = listOf(Manifest.permission.POST_NOTIFICATIONS),
-                    isGranted = isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS),
-                    systemDescription = "Allow bitchat to send you notifications"
+                    isGranted = isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
                 )
             )
         }
-
-        // Microphone category removed from onboarding
 
         // Battery optimization category (if applicable)
         if (isBatteryOptimizationSupported()) {
             categories.add(
                 PermissionCategory(
-                    type = PermissionType.BATTERY_OPTIMIZATION,
-                    description = "Disable battery optimization to ensure bitchat runs reliably in the background and maintains mesh network connections",
+                    type = PermissionType.BACKGROUND_ACTIVITY,
                     permissions = listOf("BATTERY_OPTIMIZATION"), // Custom identifier
-                    isGranted = isBatteryOptimizationDisabled(),
-                    systemDescription = "Allow bitchat to run without battery restrictions"
+                    isGranted = isBatteryOptimizationDisabled()
                 )
             )
         }
@@ -348,7 +335,7 @@ class PermissionManager(private val context: Context) {
             appendLine()
             
             getCategorizedPermissions().forEach { category ->
-                appendLine("${category.type.nameValue}: ${if (category.isGranted) "✅ GRANTED" else "❌ MISSING"}")
+                appendLine("${category.type.name}: ${if (category.isGranted) "✅ GRANTED" else "❌ MISSING"}")
                 category.permissions.forEach { permission ->
                     val granted = isPermissionGranted(permission)
                     appendLine("  - ${permission.substringAfterLast(".")}: ${if (granted) "✅" else "❌"}")
@@ -375,23 +362,19 @@ class PermissionManager(private val context: Context) {
 }
 
 /**
- * Data class representing a category of related permissions
+ * A group of related permissions shown as one row during onboarding
  */
 data class PermissionCategory(
     val type: PermissionType,
-    val description: String,
     val permissions: List<String>,
-    val isGranted: Boolean,
-    val systemDescription: String
+    val isGranted: Boolean
 )
 
-enum class PermissionType(val nameValue: String) {
-    NEARBY_DEVICES("Nearby Devices"),
-    PRECISE_LOCATION("Precise Location"),
-    BACKGROUND_LOCATION("Background Location"),
-    MICROPHONE("Microphone"),
-    NOTIFICATIONS("Notifications"),
-    WIFI_AWARE("Wi‑Fi Aware"),
-    BATTERY_OPTIMIZATION("Battery Optimization"),
-    OTHER("Other")
+enum class PermissionType(@StringRes val title: Int, @StringRes val description: Int) {
+    NEARBY_DEVICES(R.string.perm_type_nearby_devices, R.string.perm_nearby_devices_desc),
+    PRECISE_LOCATION(R.string.perm_type_precise_location, R.string.perm_location_desc),
+    WIFI_AWARE(R.string.perm_type_wifi_aware, R.string.perm_wifi_aware_desc),
+    BACKGROUND_LOCATION(R.string.perm_type_background_location, R.string.perm_background_location_desc),
+    NOTIFICATIONS(R.string.perm_type_notifications, R.string.perm_notifications_desc),
+    BACKGROUND_ACTIVITY(R.string.perm_type_background_activity, R.string.perm_background_activity_desc)
 }
