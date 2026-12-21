@@ -26,19 +26,12 @@
     <!-- Tối ưu hóa pin -->
     <string name="battery_optimization_detected">Đã phát hiện tối ưu hóa pin</string>
     <string name="battery_optimization_disabled">Tối ưu hóa pin đã tắt</string>
-    <string name="battery_optimization_not_required">Không cần tối ưu hóa pin</string>
     <string name="battery_optimization_checking">Đang kiểm tra tối ưu hóa pin</string>
     <string name="battery_optimization_why_disable">Tại sao nên tắt tối ưu hóa pin?</string>
     <string name="battery_optimization_explanation">bitchat chạy nền để duy trì kết nối mesh với các thiết bị gần đó. Tối ưu hóa pin có thể làm gián đoạn các kết nối này, gây ra tin nhắn bị trễ hoặc mất.\n\nTắt tối ưu hóa pin đảm bảo liên lạc ngang hàng đáng tin cậy.</string>
     <string name="battery_optimization_disable_button">Tắt tối ưu hóa pin</string>
     <string name="battery_optimization_note">Lưu ý: Bạn có thể thay đổi điều này sau trong Android Settings &gt; Apps &gt; bitchat &gt; Battery.</string>
     <string name="battery_optimization_not_supported_explanation">Thiết bị của bạn không cần cài đặt tối ưu hóa pin. bitchat sẽ chạy bình thường.</string>
-    <string name="battery_optimization_not_supported_message">Thiết bị của bạn không cần cài đặt tối ưu hóa pin. bitchat sẽ chạy bình thường.</string>
-    <string name="battery_optimization_success_message">bitchat có thể chạy đáng tin cậy trong nền</string>
-    <string name="battery_optimization_benefits">• Gửi tin nhắn đáng tin cậy\n• Duy trì kết nối mesh\n• Chuyển tiếp tin nhắn nền\n• Ngăn ngừa mất kết nối</string>
-    <string name="battery_optimization_check_again">Kiểm tra lại</string>
-    <string name="battery_optimization_skip">Bỏ qua ngay</string>
-    <string name="battery_optimization_continue">Tiếp tục</string>
     <string name="retry">Thử lại</string>
     <string name="skip">Bỏ qua</string>
 
@@ -129,14 +122,6 @@
 
     <!-- Mô tả nội dung chung -->
     <string name="cd_warning">Cảnh báo</string>
-    <string name="cd_location_services">Dịch vụ vị trí</string>
-    <string name="cd_privacy">Quyền riêng tư</string>
-    <string name="cd_error">Lỗi</string>
-    <string name="cd_battery_optimization">Tối ưu hóa pin</string>
-    <string name="cd_benefits">Lợi ích</string>
-    <string name="cd_checking_battery_optimization">Đang kiểm tra tối ưu hóa pin</string>
-    <string name="cd_not_supported_battery_optimization">Tối ưu hóa pin không được hỗ trợ</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Tin nhắn chưa đọc</string>
     <string name="cd_open_map">Mở bản đồ</string>
     <string name="cd_remove_bookmark">Xóa bookmark</string>
@@ -156,7 +141,6 @@
     <string name="cd_save_current_image">Lưu hình ảnh hiện tại</string>
     <string name="cd_close">Đóng</string>
     <string name="cd_image_index_of">Hình ảnh %1$d trong %2$d</string>
-    <string name="cd_privacy_protected">Quyền riêng tư được bảo vệ</string>
     <string name="cd_record_voice">Ghi tin nhắn thoại</string>
     <string name="cd_offline_mesh_chat">Trò chuyện Mesh ngoại tuyến</string>
     <string name="cd_online_geohash_channels">Kênh Geohash trực tuyến</string>
@@ -249,38 +233,14 @@
 
     <!-- Màn hình onboarding -->
     <string name="location_services_required">Yêu cầu dịch vụ vị trí</string>
-    <string name="privacy_first">Quyền riêng tư trước tiên</string>
-    <string name="location_explanation">bitchat KHÔNG theo dõi vị trí của bạn.\n\nDịch vụ vị trí cần thiết cho quét Bluetooth và tính năng geohash chat.</string>
-    <string name="location_needs_for">bitchat cần dịch vụ vị trí cho:</string>
-    <string name="location_needs_bullets">• Quét thiết bị Bluetooth\n• Khám phá người dùng gần đó trong mạng mesh\n• Tính năng geohash chat\n• Không theo dõi hoặc thu thập vị trí</string>
     <string name="open_location_settings">Mở cài đặt vị trí</string>
-    <string name="check_again">Kiểm tra lại</string>
     <string name="location_services_unavailable">Dịch vụ vị trí không có sẵn</string>
-    <string name="location_unavailable_explanation">Dịch vụ vị trí không có sẵn trên thiết bị này. Điều này bất thường vì dịch vụ vị trí là tiêu chuẩn trên thiết bị Android.\n\nbitchat cần dịch vụ vị trí để quét Bluetooth hoạt động đúng (yêu cầu Android). Không có nó, ứng dụng không thể khám phá người dùng gần đó.</string>
-    <string name="checking_location_services">Đang kiểm tra dịch vụ vị trí …</string>
-    <string name="bluetooth_required">Yêu cầu Bluetooth</string>
-    <string name="bluetooth_needs_for">bitchat cần Bluetooth cho:</string>
-    <string name="bluetooth_needs_bullets">• Khám phá người dùng gần đó\n• Tạo kết nối mạng mesh\n• Gửi và nhận tin nhắn\n• Hoạt động mà không cần Internet hoặc máy chủ</string>
     <string name="enable_bluetooth">Bật Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth không được hỗ trợ</string>
-    <string name="bluetooth_unsupported_explanation">Thiết bị này không hỗ trợ Bluetooth Low Energy (BLE), cần thiết để bitchat hoạt động.\n\nbitchat cần BLE để tạo mạng mesh và liên lạc với thiết bị gần đó mà không cần Internet.</string>
-    <string name="checking_bluetooth_status">Đang kiểm tra trạng thái Bluetooth …</string>
-    <string name="battery_optimization_detected_title">Đã phát hiện tối ưu hóa pin</string>
-    <string name="battery_optimization_enabled_title">Tối ưu hóa pin đã bật</string>
-    <string name="battery_optimization_explanation_short">bitchat phải chạy nền để duy trì kết nối mesh. Tối ưu hóa pin có thể làm gián đoạn các kết nối này.</string>
-    <string name="benefits_of_disabling">Lợi ích của việc tắt</string>
-    <string name="battery_benefits_short">• gửi tin nhắn đáng tin cậy\n• duy trì kết nối mesh\n• ngăn ngừa mất kết nối</string>
-    <string name="disable_battery_optimization">Tắt tối ưu hóa pin</string>
-    <string name="battery_optimization_disabled_title">Tối ưu hóa pin đã tắt</string>
     <string name="continue_btn">Tiếp tục</string>
     <string name="initializing_mesh_network">Đang khởi tạo mạng mesh</string>
-    <string name="setting_up_bluetooth">Đang thiết lập mạng Bluetooth mesh …</string>
-    <string name="should_take_seconds">Điều này chỉ mất vài giây</string>
     <string name="setup_not_complete">Thiết lập chưa hoàn thành</string>
     <string name="try_again">Thử lại</string>
-    <string name="privacy_protected">Quyền riêng tư của bạn được bảo vệ</string>
-    <string name="privacy_bullets">• không theo dõi hoặc thu thập dữ liệu\n• Bluetooth mesh chat hoàn toàn ngoại tuyến\n• Geohash chat sử dụng Internet</string>
-    <string name="permissions_header">Quyền</string>
     <string name="grant_permissions">Cấp quyền</string>
     <string name="location_tracking_warning">bitchat KHÔNG theo dõi vị trí của bạn</string>
     <string name="nobody_around">không có ai xung quanh …</string>
@@ -320,22 +280,21 @@
     <string name="cd_pause_voice">Tạm dừng</string>
 
     <!-- Mô tả quyền -->
-    <string name="perm_nearby_devices_desc">Cần thiết để khám phá người dùng bitchat qua Bluetooth</string>
-    <string name="perm_nearby_devices_system">Cho phép bitchat kết nối với thiết bị gần đó</string>
-    <string name="perm_location_desc">Android yêu cầu để khám phá người dùng bitchat gần đó qua Bluetooth</string>
-    <string name="perm_location_system">bitchat cần điều này để quét thiết bị gần đó</string>
-    <string name="perm_notifications_desc">Nhận thông báo khi bạn nhận tin nhắn riêng</string>
-    <string name="perm_notifications_system">Cho phép bitchat gửi thông báo cho bạn</string>
-    <string name="perm_battery_desc">Tắt tối ưu hóa pin để đảm bảo bitchat chạy đáng tin cậy trong nền và duy trì kết nối mạng mesh</string>
-    <string name="perm_battery_system">Cho phép bitchat chạy mà không bị giới hạn pin</string>
-
-    <!-- Loại quyền -->
+    <string name="onboarding_privacy">Không theo dõi. Trò chuyện qua Bluetooth hoạt động ngoại tuyến; trò chuyện geohash dùng internet.</string>
+    <string name="location_privacy_note">bitchat không bao giờ theo dõi vị trí của bạn.</string>
+    <string name="perm_granted">Đã cấp</string>
+    <string name="perm_nearby_devices_desc">Trò chuyện với người ở gần qua Bluetooth.</string>
+    <string name="perm_location_desc">Android yêu cầu quyền này để quét thiết bị Bluetooth.</string>
+    <string name="perm_wifi_aware_desc">Trò chuyện với người ở gần qua Wi‑Fi.</string>
+    <string name="perm_background_location_desc">Tìm người khi ứng dụng đã đóng.</string>
+    <string name="perm_notifications_desc">Biết khi bạn nhận được tin nhắn riêng.</string>
+    <string name="perm_background_activity_desc">Giữ kết nối mesh khi ứng dụng đã đóng.</string>
     <string name="perm_type_nearby_devices">Thiết bị gần đó</string>
     <string name="perm_type_precise_location">Vị trí chính xác</string>
-    <string name="perm_type_microphone">Microphone</string>
+    <string name="perm_type_background_location">Vị trí trong nền</string>
     <string name="perm_type_notifications">Thông báo</string>
-    <string name="perm_type_battery_optimization">Tối ưu hóa pin</string>
-    <string name="perm_type_other">Khác</string>
+    <string name="perm_type_background_activity">Hoạt động trong nền</string>
+    <string name="background_location_settings_tip">Chọn “Luôn cho phép” ở màn hình tiếp theo.</string>
 
     <!-- Dialog mật khẩu -->
     <string name="pwd_prompt_title">Nhập mật khẩu kênh</string>

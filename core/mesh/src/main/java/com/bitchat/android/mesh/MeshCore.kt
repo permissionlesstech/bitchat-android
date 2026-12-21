@@ -58,7 +58,8 @@ class MeshCore(
         val readReceiptInterceptor: ((String, String) -> Boolean)? = null,
         val onReadReceiptSent: ((String) -> Unit)? = null,
         val announcementNicknameProvider: (() -> String?)? = null,
-        val leavePayloadProvider: (() -> ByteArray)? = null
+        val leavePayloadProvider: (() -> ByteArray)? = null,
+        val onPeerFavoritedUs: ((conversationID: String, senderNickname: String, isMutual: Boolean) -> Unit)? = null
     )
 
     private val peerManager = PeerManager()
@@ -549,6 +550,14 @@ class MeshCore(
 
             override fun onGroupMessageReceived(payload: ByteArray, timestampMs: Long) {
                 MeshGroupTraffic.handler?.onGroupMessage(payload)
+            }
+
+            override fun onPeerFavoritedUs(
+                conversationID: String,
+                senderNickname: String,
+                isMutual: Boolean
+            ) {
+                try { hooks.onPeerFavoritedUs?.invoke(conversationID, senderNickname, isMutual) } catch (_: Exception) { }
             }
         }
 

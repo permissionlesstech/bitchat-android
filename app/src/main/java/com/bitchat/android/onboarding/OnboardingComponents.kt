@@ -6,28 +6,19 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,66 +30,56 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.MonoLabel
 import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
-import com.bitchat.android.core.ui.component.paper.PaperCard
-import com.bitchat.android.core.ui.component.paper.PaperDivider
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperHeroIcon
 import com.bitchat.android.core.ui.component.paper.PaperHeroIconSize
-import com.bitchat.android.core.ui.component.paper.PaperRowIcon
-import com.bitchat.android.core.ui.component.paper.PaperRowIconInset
-import com.bitchat.android.core.ui.component.paper.PaperShapes
 import com.bitchat.android.core.ui.component.paper.PaperSpacing
 import com.bitchat.android.ui.theme.LocalPaperPalette
 import com.bitchat.android.ui.theme.PaperType
 
 /*
- * Soft Paper building blocks shared by the onboarding screens.
+ * Soft Paper building blocks shared by the onboarding screens and the wipe recovery screen.
  *
- * Every onboarding step has the same anatomy: a small mono wordmark, a hero glyph in a soft well,
- * a large sans headline with a calm muted explanation, the reasons as a grouped card of rows, and
- * one ink pill pinned to the bottom with a quiet text action for the alternative.
+ * A step asks for one thing: the bitchat wordmark at the top, a line glyph, a headline and one
+ * short explanation in the middle, and one ink pill pinned to the bottom. Hosts provide the
+ * system bar insets.
  */
 
-/** Horizontal inset of headline copy: the card margin plus a little air so text breathes. */
-private val CopyInset = 8.dp
+/** Horizontal inset of copy: the card margin plus a little air so text breathes. */
+internal val OnboardingCopyInset = 8.dp
 
-/** Divider inset that starts under a row's text: card padding + icon tile + icon gap. */
-internal val OnboardingRowDividerInset: Dp = PaperRowIconInset
+/** A button in the fixed action area of an onboarding screen. */
+internal data class OnboardingButton(
+    val label: String,
+    val onClick: () -> Unit,
+    val style: PaperButtonStyle = PaperButtonStyle.Primary,
+)
 
 /**
- * Full-screen onboarding frame: scrollable content above, actions pinned to the bottom.
- *
- * When [centered] is true the content is vertically centred in the available space (status and
- * loading states); otherwise it reads top-down like a page.
+ * Shared onboarding layout: scrollable content above actions pinned to the bottom. The primary
+ * button comes last, so it keeps the same position on every step and stays reachable on small
+ * screens and with large text.
  */
 @Composable
 internal fun OnboardingScaffold(
     modifier: Modifier,
+    primary: OnboardingButton? = null,
+    secondary: OnboardingButton? = null,
+    isLoading: Boolean = false,
     centered: Boolean = false,
-    applyTopInset: Boolean = true,
-    actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .background(LocalPaperPalette.current.paper)
-            .then(if (applyTopInset) Modifier.statusBarsPadding() else Modifier)
-            .navigationBarsPadding(),
-    ) {
+    Column(modifier = modifier.padding(horizontal = PaperSpacing.Screen)) {
+        if (centered) OnboardingWordmark(modifier = Modifier.padding(top = 20.dp))
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -109,32 +90,94 @@ internal fun OnboardingScaffold(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = PaperSpacing.Screen)
                     .padding(top = 20.dp, bottom = 24.dp),
                 horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
                 content = content,
             )
         }
-        if (actions != null) {
+        if (primary != null) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PaperSpacing.Screen)
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = actions,
+            ) {
+                if (secondary != null) {
+                    PaperButton(
+                        text = secondary.label,
+                        onClick = secondary.onClick,
+                        style = PaperButtonStyle.Text,
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                PaperButton(
+                    text = primary.label,
+                    onClick = primary.onClick,
+                    style = primary.style,
+                    loading = isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/** Onboarding step asking for a single thing: glyph, title, and a short explanation. */
+@Composable
+internal fun OnboardingPrompt(
+    modifier: Modifier,
+    icon: ImageVector,
+    title: String,
+    body: String? = null,
+    primary: OnboardingButton? = null,
+    secondary: OnboardingButton? = null,
+    isLoading: Boolean = false,
+    accent: Color = LocalPaperPalette.current.ink,
+) {
+    OnboardingScaffold(
+        modifier = modifier,
+        primary = primary,
+        secondary = secondary,
+        isLoading = isLoading,
+        centered = true,
+    ) {
+        PaperHeroIcon(icon = icon, contentDescription = null, tint = accent)
+        Spacer(Modifier.height(28.dp))
+        OnboardingTitle(title)
+        if (body != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = LocalPaperPalette.current.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = OnboardingCopyInset),
             )
         }
     }
 }
 
-/** The quiet bitchat wordmark that sits at the top of every onboarding step. */
+/** The centred headline of a step. */
 @Composable
-internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
+internal fun OnboardingTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineSmall,
+        color = LocalPaperPalette.current.ink,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .padding(horizontal = OnboardingCopyInset)
+            .semantics { heading() },
+    )
+}
+
+/** The quiet bitchat wordmark that sits at the top of every single-purpose step. */
+@Composable
+private fun OnboardingWordmark(modifier: Modifier = Modifier) {
     val palette = LocalPaperPalette.current
     Row(
-        modifier = modifier.padding(horizontal = CopyInset),
+        modifier = modifier.padding(horizontal = OnboardingCopyInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -147,189 +190,21 @@ internal fun OnboardingWordmark(modifier: Modifier = Modifier) {
     }
 }
 
-private val HeroOpticalInset = 6.dp
-
-/** The bare glyph that anchors a step, above its headline. */
-@Composable
-internal fun OnboardingHeroIcon(
-    icon: ImageVector,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    tint: Color = LocalPaperPalette.current.ink,
-) {
-    PaperHeroIcon(icon = icon, contentDescription = contentDescription, tint = tint, modifier = modifier)
-}
-
-/**
- * Eyebrow, headline and explanation. Left-aligned for reading screens, centred for states.
- */
-@Composable
-internal fun OnboardingHeadline(
-    title: String,
-    modifier: Modifier = Modifier,
-    eyebrow: String? = null,
-    body: String? = null,
-    centered: Boolean = false,
-    large: Boolean = true,
-) {
-    val palette = LocalPaperPalette.current
-    val align = if (centered) TextAlign.Center else TextAlign.Start
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = CopyInset),
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (eyebrow != null) {
-            MonoLabel(text = eyebrow, style = PaperType.monoSection, maxLines = 2)
-        }
-        Text(
-            text = title,
-            style = if (large) PaperType.display else MaterialTheme.typography.headlineSmall,
-            color = palette.ink,
-            textAlign = align,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (body != null) {
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.inkMuted,
-                textAlign = align,
-            )
-        }
-    }
-}
-
-/**
- * A mono section label above a card, optionally led by a tiny glyph that keeps the screen's
- * original content description for accessibility.
- */
-@Composable
-internal fun OnboardingSectionLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    iconContentDescription: String? = null,
-) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 6.dp, end = 4.dp, bottom = PaperSpacing.Label)
-            .semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = iconContentDescription,
-                tint = palette.inkFaint,
-                modifier = Modifier.size(14.dp),
-            )
-        }
-        MonoLabel(text = text, style = PaperType.monoSection, maxLines = 2)
-    }
-}
-
-/** One explanation point. */
-internal data class OnboardingPoint(
-    val text: String,
-    val icon: ImageVector,
-    val subtitle: String? = null,
-    val iconContentDescription: String? = null,
-    val trailing: (@Composable () -> Unit)? = null,
-)
-
-/**
- * Splits a bulleted resource string ("• one\n• two") into its points, dropping the bullet glyphs
- * so each point can be its own row. Translations keep the bullet-per-line convention.
- */
-internal fun bulletPoints(text: String): List<String> =
-    text.split('\n')
-        .map { it.trim().trimStart('•', '-', '–', '—', '*', '·', '・').trim() }
-        .filter { it.isNotEmpty() }
-
-/** Pairs each bullet with an icon by position, falling back to [fallback] for extra lines. */
-internal fun bulletPoints(text: String, icons: List<ImageVector>, fallback: ImageVector): List<OnboardingPoint> =
-    bulletPoints(text).mapIndexed { index, line -> OnboardingPoint(line, icons.getOrElse(index) { fallback }) }
-
-/** Explanation points as rows in one card, separated by inset hairlines. */
-@Composable
-internal fun OnboardingPointsCard(
-    points: List<OnboardingPoint>,
-    modifier: Modifier = Modifier,
-    footer: (@Composable ColumnScope.() -> Unit)? = null,
-) {
-    PaperCard(modifier = modifier.fillMaxWidth()) {
-        points.forEachIndexed { index, point ->
-            if (index > 0) PaperDivider(startInset = OnboardingRowDividerInset)
-            OnboardingPointRow(point)
-        }
-        if (footer != null) {
-            PaperDivider()
-            footer()
-        }
-    }
-}
-
-@Composable
-private fun OnboardingPointRow(point: OnboardingPoint) {
-    val palette = LocalPaperPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = PaperSpacing.Card, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        PaperRowIcon(icon = point.icon, contentDescription = point.iconContentDescription)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = point.text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.ink,
-            )
-            if (point.subtitle != null) {
-                Text(
-                    text = point.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
-                )
-            }
-        }
-        point.trailing?.invoke()
-    }
-}
-
-/** Thin ink spinner on a sunken track. */
-@Composable
-internal fun OnboardingSpinner(
-    modifier: Modifier = Modifier,
-    size: Dp = 28.dp,
-    color: Color = LocalPaperPalette.current.ink,
-    trackColor: Color = LocalPaperPalette.current.sunken,
-) {
-    CircularProgressIndicator(
-        modifier = modifier.size(size),
-        color = color,
-        trackColor = trackColor,
-        strokeWidth = 2.5.dp,
-        strokeCap = StrokeCap.Round,
-    )
-}
-
-/** The calm loading mark: a bare spinner in the space a hero glyph would take. */
+/** The calm loading mark: a thin ink spinner in the space a hero glyph would take. */
 @Composable
 internal fun OnboardingLoadingMark(modifier: Modifier = Modifier) {
+    val palette = LocalPaperPalette.current
     Box(
         modifier = modifier.size(PaperHeroIconSize),
         contentAlignment = Alignment.Center,
     ) {
-        OnboardingSpinner(size = 36.dp)
+        CircularProgressIndicator(
+            modifier = Modifier.size(36.dp),
+            color = palette.ink,
+            trackColor = palette.sunken,
+            strokeWidth = 2.5.dp,
+            strokeCap = StrokeCap.Round,
+        )
     }
 }
 
@@ -356,128 +231,5 @@ internal fun OnboardingBreathingDots(modifier: Modifier = Modifier) {
             )
             PaperDot(color = palette.ink, size = 6.dp, modifier = Modifier.alpha(alpha))
         }
-    }
-}
-
-/**
- * The main action. While [loading], it stays in place as a disabled ink pill with a spinner so
- * the layout never jumps and nothing can be tapped twice.
- */
-@Composable
-internal fun OnboardingPrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    loading: Boolean = false,
-) {
-    PaperButton(
-        text = text,
-        onClick = onClick,
-        style = PaperButtonStyle.Primary,
-        loading = loading,
-        modifier = modifier.fillMaxWidth(),
-    )
-}
-
-/** Quiet secondary actions, side by side, under the primary pill. */
-@Composable
-internal fun OnboardingSecondaryActions(
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-/** A quiet text action that fills its share of a row and keeps a 48dp target. */
-@Composable
-internal fun RowScope.OnboardingTextAction(
-    text: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    PaperButton(
-        text = text,
-        onClick = onClick,
-        style = PaperButtonStyle.Text,
-        enabled = enabled,
-        modifier = Modifier.weight(1f),
-    )
-}
-
-/**
- * Centred status layout for checking, success and unsupported states: hero (or loading mark),
- * headline and body, with optional extra content underneath.
- */
-@Composable
-internal fun ColumnScope.OnboardingStatus(
-    title: String,
-    body: String?,
-    hero: @Composable () -> Unit,
-    extra: (@Composable ColumnScope.() -> Unit)? = null,
-) {
-    hero()
-    Spacer(Modifier.height(28.dp))
-    OnboardingHeadline(title = title, body = body, centered = true, large = false)
-    if (extra != null) {
-        Spacer(Modifier.height(24.dp))
-        extra()
-    }
-}
-
-/** Page header for reading-style steps: wordmark, hero glyph, headline. */
-@Composable
-internal fun ColumnScope.OnboardingPageHeader(
-    title: String,
-    heroIcon: ImageVector,
-    heroContentDescription: String?,
-    eyebrow: String? = null,
-    body: String? = null,
-) {
-    OnboardingWordmark()
-    Spacer(Modifier.height(36.dp))
-    OnboardingHeroIcon(
-        icon = heroIcon,
-        contentDescription = heroContentDescription,
-        // A glyph has air inside its box; the nudge lines its outline up with the headline.
-        modifier = Modifier
-            .padding(start = CopyInset)
-            .offset(x = -HeroOpticalInset),
-    )
-    Spacer(Modifier.height(24.dp))
-    OnboardingHeadline(title = title, eyebrow = eyebrow, body = body)
-    Spacer(Modifier.height(28.dp))
-}
-
-/** Fills the remaining height of a centred status layout so the wordmark stays at the top. */
-@Composable
-internal fun OnboardingCenteredFrame(
-    modifier: Modifier,
-    actions: (@Composable ColumnScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .background(LocalPaperPalette.current.paper)
-            .statusBarsPadding(),
-    ) {
-        OnboardingWordmark(
-            modifier = Modifier
-                .padding(horizontal = PaperSpacing.Screen)
-                .padding(top = 20.dp),
-        )
-        OnboardingScaffold(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxSize(),
-            centered = true,
-            applyTopInset = false,
-            actions = actions,
-            content = content,
-        )
     }
 }

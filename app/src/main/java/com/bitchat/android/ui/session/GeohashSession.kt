@@ -458,6 +458,7 @@ class GeohashSession @Inject constructor(
             null -> {
                 Log.d(TAG, "📡 No channel selected")
                 repo.setCurrentGeohash(null)
+                notificationManager.setCurrentGeohash(null)
                 repo.refreshGeohashPeople()
             }
         }

@@ -5,124 +5,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
- * Screen shown when checking Bluetooth status or requesting Bluetooth enable
+ * Asks the user to turn Bluetooth on, or explains that the device has none.
  */
 @Composable
 fun BluetoothCheckScreen(
     modifier: Modifier,
     status: BluetoothStatus,
     onEnableBluetooth: () -> Unit,
-    onRetry: () -> Unit,
     onSkip: () -> Unit,
     isLoading: Boolean = false
 ) {
     when (status) {
-        BluetoothStatus.DISABLED -> {
-            BluetoothDisabledContent(
-                modifier = modifier,
-                onEnableBluetooth = onEnableBluetooth,
-                onSkip = onSkip,
-                isLoading = isLoading
-            )
-        }
-        BluetoothStatus.NOT_SUPPORTED -> {
-            BluetoothNotSupportedContent(
-                modifier = modifier,
-                onSkip = onSkip
-            )
-        }
-        BluetoothStatus.ENABLED -> {
-            BluetoothCheckingContent(modifier = modifier)
-        }
-    }
-}
-
-@Composable
-private fun BluetoothDisabledContent(
-    modifier: Modifier,
-    onEnableBluetooth: () -> Unit,
-    onSkip: () -> Unit,
-    isLoading: Boolean
-) {
-    OnboardingScaffold(
-        modifier = modifier,
-        actions = {
-            OnboardingPrimaryButton(
-                text = stringResource(R.string.enable_bluetooth),
-                onClick = onEnableBluetooth,
-                loading = isLoading,
-            )
-            // Skipping is hidden while the system enable request is in flight.
-            if (!isLoading) {
-                OnboardingSecondaryActions {
-                    OnboardingTextAction(
-                        text = stringResource(R.string.skip),
-                        onClick = onSkip,
-                    )
-                }
-            }
-        },
-    ) {
-        OnboardingPageHeader(
+        BluetoothStatus.DISABLED -> OnboardingPrompt(
+            modifier = modifier,
+            icon = PaperIcons.Bluetooth,
             title = stringResource(R.string.bluetooth_recommended),
-            heroIcon = PaperIcons.Bluetooth,
-            heroContentDescription = stringResource(R.string.cd_bluetooth),
-            body = stringResource(R.string.bluetooth_needs_for),
+            body = stringResource(R.string.perm_nearby_devices_desc),
+            primary = OnboardingButton(stringResource(R.string.enable_bluetooth), onEnableBluetooth),
+            secondary = OnboardingButton(stringResource(R.string.skip), onSkip),
+            isLoading = isLoading
         )
-        OnboardingPointsCard(
-            points = bulletPoints(
-                text = stringResource(R.string.bluetooth_needs_bullets),
-                icons = listOf(
-                    PaperIcons.UserSearch,
-                    PaperIcons.Mesh,
-                    PaperIcons.MessagesSquare,
-                    PaperIcons.CloudOff,
-                ),
-                fallback = PaperIcons.Bluetooth,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun BluetoothNotSupportedContent(
-    modifier: Modifier,
-    onSkip: () -> Unit
-) {
-    val palette = LocalPaperPalette.current
-    OnboardingCenteredFrame(
-        modifier = modifier,
-        actions = {
-            OnboardingPrimaryButton(
-                text = stringResource(R.string.continue_btn),
-                onClick = onSkip,
-            )
-        },
-    ) {
-        OnboardingStatus(
+        BluetoothStatus.NOT_SUPPORTED -> OnboardingPrompt(
+            modifier = modifier,
+            icon = PaperIcons.BluetoothOff,
             title = stringResource(R.string.bluetooth_not_supported),
-            body = stringResource(R.string.bluetooth_unsupported_explanation),
-            hero = {
-                OnboardingHeroIcon(
-                    icon = PaperIcons.BluetoothOff,
-                    contentDescription = null,
-                    tint = palette.accentRed,
-                )
-            },
+            primary = OnboardingButton(stringResource(R.string.continue_btn), onSkip)
         )
-    }
-}
-
-@Composable
-private fun BluetoothCheckingContent(modifier: Modifier) {
-    OnboardingCenteredFrame(modifier = modifier) {
-        OnboardingStatus(
-            title = stringResource(R.string.checking_bluetooth_status),
-            body = null,
-            hero = { OnboardingLoadingMark() },
-        )
+        BluetoothStatus.ENABLED -> InitializingScreen(modifier)
     }
 }

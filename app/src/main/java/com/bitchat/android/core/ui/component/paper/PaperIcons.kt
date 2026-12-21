@@ -652,6 +652,16 @@ object PaperIcons {
             "M12 12v6",
         )
     }
+    val LifeBuoy: ImageVector by line("LifeBuoy") {
+        listOf(
+            "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
+            "m4.93 4.93 4.24 4.24",
+            "m14.83 9.17 4.24-4.24",
+            "m14.83 14.83 4.24 4.24",
+            "m9.17 14.83-4.24 4.24",
+            "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z",
+        )
+    }
     val Lock: ImageVector by line("Lock") {
         listOf(
             "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z",

@@ -121,6 +121,24 @@ read as a second family.
   play and pause, and the bearing arrow in Crew Radar.
 - **Avatars** keep their tinted disc: it is the person's identity, not an icon's container.
 
+## Onboarding and recovery
+
+- Each step asks for one thing: `OnboardingPrompt` puts a `PaperHeroIcon`, a headline and one short
+  explanation in the middle of the page. The permission list is the only step made of rows, with a
+  green check on what is already granted.
+- The primary pill is always last, so it sits in the same place on every step; **Skip** is a text
+  button above it. While a request is in flight the pill keeps its place and shows a spinner.
+- The wipe recovery screen is the same prompt with a red glyph and a destructive pill.
+
+## Crew Radar
+
+- The order is alert, sharing, radar, crew. An alert or a running share is a tinted card with a
+  hairline in its accent (red or green); everything else is a plain `card`.
+- The beam, rings and compass use `accentGreen`, urgent members `accentRed`, and ourselves
+  `accentOrange`.
+- Share durations and everyday check-ins are segmented tracks. **Need help** and **SOS** sit apart
+  in a red wash and turn solid once sent.
+
 ## Chat transcript
 
 - Other people: `card` bubbles, 22dp corners tightening to 8dp where cards of one run meet; a name

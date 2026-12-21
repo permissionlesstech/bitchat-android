@@ -20,23 +20,22 @@ sealed interface OnboardingUiState {
     data class LocationCheck(val status: LocationStatus, val isLoading: Boolean = false) : OnboardingUiState
     data class BatteryOptimization(val status: BatteryOptimizationStatus, val isLoading: Boolean = false) : OnboardingUiState
     data class PermissionExplanation(val categories: List<PermissionCategory>) : OnboardingUiState
-    data object PermissionRequesting : OnboardingUiState
+    data class PermissionRequesting(val categories: List<PermissionCategory>) : OnboardingUiState
     data object BackgroundLocation : OnboardingUiState
     data class Error(val message: String) : OnboardingUiState
 }
 
 sealed interface OnboardingAction {
+    data object Resumed : OnboardingAction
+
     data object EnableBluetooth : OnboardingAction
-    data object RetryBluetooth : OnboardingAction
     data object SkipBluetooth : OnboardingAction
     data class BluetoothEnableResult(val enabled: Boolean) : OnboardingAction
 
     data object EnableLocation : OnboardingAction
-    data object RetryLocation : OnboardingAction
     data object LocationSettingsReturned : OnboardingAction
 
     data object DisableBatteryOptimization : OnboardingAction
-    data object RetryBatteryOptimization : OnboardingAction
     data object SkipBatteryOptimization : OnboardingAction
     data object BatterySettingsReturned : OnboardingAction
 
@@ -44,7 +43,6 @@ sealed interface OnboardingAction {
     data class PermissionsResult(val results: Map<String, Boolean>) : OnboardingAction
 
     data object ContinueBackgroundLocation : OnboardingAction
-    data object RetryBackgroundLocation : OnboardingAction
     data object SkipBackgroundLocation : OnboardingAction
     data class BackgroundLocationResult(val granted: Boolean) : OnboardingAction
 
@@ -126,6 +124,8 @@ class OnboardingViewModel @Inject constructor(
 
     fun onAction(action: OnboardingAction) {
         when (action) {
+            OnboardingAction.Resumed -> refreshOnResume()
+
             OnboardingAction.EnableBluetooth -> {
                 val status = readiness.checkBluetoothStatus()
                 if (status == BluetoothStatus.NOT_SUPPORTED) {
@@ -137,7 +137,6 @@ class OnboardingViewModel @Inject constructor(
                     _effects.tryEmit(OnboardingEffect.RequestEnableBluetooth)
                 }
             }
-            OnboardingAction.RetryBluetooth -> evaluateReadiness()
             OnboardingAction.SkipBluetooth -> {
                 bluetoothSkipSession.skip()
                 evaluateReadiness()
@@ -166,7 +165,6 @@ class OnboardingViewModel @Inject constructor(
                     _effects.tryEmit(OnboardingEffect.OpenLocationSettings)
                 }
             }
-            OnboardingAction.RetryLocation,
             OnboardingAction.LocationSettingsReturned -> evaluateReadiness()
 
             OnboardingAction.DisableBatteryOptimization -> {
@@ -174,7 +172,6 @@ class OnboardingViewModel @Inject constructor(
                 _uiState.value = OnboardingUiState.BatteryOptimization(status, isLoading = true)
                 _effects.tryEmit(OnboardingEffect.RequestDisableBatteryOptimization)
             }
-            OnboardingAction.RetryBatteryOptimization,
             OnboardingAction.BatterySettingsReturned -> evaluateReadiness()
             OnboardingAction.SkipBatteryOptimization -> {
                 readiness.skipBatteryOptimization()
@@ -193,7 +190,6 @@ class OnboardingViewModel @Inject constructor(
                     _effects.tryEmit(OnboardingEffect.RequestBackgroundLocation(permission))
                 }
             }
-            OnboardingAction.RetryBackgroundLocation -> evaluateReadiness()
             OnboardingAction.SkipBackgroundLocation -> {
                 readiness.skipBackgroundLocation()
                 evaluateReadiness()
@@ -250,6 +246,28 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Picks up permissions and radios the user changed outside the app, so no screen needs a manual
+     * "check again" button.
+     */
+    private fun refreshOnResume() {
+        if (awaitingPermissionResult) return
+        when (_uiState.value) {
+            is OnboardingUiState.BluetoothCheck,
+            is OnboardingUiState.LocationCheck,
+            is OnboardingUiState.BatteryOptimization,
+            is OnboardingUiState.PermissionExplanation,
+            OnboardingUiState.BackgroundLocation -> evaluateReadiness()
+            is OnboardingUiState.Error -> {
+                if (startupGate.phase.value == AppPhase.ONBOARDING && readiness.areRequiredPermissionsGranted()) {
+                    evaluateReadiness()
+                }
+            }
+            OnboardingUiState.Checking,
+            is OnboardingUiState.PermissionRequesting -> Unit
+        }
+    }
+
     private fun requestMissingPermissions() {
         val missingRequired = readiness.getMissingRequiredPermissions()
         val unrequestedOptional = readiness.getUnrequestedOptionalPermissions()
@@ -263,7 +281,9 @@ class OnboardingViewModel @Inject constructor(
 
         readiness.markOptionalPermissionsRequested(unrequestedOptional)
         awaitingPermissionResult = true
-        _uiState.value = OnboardingUiState.PermissionRequesting
+        _uiState.value = OnboardingUiState.PermissionRequesting(
+            readiness.snapshot(bluetoothSkipSession.isSkipped.value).permissionCategories
+        )
         _effects.tryEmit(OnboardingEffect.RequestPermissions(toRequest))
     }
 
@@ -273,10 +293,8 @@ class OnboardingViewModel @Inject constructor(
             readiness.markOnboardingComplete()
             evaluateReadiness()
         } else {
-            val missing = readiness.getMissingRequiredPermissions()
             _uiState.value = OnboardingUiState.Error(
-                "Required permissions were not granted (${missing.size} missing). " +
-                    "Please grant Bluetooth and Location permissions in Settings to use bitchat."
+                "bitchat needs Bluetooth and Location permissions. Allow them in Settings."
             )
         }
     }

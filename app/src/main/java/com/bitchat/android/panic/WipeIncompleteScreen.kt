@@ -1,17 +1,15 @@
 package com.bitchat.android.panic
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.paper.PaperButton
 import com.bitchat.android.core.ui.component.paper.PaperButtonStyle
 import com.bitchat.android.core.ui.component.paper.PaperIcons
-import com.bitchat.android.onboarding.OnboardingCenteredFrame
-import com.bitchat.android.onboarding.OnboardingHeroIcon
-import com.bitchat.android.onboarding.OnboardingStatus
+import com.bitchat.android.onboarding.OnboardingButton
+import com.bitchat.android.onboarding.OnboardingPrompt
+import com.bitchat.android.ui.BitchatScreenContainer
 import com.bitchat.android.ui.theme.LocalPaperPalette
 
 /**
@@ -25,33 +23,21 @@ fun WipeIncompleteScreen(
     isRetrying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalPaperPalette.current
-    // Same status layout as onboarding's error step: paper to the edges, the wordmark on top, a
-    // warm red glyph and plain-language headline in the middle, the one action at the bottom.
-    OnboardingCenteredFrame(
-        modifier = modifier.fillMaxSize(),
-        actions = {
-            PaperButton(
-                text = stringResource(
+    BitchatScreenContainer(modifier = modifier) {
+        OnboardingPrompt(
+            modifier = Modifier.fillMaxSize(),
+            icon = PaperIcons.CircleAlert,
+            title = stringResource(R.string.wipe_incomplete_title),
+            body = stringResource(R.string.wipe_incomplete_body),
+            primary = OnboardingButton(
+                label = stringResource(
                     if (isRetrying) R.string.wipe_incomplete_retrying else R.string.wipe_incomplete_retry
                 ),
                 onClick = onRetryWipe,
-                style = PaperButtonStyle.Destructive,
-                loading = isRetrying,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-    ) {
-        OnboardingStatus(
-            title = stringResource(R.string.wipe_incomplete_title),
-            body = stringResource(R.string.wipe_incomplete_body),
-            hero = {
-                OnboardingHeroIcon(
-                    icon = PaperIcons.CircleAlert,
-                    contentDescription = null,
-                    tint = palette.accentRed,
-                )
-            },
+                style = PaperButtonStyle.Destructive
+            ),
+            isLoading = isRetrying,
+            accent = LocalPaperPalette.current.accentRed
         )
     }
 }

@@ -1760,7 +1760,13 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
-    var showCrewRadar by remember(peerID) { mutableStateOf(false) }
+    var showCrewRadar by rememberSaveable(peerID) { mutableStateOf(false) }
+    val pendingCrewRadarPeer by viewModel.pendingCrewRadarPeer.collectAsStateWithLifecycle()
+    LaunchedEffect(peerID, pendingCrewRadarPeer) {
+        if (viewModel.consumePendingCrewRadar(peerID)) {
+            showCrewRadar = true
+        }
+    }
     if (isPresented && showCrewRadar && group != null) {
         CrewRadarSheet(
             group = group,
