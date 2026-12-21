@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -16,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.bitchat.android.ui.BitchatScreenContainer
 
 /**
  * Composable host for the onboarding flow. Connects [OnboardingViewModel] effects to Android
@@ -117,64 +120,75 @@ fun OnboardingRouteContent(
         }
     }
 
-    when (val state = uiState) {
-        OnboardingUiState.Checking,
-        OnboardingUiState.PermissionRequesting -> {
-            InitializingScreen(modifier = modifier)
-        }
-        is OnboardingUiState.BluetoothCheck -> {
-            BluetoothCheckScreen(
-                modifier = modifier,
-                status = state.status,
-                onEnableBluetooth = { viewModel.onAction(OnboardingAction.EnableBluetooth) },
-                onRetry = { viewModel.onAction(OnboardingAction.RetryBluetooth) },
-                onSkip = { viewModel.onAction(OnboardingAction.SkipBluetooth) },
-                isLoading = state.isLoading
-            )
-        }
-        is OnboardingUiState.LocationCheck -> {
-            LocationCheckScreen(
-                modifier = modifier,
-                status = state.status,
-                onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
-                onRetry = { viewModel.onAction(OnboardingAction.RetryLocation) },
-                isLoading = state.isLoading
-            )
-        }
-        is OnboardingUiState.BatteryOptimization -> {
-            BatteryOptimizationScreen(
-                modifier = modifier,
-                status = state.status,
-                onDisableBatteryOptimization = {
-                    viewModel.onAction(OnboardingAction.DisableBatteryOptimization)
-                },
-                onRetry = { viewModel.onAction(OnboardingAction.RetryBatteryOptimization) },
-                onSkip = { viewModel.onAction(OnboardingAction.SkipBatteryOptimization) },
-                isLoading = state.isLoading
-            )
-        }
-        is OnboardingUiState.PermissionExplanation -> {
-            PermissionExplanationScreen(
-                modifier = modifier,
-                permissionCategories = state.categories,
-                onContinue = { viewModel.onAction(OnboardingAction.ContinuePermissions) }
-            )
-        }
-        OnboardingUiState.BackgroundLocation -> {
-            BackgroundLocationPermissionScreen(
-                modifier = modifier,
-                onContinue = { viewModel.onAction(OnboardingAction.ContinueBackgroundLocation) },
-                onRetry = { viewModel.onAction(OnboardingAction.RetryBackgroundLocation) },
-                onSkip = { viewModel.onAction(OnboardingAction.SkipBackgroundLocation) }
-            )
-        }
-        is OnboardingUiState.Error -> {
-            InitializationErrorScreen(
-                modifier = modifier,
-                errorMessage = state.message,
-                onRetry = { viewModel.onAction(OnboardingAction.RetryFromError) },
-                onOpenSettings = { viewModel.onAction(OnboardingAction.OpenAppSettings) }
-            )
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onAction(OnboardingAction.Resumed)
+        onPauseOrDispose {}
+    }
+
+    BitchatScreenContainer(modifier = modifier) {
+        val contentModifier = Modifier.fillMaxSize()
+        when (val state = uiState) {
+            OnboardingUiState.Checking -> {
+                InitializingScreen(modifier = contentModifier)
+            }
+            is OnboardingUiState.BluetoothCheck -> {
+                BluetoothCheckScreen(
+                    modifier = contentModifier,
+                    status = state.status,
+                    onEnableBluetooth = { viewModel.onAction(OnboardingAction.EnableBluetooth) },
+                    onSkip = { viewModel.onAction(OnboardingAction.SkipBluetooth) },
+                    isLoading = state.isLoading
+                )
+            }
+            is OnboardingUiState.LocationCheck -> {
+                LocationCheckScreen(
+                    modifier = contentModifier,
+                    status = state.status,
+                    onEnableLocation = { viewModel.onAction(OnboardingAction.EnableLocation) },
+                    isLoading = state.isLoading
+                )
+            }
+            is OnboardingUiState.BatteryOptimization -> {
+                BatteryOptimizationScreen(
+                    modifier = contentModifier,
+                    status = state.status,
+                    onDisableBatteryOptimization = {
+                        viewModel.onAction(OnboardingAction.DisableBatteryOptimization)
+                    },
+                    onSkip = { viewModel.onAction(OnboardingAction.SkipBatteryOptimization) },
+                    isLoading = state.isLoading
+                )
+            }
+            is OnboardingUiState.PermissionExplanation -> {
+                PermissionExplanationScreen(
+                    modifier = contentModifier,
+                    permissionCategories = state.categories,
+                    onContinue = { viewModel.onAction(OnboardingAction.ContinuePermissions) }
+                )
+            }
+            is OnboardingUiState.PermissionRequesting -> {
+                PermissionExplanationScreen(
+                    modifier = contentModifier,
+                    permissionCategories = state.categories,
+                    onContinue = {},
+                    isRequesting = true
+                )
+            }
+            OnboardingUiState.BackgroundLocation -> {
+                BackgroundLocationPermissionScreen(
+                    modifier = contentModifier,
+                    onContinue = { viewModel.onAction(OnboardingAction.ContinueBackgroundLocation) },
+                    onSkip = { viewModel.onAction(OnboardingAction.SkipBackgroundLocation) }
+                )
+            }
+            is OnboardingUiState.Error -> {
+                InitializationErrorScreen(
+                    modifier = contentModifier,
+                    errorMessage = state.message,
+                    onRetry = { viewModel.onAction(OnboardingAction.RetryFromError) },
+                    onOpenSettings = { viewModel.onAction(OnboardingAction.OpenAppSettings) }
+                )
+            }
         }
     }
 }

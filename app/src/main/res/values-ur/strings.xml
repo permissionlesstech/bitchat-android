@@ -26,19 +26,12 @@
     <!-- بیٹری کی اصلاح -->
     <string name="battery_optimization_detected">بیٹری کی اصلاح کا پتہ چلا</string>
     <string name="battery_optimization_disabled">بیٹری کی اصلاح بند ہے</string>
-    <string name="battery_optimization_not_required">بیٹری کی اصلاح ضروری نہیں</string>
     <string name="battery_optimization_checking">بیٹری کی اصلاح چیک کر رہے ہیں</string>
     <string name="battery_optimization_why_disable">بیٹری کی اصلاح کیوں بند کریں؟</string>
     <string name="battery_optimization_explanation">bitchat قریبی آلات کے ساتھ میش کنیکشن برقرار رکھنے کے لیے پس منظر میں چلتا ہے۔ بیٹری کی اصلاح ان کنیکشنز کو خراب کر سکتی ہے، جس سے پیغامات دیر سے پہنچیں یا کھو جائیں۔\n\nبیٹری کی اصلاح بند کرنا قابل اعتماد پیئر‑ٹو‑پیئر کمیونیکیشن کو یقینی بناتا ہے۔</string>
     <string name="battery_optimization_disable_button">بیٹری کی اصلاح بند کریں</string>
     <string name="battery_optimization_note">نوٹ: آپ بعد میں Android سیٹنگز &gt; ایپس &gt; bitchat &gt; بیٹری میں اسے تبدیل کر سکتے ہیں۔</string>
     <string name="battery_optimization_not_supported_explanation">آپ کے آلے کو بیٹری کی اصلاح کی سیٹنگز کی ضرورت نہیں۔ bitchat عام طور پر چلے گا۔</string>
-    <string name="battery_optimization_not_supported_message">آپ کے آلے کو بیٹری کی اصلاح کی سیٹنگز کی ضرورت نہیں۔ bitchat عام طور پر چلے گا۔</string>
-    <string name="battery_optimization_success_message">bitchat پس منظر میں قابل اعتماد طور پر چل سکتا ہے</string>
-    <string name="battery_optimization_benefits">• پیغامات کی قابل اعتماد ڈیلیوری\n• میش کنیکشن برقرار رکھنا\n• پس منظری پیغام فارورڈنگ\n• منطقی کنیکشن سے بچاؤ</string>
-    <string name="battery_optimization_check_again">دوبارہ چیک کریں</string>
-    <string name="battery_optimization_skip">ابھی چھوڑیں</string>
-    <string name="battery_optimization_continue">جاری رکھیں</string>
     <string name="retry">دوبارہ کوشش کریں</string>
     <string name="skip">چھوڑیں</string>
 
@@ -130,14 +123,6 @@
 
     <!-- عمومی کنٹینٹ تفصیل -->
     <string name="cd_warning">خبردار</string>
-    <string name="cd_location_services">مقام کی خدمات</string>
-    <string name="cd_privacy">پرائیویسی</string>
-    <string name="cd_error">خرابی</string>
-    <string name="cd_battery_optimization">بیٹری کی اصلاح</string>
-    <string name="cd_benefits">فوائد</string>
-    <string name="cd_checking_battery_optimization">بیٹری کی اصلاح چیک کر رہے ہیں</string>
-    <string name="cd_not_supported_battery_optimization">بیٹری کی اصلاح تعاون یافتہ نہیں</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">غیر پڑھا پیغام</string>
     <string name="cd_open_map">نقشہ کھولیں</string>
     <string name="cd_remove_bookmark">بک مارک ہٹائیں</string>
@@ -157,7 +142,6 @@
     <string name="cd_save_current_image">موجودہ تصویر محفوظ کریں</string>
     <string name="cd_close">بند کریں</string>
     <string name="cd_image_index_of">تصویر %1$d / %2$d</string>
-    <string name="cd_privacy_protected">پرائیویسی محفوظ</string>
     <string name="cd_record_voice">وائس نوٹ ریکارڈ کریں</string>
     <string name="cd_offline_mesh_chat">آف لائن میش چیٹ</string>
     <string name="cd_online_geohash_channels">آن لائن geohash چینلز</string>
@@ -250,38 +234,14 @@
 
     <!-- آن بورڈنگ اسکرینز -->
     <string name="location_services_required">مقام کی خدمات ضروری</string>
-    <string name="privacy_first">پرائیویسی پہلے</string>
-    <string name="location_explanation">bitchat آپ کا مقام ٹریک نہیں کرتا۔\n\nBluetooth اسکیننگ اور geohash چیٹ فیچر کے لیے مقام کی خدمات ضروری ہیں۔</string>
-    <string name="location_needs_for">bitchat کو مقام کی خدمات کی ضرورت:</string>
-    <string name="location_needs_bullets">• Bluetooth آلات اسکیننگ\n• میش نیٹ ورک میں قریبی صارفین کی دریافت\n• geohash چیٹ فیچر\n• کوئی ٹریکنگ یا مقام کا اجماع نہیں</string>
     <string name="open_location_settings">مقام سیٹنگز کھولیں</string>
-    <string name="check_again">دوبارہ چیک کریں</string>
     <string name="location_services_unavailable">مقام کی خدمات دستیاب نہیں</string>
-    <string name="location_unavailable_explanation">اس آلے پر مقام کی خدمات دستیاب نہیں ہیں۔ یہ غیر معمولی ہے کیونکہ مقام کی خدمات Android آلات پر معیاری ہیں۔\n\nBluetooth اسکیننگ (Android کی ضرورت) کے ٹھیک سے کام کرنے کے لیے مقام کی خدمات ضروری ہیں۔ اس کے بغیر ایپ قریبی صارفین کو دریافت نہیں کر سکتی۔</string>
-    <string name="checking_location_services">مقام کی خدمات چیک کر رہے ہیں…</string>
-    <string name="bluetooth_required">Bluetooth ضروری</string>
-    <string name="bluetooth_needs_for">bitchat کو Bluetooth کی ضرورت:</string>
-    <string name="bluetooth_needs_bullets">• قریبی صارفین کی دریافت\n• میش نیٹ ورک کنیکشنز بنانا\n• پیغامات بھیجنا اور وصول کرنا\n• انٹرنیٹ یا سرورز کے بغیر کام کرنا</string>
     <string name="enable_bluetooth">Bluetooth فعال کریں</string>
     <string name="bluetooth_not_supported">Bluetooth تعاون یافتہ نہیں</string>
-    <string name="bluetooth_unsupported_explanation">یہ آلہ Bluetooth Low Energy (BLE) کو سپورٹ نہیں کرتا، جو bitchat کے کام کے لیے ضروری ہے۔\n\nBLE میش نیٹ ورکس بنانے اور انٹرنیٹ کے بغیر قریبی آلات کے ساتھ بات چیت کرنے کے لیے ضروری ہے۔</string>
-    <string name="checking_bluetooth_status">Bluetooth کی کیفیت چیک کر رہے ہیں…</string>
-    <string name="battery_optimization_detected_title">بیٹری کی اصلاح کا پتہ چلا</string>
-    <string name="battery_optimization_enabled_title">بیٹری کی اصلاح فعال</string>
-    <string name="battery_optimization_explanation_short">میش کنیکشنز برقرار رکھنے کے لیے bitchat کو پس منظر میں چلنا ضروری ہے۔ بیٹری کی اصلاح ان کنیکشنز کو خراب کر سکتی ہے۔</string>
-    <string name="benefits_of_disabling">بند کرنے کے فوائد</string>
-    <string name="battery_benefits_short">• قابل اعتماد پیغام کی ڈیلیوری\n• میش کنیکٹویٹی برقرار رکھنا\n• کنیکشن منقطع ہونے سے بچنا</string>
-    <string name="disable_battery_optimization">بیٹری کی اصلاح بند کریں</string>
-    <string name="battery_optimization_disabled_title">بیٹری کی اصلاح بند</string>
     <string name="continue_btn">جاری رکھیں</string>
     <string name="initializing_mesh_network">میش نیٹ ورک شروع کر رہے ہیں</string>
-    <string name="setting_up_bluetooth">Bluetooth میش نیٹ ورک سیٹ کر رہے ہیں…</string>
-    <string name="should_take_seconds">اس میں صرف چند سیکنڈ لگنے چاہیے</string>
     <string name="setup_not_complete">سیٹ اپ مکمل نہیں</string>
     <string name="try_again">دوبارہ کوشش کریں</string>
-    <string name="privacy_protected">آپ کی پرائیویسی محفوظ ہے</string>
-    <string name="privacy_bullets">• کوئی ٹریکنگ یا ڈیٹا اجماع نہیں\n• Bluetooth میش چیٹس مکمل آف لائن\n• geohash چیٹس انٹرنیٹ استعمال کرتے ہیں</string>
-    <string name="permissions_header">اجازات</string>
     <string name="grant_permissions">اجازات دیں</string>
     <string name="location_tracking_warning">bitchat آپ کا مقام ٹریک نہیں کرتا</string>
     <string name="nobody_around">یہاں کوئی نہیں…</string>
@@ -321,22 +281,21 @@
     <string name="cd_pause_voice">روکیں</string>
 
     <!-- اجازات کی تفصیل -->
-    <string name="perm_nearby_devices_desc">بلوٹوتھ کے ذریعے bitchat صارفین کی دریافت کے لیے ضروری</string>
-    <string name="perm_nearby_devices_system">bitchat کو قریبی آلات سے جڑنے کی اجازت دیں</string>
-    <string name="perm_location_desc">Android کی ضرورت: بلوٹوتھ کے ذریعے قریبی bitchat صارفین کی دریافت</string>
-    <string name="perm_location_system">قریبی آلات اسکین کرنے کے لیے bitchat کو یہ چاہیے</string>
-    <string name="perm_notifications_desc">نجی پیغامات ملنے پر نوٹیفیکیشن حاصل کریں</string>
-    <string name="perm_notifications_system">bitchat کو آپ کو نوٹیفیکیشن بھیجنے کی اجازت دیں</string>
-    <string name="perm_battery_desc">یقینی بنانے کے لیے کہ bitchat پس منظر میں قابل اعتماد طور پر چلے اور میش کنیکشنز برقرار رکھے، بیٹری کی اصلاح بند کریں</string>
-    <string name="perm_battery_system">bitchat کو بیٹری کی پابندیوں کے بغیر چلنے کی اجازت دیں</string>
-
-    <!-- اجازات کی اقسام -->
+    <string name="onboarding_privacy">کوئی ٹریکنگ نہیں۔ بلوٹوتھ چیٹس آف لائن رہتی ہیں؛ geohash چیٹس انٹرنیٹ استعمال کرتی ہیں۔</string>
+    <string name="location_privacy_note">bitchat کبھی آپ کے مقام کو ٹریک نہیں کرتا۔</string>
+    <string name="perm_granted">اجازت مل گئی</string>
+    <string name="perm_nearby_devices_desc">بلوٹوتھ کے ذریعے قریبی لوگوں سے چیٹ کریں۔</string>
+    <string name="perm_location_desc">بلوٹوتھ آلات تلاش کرنے کے لیے Android کو اس کی ضرورت ہے۔</string>
+    <string name="perm_wifi_aware_desc">Wi‑Fi کے ذریعے قریبی لوگوں سے چیٹ کریں۔</string>
+    <string name="perm_background_location_desc">ایپ بند ہونے پر بھی لوگوں کو تلاش کریں۔</string>
+    <string name="perm_notifications_desc">نجی پیغام آنے پر جانیں۔</string>
+    <string name="perm_background_activity_desc">ایپ بند ہونے پر بھی میش کنکشن برقرار رکھیں۔</string>
     <string name="perm_type_nearby_devices">قریبی آلات</string>
     <string name="perm_type_precise_location">درست مقام</string>
-    <string name="perm_type_microphone">مائیکروفون</string>
+    <string name="perm_type_background_location">پس منظر میں مقام</string>
     <string name="perm_type_notifications">نوٹیفیکیشنز</string>
-    <string name="perm_type_battery_optimization">بیٹری کی اصلاح</string>
-    <string name="perm_type_other">دوسرے</string>
+    <string name="perm_type_background_activity">پس منظر کی سرگرمی</string>
+    <string name="background_location_settings_tip">اگلی اسکرین پر “ہر وقت اجازت دیں” منتخب کریں۔</string>
 
     <!-- پاس ورڈ ڈائیلاگ -->
     <string name="pwd_prompt_title">چینل پاس ورڈ داخل کریں</string>

@@ -26,19 +26,12 @@
     <!-- Optimisation de la batterie -->
     <string name="battery_optimization_detected">Optimisation de la batterie détectée</string>
     <string name="battery_optimization_disabled">Optimisation de la batterie désactivée</string>
-    <string name="battery_optimization_not_required">Optimisation de la batterie non requise</string>
     <string name="battery_optimization_checking">Vérification de l’optimisation de la batterie</string>
     <string name="battery_optimization_why_disable">Pourquoi désactiver l’optimisation de la batterie ?</string>
     <string name="battery_optimization_explanation">bitchat s’exécute en arrière-plan pour maintenir des connexions mesh avec les appareils à proximité. L’optimisation de la batterie peut interrompre ces connexions, entraînant des retards ou des pertes de messages.\n\nLa désactiver garantit une messagerie pair à pair fiable.</string>
     <string name="battery_optimization_disable_button">Désactiver l’optimisation</string>
     <string name="battery_optimization_note">Remarque : tu peux modifier ce réglage plus tard dans Paramètres Android &gt; Apps &gt; bitchat &gt; Batterie</string>
     <string name="battery_optimization_not_supported_explanation">Ton appareil n’a pas besoin de réglages d’optimisation de batterie. bitchat fonctionnera normalement.</string>
-    <string name="battery_optimization_not_supported_message">Ton appareil n’a pas besoin de réglages d’optimisation de batterie. bitchat fonctionnera normalement.</string>
-    <string name="battery_optimization_success_message">bitchat peut fonctionner de manière fiable en arrière‑plan</string>
-    <string name="battery_optimization_benefits">• Livraison fiable des messages\n• Maintien de la connectivité mesh\n• Relais des messages en arrière‑plan\n• Évite les coupures</string>
-    <string name="battery_optimization_check_again">Vérifier à nouveau</string>
-    <string name="battery_optimization_skip">Ignorer pour l’instant</string>
-    <string name="battery_optimization_continue">Continuer</string>
     <string name="retry">Réessayer</string>
     <string name="skip">Ignorer</string>
 
@@ -131,14 +124,6 @@
 
     <!-- Descriptions génériques -->
     <string name="cd_warning">Avertissement</string>
-    <string name="cd_location_services">Services de localisation</string>
-    <string name="cd_privacy">Confidentialité</string>
-    <string name="cd_error">Erreur</string>
-    <string name="cd_battery_optimization">Optimisation de la batterie</string>
-    <string name="cd_benefits">Avantages</string>
-    <string name="cd_checking_battery_optimization">Vérification de l’optimisation de la batterie</string>
-    <string name="cd_not_supported_battery_optimization">Optimisation non prise en charge</string>
-    <string name="cd_bluetooth">Bluetooth</string>
     <string name="cd_unread_message">Message non lu</string>
     <string name="cd_open_map">Ouvrir la carte</string>
     <string name="cd_remove_bookmark">Retirer le signet</string>
@@ -243,40 +228,15 @@
 
     <!-- Écrans d’onboarding -->
     <string name="location_services_required">Services de localisation requis</string>
-    <string name="privacy_first">Confidentialité d’abord</string>
-    <string name="location_explanation">bitchat ne suit PAS ta position.\n\nLes services de localisation sont requis pour le scan Bluetooth et pour la fonction de chat Geohash.</string>
-    <string name="location_needs_for">bitchat a besoin des services de localisation pour :</string>
-    <string name="location_needs_bullets">• Scan des appareils Bluetooth\n• Découvrir les utilisateurs à proximité sur le réseau mesh\n• Fonction de chat Geohash\n• Pas de suivi ni de collecte de position</string>
     <string name="open_location_settings">Ouvrir les paramètres de localisation</string>
-    <string name="check_again">Vérifier à nouveau</string>
     <string name="location_services_unavailable">Services de localisation indisponibles</string>
-    <string name="location_unavailable_explanation">Les services de localisation ne sont pas disponibles sur cet appareil. C’est inhabituel car ils sont standard sur Android.\n\nL’app en a besoin pour que le scan Bluetooth fonctionne correctement (exigence Android). Sans cela, l’app ne peut pas découvrir les utilisateurs à proximité.</string>
-    <string name="checking_location_services">Vérification des services de localisation…</string>
-    <string name="bluetooth_required">Bluetooth requis</string>
-    <string name="bluetooth_needs_for">bitchat a besoin de Bluetooth pour :</string>
-    <string name="bluetooth_needs_bullets">• Découvrir les utilisateurs à proximité\n• Créer des connexions de réseau mesh\n• Envoyer et recevoir des messages\n• Fonctionner sans internet ni serveurs</string>
     <string name="enable_bluetooth">Activer Bluetooth</string>
     <string name="bluetooth_not_supported">Bluetooth non pris en charge</string>
-    <string name="bluetooth_unsupported_explanation">Cet appareil ne prend pas en charge Bluetooth Low Energy (BLE), requis pour le fonctionnement de bitchat.\n\nbitchat a besoin de BLE pour créer des réseaux mesh et communiquer sans internet avec les appareils à proximité.</string>
-    <string name="checking_bluetooth_status">Vérification du statut Bluetooth…</string>
-    <string name="battery_optimization_detected_title">optimisation de la batterie détectée</string>
-    <string name="battery_optimization_enabled_title">Optimisation de la batterie activée</string>
-    <string name="battery_optimization_explanation_short">bitchat doit fonctionner en arrière‑plan pour maintenir les connexions mesh. l’optimisation de la batterie peut les interrompre.</string>
-    <string name="benefits_of_disabling">Avantages de la désactivation</string>
-    <string name="battery_benefits_short">• livraison fiable des messages\n• maintient la connectivité mesh\n• évite les coupures</string>
-    <string name="disable_battery_optimization">Désactiver l’optimisation</string>
-    <string name="battery_optimization_disabled_title">optimisation de la batterie désactivée</string>
     <string name="continue_btn">Continuer</string>
     <string name="initializing_mesh_network">Initialisation du réseau mesh</string>
     <string name="dot">.</string>
-    <string name="setting_up_bluetooth">Configuration du mesh Bluetooth…</string>
-    <string name="should_take_seconds">Cela ne devrait prendre que quelques secondes</string>
-    <string name="warning_emoji">⚠️</string>
     <string name="setup_not_complete">Configuration incomplète</string>
     <string name="try_again">Réessayer</string>
-    <string name="privacy_protected">Ta confidentialité est protégée</string>
-    <string name="privacy_bullets">• pas de suivi ni collecte de données\n• chats mesh Bluetooth entièrement hors‑ligne\n• les chats geohash utilisent internet</string>
-    <string name="permissions_header">autorisations</string>
     <string name="grant_permissions">Accorder les autorisations</string>
     <string name="location_tracking_warning">bitchat ne suit PAS ta position</string>
     <string name="at_symbol">@</string>
@@ -334,22 +294,21 @@
     <string name="cd_pause_voice">Pause</string>
 
     <!-- Descriptions des permissions -->
-    <string name="perm_nearby_devices_desc">Nécessaire pour découvrir des utilisateurs bitchat via Bluetooth</string>
-    <string name="perm_nearby_devices_system">Autoriser bitchat à se connecter aux appareils à proximité</string>
-    <string name="perm_location_desc">Requis par Android pour découvrir des utilisateurs bitchat via Bluetooth</string>
-    <string name="perm_location_system">bitchat en a besoin pour rechercher des appareils à proximité</string>
-    <string name="perm_notifications_desc">Recevoir des notifications de messages privés</string>
-    <string name="perm_notifications_system">Autoriser bitchat à t’envoyer des notifications</string>
-    <string name="perm_battery_desc">Désactiver l’optimisation de la batterie pour assurer un fonctionnement fiable en arrière‑plan et maintenir les connexions mesh</string>
-    <string name="perm_battery_system">Autoriser bitchat à fonctionner sans restrictions de batterie</string>
-
-    <!-- Types de permission -->
+    <string name="onboarding_privacy">Aucun pistage. Les chats Bluetooth restent hors ligne ; les chats geohash utilisent Internet.</string>
+    <string name="location_privacy_note">bitchat ne suit jamais votre position.</string>
+    <string name="perm_granted">Accordé</string>
+    <string name="perm_nearby_devices_desc">Discuter avec les personnes à proximité via Bluetooth.</string>
+    <string name="perm_location_desc">Android l’exige pour rechercher des appareils Bluetooth.</string>
+    <string name="perm_wifi_aware_desc">Discuter avec les personnes à proximité via Wi‑Fi.</string>
+    <string name="perm_background_location_desc">Trouver des personnes quand l’application est fermée.</string>
+    <string name="perm_notifications_desc">Savoir quand vous recevez un message privé.</string>
+    <string name="perm_background_activity_desc">Garder les connexions du réseau quand l’application est fermée.</string>
     <string name="perm_type_nearby_devices">Appareils à proximité</string>
     <string name="perm_type_precise_location">Localisation précise</string>
-    <string name="perm_type_microphone">Microphone</string>
+    <string name="perm_type_background_location">Position en arrière-plan</string>
     <string name="perm_type_notifications">Notifications</string>
-    <string name="perm_type_battery_optimization">Optimisation de la batterie</string>
-    <string name="perm_type_other">Autre</string>
+    <string name="perm_type_background_activity">Activité en arrière-plan</string>
+    <string name="background_location_settings_tip">Choisissez « Toujours autoriser » sur l’écran suivant.</string>
 
     <!-- Dialogue de mot de passe -->
     <string name="pwd_prompt_title">Entrer le mot de passe du canal</string>

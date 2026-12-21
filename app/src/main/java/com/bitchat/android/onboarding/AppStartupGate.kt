@@ -212,6 +212,11 @@ class AppStartupGate internal constructor(
                     return@launch
                 }
 
+                if (readiness.isFirstTimeLaunch()) {
+                    // Permissions were already granted, so onboarding never had to request them.
+                    readiness.markOnboardingComplete()
+                }
+
                 performInit()
                 if (isActivityResumed.get()) {
                     attachForegroundDelegate()
