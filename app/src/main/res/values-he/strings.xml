@@ -138,7 +138,6 @@
   <string name="about_pow_desc_high">גבוה - הגנה חזקה מפני ספאם</string>
   <string name="about_pow_desc_very_high">גבוה מאוד - עלול לגרום לעיכובים</string>
   <string name="about_pow_desc_extreme">קיצוני - נדרש חישוב משמעותי</string>
-  <string name="about_network">רשת</string>
   <string name="about_tor_off">Tor כבוי</string>
   <string name="about_tor_on">Tor דלוק</string>
   <string name="about_tor_route">נתב תעבורת אינטרנט דרך Tor לפרטיות משופרת.</string>
@@ -215,7 +214,6 @@
   <string name="location_level_province">מחוז</string>
   <string name="location_level_region">אזור</string>
   <string name="debug_tools">כלי דיבוג</string>
-  <string name="debug_tools_desc">כלי מפתחים לאבחון ובקרה</string>
   <string name="debug_verbose_logging">רישום מפורט</string>
   <string name="debug_verbose_hint">רושם הצטרפות/עזיבת עמיתים, כיוון חיבור, ניתוב חבילות וממסרים</string>
   <string name="debug_bluetooth_roles">תפקידי Bluetooth</string>
@@ -224,7 +222,6 @@
   <string name="debug_max_server">מקסימום שרת</string>
   <string name="debug_gatt_client">לקוח GATT</string>
   <string name="debug_max_client">מקסימום לקוח</string>
-  <string name="debug_overall_connections_fmt">חיבורים: %1$d / %2$d</string>
   <string name="debug_max_overall">מקסימום כולל</string>
   <string name="debug_packet_relay">ממסר חבילות</string>
   <string name="debug_since_start_fmt">מאז ההתחלה: %1$d</string>
@@ -234,8 +231,6 @@
   <string name="debug_max_gcs_filter_size_fmt">גודל מסנן GCS מקסימלי: %1$d בייטים (128–1024)</string>
   <string name="debug_target_fpr_fmt">FPR יעד: %1$.2f%%</string>
   <string name="debug_connected_devices">מכשירים מחוברים</string>
-  <string name="debug_our_device_id_fmt">מזהה המכשיר שלנו: %1$s</string>
-  <string name="debug_none">ללא</string>
   <string name="debug_disconnect">נתק</string>
   <string name="debug_recent_scan_results">תוצאות סריקה אחרונות</string>
   <string name="debug_connect">התחבר</string>
@@ -244,8 +239,6 @@
   <string name="debug_relays_window_fmt">10 שנ׳ אחרונות: %1$d • 1 דקה: %2$d • 15 דקות: %3$d</string>
   <string name="debug_derived_p_fmt">P נגזר: %1$s • הערכת מקסימום אלמנטים: %2$s</string>
   <string name="debug_direct_suffix"> • ישיר</string>
-  <string name="debug_rssi_fmt">RSSI: %1$s</string>
-  <string name="debug_question_mark">?</string>
   <string name="debug_role_server">כשרת (אנחנו מארחים)</string>
   <string name="debug_role_client">כלקוח (אנחנו מתחברים)</string>
   <string name="open_location_settings">פתח הגדרות מיקום</string>

@@ -139,7 +139,6 @@
   <string name="about_pow_desc_high">அதிகம் - வலுவான ஸ்பேம் பாதுகாப்பு</string>
   <string name="about_pow_desc_very_high">மிக அதிகம் - தாமதங்களை ஏற்படுத்தலாம்</string>
   <string name="about_pow_desc_extreme">தீவிரம் - கணிசமான கணக்கீடு தேவை</string>
-  <string name="about_network">நெட்வொர்க்</string>
   <string name="about_tor_off">tor ஆஃப்</string>
   <string name="about_tor_on">tor ஆன்</string>
   <string name="about_tor_route">மேம்பட்ட தனியுரிமைக்காக இணையத்தை Tor வழியாக அனுப்பவும்.</string>
@@ -217,7 +216,6 @@
   <string name="location_level_region">பிராந்தியம்</string>
   <string name="dismiss">நிராகரி</string>
   <string name="debug_tools">பிழைதிருத்த கருவிகள்</string>
-  <string name="debug_tools_desc">கண்டறிதல் மற்றும் கட்டுப்பாட்டிற்கான டெவலப்பர் கருவிகள்</string>
   <string name="debug_verbose_logging">விரிவான பதிவு</string>
   <string name="debug_verbose_hint">பியர் சேர்க்கை/வெளியேறுதல், இணைப்பு திசை, பாக்கெட் ரூட்டிங் மற்றும் ரிலேகளை பதிவு செய்கிறது</string>
   <string name="debug_bluetooth_roles">Bluetooth பாத்திரங்கள்</string>
@@ -226,7 +224,6 @@
   <string name="debug_max_server">அதிகபட்ச சர்வர்</string>
   <string name="debug_gatt_client">GATT கிளையன்ட்</string>
   <string name="debug_max_client">அதிகபட்ச கிளையன்ட்</string>
-  <string name="debug_overall_connections_fmt">இணைப்புகள்: %1$d / %2$d</string>
   <string name="debug_max_overall">மொத்த அதிகபட்சம்</string>
   <string name="debug_packet_relay">பாக்கெட் ரிலே</string>
   <string name="debug_since_start_fmt">தொடங்கியதிலிருந்து: %1$d</string>
@@ -236,8 +233,6 @@
   <string name="debug_max_gcs_filter_size_fmt">அதிகபட்ச GCS ஃபில்டர் அளவு: %1$d பைட்டுகள் (128–1024)</string>
   <string name="debug_target_fpr_fmt">இலக்கு FPR: %1$.2f%%</string>
   <string name="debug_connected_devices">இணைக்கப்பட்ட சாதனங்கள்</string>
-  <string name="debug_our_device_id_fmt">எங்கள் சாதன ஐடி: %1$s</string>
-  <string name="debug_none">எதுவுமில்லை</string>
   <string name="debug_disconnect">துண்டி</string>
   <string name="debug_recent_scan_results">சமீபத்திய ஸ்கேன் முடிவுகள்</string>
   <string name="debug_connect">இணை</string>
@@ -246,8 +241,6 @@
   <string name="debug_relays_window_fmt">கடைசி 10வி: %1$d • 1நி: %2$d • 15நி: %3$d</string>
   <string name="debug_derived_p_fmt">பெறப்பட்ட P: %1$s • மதிப்பிடப்பட்ட அதிகபட்ச உறுப்புகள்: %2$s</string>
   <string name="debug_direct_suffix"> • நேரடி</string>
-  <string name="debug_rssi_fmt">RSSI: %1$s</string>
-  <string name="debug_question_mark">?</string>
   <string name="debug_role_server">சர்வராக (நாங்கள் ஹோஸ்ட் செய்கிறோம்)</string>
   <string name="debug_role_client">கிளையன்டாக (நாங்கள் இணைக்கிறோம்)</string>
   <string name="open_location_settings">இருப்பிட அமைப்புகளைத் திற</string>

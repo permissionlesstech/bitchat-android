@@ -190,11 +190,10 @@ still shown.
   lives 2 minutes, never longer than the share, but at least the 60 seconds receivers
   accept, so it disappears soon after sharing ends. Sharing runs in the group runtime
   rather than the screen, so it goes on with the radar closed. With the app closed it
-  relies on the mesh foreground service, which holds the location service type only while
-  a share runs (Android 11 and older also need it to scan) and runs for a share without
-  Bluetooth access too, sending over the relays. The user can still turn background
-  running off, in which case the sheet says that sharing pauses. Android asks for no
-  background location permission. A
+  relies on the foreground service, which holds the location service type only while a
+  share runs (Android 11 and older also need it to scan). The service runs for a share
+  even when background BLE mesh is disabled or Bluetooth permission is denied, sending
+  over the relays. Android asks for no background location permission. A
   share ends at its time, when the user stops, on leaving or removal from the group,
   on a panic wipe and when the app process ends.
 - **Consent.** Sending needs the location permission, device location and the per-group

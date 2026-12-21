@@ -10,13 +10,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PinDrop
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Public
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -51,11 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.bitchat.android.ui.theme.BitchatFontFamily
-import com.bitchat.android.ui.theme.BASE_FONT_SIZE
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitchat.android.R
-import com.bitchat.android.core.ui.component.sheet.BitchatBottomSheet
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTitle
 import com.bitchat.android.core.ui.component.sheet.LocalSheetDismiss
 import com.bitchat.android.core.ui.component.sheet.BitchatSheetTopBar
@@ -64,9 +57,6 @@ import com.bitchat.android.geohash.GeohashBookmarksStore
 import com.bitchat.android.geohash.GeohashChannel
 import com.bitchat.android.geohash.GeohashChannelLevel
 import com.bitchat.android.geohash.LocationChannelManager
-import com.bitchat.android.net.ArtiTorManager
-import com.bitchat.android.net.TorMode
-import com.bitchat.android.net.TorPreferenceManager
 import com.bitchat.android.ui.placefeed.PlaceFeedLocationBlocker
 import com.bitchat.android.ui.placefeed.rememberPlaceFeedLocationAccess
 import com.bitchat.android.ui.theme.BitchatMotion
@@ -168,7 +158,6 @@ fun LocationChannelsSheet(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
     val standardGreen = colorScheme.primary
     val standardBlue = colorScheme.secondary
 
@@ -497,52 +486,6 @@ fun LocationChannelsSheet(
                                     fontSize = 12.sp,
                                     fontFamily = BitchatFontFamily,
                                     color = colorScheme.error,
-                                    modifier = Modifier.padding(
-                                        start = AboutHorizontalPadding + ChannelRowHorizontal,
-                                        top = 8.dp
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "tor_routing") {
-                        val torProvider = remember { ArtiTorManager.getInstance() }
-                        val torAvailable = remember { torProvider.isTorAvailable() }
-                        var torMode by remember { mutableStateOf(TorPreferenceManager.get(context)) }
-
-                        Column {
-                            AboutSectionLabel(text = stringResource(R.string.about_network))
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = AboutHorizontalPadding),
-                                color = colorScheme.surface,
-                                shape = AboutCardShape
-                            ) {
-                                ChannelSettingsToggleRow(
-                                    icon = Icons.Filled.Security,
-                                    title = stringResource(R.string.location_tor_routing_title),
-                                    subtitle = stringResource(R.string.location_tor_routing_desc),
-                                    checked = torMode == TorMode.ON,
-                                    enabled = torAvailable,
-                                    statusIndicator = {
-                                        BitchatBadge(text = stringResource(R.string.badge_recommended))
-                                    },
-                                    onCheckedChange = { enabled ->
-                                        if (torAvailable) {
-                                            torMode = if (enabled) TorMode.ON else TorMode.OFF
-                                            TorPreferenceManager.set(context, torMode)
-                                        }
-                                    }
-                                )
-                            }
-                            if (!torAvailable) {
-                                Text(
-                                    text = stringResource(R.string.tor_not_available_in_this_build),
-                                    fontSize = 12.sp,
-                                    fontFamily = BitchatFontFamily,
-                                    color = palette.textTertiary,
                                     modifier = Modifier.padding(
                                         start = AboutHorizontalPadding + ChannelRowHorizontal,
                                         top = 8.dp
@@ -932,73 +875,6 @@ private fun CustomGeohashRow(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
-    }
-}
-
-/** Settings-toggle row geometry (icon + title/subtitle + switch), local copy for this sheet. */
-@Composable
-private fun ChannelSettingsToggleRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-    statusIndicator: (@Composable () -> Unit)? = null
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ChannelRowHorizontal, vertical = ChannelRowVertical),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) colorScheme.primary else palette.textTertiary,
-            modifier = Modifier.size(ChannelLeadingSlot)
-        )
-        Spacer(modifier = Modifier.width(ChannelLeadingGutter))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    fontFamily = BitchatFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (enabled) colorScheme.onSurface else palette.textTertiary
-                )
-                statusIndicator?.invoke()
-            }
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = if (enabled) colorScheme.onSurfaceVariant else palette.textTertiary
-            )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = { if (enabled) onCheckedChange(it) },
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colorScheme.primary,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = colorScheme.surfaceVariant
-            )
-        )
     }
 }
 

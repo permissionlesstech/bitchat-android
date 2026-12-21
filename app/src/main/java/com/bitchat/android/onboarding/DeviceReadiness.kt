@@ -77,7 +77,7 @@ class DeviceReadiness @Inject constructor(
             ?.isIgnoringBatteryOptimizations(context.packageName) == false
     }.getOrDefault(false)
 
-    override fun canRunInBackground(): Boolean = MeshForegroundService.canRunInBackground(context)
+    override fun canRunInBackground(): Boolean = MeshForegroundService.hasMeshLease(context)
 
     override fun radioChanges(): Flow<Unit> = callbackFlow {
         val receiver = object : BroadcastReceiver() {

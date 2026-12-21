@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.bitchat.android.diagnostics.DebugSettingsManager
+import com.bitchat.android.net.ArtiTorManager
 import com.bitchat.android.service.notifications.NotificationManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -62,14 +63,16 @@ class ClipboardPanicCleanup @Inject constructor(
 }
 
 /**
- * Clears in-memory debug logs and packet buffers on panic.
+ * Clears in-memory debug logs, packet buffers and Tor logs on panic.
  */
 @Singleton
 class DebugBuffersPanicCleanup @Inject constructor(
-    private val debugSettingsManager: DebugSettingsManager
+    private val debugSettingsManager: DebugSettingsManager,
+    private val torManager: ArtiTorManager
 ) : PanicCleanup {
     override fun clear(): Boolean = runCatching {
         debugSettingsManager.clearDebugMessages()
+        torManager.log.clear()
         true
     }.getOrElse { e ->
         Log.e("DebugBuffersPanic", "Failed to clear debug buffers: ${e.javaClass.simpleName}")

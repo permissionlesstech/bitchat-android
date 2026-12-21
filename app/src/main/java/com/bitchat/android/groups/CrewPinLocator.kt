@@ -13,6 +13,10 @@ import com.bitchat.android.geohash.LocationProvider
 import com.bitchat.android.geohash.createLocationProvider
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -59,6 +63,13 @@ internal class CrewPinLocator(
     @Volatile
     private var lastFix: CrewFix? = null
 
+    private val _fixUpdates = MutableSharedFlow<CrewFix>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    /** Emits whenever a fresh location update arrives while consent holds. */
+    val fixUpdates: SharedFlow<CrewFix> = _fixUpdates.asSharedFlow()
+
     /** The consent the running updates were started under, or null when they are not running. */
     @Volatile
     private var updatesToken: Long? = null
@@ -68,7 +79,12 @@ internal class CrewPinLocator(
         val token = updatesToken
         val fix = location.toFix()
         if (token != null && fix != null && hasHardwareAccess()) {
-            access.runIfAllowed(token) { lastFix = fix }
+            access.runIfAllowed(token) {
+                if (shouldAcceptFix(lastFix, fix)) {
+                    lastFix = fix
+                    _fixUpdates.tryEmit(fix)
+                }
+            }
         }
     }
 
@@ -129,8 +145,12 @@ internal class CrewPinLocator(
         if (!access.accepts(token) || !hasHardwareAccess()) return CrewFixResult.Unavailable
         val fix = location?.toFix()?.takeIf { isFresh(it, MAX_FIX_AGE_MS) }
             ?: return CrewFixResult.TimedOut
-        // Stored only if reading was not revoked in the meantime.
-        access.runIfAllowed(token) { lastFix = fix }
+        // Stored only if reading was not revoked in the meantime and it does not downgrade a fresher fix.
+        access.runIfAllowed(token) {
+            if (shouldAcceptFix(lastFix, fix)) {
+                lastFix = fix
+            }
+        }
         return CrewFixResult.Found(fix)
     }
 
@@ -170,6 +190,31 @@ internal class CrewPinLocator(
         const val MAX_FIX_AGE_MS = 120_000L
         /** How long the first fix of a share may take. */
         const val FIX_TIMEOUT_MS = 30_000L
+        /** Age after which a coarser provider (e.g. indoor network) may replace a finer GPS fix. */
+        internal const val COARSE_SUPERSEDE_AGE_MS = 15_000L
+        /** Minimum elapsed time before a modestly noisier fix replaces the current one. */
+        internal const val MINOR_ACCURACY_DRIFT_AGE_MS = 5_000L
+        /** Accuracy ceiling (meters) treated as usable outdoor/GPS precision after moving. */
+        internal const val GOOD_GPS_ACCURACY_METERS = 25f
+
+        /**
+         * Prevents coarse network fixes from clobbering a recent accurate GPS fix when both
+         * providers deliver updates concurrently, while allowing indoor fallback once the finer
+         * fix ages past [COARSE_SUPERSEDE_AGE_MS].
+         */
+        internal fun shouldAcceptFix(previous: CrewFix?, candidate: CrewFix): Boolean {
+            if (previous == null) return true
+            val deltaMs = candidate.elapsedRealtimeMs - previous.elapsedRealtimeMs
+            if (deltaMs < 0L) return false
+            if (deltaMs >= COARSE_SUPERSEDE_AGE_MS) return true
+            val prevAcc = previous.accuracyMeters
+            val candAcc = candidate.accuracyMeters
+            if (!prevAcc.isFinite()) return true
+            if (!candAcc.isFinite()) return false
+            if (candAcc <= prevAcc) return true
+            return deltaMs >= MINOR_ACCURACY_DRIFT_AGE_MS &&
+                candAcc <= maxOf(prevAcc * 2f, GOOD_GPS_ACCURACY_METERS)
+        }
 
         /** The battery level for a pin, or null when the device does not report one. */
         fun batteryPercent(context: Context): Int? =

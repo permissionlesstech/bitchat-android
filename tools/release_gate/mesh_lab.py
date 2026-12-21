@@ -958,7 +958,7 @@ def scenario_crew(a: Device, b: Device) -> dict:
         if peer_b_info is None or not peer_b_info.get("connected"):
             break
         time.sleep(1.5)
-    a.cmd_ok(
+    offline_checkin = a.cmd(
         "crew_send_checkin",
         group=group,
         status_name="MOVING",
@@ -969,6 +969,8 @@ def scenario_crew(a: Device, b: Device) -> dict:
         ttl=120,
         via_relays=False,
     )
+    assert offline_checkin.get("status") == "error" and offline_checkin.get("sent") is False, offline_checkin
+    assert offline_checkin.get("checkin_status") == "MOVING", offline_checkin
     moving_on_a = [m for m in _group(a, group)["messages"] if "On the move" in m["content"]]
     assert moving_on_a and moving_on_a[-1]["status"] == "Failed", moving_on_a
     time.sleep(3)

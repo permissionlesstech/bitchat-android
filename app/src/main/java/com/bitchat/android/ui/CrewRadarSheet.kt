@@ -128,8 +128,6 @@ import com.bitchat.android.groups.CrewShareDuration
 import com.bitchat.android.groups.CrewShareHealth
 import com.bitchat.android.onboarding.AccessPrompt
 import com.bitchat.android.onboarding.AccessPromptsViewModel
-import com.bitchat.android.service.MeshForegroundService
-import com.bitchat.android.service.MeshServicePreferences
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
 import com.bitchat.android.ui.theme.LocalBitchatPalette
@@ -164,8 +162,6 @@ internal data class CrewRadarState(
     val showsPosition: Boolean = false,
     /** What keeps [showsPosition] from working. */
     val positionBlocker: CrewLocationBlocker = CrewLocationBlocker.NONE,
-    /** Whether a share goes on after the user leaves the app. */
-    val sharesInBackground: Boolean = true,
     /**
      * Our position read on this device only, while [showsPosition]. Never sent; centers the
      * radar on us while we do not share.
@@ -187,7 +183,6 @@ internal class CrewRadarActions(
     val onShowsPositionChange: (Boolean) -> Unit,
     val onResolveShareBlocker: () -> Unit,
     val onResolvePositionBlocker: () -> Unit,
-    val onRunInBackground: () -> Unit,
     /** Urgent statuses are confirmed by the caller before they are sent. */
     val onCheckIn: (CrewCheckInStatus) -> Unit,
     val onFollowsPhoneChange: (Boolean) -> Unit
@@ -244,7 +239,6 @@ internal fun CrewRadarSheet(
     var confirming by remember { mutableStateOf<CrewCheckInStatus?>(null) }
     // Asked after a call for help has gone out, so that it never holds one back.
     var offersSharing by rememberSaveable(group.peerID) { mutableStateOf(false) }
-    var runsInBackground by remember { mutableStateOf(MeshServicePreferences.isBackgroundEnabled(true)) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -261,7 +255,6 @@ internal fun CrewRadarSheet(
         blocker = access.blocker.takeIf { share != null || wantsSharing } ?: CrewLocationBlocker.NONE,
         showsPosition = showsPosition,
         positionBlocker = access.blocker.takeIf { showsPosition } ?: CrewLocationBlocker.NONE,
-        sharesInBackground = runsInBackground,
         hasCompass = hasCompass,
         followsPhone = followsPhone,
         localPosition = ownPosition
@@ -295,11 +288,6 @@ internal fun CrewRadarSheet(
         onResolvePositionBlocker = {
             wantsSharing = false
             access.request()
-        },
-        onRunInBackground = {
-            MeshServicePreferences.setBackgroundEnabled(true)
-            runsInBackground = true
-            MeshForegroundService.start(context)
         },
         onCheckIn = { status -> if (status.isUrgent) confirming = status else crew.checkIn(status) },
         onFollowsPhoneChange = { followsPhone = it }
@@ -1468,24 +1456,6 @@ private fun ShareControl(state: CrewRadarState, actions: CrewRadarActions) {
             LiveShareCard(share, state, actions)
         } else {
             CrewCard { ShareCard(state, actions) }
-        }
-        if (!state.sharesInBackground) {
-            Row(
-                modifier = Modifier.padding(
-                    start = SheetHorizontalPadding + 14.dp,
-                    end = SheetHorizontalPadding,
-                    top = 4.dp
-                ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TertiaryText(
-                    stringResource(R.string.crew_share_pauses),
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = actions.onRunInBackground) {
-                    Text(stringResource(R.string.turn_on), fontFamily = BitchatFontFamily)
-                }
-            }
         }
     }
 }

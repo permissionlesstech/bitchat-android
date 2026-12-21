@@ -54,6 +54,8 @@ object OkHttpProvider {
         }
     }
 
+    internal const val WEBSOCKET_PING_INTERVAL_SECONDS = 45L
+
     fun webSocketClient(): OkHttpClient {
         wsClientRef.get()?.let { return it }
         return synchronized(clientLock) {
@@ -64,6 +66,8 @@ object OkHttpProvider {
                     .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
                     .readTimeout(0, TimeUnit.SECONDS)
                     .writeTimeout(10, TimeUnit.SECONDS)
+                    // Periodic RFC 6455 pings detect silently dead NAT/Tor sockets in background.
+                    .pingInterval(WEBSOCKET_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
                     .build()
                     .also(wsClientRef::set)
             }

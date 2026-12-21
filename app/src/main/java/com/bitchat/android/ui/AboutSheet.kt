@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +63,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -200,15 +203,27 @@ private fun LanguageMenuItem(
     )
 }
 
+/** The whole Tor story for most people: green when it works, amber while it connects. */
+@Composable
+private fun TorStatusDot(status: ArtiTorManager.TorStatus) {
+    val display = torStatusDisplay(status)
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .background(display.color, CircleShape)
+            .semantics { contentDescription = display.label }
+    )
+}
+
 /**
- * Unified settings toggle row with icon, title, subtitle, and switch
+ * Unified settings toggle row with icon, title, optional subtitle, and switch
  * Apple-like design with proper spacing
  */
 @Composable
-private fun SettingsToggleRow(
+internal fun SettingsToggleRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
@@ -275,13 +290,15 @@ private fun SettingsToggleRow(
                 )
                 statusIndicator?.invoke()
             }
-            Text(
-                text = subtitle,
-                fontFamily = BitchatFontFamily,
-                fontSize = 12.sp,
-                color = subtitleColor,
-                lineHeight = 17.sp
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontFamily = BitchatFontFamily,
+                    fontSize = 12.sp,
+                    color = subtitleColor,
+                    lineHeight = 17.sp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(16.dp))
@@ -359,7 +376,8 @@ fun AboutSheet(
 
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalBitchatPalette.current
-    var selectedTab by remember { mutableStateOf(AboutTab.Info) }
+    // Saved, so closing the debug screen returns to the Settings tab it was opened from.
+    var selectedTab by rememberSaveable { mutableStateOf(AboutTab.Info) }
     val supportedLanguages = remember(context) {
         LanguagePreferenceManager.supportedLanguages(context)
     }
@@ -642,16 +660,11 @@ fun AboutSheet(
                                         enabled = torAvailable,
                                         statusIndicator = if (torMode.value == TorMode.ON) {
                                             {
-                                                val statusColor = when {
-                                                    torStatus.running && torStatus.bootstrapPercent >= 100 -> colorScheme.primary
-                                                    torStatus.running -> palette.accentOrange
-                                                    else -> colorScheme.error
-                                                }
-                                                Surface(
-                                                    color = statusColor,
-                                                    shape = CircleShape,
-                                                    modifier = Modifier.size(8.dp)
-                                                ) {}
+                                                // The preference flips before Arti reacts, so avoid flashing "off".
+                                                TorStatusDot(
+                                                    if (torStatus.mode == TorMode.OFF) torStatus.copy(mode = TorMode.ON)
+                                                    else torStatus
+                                                )
                                             }
                                         } else null
                                     )
@@ -1257,62 +1270,6 @@ fun AboutSheet(
                                             fontFamily = BitchatFontFamily,
                                             color = palette.textTertiary
                                         )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Tor Status (when enabled)
-                    item(key = "tor_status") {
-                        val torMode = remember { mutableStateOf(TorPreferenceManager.get(context)) }
-                        val torProvider = remember { ArtiTorManager.getInstance() }
-                        val torStatus by torProvider.statusFlow.collectAsState()
-
-                        if (torMode.value == TorMode.ON) {
-                            Column(modifier = Modifier.padding(top = 12.dp)) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = AboutHorizontalPadding),
-                                    color = colorScheme.surface,
-                                    shape = AboutCardShape
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            val statusColor = when {
-                                                torStatus.running && torStatus.bootstrapPercent >= 100 -> colorScheme.primary
-                                                torStatus.running -> palette.accentOrange
-                                                else -> colorScheme.error
-                                            }
-                                            Surface(color = statusColor, shape = CircleShape, modifier = Modifier.size(10.dp)) {}
-                                            Text(
-                                                text = if (torStatus.running) {
-                                                    stringResource(R.string.about_tor_connected, torStatus.bootstrapPercent)
-                                                } else {
-                                                    stringResource(R.string.about_tor_disconnected)
-                                                },
-                                                fontFamily = BitchatFontFamily,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colorScheme.onSurface
-                                            )
-                                        }
-                                        if (torStatus.lastLogLine.isNotEmpty()) {
-                                            Text(
-                                                text = torStatus.lastLogLine.take(120),
-                                                fontSize = 11.sp,
-                                                fontFamily = BitchatFontFamily,
-                                                color = palette.textTertiary,
-                                                maxLines = 2
-                                            )
-                                        }
                                     }
                                 }
                             }

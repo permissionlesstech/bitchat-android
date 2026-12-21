@@ -140,7 +140,6 @@
         <item quantity="other">%d hours</item>
     </plurals>
     <string name="crew_share_note" tools:ignore="MissingTranslation">Group only. Gone %1$s after you stop.</string>
-    <string name="crew_share_pauses" tools:ignore="MissingTranslation">Pauses when you leave bitchat, because Run in Background is off.</string>
     <string name="crew_just_now" tools:ignore="MissingTranslation">just now</string>
     <plurals name="crew_minutes_left" tools:ignore="MissingTranslation">
         <item quantity="one">%d min left</item>
@@ -259,6 +258,7 @@
     <string name="mesh_service_notification_sharing_one" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$s</string>
     <string name="mesh_service_notification_sharing_many" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location with %2$d groups</string>
     <string name="mesh_service_notification_sharing_generic" tools:ignore="MissingTranslation">Mesh running — %1$d peers · Sharing live location</string>
+    <string name="crew_service_notification_redacted" tools:ignore="MissingTranslation">Live location active</string>
     <string name="notification_action_stop_sharing" tools:ignore="MissingTranslation">Stop sharing</string>
 
   <!-- Favorites accessibility -->
@@ -415,8 +415,6 @@
   <string name="about_tor_title">Tor Network</string>
   <string name="about_difficulty">Difficulty</string>
   <string name="about_difficulty_value">%1$d bits • %2$s</string>
-  <string name="about_tor_connected">Connected (%1$d%%)</string>
-  <string name="about_tor_disconnected">Disconnected</string>
 
   <string name="about_offline_mesh_title">Offline Communication</string>
   <string name="about_offline_mesh_desc">Chat over a Bluetooth mesh with no internet and no servers. Messages relay through nearby devices to extend range.</string>
@@ -444,7 +442,6 @@
   <string name="about_pow_desc_high">High – strong spam protection</string>
   <string name="about_pow_desc_very_high">Very high – may cause delays</string>
   <string name="about_pow_desc_extreme">Extreme – significant computation required</string>
-  <string name="about_network">Network</string>
   <string name="about_tor_off">Tor Off</string>
   <string name="about_tor_on">Tor On</string>
   <string name="about_tor_route">Route internet over Tor for enhanced privacy.</string>
@@ -643,9 +640,6 @@
 
   <!-- Location channels sheet: sections and Tor routing -->
   <string name="section_nearby">Nearby</string>
-  <string name="location_tor_routing_title">Tor Routing</string>
-  <string name="location_tor_routing_desc">Hides your IP for location channels.</string>
-  <string name="badge_recommended">Recommended</string>
 
   <!-- People sheet -->
   <string name="people_count_title">People (%1$d)</string>
@@ -806,12 +800,48 @@
   <string name="place_feed_tor_connecting">connecting %d%%</string>
   <string name="place_feed_tor_starting">starting</string>
   <string name="place_feed_tor_off">off</string>
+  <string name="tor_status_failed">failed</string>
   <string name="place_feed_settings_blocked">Blocked</string>
   <string name="place_feed_settings_blocked_empty">No one blocked</string>
 
   <!-- Debug / Diagnostics -->
   <string name="debug_tools">Debug Tools</string>
-  <string name="debug_tools_desc">Developer utilities for diagnostics and control</string>
+  <string name="debug_tab_mesh">Mesh</string>
+  <string name="debug_tab_radio">Radio</string>
+  <string name="debug_tab_logs">Logs</string>
+  <string name="debug_tab_app">App</string>
+  <string name="debug_topology">Topology</string>
+  <string name="debug_topology_empty">No peers have announced themselves yet</string>
+  <string name="debug_topology_summary">Peers: %1$d • Links: %2$d</string>
+  <string name="debug_packet_relay_hint">Forward packets between peers that cannot reach each other</string>
+  <string name="debug_traffic">Traffic</string>
+  <string name="debug_traffic_overall">Overall</string>
+  <string name="debug_traffic_by_device">By device</string>
+  <string name="debug_traffic_by_peer">By peer</string>
+  <string name="debug_traffic_incoming">Incoming</string>
+  <string name="debug_traffic_outgoing">Outgoing</string>
+  <string name="debug_traffic_rate_fmt">%1$d/s</string>
+  <string name="debug_traffic_peak_fmt">Peak %1$d/s</string>
+  <string name="debug_traffic_counts_fmt">%1$d in 1m • %2$d total</string>
+  <string name="debug_traffic_counts_long_fmt">%1$d in 1m • %2$d in 15m • %3$d total</string>
+  <string name="debug_no_connected_devices">No devices connected</string>
+  <string name="debug_no_scan_results">Nothing found nearby yet</string>
+  <string name="debug_transports">Transports</string>
+  <string name="debug_transport_ble_desc">Bluetooth LE mesh</string>
+  <string name="debug_wifi_aware_unsupported">Not supported on this device</string>
+  <string name="debug_wifi_aware_unavailable">Unavailable right now</string>
+  <string name="debug_wifi_aware_running">Running</string>
+  <string name="debug_wifi_aware_stopped">Stopped</string>
+  <string name="debug_wifi_aware_verbose">Verbose Wi‑Fi Aware logging</string>
+  <string name="debug_wifi_aware_announce">Announce</string>
+  <string name="debug_wifi_aware_discovered">Discovered</string>
+  <string name="debug_wifi_aware_connected">Connected</string>
+  <string name="debug_log_mesh">Mesh</string>
+  <string name="debug_log_tor">Tor</string>
+  <string name="debug_log_empty">No log messages yet</string>
+  <string name="debug_tor_off_hint">Tor is off. Turn it on in Settings.</string>
+  <string name="debug_tor_socks_fmt">SOCKS proxy on port %1$d</string>
+  <string name="debug_install_info">Install info</string>
   <string name="debug_verbose_logging">Verbose logging</string>
   <string name="debug_verbose_hint">Logs peer joins/leaves, connection direction, packet routing and relays</string>
   <string name="debug_bluetooth_roles">Bluetooth roles</string>
@@ -820,7 +850,6 @@
   <string name="debug_max_server">Max server</string>
   <string name="debug_gatt_client">GATT client</string>
   <string name="debug_max_client">Max client</string>
-  <string name="debug_overall_connections_fmt">Connections: %1$d / %2$d</string>
   <string name="debug_max_overall">Max overall</string>
   <string name="debug_packet_relay">Packet relay</string>
   <string name="debug_since_start_fmt">Since start: %1$d</string>
@@ -830,8 +859,6 @@
   <string name="debug_max_gcs_filter_size_fmt">Max GCS filter size: %1$d bytes (128–1024)</string>
   <string name="debug_target_fpr_fmt">Target FPR: %1$.2f%%</string>
   <string name="debug_connected_devices">Connected devices</string>
-  <string name="debug_our_device_id_fmt">Our device ID: %1$s</string>
-  <string name="debug_none">None</string>
   <string name="debug_disconnect">Disconnect</string>
   <string name="debug_recent_scan_results">Recent scan results</string>
 
@@ -878,8 +905,6 @@
   <string name="debug_relays_window_fmt">Last 10s: %1$d • 1m: %2$d • 15m: %3$d</string>
   <string name="debug_derived_p_fmt">Derived P: %1$s • est. max elements: %2$s</string>
   <string name="debug_direct_suffix"> • direct</string>
-  <string name="debug_rssi_fmt">RSSI: %1$s</string>
-  <string name="debug_question_mark">?</string>
   <string name="debug_role_server">As server (we host)</string>
   <string name="debug_role_client">As client (we connect)</string>
 

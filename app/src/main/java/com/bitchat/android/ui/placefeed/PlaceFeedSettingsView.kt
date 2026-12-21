@@ -66,9 +66,9 @@ import com.bitchat.android.ui.SheetRowHorizontal
 import com.bitchat.android.ui.SheetRowLeadingGutter
 import com.bitchat.android.ui.SheetRowLeadingSlot
 import com.bitchat.android.ui.SheetRowVertical
+import com.bitchat.android.ui.torStatusDisplay
 import com.bitchat.android.ui.theme.BitchatFontFamily
 import com.bitchat.android.ui.theme.BitchatMotion
-import com.bitchat.android.ui.theme.LocalBitchatPalette
 
 /**
  * Difficulty steps offered in the picker; each step is ~16x the work of the previous one. Mining
@@ -102,7 +102,6 @@ internal fun PlaceFeedSettingsView(
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
-    val palette = LocalBitchatPalette.current
 
     val identityMode by PlaceFeedPreferences.postingIdentityMode.collectAsStateWithLifecycle()
     val defaultExpiry by PlaceFeedPreferences.defaultExpiry.collectAsStateWithLifecycle()
@@ -237,21 +236,16 @@ internal fun PlaceFeedSettingsView(
                         onCheckedChange = { PlaceFeedPreferences.setAutoLoadMedia(it) }
                     )
                     SheetCardDivider()
-                    val (torLabel, torColor) = when {
-                        torMode == TorMode.OFF || torStatus.mode == TorMode.OFF ->
-                            stringResource(R.string.place_feed_tor_off) to colorScheme.error
-                        torStatus.running && torStatus.bootstrapPercent >= 100 ->
-                            stringResource(R.string.place_feed_tor_connected) to colorScheme.primary
-                        torStatus.running ->
-                            stringResource(R.string.place_feed_tor_connecting, torStatus.bootstrapPercent) to palette.accentOrange
-                        else -> stringResource(R.string.place_feed_tor_starting) to palette.accentOrange
-                    }
+                    // The preference flips before the service reacts, so it decides "off".
+                    val tor = torStatusDisplay(
+                        if (torMode == TorMode.OFF) torStatus.copy(mode = TorMode.OFF) else torStatus
+                    )
                     StatusRow(
                         title = stringResource(R.string.place_feed_settings_tor),
                         subtitle = stringResource(R.string.place_feed_settings_tor_desc),
                         iconRes = R.drawable.ic_spec_globe,
-                        status = torLabel,
-                        statusColor = torColor
+                        status = tor.label,
+                        statusColor = tor.color
                     )
                 }
             }
