@@ -377,6 +377,8 @@ internal class GroupCoordinator(
             }
             return
         }
+        // Reserved exclusively for removal notices so an active state can never collide with one.
+        if (key == GroupKeyDelivery.REMOVAL_NOTICE_KEY) return
 
         val candidate = state.group.copy(
             name = state.group.name.trim(),

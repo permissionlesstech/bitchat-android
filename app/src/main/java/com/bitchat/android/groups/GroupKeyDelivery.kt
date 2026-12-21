@@ -31,7 +31,11 @@ internal class GroupKeyDelivery(
 
     private class Answers(val newestRequestMs: Long, val sentAtMs: List<Long>)
 
-    private class RemovedMember(val member: GroupMember, val notice: ByteArray)
+    private class RemovedMember(
+        val member: GroupMember,
+        val group: BitchatGroup,
+        var notice: ByteArray?
+    )
 
     private val inFlight = mutableMapOf<Recipient, Attempt>()
     /** People removed from groups we administer since the app started. Kept in memory only. */
@@ -99,7 +103,10 @@ internal class GroupKeyDelivery(
             // Someone we removed who missed the notice. Resend only the frozen removal-epoch notice.
             val former = removed[recipient] ?: return
             if (request.verify(former.member.signingKey) && mayAnswer(recipient, request)) {
-                deliverRemovalNotice(former.member, former.notice)
+                val notice = former.notice
+                    ?: signedState(former.group, REMOVAL_NOTICE_KEY)?.also { former.notice = it }
+                    ?: return
+                deliverRemovalNotice(former.member, notice)
             }
             return
         }
@@ -114,36 +121,32 @@ internal class GroupKeyDelivery(
 
     /**
      * Tells a removed member that they are out. The notice is snapshotted once at the removal epoch
-     * with a minimal non-zero throwaway key and only the founder and signer (no other members or
-     * Nostr routes), so retries never leak post-removal roster or routing changes.
+     * with the reserved removal-notice key and only the founder and signer (no other members or
+     * Nostr routes), so retries never leak post-removal roster or routing changes and survive
+     * transient signing failures.
      */
     fun notifyRemoved(member: GroupMember, record: GroupRecord) {
-        val notice = buildRemovalNotice(record) ?: return
+        val stripped = strippedRemovalGroup(record) ?: return
+        val notice = signedState(stripped, REMOVAL_NOTICE_KEY)
         val recipient = Recipient(record.group.peerID, member.fingerprint)
         removed.remove(recipient)
-        removed[recipient] = RemovedMember(member, notice)
+        removed[recipient] = RemovedMember(member, stripped, notice)
         while (removed.size > MAX_REMEMBERED_REMOVALS) removed.remove(removed.keys.first())
-        deliverRemovalNotice(member, notice)
+        if (notice != null) deliverRemovalNotice(member, notice)
     }
 
-    private fun buildRemovalNotice(record: GroupRecord): ByteArray? {
+    private fun strippedRemovalGroup(record: GroupRecord): BitchatGroup? {
         val ownFingerprint = environment.myFingerprint() ?: return null
         val creator = record.group.creator ?: return null
         val signer = record.group.member(ownFingerprint) ?: return null
         val minimalMembers = listOf(creator, signer)
             .distinctBy { it.fingerprint }
             .map { it.copy(nostrPubkeyHex = null) }
-        val stripped = record.group.copy(
+        return record.group.copy(
             members = minimalMembers,
             adminFingerprints = minimalMembers.map { it.fingerprint },
             crewModeEnabled = false
         )
-        // Smallest non-zero key so the frozen notice still wins a same-epoch tie-break if the
-        // removed member accepted a concurrent rotation before this notice arrived.
-        val throwaway = GroupKey(
-            ByteArray(BitchatGroup.KEY_LENGTH).also { it[it.lastIndex] = 1 }
-        )
-        return signedState(stripped, throwaway)
     }
 
     private fun deliverRemovalNotice(member: GroupMember, notice: ByteArray) {
@@ -283,6 +286,13 @@ internal class GroupKeyDelivery(
 
     companion object {
         const val MAX_ATTEMPTS = 8
+        /**
+         * Smallest non-zero key, reserved exclusively for removal notices so a frozen notice
+         * always settles a same-epoch race against any active group key.
+         */
+        internal val REMOVAL_NOTICE_KEY = GroupKey(
+            ByteArray(BitchatGroup.KEY_LENGTH).also { it[it.lastIndex] = 1 }
+        )
         private const val MAX_REMEMBERED_REMOVALS = 256
         /** Links that flap must not repeat the state on every return. */
         private const val REPLAY_INTERVAL_MS = 10_000L

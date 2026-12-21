@@ -636,6 +636,36 @@ class GroupCoordinatorTest {
     }
 
     @Test
+    fun `removal retries survive a transient signing failure without leaking later state`() {
+        val group = trip(bob, carol)
+        alice.environment.signingWorks = false
+        assertTrue(alice.coordinator.remove(group, bob.fingerprint).success)
+        network.run()
+        // Initial removal notice could not be signed yet, so Bob still holds the group.
+        assertNotNull(bob.store.group(group))
+
+        // Signing recovers after Alice invites Dave; Bob's retry still gets the frozen epoch-3 notice.
+        alice.environment.signingWorks = true
+        network.link(alice, dave)
+        assertTrue(alice.coordinator.invite(group, listOf(dave.fingerprint)).success)
+        network.run()
+        assertEquals(4L, alice.group.epoch)
+
+        val request = GroupKeySyncRequest.makeSigned(
+            alice.group.groupID, 2, alice.group.epoch, bob.fingerprint, network.nowMs + 1,
+            bob.person::sign
+        )!!.encode()
+        alice.coordinator.onState(GroupStateSender(bob.fingerprint), PendingState.KEY_UPDATE, request)
+        network.run()
+        assertNull(bob.store.group(group))
+        val retried = GroupStatePayload.decode(
+            alice.environment.sentStates.last { it.to == bob.environment.myPeerID }.payload
+        )!!
+        assertEquals(3L, retried.group.epoch)
+        assertEquals(listOf(alice.fingerprint), retried.group.members.map { it.fingerprint })
+    }
+
+    @Test
     fun `all-zero keys and same-key state mutations at the same epoch are rejected`() {
         val group = trip(bob, carol)
         assertTrue(alice.coordinator.setAdmin(group, bob.fingerprint, true).success)
@@ -673,6 +703,21 @@ class GroupCoordinatorTest {
         receive(carol, epoch3.copy(epoch = 4, name = "ZeroNext"), signer = bob, key = zeroKey)
         assertEquals(3L, carol.group.epoch)
         assertEquals("Trip", carol.group.name)
+
+        // The reserved removal-notice key (00..01) is rejected for active states so a removal wins.
+        val reservedNoticeKey = GroupKeyDelivery.REMOVAL_NOTICE_KEY
+        val reservedInvite = BitchatGroup(
+            ByteArray(16) { 9 }, "ReservedInvite", 1,
+            listOf(alice.person.member(), dave.person.member()), alice.fingerprint
+        )
+        receive(dave, reservedInvite, signer = alice, kind = PendingState.INVITE, key = reservedNoticeKey)
+        assertNull(dave.store.group(reservedInvite.peerID))
+        receive(carol, epoch3.copy(epoch = 4, name = "Reserved"), signer = bob, key = reservedNoticeKey)
+        assertEquals(3L, carol.group.epoch)
+        assertEquals("Trip", carol.group.name)
+        val removalAt4 = epoch3.copy(epoch = 4, members = listOf(alice.person.member()))
+        receive(carol, removalAt4, signer = alice, key = reservedNoticeKey)
+        assertNull(carol.store.group(group))
     }
 
     @Test
