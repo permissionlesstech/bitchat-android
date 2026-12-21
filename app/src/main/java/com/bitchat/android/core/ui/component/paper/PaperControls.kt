@@ -93,7 +93,7 @@ fun PaperChip(
 
 /**
  * A row of mutually exclusive options in one sunken track, the selected one lifted as a card.
- * For two to four short options (theme, transcript style, scopes).
+ * For two to five short options (theme, transcript style, scopes).
  */
 @Composable
 fun <T> PaperSegmented(
@@ -152,7 +152,8 @@ fun <T> PaperSegmented(
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    // Centred, so this only counts where five options share a small screen.
+                    modifier = Modifier.padding(horizontal = 2.dp),
                 )
             }
         }

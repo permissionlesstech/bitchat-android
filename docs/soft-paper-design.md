@@ -144,7 +144,8 @@ read as a second family.
   dial are people: their own hue, `accentRed` when urgent, `accentOrange` for ourselves.
 - Share durations and the four check-ins (Safe, Moving, Meetup, Need help) are segmented tracks.
 - **SOS** is one solid red button. It sends after a hold of 1.5 seconds, which fills it; a tap does
-  nothing. TalkBack asks for a confirmation instead of a hold.
+  nothing. The hold is real time: it ignores the system's animation speed, so a touch does not send
+  with animations off. TalkBack asks for a confirmation instead of a hold.
 - When the radar is centered on someone else, "Distances from linus" says so once, under the dial.
 
 ## Header and profiles
@@ -155,10 +156,11 @@ read as a second family.
 - **Your profile** holds your nickname, your QR code, the scanner and Settings. "Erase everything" is
   the last row of Settings, in red.
 - In a private chat the avatar and name are one target. It opens the person's profile: Verify,
-  Favorite, Mute, Block. In a group it opens the group's members.
+  Favorite, Mute, Block. In a group it opens the group's members. Actions that cannot work, such as
+  Favorite for someone known only by a Nostr key, are left out.
 - A chat is encrypted unless the header says otherwise: a lock appears only when the secure session
-  failed, open and red.
-- Blocking closes the chat. Tapping a blocked person in Messages offers to unblock them.
+  failed, open and red. A failed session is red everywhere, even for a verified person.
+- Blocking covers every identity we know, mesh and Nostr, and closes the chat. Tapping a blocked person in Messages offers to unblock them.
 
 ## Channels
 
@@ -166,6 +168,7 @@ read as a second family.
   with every row. A row shows the level and the name of the place, or the geohash while the name is
   unknown. A people count is shown only when there is one.
 - **Teleport** opens the map. Its geohash is a text field, so a place can also be typed.
+  Any other move of the map replaces the typed text, so the button always names the place shown.
 - Place Feed is a row of this page, not a header button.
 
 ## Place Feed

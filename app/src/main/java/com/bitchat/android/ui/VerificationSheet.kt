@@ -1,5 +1,13 @@
 package com.bitchat.android.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -109,11 +117,7 @@ fun VerificationSheet(
 
     var selectedTab by remember { mutableStateOf(if (startsScanning) 1 else 0) } // 0 = My Code, 1 = Scan
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val npub = remember { viewModel.getCurrentNpub() }
-
-    val qrString = remember(nickname, npub) {
-        viewModel.buildMyQRString(nickname, npub)
-    }
+    val qrString = rememberMyQrString(viewModel, nickname)
 
     BitchatScreenContainer(
         modifier = modifier
@@ -438,6 +442,27 @@ private fun ScannerView(
     }
 }
 
+/** A code is refused five minutes after it was made, so an open screen keeps showing a new one. */
+private const val QR_REFRESH_MS = 60_000L
+
+@Composable
+internal fun rememberMyQrString(viewModel: ChatViewModel, nickname: String): String {
+    val npub = remember { viewModel.getCurrentNpub() }
+    var qrString by remember(nickname, npub) {
+        mutableStateOf(viewModel.buildMyQRString(nickname, npub))
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(nickname, npub, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                qrString = viewModel.buildMyQRString(nickname, npub)
+                delay(QR_REFRESH_MS)
+            }
+        }
+    }
+    return qrString
+}
+
 /** The code is printed on white even at night: it is an image, not a surface. */
 @Composable
 internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
@@ -453,13 +478,12 @@ internal fun QrCard(data: String, size: Dp, modifier: Modifier = Modifier) {
 @Composable
 private fun QRCodeImage(data: String, size: Dp) {
     val sizePx = with(LocalDensity.current) { size.toPx().toInt() }
-    val bitmap = remember(data, sizePx) { generateQrBitmap(data, sizePx) }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = null,
-            modifier = Modifier.size(size)
-        )
+    // Keeps the last code on screen while the next one is drawn.
+    val bitmap by produceState<ImageBitmap?>(null, data, sizePx) {
+        value = withContext(Dispatchers.Default) { generateQrBitmap(data, sizePx)?.asImageBitmap() }
+    }
+    Box(modifier = Modifier.size(size)) {
+        bitmap?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.matchParentSize()) }
     }
 }
 

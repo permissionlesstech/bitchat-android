@@ -19,12 +19,17 @@ internal fun resolveConversationSessionState(
         ?: peerSessionStates[conversationID]
 }
 
-/** How well a private conversation is protected, in words. */
+internal fun isFailedSession(sessionState: String?): Boolean = sessionState?.startsWith("failed") == true
+
+/**
+ * How well a private conversation is protected, in words. A failed session comes first: having
+ * verified the person does not protect the messages.
+ */
 @StringRes
 internal fun conversationSecurityLabel(isVerified: Boolean, sessionState: String?): Int = when {
+    isFailedSession(sessionState) -> R.string.fingerprint_status_failed
     isVerified -> R.string.fingerprint_status_verified
     sessionState == "established" -> R.string.fingerprint_status_encrypted
     sessionState == "handshaking" -> R.string.fingerprint_status_handshaking
-    sessionState?.startsWith("failed") == true -> R.string.fingerprint_status_failed
     else -> R.string.fingerprint_status_uninitialized
 }

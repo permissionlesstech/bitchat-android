@@ -61,8 +61,7 @@ fun ProfileScreen(
 ) {
     val palette = LocalPaperPalette.current
     val nickname by viewModel.nickname.collectAsStateWithLifecycle()
-    val npub = remember { viewModel.getCurrentNpub() }
-    val qrString = remember(nickname, npub) { viewModel.buildMyQRString(nickname, npub) }
+    val qrString = rememberMyQrString(viewModel, nickname)
 
     BitchatScreenContainer(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize().imePadding()) {

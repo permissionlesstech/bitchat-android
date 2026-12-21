@@ -1,5 +1,6 @@
 package com.bitchat.android.core.ui.component.button
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,7 @@ fun TripleTapButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClickLabel = contentDescription
+                role = Role.Button
             ) {
                 tapCount += 1
                 resetJob?.cancel()

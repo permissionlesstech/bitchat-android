@@ -303,7 +303,7 @@ internal fun AboutHowToUseSection(modifier: Modifier = Modifier) {
     val items = listOf(
         R.drawable.ic_spec_person to R.string.about_howto_nickname,
         R.drawable.ic_spec_globe to R.string.about_howto_channels,
-        R.drawable.ic_spec_people to R.string.about_howto_people,
+        R.drawable.ic_spec_chat_bubbles to R.string.about_howto_people,
         R.drawable.ic_spec_bookmark_outline to R.string.about_howto_bookmark,
         R.drawable.ic_spec_mention to R.string.about_howto_mention,
         R.drawable.ic_spec_command to R.string.about_howto_commands,

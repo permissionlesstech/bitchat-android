@@ -40,8 +40,10 @@ internal fun PersonProfileSheet(
     peerID: String,
     name: String,
     viewModel: ChatViewModel,
-    /** False for people whose app does not know BitChat's favorites. */
+    /** False for people whose app does not know BitChat's favorites, or whom we know only by a Nostr key. */
     canFavorite: Boolean,
+    /** False while we know no identity to block. */
+    canBlock: Boolean,
     isFavorite: Boolean,
     isVerified: Boolean,
     sessionState: String?,
@@ -52,6 +54,7 @@ internal fun PersonProfileSheet(
 ) {
     val palette = LocalPaperPalette.current
     val mutedIDs by viewModel.mutedConversationIDs.collectAsStateWithLifecycle()
+    val hasFailedSession = isFailedSession(sessionState)
     val isMuted = remember(peerID, mutedIDs) { viewModel.isConversationMuted(peerID) }
     var asksToBlock by remember { mutableStateOf(false) }
 
@@ -82,15 +85,23 @@ internal fun PersonProfileSheet(
                 if (onVerify != null) {
                     PaperRow(
                         title = stringResource(R.string.verify_title),
-                        subtitle = if (isVerified || sessionState?.startsWith("failed") == true) {
+                        subtitle = if (isVerified || hasFailedSession) {
                             stringResource(conversationSecurityLabel(isVerified, sessionState))
                         } else {
                             null
                         },
                         leading = {
                             PaperRowIcon(
-                                icon = if (isVerified) PaperIcons.BadgeCheck else PaperIcons.ShieldCheck,
-                                tint = if (isVerified) palette.accentGreen else palette.ink
+                                icon = when {
+                                    hasFailedSession -> PaperIcons.TriangleAlert
+                                    isVerified -> PaperIcons.BadgeCheck
+                                    else -> PaperIcons.ShieldCheck
+                                },
+                                tint = when {
+                                    hasFailedSession -> palette.accentRed
+                                    isVerified -> palette.accentGreen
+                                    else -> palette.ink
+                                }
                             )
                         },
                         trailing = { RowChevron() },
@@ -117,7 +128,7 @@ internal fun PersonProfileSheet(
                     onCheckedChange = { viewModel.toggleConversationMuted(peerID) }
                 )
             }
-            PaperCard(modifier = Modifier.fillMaxWidth()) {
+            if (canBlock) PaperCard(modifier = Modifier.fillMaxWidth()) {
                 PaperRow(
                     title = stringResource(R.string.person_block),
                     titleColor = palette.accentRed,
@@ -135,7 +146,7 @@ internal fun PersonProfileSheet(
             confirm = R.string.person_block,
             onConfirm = {
                 onDismiss()
-                viewModel.blockConversation(peerID, name)
+                viewModel.blockConversation(peerID)
             },
             onDismiss = { asksToBlock = false }
         )

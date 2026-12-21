@@ -997,8 +997,13 @@ private fun PaperTextMessage(
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
+    // A few emoji alone need no card. A reply keeps it for its quote, a failed send for its frame.
+    val emojiSize = remember(displayMessage.content) { emojiOnlySize(displayMessage.content) }
+    val isBareEmoji = emojiSize != null && quoteBlock == null &&
+        message.deliveryStatus !is DeliveryStatus.Failed
     // Matches PaperMessageFrame: a failed send sits on a plain card, so its text uses card colours.
-    val onInk = isSelf && message.deliveryStatus !is DeliveryStatus.Failed
+    // So do bare emoji, which lie on the paper: some are drawn in the colour of the text.
+    val onInk = isSelf && !isBareEmoji && message.deliveryStatus !is DeliveryStatus.Failed
     val style = remember(palette, onInk) { paperBubbleStyle(palette, onInk) }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -1016,10 +1021,6 @@ private fun PaperTextMessage(
         )
     }
     val hasBody = bodyText.isNotBlank()
-    // A few emoji alone need no card. A reply keeps it for its quote, a failed send for its frame.
-    val emojiSize = remember(displayMessage.content) { emojiOnlySize(displayMessage.content) }
-    val isBareEmoji = emojiSize != null && quoteBlock == null &&
-        message.deliveryStatus !is DeliveryStatus.Failed
     PaperMessageFrame(
         message = message,
         currentUserNickname = currentUserNickname,

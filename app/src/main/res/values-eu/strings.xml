@@ -135,13 +135,10 @@
 
     <!-- About sheet: how-to-use instructions -->
     <string name="about_how_to_use_heading">Nola erabili</string>
-    <string name="about_howto_nickname">Ezarri zure ezizena hura sakatuta</string>
     <string name="about_howto_channels">Sakatu kanalaren izena kanalez aldatzeko</string>
-    <string name="about_howto_people">Sakatu jendearen ikonoa kanalean nor dagoen ikusteko</string>
     <string name="about_howto_bookmark">Gehitu laster-marka kanal bati zure zerrendan gordetzeko</string>
     <string name="about_howto_mention">Idatzi @ norbait aipatzeko</string>
     <string name="about_howto_commands">Idatzi / komando erabilgarriak ikusteko</string>
-    <string name="about_howto_panic">Sakatu logoa hiru aldiz datu guztiak ezabatzeko</string>
 
     <!-- About sheet: section labels -->
     <string name="about_section_about">Honi buruz</string>
@@ -153,7 +150,6 @@
     <string name="about_no_tracking_desc">Ez zerbitzaririk, ez konturik, ez datu-bilketarik.</string>
     <string name="about_ephemeral_title">Behin-behineko identitatea</string>
     <string name="about_ephemeral_desc">Kide-ID berri bat sortzen da aldizka.</string>
-    <string name="about_panic_desc">Sakatu logoa hiru aldiz datu guztiak berehala ezabatzeko.</string>
 
     <!-- About sheet: settings labels -->
     <string name="about_tor_title">Tor sarea</string>

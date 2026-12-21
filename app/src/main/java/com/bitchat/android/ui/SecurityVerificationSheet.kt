@@ -176,23 +176,24 @@ private fun buildStatusInfo(
     palette: PaperPalette
 ): SecurityStatusInfo {
     val text = stringResource(conversationSecurityLabel(isVerified, sessionState))
+    val hasFailed = isFailedSession(sessionState)
     val icon = when {
+        hasFailed -> PaperIcons.TriangleAlert
         isVerified -> PaperIcons.BadgeCheck
         sessionState == "handshaking" -> PaperIcons.RefreshCw
-        sessionState?.startsWith("failed") == true -> PaperIcons.TriangleAlert
         sessionState == "established" -> PaperIcons.Lock
         else -> PaperIcons.LockOpen
     }
     // Colour is information: green when the channel is secure, warm red when it broke, and
     // plain ink for the in-between states.
     val tint = when {
+        hasFailed -> palette.accentRed
         isVerified -> palette.accentGreen
-        sessionState?.startsWith("failed") == true -> palette.accentRed
         sessionState == "established" -> palette.accentGreen
         sessionState == "handshaking" -> palette.inkMuted
         else -> palette.inkFaint
     }
-    val emphasized = isVerified || sessionState == "established" || sessionState?.startsWith("failed") == true
+    val emphasized = isVerified || sessionState == "established" || hasFailed
     return SecurityStatusInfo(text, icon, tint, emphasized)
 }
 

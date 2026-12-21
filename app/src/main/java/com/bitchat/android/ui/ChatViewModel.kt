@@ -600,6 +600,8 @@ class ChatViewModel @Inject constructor(
     fun getPeerIDForNickname(nickname: String): String? = contactFavorites.getPeerIDForNickname(nickname)
     fun toggleFavorite(peerID: String) = contactFavorites.toggleFavorite(peerID)
     fun isFavorite(peerID: String): Boolean = chatMeshDelegate.isFavorite(peerID)
+    internal fun canFavorite(peerID: String): Boolean = privateChatManager.canFavorite(peerID)
+    internal fun canBlock(peerID: String): Boolean = privateChatManager.canBlock(peerID)
 
     // MARK: - Notifications & Sheet Visibility
     fun setCurrentPrivateChatPeer(peerID: String?) = notificationManager.setCurrentPrivateChatPeer(peerID)
@@ -648,31 +650,21 @@ class ChatViewModel @Inject constructor(
      * geohash events from that sender are suppressed without touching local mesh peers.
      */
     fun blockBridgedUser(targetNickname: String, pubkeyHex: String) {
-        val pubkey = pubkeyHex.trim().lowercase()
-        if (pubkey.isEmpty()) return
-        dataManager.addGeohashBlockedUser(pubkey)
-        runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
-                router.cancelOutboxFor(pubkey)
-                router.cancelOutboxFor("nostr_${pubkey.take(16)}")
-            }
-        }
-        messageManager.removeBridgedMessagesFromSender(pubkey)
-        messageManager.removeGeohashMessagesFromSender(pubkey)
-        bridgeRuntime.onSenderBlocked(pubkey)
+        if (pubkeyHex.isBlank()) return
+        geohashSession.blockPubkey(pubkeyHex)
         messageManager.addSystemMessage("blocked $targetNickname")
     }
 
     /**
-     * Blocks the other side of a private conversation: a mesh contact by fingerprint, anyone else
-     * by Nostr key. Closes their chat. False when neither identity is known.
+     * Blocks the other side of a private conversation under every identity we know: the mesh
+     * fingerprint and the Nostr keys they post with. Closes their chat. False when we know neither.
      */
-    internal fun blockConversation(peerID: String, displayName: String): Boolean {
-        if (!privateChatManager.blockPeer(peerID, meshAccess.unified, announces = false)) {
-            val pubkeys = privateChatManager.nostrPubkeysOf(peerID)
-            if (pubkeys.isEmpty()) return false
-            pubkeys.forEach { geohashSession.blockUserInGeohash(displayName, it) }
-        }
+    internal fun blockConversation(peerID: String): Boolean {
+        // Looked up first: blocking closes the chat that may tell who this is.
+        val pubkeys = privateChatManager.nostrPubkeysOf(peerID)
+        val blocksMeshPeer = privateChatManager.blockPeer(peerID, meshAccess.unified, announces = false)
+        if (!blocksMeshPeer && pubkeys.isEmpty()) return false
+        pubkeys.forEach(geohashSession::blockPubkey)
         privateChatSession.closeIfShowing(peerID)
         return true
     }
@@ -682,32 +674,15 @@ class ChatViewModel @Inject constructor(
         privateChatManager.unblockPeer(peerID, meshAccess.unified, announces = false)
         privateChatManager.nostrPubkeysOf(peerID)
             .filter(dataManager::isGeohashUserBlocked)
-            .forEach(dataManager::removeGeohashBlockedUser)
+            .forEach(geohashSession::unblockPubkey)
     }
 
     fun getBlockedNostrPubkeys(): Set<String> =
         dataManager.geohashBlockedUsers.mapTo(HashSet()) { it.lowercase() }
 
-    fun blockPlaceFeedAuthor(pubkeyHex: String) {
-        val normalized = pubkeyHex.trim().lowercase()
-        if (normalized.isEmpty()) return
-        dataManager.addGeohashBlockedUser(normalized)
-        runCatching {
-            com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
-                router.cancelOutboxFor(normalized)
-                router.cancelOutboxFor("nostr_${normalized.take(16)}")
-            }
-        }
-        messageManager.removeGeohashMessagesFromSender(normalized)
-        messageManager.removeBridgedMessagesFromSender(normalized)
-        bridgeRuntime.onSenderBlocked(normalized)
-    }
+    fun blockPlaceFeedAuthor(pubkeyHex: String) = geohashSession.blockPubkey(pubkeyHex)
 
-    fun unblockPlaceFeedAuthor(pubkeyHex: String) {
-        val normalized = pubkeyHex.trim().lowercase()
-        if (normalized.isEmpty()) return
-        dataManager.removeGeohashBlockedUser(normalized)
-    }
+    fun unblockPlaceFeedAuthor(pubkeyHex: String) = geohashSession.unblockPubkey(pubkeyHex)
 
     /** True when this Nostr pubkey is blocked for geohash/location chats. */
     fun isGeohashPubkeyBlocked(pubkeyHex: String): Boolean =

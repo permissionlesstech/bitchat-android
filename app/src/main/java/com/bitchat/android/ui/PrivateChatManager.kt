@@ -207,20 +207,26 @@ class PrivateChatManager(
         }
     }
 
-    fun toggleFavorite(peerID: String) {
-        var fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
-            ?: ContactIdentityResolver.fingerprintFromContactConversationId(ContactDirectory.canonicalConversationId(peerID))
-
-        if (fingerprint == null && ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-            try {
-                val pubBytes = ContactIdentityResolver.bytesFromHex(peerID) ?: return
-                fingerprint = ContactIdentityResolver.fingerprintHex(pubBytes)
-                Log.d(TAG, "Computed fingerprint from noise key hex for offline toggle: $fingerprint")
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to compute fingerprint from noise key hex: ${e.message}")
+    /** The fingerprint a favorite is stored under. Someone met only over Nostr has none. */
+    private fun favoriteFingerprint(peerID: String): String? =
+        fingerprintManager.getFingerprintForPeer(peerID)
+            ?: ContactIdentityResolver.fingerprintFromContactConversationId(
+                ContactDirectory.canonicalConversationId(peerID)
+            )
+            ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
+                ContactIdentityResolver.bytesFromHex(peerID)?.let(ContactIdentityResolver::fingerprintHex)
+            } else {
+                null
             }
-        }
 
+    fun canFavorite(peerID: String): Boolean = favoriteFingerprint(peerID) != null
+
+    /** Whether we know an identity of [peerID] that a block could hold on to. */
+    fun canBlock(peerID: String): Boolean =
+        resolvePeerFingerprint(peerID) != null || nostrPubkeysOf(peerID).isNotEmpty()
+
+    fun toggleFavorite(peerID: String) {
+        val fingerprint = favoriteFingerprint(peerID)
         if (fingerprint == null) {
             Log.w(TAG, "toggleFavorite: no fingerprint for peerID=$peerID; ignoring toggle")
             return
@@ -228,17 +234,17 @@ class PrivateChatManager(
 
         Log.d(TAG, "toggleFavorite called for peerID: $peerID, fingerprint: $fingerprint")
 
-        val wasFavorite = dataManager.isFavorite(fingerprint!!)
+        val wasFavorite = dataManager.isFavorite(fingerprint)
         Log.d(TAG, "Current favorite status: $wasFavorite")
 
         val currentFavorites = state.getFavoritePeersValue()
         Log.d(TAG, "Current UI state favorites: $currentFavorites")
 
         if (wasFavorite) {
-            dataManager.removeFavorite(fingerprint!!)
+            dataManager.removeFavorite(fingerprint)
             Log.d(TAG, "Removed from favorites: $fingerprint")
         } else {
-            dataManager.addFavorite(fingerprint!!)
+            dataManager.addFavorite(fingerprint)
             Log.d(TAG, "Added to favorites: $fingerprint")
         }
 
@@ -252,13 +258,7 @@ class PrivateChatManager(
 
 
     fun isFavorite(peerID: String): Boolean {
-        val fingerprint = fingerprintManager.getFingerprintForPeer(peerID)
-            ?: ContactIdentityResolver.fingerprintFromContactConversationId(ContactDirectory.canonicalConversationId(peerID))
-            ?: if (ContactIdentityResolver.isNoiseKeyHex(peerID)) {
-                ContactIdentityResolver.bytesFromHex(peerID)?.let { ContactIdentityResolver.fingerprintHex(it) }
-            } else {
-                null
-            }
+        val fingerprint = favoriteFingerprint(peerID)
 
         if (fingerprint != null && dataManager.isFavorite(fingerprint)) {
             Log.d(TAG, "isFavorite check: peerID=$peerID, fingerprint=$fingerprint, result=true")

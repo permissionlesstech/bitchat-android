@@ -652,7 +652,7 @@ fun PrivateChatSheet(
 
     val palette = LocalPaperPalette.current
     val isReachedOverNostr = isNostrPeer || isNostrReachableFavorite
-    val hasFailedSession = !isReachedOverNostr && sessionState?.startsWith("failed") == true
+    val hasFailedSession = !isReachedOverNostr && isFailedSession(sessionState)
     val personColor = colorForPeer(
         (accountNostrPubkey ?: GeohashAliasRegistry.get(peerID)?.takeIf { isNostrPeer })
             ?.let(viewModel::peerIdentityForNostrPubkey)
@@ -691,10 +691,12 @@ fun PrivateChatSheet(
             peerID = peerID,
             name = if (isNostrPeer) titleText else displayName,
             viewModel = viewModel,
-            canFavorite = !isStandardNostrContact,
+            canFavorite = !isStandardNostrContact && viewModel.canFavorite(peerID),
+            canBlock = viewModel.canBlock(peerID),
             isFavorite = isFavorite,
             isVerified = isVerified,
-            sessionState = sessionState,
+            // As in the header, a mesh session does not matter while Nostr carries the chat.
+            sessionState = sessionState.takeUnless { isReachedOverNostr },
             avatar = personAvatar,
             onVerify = if (isNostrPeer) null else ({ onShowSecurityVerification(peerID) }),
             onDismiss = { showPersonProfile = false }
@@ -897,7 +899,10 @@ fun PrivateChatSheet(
                             onTitleClick = {
                                 focusManager.clearFocus()
                                 if (group != null) showGroupInfo = true else showPersonProfile = true
-                            }
+                            },
+                            onTitleClickLabel = stringResource(
+                                if (group != null) R.string.group_info else R.string.profile_title
+                            )
                         ) {
                             if (group != null) {
                                 ConversationHeaderAction(

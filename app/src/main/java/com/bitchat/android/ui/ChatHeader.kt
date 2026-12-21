@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.bitchat.android.util.RtlBidiHelper
@@ -132,7 +133,7 @@ private fun HeaderIconButton(
         modifier = modifier
             .size(HeaderTapTarget)
             .clip(CircleShape)
-            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription)
+            .pressScaleClickable(onClick = onClick, role = Role.Button)
             .semantics { contentDescription?.let { this.contentDescription = it } },
         contentAlignment = Alignment.Center
     ) {
@@ -307,6 +308,8 @@ fun ConversationHeader(
     modifier: Modifier = Modifier,
     /** Opens what stands behind the conversation: a person's profile or the group. */
     onTitleClick: (() -> Unit)? = null,
+    /** Says where [onTitleClick] leads, for screen readers. */
+    onTitleClickLabel: String? = null,
     /** A back control placed before the leading glyph, for a conversation shown as a page. */
     navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
@@ -331,7 +334,11 @@ fun ConversationHeader(
                 modifier = if (onTitleClick != null) {
                     Modifier
                         .clip(HeaderClusterShape)
-                        .pressScaleClickable(onClick = onTitleClick)
+                        .pressScaleClickable(
+                            onClick = onTitleClick,
+                            onClickLabel = onTitleClickLabel,
+                            role = Role.Button
+                        )
                 } else {
                     Modifier
                 },
@@ -432,7 +439,8 @@ private fun ChannelHeader(
         navigation = { BackButton(onClick = onBackClick, modifier = Modifier.padding(end = 2.dp)) },
         leading = { HeaderGlyph(R.drawable.ic_spec_chat_bubbles, LocalPaperPalette.current.ink) },
         title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
-        onTitleClick = onTitleClick
+        onTitleClick = onTitleClick,
+        onTitleClickLabel = stringResource(R.string.messages_title)
     )
 }
 
@@ -561,7 +569,8 @@ private fun ChannelButton(viewModel: ChatViewModel, onClick: () -> Unit) {
             .clip(HeaderClusterShape)
             .pressScaleClickable(
                 onClick = onClick,
-                onClickLabel = stringResource(R.string.cd_open_location_channels)
+                onClickLabel = stringResource(R.string.cd_open_location_channels),
+                role = Role.Button
             )
             .height(HeaderTapTarget)
             .padding(horizontal = 6.dp)

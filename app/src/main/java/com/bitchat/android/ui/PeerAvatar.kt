@@ -241,7 +241,9 @@ private fun AvatarInitial(name: String, color: Color, size: Dp) {
             lineHeight = fontSize
         ),
         color = color,
-        maxLines = 1
+        maxLines = 1,
+        // A picture, not text: the name stands next to it.
+        modifier = Modifier.clearAndSetSemantics {}
     )
 }
 

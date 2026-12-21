@@ -49,4 +49,11 @@ class ConversationSecurityStateTest {
         assertEquals(R.string.fingerprint_status_uninitialized, conversationSecurityLabel(false, null))
         assertEquals(R.string.fingerprint_status_verified, conversationSecurityLabel(true, "established"))
     }
+
+    @Test
+    fun `a failed session is reported even for a verified person`() {
+        assertEquals(R.string.fingerprint_status_failed, conversationSecurityLabel(true, "failed"))
+        assertEquals(R.string.fingerprint_status_failed, conversationSecurityLabel(true, "failed: timeout"))
+        assertEquals(R.string.fingerprint_status_verified, conversationSecurityLabel(true, null))
+    }
 }

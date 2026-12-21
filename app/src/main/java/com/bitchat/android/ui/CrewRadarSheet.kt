@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -9,7 +10,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import com.bitchat.android.util.RtlBidiHelper
 import com.bitchat.android.ui.theme.animatePaperColorAsState
@@ -1830,11 +1830,11 @@ private fun RowScope.CheckInButton(
     }
 }
 
-private const val SOS_HOLD_MS = 1_500
+internal const val SOS_HOLD_MS = 1_500
 
 /** Sends SOS once held long enough. It fills up meanwhile, and empties when let go too early. */
 @Composable
-private fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
+internal fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
     val palette = LocalPaperPalette.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -1861,13 +1861,24 @@ private fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
                     onPress = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val hold = scope.launch {
-                            fill.animateTo(1f, tween(SOS_HOLD_MS, easing = LinearEasing))
+                            // Timed by the frame clock. An animation would follow the system's
+                            // animation speed, and with animations off a touch would send SOS.
+                            val start = withFrameMillis { it }
+                            var held = 0L
+                            while (held < SOS_HOLD_MS) {
+                                fill.snapTo(held / SOS_HOLD_MS.toFloat())
+                                held = withFrameMillis { it - start }
+                            }
+                            fill.snapTo(1f)
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             currentOnHeld()
                         }
-                        tryAwaitRelease()
-                        hold.cancel()
-                        scope.launch { fill.animateTo(0f, tween(BitchatMotion.STANDARD_MS)) }
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            hold.cancel()
+                            scope.launch { fill.animateTo(0f, tween(BitchatMotion.STANDARD_MS)) }
+                        }
                     }
                 )
             }

@@ -391,7 +391,7 @@
   <string name="panic_confirm_body" tools:ignore="MissingTranslation">This permanently deletes your identity, keys, messages, and media on this device and creates a new identity. It can\'t be undone.</string>
   <string name="panic_confirm_action" tools:ignore="MissingTranslation">Erase</string>
   <string name="system_panic_completed" tools:ignore="MissingTranslation">all data wiped — new identity created</string>
-  <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap the logo to try again.</string>
+  <string name="system_panic_incomplete" tools:ignore="MissingTranslation">wipe incomplete — some data may remain. triple-tap your picture to try again.</string>
   <string name="wipe_incomplete_title" tools:ignore="MissingTranslation">Wipe didn\'t finish</string>
   <string name="wipe_incomplete_body" tools:ignore="MissingTranslation">Some data may still be on this device. bitchat won\'t start until the wipe completes.</string>
   <string name="wipe_incomplete_retry" tools:ignore="MissingTranslation">Finish wipe</string>
@@ -421,13 +421,13 @@
 
   <!-- About sheet: how-to-use instructions -->
   <string name="about_how_to_use_heading">How To Use</string>
-  <string name="about_howto_nickname">Set your nickname by tapping it</string>
+  <string name="about_howto_nickname" tools:ignore="MissingTranslation">Tap your picture to change your nickname</string>
   <string name="about_howto_channels">Tap the channel name to change channels</string>
-  <string name="about_howto_people">Tap the people icon to see who\'s in the channel</string>
+  <string name="about_howto_people" tools:ignore="MissingTranslation">Tap the messages icon to see your chats and who\'s here</string>
   <string name="about_howto_bookmark">Bookmark a channel to keep it in your list</string>
   <string name="about_howto_mention">Type @ to mention someone</string>
   <string name="about_howto_commands">Type / to see the available commands</string>
-  <string name="about_howto_panic">Triple-tap the logo to wipe all data</string>
+  <string name="about_howto_panic" tools:ignore="MissingTranslation">Triple-tap your picture to erase everything</string>
 
   <!-- About sheet: section labels -->
   <string name="about_section_about">About</string>
@@ -439,7 +439,6 @@
   <string name="about_no_tracking_desc">No servers, accounts, or data collection.</string>
   <string name="about_ephemeral_title">Ephemeral Identity</string>
   <string name="about_ephemeral_desc">A new peer ID is generated regularly.</string>
-  <string name="about_panic_desc">Triple-tap the logo to instantly clear all data.</string>
 
   <!-- About sheet: settings labels -->
   <string name="about_tor_title">Tor Network</string>

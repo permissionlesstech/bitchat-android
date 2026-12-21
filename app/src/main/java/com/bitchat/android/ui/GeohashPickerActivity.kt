@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -253,10 +256,28 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     hasInteracted = true
                 }
 
-                fun focusChannel(geohash: String) {
+                val entry = remember { GeohashEntry() }
+                val focusManager = LocalFocusManager.current
+
+                /** For every move of the map that does not come from the text field. */
+                fun leaveField() {
+                    entry.followMap()
+                    focusManager.clearFocus()
+                }
+
+                LaunchedEffect(globeState) {
+                    snapshotFlow { globeState.isInteracting }.filter { it }.collect { leaveField() }
+                }
+
+                fun showOnMap(geohash: String) {
                     val (lat, lon) = Geohash.decodeToCenter(geohash)
                     val zoom = GlobeMath.zoomForPrecision(geohash.length, globeState.baseRadiusPx, globeState.screenMinPx)
                     globeState.animateTo(lat, lon, zoom, geohash.length, durationMs = 650)
+                }
+
+                fun focusChannel(geohash: String) {
+                    leaveField()
+                    showOnMap(geohash)
                 }
 
                 fun onMarkerTap(marker: GlobeMarker) {
@@ -266,6 +287,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                         focusChannel(marker.primary.geohash)
                         return
                     }
+                    leaveField()
                     cluster = marker.channels.map { it.geohash }
                     val (lat, lon) = marker.centroid
                     val zoom = (globeState.zoom * CLUSTER_ZOOM_STEP).coerceAtMost(GlobeMath.MAX_ZOOM)
@@ -296,7 +318,10 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                             activity = activity.channels,
                             activityColors = activityColors,
                             onMarkerTap = ::onMarkerTap,
-                            onBackgroundTap = { cluster = null }
+                            onBackgroundTap = {
+                                cluster = null
+                                leaveField()
+                            }
                         )
                     }
 
@@ -317,9 +342,16 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                     ZoomRail(
                         precision = globeState.precision,
                         canZoomOut = globeState.canZoomOut,
-                        onZoomIn = { globeState.animatePrecision(globeState.precision + 1) },
-                        onZoomOut = { globeState.zoomOut() },
+                        onZoomIn = {
+                            leaveField()
+                            globeState.animatePrecision(globeState.precision + 1)
+                        },
+                        onZoomOut = {
+                            leaveField()
+                            globeState.zoomOut()
+                        },
                         onWholeGlobe = {
+                            leaveField()
                             cluster = null
                             globeState.animateTo(
                                 globeState.centerLat,
@@ -370,6 +402,7 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                     )
                                 } else {
                                     SelectionSummary(
+                                        entry = entry,
                                         geohash = globeState.selectedGeohash,
                                         level = geohashLevelForLength(globeState.precision),
                                         coverage = formatGeohashCoverage(
@@ -379,9 +412,9 @@ class GeohashPickerActivity : OrientationAwareActivity() {
                                         channel = activity.channel(globeState.selectedGeohash),
                                         busiestInside = busiestInside(activity, globeState.selectedGeohash),
                                         colors = activityColors,
-                                        isMapMoving = globeState.isInteracting,
                                         onTeleport = ::join,
-                                        onFocus = ::focusChannel
+                                        onTyped = ::showOnMap,
+                                        onPick = ::focusChannel
                                     )
                                 }
                             }
@@ -677,37 +710,32 @@ private fun PickerCard(content: @Composable () -> Unit) {
  */
 @Composable
 private fun SelectionSummary(
+    entry: GeohashEntry,
     geohash: String,
     level: GeohashChannelLevel,
     coverage: String,
     channel: GeohashChannelActivity?,
     busiestInside: GeohashChannelActivity?,
     colors: GlobeActivityColors,
-    isMapMoving: Boolean,
     onTeleport: (String) -> Unit,
-    onFocus: (String) -> Unit
+    /** Shows a typed place on the map. */
+    onTyped: (String) -> Unit,
+    /** Goes to a place that was tapped. */
+    onPick: (String) -> Unit
 ) {
     val palette = LocalPaperPalette.current
     val focusManager = LocalFocusManager.current
-    // What is being typed; null while the geohash follows the map.
-    var typed by remember { mutableStateOf<String?>(null) }
-    val target = (typed ?: geohash).takeIf(Geohash::isValidLowercase)
-    LaunchedEffect(typed) {
-        val place = typed?.takeIf(Geohash::isValidLowercase) ?: return@LaunchedEffect
+    val target = entry.target(geohash)
+    LaunchedEffect(entry.typed) {
+        val place = entry.typed?.takeIf(Geohash::isValidLowercase) ?: return@LaunchedEffect
         // Turns the globe once the typing pauses, not on every key.
         delay(TYPING_PAUSE_MS)
-        onFocus(place)
-    }
-    LaunchedEffect(isMapMoving) {
-        if (isMapMoving) {
-            typed = null
-            focusManager.clearFocus()
-        }
+        onTyped(place)
     }
     Column {
         GeohashField(
-            value = typed ?: geohash,
-            onValueChange = { typed = it },
+            value = entry.text(geohash),
+            onValueChange = entry::type,
             onDone = {
                 focusManager.clearFocus()
                 target?.let(onTeleport)
@@ -747,7 +775,7 @@ private fun SelectionSummary(
                 channel = busiestInside,
                 colors = colors,
                 leadingIcon = PaperIcons.Flame,
-                onClick = { onFocus(busiestInside.geohash) }
+                onClick = { onPick(busiestInside.geohash) }
             )
         }
     }
@@ -797,13 +825,21 @@ private fun GeohashField(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = stringResource(R.string.hash_symbol), style = style, color = palette.inkFaint)
+                val label = stringResource(R.string.geohash_placeholder)
+                // Spoken as the name of the field.
+                Text(
+                    text = stringResource(R.string.hash_symbol),
+                    style = style,
+                    color = palette.inkFaint,
+                    modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) }
+                )
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.geohash_placeholder),
+                            text = label,
                             style = style,
-                            color = palette.inkFaint
+                            color = palette.inkFaint,
+                            modifier = Modifier.clearAndSetSemantics {}
                         )
                     }
                     field()
@@ -816,7 +852,9 @@ private fun GeohashField(
                 )
             }
         },
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
     )
 }
 
