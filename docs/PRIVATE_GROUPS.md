@@ -224,8 +224,11 @@ still shown.
   says what it is centered on, gives distances from that center, and shows no
   directions to members until we have a position. On phones with a compass the radar
   turns so that the direction the phone points is up, corrected from magnetic to true
-  north on the device; the user can keep north up instead. The heading is read only
-  while the radar is shown and is never sent.
+  north on the device; the user can turn the compass off to keep north up instead. The
+  heading is read only while the radar is shown and is never sent. The turning beam, and
+  the ping it sets off on each member it passes, are decoration: they do not mean that
+  anything was sent or received, and rest while the system's animations are off. Below the
+  radar, one list holds our own status, the buttons that change it and the crew.
 - **Radar store.** Receivers keep the latest pin and check-in of each member in memory only,
   by group and fingerprint. A newer one replaces an older one, and a pin and a
   check-in merge. A pin expires after its lifetime, a check-in after 30 minutes. They
@@ -317,3 +320,5 @@ supports groups. Invites are offered only to people with that bit.
 - `CrewHeadingTest`: compass smoothing across north and turning the radar.
 - `CrewRadarLayoutTest`: member names and ring distances keep clear of markers, the
   center, compass letters and each other.
+- `CrewRadarSweepTest`: the beam pings each member once per turn, also while the compass
+  turns the radar.

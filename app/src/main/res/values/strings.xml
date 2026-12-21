@@ -104,11 +104,8 @@
     <string name="crew_alert_need_help" tools:ignore="MissingTranslation">%1$s needs help</string>
     <string name="crew_alert_share_to_see" tools:ignore="MissingTranslation">Share your location to see the way.</string>
     <string name="crew_alert_battery" tools:ignore="MissingTranslation">battery %1$d%%</string>
-    <string name="crew_section_radar" tools:ignore="MissingTranslation">Radar</string>
-    <string name="crew_radar_scale" tools:ignore="MissingTranslation">North up · ring %1$s</string>
-    <string name="crew_radar_scale_heading" tools:ignore="MissingTranslation">Turns with phone · ring %1$s</string>
-    <string name="crew_follow_phone" tools:ignore="MissingTranslation">Follow phone</string>
-    <string name="cd_crew_follow_phone" tools:ignore="MissingTranslation">Turn the radar with your phone</string>
+    <string name="crew_compass" tools:ignore="MissingTranslation">Compass</string>
+    <string name="cd_crew_compass" tools:ignore="MissingTranslation">Compass, turns the radar with your phone</string>
     <string name="crew_radar_one_pin" tools:ignore="MissingTranslation">Only %1$s is sharing. Share yours to see distances.</string>
     <string name="crew_radar_center_local" tools:ignore="MissingTranslation">Centered on you · not shared</string>
     <string name="crew_radar_center_member" tools:ignore="MissingTranslation">Centered on %1$s</string>
@@ -153,16 +150,14 @@
     <string name="crew_location_system_off" tools:ignore="MissingTranslation">Device location is off.</string>
     <string name="crew_allow" tools:ignore="MissingTranslation">Allow</string>
     <string name="crew_open_settings" tools:ignore="MissingTranslation">Open settings</string>
-    <string name="crew_check_in" tools:ignore="MissingTranslation">Check in</string>
-    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Posted to the group as a message.</string>
-    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Posted to the group with your location.</string>
+    <string name="crew_check_in_hint" tools:ignore="MissingTranslation">Check-ins go to the group as a message.</string>
+    <string name="crew_check_in_hint_with_pin" tools:ignore="MissingTranslation">Check-ins go to the group with your location.</string>
     <string name="crew_status_safe" tools:ignore="MissingTranslation">Safe</string>
     <string name="crew_status_moving" tools:ignore="MissingTranslation">Moving</string>
     <string name="crew_status_at_meetup" tools:ignore="MissingTranslation">At meetup</string>
+    <string name="crew_status_meetup_short" tools:ignore="MissingTranslation">Meetup</string>
     <string name="crew_status_need_help" tools:ignore="MissingTranslation">Need help</string>
     <string name="crew_status_sos" tools:ignore="MissingTranslation">SOS</string>
-    <string name="crew_send_sos" tools:ignore="MissingTranslation">Send SOS to crew</string>
-    <string name="crew_check_in_sent" tools:ignore="MissingTranslation">Check-in sent: %1$s</string>
     <string name="crew_check_in_failed" tools:ignore="MissingTranslation">Check-in not sent.</string>
     <string name="crew_confirm_sos_title" tools:ignore="MissingTranslation">Send SOS?</string>
     <string name="crew_confirm_need_help_title" tools:ignore="MissingTranslation">Ask for help?</string>
@@ -171,7 +166,8 @@
     <string name="crew_confirm_send_sos" tools:ignore="MissingTranslation">Send SOS</string>
     <string name="crew_confirm_send_need_help" tools:ignore="MissingTranslation">Ask for help</string>
     <string name="crew_members" tools:ignore="MissingTranslation">Crew</string>
-    <string name="crew_member_pin_age" tools:ignore="MissingTranslation">pin %1$s</string>
+    <string name="crew_you" tools:ignore="MissingTranslation">You</string>
+    <string name="crew_not_checked_in" tools:ignore="MissingTranslation">Not checked in</string>
     <string name="crew_member_check_in" tools:ignore="MissingTranslation">%1$s · %2$s</string>
     <string name="crew_member_is_center" tools:ignore="MissingTranslation">center</string>
     <string name="crew_member_from" tools:ignore="MissingTranslation">from %1$s</string>
