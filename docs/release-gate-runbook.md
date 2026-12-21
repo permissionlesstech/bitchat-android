@@ -313,6 +313,8 @@ python3 tools/release_gate/mesh_lab.py scenario all \
 | `raw` | raw packet injection is accepted by the mesh |
 | `session_recovery` | force-stop B mid-session: identity persists, re-handshake, DMs flow again |
 | `identity_reset` | pm clear B mid-session: new identity, rediscovery, handshake, DMs |
+| `group` | private group invite, bidirectional messages, co-admin promote/demote, offline delivery, restart persistence, removal |
+| `crew` | Crew Mode over physical BLE (synthetic coordinates near 0°/0° only, never reading device GPS): silent unfragmented pins, offline pinless check-in queueing vs offline pin non-queueing/non-gossip, bidirectional SOS/At-meetup check-ins with pins, 15-pin burst without chat pollution, memory-only wipe on restart, and removal cleanup |
 | `bridge_gateway` | live BLE GATEWAY/BRIDGE capabilities & TLV `0x06` discovery, `TO_GATEWAY`/`FROM_GATEWAY` channel delivery, passive `FROM_BRIDGE` `#mesh` delivery, peer-cell adoption, `TO_BRIDGE` uplink, and disable teardown (synthetic geohash only) |
 | `all` | every scenario above in sequence |
 

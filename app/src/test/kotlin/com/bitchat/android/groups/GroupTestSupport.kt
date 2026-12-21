@@ -7,6 +7,7 @@ import com.bitchat.android.nostr.NostrIdentity
 import com.bitchat.android.util.dataFromHexString
 import com.bitchat.android.util.hexEncodedString
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import kotlinx.coroutines.test.TestScope
 import org.bouncycastle.crypto.signers.Ed25519Signer
 
 /** Synthetic person with keys derived from a small number, the same way as in the iOS vectors. */
@@ -164,6 +165,9 @@ internal class TestPhone(private val network: TestNetwork, val person: TestPerso
         private set
     lateinit var coordinator: GroupCoordinator
         private set
+    /** Its expiry timer never runs here: what has expired is left out when read. */
+    lateinit var crewRadar: CrewRadarStore
+        private set
 
     init {
         restart()
@@ -173,7 +177,8 @@ internal class TestPhone(private val network: TestNetwork, val person: TestPerso
     fun restart() {
         store = GroupStore(groupVault)
         outbox = GroupOutbox(outboxVault)
-        coordinator = GroupCoordinator(store, outbox, environment)
+        crewRadar = CrewRadarStore(TestScope(), clock = { network.nowMs })
+        coordinator = GroupCoordinator(store, outbox, environment, crewRadar)
         coordinator.load()
     }
 
@@ -211,6 +216,7 @@ internal class TestEnvironment(
     val notifications = mutableListOf<String>()
     val sentStates = mutableListOf<SentState>()
     val broadcasts = mutableListOf<ByteArray>()
+    val gossipRecorded = mutableListOf<Boolean>()
     val nostrMessages = mutableListOf<ByteArray>()
     val requestedSessions = mutableListOf<String>()
     var openConversation: String? = null
@@ -259,8 +265,9 @@ internal class TestEnvironment(
         }
     }
 
-    override fun broadcastMessage(payload: ByteArray) {
+    override fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean) {
         broadcasts += payload
+        gossipRecorded += recordForGossip
         network.neighbours(phone).filterNot { it in network.lossyLinks }.forEach {
             network.later { it.coordinator.onMessage(payload, viaNostr = false) }
         }
@@ -325,4 +332,10 @@ internal class TestEnvironment(
         (listOf("text", id) + arguments).joinToString("|")
 
     override fun schedule(delayMs: Long, action: () -> Unit) = network.schedule(delayMs, action)
+}
+
+/** The pins of [conversationID] that have not expired, the most recently updated first. */
+internal fun CrewRadarStore.activePins(conversationID: String): List<CrewMemberPin> {
+    pruneExpired()
+    return CrewRadarStore.byRecency(pins.value[conversationID])
 }

@@ -168,10 +168,10 @@ class UnifiedMeshService(
         }
     }
 
-    override fun broadcastGroupMessage(payload: ByteArray) {
+    override fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean) {
         when {
-            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload)
-            else -> wifiService()?.broadcastGroupMessage(payload)
+            isBleEnabled() -> bluetooth.broadcastGroupMessage(payload, recordForGossip)
+            else -> wifiService()?.broadcastGroupMessage(payload, recordForGossip)
         }
     }
 

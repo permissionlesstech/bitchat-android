@@ -18,6 +18,7 @@ import java.util.Date
 internal class GroupInbox(
     private val store: GroupStore,
     private val environment: GroupEnvironment,
+    private val crewRadar: CrewRadarStore,
     private val onRouteLearned: () -> Unit
 ) {
     private class Waiting(
@@ -122,11 +123,14 @@ internal class GroupInbox(
 
         val nowMs = environment.nowMs
         if (plaintext.timestampMs !in 0..nowMs + MAX_CLOCK_SKEW_MS) return
-        // iOS Crew Mode sends location updates as messages without text.
-        if (plaintext.content.isBlank()) return
 
         val timestampMs = minOf(plaintext.timestampMs, nowMs)
         val sender = member.nickname.ifBlank { plaintext.senderNickname }
+        plaintext.crew?.let { crew ->
+            crewRadar.record(group.peerID, member.fingerprint, sender, crew, timestampMs)
+        }
+        // A Crew Mode pin alone has no text and only updates the radar.
+        if (plaintext.content.isBlank()) return
         val message = BitchatMessage(
             id = plaintext.messageID,
             sender = sender,

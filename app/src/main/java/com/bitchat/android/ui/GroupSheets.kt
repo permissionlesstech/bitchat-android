@@ -48,6 +48,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -689,7 +690,7 @@ private fun AddRow(
 }
 
 @Composable
-private fun ConfirmationDialog(
+internal fun ConfirmationDialog(
     title: String,
     text: String,
     @StringRes confirm: Int,
@@ -718,7 +719,7 @@ private fun ConfirmationDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupSheet(
+internal fun GroupSheet(
     @StringRes title: Int,
     onDismiss: () -> Unit,
     content: LazyListScope.() -> Unit
@@ -745,7 +746,7 @@ private fun GroupSheet(
 }
 
 @Composable
-private fun SecondaryText(text: String, modifier: Modifier = Modifier) {
+internal fun SecondaryText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,

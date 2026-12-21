@@ -335,11 +335,12 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         // PeerManager delegates to main mesh service delegate
         peerManager.delegate = object : PeerManagerDelegate {
             override fun onPeerListUpdated(peerIDs: List<String>) {
+                val published = if (isActive) peerIDs else emptyList()
                 // Update process-wide state first
-                try { com.bitchat.android.services.AppStateStore.setTransportPeers("BLE", peerIDs) } catch (_: Exception) { }
-                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(peerIDs) } catch (_: Exception) { }
+                try { com.bitchat.android.services.AppStateStore.setTransportPeers("BLE", published) } catch (_: Exception) { }
+                try { com.bitchat.android.services.MessageRouter.tryGetInstance()?.onPeersUpdated(published) } catch (_: Exception) { }
                 // Then notify UI delegate if attached
-                delegate?.didUpdatePeerList(peerIDs)
+                delegate?.didUpdatePeerList(published)
             }
             override fun onPeerRemoved(peerID: String) {
                 noiseDirectLink.onPeerRemoved(peerID)
@@ -1452,7 +1453,7 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
         )
     }
 
-    fun broadcastGroupMessage(payload: ByteArray) {
+    fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
         if (payload.isEmpty()) return
         serviceScope.launch {
             val packet = BitchatPacket(
@@ -1468,7 +1469,9 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
             // The outer packet is intentionally unsigned. Authenticity is
             // verified from the Ed25519 signature inside the ciphertext.
             broadcastRoutedPacket(RoutedPacket(packet))
-            try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
+            if (recordForGossip) {
+                try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
+            }
         }
     }
 
@@ -1745,7 +1748,8 @@ class BluetoothMeshService(private val context: Context) : TransportBridgeServic
      * Get peer info for verification purposes
      */
     fun getPeerInfo(peerID: String): PeerInfo? {
-        return peerManager.getPeerInfo(peerID)
+        val info = peerManager.getPeerInfo(peerID) ?: return null
+        return if (isActive) info else info.copy(isConnected = false, isDirectConnection = false)
     }
 
     /**
