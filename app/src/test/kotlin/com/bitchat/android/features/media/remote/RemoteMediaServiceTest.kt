@@ -6,6 +6,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import com.bitchat.android.R
 import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.groups.WalkiePttPayload
 import com.bitchat.android.model.BitchatFilePacket
 import com.bitchat.android.model.BitchatMessage
 import com.bitchat.android.model.BitchatMessageType
@@ -41,6 +42,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
@@ -149,7 +151,7 @@ class RemoteMediaServiceTest {
     @Test
     fun `voice note for a group goes out as a group message with the same ID`(): Unit = runBlocking {
         whenever(groups.isMember(group)).thenReturn(true)
-        whenever(groups.send(any(), any(), any())).thenReturn(true)
+        whenever(groups.send(any(), any(), any(), anyOrNull())).thenReturn(true)
         storeMessage(outgoing("note"), group)
         server.enqueue(uploaded("/stored"))
         assertTrue(service.canReach(group))
@@ -158,11 +160,83 @@ class RemoteMediaServiceTest {
 
         scope.coroutineContext.job.children.forEach { it.join() }
         val marker = argumentCaptor<String>()
-        verify(groups).send(eq(group), eq("note"), marker.capture())
+        verify(groups).send(eq(group), eq("note"), marker.capture(), eq(null))
         assertEquals("voice_note.m4a", RemoteMediaReference.parse(marker.firstValue)!!.fileName)
         // Whom it reached is for the group to say.
         assertTrue(message("note").deliveryStatus is DeliveryStatus.PartiallyDelivered)
         verify(router, never()).sendOverInternet(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `walkie options forward walkiePtt payload into group route`(): Unit = runBlocking {
+        whenever(groups.isMember(group)).thenReturn(true)
+        whenever(groups.send(any(), any(), any(), anyOrNull())).thenReturn(true)
+        val ptt = WalkiePttPayload.fromBurstIdHex("0102030405060708", durationMs = 2_400L)!!
+        storeMessage(outgoing("walkie"), group)
+        server.enqueue(uploaded("/stored"))
+
+        service.send(
+            group,
+            "Trip",
+            "walkie",
+            voiceNote("voice_0102030405060708.m4a"),
+            WalkieMediaSendOptions(walkiePtt = ptt, streamedLiveOverMesh = false)
+        )
+
+        scope.coroutineContext.job.children.forEach { it.join() }
+        val marker = argumentCaptor<String>()
+        verify(groups).send(eq(group), eq("walkie"), marker.capture(), eq(ptt))
+        assertEquals(
+            "voice_0102030405060708.m4a",
+            RemoteMediaReference.parse(marker.firstValue)!!.fileName
+        )
+    }
+
+    @Test
+    fun `internet-only group walkie upload failure marks failed and reports error`(): Unit = runBlocking {
+        whenever(groups.isMember(group)).thenReturn(true)
+        val ptt = WalkiePttPayload.fromBurstIdHex("0102030405060708", durationMs = 1_800L)!!
+        storeMessage(outgoing("internet-walkie"), group)
+        server.enqueue(MockResponse.Builder().code(500).build())
+
+        service.send(
+            group,
+            "Trip",
+            "internet-walkie",
+            voiceNote("voice_0102030405060708.m4a"),
+            WalkieMediaSendOptions(walkiePtt = ptt, streamedLiveOverMesh = false)
+        )
+
+        val failed = awaitMessage("internet-walkie") { it.deliveryStatus is DeliveryStatus.Failed }
+        assertTrue(failed.deliveryStatus is DeliveryStatus.Failed)
+        withTimeout(TIMEOUT_MS) {
+            AppStateStore.privateMessages.first { chats ->
+                chats[group].orEmpty().any {
+                    it.sender == "system" &&
+                        "text ${R.string.remote_media_error_server}" in it.content
+                }
+            }
+        }
+        verify(groups, never()).send(any(), any(), any(), anyOrNull())
+    }
+
+    @Test
+    fun `mesh-streamed group walkie upload failure still counts as sent`(): Unit = runBlocking {
+        whenever(groups.isMember(group)).thenReturn(true)
+        val ptt = WalkiePttPayload.fromBurstIdHex("0102030405060708", durationMs = 1_800L)!!
+        storeMessage(outgoing("mesh-walkie"), group)
+        server.enqueue(MockResponse.Builder().code(500).build())
+
+        service.send(
+            group,
+            "Trip",
+            "mesh-walkie",
+            voiceNote("voice_0102030405060708.m4a"),
+            WalkieMediaSendOptions(walkiePtt = ptt, streamedLiveOverMesh = true)
+        )
+
+        awaitMessage("mesh-walkie") { it.deliveryStatus == DeliveryStatus.Sent }
+        assertEquals(1, AppStateStore.privateMessages.value[group]!!.size)
     }
 
     @Test
@@ -318,6 +392,144 @@ class RemoteMediaServiceTest {
     }
 
     @Test
+    fun `loadForWalkie downloads and decrypts audio for tuned group member without favorite`(): Unit =
+        runBlocking {
+            isTrusted = false
+            val audio = "synthetic-walkie-aac-payload".toByteArray()
+            val (marker, blob) = audioMarkerFor(audio, "voice_0102030405060708.m4a")
+            storeMessage(receivedAudio("walkie-tuned", marker), group)
+            server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+            val ready = CompletableDeferred<File?>()
+            service.loadForWalkie(
+                message("walkie-tuned"),
+                allowGroupMemberWithoutFavorite = true
+            ) { ready.complete(it) }
+
+            val file = withTimeout(TIMEOUT_MS) { ready.await() }
+            assertNotNull(file)
+            assertTrue(file!!.isFile)
+            assertArrayEquals(audio, file.readBytes())
+            assertEquals(file.absolutePath, message("walkie-tuned").content)
+            assertNull(loadState("walkie-tuned"))
+        }
+
+    @Test
+    fun `loadForWalkie refuses untrusted sender when group is not tuned`(): Unit = runBlocking {
+        isTrusted = false
+        val (marker, _) = audioMarkerFor("synthetic-audio".toByteArray(), "voice_0102030405060708.m4a")
+        storeMessage(receivedAudio("walkie-untrusted", marker), group)
+
+        val ready = CompletableDeferred<File?>()
+        service.loadForWalkie(
+            message("walkie-untrusted"),
+            allowGroupMemberWithoutFavorite = false
+        ) { ready.complete(it) }
+
+        assertNull(withTimeout(TIMEOUT_MS) { ready.await() })
+        assertEquals(0, server.requestCount)
+        assertEquals(marker, message("walkie-untrusted").content)
+    }
+
+    @Test
+    fun `loadForWalkie allows trusted sender even when group is not tuned`(): Unit = runBlocking {
+        isTrusted = true
+        val audio = "synthetic-trusted-walkie".toByteArray()
+        val (marker, blob) = audioMarkerFor(audio, "voice_aabbccddeeff0011.m4a")
+        storeMessage(receivedAudio("walkie-trusted", marker), group)
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+        val ready = CompletableDeferred<File?>()
+        service.loadForWalkie(
+            message("walkie-trusted"),
+            allowGroupMemberWithoutFavorite = false
+        ) { ready.complete(it) }
+
+        val file = withTimeout(TIMEOUT_MS) { ready.await() }
+        assertNotNull(file)
+        assertArrayEquals(audio, file!!.readBytes())
+    }
+
+    @Test
+    fun `loadForWalkie reports null on download failure`(): Unit = runBlocking {
+        isTrusted = false
+        val (marker, _) = audioMarkerFor("synthetic-audio".toByteArray(), "voice_0102030405060708.m4a")
+        storeMessage(receivedAudio("walkie-fail", marker), group)
+        server.enqueue(MockResponse.Builder().code(503).build())
+
+        val ready = CompletableDeferred<File?>()
+        service.loadForWalkie(
+            message("walkie-fail"),
+            allowGroupMemberWithoutFavorite = true
+        ) { ready.complete(it) }
+
+        assertNull(withTimeout(TIMEOUT_MS) { ready.await() })
+        awaitFailure("walkie-fail")
+    }
+
+    @Test
+    fun `loadForWalkie returns already-downloaded local file without hitting network`(): Unit =
+        runBlocking {
+            isTrusted = false
+            val localFile = File(context.cacheDir, "files/incoming/existing_walkie.m4a").apply {
+                parentFile?.mkdirs()
+                writeBytes("already-local".toByteArray())
+            }
+            storeMessage(receivedAudio("walkie-local", localFile.absolutePath), group)
+
+            val ready = CompletableDeferred<File?>()
+            service.loadForWalkie(
+                message("walkie-local"),
+                allowGroupMemberWithoutFavorite = false
+            ) { ready.complete(it) }
+
+            val result = withTimeout(TIMEOUT_MS) { ready.await() }
+            assertEquals(localFile.absolutePath, result?.absolutePath)
+            assertEquals(0, server.requestCount)
+        }
+
+    @Test
+    fun `loadForWalkie joins in-progress download without double-downloading`(): Unit = runBlocking {
+        isTrusted = true
+        routeReady = CompletableDeferred()
+        val audio = "synthetic-shared-download".toByteArray()
+        val (marker, blob) = audioMarkerFor(audio, "voice_1122334455667788.m4a")
+        storeMessage(receivedAudio("walkie-shared", marker), group)
+        server.enqueue(MockResponse.Builder().body(Buffer().write(blob)).build())
+
+        service.load(message("walkie-shared"))
+        withTimeout(TIMEOUT_MS) {
+            service.loads.first { it["walkie-shared"] == RemoteMediaLoad.Loading }
+        }
+        val ready = CompletableDeferred<File?>()
+        service.loadForWalkie(
+            message("walkie-shared"),
+            allowGroupMemberWithoutFavorite = true
+        ) { ready.complete(it) }
+
+        routeReady.complete(true)
+        val file = withTimeout(TIMEOUT_MS) { ready.await() }
+        assertNotNull(file)
+        assertArrayEquals(audio, file!!.readBytes())
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `loadForWalkie ignores non-audio messages`(): Unit = runBlocking {
+        val (marker, _) = markerFor(jpeg(8, 8))
+        storeMessage(received("not-audio", marker), group)
+
+        val ready = CompletableDeferred<File?>()
+        service.loadForWalkie(
+            message("not-audio"),
+            allowGroupMemberWithoutFavorite = true
+        ) { ready.complete(it) }
+
+        assertNull(withTimeout(TIMEOUT_MS) { ready.await() })
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `only photos and voice notes within the size limit are accepted`() {
         fun reason(mimeType: String, size: Int) =
             service.rejectionReason(file(ByteArray(size), mimeType))
@@ -345,6 +557,16 @@ class RemoteMediaServiceTest {
         sender = "alice",
         content = marker,
         type = BitchatMessageType.Image,
+        timestamp = Date(0),
+        isPrivate = true,
+        senderPeerID = contact
+    )
+
+    private fun receivedAudio(id: String, content: String) = BitchatMessage(
+        id = id,
+        sender = "alice",
+        content = content,
+        type = BitchatMessageType.Audio,
         timestamp = Date(0),
         isPrivate = true,
         senderPeerID = contact
@@ -396,13 +618,21 @@ class RemoteMediaServiceTest {
         return reference.encode() to sealed.blob
     }
 
+    private fun audioMarkerFor(content: ByteArray, fileName: String): Pair<String, ByteArray> {
+        val sealed = RemoteMediaCipher.seal(content)
+        val reference =
+            sealed.referenceAt(server.url("/stored").toString(), "audio/mp4", fileName)
+        return reference.encode() to sealed.blob
+    }
+
     private fun jpeg(width: Int, height: Int): ByteArray = ByteArrayOutputStream().also {
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             .compress(Bitmap.CompressFormat.JPEG, 80, it)
     }.toByteArray()
 
     private fun incomingFiles(): List<File> =
-        File(context.cacheDir, "images/incoming").listFiles().orEmpty().toList()
+        File(context.cacheDir, "images/incoming").listFiles().orEmpty().toList() +
+            File(context.cacheDir, "files/incoming").listFiles().orEmpty().toList()
 
     private companion object {
         const val TIMEOUT_MS = 10_000L

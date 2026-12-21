@@ -1011,6 +1011,8 @@
     <string name="walkie_title">Walkie-talkie</string>
     <string name="cd_open_walkie">Open walkie-talkie</string>
     <string name="walkie_nearby_count" tools:ignore="PluralsCandidate">%1$d nearby</string>
+    <string name="walkie_online_count" tools:ignore="PluralsCandidate">%1$d online</string>
+    <string name="walkie_nearby_and_online_count" tools:ignore="PluralsCandidate">%1$d nearby · %2$d online</string>
     <string name="walkie_hold_to_talk">hold to talk</string>
     <string name="walkie_on_air">on air</string>
     <string name="walkie_recording">recording</string>
