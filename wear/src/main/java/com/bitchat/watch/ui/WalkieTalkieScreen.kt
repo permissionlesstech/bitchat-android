@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -127,7 +128,7 @@ private const val OUTCOME_VISIBLE_MS = 1_400L
 private const val BREATH_MS = 2_800
 private const val WAVE_MS = 1_500
 
-private enum class WalkieMode { IDLE, RECEIVING, ON_AIR, CANCEL_ARMED, SENDING }
+internal enum class WalkieMode { IDLE, RECEIVING, ON_AIR, CANCEL_ARMED, SENDING }
 
 /**
  * The watch's walkie-talkie: the whole round display is the radio.
@@ -637,7 +638,7 @@ private fun WalkieStage(
 
 /** The talk pad: a tinted disc whose touch target is the disc itself. */
 @Composable
-private fun WalkiePad(
+internal fun WalkiePad(
     active: Boolean,
     mode: WalkieMode,
     accent: Color,
@@ -699,24 +700,33 @@ private fun WalkiePad(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!latestActive.value) return@awaitEachGesture
                     down.consume()
-                    val started = latestOnPress.value()
+                    var started = false
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val radius = size.width / 2f
                     var armed = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        // Swallow the whole hold so the pager or swipe-back never moves under it.
-                        change.consume()
-                        if (!change.pressed) break
-                        if (!started) continue
-                        val nowArmed = WalkieTalkieRules.isCancelGesture((change.position - center).getDistance(), radius)
-                        if (nowArmed != armed) {
-                            armed = nowArmed
-                            latestOnArmed.value(armed)
+                    var lifted = false
+                    try {
+                        started = latestOnPress.value()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                lifted = change.changedToUp()
+                                change.consume()
+                                break
+                            }
+                            // Swallow the whole hold so the pager or swipe-back never moves under it.
+                            change.consume()
+                            if (!started) continue
+                            val nowArmed = WalkieTalkieRules.isCancelGesture((change.position - center).getDistance(), radius)
+                            if (nowArmed != armed) {
+                                armed = nowArmed
+                                latestOnArmed.value(armed)
+                            }
                         }
+                    } finally {
+                        if (started) latestOnRelease.value(armed || !lifted)
                     }
-                    if (started) latestOnRelease.value(armed)
                 }
             },
         contentAlignment = Alignment.Center,

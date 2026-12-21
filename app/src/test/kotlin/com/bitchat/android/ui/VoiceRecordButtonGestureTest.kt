@@ -57,7 +57,9 @@ class VoiceRecordButtonGestureTest {
         .around(compose)
 
     private val events = mutableListOf<String>()
+    private val stopCanceledArgs = mutableListOf<Boolean>()
     private lateinit var view: View
+    private lateinit var noteFile: File
 
     /** Local JVM tests do not package app resources, so every label resolves to a placeholder. */
     private fun labelResources(): Resources {
@@ -69,10 +71,22 @@ class VoiceRecordButtonGestureTest {
     }
 
     private fun setContent(hasWalkieTalkie: Boolean = true) {
-        val note = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a")
+        stopCanceledArgs.clear()
+        noteFile = File(RuntimeEnvironment.getApplication().cacheDir, "note.m4a").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
         val recorder = mock<VoiceRecorder> {
-            on { start() } doReturn note
-            on { stop(any()) } doReturn note
+            on { start() } doReturn noteFile
+            on { stop(any()) }.thenAnswer { invocation ->
+                val canceled = invocation.getArgument<Boolean>(0)
+                stopCanceledArgs += canceled
+                if (canceled) {
+                    noteFile.delete()
+                    null
+                } else {
+                    noteFile
+                }
+            }
         }
         compose.setContent {
             view = LocalView.current
@@ -124,6 +138,27 @@ class VoiceRecordButtonGestureTest {
         setContent()
         press { longPress -> longPress + 300 }
         assertEquals(listOf("start", "finish"), events)
+        assertEquals(listOf(false), stopCanceledArgs)
+    }
+
+    @Test
+    fun `cancelling the touch mid-recording discards the audio instead of sending`() {
+        setContent()
+        compose.onNodeWithTag("mic").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 300)
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(listOf("start"), events)
+
+        compose.onNodeWithTag("mic").performTouchInput { cancel() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+
+        assertEquals(listOf("start", "cancel"), events)
+        assertEquals(listOf(true), stopCanceledArgs)
+        assertEquals(false, noteFile.exists())
     }
 
     @Test

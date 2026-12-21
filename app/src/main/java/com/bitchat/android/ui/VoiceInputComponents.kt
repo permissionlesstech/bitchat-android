@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -256,22 +257,30 @@ fun VoiceRecordButton(
                     }
 
                     // Track the finger in root coordinates until it lifts, so the composer can
-                    // run the magnetic slide-to-cancel target. A cancelled pointer (stolen by a
-                    // scroller) ends the capture the same way a lift does.
+                    // run the magnetic slide-to-cancel target. A cancelled pointer (for example
+                    // screen lock, incoming call, or system gesture) discards the recording
+                    // instead of sending it.
                     var finalPos: Offset? = null
+                    var pointerCanceled = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                        if (!change.pressed) {
+                            pointerCanceled = !change.changedToUp()
+                            if (!pointerCanceled) {
+                                finalPos = buttonCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
+                            }
+                            break
+                        }
                         finalPos = buttonCoords?.takeIf { it.isAttached }?.localToRoot(change.position)
                         finalPos?.let { latestOnTrackFinger.value(it) }
-                        if (!change.pressed) break
                     }
 
                     // Cancelling discards immediately; sending keeps a short tail so the last
                     // syllable is not clipped (an early pointer event simply ends the tail).
                     // The verdict is computed from the final pointer coordinate directly —
                     // reading recomposed state here could be one frame stale.
-                    val cancel = finalPos?.let { latestShouldCancel.value(it) } == true
+                    val cancel = pointerCanceled || finalPos?.let { latestShouldCancel.value(it) } == true
                     latestOnTrackFinger.value(null)
                     if (isCapturing && !cancel) {
                         withTimeoutOrNull(ReleaseTailMs) { awaitPointerEvent() }
