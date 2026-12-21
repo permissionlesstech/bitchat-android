@@ -31,6 +31,7 @@ internal class WalkieFilePlayer(
         private const val DEFAULT_CHANNEL_COUNT = 1
         private const val CODEC_TIMEOUT_US = 10_000L
         private const val MIN_AUDIO_BUFFER_BYTES = 4_096
+        private const val MAX_IDLE_POLLS_AFTER_EOS = 200
 
         private fun channelOutMask(channelCount: Int): Int = when (channelCount) {
             1 -> AudioFormat.CHANNEL_OUT_MONO
@@ -125,9 +126,10 @@ internal class WalkieFilePlayer(
             val info = MediaCodec.BufferInfo()
             var inputEnded = false
             var outputEnded = false
+            var idlePollsAfterEos = 0
             var decodedSeconds = 0.0
 
-            while (!stopped.get() && !outputEnded) {
+            while (!stopped.get() && !outputEnded && idlePollsAfterEos < MAX_IDLE_POLLS_AFTER_EOS) {
                 if (!inputEnded) {
                     val inputIndex = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
                     if (inputIndex >= 0) {
@@ -154,6 +156,7 @@ internal class WalkieFilePlayer(
 
                 when (val outputIndex = decoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        idlePollsAfterEos = 0
                         val outFormat = decoder.outputFormat
                         val newRate = outFormat.integerOrDefault(MediaFormat.KEY_SAMPLE_RATE, sampleRate)
                         val newChannels = outFormat.integerOrDefault(MediaFormat.KEY_CHANNEL_COUNT, channelCount)
@@ -166,8 +169,11 @@ internal class WalkieFilePlayer(
                             }
                         }
                     }
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        if (inputEnded) idlePollsAfterEos++
+                    }
                     else -> if (outputIndex >= 0) {
+                        idlePollsAfterEos = 0
                         decoder.getOutputBuffer(outputIndex)?.let { output ->
                             if (info.size > 0 && !stopped.get()) {
                                 output.position(info.offset)

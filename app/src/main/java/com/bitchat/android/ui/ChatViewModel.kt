@@ -419,6 +419,14 @@ class ChatViewModel @Inject constructor(
         bridgeRuntime.setNearbyOnly(nearbyOnly)
     }
 
+    // Tracks recent group voice recorders by burst ID so composer inline mic holds preserve exact
+    // duration and whether BLE live frames were actually emitted during the hold.
+    private val groupRecordersByBurstID = object : LinkedHashMap<String, java.lang.ref.WeakReference<VoiceRecorder>>() {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, java.lang.ref.WeakReference<VoiceRecorder>>?
+        ): Boolean = size > 8
+    }
+
     // MARK: - Media & Voice
     fun sendVoiceNote(toPeerIDOrNull: String?, channelOrNull: String?, filePath: String) {
         val context = getApplication<Application>().applicationContext
@@ -427,9 +435,15 @@ class ChatViewModel @Inject constructor(
             LiveVoicePreferences.isEnabled(context)
         ) {
             LiveVoiceManager.burstIDFromVoiceFileName(File(filePath).name)?.let { burstIDHex ->
+                val recorder = synchronized(groupRecordersByBurstID) {
+                    groupRecordersByBurstID.remove(burstIDHex)?.get()
+                }
                 WalkieMediaSendOptions(
-                    walkiePtt = WalkiePttPayload.fromBurstIdHex(burstIDHex),
-                    streamedLiveOverMesh = canStreamLiveVoice(toPeerIDOrNull)
+                    walkiePtt = WalkiePttPayload.fromBurstIdHex(
+                        burstIDHex,
+                        durationMs = recorder?.lastDurationMs ?: 0L
+                    ),
+                    streamedLiveOverMesh = recorder?.streamedLiveOverMesh ?: false
                 )
             }
         } else {
@@ -445,6 +459,9 @@ class ChatViewModel @Inject constructor(
     ) {
         val context = getApplication<Application>().applicationContext
         val burstIDHex = clip.burstIDHex
+        if (burstIDHex != null) {
+            synchronized(groupRecordersByBurstID) { groupRecordersByBurstID.remove(burstIDHex) }
+        }
         val walkieOptions = if (
             GroupIds.isGroup(toPeerIDOrNull) &&
             LiveVoicePreferences.isEnabled(context) &&
@@ -469,7 +486,14 @@ class ChatViewModel @Inject constructor(
         } else {
             null
         }
-        return VoiceRecorder(context, liveTarget, burstID = burstID)
+        return VoiceRecorder(context, liveTarget, burstID = burstID).also { recorder ->
+            if (burstID != null) {
+                val hex = VoiceBurstPacket.burstIDHex(burstID)
+                synchronized(groupRecordersByBurstID) {
+                    groupRecordersByBurstID[hex] = java.lang.ref.WeakReference(recorder)
+                }
+            }
+        }
     }
 
     /**

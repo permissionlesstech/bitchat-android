@@ -175,27 +175,37 @@ internal class GroupInbox(
             // A reference keeps its shared ID once the content becomes a local path.
             wireMessageID = plaintext.messageID.takeIf { type != BitchatMessageType.Message }
         )
-        val absorbed = environment.absorbLiveVoice(group.peerID, message)
-        val appended = !absorbed && environment.appendMessage(group.peerID, message)
-        val isNew = absorbed || appended
-        if (!absorbed &&
-            appended &&
-            type == BitchatMessageType.Audio &&
+        val isFreshWalkieVoice = type == BitchatMessageType.Audio &&
             message.remoteMedia != null &&
-            (nowMs - timestampMs) <= WALKIE_LIVE_MAX_AGE_MS
-        ) {
-            val isWalkieVoice = plaintext.walkiePtt?.isAutoplayPtt == true ||
-                LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName) != null
-            if (isWalkieVoice) {
+            (nowMs - timestampMs) <= WALKIE_LIVE_MAX_AGE_MS &&
+            when {
+                plaintext.walkiePtt != null -> plaintext.walkiePtt.isAutoplayPtt
+                plaintext.hasWalkiePttExtension -> false
+                else -> LiveVoiceManager.burstIDFromVoiceFileName(message.mediaFileName) != null
+            }
+        val triggerInternetWalkie: ((BitchatMessage) -> Unit)? = if (isFreshWalkieVoice) {
+            { targetMessage ->
                 environment.onInternetWalkieVoice(
                     conversationID = group.peerID,
                     groupName = group.name,
-                    message = message,
+                    message = targetMessage,
                     walkiePtt = plaintext.walkiePtt,
                     viaNostr = viaNostr,
                     isUnsolicitedGroup = record.isUnsolicited
                 )
             }
+        } else {
+            null
+        }
+        val absorbed = environment.absorbLiveVoice(
+            group.peerID,
+            message,
+            onIncompleteRecovery = triggerInternetWalkie
+        )
+        val appended = !absorbed && environment.appendMessage(group.peerID, message)
+        val isNew = absorbed || appended
+        if (!absorbed && appended && triggerInternetWalkie != null) {
+            triggerInternetWalkie(message)
         }
         if (isNew && !environment.isViewing(group.peerID) && withinNotifyWindow) {
             if (checkIn != null && withinCheckInLifetime) {

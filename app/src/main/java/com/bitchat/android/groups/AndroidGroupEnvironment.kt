@@ -275,6 +275,12 @@ internal class AndroidGroupEnvironment(
     override fun absorbLiveVoice(conversationID: String, message: BitchatMessage): Boolean =
         liveVoice.absorbFinalizedGroupNote(conversationID, message)
 
+    override fun absorbLiveVoice(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
+    ): Boolean = liveVoice.absorbFinalizedGroupNote(conversationID, message, onIncompleteRecovery)
+
     override fun onInternetWalkieVoice(
         conversationID: String,
         groupName: String,

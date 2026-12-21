@@ -481,4 +481,65 @@ class InternetWalkiePlaybackTest {
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, valid))
         assertEquals(1, createdPlayers.size)
     }
+
+    @Test
+    fun absorbFinalizedGroupNoteTriggersRecoveryForAlreadyFinishedIncompleteBleBurst() = runBlocking {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+
+        // BLE drops packet 2 and finalizes incomplete.
+        sendBle(startPacket(), framesPacket(1), framesPacket(3), endPacket(total = 3))
+        withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
+
+        val recovered = mutableListOf<BitchatMessage>()
+        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) { recovered += it }
+
+        assertTrue(absorbed)
+        assertEquals(1, recovered.size)
+        assertEquals("NOTE-1", recovered.single().id)
+        // Recovery can immediately claim and play the complete Blossom clip.
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        assertEquals(1, createdPlayers.size)
+    }
+
+    @Test
+    fun absorbFinalizedGroupNoteTriggersRecoveryWhenActiveBleBurstFinalizesIncomplete() = runBlocking {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+
+        // BLE starts, then internet note arrives before BLE finishes, then BLE drops packet 2.
+        sendBle(startPacket(), framesPacket(1))
+        val recovered = mutableListOf<BitchatMessage>()
+        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) { recovered += it }
+
+        assertTrue(absorbed)
+        assertTrue(recovered.isEmpty())
+
+        sendBle(framesPacket(3), endPacket(total = 3))
+        withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
+
+        assertEquals(1, recovered.size)
+        assertEquals("NOTE-1", recovered.single().id)
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
+        assertEquals(1, createdPlayers.size)
+    }
+
+    @Test
+    fun absorbFinalizedGroupNoteDoesNotTriggerRecoveryWhenActiveBleBurstCompletesCleanly() = runBlocking {
+        liveVoice.setAppForeground(true)
+        liveVoice.tuneWalkie(LiveVoiceScope.GROUP, group)
+
+        sendBle(startPacket(), framesPacket(1))
+        val recovered = mutableListOf<BitchatMessage>()
+        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) { recovered += it }
+        assertTrue(absorbed)
+
+        sendBle(framesPacket(2), endPacket(total = 2))
+        withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
+
+        assertTrue(recovered.isEmpty())
+        assertFalse(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
+    }
 }

@@ -587,6 +587,132 @@ class WalkiePttProtocolTest {
         assertTrue(afterKey.viaNostr)
     }
 
+    @Test
+    fun `explicit autoplay off and rejected extensions fail closed without filename fallback`() {
+        val network = TestNetwork()
+        val alice = network.phone(1)
+        val bob = network.phone(2)
+        alice.knows(bob)
+        bob.knows(alice)
+        network.link(alice, bob)
+        val group = alice.coordinator.createGroup("Crew", listOf(bob.person.fingerprint)).conversationID!!
+        network.run()
+
+        // 1. Valid signed 0x0E with FLAG_AUTOPLAY_PTT cleared must NOT autoplay even with voice_<burstID>.m4a.
+        val noAutoplay = WalkiePttPayload.fromBurstIdHex(
+            BURST_ID_HEX,
+            durationMs = 2_000L,
+            flags = WalkiePttPayload.FLAG_IS_FINAL
+        )!!
+        val explicitOffPayload = GroupCrypto.sealMessage(
+            content = audioRef("voice_${BURST_ID_HEX}.m4a"),
+            messageID = "WALKIE-NO-AUTOPLAY",
+            senderNickname = alice.person.nickname,
+            senderSigningKey = alice.person.signingKey,
+            senderNostrBinding = null,
+            timestampMs = network.nowMs,
+            groupID = alice.record.group.groupID,
+            epoch = alice.record.group.epoch,
+            key = alice.record.key.bytes,
+            walkiePtt = noAutoplay,
+            sign = alice.person::sign
+        )
+        bob.coordinator.onMessage(explicitOffPayload, viaNostr = true)
+        assertTrue(bob.environment.internetWalkieVoices.isEmpty())
+        assertEquals(1, bob.texts(group).size)
+
+        // 2. Tampered 0x0E/0x0F extension on voice_<burstID>.m4a must fail closed (no filename fallback).
+        val validPtt = WalkiePttPayload.fromBurstIdHex(OTHER_BURST_ID_HEX, durationMs = 2_000L)!!
+        val signedPayload = GroupCrypto.sealMessage(
+            content = audioRef("voice_${OTHER_BURST_ID_HEX}.m4a"),
+            messageID = "WALKIE-BAD-SIG",
+            senderNickname = alice.person.nickname,
+            senderSigningKey = alice.person.signingKey,
+            senderNostrBinding = null,
+            timestampMs = network.nowMs,
+            groupID = alice.record.group.groupID,
+            epoch = alice.record.group.epoch,
+            key = alice.record.key.bytes,
+            walkiePtt = validPtt,
+            sign = alice.person::sign
+        )
+        val envelope = GroupMessageEnvelope.decode(signedPayload)!!
+        val aad = alice.record.group.groupID + GroupTlv.epochData(alice.record.group.epoch)
+        val cipher = javax.crypto.Cipher.getInstance("ChaCha20-Poly1305")
+        cipher.init(
+            javax.crypto.Cipher.DECRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(alice.record.key.bytes, "ChaCha20"),
+            javax.crypto.spec.IvParameterSpec(envelope.nonce)
+        )
+        cipher.updateAAD(aad)
+        val innerFields = GroupTlv.parse(cipher.doFinal(envelope.ciphertext))!!.map { field ->
+            if (field.type == 0x0f) {
+                field.type to field.value.copyOf().also { it[0] = (it[0].toInt() xor 0xff).toByte() }
+            } else {
+                field.type to field.value
+            }
+        }
+        val encryptCipher = javax.crypto.Cipher.getInstance("ChaCha20-Poly1305")
+        encryptCipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(alice.record.key.bytes, "ChaCha20"),
+            javax.crypto.spec.IvParameterSpec(envelope.nonce)
+        )
+        encryptCipher.updateAAD(aad)
+        val tampered = GroupMessageEnvelope(
+            envelope.groupID,
+            envelope.epoch,
+            envelope.nonce,
+            encryptCipher.doFinal(GroupTlv.encode(innerFields))
+        ).encode()
+
+        val openedTampered = GroupCrypto.openMessage(
+            GroupMessageEnvelope.decode(tampered)!!,
+            alice.record.key.bytes
+        )
+        assertNull(openedTampered.walkiePtt)
+        assertTrue(openedTampered.hasWalkiePttExtension)
+
+        bob.coordinator.onMessage(tampered, viaNostr = true)
+        assertTrue(bob.environment.internetWalkieVoices.isEmpty())
+        assertEquals(2, bob.texts(group).size)
+    }
+
+    @Test
+    fun `inbox triggers internet recovery when an absorbed BLE burst was incomplete`() {
+        val network = TestNetwork()
+        val alice = network.phone(1)
+        val bob = network.phone(2)
+        alice.knows(bob)
+        bob.knows(alice)
+        network.link(alice, bob)
+        alice.coordinator.createGroup("Crew", listOf(bob.person.fingerprint)).conversationID!!
+        network.run()
+
+        val ptt = WalkiePttPayload.fromBurstIdHex(BURST_ID_HEX, durationMs = 2_400L)!!
+        bob.environment.heardLiveIncomplete += "INCOMPLETE-BLE-NOTE"
+        val payload = GroupCrypto.sealMessage(
+            content = audioRef("voice_${BURST_ID_HEX}.m4a"),
+            messageID = "INCOMPLETE-BLE-NOTE",
+            senderNickname = alice.person.nickname,
+            senderSigningKey = alice.person.signingKey,
+            senderNostrBinding = null,
+            timestampMs = network.nowMs,
+            groupID = alice.record.group.groupID,
+            epoch = alice.record.group.epoch,
+            key = alice.record.key.bytes,
+            walkiePtt = ptt,
+            sign = alice.person::sign
+        )
+
+        bob.coordinator.onMessage(payload, viaNostr = true)
+
+        val recovered = bob.environment.internetWalkieVoices.single()
+        assertEquals("INCOMPLETE-BLE-NOTE", recovered.message.id)
+        assertEquals(ptt, recovered.walkiePtt)
+        assertTrue(recovered.viaNostr)
+    }
+
     // Helpers
 
     private fun audioRef(fileName: String): String = RemoteMediaReference(

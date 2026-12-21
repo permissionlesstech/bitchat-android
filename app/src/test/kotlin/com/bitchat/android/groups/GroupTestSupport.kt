@@ -261,6 +261,8 @@ internal class TestEnvironment(
     var openConversation: String? = null
     /** Voice messages heard live, by the ID that their finalized message will have. */
     val heardLive = mutableSetOf<String>()
+    /** Voice messages heard live with packet loss; absorption triggers incomplete recovery. */
+    val heardLiveIncomplete = mutableSetOf<String>()
     var hasIdentity = true
     var signingWorks = true
 
@@ -350,6 +352,18 @@ internal class TestEnvironment(
 
     override fun absorbLiveVoice(conversationID: String, message: BitchatMessage) =
         heardLive.remove(message.id)
+
+    override fun absorbLiveVoice(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)?
+    ): Boolean {
+        if (heardLiveIncomplete.remove(message.id)) {
+            onIncompleteRecovery?.invoke(message)
+            return true
+        }
+        return absorbLiveVoice(conversationID, message)
+    }
 
     override fun onInternetWalkieVoice(
         conversationID: String,

@@ -27,6 +27,7 @@ import java.io.FileOutputStream
 import java.util.Date
 import java.util.TreeMap
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 enum class LiveVoiceScope { DIRECT_MESSAGE, PUBLIC_MESH, GROUP }
 
@@ -168,6 +169,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
         var endTotalPackets: Int? = null
         /** The finalized group note, once it arrived while the stream was still coming in. */
         var note: BitchatMessage? = null
+        /** Optional callback invoked if this assembly ends incomplete and restores [note]. */
+        var onIncompleteRecovery: ((BitchatMessage) -> Unit)? = null
         var idleJob: Job? = null
         var gapJob: Job? = null
     }
@@ -367,25 +370,27 @@ class LiveVoiceManager private constructor(private val context: Context) {
         stopInternetPlaybacksLocked()
         _playbackLevel.value = 0f
 
-        var created: WalkiePlaybackHandle? = null
+        val createdRef = AtomicReference<WalkiePlaybackHandle?>(null)
         var finishedBeforeInit = false
         var earlyFinish: Pair<Boolean, Long>? = null
         val onLevel: (Float) -> Unit = { level ->
-            if (created != null && activeFilePlayer === created) {
+            val current = createdRef.get()
+            if (current != null && activeFilePlayer === current) {
                 _playbackLevel.value = level
             }
         }
         val onFinished: (Boolean, Long) -> Unit = { completedNormally, durationMs ->
             synchronized(this@LiveVoiceManager) {
-                if (created == null) {
+                val current = createdRef.get()
+                if (current == null) {
                     finishedBeforeInit = true
                     earlyFinish = completedNormally to durationMs
                     return@synchronized
                 }
-                if (activeInternetPlaybacks[key]?.player === created) {
+                if (activeInternetPlaybacks[key]?.player === current) {
                     activeInternetPlaybacks.remove(key)
                 }
-                if (activeFilePlayer === created) {
+                if (activeFilePlayer === current) {
                     activeFilePlayer = null
                     _playbackLevel.value = 0f
                 }
@@ -406,7 +411,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
         }
         val player = filePlayerFactoryForTest?.invoke(file, onLevel, onFinished)
             ?: WalkieFilePlayer(file, onLevel, onFinished)
-        created = player
+        createdRef.set(player)
         _events.tryEmit(LiveVoiceEvent.Started(peerID, normalizedBurstID, LiveVoiceScope.GROUP))
         if (finishedBeforeInit) {
             val (completedNormally, durationMs) = earlyFinish!!
@@ -585,13 +590,18 @@ class LiveVoiceManager private constructor(private val context: Context) {
      * first. A stream still coming in goes on, and its frames keep landing in the same row.
      */
     @Synchronized
-    fun absorbFinalizedGroupNote(conversationID: String, message: BitchatMessage): Boolean {
+    fun absorbFinalizedGroupNote(
+        conversationID: String,
+        message: BitchatMessage,
+        onIncompleteRecovery: ((BitchatMessage) -> Unit)? = null
+    ): Boolean {
         val burstID = groupNoteBurstID(message) ?: return false
         val peerID = message.senderPeerID ?: return false
         val key = AssemblyKey(peerID, LiveVoiceScope.GROUP, burstID, conversationID)
         assemblies[key]?.let { assembly ->
             if (assembly.note != null) return false
             assembly.note = message
+            assembly.onIncompleteRecovery = onIncompleteRecovery
             val row = message.copy(
                 content = assembly.file.absolutePath, timestamp = assembly.message.timestamp
             )
@@ -611,6 +621,9 @@ class LiveVoiceManager private constructor(private val context: Context) {
         )
         if (!finished.isComplete) finished.file.delete()
         _events.tryEmit(LiveVoiceEvent.Absorbed(peerID, burstID, LiveVoiceScope.GROUP, path))
+        if (!finished.isComplete) {
+            onIncompleteRecovery?.invoke(row)
+        }
         return true
     }
 
@@ -768,9 +781,13 @@ class LiveVoiceManager private constructor(private val context: Context) {
             ?: assembly.missingPackets
         val note = assembly.note
         if (assembly.deliveredFrames == 0) {
-            if (note != null) showNote(assembly, note) else removeBubble(assembly)
+            val restoredNote = if (note != null) showNote(assembly, note) else null
+            if (note == null) removeBubble(assembly)
             assembly.file.delete()
             publishLiveState()
+            if (restoredNote != null) {
+                assembly.onIncompleteRecovery?.invoke(restoredNote)
+            }
             return
         }
         val fallback = File(
@@ -781,7 +798,7 @@ class LiveVoiceManager private constructor(private val context: Context) {
         val isComplete = assembly.endTotalPackets != null && missingPackets == 0
         if (isComplete) recordPlayed(assembly.key)
         val keepsRecording = note == null || (isComplete && showsRecording(assembly))
-        if (note != null && !keepsRecording) showNote(assembly, note)
+        val restoredNote = if (note != null && !keepsRecording) showNote(assembly, note) else null
         if (assembly.file.renameTo(fallback)) assembly.file = fallback
         val finalizedMessage = assembly.message.copy(content = assembly.file.absolutePath)
         val conversationID = assembly.key.privateConversationID
@@ -830,17 +847,22 @@ class LiveVoiceManager private constructor(private val context: Context) {
             if (!keepsRecording) assembly.file.delete()
         }
         publishLiveState()
+        if (restoredNote != null) {
+            assembly.onIncompleteRecovery?.invoke(restoredNote)
+        }
     }
 
     /** Turns the row back into the note that can be fetched whole, unless that already happened. */
-    private fun showNote(assembly: Assembly, note: BitchatMessage) {
-        if (!showsRecording(assembly)) return
+    private fun showNote(assembly: Assembly, note: BitchatMessage): BitchatMessage? {
+        if (!showsRecording(assembly)) return null
         val conversationID = requireNotNull(assembly.key.groupConversationID)
+        val restored = note.copy(timestamp = assembly.message.timestamp)
         AppStateStore.upsertPrivateMessage(
             conversationID,
-            note.copy(timestamp = assembly.message.timestamp),
+            restored,
             isVisible(assembly.key.scope, conversationID)
         )
+        return restored
     }
 
     /** Whether the row still plays the recording this assembly is writing. */

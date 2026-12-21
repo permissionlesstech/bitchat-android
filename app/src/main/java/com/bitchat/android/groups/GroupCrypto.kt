@@ -249,6 +249,9 @@ object GroupCrypto {
             } == true
 
         // Walkie PTT metadata without a valid author signature or matching voice burst ID is dropped.
+        val hasWalkiePttExtension = parsed.any {
+            it.type == FIELD_WALKIE_PTT || it.type == FIELD_WALKIE_PTT_SIGNATURE
+        }
         val walkiePttBytes = lastField(FIELD_WALKIE_PTT, WalkiePttPayload.WIRE_SIZE)
         val walkiePttSignature = lastField(FIELD_WALKIE_PTT_SIGNATURE, 64)
         val walkiePtt = if (walkiePttBytes != null && walkiePttSignature != null) {
@@ -290,7 +293,8 @@ object GroupCrypto {
             } else {
                 null
             },
-            walkiePtt = walkiePtt
+            walkiePtt = walkiePtt,
+            hasWalkiePttExtension = hasWalkiePttExtension
         )
     }
 
