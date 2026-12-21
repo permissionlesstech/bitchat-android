@@ -285,6 +285,13 @@ class MainActivity : OrientationAwareActivity() {
                 val selectedLocationChannel by chatViewModel.selectedLocationChannel.collectAsState()
                 val connectedPeers by chatViewModel.connectedPeers.collectAsState()
                 val topRoute = navigator.top
+                LaunchedEffect(topRoute) {
+                    val placeFeedFocused = topRoute == PlaceFeedRoute
+                    activeSession.notificationManager.setPlaceFeedVisible(placeFeedFocused)
+                    if (placeFeedFocused) {
+                        activeSession.notificationManager.clearPlaceFeedNotifications()
+                    }
+                }
                 LaunchedEffect(topRoute, currentChannel, selectedLocationChannel, connectedPeers) {
                     when {
                         topRoute is PrivateChatRoute -> {
@@ -569,6 +576,7 @@ class MainActivity : OrientationAwareActivity() {
 
     override fun onDestroy() {
         session?.let { activeSession ->
+            activeSession.notificationManager.setPlaceFeedVisible(false)
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)
@@ -589,13 +597,31 @@ class MainActivity : OrientationAwareActivity() {
             NotificationManager.EXTRA_OPEN_GEOHASH_CHAT,
             false
         )
+        val shouldOpenPlaceFeed = intent.getBooleanExtra(
+            NotificationManager.EXTRA_OPEN_PLACE_FEED,
+            false
+        )
 
         when {
+            shouldOpenPlaceFeed -> {
+                if (navigator.popTo(ChatRoute)) {
+                    navigator.goTo(PlaceFeedRoute)
+                    session?.notificationManager?.clearPlaceFeedNotifications()
+                }
+            }
             shouldOpenPrivateChat -> {
                 val peerID = intent.getStringExtra(NotificationManager.EXTRA_PEER_ID)
+                val openCrewRadar = intent.getBooleanExtra(
+                    NotificationManager.EXTRA_OPEN_CREW_RADAR,
+                    false
+                )
                 if (peerID != null && navigator.popTo(ChatRoute)) {
                     navigator.goTo(MeshPeerListRoute)
-                    chatViewModel.showPrivateChatSheet(peerID)
+                    chatViewModel.showPrivateChatSheet(
+                        peerID,
+                        openCrewRadar = openCrewRadar &&
+                            com.bitchat.android.groups.GroupIds.isGroup(peerID)
+                    )
                     chatViewModel.clearNotificationsForSender(peerID)
                 }
             }
