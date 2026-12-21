@@ -33,7 +33,6 @@ class GeohashAliasRegistryCapRobolectricTest {
         app = ApplicationProvider.getApplicationContext()
         AppStateStore.clear()
         GeohashAliasRegistry.resetForTesting()
-        GeohashConversationRegistry.clear()
         app.getSharedPreferences("geohash_alias_registry", Context.MODE_PRIVATE).edit().clear().commit()
         app.getSharedPreferences("geohash_conversation_registry", Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -41,7 +40,6 @@ class GeohashAliasRegistryCapRobolectricTest {
     @After
     fun tearDown() {
         GeohashAliasRegistry.resetForTesting()
-        GeohashConversationRegistry.clear()
         AppStateStore.clear()
     }
 
@@ -150,5 +148,49 @@ class GeohashAliasRegistryCapRobolectricTest {
         assertEquals(1024, aliasPrefs.all.size)
         assertEquals(activeDmPubkey, GeohashAliasRegistry.get(activeDmAlias))
         assertEquals(activeDmPubkey, aliasPrefs.getString(activeDmAlias, null))
+    }
+
+    @Test
+    fun `runtime put eviction preserves active DM aliases registered in geohash_conversation_registry`() {
+        GeohashAliasRegistry.initialize(app)
+        val convPrefs = app.getSharedPreferences("geohash_conversation_registry", Context.MODE_PRIVATE)
+        val aliasPrefs = app.getSharedPreferences("geohash_alias_registry", Context.MODE_PRIVATE)
+
+        val activeDmPubkey = "%016x".format(0) + "0".repeat(48)
+        val activeDmAlias = "nostr_${activeDmPubkey.take(16)}"
+        val firstNonDmAlias = "nostr_${"%016x".format(1)}"
+
+        // Active DM is inserted oldest (index 0) and registered in geohash_conversation_registry.
+        GeohashAliasRegistry.put(activeDmAlias, activeDmPubkey)
+        convPrefs.edit().putString(activeDmAlias, "s0000000").commit()
+
+        // Fill the remaining slots plus overflow with non-conversation aliases.
+        for (i in 1..1024) {
+            val pubkey = "%016x".format(i) + "0".repeat(48)
+            GeohashAliasRegistry.put("nostr_${pubkey.take(16)}", pubkey)
+        }
+
+        assertEquals(1024, GeohashAliasRegistry.snapshot().size)
+        assertEquals(1024, aliasPrefs.all.size)
+        assertEquals(activeDmPubkey, GeohashAliasRegistry.get(activeDmAlias))
+        assertEquals(activeDmPubkey, aliasPrefs.getString(activeDmAlias, null))
+        assertNull(GeohashAliasRegistry.get(firstNonDmAlias))
+        assertNull(aliasPrefs.getString(firstNonDmAlias, null))
+
+        // When all 1024 resident aliases are active DMs, a new alias must still be retained
+        // in both memory and SharedPreferences by evicting the oldest active entry.
+        val convEditor = convPrefs.edit()
+        GeohashAliasRegistry.snapshot().keys.forEach { convEditor.putString(it, "s0000000") }
+        convEditor.commit()
+        val incomingPubkey = "%016x".format(9999) + "0".repeat(48)
+        val incomingAlias = "nostr_${incomingPubkey.take(16)}"
+        GeohashAliasRegistry.put(incomingAlias, incomingPubkey)
+
+        assertEquals(1024, GeohashAliasRegistry.snapshot().size)
+        assertEquals(1024, aliasPrefs.all.size)
+        assertEquals(incomingPubkey, GeohashAliasRegistry.get(incomingAlias))
+        assertEquals(incomingPubkey, aliasPrefs.getString(incomingAlias, null))
+        assertNull(GeohashAliasRegistry.get(activeDmAlias))
+        assertNull(aliasPrefs.getString(activeDmAlias, null))
     }
 }

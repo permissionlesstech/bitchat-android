@@ -19,6 +19,7 @@ object GeohashAliasRegistry {
     private val lock = Any()
     private val map = LinkedHashMap<String, String>()
     private var prefs: SharedPreferences? = null
+    private var conversationPrefs: SharedPreferences? = null
 
     fun initialize(context: Context) {
         val appContext = context.applicationContext ?: context
@@ -26,7 +27,8 @@ object GeohashAliasRegistry {
             if (prefs != null) return
             val sharedPrefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs = sharedPrefs
-            loadFromPrefsLocked(appContext, sharedPrefs)
+            conversationPrefs = appContext.getSharedPreferences(CONVERSATION_PREFS_NAME, Context.MODE_PRIVATE)
+            loadFromPrefsLocked(sharedPrefs)
         }
     }
 
@@ -35,31 +37,47 @@ object GeohashAliasRegistry {
         synchronized(lock) {
             map.clear()
             prefs = null
+            conversationPrefs = null
         }
     }
 
-    private fun loadFromPrefsLocked(context: Context, sharedPrefs: SharedPreferences) {
-        val validEntries = sharedPrefs.all.mapNotNull { (key, value) ->
-            if (key.isNotEmpty() && value is String && value.isNotEmpty()) key to value else null
-        }
-        val orderedEntries = if (validEntries.isNotEmpty()) {
-            val activeConversationKeys = runCatching {
-                context.getSharedPreferences(CONVERSATION_PREFS_NAME, Context.MODE_PRIVATE)
-                    .all.keys
-                    .mapTo(HashSet()) { it.lowercase() }
-            }.getOrDefault(emptySet())
-            val (priority, regular) = validEntries.partition { (key, _) ->
-                key.lowercase() in activeConversationKeys
+    private fun loadFromPrefsLocked(sharedPrefs: SharedPreferences) {
+        val rawEntries = sharedPrefs.all
+        map.clear()
+        if (rawEntries.isEmpty()) return
+
+        val activeConversationKeys = activeConversationKeysLocked()
+        val regular = LinkedHashMap<String, String>()
+        val priority = LinkedHashMap<String, String>()
+        var droppedAny = false
+
+        for ((key, value) in rawEntries) {
+            if (key.isEmpty() || value !is String || value.isEmpty()) continue
+            if (key.lowercase() in activeConversationKeys) {
+                if (priority.size >= MAX_ENTRIES) {
+                    droppedAny = true
+                    continue
+                }
+                priority[key] = value
+                if (regular.size + priority.size > MAX_ENTRIES) {
+                    val oldestRegular = regular.entries.iterator()
+                    if (oldestRegular.hasNext()) {
+                        oldestRegular.next()
+                        oldestRegular.remove()
+                        droppedAny = true
+                    }
+                }
+            } else if (regular.size + priority.size < MAX_ENTRIES) {
+                regular[key] = value
+            } else {
+                droppedAny = true
             }
-            regular + priority
-        } else {
-            emptyList()
         }
 
-        map.clear()
-        map.putAll(orderedEntries)
-        val evicted = trimToCapLocked()
-        if (evicted.isNotEmpty()) {
+        map.putAll(regular)
+        map.putAll(priority)
+
+        if (droppedAny) {
             sharedPrefs.edit {
                 clear()
                 map.forEach { (key, value) -> putString(key, value) }
@@ -72,7 +90,7 @@ object GeohashAliasRegistry {
         synchronized(lock) {
             val previous = map.remove(alias)
             map[alias] = pubkeyHex
-            val evicted = trimToCapLocked()
+            val evicted = trimToCapLocked(protectedAlias = alias)
             if (previous != pubkeyHex) {
                 prefs?.edit {
                     evicted.forEach(::remove)
@@ -93,9 +111,20 @@ object GeohashAliasRegistry {
         prefs?.edit { clear() }
     }
 
-    private fun trimToCapLocked(): List<String> {
+    private fun trimToCapLocked(protectedAlias: String): List<String> {
         if (map.size <= MAX_ENTRIES) return emptyList()
         val evicted = ArrayList<String>(map.size - MAX_ENTRIES)
+        val activeConversationKeys = activeConversationKeysLocked()
+        if (activeConversationKeys.isNotEmpty()) {
+            val iterator = map.entries.iterator()
+            while (map.size > MAX_ENTRIES && iterator.hasNext()) {
+                val key = iterator.next().key
+                if (key != protectedAlias && key.lowercase() !in activeConversationKeys) {
+                    evicted.add(key)
+                    iterator.remove()
+                }
+            }
+        }
         val iterator = map.entries.iterator()
         while (map.size > MAX_ENTRIES && iterator.hasNext()) {
             evicted.add(iterator.next().key)
@@ -103,4 +132,7 @@ object GeohashAliasRegistry {
         }
         return evicted
     }
+
+    private fun activeConversationKeysLocked(): Set<String> =
+        conversationPrefs?.all?.keys?.mapTo(HashSet()) { it.lowercase() }.orEmpty()
 }
