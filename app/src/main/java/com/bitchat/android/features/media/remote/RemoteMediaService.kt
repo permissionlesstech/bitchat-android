@@ -144,6 +144,8 @@ class RemoteMediaService internal constructor(
         file: BitchatFilePacket,
         reason: Reason
     ) {
+        // Makes room first: showing the failure lets the user send the same message again.
+        uploads.remove(messageID)
         when {
             !GroupIds.isGroup(peerID) -> reportSendFailure(peerID, messageID, reason)
             // Leaving a group deletes its conversation, and an explanation would bring it back.

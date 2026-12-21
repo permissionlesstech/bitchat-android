@@ -54,6 +54,7 @@ class BlockConversationTest {
     private val constructionStubs = mutableListOf<MockedConstruction<*>>()
     private lateinit var scope: CoroutineScope
     private lateinit var viewModel: ChatViewModel
+    private lateinit var mesh: MeshService
 
     @Before
     fun setUp() {
@@ -68,7 +69,7 @@ class BlockConversationTest {
         FavoritesPersistenceService.initializeForTesting(identityStore("favorites"))
         val contacts = identityStore("contacts")
         ContactDirectory.identityManagerProvider = { contacts }
-        val mesh = mock<MeshService>()
+        mesh = mock()
         whenever(mesh.myPeerID).thenReturn("1111222233334444")
         whenever(mesh.getPeerNicknames()).thenReturn(emptyMap())
         ContactDirectory.initialize(application) { mesh }
@@ -130,6 +131,34 @@ class BlockConversationTest {
 
         assertFalse(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
         assertFalse(viewModel.privateChatManager.isPeerBlocked(contactID))
+    }
+
+    @Test
+    fun `the commands cover the same identities as the profile`() {
+        val noiseKey = ByteArray(32) { 0x47 }
+        val nostr = NostrIdentity.generate()
+        val contactID = ContactIdentityResolver.contactConversationIdForNoiseKey(noiseKey)
+        FavoritesPersistenceService.shared.updateFavoriteStatus(noiseKey, "fixture-friend", true)
+        FavoritesPersistenceService.shared.updateNostrPublicKey(noiseKey, nostr.npub)
+
+        whenever(mesh.getPeerNicknames()).thenReturn(mapOf(contactID to "fixture-friend"))
+
+        viewModel.sendMessage("/block fixture-friend")
+        assertTrue(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
+        assertTrue(
+            DataManager(application).apply { loadBlockedUsers() }
+                .isUserBlocked(ContactIdentityResolver.fingerprintHex(noiseKey))
+        )
+
+        viewModel.sendMessage("/unblock fixture-friend")
+        assertFalse(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
+        assertFalse(viewModel.privateChatManager.isPeerBlocked(contactID))
+        assertEquals("unblocked user fixture-friend", viewModel.messages.value.last().content)
+
+        // Blocked in a location channel only, so there is no mesh block to find.
+        viewModel.blockPlaceFeedAuthor(nostr.publicKeyHex)
+        viewModel.sendMessage("/unblock fixture-friend")
+        assertFalse(viewModel.isGeohashPubkeyBlocked(nostr.publicKeyHex))
     }
 
     @Test

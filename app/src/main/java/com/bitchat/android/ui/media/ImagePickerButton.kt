@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.media
 
+import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -37,26 +38,44 @@ import kotlinx.coroutines.withContext
  */
 private val ImageProcessingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+/**
+ * Picks a photo with a tap, or takes one with a long press. [onImageReady] gets the conversation
+ * the button was pressed in, whatever is on screen by the time the photo is ready.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ImagePickerButton(
+    peerID: String?,
+    channel: String?,
     modifier: Modifier = Modifier,
-    onImageReady: (String) -> Unit
+    prepareImage: (Context, Uri) -> String? = { context, uri ->
+        ImageUtils.downscaleAndSaveToAppFiles(context, uri)
+    },
+    onImageReady: (peerID: String?, channel: String?, path: String) -> Unit
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
     var capturedImagePath by rememberSaveable { mutableStateOf<String?>(null) }
+    // Saved, because the camera or picker may outlive this activity.
+    var forPeerID by rememberSaveable { mutableStateOf<String?>(null) }
+    var forChannel by rememberSaveable { mutableStateOf<String?>(null) }
+    fun rememberDestination() {
+        forPeerID = peerID
+        forChannel = channel
+    }
     val latestOnImageReady by rememberUpdatedState(onImageReady)
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
-    ) { uri: android.net.Uri? ->
+    ) { uri: Uri? ->
         if (uri != null) {
             val callback = latestOnImageReady
+            val toPeerID = forPeerID
+            val toChannel = forChannel
             ImageProcessingScope.launch {
-                val outPath = ImageUtils.downscaleAndSaveToAppFiles(appContext, uri)
+                val outPath = prepareImage(appContext, uri)
                 if (!outPath.isNullOrBlank()) {
-                    withContext(Dispatchers.Main) { callback(outPath) }
+                    withContext(Dispatchers.Main) { callback(toPeerID, toChannel, outPath) }
                 }
             }
         }
@@ -68,6 +87,8 @@ fun ImagePickerButton(
         val path = capturedImagePath
         if (success && !path.isNullOrBlank()) {
             val callback = latestOnImageReady
+            val toPeerID = forPeerID
+            val toChannel = forChannel
             ImageProcessingScope.launch {
                 val outPath = try {
                     ImageUtils.downscalePathAndSaveToAppFiles(appContext, path)
@@ -75,7 +96,7 @@ fun ImagePickerButton(
                     runCatching { File(path).delete() }
                 }
                 if (!outPath.isNullOrBlank()) {
-                    withContext(Dispatchers.Main) { callback(outPath) }
+                    withContext(Dispatchers.Main) { callback(toPeerID, toChannel, outPath) }
                 }
             }
         } else {
@@ -119,8 +140,12 @@ fun ImagePickerButton(
         modifier = modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
-            onClick = { imagePicker.launch("image/*") },
+            onClick = {
+                rememberDestination()
+                imagePicker.launch("image/*")
+            },
             onLongClick = {
+                rememberDestination()
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                     startCameraCapture()
                 } else {

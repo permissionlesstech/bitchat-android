@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.theme
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -275,3 +276,10 @@ val LocalPaperPalette = staticCompositionLocalOf { DarkPaperPalette }
 /** Convenience overload for phone callers holding a [PaperPalette]. */
 fun colorForPeer(identity: PeerIdentity, palette: PaperPalette): Color =
     colorForPeer(identity, palette.peerColors)
+
+/**
+ * What fills the red SOS button while it is held. It moves the red away from the label's color,
+ * so the label gets easier to read rather than harder.
+ */
+internal val PaperPalette.sosHoldFill: Color
+    get() = (if (onAccentRed.luminance() < 0.5f) Color.White else Color.Black).copy(alpha = 0.28f)

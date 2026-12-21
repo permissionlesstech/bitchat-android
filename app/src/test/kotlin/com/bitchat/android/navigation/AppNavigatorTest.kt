@@ -255,4 +255,22 @@ class AppNavigatorTest {
         nav.switchRoot(ChatRoute)
         assertEquals(listOf(ChatRoute, MeshPeerListRoute), nav.backStack.toList())
     }
+
+    @Test
+    fun `going somewhere is reported but a screen removing itself is not`() {
+        val nav = AppNavigator()
+        nav.initializeIfEmpty(ChatRoute)
+        var reports = 0
+        nav.onUserNavigation = { reports++ }
+
+        nav.goTo(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.remove(MeshPeerListRoute)
+        assertEquals(1, reports)
+        nav.goTo(MeshPeerListRoute)
+        nav.goBack()
+        assertEquals(3, reports)
+        nav.popTo(ChatRoute)
+        assertEquals(4, reports)
+    }
 }

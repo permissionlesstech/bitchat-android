@@ -41,6 +41,11 @@ class PrivateChatSession @Inject constructor(
     private var activeOwnerToken: Long = 0L
     private var activeConversationID: String? = null
 
+    /** The chat whose history is being read before its screen is pushed. Main thread only. */
+    private var pendingOpen: PendingOpen? = null
+
+    private class PendingOpen(val conversationID: String)
+
     private val _pendingCrewRadarPeer = MutableStateFlow<String?>(null)
     val pendingCrewRadarPeer: StateFlow<String?> = _pendingCrewRadarPeer.asStateFlow()
 
@@ -69,7 +74,7 @@ class PrivateChatSession @Inject constructor(
      * [HISTORY_PRELOAD_TIMEOUT_MS]; the rest then appears in place.
      *
      * [onOpening] runs right before the push, in the same frame, for callers that close
-     * themselves or put a screen underneath.
+     * themselves or put a screen underneath. Neither happens if [cancelPendingOpen] comes first.
      */
     fun showSheet(
         peerID: String,
@@ -83,13 +88,17 @@ class PrivateChatSession @Inject constructor(
             clearPendingCrewRadar(conversationID)
         }
         state.setPrivateChatSheetPeer(conversationID)
+        val request = PendingOpen(conversationID)
+        pendingOpen = request
         sessionScope.scope.launch {
             val history = async(Dispatchers.IO) {
                 AppStateStore.loadPrivateConversationHistory(conversationID)
             }
             val loaded = withTimeoutOrNull(HISTORY_PRELOAD_TIMEOUT_MS) { history.await() } == true
-            val stillWanted = state.getPrivateChatSheetPeerValue()
-                ?.let { isSameConversation(it, conversationID) } == true
+            val stillWanted = pendingOpen === request &&
+                state.getPrivateChatSheetPeerValue()
+                    ?.let { isSameConversation(it, conversationID) } == true
+            if (pendingOpen === request) pendingOpen = null
             if (!stillWanted) {
                 history.await()
                 releaseUnlessActive(conversationID)
@@ -102,6 +111,17 @@ class PrivateChatSession @Inject constructor(
             }
             onOpening()
             onNavigateToPrivateChat?.invoke(conversationID)
+        }
+    }
+
+    /** Drops a chat that is still being opened, because the user has gone somewhere else. */
+    fun cancelPendingOpen() {
+        val pending = pendingOpen ?: return
+        pendingOpen = null
+        clearPendingCrewRadar(pending.conversationID)
+        val sheetPeer = state.getPrivateChatSheetPeerValue() ?: return
+        if (isSameConversation(sheetPeer, pending.conversationID)) {
+            state.setPrivateChatSheetPeer(state.getSelectedPrivateChatPeerValue())
         }
     }
 
@@ -128,6 +148,28 @@ class PrivateChatSession @Inject constructor(
 
     fun hideSheet() {
         state.setPrivateChatSheetPeer(null)
+    }
+
+    /**
+     * Blocks a person under every identity we know: their mesh fingerprint and their Nostr keys.
+     * Returns false if there is nothing to block them by.
+     */
+    fun blockPerson(peerID: String): Boolean {
+        // Looked up first: blocking closes the chat that may tell who this is.
+        val pubkeys = privateChatManager.nostrPubkeysOf(peerID)
+        val blocksMeshPeer = privateChatManager.blockPeer(peerID, meshAccess.unified, announces = false)
+        if (!blocksMeshPeer && pubkeys.isEmpty()) return false
+        pubkeys.forEach(geohashSession::blockPubkey)
+        closeIfShowing(peerID)
+        return true
+    }
+
+    /** Lifts every block that [blockPerson] sets. Returns false if there was none. */
+    fun unblockPerson(peerID: String): Boolean {
+        if (!privateChatManager.isPeerBlocked(peerID)) return false
+        privateChatManager.unblockPeer(peerID, meshAccess.unified, announces = false)
+        privateChatManager.nostrPubkeysOf(peerID).forEach(geohashSession::unblockPubkey)
+        return true
     }
 
     fun openGroup(groupPeerID: String) {

@@ -644,6 +644,57 @@ class MediaSendingManagerMigrationTest {
         assertTrue(state.privateChats.value[peerID].isNullOrEmpty())
     }
 
+    @Test
+    fun `retrying over the internet sends the same message once more, however often it is tapped`() {
+        whenever(internetMedia.canReach(peerID)).thenReturn(true)
+        manager.sendImageNote(peerID, null, file.absolutePath)
+        val id = state.privateChats.value[peerID].orEmpty().single().id
+        AppStateStore.updatePrivateMessageStatus(id, DeliveryStatus.Failed("offline"))
+        val failed = AppStateStore.privateThread(peerID).single()
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+
+        assertEquals(listOf(id), AppStateStore.privateThread(peerID).map { it.id })
+        assertEquals(
+            DeliveryStatus.PartiallyDelivered(0, 100),
+            AppStateStore.privateThread(peerID).single().deliveryStatus
+        )
+        // The first send and one retry.
+        verify(internetMedia, times(2)).send(eq(peerID), any(), eq(id), any())
+    }
+
+    @Test
+    fun `a retry that waits for the contact can be tapped again after it timed out`() {
+        val scheduler = TestCoroutineScheduler()
+        val manager = managerWithVirtualTime(scheduler)
+        peerIsConnected(true)
+        whenever(mesh.prepareFilePrivate(eq(peerID), any(), any(), eq(false)))
+            .thenReturn(PrivateMediaPreparation.NeedsHandshake)
+        val failed = com.bitchat.android.model.BitchatMessage(
+            id = "failed-photo", sender = "me", content = file.absolutePath,
+            type = BitchatMessageType.Image, timestamp = java.util.Date(0), isPrivate = true,
+            deliveryStatus = DeliveryStatus.Failed("offline")
+        )
+        AppStateStore.addPrivateMessage(peerID, failed)
+
+        manager.retryFailed(failed, peerID)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(1)).initiateNoiseHandshake(peerID)
+
+        scheduler.advanceTimeBy(MediaSendingManager.PENDING_PRIVATE_MEDIA_TIMEOUT_MS + 1)
+        manager.retryFailed(failed, peerID)
+        verify(mesh, times(2)).initiateNoiseHandshake(peerID)
+    }
+
+    @Test
+    fun `a photo for a channel that was left meanwhile goes nowhere`() {
+        manager.sendImageNote(null, "#left", file.absolutePath)
+
+        verify(mesh, never()).sendFileBroadcast(any())
+        assertTrue(!file.exists())
+    }
+
     /** A manager whose pending-send timeout runs on [scheduler]'s virtual clock. */
     private fun managerWithVirtualTime(scheduler: TestCoroutineScheduler): MediaSendingManager {
         val dispatcher = UnconfinedTestDispatcher(scheduler)

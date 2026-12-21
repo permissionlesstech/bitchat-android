@@ -383,11 +383,11 @@ class PrivateChatManagerTest {
         whenever(meshService.getPeerInfo(contactID)).thenReturn(null)
 
         // Block offline contact (no PeerFingerprintManager mapping).
-        assertTrue(manager.blockPeerByNickname("offline-peer", meshService))
+        assertTrue(manager.blockPeerByNickname("offline-peer", meshService) { manager.blockPeer(it, meshService) })
         assertTrue(dataManager.isUserBlocked(fingerprint))
 
         // Unblock by nickname MUST also resolve fingerprint via resolvePeerFingerprint.
-        assertTrue(manager.unblockPeerByNickname("offline-peer", meshService))
+        assertTrue(manager.unblockPeerByNickname("offline-peer", meshService) { manager.unblockPeer(it, meshService) })
         assertFalse(dataManager.isUserBlocked(fingerprint))
     }
 

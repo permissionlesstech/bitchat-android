@@ -19,7 +19,7 @@ class ActionLineTest {
 
     @Test
     fun `a suffixed sender is recognised by the name they typed`() {
-        assertEquals("alice slaps bob", actionLineOf(message("* alice slaps bob *", sender = "alice#ab12")))
+        assertEquals("alice slaps bob around a bit with a large trout 🐟", actionLineOf(message("* alice slaps bob around a bit with a large trout 🐟 *", sender = "alice#ab12")))
     }
 
     @Test
@@ -27,6 +27,14 @@ class ActionLineTest {
         assertNull(actionLineOf(message("* bob leaves the group *")))
         assertNull(actionLineOf(message("* Tor is off *")))
         assertNull(actionLineOf(message("* alicent hugs bob *")))
+    }
+
+    @Test
+    fun `nobody can narrate an announcement of the app by taking a name it starts with`() {
+        assertNull(actionLineOf(message("* Tor connected *", sender = "Tor")))
+        assertNull(actionLineOf(message("* Tor gives you a new address *", sender = "Tor")))
+        assertNull(actionLineOf(message("* alice left the group *")))
+        assertNull(actionLineOf(message("* 🫂 alice hugs bob and leaves the group *")))
     }
 
     @Test
@@ -39,7 +47,7 @@ class ActionLineTest {
     @Test
     fun `an action is not folded into the run around it`() {
         val before = message("hello")
-        val action = message("* alice slaps bob *")
+        val action = message("* 🐟 alice slaps bob around a bit with a large trout *")
         assertFalse(MessageGrouping.shouldGroup(before, action))
         assertFalse(MessageGrouping.shouldGroup(action, before))
     }

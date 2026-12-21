@@ -235,6 +235,7 @@ class MainActivity : OrientationAwareActivity() {
             navigator.switchRoot(initialRoot)
         }
 
+        navigator.onUserNavigation = privateChatSession::cancelPendingOpen
         privateChatSession.onNavigateToPrivateChat = { conversationID ->
             runOnUiThread {
                 if (navigator.root == ChatRoute) {
@@ -586,6 +587,7 @@ class MainActivity : OrientationAwareActivity() {
     override fun onDestroy() {
         session?.let { activeSession ->
             activeSession.notificationManager.setPlaceFeedVisible(false)
+            activeSession.navigator.onUserNavigation = null
             activeSession.privateChatSession.onNavigateToPrivateChat = null
             activeSession.privateChatSession.onClosePrivateChat = null
             activeSession.startupGate.setForegroundServiceRequester(null)

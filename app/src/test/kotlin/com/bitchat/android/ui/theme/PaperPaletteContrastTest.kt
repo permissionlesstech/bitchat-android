@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.theme
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,6 +34,15 @@ class PaperPaletteContrastTest {
     @Test
     fun darkMatrixPaletteMeetsWcagAA() {
         assertPaletteContrast("DarkMatrix", DarkMatrixPalette)
+    }
+
+    @Test
+    fun sosLabelStaysReadableWhileTheButtonFills() {
+        for (p in listOf(LightPaperPalette, DarkPaperPalette, LightMatrixPalette, DarkMatrixPalette)) {
+            val filled = p.sosHoldFill.compositeOver(p.accentRed)
+            val ratio = contrastRatio(p.onAccentRed, filled)
+            assertTrue("SOS label on $filled is $ratio", ratio >= 4.5)
+        }
     }
 
     @Test

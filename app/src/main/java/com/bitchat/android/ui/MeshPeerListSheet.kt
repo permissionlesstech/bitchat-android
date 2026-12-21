@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.content.Context
 import com.bitchat.android.ui.theme.colorForPeer
 import com.bitchat.android.util.RtlBidiHelper
@@ -143,10 +145,18 @@ fun MeshPeerListSheet(
             if (conversation.group != null) {
                 leaving = conversation
             } else {
-                scope.launch { deleteWithUndo(conversation, viewModel, snackbarHostState, context) }
+                viewModel.deleteConversationWithUndo(
+                    conversation.conversationID,
+                    conversation.displayName
+                )
             }
         }
     )
+
+    val deletionNotice by viewModel.deletionNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(deletionNotice) {
+        deletionNotice?.let { showDeletionNotice(it, viewModel, snackbarHostState, context) }
+    }
 
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -270,6 +280,7 @@ fun MeshPeerListSheet(
                                     peerNicknames.entries.firstOrNull { it.value == name }
                                         ?.let { openConversation(it.key, name) }
                                 } else {
+                                    viewModel.cancelPendingChatOpen()
                                     viewModel.switchToChannel(channel)
                                     onDismiss()
                                 }
@@ -346,7 +357,10 @@ fun MeshPeerListSheet(
                     )
                 }
             },
-            onClose = onDismiss,
+            onClose = {
+                viewModel.cancelPendingChatOpen()
+                onDismiss()
+            },
         )
 
         Column(
@@ -415,27 +429,36 @@ fun MeshPeerListSheet(
     }
 }
 
-/** Deletes [conversation] and offers for a while to bring it back. */
-private suspend fun deleteWithUndo(
-    conversation: ConversationSummary,
+/**
+ * Shows [notice] until it is acted on. The conversation directory ends it after a while, which
+ * cancels this and takes the snackbar away.
+ */
+private suspend fun showDeletionNotice(
+    notice: ConversationDeletionNotice,
     viewModel: ChatViewModel,
     snackbarHostState: SnackbarHostState,
     context: Context
 ) {
-    val deletion = viewModel.deletePrivateConversation(conversation.conversationID)
-    if (deletion == null) {
-        snackbarHostState.showSnackbar(context.getString(R.string.conversation_delete_failed))
-        return
+    if (notice is ConversationDeletionNotice.Deleted) {
+        val result = snackbarHostState.showSnackbar(
+            message = context.getString(R.string.conversation_deleted, notice.displayName),
+            actionLabel = context.getString(R.string.undo),
+            withDismissAction = true,
+            duration = SnackbarDuration.Indefinite
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoConversationDeletion(notice)
+            return
+        }
+    } else {
+        snackbarHostState.showSnackbar(
+            context.getString(
+                if (notice == ConversationDeletionNotice.DeleteFailed) R.string.conversation_delete_failed
+                else R.string.conversation_restore_failed
+            )
+        )
     }
-    val result = snackbarHostState.showSnackbar(
-        message = context.getString(R.string.conversation_deleted, conversation.displayName),
-        actionLabel = context.getString(R.string.undo),
-        withDismissAction = true,
-        duration = SnackbarDuration.Long
-    )
-    if (result == SnackbarResult.ActionPerformed && !viewModel.restoreDeletedConversation(deletion)) {
-        snackbarHostState.showSnackbar(context.getString(R.string.conversation_restore_failed))
-    }
+    viewModel.dismissDeletionNotice(notice)
 }
 
 /** The `#` of the channel being read, in the heavier cut that goes with its bold name. */
@@ -858,7 +881,11 @@ fun PrivateChatSheet(
                                 viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                             },
                             onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                            onRetryFailed = { msg -> viewModel.retryFailedMessage(msg, peerID) },
+                            onRetryFailed = { msg ->
+                                // A check-in has to go out as one, with a fresh position.
+                                if (MessageSender.isCrewCheckIn(msg, peerID)) showCrewRadar = true
+                                else viewModel.retryFailedMessage(msg, peerID)
+                            },
                             onImageClick = { _, paths, index ->
                                 viewedImage = paths to index
                             }

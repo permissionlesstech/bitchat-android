@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.session.ConversationDeletionNotice
 import android.app.Application
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
@@ -29,7 +30,6 @@ import com.bitchat.android.panic.PanicClear
 import com.bitchat.android.panic.ProcessRestarter
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ConversationListPreferences
-import com.bitchat.android.services.DeletedPrivateConversation
 import com.bitchat.android.services.MessageRouter
 import com.bitchat.android.services.SeenMessageStore
 import com.bitchat.android.services.VerificationService
@@ -290,6 +290,7 @@ class ChatViewModel @Inject constructor(
                 channelManager = channelManager,
                 privateChatManager = privateChatManager,
                 messageSender = messageSender,
+                conversationDirectory = conversationDirectory,
                 chatSessionStartup = chatSessionStartup,
                 sessionScope = sessionScope,
                 cleanups = emptySet(),
@@ -532,11 +533,17 @@ class ChatViewModel @Inject constructor(
         return null
     }
 
-    internal suspend fun deletePrivateConversation(peerOrConversationID: String): DeletedPrivateConversation? =
-        conversationDirectory.deletePrivateConversation(peerOrConversationID)
+    internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
+        conversationDirectory.deletionNotice
 
-    internal suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean =
-        conversationDirectory.restoreDeletedConversation(deletion)
+    internal fun deleteConversationWithUndo(conversationID: String, displayName: String) =
+        conversationDirectory.deleteWithUndo(conversationID, displayName)
+
+    internal fun undoConversationDeletion(notice: ConversationDeletionNotice.Deleted) =
+        conversationDirectory.undoDeletion(notice)
+
+    internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) =
+        conversationDirectory.dismissDeletionNotice(notice)
 
     internal suspend fun setConversationRead(conversationID: String, isRead: Boolean): Boolean =
         conversationDirectory.setConversationRead(conversationID, isRead)
@@ -622,6 +629,7 @@ class ChatViewModel @Inject constructor(
         openCrewRadar: Boolean = false,
         onOpening: () -> Unit = {}
     ) = privateChatSession.showSheet(peerID, openCrewRadar, onOpening)
+    fun cancelPendingChatOpen() = privateChatSession.cancelPendingOpen()
     fun consumePendingCrewRadar(peerID: String): Boolean =
         privateChatSession.consumePendingCrewRadar(peerID)
     fun hidePrivateChatSheet() = privateChatSession.hideSheet()
@@ -659,22 +667,11 @@ class ChatViewModel @Inject constructor(
      * Blocks the other side of a private conversation under every identity we know: the mesh
      * fingerprint and the Nostr keys they post with. Closes their chat. False when we know neither.
      */
-    internal fun blockConversation(peerID: String): Boolean {
-        // Looked up first: blocking closes the chat that may tell who this is.
-        val pubkeys = privateChatManager.nostrPubkeysOf(peerID)
-        val blocksMeshPeer = privateChatManager.blockPeer(peerID, meshAccess.unified, announces = false)
-        if (!blocksMeshPeer && pubkeys.isEmpty()) return false
-        pubkeys.forEach(geohashSession::blockPubkey)
-        privateChatSession.closeIfShowing(peerID)
-        return true
-    }
+    internal fun blockConversation(peerID: String): Boolean = privateChatSession.blockPerson(peerID)
 
     /** Lifts every block that [PrivateChatManager.isPeerBlocked] finds. */
     internal fun unblockConversation(peerID: String) {
-        privateChatManager.unblockPeer(peerID, meshAccess.unified, announces = false)
-        privateChatManager.nostrPubkeysOf(peerID)
-            .filter(dataManager::isGeohashUserBlocked)
-            .forEach(geohashSession::unblockPubkey)
+        privateChatSession.unblockPerson(peerID)
     }
 
     fun getBlockedNostrPubkeys(): Set<String> =

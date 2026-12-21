@@ -326,6 +326,19 @@ class MessageManager(private val state: ChatState) {
         }
     }
 
+    /** Like [com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage], and shows it. */
+    fun claimFailedPrivateMessage(messageID: String): Boolean {
+        if (!com.bitchat.android.services.AppStateStore.claimFailedPrivateMessage(messageID)) return false
+        // Taken from the store as a whole: later updates are only stored if they change what the
+        // screen has, so it must not lag behind.
+        state.setPrivateChats(
+            ContactDirectory.canonicalizePrivateChats(
+                com.bitchat.android.services.AppStateStore.privateMessages.value
+            )
+        )
+        return true
+    }
+
     fun updateMessageDeliveryStatus(messageID: String, status: DeliveryStatus) {
         // Update in private chats. Copy a thread only when one of its messages
         // actually changes, so a no-op receipt does not rebuild the map.

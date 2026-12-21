@@ -1,5 +1,12 @@
 package com.bitchat.android.ui
 
+import kotlinx.coroutines.test.advanceTimeBy
+import org.junit.Assert.assertFalse
+import com.bitchat.android.groups.CrewCheckInStatus
+import com.bitchat.android.groups.GroupIds
+import com.bitchat.android.ui.session.MessageSender
+import com.bitchat.android.ui.session.ConversationDirectory
+import com.bitchat.android.ui.session.ConversationDeletionNotice
 import org.junit.Assert.assertTrue
 import java.util.Date
 import com.bitchat.android.model.DeliveryStatus
@@ -224,8 +231,9 @@ class PrivateChatSheetSendRobolectricTest {
         assertNotNull(router)
         assertEquals(2, router!!.pendingMessageCount())
 
-        val deletion = viewModel.deletePrivateConversation(otherPeerID)
-        assertNotNull(deletion)
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        assertTrue(viewModel.deletionNotice.value is ConversationDeletionNotice.Deleted)
         assertEquals(1, router.pendingMessageCount())
     }
 
@@ -358,25 +366,98 @@ class PrivateChatSheetSendRobolectricTest {
     }
 
     @Test
-    fun `retrying a message that was delivered does nothing`() = runTest(dispatcher) {
-        val delivered = BitchatMessage(
-            id = "delivered-1",
-            sender = "me",
-            content = "arrived",
-            timestamp = Date(1_000L),
-            isPrivate = true,
-            deliveryStatus = DeliveryStatus.Sent
-        )
-        AppStateStore.addPrivateMessage(otherPeerID, delivered)
+    fun `a retry does nothing if the message arrived after the screen was drawn`() = runTest(dispatcher) {
+        val shown = failedMessage("late-1")
+        AppStateStore.addPrivateMessage(otherPeerID, shown.copy(deliveryStatus = DeliveryStatus.Sent))
+        AppStateStore.updatePrivateMessageStatus("late-1", DeliveryStatus.Delivered("bob", Date(2_000L)))
+        viewModel.startPrivateChat(otherPeerID)
+        awaitRealIo { viewModel.privateChats.value[otherPeerID] != null }
 
-        viewModel.retryFailedMessage(delivered, otherPeerID)
+        viewModel.retryFailedMessage(shown, otherPeerID)
         runCurrent()
 
-        assertEquals(
-            DeliveryStatus.Sent,
-            AppStateStore.privateThread(otherPeerID).single().deliveryStatus
+        assertTrue(
+            AppStateStore.privateThread(otherPeerID).single().deliveryStatus is DeliveryStatus.Delivered
         )
+        assertEquals(0, MessageRouter.tryGetInstance()?.pendingMessageCount() ?: 0)
     }
+
+    @Test
+    fun `tapping retry twice sends the message once`() = runTest(dispatcher) {
+        val failed = failedMessage("twice-1")
+        AppStateStore.addPrivateMessage(otherPeerID, failed)
+
+        assertTrue(AppStateStore.claimFailedPrivateMessage("twice-1"))
+        assertFalse(AppStateStore.claimFailedPrivateMessage("twice-1"))
+        viewModel.retryFailedMessage(failed, otherPeerID)
+        runCurrent()
+
+        assertEquals(0, MessageRouter.tryGetInstance()?.pendingMessageCount() ?: 0)
+    }
+
+    @Test
+    fun `a failed SOS is never sent again as plain text`() = runTest(dispatcher) {
+        val group = GroupIds.peerID(ByteArray(16) { 7 })
+        val sos = failedMessage("sos-1").copy(content = CrewCheckInStatus.SOS.fallbackText(80))
+        AppStateStore.addPrivateMessage(group, sos)
+
+        viewModel.retryFailedMessage(sos, group)
+        runCurrent()
+
+        assertTrue(AppStateStore.privateThread(group).single().deliveryStatus is DeliveryStatus.Failed)
+        // The same words to one person are no check-in.
+        assertTrue(MessageSender.isCrewCheckIn(sos, group))
+        assertFalse(MessageSender.isCrewCheckIn(sos, otherPeerID))
+    }
+
+    @Test
+    fun `a chat still being opened does not appear after the user went elsewhere`() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        privateChatSession().onNavigateToPrivateChat = { opened += it }
+
+        viewModel.showPrivateChatSheet(previousPeerID, onOpening = { opened += "opening" })
+        viewModel.cancelPendingChatOpen()
+        assertNull(viewModel.privateChatSheetPeer.value)
+        // Gives the cancelled one every chance to finish first.
+        viewModel.showPrivateChatSheet(otherPeerID)
+        awaitRealIo { opened.isNotEmpty() }
+        repeat(20) { runCurrent(); Thread.sleep(5) }
+
+        assertEquals(listOf(otherPeerID), opened)
+    }
+
+    @Test
+    fun `undo brings a deleted chat back and is only offered for a while`() = runTest(dispatcher) {
+        val message = failedMessage("undo-1").copy(deliveryStatus = DeliveryStatus.Sent)
+        AppStateStore.addPrivateMessage(otherPeerID, message)
+
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        assertTrue(AppStateStore.privateThread(otherPeerID).isEmpty())
+        viewModel.undoConversationDeletion(
+            viewModel.deletionNotice.value as ConversationDeletionNotice.Deleted
+        )
+        awaitRealIo { AppStateStore.privateThread(otherPeerID).isNotEmpty() }
+        assertEquals(listOf("undo-1"), AppStateStore.privateThread(otherPeerID).map { it.id })
+        assertNull(viewModel.deletionNotice.value)
+
+        viewModel.deleteConversationWithUndo(otherPeerID, "bob")
+        awaitRealIo { viewModel.deletionNotice.value != null }
+        advanceTimeBy(ConversationDirectory.UNDO_TIMEOUT_MS - 1)
+        assertNotNull(viewModel.deletionNotice.value)
+        advanceTimeBy(2)
+        assertNull(viewModel.deletionNotice.value)
+    }
+
+    private fun failedMessage(id: String) = BitchatMessage(
+        id = id,
+        sender = "me",
+        content = "try again",
+        timestamp = Date(1_000L),
+        isPrivate = true,
+        senderPeerID = "aaaaaaaaaaaaaaaa",
+        deliveryStatus = DeliveryStatus.Failed("timeout")
+    )
 
     private fun privateChatSession(): com.bitchat.android.ui.session.PrivateChatSession =
         ChatViewModel::class.java.getDeclaredField("privateChatSession")

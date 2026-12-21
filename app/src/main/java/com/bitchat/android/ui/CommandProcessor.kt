@@ -18,7 +18,10 @@ interface CommandHost {
     fun handleGroupCommand(arguments: List<String>, onResult: (String) -> Unit)
     fun routePrivateMessage(content: String, peerID: String, recipientNickname: String, messageId: String)
     fun onOpenPrivateChat(peerID: String) {}
-    fun onPeerBlocked(peerID: String) {}
+    /** Blocks a person under every known identity; returns false if that is not possible. */
+    fun blockPerson(peerID: String): Boolean
+    /** Lifts every block on a person; returns false if there was none. */
+    fun unblockPerson(peerID: String): Boolean
     fun blockUserInGeohash(targetNickname: String, pubkeyHex: String? = null) {}
     fun groupCommandsMeshOnlyMessage(): String
 }
@@ -95,7 +98,7 @@ class CommandProcessor(
             "/clear" -> handleClearCommand()
             "/pass" -> handlePassCommand(parts, myPeerID)
             "/block", "/ban" -> handleBlockCommand(parts, meshService, host)
-            "/unblock" -> handleUnblockCommand(parts, meshService)
+            "/unblock" -> handleUnblockCommand(parts, meshService, host)
             "/hug" -> handleActionCommand(parts, "gives", "a warm hug 🫂", meshService, myPeerID, onSendMessage, host)
             "/slap" -> handleActionCommand(parts, "slaps", "around a bit with a large trout 🐟", meshService, myPeerID, onSendMessage, host)
             "/channels" -> handleChannelsCommand()
@@ -361,8 +364,8 @@ class CommandProcessor(
                 host?.blockUserInGeohash(targetName)
                 return
             }
-            privateChatManager.blockPeerByNickname(targetName, meshService) { blockedPeerID ->
-                host?.onPeerBlocked(blockedPeerID)
+            if (host != null) {
+                privateChatManager.blockPeerByNickname(targetName, meshService, host::blockPerson)
             }
         } else {
             // List blocked users
@@ -377,10 +380,12 @@ class CommandProcessor(
         }
     }
     
-    private fun handleUnblockCommand(parts: List<String>, meshService: MeshService) {
+    private fun handleUnblockCommand(parts: List<String>, meshService: MeshService, host: CommandHost?) {
         if (parts.size > 1) {
             val targetName = parts[1].removePrefix("@")
-            privateChatManager.unblockPeerByNickname(targetName, meshService)
+            if (host != null) {
+                privateChatManager.unblockPeerByNickname(targetName, meshService, host::unblockPerson)
+            }
         } else {
             val systemMessage = BitchatMessage(
                 sender = "system",

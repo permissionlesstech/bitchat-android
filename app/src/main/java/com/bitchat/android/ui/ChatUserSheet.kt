@@ -300,7 +300,9 @@ internal fun messageMenuActions(
         icon = PaperIcons.Copy
     ) else null
     val context = LocalContext.current
-    val save = if (message.type == BitchatMessageType.Image && message.remoteMedia == null) MessageMenuAction(
+    val canSave = message.type == BitchatMessageType.Image && message.remoteMedia == null &&
+        com.bitchat.android.ui.media.canSaveImageToDownloads
+    val save = if (canSave) MessageMenuAction(
         title = stringResource(R.string.action_save_photo_title),
         color = colorScheme.onSurface,
         onClick = { com.bitchat.android.ui.media.saveImageToDownloads(context, message.content.trim()) },

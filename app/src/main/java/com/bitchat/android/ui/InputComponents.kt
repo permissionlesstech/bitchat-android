@@ -596,6 +596,8 @@ fun MessageInput(
             val latestSelectedPeer = rememberUpdatedState(selectedPrivatePeer)
             val latestChannel = rememberUpdatedState(currentChannel)
             val latestOnSendVoiceNote = rememberUpdatedState(onSendVoiceNote)
+            // The conversation a voice note was started in, which is where it goes.
+            var recordingFor by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
 
             AnimatedContent(
                 targetState = hasText,
@@ -648,13 +650,9 @@ fun MessageInput(
                                     )
                             ) {
                                 ImagePickerButton(
-                                    onImageReady = { outPath ->
-                                        onSendImageNote(
-                                            latestSelectedPeer.value,
-                                            latestChannel.value,
-                                            outPath
-                                        )
-                                    }
+                                    peerID = selectedPrivatePeer,
+                                    channel = currentChannel,
+                                    onImageReady = onSendImageNote
                                 )
                             }
 
@@ -699,6 +697,7 @@ fun MessageInput(
                                 },
                                 onTrackFinger = { cancelFinger = it },
                                 onStart = { live ->
+                                    recordingFor = latestSelectedPeer.value to latestChannel.value
                                     isRecording = true
                                     isLiveRecording = live
                                     elapsedMs = 0L
@@ -724,11 +723,8 @@ fun MessageInput(
                                             } catch (_: Exception) {}
                                         }
                                     }
-                                    latestOnSendVoiceNote.value(
-                                        latestSelectedPeer.value,
-                                        latestChannel.value,
-                                        path
-                                    )
+                                    val (peer, channel) = recordingFor
+                                    latestOnSendVoiceNote.value(peer, channel, path)
                                 },
                                 // Any capture that ends without a file must clear the recording
                                 // state here too, otherwise the pill stays red with a live

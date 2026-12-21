@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.media
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import com.bitchat.android.R
 import com.bitchat.android.ui.LocalPaperBubbleStyle
 import com.bitchat.android.ui.theme.LocalPaperPalette
@@ -70,52 +72,50 @@ fun VoiceNotePlayer(
             player = null
             try { previous.release() } catch (_: Exception) {}
         }
-        // Create on IO and check the parent job *inside* NonCancellable: if the effect is
-        // cancelled mid-setDataSource, withContext would otherwise throw CancellationException
-        // before returning [created] and leak the native MediaPlayer + FD.
-        val parentJob = coroutineContext.job
-        val created = withContext(NonCancellable + Dispatchers.IO) {
-            runCatching {
-                MediaPlayer().apply {
-                    try {
-                        setDataSource(path)
-                    } catch (error: Exception) {
-                        release()
-                        throw error
-                    }
-                }
-            }.getOrNull()?.also { mp ->
-                if (!parentJob.isActive) {
-                    try { mp.release() } catch (_: Exception) {}
-                }
-            }?.takeIf { parentJob.isActive }
-        }
-        if (!isActive) return@LaunchedEffect
-        if (created == null) {
-            isError = true
-            return@LaunchedEffect
-        }
-        // Made off a looper thread, the player reports back on the main one.
+        // Held outside the IO block: when this effect is cancelled, withContext throws instead of
+        // returning the player, which would leak it together with its file descriptor.
+        var created: MediaPlayer? = null
         try {
-            created.setOnPreparedListener {
-                isPrepared = true
-                durationMs = try { created.duration } catch (_: Exception) { 0 }
+            withContext(NonCancellable + Dispatchers.IO) {
+                created = runCatching {
+                    MediaPlayer().apply {
+                        try {
+                            setDataSource(path)
+                        } catch (error: Exception) {
+                            release()
+                            throw error
+                        }
+                    }
+                }.getOrNull()
             }
-            created.setOnCompletionListener {
+            coroutineContext.ensureActive()
+            val mediaPlayer = created
+            if (mediaPlayer == null) {
+                isError = true
+                return@LaunchedEffect
+            }
+            // Made off a looper thread, the player reports back on the main one.
+            mediaPlayer.setOnPreparedListener {
+                isPrepared = true
+                durationMs = try { mediaPlayer.duration } catch (_: Exception) { 0 }
+            }
+            mediaPlayer.setOnCompletionListener {
                 isPlaying = false
                 progress = 1f
             }
-            created.setOnErrorListener { _, _, _ ->
+            mediaPlayer.setOnErrorListener { _, _, _ ->
                 isError = true
                 isPlaying = false
                 true
             }
-            player = created
-            created.prepareAsync()
+            mediaPlayer.prepareAsync()
+            player = mediaPlayer
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
-            if (player === created) player = null
-            try { created.release() } catch (_: Exception) {}
             isError = true
+        } finally {
+            if (player !== created) try { created?.release() } catch (_: Exception) {}
         }
     }
 

@@ -845,6 +845,10 @@ object AppStateStore {
         }
     }
 
+    /**
+     * Deletes a conversation in a way [restoreDeletedConversation] can undo. The caller must call
+     * [finishConversationDeletion] once an undo is no longer offered.
+     */
     suspend fun deletePrivateConversationAndWait(
         peerOrConversationID: String
     ): DeletedPrivateConversation? {
@@ -854,7 +858,7 @@ object AppStateStore {
             buildDeletedConversationLocked(peerOrConversationID)
         }
         val repository = conversationRepository ?: return null
-        if (!repository.deleteConversationAndWait(deletion.conversationID, deletion.aliases)) {
+        if (!repository.deleteConversationKeepingMediaAndWait(deletion.conversationID, deletion.aliases)) {
             return null
         }
         synchronized(this) {
@@ -896,7 +900,10 @@ object AppStateStore {
     suspend fun restoreDeletedConversation(
         deletion: DeletedPrivateConversation
     ): Boolean {
-        val repository = conversationRepository ?: return false
+        val repository = synchronized(this) {
+            if (privateConversationWritesSuspended) return false
+            conversationRepository
+        } ?: return false
         val restoredDisplayName =
             ContactDirectory.resolve(deletion.conversationID).displayName
                 ?: deletion.displayName
@@ -911,6 +918,7 @@ object AppStateStore {
         ) {
             return false
         }
+        finishConversationDeletion()
         synchronized(this) {
             seenMessageIds.removeAll(deletion.messageIDs)
             deletion.messages.forEach { message ->
@@ -927,6 +935,29 @@ object AppStateStore {
         }
         return true
     }
+
+    /** Deletes the files of deleted conversations, which were kept for an undo. */
+    fun finishConversationDeletion() {
+        synchronized(this) {
+            // A panic wipe takes the files itself, and nothing may touch the database after it.
+            if (privateConversationWritesSuspended) return
+            conversationRepository?.deletePendingMedia()
+        }
+    }
+
+    /**
+     * Marks a failed private message as being sent again. Returns false if it is not failed any
+     * more, because it arrived after all or another retry took it.
+     */
+    fun claimFailedPrivateMessage(messageID: String): Boolean = synchronized(this) {
+        if (!isFailedPrivateMessage(messageID)) return false
+        updatePrivateMessageStatus(messageID, DeliveryStatus.Sending)
+        !isFailedPrivateMessage(messageID)
+    }
+
+    fun isFailedPrivateMessage(messageID: String): Boolean = _privateMessages.value.values
+        .firstNotNullOfOrNull { messages -> messages.firstOrNull { it.id == messageID } }
+        ?.deliveryStatus is DeliveryStatus.Failed
 
     private fun buildDeletedConversationLocked(
         peerOrConversationID: String

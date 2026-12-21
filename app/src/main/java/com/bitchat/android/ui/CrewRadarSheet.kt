@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.ui.theme.sosHoldFill
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.LayoutDirection
@@ -1851,7 +1852,7 @@ internal fun SosButton(onHeld: () -> Unit, onAccessibilityClick: () -> Unit) {
                 val width = size.width * fill.value
                 val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
                 drawRect(
-                    color = Color.Black.copy(alpha = 0.28f),
+                    color = palette.sosHoldFill,
                     topLeft = Offset(left, 0f),
                     size = Size(width, size.height)
                 )

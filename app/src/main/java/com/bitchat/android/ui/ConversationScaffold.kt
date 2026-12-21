@@ -159,7 +159,7 @@ internal fun ConversationScaffold(
             fabPlaceables.forEach { fab ->
                 val x = (width - fab.width - fabMarginEnd).coerceAtLeast(0)
                 val y = (height - composerHeight - fab.height - fabMarginBottom).coerceAtLeast(0)
-                fab.place(x, y)
+                fab.placeRelative(x, y)
             }
         }
     }

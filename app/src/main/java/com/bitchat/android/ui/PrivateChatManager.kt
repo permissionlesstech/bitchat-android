@@ -372,57 +372,46 @@ class PrivateChatManager(
         return false
     }
 
+    /** Blocks whoever goes by [targetName] with [block], which gets their peer ID, and says so. */
     fun blockPeerByNickname(
         targetName: String,
         meshService: MeshService,
-        onBlocked: (String) -> Unit = {}
+        block: (String) -> Boolean
     ): Boolean {
         val peerID = getPeerIDForNickname(targetName, meshService)
-
-        if (peerID != null) {
-            val blocked = blockPeer(peerID, meshService)
-            if (blocked) onBlocked(peerID)
-            return blocked
-        } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "user '$targetName' not found",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+        if (peerID == null) {
+            replyToCommand("user '$targetName' not found")
             return false
         }
+        val nickname = getPeerNickname(peerID, meshService)
+        if (!block(peerID)) return false
+        replyToCommand("blocked user $nickname")
+        return true
     }
 
-    fun unblockPeerByNickname(targetName: String, meshService: MeshService): Boolean {
+    /** The reverse of [blockPeerByNickname]; [unblock] returns false if there was no block. */
+    fun unblockPeerByNickname(
+        targetName: String,
+        meshService: MeshService,
+        unblock: (String) -> Boolean
+    ): Boolean {
         val peerID = getPeerIDForNickname(targetName, meshService)
-
-        if (peerID != null) {
-            val fingerprint = resolvePeerFingerprint(peerID)
-            if (fingerprint != null && dataManager.isUserBlocked(fingerprint)) {
-                return unblockPeer(peerID, meshService)
-            } else {
-                val systemMessage = BitchatMessage(
-                    sender = "system",
-                    content = "user '$targetName' is not blocked",
-                    timestamp = Date(),
-                    isRelay = false
-                )
-                messageManager.addCommandReply(systemMessage)
-                return false
-            }
-        } else {
-            val systemMessage = BitchatMessage(
-                sender = "system",
-                content = "user '$targetName' not found",
-                timestamp = Date(),
-                isRelay = false
-            )
-            messageManager.addCommandReply(systemMessage)
+        if (peerID == null) {
+            replyToCommand("user '$targetName' not found")
             return false
         }
+        val nickname = getPeerNickname(peerID, meshService)
+        if (!unblock(peerID)) {
+            replyToCommand("user '$targetName' is not blocked")
+            return false
+        }
+        replyToCommand("unblocked user $nickname")
+        return true
     }
+
+    private fun replyToCommand(text: String) = messageManager.addCommandReply(
+        BitchatMessage(sender = "system", content = text, timestamp = Date(), isRelay = false)
+    )
 
     fun listBlockedUsers(): String {
         val blockedCount = dataManager.blockedUsers.size

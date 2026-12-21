@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.media
 
+import androidx.annotation.RequiresApi
+import androidx.annotation.ChecksSdkIntAtLeast
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -160,16 +162,18 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    PaperIconButton(
-                        icon = PaperIcons.Download,
-                        contentDescription = stringResource(R.string.cd_save_current_image),
-                        onClick = { saveImageToDownloads(context, imagePaths[pagerState.currentPage]) },
-                        size = ViewerButtonSize,
-                        iconSize = 21.dp,
-                        elevated = false,
-                        tint = ViewerContent,
-                        container = ViewerControl
-                    )
+                    if (canSaveImageToDownloads) {
+                        PaperIconButton(
+                            icon = PaperIcons.Download,
+                            contentDescription = stringResource(R.string.cd_save_current_image),
+                            onClick = { saveImageToDownloads(context, imagePaths[pagerState.currentPage]) },
+                            size = ViewerButtonSize,
+                            iconSize = 21.dp,
+                            elevated = false,
+                            tint = ViewerContent,
+                            container = ViewerControl
+                        )
+                    }
                     PaperIconButton(
                         icon = PaperIcons.Close,
                         contentDescription = stringResource(R.string.cd_close),
@@ -241,12 +245,18 @@ private fun BlackSystemBars() {
     }
 }
 
+/** Before Android 10 there is no Downloads collection that an app can add to by itself. */
+internal val canSaveImageToDownloads: Boolean
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
 /** Copies the photo at [path] into the phone's Downloads and says how it went. */
 internal fun saveImageToDownloads(context: Context, path: String) {
     val app = context.applicationContext
     // Outlives the screen it was started from: leaving the viewer must not cut the copy short.
     CoroutineScope(Dispatchers.IO).launch {
-        val saved = runCatching { copyToDownloads(app, path) }.getOrDefault(false)
+        val saved = canSaveImageToDownloads &&
+            runCatching { copyToDownloads(app, path) }.getOrDefault(false)
         withContext(Dispatchers.Main) {
             Toast.makeText(
                 app,
@@ -257,6 +267,7 @@ internal fun saveImageToDownloads(context: Context, path: String) {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.Q)
 private fun copyToDownloads(context: Context, path: String): Boolean {
     val name = File(path).name
     val mime = when {
@@ -267,18 +278,20 @@ private fun copyToDownloads(context: Context, path: String): Boolean {
     val values = ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, name)
         put(MediaStore.Downloads.MIME_TYPE, mime)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
+        put(MediaStore.Downloads.IS_PENDING, 1)
     }
-    val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        ?: return false
-    context.contentResolver.openOutputStream(uri)?.use { out ->
-        File(path).inputStream().use { it.copyTo(out) }
-    } ?: return false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+    try {
+        resolver.openOutputStream(uri).use { out ->
+            File(path).inputStream().use { it.copyTo(checkNotNull(out)) }
+        }
         val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-        context.contentResolver.update(uri, done, null, null)
+        resolver.update(uri, done, null, null)
+    } catch (error: Exception) {
+        // Otherwise an empty or half a photo stays behind in Downloads.
+        runCatching { resolver.delete(uri, null, null) }
+        throw error
     }
     return true
 }

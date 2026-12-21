@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.session
 
+import kotlinx.coroutines.flow.asStateFlow
+import android.view.accessibility.AccessibilityManager
+import android.os.Build
 import com.bitchat.android.ui.unknownPersonLabel
 import android.app.Application
 import com.bitchat.android.favorites.FavoritesChangeListener
@@ -49,6 +52,18 @@ private data class ConversationLiveIdentityState(
     val geohashNicknames: Map<String, String>
 )
 
+/** What the Messages screen has to tell about a chat that was deleted. */
+internal sealed interface ConversationDeletionNotice {
+    /** The chat is gone but can still be brought back. */
+    class Deleted(
+        val displayName: String,
+        val deletion: DeletedPrivateConversation
+    ) : ConversationDeletionNotice
+
+    data object DeleteFailed : ConversationDeletionNotice
+    data object RestoreFailed : ConversationDeletionNotice
+}
+
 /**
  * Owns the reactive list of direct and group conversations, disconnect grace window, drafts, pin/mute/read
  * flags, and delete/undo operations.
@@ -70,6 +85,7 @@ class ConversationDirectory @Inject constructor(
     companion object {
         private const val TAG = "ConversationDirectory"
         private const val CONVERSATION_DISCONNECT_GRACE_MS = 3_000L
+        internal const val UNDO_TIMEOUT_MS = 10_000L
     }
 
     private val scope get() = sessionScope.scope
@@ -77,6 +93,12 @@ class ConversationDirectory @Inject constructor(
     private val conversationPresenceRemovalJobs = mutableMapOf<String, Job>()
     private val conversationDirectoryRevision = MutableStateFlow(0L)
     private var favoriteRelationshipListenerRegistered = false
+
+    private val _deletionNotice = MutableStateFlow<ConversationDeletionNotice?>(null)
+    /** Kept here rather than by the screen, so Undo survives a rotation. */
+    internal val deletionNotice: StateFlow<ConversationDeletionNotice?> =
+        _deletionNotice.asStateFlow()
+    private var deletionNoticeTimeout: Job? = null
 
     private val favoriteRelationshipChangeListener = object : FavoritesChangeListener {
         override fun onFavoriteChanged(noiseKeyHex: String) {
@@ -253,6 +275,7 @@ class ConversationDirectory @Inject constructor(
         observeConversationPresenceWithDisconnectGrace()
         observeConversationDisplayNames()
         sessionScope.addOnCleared {
+            _deletionNotice.value?.let(::dismissDeletionNotice)
             if (favoriteRelationshipListenerRegistered) {
                 runCatching {
                     FavoritesPersistenceService.shared.removeListener(
@@ -332,7 +355,68 @@ class ConversationDirectory @Inject constructor(
         }
     }
 
-    suspend fun deletePrivateConversation(
+    /** Deletes a direct chat at once and offers for a while to bring it back. */
+    internal fun deleteWithUndo(conversationID: String, displayName: String) {
+        // Only the latest deletion can be undone.
+        _deletionNotice.value?.let(::dismissDeletionNotice)
+        scope.launch {
+            val deletion = deletePrivateConversation(conversationID)
+            showDeletionNotice(
+                if (deletion == null) ConversationDeletionNotice.DeleteFailed
+                else ConversationDeletionNotice.Deleted(displayName, deletion)
+            )
+        }
+    }
+
+    internal fun undoDeletion(notice: ConversationDeletionNotice.Deleted) {
+        if (!takeDeletionNotice(notice)) return
+        scope.launch {
+            if (!restoreDeletedConversation(notice.deletion)) {
+                AppStateStore.finishConversationDeletion()
+                showDeletionNotice(ConversationDeletionNotice.RestoreFailed)
+            }
+        }
+    }
+
+    /** Ends the offer to undo, which is when the chat's photos, voice notes and files go. */
+    internal fun dismissDeletionNotice(notice: ConversationDeletionNotice) {
+        if (!takeDeletionNotice(notice)) return
+        if (notice is ConversationDeletionNotice.Deleted) AppStateStore.finishConversationDeletion()
+    }
+
+    /** Drops a deleted chat for good, for the panic wipe, which removes its files itself. */
+    fun clearDeletionNotice() {
+        _deletionNotice.value?.let(::takeDeletionNotice)
+    }
+
+    private fun showDeletionNotice(notice: ConversationDeletionNotice) {
+        deletionNoticeTimeout?.cancel()
+        _deletionNotice.value = notice
+        deletionNoticeTimeout = scope.launch {
+            delay(undoTimeoutMs())
+            dismissDeletionNotice(notice)
+        }
+    }
+
+    private fun takeDeletionNotice(notice: ConversationDeletionNotice): Boolean {
+        if (_deletionNotice.value !== notice) return false
+        _deletionNotice.value = null
+        deletionNoticeTimeout?.cancel()
+        return true
+    }
+
+    /** Longer for people who asked Android for more time to act. */
+    private fun undoTimeoutMs(): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return UNDO_TIMEOUT_MS
+        val accessibility = application.getSystemService(AccessibilityManager::class.java)
+            ?: return UNDO_TIMEOUT_MS
+        return accessibility.getRecommendedTimeoutMillis(
+            UNDO_TIMEOUT_MS.toInt(),
+            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+        ).toLong()
+    }
+
+    private suspend fun deletePrivateConversation(
         peerOrConversationID: String
     ): DeletedPrivateConversation? {
         val canonicalID = ContactDirectory.canonicalConversationId(peerOrConversationID)
@@ -384,7 +468,7 @@ class ConversationDirectory @Inject constructor(
         return deletion
     }
 
-    suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean {
+    private suspend fun restoreDeletedConversation(deletion: DeletedPrivateConversation): Boolean {
         val restored = withContext(Dispatchers.IO) {
             AppStateStore.restoreDeletedConversation(deletion)
         }

@@ -202,7 +202,10 @@ read as a second family.
 - Labels under the last card of a run: `09:16 ✓✓`. While a file is going out the label shows how
   far along it is, `09:16 · 42% ✓✓`, and the checks stay grey. A failed send drops out of
   `selfBubble` onto a plain `card` with a red hairline, and its label turns red and sends it again
-  on tap: `⚠ NOT DELIVERED · TAP TO RETRY`.
+  on tap: `⚠ NOT DELIVERED · TAP TO RETRY`. A failed check-in opens Crew Radar instead, because it
+  has to go out with its status and a fresh position.
+- `/hug` and `/slap` read as a centred line without a bubble. Only those exact sentences do, so
+  nobody can write a line that looks like an announcement of the app.
 - Times follow the phone's clock setting: `21:05` or `9:05 PM`.
 - A private chat opens complete and at its newest message. Its history loads before the screen is
   pushed.
@@ -232,7 +235,9 @@ read as a second family.
 - Someone out of range has a grey avatar and a muted name. Green marks a mesh link, purple Nostr.
 - Swipe toward the end to mark as read (ink on sunken), the other way to delete or leave (red).
   A long press offers the same actions, plus pin and mute.
-- Deleting a chat happens at once and offers "Undo". Leaving a group cannot be undone, so it asks.
+- Deleting a chat happens at once and offers "Undo" for 10 seconds, or longer if Android asks for
+  it. The offer survives a rotation or theme change. The chat's photos, voice notes and files are
+  deleted when it ends. Leaving a group cannot be undone, so it asks.
 - An unread count is orange, or grey in a muted conversation.
 - "New group" is an ink pill that floats over the list and shrinks to its plus while scrolled.
 
