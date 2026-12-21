@@ -290,6 +290,11 @@ class RemoteMediaService internal constructor(
                     onReady(null)
                     return@launch
                 }
+                findLocalMediaFile(message.id)?.let { local ->
+                    delivered = true
+                    onReady(local)
+                    return@launch
+                }
                 val job = ensureDownloadJob(message.id, reference)
                 job.join()
                 val file = findLocalMediaFile(message.id)

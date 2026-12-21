@@ -492,9 +492,14 @@ class InternetWalkiePlaybackTest {
         withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
 
         val recovered = mutableListOf<BitchatMessage>()
-        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) { recovered += it }
+        var heldLockDuringCallback = false
+        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) {
+            heldLockDuringCallback = Thread.holdsLock(liveVoice)
+            recovered += it
+        }
 
         assertTrue(absorbed)
+        assertFalse(heldLockDuringCallback)
         assertEquals(1, recovered.size)
         assertEquals("NOTE-1", recovered.single().id)
         // Recovery can immediately claim and play the complete Blossom clip.
@@ -510,20 +515,56 @@ class InternetWalkiePlaybackTest {
 
         // BLE starts, then internet note arrives before BLE finishes, then BLE drops packet 2.
         sendBle(startPacket(), framesPacket(1))
-        val recovered = mutableListOf<BitchatMessage>()
-        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) { recovered += it }
+        val recovered = kotlinx.coroutines.CompletableDeferred<BitchatMessage>()
+        val heldLockDuringCallback = java.util.concurrent.atomic.AtomicBoolean(true)
+        val absorbed = liveVoice.absorbFinalizedGroupNote(group, groupNote()) {
+            heldLockDuringCallback.set(Thread.holdsLock(liveVoice))
+            recovered.complete(it)
+        }
 
         assertTrue(absorbed)
-        assertTrue(recovered.isEmpty())
+        assertFalse(recovered.isCompleted)
 
         sendBle(framesPacket(3), endPacket(total = 3))
+        val restored = withTimeout(10_000) { recovered.await() }
         withTimeout(10_000) { liveVoice.activeTalkers.first { it.isEmpty() } }
 
-        assertEquals(1, recovered.size)
-        assertEquals("NOTE-1", recovered.single().id)
+        assertFalse(heldLockDuringCallback.get())
+        assertEquals("NOTE-1", restored.id)
         assertTrue(liveVoice.claimInternetGroupBurst(talker, group, burstHex))
         assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, audioFile()))
         assertEquals(1, createdPlayers.size)
+    }
+
+    @Test
+    fun switchingVisibleConversationStopsActiveInternetPlaybackAndReleasesClaims() {
+        liveVoice.setAppForeground(true)
+        liveVoice.showGroup(group)
+        val file = audioFile()
+        val secondBurstHex = "aabbccddeeff0011"
+
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, burstHex, file))
+        assertTrue(liveVoice.claimInternetGroupBurst(talker, group, secondBurstHex))
+        val player = createdPlayers.single()
+        player.emitLevel(0.7f)
+
+        // Navigating to #mesh must stop the group's internet playback and release pending claims.
+        liveVoice.showPublicMesh()
+
+        assertEquals(1, player.stopCalls)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
+        assertEquals(0f, liveVoice.playbackLevel.value, 0.0001f)
+
+        // Returning to the group allows the previously claimed burst to be claimed again.
+        liveVoice.showGroup(group)
+        assertTrue(liveVoice.canAutoplayInternetGroupBurst(talker, group, secondBurstHex))
+
+        // Switching to a DM or another group also stops playback.
+        assertTrue(liveVoice.playInternetGroupBurst(talker, "alice", group, secondBurstHex, file))
+        val secondPlayer = createdPlayers.last()
+        liveVoice.showDirectMessage("1111222233334444")
+        assertEquals(1, secondPlayer.stopCalls)
+        assertTrue(liveVoice.activeTalkers.value.isEmpty())
     }
 
     @Test

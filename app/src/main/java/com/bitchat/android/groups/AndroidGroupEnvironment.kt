@@ -294,7 +294,10 @@ internal class AndroidGroupEnvironment(
             ?: return
         val senderPeerID = message.senderPeerID ?: return
         if (!liveVoice.claimInternetGroupBurst(senderPeerID, conversationID, burstID)) return
-        val allowGroupMemberWithoutFavorite = liveVoice.isWalkieTunedToGroup(conversationID)
+        val allowGroupMemberWithoutFavorite = allowWalkieDownloadWithoutFavorite(
+            isUnsolicitedGroup = isUnsolicitedGroup,
+            isWalkieTunedToGroup = liveVoice.isWalkieTunedToGroup(conversationID)
+        )
         runCatching {
             RemoteMediaService.getInstance(context).loadForWalkie(
                 message = message,
@@ -399,5 +402,12 @@ internal class AndroidGroupEnvironment(
             post(action)
         }
         return GroupEnvironment.Cancellable(job::cancel)
+    }
+
+    internal companion object {
+        fun allowWalkieDownloadWithoutFavorite(
+            isUnsolicitedGroup: Boolean,
+            isWalkieTunedToGroup: Boolean
+        ): Boolean = !isUnsolicitedGroup && isWalkieTunedToGroup
     }
 }

@@ -323,7 +323,7 @@ still shown.
   [walkie-talkie](WALKIE_TALKIE.md) tuned to a group counts as explicit session consent to
   auto-download and play fresh incoming walkie clips (within 45 seconds) from members of
   that group—except in unsolicited groups (groups others added us to and we have not written
-  in), where automatic downloads remain withheld.
+  in), where non-favorite/unverified members cannot trigger automatic downloads.
 - **Leaving.** Someone removed during a hold hears no more of it. Audio recorded for a
   group we have left meanwhile is deleted and sent to nobody.
 

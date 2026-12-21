@@ -713,6 +713,34 @@ class WalkiePttProtocolTest {
         assertTrue(recovered.viaNostr)
     }
 
+    @Test
+    fun unsolicitedGroupWithholdsNonFavoriteWalkieAutoDownloadEvenWhenTuned() {
+        assertFalse(
+            AndroidGroupEnvironment.allowWalkieDownloadWithoutFavorite(
+                isUnsolicitedGroup = true,
+                isWalkieTunedToGroup = true
+            )
+        )
+        assertFalse(
+            AndroidGroupEnvironment.allowWalkieDownloadWithoutFavorite(
+                isUnsolicitedGroup = true,
+                isWalkieTunedToGroup = false
+            )
+        )
+        assertFalse(
+            AndroidGroupEnvironment.allowWalkieDownloadWithoutFavorite(
+                isUnsolicitedGroup = false,
+                isWalkieTunedToGroup = false
+            )
+        )
+        assertTrue(
+            AndroidGroupEnvironment.allowWalkieDownloadWithoutFavorite(
+                isUnsolicitedGroup = false,
+                isWalkieTunedToGroup = true
+            )
+        )
+    }
+
     // Helpers
 
     private fun audioRef(fileName: String): String = RemoteMediaReference(
