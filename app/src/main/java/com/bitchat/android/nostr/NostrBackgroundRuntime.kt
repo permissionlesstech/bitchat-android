@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.random.asKotlinRandom
 
@@ -46,6 +47,9 @@ object NostrBackgroundRuntime {
     @Volatile private var activeGeohash: String? = null
     @Volatile private var activeGeohashLiveToken: Long? = null
     @Volatile private var conversationGeohash: String? = null
+    private var activeGeohashMessageSubId: String? = null
+    @Volatile private var activeGeohashDmSubId: String? = null
+    @Volatile private var conversationDmSubId: String? = null
     /** Stealth Mode hook (PRV-1): return `false` to suppress publishing kind-10050 DM relay lists. */
     @Volatile internal var allowDmRelayListPublish: () -> Boolean = { true }
     private lateinit var application: Application
@@ -92,15 +96,37 @@ object NostrBackgroundRuntime {
             accountDmSubscribedPubkey = null
             accountDmSubscribeRetryJob?.cancel()
             accountDmSubscribeRetryJob = null
+            activeGeohashMessageSubId = null
+            activeGeohashDmSubId = null
+            conversationGeohash = null
+            conversationDmSubId = null
         }
         subscriptions.unsubscribeAllOwned()
         scope.launch {
-            // Let CLOSE frames be queued before replacing the deterministic IDs.
+            // Let CLOSE frames be queued before opening replacement subscriptions.
             delay(100)
             if (!initialized) return@launch
             ensureAccountDmSubscribed()
-            activeGeohash?.let { geohash ->
-                subscribeSelectedGeohash(geohash, activeGeohashLiveToken)
+            var targetGeohash: String? = null
+            var targetToken: Long? = null
+            var msgSubId: String? = null
+            var dmSubId: String? = null
+            synchronized(lock) {
+                val geohash = activeGeohash
+                if (initialized && geohash != null && activeGeohashMessageSubId == null && activeGeohashDmSubId == null) {
+                    targetGeohash = geohash
+                    targetToken = activeGeohashLiveToken
+                    msgSubId = "geohash-${UUID.randomUUID()}"
+                    dmSubId = "geo-dm-${UUID.randomUUID()}"
+                    activeGeohashMessageSubId = msgSubId
+                    activeGeohashDmSubId = dmSubId
+                }
+            }
+            val geohash = targetGeohash
+            val nextMsgSubId = msgSubId
+            val nextDmSubId = dmSubId
+            if (geohash != null && nextMsgSubId != null && nextDmSubId != null) {
+                subscribeSelectedGeohash(geohash, targetToken, nextMsgSubId, nextDmSubId)
             }
         }
     }
@@ -116,29 +142,40 @@ object NostrBackgroundRuntime {
             accountDmSubscribedPubkey = null
             accountDmSubscribeRetryJob?.cancel()
             accountDmSubscribeRetryJob = null
+            activeGeohash = null
+            activeGeohashLiveToken = null
+            activeGeohashMessageSubId = null
+            activeGeohashDmSubId = null
+            conversationGeohash = null
+            conversationDmSubId = null
         }
         dmRelayListRetry.cancel()
         scope.coroutineContext.cancelChildren()
-        activeGeohash = null
-        activeGeohashLiveToken = null
-        conversationGeohash = null
         runCatching { subscriptions.unsubscribeAllOwned() }
     }
 
     fun ensureConversationDm(geohash: String) {
-        if (!initialized || geohash == conversationGeohash) return
+        if (!initialized) return
         val selectedLiveToken = activeGeohashLiveToken
         val selectedChannelSubscriptionIsUsable =
             geohash == activeGeohash &&
                 (selectedLiveToken == null ||
                     LiveLocationPrivacyGate.accepts(selectedLiveToken))
         if (selectedChannelSubscriptionIsUsable) return
-        conversationGeohash?.let { subscriptions.unsubscribe("geo-dm-conversation-$it") }
-        conversationGeohash = geohash
+        val (previousSubId, nextSubId) = synchronized(lock) {
+            if (!initialized || geohash == conversationGeohash) return
+            val oldSubId = conversationDmSubId
+            val newSubId = "geo-dm-conversation-${UUID.randomUUID()}"
+            conversationGeohash = geohash
+            conversationDmSubId = newSubId
+            oldSubId to newSubId
+        }
+        previousSubId?.let { subscriptions.unsubscribe(it) }
         subscribeGeohashDm(
             geohash = geohash,
-            subscriptionId = "geo-dm-conversation-$geohash",
-            liveLocationToken = null
+            subscriptionId = nextSubId,
+            liveLocationToken = null,
+            isStillCurrent = { initialized && conversationDmSubId == nextSubId }
         )
     }
 
@@ -262,27 +299,45 @@ object NostrBackgroundRuntime {
                 val nextToken = locationChannel?.let {
                     locationChannels.liveLocationTokenForSelectedChannel(it.channel)
                 }
-                val previous = activeGeohash
-                if (previous == next && activeGeohashLiveToken == nextToken) {
-                    return@collectLatest
-                }
-
-                previous?.let {
-                    subscriptions.unsubscribe("geohash-$it")
-                    subscriptions.unsubscribe("geo-dm-$it")
-                }
-                activeGeohash = next
-                activeGeohashLiveToken = nextToken
-                if (conversationGeohash == next) {
-                    subscriptions.unsubscribe("geo-dm-conversation-$next")
-                    conversationGeohash = null
-                }
-                next?.let { geohash ->
-                    val isLiveDerived =
-                        locationChannels.isSelectedChannelLiveDerived(locationChannel.channel)
-                    if (!isLiveDerived || nextToken != null) {
-                        subscribeSelectedGeohash(geohash, nextToken)
+                val oldSubIds = mutableListOf<String>()
+                var msgSubId: String? = null
+                var dmSubId: String? = null
+                val shouldUpdate = synchronized(lock) {
+                    val previous = activeGeohash
+                    if (previous == next && activeGeohashLiveToken == nextToken) {
+                        false
+                    } else {
+                        activeGeohashMessageSubId?.let(oldSubIds::add)
+                        activeGeohashDmSubId?.let(oldSubIds::add)
+                        activeGeohashMessageSubId = null
+                        activeGeohashDmSubId = null
+                        activeGeohash = next
+                        activeGeohashLiveToken = nextToken
+                        if (conversationGeohash == next) {
+                            conversationDmSubId?.let(oldSubIds::add)
+                            conversationDmSubId = null
+                            conversationGeohash = null
+                        }
+                        if (next != null) {
+                            val isLiveDerived =
+                                locationChannels.isSelectedChannelLiveDerived(locationChannel.channel)
+                            if (!isLiveDerived || nextToken != null) {
+                                msgSubId = "geohash-${UUID.randomUUID()}"
+                                dmSubId = "geo-dm-${UUID.randomUUID()}"
+                                activeGeohashMessageSubId = msgSubId
+                                activeGeohashDmSubId = dmSubId
+                            }
+                        }
+                        true
                     }
+                }
+                if (!shouldUpdate) return@collectLatest
+
+                oldSubIds.forEach { subscriptions.unsubscribe(it) }
+                val nextMsgSubId = msgSubId
+                val nextDmSubId = dmSubId
+                if (next != null && nextMsgSubId != null && nextDmSubId != null) {
+                    subscribeSelectedGeohash(next, nextToken, nextMsgSubId, nextDmSubId)
                 }
             }
         }
@@ -290,13 +345,15 @@ object NostrBackgroundRuntime {
 
     private fun subscribeSelectedGeohash(
         geohash: String,
-        liveLocationToken: Long?
+        liveLocationToken: Long?,
+        messageSubId: String,
+        dmSubId: String
     ) {
         subscriptions.subscribeGeohashMessages(
             geohash = geohash,
             sinceMs = System.currentTimeMillis() - 3_600_000L,
             limit = 200,
-            id = "geohash-$geohash",
+            id = messageSubId,
             handler = { event ->
                 eventProcessor.onGeohashMessage(event, geohash)
                 geohashEventListeners.forEach { listener ->
@@ -305,30 +362,40 @@ object NostrBackgroundRuntime {
             },
             liveLocationToken = liveLocationToken
         )
-        subscribeGeohashDm(geohash, "geo-dm-$geohash", liveLocationToken)
+        subscribeGeohashDm(
+            geohash = geohash,
+            subscriptionId = dmSubId,
+            liveLocationToken = liveLocationToken,
+            isStillCurrent = { initialized && activeGeohashDmSubId == dmSubId }
+        )
     }
 
     private fun subscribeGeohashDm(
         geohash: String,
         subscriptionId: String,
-        liveLocationToken: Long?
+        liveLocationToken: Long?,
+        isStillCurrent: () -> Boolean
     ) {
         scope.launch {
             val subscribe = {
-                val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
-                subscriptions.subscribeGiftWraps(
-                    pubkey = identity.publicKeyHex,
-                    sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
-                    id = subscriptionId,
-                    handler = { event ->
-                        eventProcessor.onGeohashDm(event, geohash, identity)
-                    },
-                    liveLocationToken = liveLocationToken
-                )
-                GeohashAliasRegistry.put(
-                    "nostr_${identity.publicKeyHex.take(16)}",
-                    identity.publicKeyHex
-                )
+                if (isStillCurrent()) {
+                    val identity = NostrIdentityBridge.deriveIdentity(geohash, application)
+                    if (isStillCurrent()) {
+                        subscriptions.subscribeGiftWraps(
+                            pubkey = identity.publicKeyHex,
+                            sinceMs = NostrTimestampPolicy.giftWrapSinceMillis(),
+                            id = subscriptionId,
+                            handler = { event ->
+                                eventProcessor.onGeohashDm(event, geohash, identity)
+                            },
+                            liveLocationToken = liveLocationToken
+                        )
+                        GeohashAliasRegistry.put(
+                            "nostr_${identity.publicKeyHex.take(16)}",
+                            identity.publicKeyHex
+                        )
+                    }
+                }
             }
 
             if (liveLocationToken == null) {

@@ -43,6 +43,7 @@ class NostrSubscriptionManager(
             filter = filter,
             id = id,
             handler = handler,
+            targetRelayUrls = NostrRelayManager.defaultRelays(),
             owner = owner,
             liveLocationToken = liveLocationToken
         )

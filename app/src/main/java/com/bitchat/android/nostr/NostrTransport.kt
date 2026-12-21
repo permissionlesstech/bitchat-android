@@ -65,6 +65,7 @@ class NostrTransport internal constructor(
         NostrRelayManager.registerPendingGiftWrap(event.id)
         NostrRelayManager.getInstance(context).sendEvent(
             event,
+            relayUrls = NostrRelayManager.defaultRelays(),
             ttlMs = com.bitchat.android.util.AppConstants.Router.OUTBOX_MESSAGE_TTL_MS
         )
     },
@@ -91,6 +92,25 @@ class NostrTransport internal constructor(
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: NostrTransport(context.applicationContext).also { INSTANCE = it }
             }
+        }
+
+        private fun isTrustedForAutomaticInboxLookup(context: Context, recipientHex: String): Boolean {
+            val targetHex = ContactIdentityResolver.nostrPubkeyHex(recipientHex) ?: return false
+            return runCatching {
+                var identityManager: com.bitchat.android.identity.SecureIdentityStateManager? = null
+                com.bitchat.android.favorites.FavoritesPersistenceService.shared
+                    .getAllRelationships()
+                    .any { rel ->
+                        val storedHex = rel.peerNostrPublicKey?.let(ContactIdentityResolver::nostrPubkeyHex)
+                        if (storedHex != targetHex) return@any false
+                        if (rel.isMutual) return@any true
+                        val manager = identityManager
+                            ?: ContactDirectory.identityManagerProvider(context).also { identityManager = it }
+                        manager.isVerifiedFingerprint(
+                            ContactIdentityResolver.fingerprintHex(rel.peerNoisePublicKey)
+                        )
+                    }
+            }.getOrDefault(false)
         }
     }
 
@@ -307,7 +327,7 @@ class NostrTransport internal constructor(
                     preferredFormat = format
                 )
                 if (panicGeneration.get() != generation) return@launch
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
                 scheduleNextReadAck(generation)
             } catch (e: CancellationException) {
                 throw e
@@ -414,7 +434,7 @@ class NostrTransport internal constructor(
                     senderIdentity = senderIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send delivery ack via Nostr: ${e.message}")
             }
@@ -448,7 +468,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account delivery ack: ${e.message}")
             }
@@ -482,7 +502,7 @@ class NostrTransport internal constructor(
                     senderIdentity = fromIdentity,
                     preferredFormat = format
                 )
-                dispatchAccountEvents(giftWraps, recipientHex, lookupRelays = format == NostrProtocol.EnvelopeFormat.NIP44_V2)
+                dispatchAccountReceiptEvents(giftWraps, recipientHex, format)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send account read receipt: ${e.message}")
             }
@@ -653,16 +673,31 @@ class NostrTransport internal constructor(
         accountEventSender(outgoing.selfCopy, emptyList())
     }
 
+    private fun dispatchAccountReceiptEvents(
+        events: List<NostrEvent>,
+        recipientHex: String,
+        format: NostrProtocol.EnvelopeFormat
+    ) {
+        val allowInboxRelays = isTrustedForAutomaticInboxLookup(context, recipientHex)
+        dispatchAccountEvents(
+            events = events,
+            recipientHex = recipientHex,
+            lookupRelays = allowInboxRelays && format == NostrProtocol.EnvelopeFormat.NIP44_V2,
+            useInboxRelays = allowInboxRelays
+        )
+    }
+
     private fun dispatchAccountEvents(
         events: List<NostrEvent>,
         recipientHex: String,
-        lookupRelays: Boolean
+        lookupRelays: Boolean,
+        useInboxRelays: Boolean = true
     ) {
-        val cachedRelays = peerInteropStore.dmRelays(recipientHex)
+        val cachedRelays = if (useInboxRelays) peerInteropStore.dmRelays(recipientHex) else emptyList()
         events.forEach { event ->
             accountEventSender(event, cachedRelays)
         }
-        if (!lookupRelays) return
+        if (!useInboxRelays || !lookupRelays) return
 
         // Refresh the recipient's kind-10050 inbox list even when one is cached (the resolver's
         // cooldown bounds the traffic), and deliver these events to any inbox relay the send

@@ -350,10 +350,13 @@ object RelayDirectory {
                 if (trimmed.lowercase().startsWith("relay url")) continue
                 val parts = trimmed.split(",")
                 if (parts.size < 3) continue
-                val url = normalizeRelayUrl(parts[0].trim())
+                val rawUrl = parts[0].trim()
+                if (rawUrl.isEmpty()) continue
+                val withScheme = if ("://" in rawUrl) rawUrl else "wss://$rawUrl"
+                val url = NostrProtocol.normalizeRelayUrl(withScheme) ?: continue
                 val lat = parts[1].trim().toDoubleOrNull()
                 val lon = parts[2].trim().toDoubleOrNull()
-                if (url.isEmpty() || lat == null || lon == null) continue
+                if (lat == null || lon == null) continue
                 if (seen.add(url)) {
                     result.add(RelayInfo(url = url, latitude = lat, longitude = lon))
                 }

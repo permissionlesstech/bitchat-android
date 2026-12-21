@@ -63,6 +63,13 @@ object OkHttpProvider {
                 val (builder, route) = baseBuilderForCurrentProxy()
                 val connectTimeoutSec = if (route == Route.TOR) 20L else 10L
                 builder
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .apply {
+                        if (route == Route.DIRECT) {
+                            dns(PublicInternet.dns)
+                        }
+                    }
                     .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
                     .readTimeout(0, TimeUnit.SECONDS)
                     .writeTimeout(10, TimeUnit.SECONDS)

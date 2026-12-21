@@ -1,7 +1,9 @@
 package com.bitchat.android.net
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,5 +35,16 @@ class OkHttpProviderTest {
             (OkHttpProvider.WEBSOCKET_PING_INTERVAL_SECONDS * 1_000L).toInt(),
             wsClient.pingIntervalMillis
         )
+    }
+
+    @Test
+    fun `webSocketClient disables redirects and pins direct DNS to PublicInternet`() {
+        OkHttpProvider.reset()
+        assertEquals(OkHttpProvider.Route.DIRECT, OkHttpProvider.routedHttpClient().route)
+        val wsClient = OkHttpProvider.webSocketClient()
+
+        assertFalse(wsClient.followRedirects)
+        assertFalse(wsClient.followSslRedirects)
+        assertSame(PublicInternet.dns, wsClient.dns)
     }
 }
