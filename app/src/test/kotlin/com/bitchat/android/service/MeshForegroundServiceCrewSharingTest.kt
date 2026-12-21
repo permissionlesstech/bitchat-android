@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import com.bitchat.android.groups.CrewSharingNotificationState
 import com.bitchat.android.groups.CrewSharingSnapshot
 import org.junit.After
@@ -104,6 +105,83 @@ class MeshForegroundServiceCrewSharingTest {
         assertEquals(Service.START_NOT_STICKY, startMode)
     }
 
+    @Test
+    fun `crew-only notification omits mesh copy and redacts group name on lock screen`() {
+        val service = createServiceWithShippedStrings()
+
+        val single = service.buildNotification(
+            activePeers = 0,
+            sharing = CrewSharingSnapshot(activeCount = 1, groupNames = listOf("Trail Crew")),
+            meshRunning = false
+        )
+        assertEquals(
+            "Sharing live location with Trail Crew",
+            single.extras.getString(Notification.EXTRA_TEXT)
+        )
+        assertEquals(
+            "Live location active",
+            single.publicVersion.extras.getString(Notification.EXTRA_TEXT)
+        )
+        assertEquals(2, single.actions?.size)
+        assertEquals("Stop sharing", single.actions?.get(0)?.title)
+
+        val multi = service.buildNotification(
+            activePeers = 0,
+            sharing = CrewSharingSnapshot(activeCount = 2, groupNames = listOf("Basecamp", "Trail Crew")),
+            meshRunning = false
+        )
+        assertEquals(
+            "Sharing live location with 2 groups",
+            multi.extras.getString(Notification.EXTRA_TEXT)
+        )
+    }
+
+    @Test
+    fun `api 34 foreground service types match active mesh and crew leases`() {
+        val service = createServiceWithShippedStrings()
+
+        // Mesh with location permission: preserves CONNECTED_DEVICE | LOCATION for background BLE scanning.
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            service.foregroundServiceTypeForApi34(
+                meshActive = true,
+                sharingActive = false,
+                hasBluetooth = true,
+                hasLocation = true
+            )
+        )
+        // Mesh without location permission: CONNECTED_DEVICE only.
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+            service.foregroundServiceTypeForApi34(
+                meshActive = true,
+                sharingActive = false,
+                hasBluetooth = true,
+                hasLocation = false
+            )
+        )
+        // Crew-only (no BT / background mesh off): LOCATION only.
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            service.foregroundServiceTypeForApi34(
+                meshActive = false,
+                sharingActive = true,
+                hasBluetooth = false,
+                hasLocation = true
+            )
+        )
+        // Both active: CONNECTED_DEVICE | LOCATION.
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            service.foregroundServiceTypeForApi34(
+                meshActive = true,
+                sharingActive = true,
+                hasBluetooth = true,
+                hasLocation = true
+            )
+        )
+    }
+
     private fun createServiceWithShippedStrings(): MeshForegroundService {
         val service = spy(Robolectric.buildService(MeshForegroundService::class.java).get())
         doReturn("bitchat").`when`(service).getString(com.bitchat.android.R.string.app_name)
@@ -139,6 +217,24 @@ class MeshForegroundServiceCrewSharingTest {
                 4,
                 2
             )
+        doReturn("Sharing live location with Trail Crew")
+            .`when`(service)
+            .getString(
+                com.bitchat.android.R.string.crew_service_notification_sharing_one,
+                "Trail Crew"
+            )
+        doReturn("Sharing live location with 2 groups")
+            .`when`(service)
+            .getString(
+                com.bitchat.android.R.string.crew_service_notification_sharing_many,
+                2
+            )
+        doReturn("Sharing live location")
+            .`when`(service)
+            .getString(com.bitchat.android.R.string.crew_service_notification_sharing_generic)
+        doReturn("Live location active")
+            .`when`(service)
+            .getString(com.bitchat.android.R.string.crew_service_notification_redacted)
         return service
     }
 }
