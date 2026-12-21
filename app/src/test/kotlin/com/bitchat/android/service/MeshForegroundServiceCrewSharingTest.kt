@@ -140,14 +140,24 @@ class MeshForegroundServiceCrewSharingTest {
     fun `api 34 foreground service types match active mesh and crew leases`() {
         val service = createServiceWithShippedStrings()
 
-        // Mesh-only: CONNECTED_DEVICE only (does not hold LOCATION when not sharing).
+        // Mesh with location permission: preserves CONNECTED_DEVICE | LOCATION for background BLE scanning.
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            service.foregroundServiceTypeForApi34(
+                meshActive = true,
+                sharingActive = false,
+                hasBluetooth = true,
+                hasLocation = true
+            )
+        )
+        // Mesh without location permission: CONNECTED_DEVICE only.
         assertEquals(
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             service.foregroundServiceTypeForApi34(
                 meshActive = true,
                 sharingActive = false,
                 hasBluetooth = true,
-                hasLocation = true
+                hasLocation = false
             )
         )
         // Crew-only (no BT / background mesh off): LOCATION only.

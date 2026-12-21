@@ -308,6 +308,7 @@ internal class TestEnvironment(
         payload: ByteArray,
         kind: PendingState,
         pubkeyHex: String,
+        conversationID: String?,
         onResult: (Boolean) -> Unit
     ) {
         sentStates += SentState(kind, payload, pubkeyHex)
@@ -324,6 +325,7 @@ internal class TestEnvironment(
     override fun sendMessageViaNostr(
         payload: ByteArray,
         pubkeyHex: String,
+        conversationID: String?,
         onResult: (Boolean) -> Unit
     ) {
         nostrMessages += payload

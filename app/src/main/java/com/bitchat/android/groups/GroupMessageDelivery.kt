@@ -232,7 +232,11 @@ internal class GroupMessageDelivery(
 
     private fun publish(message: OutboxMessage, pubkeyHex: String, delivery: Delivery) {
         val sentOn = connection
-        environment.sendMessageViaNostr(message.payload.bytes, pubkeyHex) { accepted ->
+        environment.sendMessageViaNostr(
+            payload = message.payload.bytes,
+            pubkeyHex = pubkeyHex,
+            conversationID = message.conversationID
+        ) { accepted ->
             if (sentOn != connection) return@sendMessageViaNostr
             inFlight.remove(delivery)
             // Going offline must not use up attempts. The next connection flushes again.

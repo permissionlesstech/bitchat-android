@@ -294,7 +294,7 @@ internal class GroupInbox(
         lastKeySyncMs[target] = nowMs
         peerID?.let { environment.sendState(request, PendingState.KEY_UPDATE, it) }
         pubkeyHex?.let {
-            environment.sendStateViaNostr(request, PendingState.KEY_UPDATE, it) {}
+            environment.sendStateViaNostr(request, PendingState.KEY_UPDATE, it, group.peerID) {}
         }
     }
 

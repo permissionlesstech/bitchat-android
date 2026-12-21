@@ -280,6 +280,45 @@ class CrewPinSharerTest {
         )
     }
 
+    @Test
+    fun `shouldAcceptFix rejects coarse network fix while recent GPS fix is fresh and allows indoor fallback`() {
+        val gpsFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 5f,
+            elapsedRealtimeMs = 10_000L
+        )
+        val coarseNetworkImmediatelyAfter = CrewFix(
+            latitude = 0.0010,
+            longitude = -0.0010,
+            accuracyMeters = 120f,
+            elapsedRealtimeMs = 11_000L
+        )
+        val olderFix = CrewFix(
+            latitude = 0.0001,
+            longitude = -0.0002,
+            accuracyMeters = 3f,
+            elapsedRealtimeMs = 9_000L
+        )
+        val slightGpsDrift = CrewFix(
+            latitude = 0.00015,
+            longitude = -0.00025,
+            accuracyMeters = 8f,
+            elapsedRealtimeMs = 16_000L
+        )
+        val indoorNetworkAfterStale = CrewFix(
+            latitude = 0.0005,
+            longitude = -0.0005,
+            accuracyMeters = 40f,
+            elapsedRealtimeMs = 10_000L + CrewPinLocator.COARSE_SUPERSEDE_AGE_MS
+        )
+
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, coarseNetworkImmediatelyAfter))
+        assertFalse(CrewPinLocator.shouldAcceptFix(gpsFix, olderFix))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, slightGpsDrift))
+        assertTrue(CrewPinLocator.shouldAcceptFix(gpsFix, indoorNetworkAfterStale))
+    }
+
     private class FakeLocationProvider : LocationProvider {
         var requests = 0
         var updateRequests = 0

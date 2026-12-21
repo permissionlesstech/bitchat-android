@@ -196,6 +196,7 @@ internal class AndroidGroupEnvironment(
         payload: ByteArray,
         kind: PendingState,
         pubkeyHex: String,
+        conversationID: String?,
         onResult: (Boolean) -> Unit
     ) {
         val type = when (kind) {
@@ -206,7 +207,7 @@ internal class AndroidGroupEnvironment(
             content = NostrEmbeddedBitChat.encodeGroupStateForNostr(type, payload, pubkeyHex, myPeerID),
             pubkeyHex = pubkeyHex,
             ephemeral = false,
-            owner = null,
+            owner = conversationID?.let(::groupOwner),
             deliveryGuard = null,
             onResult = onResult
         )
@@ -215,12 +216,13 @@ internal class AndroidGroupEnvironment(
     override fun sendMessageViaNostr(
         payload: ByteArray,
         pubkeyHex: String,
+        conversationID: String?,
         onResult: (Boolean) -> Unit
     ) = publish(
         content = NostrEmbeddedBitChat.encodeGroupMessageForNostr(payload, pubkeyHex, myPeerID),
         pubkeyHex = pubkeyHex,
         ephemeral = false,
-        owner = null,
+        owner = conversationID?.let(::groupOwner),
         deliveryGuard = null,
         onResult = onResult
     )

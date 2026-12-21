@@ -79,9 +79,15 @@ internal interface GroupEnvironment {
         payload: ByteArray,
         kind: PendingState,
         pubkeyHex: String,
+        conversationID: String? = null,
         onResult: (Boolean) -> Unit
     )
-    fun sendMessageViaNostr(payload: ByteArray, pubkeyHex: String, onResult: (Boolean) -> Unit)
+    fun sendMessageViaNostr(
+        payload: ByteArray,
+        pubkeyHex: String,
+        conversationID: String? = null,
+        onResult: (Boolean) -> Unit
+    )
 
     /**
      * Publishes an ephemeral payload (such as a Crew Mode pin or located check-in) to currently
@@ -92,7 +98,7 @@ internal interface GroupEnvironment {
         payload: ByteArray,
         pubkeyHex: String,
         onResult: (Boolean) -> Unit
-    ) = sendMessageViaNostr(payload, pubkeyHex, onResult)
+    ) = sendMessageViaNostr(payload, pubkeyHex, conversationID, onResult)
 
     /** Cancels any queued Nostr publications belonging to [conversationID]. */
     fun cancelPendingNostr(conversationID: String) = Unit

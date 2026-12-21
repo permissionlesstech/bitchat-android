@@ -267,6 +267,8 @@ class MeshForegroundService : Service() {
             }
             ACTION_QUIT -> {
                 isShuttingDown = true
+                com.bitchat.android.groups.GroupRuntime.tryGetInstance()?.stopAllCrewSharing()
+                com.bitchat.android.groups.CrewSharingNotificationState.clear()
                 updateJob?.cancel()
                 updateJob = null
                 crewSharingJob?.cancel()
@@ -587,6 +589,12 @@ class MeshForegroundService : Service() {
         var type = 0
         if (meshActive && hasBluetooth) {
             type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            // BLUETOOTH_SCAN is declared without neverForLocation, so Android 14+ requires
+            // LOCATION alongside CONNECTED_DEVICE for background BLE scanning when location
+            // permission is held (with SecurityException fallback to CONNECTED_DEVICE below).
+            if (hasLocation) {
+                type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            }
         }
         if (sharingActive && hasLocation) {
             type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION

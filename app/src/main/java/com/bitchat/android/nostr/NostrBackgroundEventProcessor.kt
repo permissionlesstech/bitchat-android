@@ -35,7 +35,8 @@ internal class NostrBackgroundEventProcessor(
     parentScope: CoroutineScope,
     participantStore: GeohashParticipantStore = NostrBackgroundRuntime.participants,
     processingDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
-    signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default
+    signatureVerificationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    directMessageDecryptionDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 ) {
     private val scope = CoroutineScope(
         parentScope.coroutineContext + processingDispatcher
@@ -82,7 +83,7 @@ internal class NostrBackgroundEventProcessor(
         scope = scope,
         repo = geohashRepository,
         dataManager = dataManager,
-        decryptionDispatcher = signatureVerificationDispatcher,
+        decryptionDispatcher = directMessageDecryptionDispatcher,
         onGroupMessage = { GroupRuntime.getInstance(application).onNostrMessage(it) },
         onGroupState = { type, payload, senderPubkeyHex ->
             GroupRuntime.getInstance(application).onNostrState(type, payload, senderPubkeyHex)

@@ -80,8 +80,10 @@ internal class CrewPinLocator(
         val fix = location.toFix()
         if (token != null && fix != null && hasHardwareAccess()) {
             access.runIfAllowed(token) {
-                lastFix = fix
-                _fixUpdates.tryEmit(fix)
+                if (shouldAcceptFix(lastFix, fix)) {
+                    lastFix = fix
+                    _fixUpdates.tryEmit(fix)
+                }
             }
         }
     }
@@ -184,6 +186,28 @@ internal class CrewPinLocator(
         const val MAX_FIX_AGE_MS = 120_000L
         /** How long the first fix of a share may take. */
         const val FIX_TIMEOUT_MS = 30_000L
+        /** Age after which a coarser provider (e.g. indoor network) may replace a finer GPS fix. */
+        internal const val COARSE_SUPERSEDE_AGE_MS = 15_000L
+        /** Minimum elapsed time before a modestly noisier fix replaces the current one. */
+        internal const val MINOR_ACCURACY_DRIFT_AGE_MS = 5_000L
+
+        /**
+         * Prevents coarse network fixes from clobbering a recent accurate GPS fix when both
+         * providers deliver updates concurrently, while allowing indoor fallback once the finer
+         * fix ages past [COARSE_SUPERSEDE_AGE_MS].
+         */
+        internal fun shouldAcceptFix(previous: CrewFix?, candidate: CrewFix): Boolean {
+            if (previous == null) return true
+            val deltaMs = candidate.elapsedRealtimeMs - previous.elapsedRealtimeMs
+            if (deltaMs < 0L) return false
+            if (deltaMs >= COARSE_SUPERSEDE_AGE_MS) return true
+            val prevAcc = previous.accuracyMeters
+            val candAcc = candidate.accuracyMeters
+            if (!prevAcc.isFinite()) return true
+            if (!candAcc.isFinite()) return false
+            if (candAcc <= prevAcc) return true
+            return deltaMs >= MINOR_ACCURACY_DRIFT_AGE_MS && candAcc <= prevAcc * 2f
+        }
 
         /** The battery level for a pin, or null when the device does not report one. */
         fun batteryPercent(context: Context): Int? =

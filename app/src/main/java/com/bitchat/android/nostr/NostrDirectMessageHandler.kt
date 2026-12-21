@@ -26,6 +26,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.util.Date
@@ -85,6 +87,7 @@ class NostrDirectMessageHandler(
     }
 
     private val seenStore by lazy(seenStoreProvider)
+    private val processingOrderMutex = Mutex()
 
     // Simple event deduplication matching NostrEventDeduplicator capacity.
     private val processedIds = ArrayDeque<String>()
@@ -111,72 +114,82 @@ class NostrDirectMessageHandler(
                 }
                 if (dedupe(giftWrap.id)) return@launch
 
-                val nowSec = clockSeconds()
-                if (!NostrTimestampPolicy.isAcceptableGiftWrapTimestamp(giftWrap.createdAt, nowSec)) {
-                    Log.v(TAG, "Ignoring gift wrap with implausible created_at")
-                    return@launch
-                }
-
-                val decrypted = if (decryptionDispatcher != null) {
-                    withContext(decryptionDispatcher) {
-                        NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+                if (decryptionDispatcher != null) {
+                    processingOrderMutex.withLock {
+                        processGiftWrap(giftWrap, geohash, identity)
                     }
                 } else {
-                    NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
-                }
-                if (decrypted == null) {
-                    Log.w(TAG, "Failed to decrypt Nostr message")
-                    return@launch
-                }
-
-                if (!NostrTimestampPolicy.isPlausibleRumorTimestamp(decrypted.timestamp, nowSec)) {
-                    Log.w(TAG, "Dropping Nostr DM with implausible rumor timestamp")
-                    return@launch
-                }
-
-                val content = decrypted.content
-                val senderPubkey = decrypted.senderPubkey.lowercase()
-                val rumorTimestamp = decrypted.timestamp
-
-                // If sender is blocked for geohash contexts, drop any events from this pubkey.
-                // Applies to both geohash DMs (geohash != "") and account DMs (geohash == "").
-                if (dataManager.isGeohashUserBlocked(senderPubkey)) return@launch
-
-                val messageTimestamp = Date(rumorTimestamp * 1000L)
-
-                // NIP-17 senders also wrap a copy to themselves. A copy from another client on
-                // this account is our own outgoing message, never a DM from a peer.
-                if (senderPubkey == identity.publicKeyHex.lowercase()) {
-                    if (geohash.isEmpty()) {
-                        handleAccountSelfCopy(decrypted, content, senderPubkey, messageTimestamp)
-                    }
-                    return@launch
-                }
-
-                val convKey = "nostr_${senderPubkey.take(16)}"
-
-                if (geohash.isEmpty()) {
-                    handleAccountDm(
-                        decrypted = decrypted,
-                        content = content,
-                        senderPubkey = senderPubkey,
-                        convKey = convKey,
-                        messageTimestamp = messageTimestamp,
-                        recipientIdentity = identity
-                    )
-                } else {
-                    handleGeohashDm(
-                        content = content,
-                        senderPubkey = senderPubkey,
-                        convKey = convKey,
-                        geohash = geohash,
-                        messageTimestamp = messageTimestamp,
-                        recipientIdentity = identity
-                    )
+                    processGiftWrap(giftWrap, geohash, identity)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "onGiftWrap error: ${e.message}")
             }
+        }
+    }
+
+    private suspend fun processGiftWrap(giftWrap: NostrEvent, geohash: String, identity: NostrIdentity) {
+        val nowSec = clockSeconds()
+        if (!NostrTimestampPolicy.isAcceptableGiftWrapTimestamp(giftWrap.createdAt, nowSec)) {
+            Log.v(TAG, "Ignoring gift wrap with implausible created_at")
+            return
+        }
+
+        val decrypted = if (decryptionDispatcher != null) {
+            withContext(decryptionDispatcher) {
+                NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+            }
+        } else {
+            NostrProtocol.decryptPrivateMessageDetailed(giftWrap, identity)
+        }
+        if (decrypted == null) {
+            Log.w(TAG, "Failed to decrypt Nostr message")
+            return
+        }
+
+        if (!NostrTimestampPolicy.isPlausibleRumorTimestamp(decrypted.timestamp, nowSec)) {
+            Log.w(TAG, "Dropping Nostr DM with implausible rumor timestamp")
+            return
+        }
+
+        val content = decrypted.content
+        val senderPubkey = decrypted.senderPubkey.lowercase()
+        val rumorTimestamp = decrypted.timestamp
+
+        // If sender is blocked for geohash contexts, drop any events from this pubkey.
+        // Applies to both geohash DMs (geohash != "") and account DMs (geohash == "").
+        if (dataManager.isGeohashUserBlocked(senderPubkey)) return
+
+        val messageTimestamp = Date(rumorTimestamp * 1000L)
+
+        // NIP-17 senders also wrap a copy to themselves. A copy from another client on
+        // this account is our own outgoing message, never a DM from a peer.
+        if (senderPubkey == identity.publicKeyHex.lowercase()) {
+            if (geohash.isEmpty()) {
+                handleAccountSelfCopy(decrypted, content, senderPubkey, messageTimestamp)
+            }
+            return
+        }
+
+        val convKey = "nostr_${senderPubkey.take(16)}"
+
+        if (geohash.isEmpty()) {
+            handleAccountDm(
+                decrypted = decrypted,
+                content = content,
+                senderPubkey = senderPubkey,
+                convKey = convKey,
+                messageTimestamp = messageTimestamp,
+                recipientIdentity = identity
+            )
+        } else {
+            handleGeohashDm(
+                content = content,
+                senderPubkey = senderPubkey,
+                convKey = convKey,
+                geohash = geohash,
+                messageTimestamp = messageTimestamp,
+                recipientIdentity = identity
+            )
         }
     }
 

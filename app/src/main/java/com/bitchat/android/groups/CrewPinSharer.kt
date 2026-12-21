@@ -98,7 +98,7 @@ internal class CrewPinSharer(
                         locator.fixUpdates.first {
                             val currentMono = monotonicClock()
                             val prev = lastSendMonoMs
-                            prev == null || currentMono - prev >= UPDATE_INTERVAL_MS
+                            prev == null || currentMono - prev >= UPDATE_INTERVAL_MS - FIX_WAKE_JITTER_MS
                         }
                     }
                 }
@@ -145,6 +145,8 @@ internal class CrewPinSharer(
     companion object {
         /** How often a new pin goes out while sharing. */
         const val UPDATE_INTERVAL_MS = 10_000L
+        /** Slack for OS location callback timing jitter so a slightly early fix wakes immediately. */
+        internal const val FIX_WAKE_JITTER_MS = 1_000L
         /** How often a pin also goes out over the relays, per group. */
         const val RELAY_INTERVAL_MS = 30_000L
         /** A pin carries a fix at most this old. */
