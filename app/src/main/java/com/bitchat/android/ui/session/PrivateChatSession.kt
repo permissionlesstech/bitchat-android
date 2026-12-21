@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.session
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
 import com.bitchat.android.groups.GroupRuntime
 import com.bitchat.android.services.AppStateStore
 import com.bitchat.android.services.ContactDirectory
@@ -31,6 +33,10 @@ class PrivateChatSession @Inject constructor(
     private val meshAccess: MeshAccess,
     private val sessionScope: ChatSessionScope
 ) {
+    private companion object {
+        const val HISTORY_PRELOAD_TIMEOUT_MS = 250L
+    }
+
     private val ownerLock = Any()
     private var activeOwnerToken: Long = 0L
     private var activeConversationID: String? = null
@@ -57,7 +63,19 @@ class PrivateChatSession @Inject constructor(
         ContactDirectory.canonicalConversationId(first)
             .equals(ContactDirectory.canonicalConversationId(second), ignoreCase = true)
 
-    fun showSheet(peerID: String, openCrewRadar: Boolean = false) {
+    /**
+     * Opens the chat with [peerID]. Its history is read before the screen is pushed, so the chat
+     * slides in complete and already at its newest message. A slow read only delays the screen by
+     * [HISTORY_PRELOAD_TIMEOUT_MS]; the rest then appears in place.
+     *
+     * [onOpening] runs right before the push, in the same frame, for callers that close
+     * themselves or put a screen underneath.
+     */
+    fun showSheet(
+        peerID: String,
+        openCrewRadar: Boolean = false,
+        onOpening: () -> Unit = {}
+    ) {
         val conversationID = ContactDirectory.canonicalConversationId(peerID)
         if (openCrewRadar) {
             _pendingCrewRadarPeer.value = conversationID
@@ -65,7 +83,34 @@ class PrivateChatSession @Inject constructor(
             clearPendingCrewRadar(conversationID)
         }
         state.setPrivateChatSheetPeer(conversationID)
-        onNavigateToPrivateChat?.invoke(conversationID)
+        sessionScope.scope.launch {
+            val history = async(Dispatchers.IO) {
+                AppStateStore.loadPrivateConversationHistory(conversationID)
+            }
+            val loaded = withTimeoutOrNull(HISTORY_PRELOAD_TIMEOUT_MS) { history.await() } == true
+            val stillWanted = state.getPrivateChatSheetPeerValue()
+                ?.let { isSameConversation(it, conversationID) } == true
+            if (!stillWanted) {
+                history.await()
+                releaseUnlessActive(conversationID)
+                return@launch
+            }
+            if (loaded) {
+                state.setPrivateChats(
+                    ContactDirectory.canonicalizePrivateChats(AppStateStore.privateMessages.value)
+                )
+            }
+            onOpening()
+            onNavigateToPrivateChat?.invoke(conversationID)
+        }
+    }
+
+    private fun releaseUnlessActive(conversationID: String) {
+        val isActive = synchronized(ownerLock) {
+            val active = state.getSelectedPrivateChatPeerValue() ?: activeConversationID
+            active != null && isSameConversation(active, conversationID)
+        }
+        if (!isActive) AppStateStore.releasePrivateConversationHistory(conversationID)
     }
 
     fun consumePendingCrewRadar(peerID: String): Boolean {

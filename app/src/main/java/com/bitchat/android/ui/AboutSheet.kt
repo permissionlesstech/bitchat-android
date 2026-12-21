@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -227,13 +231,17 @@ fun AboutSheet(
 
     if (isPresented) {
         BitchatScreenContainer(
-            modifier = modifier
+            modifier = modifier,
+            extendsBehindNavigationBar = true
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 60.dp, bottom = 32.dp),
+                    contentPadding = PaddingValues(
+                        top = 60.dp,
+                        bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ),
                 ) {
                     // Header: the app's identity card.
                     item(key = "hero") {
@@ -535,8 +543,8 @@ private fun GeneralSettingsGroup() {
 
         PaperToggleRow(
             icon = PaperIcons.Mic,
-            title = "Live push-to-talk",
-            subtitle = "Play voice bursts live on the mesh; voice notes are always sent on release",
+            title = stringResource(R.string.about_live_voice_title),
+            subtitle = stringResource(R.string.about_live_voice_desc),
             checked = liveVoiceEnabled,
             onCheckedChange = { enabled ->
                 liveVoiceEnabled = enabled
@@ -562,15 +570,18 @@ private fun GeneralSettingsGroup() {
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
+                // Wraps as a whole: with large text the value takes its own line instead of
+                // breaking the word beside it.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.about_difficulty),
                         style = MaterialTheme.typography.titleSmall,
                         color = palette.ink,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.padding(end = 12.dp)
                     )
                     AnimatedCountLabel(
                         count = powDifficulty,
@@ -578,6 +589,7 @@ private fun GeneralSettingsGroup() {
                             R.string.about_difficulty_value,
                             powDifficulty,
                             NostrProofOfWork.estimateMiningTime(powDifficulty)
+                                ?: stringResource(R.string.pow_under_a_second)
                         ),
                         style = PaperType.monoValue,
                         color = palette.inkMuted

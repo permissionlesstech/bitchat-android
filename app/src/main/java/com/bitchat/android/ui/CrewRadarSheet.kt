@@ -1,9 +1,10 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.app.Application
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -330,7 +331,7 @@ private fun CrewSheetTitle(groupName: String, memberCount: Int) {
             // Separate texts so the group name keeps its "#" in front in RTL layouts.
             Row {
                 Text(
-                    text = "#$groupName",
+                    text = RtlBidiHelper.isolateLtr("#$groupName"),
                     style = PaperType.monoValue.copy(fontSize = 11.sp),
                     color = palette.inkFaint,
                     maxLines = 1,
@@ -1750,7 +1751,7 @@ private fun Modifier.segment(isSelected: Boolean): Modifier {
 @Composable
 private fun segmentTint(isSelected: Boolean): Color {
     val palette = LocalPaperPalette.current
-    val tint by animateColorAsState(
+    val tint by animatePaperColorAsState(
         targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "crewSegment"
@@ -1910,12 +1911,12 @@ private fun PrivacyFooter() {
 @Composable
 private fun formatDistance(meters: Double): String =
     if (meters < 1000) {
-        stringResource(R.string.crew_distance_meters, meters.roundToInt())
+        RtlBidiHelper.isolate(stringResource(R.string.crew_distance_meters, meters.roundToInt()))
     } else {
         val kilometers = NumberFormat.getNumberInstance().apply {
             maximumFractionDigits = if (meters < 10_000) 1 else 0
         }.format(meters / 1000)
-        stringResource(R.string.crew_distance_kilometers, kilometers)
+        RtlBidiHelper.isolate(stringResource(R.string.crew_distance_kilometers, kilometers))
     }
 
 @Composable

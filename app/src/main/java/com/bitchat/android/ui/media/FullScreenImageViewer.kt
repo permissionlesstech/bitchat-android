@@ -1,5 +1,25 @@
 package com.bitchat.android.ui.media
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlin.math.abs
+import com.bitchat.android.ui.theme.BitchatMotion
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import android.view.WindowManager
+import android.content.Context
 import android.content.ContentValues
 import android.os.Build
 import android.provider.MediaStore
@@ -63,14 +83,44 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
         return
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        BlackSystemBars()
+        val scope = rememberCoroutineScope()
+        val pull = remember { Animatable(0f) }
+        val density = LocalDensity.current
+        val closeDistance = with(density) { 96.dp.toPx() }
+        val closeVelocity = with(density) { 900.dp.toPx() }
+        // How far the picture is on its way out: 0 at rest, 1 once letting go closes the viewer.
+        val leaving = (abs(pull.value) / closeDistance).coerceIn(0f, 1f)
         // Immersive by design: the photograph sits on black in both themes, and the controls are
         // translucent paper circles floating over it.
-        Surface(color = ViewerBackdrop) {
+        Surface(color = ViewerBackdrop.copy(alpha = 1f - 0.45f * leaving)) {
             Box(modifier = Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { delta ->
+                                scope.launch { pull.snapTo(pull.value + delta) }
+                            },
+                            onDragStopped = { velocity ->
+                                if (abs(pull.value) > closeDistance || abs(velocity) > closeVelocity) {
+                                    onClose()
+                                } else {
+                                    pull.animateTo(0f, tween(BitchatMotion.STANDARD_MS))
+                                }
+                            }
+                        )
+                        .graphicsLayer {
+                            translationY = pull.value
+                            scaleX = 1f - 0.08f * leaving
+                            scaleY = scaleX
+                        }
                 ) { page ->
                     val currentPath = imagePaths[page]
                     val bmp = remember(currentPath) { try { android.graphics.BitmapFactory.decodeFile(currentPath) } catch (_: Exception) { null } }
@@ -89,6 +139,7 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
+                        .graphicsLayer { alpha = 1f - leaving }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .padding(horizontal = PaperSpacing.Screen, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -112,7 +163,7 @@ fun FullScreenImageViewer(imagePaths: List<String>, initialIndex: Int = 0, onClo
                     PaperIconButton(
                         icon = PaperIcons.Download,
                         contentDescription = stringResource(R.string.cd_save_current_image),
-                        onClick = { saveToDownloads(context, imagePaths[pagerState.currentPage]) },
+                        onClick = { saveImageToDownloads(context, imagePaths[pagerState.currentPage]) },
                         size = ViewerButtonSize,
                         iconSize = 21.dp,
                         elevated = false,
@@ -166,35 +217,68 @@ private val ViewerContent = Color.White
 private val ViewerControl = Color.White.copy(alpha = 0.14f)
 private val ViewerButtonSize = 44.dp
 
-private fun saveToDownloads(context: android.content.Context, path: String) {
-    runCatching {
-        val name = File(path).name
-        val mime = when {
-            name.endsWith(".png", true) -> "image/png"
-            name.endsWith(".webp", true) -> "image/webp"
-            else -> "image/jpeg"
+/** The dialog has its own window: without this its system bars keep the grey dialog scrim. */
+@Composable
+private fun BlackSystemBars() {
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
         }
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, mime)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Downloads.IS_PENDING, 1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        if (uri != null) {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                File(path).inputStream().use { it.copyTo(out) }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val v2 = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                context.contentResolver.update(uri, v2, null, null)
-            }
-            // Show toast message indicating the image has been saved
-            Toast.makeText(context, context.getString(R.string.toast_image_saved), Toast.LENGTH_SHORT).show()
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
-    }.onFailure {
-        // Optionally handle failure case (e.g., show error toast)
-        Toast.makeText(context, context.getString(R.string.toast_failed_to_save_image), Toast.LENGTH_SHORT).show()
     }
+}
+
+/** Copies the photo at [path] into the phone's Downloads and says how it went. */
+internal fun saveImageToDownloads(context: Context, path: String) {
+    val app = context.applicationContext
+    // Outlives the screen it was started from: leaving the viewer must not cut the copy short.
+    CoroutineScope(Dispatchers.IO).launch {
+        val saved = runCatching { copyToDownloads(app, path) }.getOrDefault(false)
+        withContext(Dispatchers.Main) {
+            Toast.makeText(
+                app,
+                if (saved) R.string.toast_image_saved else R.string.toast_failed_to_save_image,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+}
+
+private fun copyToDownloads(context: Context, path: String): Boolean {
+    val name = File(path).name
+    val mime = when {
+        name.endsWith(".png", true) -> "image/png"
+        name.endsWith(".webp", true) -> "image/webp"
+        else -> "image/jpeg"
+    }
+    val values = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, name)
+        put(MediaStore.Downloads.MIME_TYPE, mime)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+    }
+    val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        ?: return false
+    context.contentResolver.openOutputStream(uri)?.use { out ->
+        File(path).inputStream().use { it.copyTo(out) }
+    } ?: return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+        context.contentResolver.update(uri, done, null, null)
+    }
+    return true
 }

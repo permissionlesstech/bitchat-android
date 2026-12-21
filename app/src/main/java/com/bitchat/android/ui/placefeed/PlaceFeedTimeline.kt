@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -452,7 +453,7 @@ private fun PlaceTitle(
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = place?.let { "#${it.geohash}" } ?: stringResource(R.string.place_feed_title),
+                    text = place?.let { RtlBidiHelper.isolateLtr("#${it.geohash}") } ?: stringResource(R.string.place_feed_title),
                     style = if (place != null) {
                         PlaceFeedTitleStyle.copy(fontFamily = BitchatFontFamily, letterSpacing = 0.sp)
                     } else {

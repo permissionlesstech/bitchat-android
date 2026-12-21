@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,8 +32,23 @@ import kotlinx.coroutines.withContext
 /** Opacity applied to the `#abcd` disambiguation suffix so the readable name dominates. */
 internal const val SUFFIX_ALPHA = ChatVisualTokens.SenderSuffixAlpha
 
-/** Compact transcript timestamp; seconds add noise without helping conversation scanning. */
+/** 24-hour transcript timestamp; seconds add noise without helping conversation scanning. */
 internal const val CHAT_TIMESTAMP_PATTERN = "HH:mm"
+
+/** The transcript time pattern for [locale]: `21:05`, or `9:05 PM` where the user keeps 12 hours. */
+internal fun messageTimePattern(locale: Locale, is24Hour: Boolean): String =
+    if (is24Hour) CHAT_TIMESTAMP_PATTERN
+    else android.text.format.DateFormat.getBestDateTimePattern(locale, "hma")
+
+/** Formats message times the way the phone's clock does. */
+@Composable
+internal fun rememberMessageTimeFormatter(): SimpleDateFormat {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    return remember(locale, is24Hour) {
+        SimpleDateFormat(messageTimePattern(locale, is24Hour), locale)
+    }
+}
 
 /** Background opacity for a mention chip referring to somebody else. */
 internal const val MENTION_CHIP_ALPHA = ChatVisualTokens.HighlightAlpha

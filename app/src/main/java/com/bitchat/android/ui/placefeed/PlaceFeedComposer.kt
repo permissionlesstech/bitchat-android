@@ -1,12 +1,12 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -583,7 +583,7 @@ private fun SendButton(
         else -> stringResource(R.string.place_feed_send)
     }
     val armed = enabled || isSending
-    val container by animateColorAsState(
+    val container by animatePaperColorAsState(
         targetValue = if (armed) palette.action else palette.action.copy(alpha = 0f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedSendFill"

@@ -1,7 +1,8 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.em
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
 import com.bitchat.android.core.ui.component.paper.PaperShapes
@@ -9,7 +10,6 @@ import com.bitchat.android.core.ui.component.paper.paperSurface
 import com.bitchat.android.ui.theme.PaperSansFamily
 import com.bitchat.android.ui.theme.PaperType
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,11 +17,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -30,9 +27,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,13 +100,12 @@ internal val HeaderIconSize = 19.dp
  */
 private val HeaderTextSize = 17.sp
 
-/** Header titles and the nickname: sans, semibold, slightly tight like the rest of Soft Paper. */
+/** Header titles and the nickname: sans, semibold. Names come in any script, so no letter spacing. */
 private val HeaderTitleStyle = TextStyle(
     fontFamily = PaperSansFamily,
     fontWeight = FontWeight.SemiBold,
     fontSize = HeaderTextSize,
     lineHeight = 22.sp,
-    letterSpacing = (-0.01).em,
 )
 
 /** Counts in the header cluster: machine values, so mono. */
@@ -112,14 +125,33 @@ internal enum class HeaderCrowdingMode {
     IconOnlyLocationChannel,
 }
 
+/** Width a long nickname may claim before the action pill gives up its text labels for it. */
+private val HeaderNicknameReserve = 120.dp
+
+/** Everything in the main header that never yields: insets, brand mark, `/@`, and the gap. */
+private val HeaderFixedWidth = 96.dp
+
+/**
+ * How much of the action pill's text to show. Narrow screens and large fonts drop it outright;
+ * otherwise the joined count goes first and then the channel label, until the nickname has room.
+ * The widths are measured text: [actionsWidth] is the pill without the two optional labels.
+ */
 internal fun headerCrowdingMode(
     availableWidth: Dp,
-    fontScale: Float = 1f
+    fontScale: Float = 1f,
+    nicknameWidth: Dp = 0.dp,
+    actionsWidth: Dp = 0.dp,
+    channelLabelWidth: Dp = 0.dp,
+    joinedCountWidth: Dp = 0.dp,
 ): HeaderCrowdingMode {
     val effectiveWidth = availableWidth / fontScale.coerceAtLeast(1f)
+    val nicknameNeed = minOf(nicknameWidth, HeaderNicknameReserve)
+    val room = availableWidth - HeaderFixedWidth - actionsWidth
     return when {
-        effectiveWidth < 360.dp -> HeaderCrowdingMode.IconOnlyLocationChannel
-        effectiveWidth < 400.dp -> HeaderCrowdingMode.HideJoinedChannelCount
+        effectiveWidth < 360.dp || room - channelLabelWidth < nicknameNeed ->
+            HeaderCrowdingMode.IconOnlyLocationChannel
+        effectiveWidth < 400.dp || room - channelLabelWidth - joinedCountWidth < nicknameNeed ->
+            HeaderCrowdingMode.HideJoinedChannelCount
         else -> HeaderCrowdingMode.Full
     }
 }
@@ -174,11 +206,11 @@ private fun HeaderIconButton(
  * Tor health for location-channel header glyphs.
  *
  * Status colours are heavily muted (blended into [normal]) so they read as a soft signal
- * rather than an alarm. Connecting / not-yet-running also drives a slow glow pulse.
+ * rather than an alarm. Connecting / not-yet-running also drives the progress arc.
  */
 internal data class TorConnectionVisual(
     val tint: Color,
-    /** True while Tor is enabled but not fully bootstrapped — drives a pulse. */
+    /** True while Tor is enabled but not fully bootstrapped — drives the progress arc. */
     val isProgress: Boolean,
 )
 
@@ -200,7 +232,7 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
         else -> TorConnectionVisual(mutedFailed, isProgress = true)
     }
 
-    val animatedTint by animateColorAsState(
+    val animatedTint by animatePaperColorAsState(
         targetValue = target.tint,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "torConnectionTint"
@@ -209,9 +241,9 @@ internal fun rememberTorConnectionVisual(normal: Color): TorConnectionVisual {
 }
 
 /**
- * Soft, slow brightness pulse used while Tor is connecting. Keeps scale fixed so layout
- * does not shift; only opacity / a faint halo breathe. Glow strength itself cross-fades so
- * starting/stopping progress never pops.
+ * Header glyph with a connection state. While [isProgress] the glyph breathes softly inside a thin
+ * turning arc; the arc is drawn past the icon's bounds, so layout never shifts. Its strength
+ * cross-fades, so starting and stopping never pops.
  */
 @Composable
 internal fun TorAwareHeaderIcon(
@@ -220,64 +252,13 @@ internal fun TorAwareHeaderIcon(
     isProgress: Boolean,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-) {
-    val progressFade by animateFloatAsState(
-        targetValue = if (isProgress) 1f else 0f,
-        animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
-        label = "torGlowFade"
-    )
-    val pulse = if (progressFade > 0.01f) {
-        val transition = rememberInfiniteTransition(label = "torGlow")
-        transition.animateFloat(
-            initialValue = 0.42f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "torGlowPulse"
-        ).value
-    } else {
-        1f
-    }
-
-    // Fixed layout footprint = icon size. Glow is drawn larger via requiredSize so it never
-    // pushes neighbouring text when the pulse starts/stops.
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.size(HeaderIconSize)
-    ) {
-        if (progressFade > 0.01f) {
-            val glowBrush = remember(tint) {
-                Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to tint.copy(alpha = 0.55f),
-                        0.45f to tint.copy(alpha = 0.22f),
-                        1.0f to Color.Transparent,
-                    )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .requiredSize(HeaderIconSize + 14.dp)
-                    .graphicsLayer { alpha = pulse * 0.85f * progressFade }
-                    .background(glowBrush)
-            )
-        }
-        Icon(
-            imageVector = imageVector,
-            contentDescription = contentDescription,
-            modifier = Modifier
-                .size(HeaderIconSize)
-                .graphicsLayer {
-                    // Idle = solid; in-progress = breathing opacity, lerped by [progressFade].
-                    val breathing = 0.55f + pulse * 0.45f
-                    alpha = 1f - progressFade * (1f - breathing)
-                },
-            tint = tint
-        )
-    }
-}
+) = TorAwareHeaderIcon(
+    painter = rememberVectorPainter(imageVector),
+    tint = tint,
+    isProgress = isProgress,
+    contentDescription = contentDescription,
+    modifier = modifier,
+)
 
 /** Painter-resource counterpart used by the extracted Figma SVG family. */
 @Composable
@@ -291,43 +272,52 @@ internal fun TorAwareHeaderIcon(
     val progressFade by animateFloatAsState(
         targetValue = if (isProgress) 1f else 0f,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
-        label = "torPainterGlowFade"
+        label = "headerProgressFade"
     )
-    val pulse = if (progressFade > 0.01f) {
-        val transition = rememberInfiniteTransition(label = "torPainterGlow")
-        transition.animateFloat(
-            initialValue = 0.42f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "torPainterGlowPulse"
-        ).value
-    } else {
-        1f
-    }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(HeaderIconSize)
     ) {
-        if (progressFade > 0.01f) {
-            val glowBrush = remember(tint) {
-                Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to tint.copy(alpha = 0.55f),
-                        0.45f to tint.copy(alpha = 0.22f),
-                        1.0f to Color.Transparent,
-                    )
+        val glyphAlpha = if (progressFade > 0.01f) {
+            val transition = rememberInfiniteTransition(label = "headerProgress")
+            val turn = transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(durationMillis = 1600, easing = LinearEasing)),
+                label = "headerProgressTurn"
+            )
+            val breath = transition.animateFloat(
+                initialValue = 0.6f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "headerProgressBreath"
+            )
+            Canvas(
+                Modifier
+                    .requiredSize(HeaderIconSize + 12.dp)
+                    .graphicsLayer {
+                        rotationZ = turn.value
+                        alpha = progressFade
+                    }
+            ) {
+                val stroke = 1.5.dp.toPx()
+                drawArc(
+                    color = tint,
+                    startAngle = -90f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(stroke / 2f, stroke / 2f),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .requiredSize(HeaderIconSize + 14.dp)
-                    .graphicsLayer { alpha = pulse * 0.85f * progressFade }
-                    .background(glowBrush)
-            )
+            breath
+        } else {
+            null
         }
         Icon(
             painter = painter,
@@ -335,8 +325,8 @@ internal fun TorAwareHeaderIcon(
             modifier = Modifier
                 .size(HeaderIconSize)
                 .graphicsLayer {
-                    val breathing = 0.55f + pulse * 0.45f
-                    alpha = 1f - progressFade * (1f - breathing)
+                    // Idle = solid; in progress = breathing opacity, lerped by [progressFade].
+                    alpha = 1f - progressFade * (1f - (glyphAlpha?.value ?: 1f))
                 },
             tint = tint
         )
@@ -347,7 +337,7 @@ internal fun TorAwareHeaderIcon(
  * Noise session status for private-chat headers.
  *
  * Same visual language as the main header's Tor-aware globe: tint cross-fades between states,
- * and a soft radial glow pulse while the handshake is in flight. The glyph itself is the open
+ * and a thin turning arc while the handshake is in flight. The glyph itself is the open
  * lock until a session is established (or fails), then the closed lock — both share the same
  * baseline so a [Crossfade] reads as the shackle settling shut rather than an icon swap.
  */
@@ -393,7 +383,7 @@ fun NoiseSessionIcon(
     // Match the tint wash so open → closed and grey → orange → green land together.
     val lockTransitionMs = 480
 
-    val animatedTint by animateColorAsState(
+    val animatedTint by animatePaperColorAsState(
         targetValue = targetTint,
         animationSpec = tween(durationMillis = lockTransitionMs, easing = FastOutSlowInEasing),
         label = "noiseSessionTint"
@@ -541,21 +531,24 @@ fun ConversationHeaderStatus(
     )
 }
 
+/**
+ * The user's own nickname, edited in place.
+ *
+ * At rest it shows the start of the name and ends in an ellipsis when there is no room for all of
+ * it; while editing, the field itself scrolls with the cursor.
+ */
 @Composable
 fun NicknameEditor(
     value: String,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalPaperPalette.current
     val focusManager = LocalFocusManager.current
-    val scrollState = rememberScrollState()
-    
-    // Auto-scroll to end when text changes (simulates cursor following)
-    LaunchedEffect(value) {
-        scrollState.animateScrollTo(scrollState.maxValue)
-    }
-    
+    var isFocused by remember { mutableStateOf(false) }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -563,13 +556,13 @@ fun NicknameEditor(
         Text(
             text = stringResource(R.string.at_symbol),
             style = HeaderTitleStyle,
-            color = LocalPaperPalette.current.inkFaint
+            color = palette.inkFaint
         )
 
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            textStyle = HeaderTitleStyle.copy(color = LocalPaperPalette.current.ink),
+            textStyle = HeaderTitleStyle.copy(color = palette.ink),
             cursorBrush = SolidColor(colorScheme.primary),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -578,10 +571,26 @@ fun NicknameEditor(
                     focusManager.clearFocus()
                 }
             ),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.graphicsLayer { alpha = if (isFocused) 1f else 0f }) { field() }
+                    if (!isFocused) {
+                        Text(
+                            text = value,
+                            style = HeaderTitleStyle,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // The field underneath already speaks the name.
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
+                }
+            },
             modifier = Modifier
-                .weight(1f)
-                .widthIn(max = 150.dp)
-                .horizontalScroll(scrollState)
+                .weight(1f, fill = false)
+                .focusRequester(focusRequester)
+                .onFocusChanged { isFocused = it.isFocused }
         )
     }
 }
@@ -619,7 +628,7 @@ fun PeerCounter(
 
     // Peers come and go constantly; fading the tint avoids a flicker every time the count
     // crosses zero.
-    val animatedCountColor by animateColorAsState(
+    val animatedCountColor by animatePaperColorAsState(
         targetValue = countColor,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "peerCountColor"
@@ -738,7 +747,7 @@ private fun ChannelHeader(
         leadingIconRes = R.drawable.ic_spec_chat_bubbles,
         leadingIconTint = colorScheme.primary,
         leadingContentDescription = null,
-        title = "#${channel.removePrefix("#")}",
+        title = RtlBidiHelper.isolateLtr("#${channel.removePrefix("#")}"),
         onTitleClick = onSidebarClick
     )
 }
@@ -766,10 +775,43 @@ private fun MainHeader(
     val bridgeUiState by viewModel.bridgeUiState.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val crowdingMode = headerCrowdingMode(
-            availableWidth = maxWidth,
-            fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        )
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer()
+        fun textWidth(text: String, style: TextStyle): Dp = with(density) {
+            textMeasurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toDp()
+        }
+        val joinedPrefix = stringResource(R.string.channel_count_prefix)
+        val channelLabel = locationChannelLabel(selectedLocationChannel)
+        val peopleCount = if (selectedLocationChannel is com.bitchat.android.geohash.ChannelID.Location) {
+            geohashPeople.size
+        } else {
+            connectedPeers.count { it != viewModel.myPeerID }
+        }
+        val bridgedCount = bridgeUiState.participants.size.takeIf {
+            it > 0 && selectedLocationChannel !is com.bitchat.android.geohash.ChannelID.Location
+        }
+        val crowdingMode = remember(
+            maxWidth, density, nickname, channelLabel, peopleCount, bridgedCount,
+            joinedChannels.size, hasUnreadPrivateMessages.isNotEmpty(),
+        ) {
+            headerCrowdingMode(
+                availableWidth = maxWidth,
+                fontScale = density.fontScale,
+                nicknameWidth = textWidth(nickname, HeaderTitleStyle),
+                // Pill padding, the icon buttons, then the people cluster (padding, glyph, count).
+                actionsWidth = 4.dp +
+                    HeaderTapTarget * (if (hasUnreadPrivateMessages.isNotEmpty()) 3 else 2) +
+                    18.dp + HeaderIconSize + textWidth(peopleCount.toString(), HeaderCountStyle) +
+                    (bridgedCount?.let { 27.dp + textWidth(it.toString(), HeaderCountStyle) } ?: 0.dp),
+                channelLabelWidth = minOf(textWidth(channelLabel, HeaderChannelStyle), HeaderChannelLabelMaxWidth),
+                joinedCountWidth = if (joinedChannels.isEmpty()) {
+                    0.dp
+                } else {
+                    6.dp + textWidth(joinedPrefix + joinedChannels.size, HeaderCountStyle)
+                },
+            )
+        }
+        val nicknameFocus = remember { FocusRequester() }
 
         Row(
             modifier = Modifier
@@ -787,26 +829,34 @@ private fun MainHeader(
             )
 
             // Nudge toward the brand glyph: the 44.dp tap target leaves more optical gap than the
-            // spacing between the mark and path label.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // spacing between the mark and path label. The whole slot starts editing, not only the
+            // letters of a short name.
+            Box(
+                contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .weight(1f)
                     .offset(x = (-6).dp)
+                    .pointerInput(Unit) { detectTapGestures { nicknameFocus.requestFocus() } }
             ) {
-                Text(
-                    text = "/",
-                    style = HeaderTitleStyle,
-                    // A separator, not content: hairline-quiet so the name leads.
-                    color = palette.inkFaint.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(end = 2.dp)
-                )
+                // `/@name` is a path, written left to right in every language.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "/",
+                            style = HeaderTitleStyle,
+                            // A separator, not content: hairline-quiet so the name leads.
+                            color = palette.inkFaint.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(end = 2.dp)
+                        )
 
-                NicknameEditor(
-                    value = nickname,
-                    onValueChange = onNicknameChange,
-                    modifier = Modifier.weight(1f)
-                )
+                        NicknameEditor(
+                            value = nickname,
+                            onValueChange = onNicknameChange,
+                            focusRequester = nicknameFocus,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+                }
             }
 
             // Order, left to right: unread DMs, place feed, channel, people. This cluster is measured
@@ -894,6 +944,24 @@ private fun PlaceFeedButton(onClick: () -> Unit) {
     }
 }
 
+/** Channel names in the header pill: machine values, so mono. */
+private val HeaderChannelStyle = PaperType.monoValue.copy(
+    fontWeight = FontWeight.Medium,
+    // `#u4pr` reads left to right in every language.
+    textDirection = TextDirection.Ltr,
+)
+
+private val HeaderChannelLabelMaxWidth = 88.dp
+
+@Composable
+private fun locationChannelLabel(channel: com.bitchat.android.geohash.ChannelID?): String = when (channel) {
+    // Geohashes keep the '#' because that is how they are written and typed everywhere else.
+    is com.bitchat.android.geohash.ChannelID.Location -> "#${channel.channel.geohash}"
+    // The local mesh is not a hashtag channel, and the mesh glyph already says what it is,
+    // so it is plain "mesh".
+    else -> stringResource(R.string.mesh_label)
+}
+
 /**
  * Current channel indicator: a globe for geohash channels, a mesh glyph for the local mesh.
  *
@@ -913,13 +981,7 @@ private fun LocationChannelsButton(
     val selectedChannel by viewModel.selectedLocationChannel.collectAsStateWithLifecycle()
 
     val isLocation = selectedChannel is com.bitchat.android.geohash.ChannelID.Location
-    val badgeText = when (val channel = selectedChannel) {
-        // Geohashes keep the '#' because that is how they are written and typed everywhere else.
-        is com.bitchat.android.geohash.ChannelID.Location -> "#${channel.channel.geohash}"
-        // The local mesh is not a hashtag channel, and the mesh glyph already says what it is,
-        // so it is plain "mesh".
-        else -> stringResource(R.string.mesh_label)
-    }
+    val badgeText = locationChannelLabel(selectedChannel)
     val channelColor = if (isLocation) LocalPaperPalette.current.ink else LocalPaperPalette.current.accentGreen
     // Tor status only tints the globe (location channels). The local mesh stays blue.
     val torVisual = if (isLocation) {
@@ -962,11 +1024,11 @@ private fun LocationChannelsButton(
         if (showLabel) {
             Text(
                 text = badgeText,
-                style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium),
+                style = HeaderChannelStyle,
                 color = channelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 88.dp)
+                modifier = Modifier.widthIn(max = HeaderChannelLabelMaxWidth)
             )
         }
     }

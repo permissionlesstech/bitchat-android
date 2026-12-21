@@ -96,6 +96,8 @@
     <string name="group_unavailable" tools:ignore="MissingTranslation">this private group is not available</string>
     <string name="group_send_failed" tools:ignore="MissingTranslation">the message could not be encrypted</string>
     <string name="group_media_voice_only" tools:ignore="MissingTranslation">groups can carry voice notes, but no other files yet</string>
+    <string name="message_not_delivered_retry" tools:ignore="MissingTranslation">Not delivered · Tap to retry</string>
+    <string name="media_retry_file_gone" tools:ignore="MissingTranslation">Can’t send again: the file is no longer on this phone.</string>
     <string name="group_message_not_delivered" tools:ignore="MissingTranslation">Not delivered</string>
     <!-- Crew Mode: encrypted pins and check-ins inside private groups -->
     <string name="crew_radar_title" tools:ignore="MissingTranslation">Crew radar</string>
@@ -423,6 +425,10 @@
   <!-- About sheet: settings labels -->
   <string name="about_tor_title">Tor Network</string>
   <string name="about_difficulty">Difficulty</string>
+  <string name="pow_under_a_second" tools:ignore="MissingTranslation">under 1 second</string>
+  <string name="place_feed_settings_pow_under_a_second" tools:ignore="MissingTranslation">Under 1 second per post</string>
+  <string name="about_live_voice_title" tools:ignore="MissingTranslation">Live push-to-talk</string>
+  <string name="about_live_voice_desc" tools:ignore="MissingTranslation">Play voice bursts live on the mesh; voice notes are always sent on release</string>
   <string name="about_difficulty_value">%1$d bits • %2$s</string>
 
   <string name="about_offline_mesh_title">Offline Communication</string>
@@ -635,6 +641,7 @@
   <string name="reply_preview_photo">Photo</string>
   <string name="reply_preview_voice">Voice message</string>
   <string name="reply_preview_file">File</string>
+  <string name="action_save_photo_title" tools:ignore="MissingTranslation">Save photo</string>
   <string name="action_copy_message_title">Copy message</string>
   <string name="action_copy_message_subtitle">Copy this message to clipboard</string>
   <string name="action_block_title">Block %1$s</string>
@@ -1076,4 +1083,44 @@
     <string name="cd_bridge_scope_nearby_only">Nearby only: messages stay within local radio range</string>
     <string name="cd_bridged_message">Arrived across a mesh bridge</string>
     <string name="cd_bridged_peers">%1$d people across the bridge</string>
+
+    <!-- Offline app sharing over a hotspot -->
+    <string name="hotspot_title" tools:ignore="MissingTranslation">Share BitChat</string>
+    <string name="hotspot_intro_title" tools:ignore="MissingTranslation">Offline App Sharing</string>
+    <string name="hotspot_how_title" tools:ignore="MissingTranslation">How it works</string>
+    <string name="hotspot_how_1" tools:ignore="MissingTranslation">Your device creates a Wi-Fi hotspot</string>
+    <string name="hotspot_how_2" tools:ignore="MissingTranslation">Others connect to your hotspot</string>
+    <string name="hotspot_how_3" tools:ignore="MissingTranslation">They scan a QR code or enter a URL</string>
+    <string name="hotspot_how_4" tools:ignore="MissingTranslation">BitChat downloads directly to their device</string>
+    <string name="hotspot_permission_title" tools:ignore="MissingTranslation">Permission required</string>
+    <string name="hotspot_permission_nearby_and_network" tools:ignore="MissingTranslation">BitChat needs nearby devices and local network access to create a Wi-Fi hotspot and serve the app to connected devices.</string>
+    <string name="hotspot_permission_nearby" tools:ignore="MissingTranslation">BitChat needs nearby devices permission to create a Wi-Fi hotspot for sharing the app offline.</string>
+    <string name="hotspot_permission_location" tools:ignore="MissingTranslation">BitChat needs location permission to create a Wi-Fi hotspot. This is required by Android for Wi-Fi scanning, but no location data is collected.</string>
+    <string name="hotspot_note_title" tools:ignore="MissingTranslation">Note</string>
+    <string name="hotspot_note_body" tools:ignore="MissingTranslation">This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.</string>
+    <string name="hotspot_start" tools:ignore="MissingTranslation">Start Hotspot</string>
+    <string name="hotspot_starting" tools:ignore="MissingTranslation">Starting hotspot…</string>
+    <string name="hotspot_tab_wifi" tools:ignore="MissingTranslation">Wi-Fi</string>
+    <string name="hotspot_tab_website" tools:ignore="MissingTranslation">Website</string>
+    <string name="hotspot_active" tools:ignore="MissingTranslation">Hotspot Active</string>
+    <string name="hotspot_step_1_title" tools:ignore="MissingTranslation">Step 1: Connect to Wi-Fi</string>
+    <string name="hotspot_step_1_body" tools:ignore="MissingTranslation">Have others scan this QR code to connect:</string>
+    <string name="cd_hotspot_wifi_qr" tools:ignore="MissingTranslation">Wi-Fi QR Code</string>
+    <string name="hotspot_enter_manually" tools:ignore="MissingTranslation">Or enter manually</string>
+    <string name="hotspot_ssid" tools:ignore="MissingTranslation">Network Name (SSID)</string>
+    <string name="hotspot_step_2_title" tools:ignore="MissingTranslation">Step 2: Download BitChat</string>
+    <string name="hotspot_step_2_body" tools:ignore="MissingTranslation">After connecting to the Wi-Fi, scan this QR code:</string>
+    <string name="cd_hotspot_url_qr" tools:ignore="MissingTranslation">Website URL QR Code</string>
+    <string name="hotspot_open_in_browser" tools:ignore="MissingTranslation">Or open in browser</string>
+    <string name="hotspot_url" tools:ignore="MissingTranslation">Website URL</string>
+    <string name="hotspot_instructions_title" tools:ignore="MissingTranslation">Instructions</string>
+    <string name="hotspot_instructions_1" tools:ignore="MissingTranslation">Make sure you\'re connected to the Wi-Fi network above</string>
+    <string name="hotspot_instructions_2" tools:ignore="MissingTranslation">Open a web browser on your device</string>
+    <string name="hotspot_instructions_3" tools:ignore="MissingTranslation">Visit the URL above or scan the QR code</string>
+    <string name="hotspot_instructions_4" tools:ignore="MissingTranslation">Tap \'Download BitChat\'</string>
+    <string name="hotspot_instructions_5" tools:ignore="MissingTranslation">Install the downloaded APK</string>
+    <string name="hotspot_error_title" tools:ignore="MissingTranslation">Error</string>
+    <string name="cd_cancel_recording" tools:ignore="MissingTranslation">Cancel recording</string>
+    <string name="voice_live_label" tools:ignore="MissingTranslation">live</string>
+    <string name="file_too_large_to_send" tools:ignore="MissingTranslation">cannot send %1$s: file is too large (%2$d MB, max %3$d MB)</string>
 </resources>

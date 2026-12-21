@@ -610,11 +610,11 @@ class MainActivity : OrientationAwareActivity() {
                     false
                 )
                 if (peerID != null && navigator.popTo(ChatRoute)) {
-                    navigator.goTo(MeshPeerListRoute)
                     chatViewModel.showPrivateChatSheet(
                         peerID,
                         openCrewRadar = openCrewRadar &&
-                            com.bitchat.android.groups.GroupIds.isGroup(peerID)
+                            com.bitchat.android.groups.GroupIds.isGroup(peerID),
+                        onOpening = { navigator.goTo(MeshPeerListRoute) }
                     )
                     chatViewModel.clearNotificationsForSender(peerID)
                 }

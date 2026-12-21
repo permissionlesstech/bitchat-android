@@ -1,7 +1,7 @@
 package com.bitchat.android.core.ui.component.paper
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -181,17 +181,17 @@ fun PaperToggleRow(
     statusIndicator: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
-    val iconTint by animateColorAsState(
+    val iconTint by animatePaperColorAsState(
         targetValue = if (enabled) palette.ink else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "paperToggleIcon",
     )
-    val titleColor by animateColorAsState(
+    val titleColor by animatePaperColorAsState(
         targetValue = if (enabled) palette.ink else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "paperToggleTitle",
     )
-    val subtitleColor by animateColorAsState(
+    val subtitleColor by animatePaperColorAsState(
         targetValue = if (enabled) palette.inkMuted else palette.inkFaint,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "paperToggleSubtitle",

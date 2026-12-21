@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.ui.MediaSendingManager
+import com.bitchat.android.model.BitchatMessageType
 import android.app.Application
 import com.bitchat.android.R
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -48,6 +50,7 @@ class MessageSender @Inject constructor(
     private val groupChatSession: GroupChatSession,
     private val privateChatSession: PrivateChatSession,
     private val contactFavorites: ContactFavorites,
+    private val mediaSendingManager: MediaSendingManager,
     private val meshAccess: MeshAccess,
     private val sessionScope: ChatSessionScope
 ) : CommandHost {
@@ -107,7 +110,7 @@ class MessageSender @Inject constructor(
             MessageRouter.RouteResult.DROPPED ->
                 messageManager.updateMessageDeliveryStatus(
                     messageId,
-                    DeliveryStatus.Failed("Message could not be sent")
+                    SEND_FAILED
                 )
             else -> Unit
         }
@@ -308,6 +311,34 @@ class MessageSender @Inject constructor(
         }
     }
 
+    /**
+     * Sends a private message that failed once more, in place: it keeps its ID, so a recipient who
+     * did get it the first time will not see it twice. Media goes out as a new message, which
+     * takes the place of the failed one.
+     */
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) {
+        if (message.deliveryStatus !is DeliveryStatus.Failed || !message.isPrivate) return
+        if (message.type != BitchatMessageType.Message) {
+            mediaSendingManager.retryFailed(message, conversationPeerID)
+            return
+        }
+        sessionScope.scope.launch {
+            messageManager.updateMessageDeliveryStatus(message.id, DeliveryStatus.Sending)
+            if (GroupIds.isGroup(conversationPeerID)) {
+                if (!groupChatSession.resend(message, conversationPeerID)) {
+                    messageManager.updateMessageDeliveryStatus(message.id, SEND_FAILED)
+                }
+            } else {
+                routePrivateMessage(
+                    content = message.content,
+                    peerID = ContactDirectory.canonicalConversationId(conversationPeerID),
+                    recipientNickname = message.recipientNickname.orEmpty(),
+                    messageId = message.id
+                )
+            }
+        }
+    }
+
     private fun sendPrivateConversationMessage(
         targetPeerID: String,
         content: String,
@@ -364,12 +395,16 @@ class MessageSender @Inject constructor(
                     MessageRouter.RouteResult.DROPPED ->
                         messageManager.updateMessageDeliveryStatus(
                             messageId,
-                            DeliveryStatus.Failed("Message could not be sent")
+                            SEND_FAILED
                         )
                     else -> Unit
                 }
             }
             onAccepted(accepted)
         }
+    }
+
+    private companion object {
+        val SEND_FAILED = DeliveryStatus.Failed("Message could not be sent")
     }
 }

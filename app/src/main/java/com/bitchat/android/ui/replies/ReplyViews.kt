@@ -1,5 +1,7 @@
 package com.bitchat.android.ui.replies
 
+import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -126,7 +128,7 @@ fun QuotedMessagePreview(
         )
         Column(Modifier.padding(start = 9.dp, end = 12.dp, top = 6.dp, bottom = 7.dp)) {
             Text(
-                text = if (bubble != null) quote.quotedSender else "@${quote.quotedSender}",
+                text = if (bubble != null) quote.quotedSender else RtlBidiHelper.isolateLtr("@${quote.quotedSender}"),
                 style = nameStyle,
                 color = railColor,
                 maxLines = 1,
@@ -134,7 +136,7 @@ fun QuotedMessagePreview(
             )
             Text(
                 text = quote.quotedSnippet,
-                style = snippetStyle,
+                style = snippetStyle.copy(textDirection = TextDirection.Content),
                 color = bubble?.muted ?: palette.inkMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

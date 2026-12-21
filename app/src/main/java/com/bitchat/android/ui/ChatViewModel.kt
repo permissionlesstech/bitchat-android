@@ -234,6 +234,7 @@ class ChatViewModel @Inject constructor(
                 meshAccess = meshAccess
             )
             val conversationDirectory = ConversationDirectory(
+                application = application,
                 state = state,
                 privateChatManager = privateChatManager,
                 notificationManager = notificationManager,
@@ -256,6 +257,7 @@ class ChatViewModel @Inject constructor(
                 groupChatSession = groupChatSession,
                 privateChatSession = privateChatSession,
                 contactFavorites = contactFavorites,
+                mediaSendingManager = mediaSendingManager,
                 meshAccess = meshAccess,
                 sessionScope = sessionScope
             )
@@ -581,6 +583,9 @@ class ChatViewModel @Inject constructor(
         onAccepted: (Boolean) -> Unit = {}
     ) = messageSender.sendPrivateChatSheetComposerMessage(sheetPeerID, text, onAccepted)
 
+    fun retryFailedMessage(message: BitchatMessage, conversationPeerID: String) =
+        messageSender.retryFailedMessage(message, conversationPeerID)
+
     fun toggleReaction(message: BitchatMessage, emoji: String, conversationPeerID: String? = null) =
         messageSender.toggleReaction(message, emoji, conversationPeerID)
 
@@ -618,8 +623,11 @@ class ChatViewModel @Inject constructor(
     fun showMeshPeerList() = state.setShowMeshPeerList(true)
     fun hideMeshPeerList() = state.setShowMeshPeerList(false)
     val pendingCrewRadarPeer: StateFlow<String?> = privateChatSession.pendingCrewRadarPeer
-    fun showPrivateChatSheet(peerID: String, openCrewRadar: Boolean = false) =
-        privateChatSession.showSheet(peerID, openCrewRadar)
+    fun showPrivateChatSheet(
+        peerID: String,
+        openCrewRadar: Boolean = false,
+        onOpening: () -> Unit = {}
+    ) = privateChatSession.showSheet(peerID, openCrewRadar, onOpening)
     fun consumePendingCrewRadar(peerID: String): Boolean =
         privateChatSession.consumePendingCrewRadar(peerID)
     fun hidePrivateChatSheet() = privateChatSession.hideSheet()

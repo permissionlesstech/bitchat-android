@@ -216,8 +216,11 @@ private fun ReactionPickerOverlay(
                 val row = state.rowBounds ?: return@drawBehind
                 val origin = coordinates?.takeIf { it.isAttached }?.positionInRoot()
                     ?: return@drawBehind
-                val top = (row.top - origin.y).coerceIn(0f, size.height)
-                val bottom = (row.bottom - origin.y).coerceIn(top, size.height)
+                // Only the visible part of the row: what runs on behind the header or composer
+                // must not cut a lit strip out of them.
+                val view = state.viewport ?: row
+                val top = (maxOf(row.top, view.top) - origin.y).coerceIn(0f, size.height)
+                val bottom = (minOf(row.bottom, view.bottom) - origin.y).coerceIn(top, size.height)
                 val color = scrim.copy(alpha = 0.72f * progress.coerceIn(0f, 1f))
                 drawRect(color, size = Size(size.width, top))
                 drawRect(color, topLeft = Offset(0f, bottom), size = Size(size.width, size.height - bottom))
@@ -294,6 +297,19 @@ private fun ReactionPickerOverlay(
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val row = state.rowBounds?.translate(-originInRoot.x, -originInRoot.y)
                     ?: return@layout
+                if (isOpen) {
+                    // From where the row rests, so the lift does not chase its own effect.
+                    val resting = row.translate(0f, state.appliedLift)
+                    state.lift = reactionPickerLift(
+                        rowTop = resting.top,
+                        rowBottom = resting.bottom,
+                        barHeight = bar.height.toFloat(),
+                        menuHeight = menu.height.toFloat(),
+                        safeTop = safeTop,
+                        safeBottom = safeBottom,
+                        gap = margin,
+                    )
+                }
                 val placement = placeReactionPicker(
                     rowTop = row.top,
                     rowBottom = row.bottom,

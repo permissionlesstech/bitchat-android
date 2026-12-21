@@ -9,6 +9,7 @@ package com.bitchat.android.util
 object RtlBidiHelper {
 
     private const val LRI: Char = '\u2066'
+    private const val FSI: Char = '\u2068'
     private const val PDI: Char = '\u2069'
 
     /** Wraps a single LTR token in Unicode LRI/PDI isolates. */
@@ -16,4 +17,10 @@ object RtlBidiHelper {
         if (token.isEmpty()) return token
         return "$LRI$token$PDI"
     }
+
+    /**
+     * Keeps a value such as `274 m` together in the direction of its own first letter, so it
+     * reads right both untranslated and in a translation with a right-to-left unit.
+     */
+    fun isolate(value: String): String = if (value.isEmpty()) value else "$FSI$value$PDI"
 }

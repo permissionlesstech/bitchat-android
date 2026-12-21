@@ -1,5 +1,10 @@
 package com.bitchat.android.core.ui.component.sheet
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -57,12 +62,33 @@ private fun RowScope.SheetTopBarActions(
     )
 }
 
+/** Height of the soft ramp under a bar with content scrolling beneath it. */
+private val ScrollFadeHeight = 14.dp
+
+/**
+ * Lets scrolled content dissolve under a top bar instead of being cut off at its edge. Drawn past
+ * the bar's bounds, so it takes no room in the layout.
+ */
+internal fun Modifier.scrollFadeBelow(paper: Color, alpha: Float): Modifier = drawBehind {
+    if (alpha <= 0f) return@drawBehind
+    val fade = ScrollFadeHeight.toPx()
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(paper.copy(alpha = alpha), paper.copy(alpha = 0f)),
+            startY = size.height,
+            endY = size.height + fade
+        ),
+        topLeft = Offset(0f, size.height),
+        size = Size(size.width, fade)
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitchatSheetTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 0.98f,
+    backgroundAlpha: Float = 1f,
     title: @Composable () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
@@ -78,7 +104,7 @@ fun BitchatSheetTopBar(
             navigationIconContentColor = LocalPaperPalette.current.ink,
             actionIconContentColor = LocalPaperPalette.current.ink
         ),
-        modifier = modifier
+        modifier = modifier.scrollFadeBelow(LocalPaperPalette.current.paper, backgroundAlpha)
     )
 }
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,7 +112,7 @@ fun BitchatSheetTopBar(
 fun BitchatSheetCenterTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundAlpha: Float = 0.98f,
+    backgroundAlpha: Float = 1f,
     title: @Composable () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
@@ -102,7 +128,7 @@ fun BitchatSheetCenterTopBar(
             navigationIconContentColor = LocalPaperPalette.current.ink,
             actionIconContentColor = LocalPaperPalette.current.ink
         ),
-        modifier = modifier
+        modifier = modifier.scrollFadeBelow(LocalPaperPalette.current.paper, backgroundAlpha)
     )
 }
 

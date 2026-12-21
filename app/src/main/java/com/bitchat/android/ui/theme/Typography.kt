@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.theme
 
+import java.util.Locale
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -17,27 +18,45 @@ val MessageBodyTextStyle = ChatVisualTokens.MessageBodyStyle
 /** Sender label above a message group. Single line, never wraps. */
 val MessageSenderTextStyle = ChatVisualTokens.SenderStyle
 
+/** Languages whose script joins its letters, so any letter spacing tears words apart. */
+private val JoinedScriptLanguages = setOf("ar", "fa", "ur", "pa", "hi", "ne", "bn")
+
+/**
+ * This style with letter spacing only where the app's language can take it. In joined scripts it
+ * also makes a word wider than it measures, which cuts it off with an ellipsis.
+ */
+internal fun TextStyle.withSpacingFor(language: String): TextStyle =
+    if (language in JoinedScriptLanguages) copy(letterSpacing = 0.em) else this
+
+private class SpacedStyle(style: TextStyle) {
+    private val spaced = style
+    private val joined = style.withSpacingFor("ar")
+    fun current(): TextStyle = if (Locale.getDefault().language in JoinedScriptLanguages) joined else spaced
+}
+
 /**
  * Soft Paper type roles that Material's scale has no slot for.
  */
 object PaperType {
     /** Tiny uppercase mono caption: `09:16 · READ · 2 HOPS`, section headers, badges. */
-    val monoLabel = TextStyle(
+    val monoLabel: TextStyle get() = monoLabelStyle.current()
+    private val monoLabelStyle = SpacedStyle(TextStyle(
         fontFamily = BitchatFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.08.em,
-    )
+    ))
 
     /** Mono label one step up, for section headers inside sheets. */
-    val monoSection = TextStyle(
+    val monoSection: TextStyle get() = monoSectionStyle.current()
+    private val monoSectionStyle = SpacedStyle(TextStyle(
         fontFamily = BitchatFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.1.em,
-    )
+    ))
 
     /** Machine values shown inline: fingerprints, geohashes, peer IDs, sizes. */
     val monoValue = TextStyle(
@@ -48,29 +67,31 @@ object PaperType {
     )
 
     /** Screen and sheet titles. */
-    val title = TextStyle(
+    val title: TextStyle get() = titleStyle.current()
+    private val titleStyle = SpacedStyle(TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.02).em,
-    )
+    ))
 
     /** Big numbers and hero headlines (onboarding, ecash amounts). */
-    val display = TextStyle(
+    val display: TextStyle get() = displayStyle.current()
+    private val displayStyle = SpacedStyle(TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 34.sp,
         lineHeight = 40.sp,
         letterSpacing = (-0.03).em,
-    )
+    ))
 }
 
 /**
  * Material type scale in the reading face. Components that are meant to look like data (labels,
  * timestamps, IDs) opt into [PaperType] explicitly.
  */
-val Typography = Typography(
+fun paperTypography(language: String = Locale.getDefault().language) = Typography(
     displaySmall = PaperType.display,
     headlineLarge = TextStyle(
         fontFamily = PaperSansFamily,
@@ -78,21 +99,21 @@ val Typography = Typography(
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.02).em,
-    ),
+    ).withSpacingFor(language),
     headlineMedium = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.02).em,
-    ),
+    ).withSpacingFor(language),
     headlineSmall = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.015).em,
-    ),
+    ).withSpacingFor(language),
     titleLarge = PaperType.title,
     titleMedium = TextStyle(
         fontFamily = PaperSansFamily,
@@ -100,7 +121,7 @@ val Typography = Typography(
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = (-0.01).em,
-    ),
+    ).withSpacingFor(language),
     titleSmall = TextStyle(
         fontFamily = PaperSansFamily,
         fontWeight = FontWeight.SemiBold,
@@ -143,5 +164,5 @@ val Typography = Typography(
         fontSize = 10.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.06.em,
-    ),
+    ).withSpacingFor(language),
 )

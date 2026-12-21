@@ -64,7 +64,7 @@ fun AudioMessageItem(
                 )
                 Spacer(Modifier.width(5.dp))
                 com.bitchat.android.core.ui.component.paper.MonoLabel(
-                    text = "live",
+                    text = stringResource(R.string.voice_live_label),
                     color = com.bitchat.android.ui.theme.LocalPaperPalette.current.accentRed,
                     modifier = Modifier.padding(end = 10.dp)
                 )

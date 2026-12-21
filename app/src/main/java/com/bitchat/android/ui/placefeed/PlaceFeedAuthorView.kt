@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -113,7 +114,7 @@ internal fun PlaceFeedAuthorView(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Text(
-                            text = "#$suffix",
+                            text = RtlBidiHelper.isolateLtr("#$suffix"),
                             style = PaperType.monoValue,
                             color = palette.inkFaint
                         )

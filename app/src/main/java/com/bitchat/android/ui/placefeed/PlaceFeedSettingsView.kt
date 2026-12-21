@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -168,10 +169,9 @@ internal fun PlaceFeedSettingsView(
                     ) {
                         ChoiceBlock(
                             title = stringResource(R.string.about_difficulty),
-                            value = stringResource(
-                                R.string.place_feed_settings_pow_estimate,
-                                NostrProofOfWork.estimateMiningTime(powDifficulty)
-                            ),
+                            value = NostrProofOfWork.estimateMiningTime(powDifficulty)
+                                ?.let { stringResource(R.string.place_feed_settings_pow_estimate, it) }
+                                ?: stringResource(R.string.place_feed_settings_pow_under_a_second),
                             topPadding = 2.dp
                         ) {
                             PaperSegmented(
@@ -365,18 +365,20 @@ private fun ChoiceBlock(
             .padding(start = PaperSpacing.Card, end = PaperSpacing.Card, top = topPadding, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
+        // Wraps as a whole: with large text the value moves under the title.
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = palette.ink,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.padding(end = 12.dp)
             )
             if (value != null) {
-                MonoLabel(text = value, modifier = Modifier.padding(start = 12.dp))
+                MonoLabel(text = value)
             }
         }
         content()

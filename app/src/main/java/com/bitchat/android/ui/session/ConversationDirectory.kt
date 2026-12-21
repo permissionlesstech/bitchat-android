@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.session
 
+import com.bitchat.android.ui.unknownPersonLabel
+import com.bitchat.android.R
+import android.app.Application
 import android.util.Log
 import com.bitchat.android.favorites.FavoritesChangeListener
 import com.bitchat.android.favorites.FavoritesPersistenceService
@@ -54,6 +57,7 @@ private data class ConversationLiveIdentityState(
  */
 @ActivityRetainedScoped
 class ConversationDirectory @Inject constructor(
+    private val application: Application,
     private val state: ChatState,
     private val privateChatManager: PrivateChatManager,
     private val notificationManager: NotificationManager,
@@ -142,7 +146,8 @@ class ConversationDirectory @Inject constructor(
                 AppStateStore.isPrivateMessageRead(message.id) ||
                     seenMessageStore.hasBeenReadLocally(message.id)
             },
-            persistedUnreadCounts = unreadCounts
+            persistedUnreadCounts = unreadCounts,
+            unnamedLabel = unknownPersonLabel(application)
         ).map { summary ->
             val resolution = ContactDirectory.resolve(summary.conversationID)
             val resolvedNostrPubkey = summary.nostrPubkey

@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.model.remoteMedia
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -184,7 +186,7 @@ internal class MessageUserActions(
             onStartGeohashDm = viewModel::startGeohashDM,
             onStartGeohashDmByShortId = viewModel::startGeohashDMByShortId,
             onStartGeohashDmByNickname = viewModel::startGeohashDMByNickname,
-            onShowMeshPrivateChat = viewModel::showPrivateChatSheet
+            onShowMeshPrivateChat = { viewModel.showPrivateChatSheet(it) }
         )
     }
 
@@ -297,14 +299,22 @@ internal fun messageMenuActions(
         },
         icon = PaperIcons.Copy
     ) else null
+    val context = LocalContext.current
+    val save = if (message.type == BitchatMessageType.Image && message.remoteMedia == null) MessageMenuAction(
+        title = stringResource(R.string.action_save_photo_title),
+        color = colorScheme.onSurface,
+        onClick = { com.bitchat.android.ui.media.saveImageToDownloads(context, message.content.trim()) },
+        icon = PaperIcons.Download
+    ) else null
     val myNickname by viewModel.nickname.collectAsState()
-    if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(reply, copy)
+    if (!aboutAuthor || message.sender == myNickname) return listOfNotNull(reply, copy, save)
 
     val (nickname, _) = splitSuffix(message.sender)
     val actions = MessageUserActions(viewModel, nickname, message)
     return listOfNotNull(
         reply,
         copy,
+        save,
         if (actions.canSendPrivateMessage) {
             MessageMenuAction(
                 title = stringResource(R.string.action_private_message_title, nickname),

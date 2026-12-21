@@ -1,8 +1,8 @@
 package com.bitchat.android.ui.reactions.emoji
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -320,7 +320,7 @@ private fun EmojiSearchField(
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     // A white pill lifted off the paper; focus draws a fine ink rim around it.
-    val outline by animateColorAsState(
+    val outline by animatePaperColorAsState(
         if (focused) palette.action.copy(alpha = 0.65f) else palette.action.copy(alpha = 0f),
         tween(BitchatMotion.QUICK_MS),
         label = "searchOutline",
@@ -439,7 +439,7 @@ private fun CategoryTabs(
         Row(Modifier.fillMaxSize()) {
             content.categories.forEachIndexed { index, category ->
                 val isSelected = index == selected
-                val tint by animateColorAsState(
+                val tint by animatePaperColorAsState(
                     if (isSelected) palette.ink else palette.inkFaint,
                     tween(BitchatMotion.QUICK_MS),
                     label = "tabTint",

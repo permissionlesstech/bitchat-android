@@ -74,6 +74,7 @@ internal fun WalkieRiver(
         TextStyle(fontFamily = colors.nameFont, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
     }
     val labelCache = remember(labelStyle) { HashMap<String, TextLayoutResult>() }
+    val named = remember { HashSet<String>() }
     val additive = colors.isDark && !colors.isFlat
 
     // Offscreen, so overlapping voices add up against each other rather than against the screen.
@@ -156,8 +157,10 @@ internal fun WalkieRiver(
                 column--
             }
 
-            // One flag per stretch, newest first; a flag that would collide with a newer one waits.
+            // One flag per stretch, newest first. A flag that would collide with a newer one waits,
+            // unless it is the only name its speaker has on screen: then it moves aside.
             var occupiedLeft = Float.MAX_VALUE
+            named.clear()
             for (run in buffer.runs(oldestVisible, LABEL_MERGE_GAP)) {
                 val style = buffer.voiceKey(run.voice)?.let(styleOf) ?: continue
                 if (style.alpha <= 0f) continue
@@ -185,8 +188,11 @@ internal fun WalkieRiver(
                 val padH = 6.dp.toPx()
                 val pillWidth = layout.size.width + padH * 2f
                 val pillHeight = layout.size.height + 3.dp.toPx()
-                val pillX = runLeft.coerceAtLeast(left).coerceAtMost((runRight - pillWidth).coerceAtLeast(left))
-                if (pillX + pillWidth > occupiedLeft - 4.dp.toPx()) continue
+                val ownX = runLeft.coerceAtLeast(left).coerceAtMost((runRight - pillWidth).coerceAtLeast(left))
+                val freeX = occupiedLeft - 4.dp.toPx() - pillWidth
+                val pillX = minOf(ownX, freeX)
+                if (pillX < ownX && (style.label in named || pillX < left)) continue
+                named += style.label
                 occupiedLeft = pillX
                 val pillY = 4.dp.toPx()
 
@@ -201,7 +207,8 @@ internal fun WalkieRiver(
                 }
                 val stemBottom = mid - (stemLevel.pow(0.8f) * maxHeight * if (style.ghost) 0.3f else 0.5f) - 3.dp.toPx()
                 val stemTop = pillY + pillHeight
-                if (stemBottom > stemTop + 2.dp.toPx() && !style.ghost) {
+                val isAtStretch = stemX <= pillX + pillWidth
+                if (stemBottom > stemTop + 2.dp.toPx() && !style.ghost && isAtStretch) {
                     drawLine(
                         color = ink.copy(alpha = 0.6f * fade),
                         start = Offset(stemX, stemTop),

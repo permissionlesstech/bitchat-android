@@ -1,10 +1,10 @@
 package com.bitchat.android.ui.walkie
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -475,7 +475,7 @@ fun WalkieTalkieContent(
             if (!riverActive && river.isQuiet(now, RIVER_DRAIN_MS)) break
         }
     }
-    val nowColor by animateColorAsState(
+    val nowColor by animatePaperColorAsState(
         targetValue = when {
             keyMode == KeyMode.CANCEL_ARMED -> colorScheme.error
             isTransmitting -> palette.accentOrange
@@ -727,7 +727,8 @@ private fun AloneCopy() {
 /**
  * "● detail" under the rail: a link lamp and, for #mesh, how many people are nearby. While the rail
  * is dragged the name of the chip under the centre appears, so you can read where you will land
- * before letting go. While no one is around only the amber lamp shows.
+ * before letting go. A lamp with no words beside it would say nothing, so while no one is around
+ * the line stays empty and the screen above does the telling.
  */
 @Composable
 private fun ChannelLine(
@@ -741,7 +742,7 @@ private fun ChannelLine(
     val colorScheme = MaterialTheme.colorScheme
     val palette = LocalPaperPalette.current
     val tertiary = palette.inkFaint
-    val dotColor by animateColorAsState(
+    val dotColor by animatePaperColorAsState(
         targetValue = when (lamp) {
             LinkLamp.LIVE -> palette.accentGreen
             LinkLamp.SEARCHING -> palette.accentOrange
@@ -766,14 +767,16 @@ private fun ChannelLine(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .graphicsLayer { alpha = dotAlpha }
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-        Spacer(Modifier.width(8.dp))
+        if (showName || detail.isNotEmpty()) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { alpha = dotAlpha }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         if (showName) {
             AnimatedContent(
                 targetState = Triple(name, color, isPrivate),

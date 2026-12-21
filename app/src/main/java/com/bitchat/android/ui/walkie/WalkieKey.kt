@@ -1,6 +1,6 @@
 package com.bitchat.android.ui.walkie
 
-import androidx.compose.animation.animateColorAsState
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -164,7 +164,7 @@ internal fun WalkieKey(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 700f),
         label = "walkieKeyCancel"
     )
-    val glowColor by animateColorAsState(accent, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieKeyAccent")
+    val glowColor by animatePaperColorAsState(accent, tween(BitchatMotion.EMPHASIZED_MS), label = "walkieKeyAccent")
 
     // The level ring follows the microphone while on air.
     val meter = remember { Animatable(0f) }
@@ -269,7 +269,7 @@ internal fun WalkieKey(
         }
 
         val danger = MaterialTheme.colorScheme.error
-        val valueColor by animateColorAsState(
+        val valueColor by animatePaperColorAsState(
             targetValue = when {
                 mode == KeyMode.CANCEL_ARMED -> danger
                 transmitting -> MaterialTheme.colorScheme.onSurface

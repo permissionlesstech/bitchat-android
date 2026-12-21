@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -675,7 +676,7 @@ private fun SelectionSummary(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (geohash.isNotEmpty()) "#$geohash" else "…",
+                    text = if (geohash.isNotEmpty()) RtlBidiHelper.isolateLtr("#$geohash") else "…",
                     style = PaperType.monoValue,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp,
@@ -821,7 +822,7 @@ private fun ChannelRow(
             PaperDot(color = markerColor(channel.messages, colors), size = 10.dp)
         }
         Text(
-            text = "#${channel.geohash}",
+            text = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
             style = PaperType.monoValue,
             fontWeight = FontWeight.Medium,
             fontSize = 15.sp,

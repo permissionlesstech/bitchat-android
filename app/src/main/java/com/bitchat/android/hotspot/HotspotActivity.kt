@@ -202,7 +202,7 @@ private fun HotspotTopBar(onClose: () -> Unit) {
     ) {
         BackButton(onClick = onClose)
         Text(
-            text = "Share BitChat",
+            text = stringResource(R.string.hotspot_title),
             style = PaperType.title,
             color = palette.ink,
             modifier = Modifier.semantics { heading() }
@@ -294,19 +294,19 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             PaperHeroIcon(icon = PaperIcons.RadioTower)
 
             Text(
-                text = "Offline App Sharing",
+                text = stringResource(R.string.hotspot_intro_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.ink,
                 textAlign = TextAlign.Center
             )
 
             StepsGroup(
-                title = "How it works",
+                title = stringResource(R.string.hotspot_how_title),
                 steps = listOf(
-                    "Your device creates a Wi-Fi hotspot",
-                    "Others connect to your hotspot",
-                    "They scan a QR code or enter a URL",
-                    "BitChat downloads directly to their device",
+                    stringResource(R.string.hotspot_how_1),
+                    stringResource(R.string.hotspot_how_2),
+                    stringResource(R.string.hotspot_how_3),
+                    stringResource(R.string.hotspot_how_4),
                 )
             )
 
@@ -314,23 +314,23 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
             if (!permissionState.allPermissionsGranted && permissionState.shouldShowRationale) {
                 PaperCallout(
                     icon = PaperIcons.Info,
-                    title = "Permission required",
+                    title = stringResource(R.string.hotspot_permission_title),
                     iconTint = palette.ink,
                     body = when {
                         Build.VERSION.SDK_INT >= HotspotPermissions.ANDROID_17_API_LEVEL ->
-                            "BitChat needs nearby devices and local network access to create a Wi-Fi hotspot and serve the app to connected devices."
+                            stringResource(R.string.hotspot_permission_nearby_and_network)
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                            "BitChat needs nearby devices permission to create a Wi-Fi hotspot for sharing the app offline."
+                            stringResource(R.string.hotspot_permission_nearby)
                         else ->
-                            "BitChat needs location permission to create a Wi-Fi hotspot. This is required by Android for Wi-Fi scanning, but no location data is collected."
+                            stringResource(R.string.hotspot_permission_location)
                     }
                 )
             }
 
             PaperCallout(
                 icon = PaperIcons.CircleAlert,
-                title = "Note",
-                body = "This will create a Wi-Fi hotspot on your device. Your current Wi-Fi connection may be interrupted.",
+                title = stringResource(R.string.hotspot_note_title),
+                body = stringResource(R.string.hotspot_note_body),
                 iconTint = palette.accentOrange
             )
         }
@@ -339,7 +339,7 @@ fun IntroScreen(onStartHotspot: () -> Unit) {
         PaperButton(
             // Starting the hotspot is the user's action. Android will ask for the required
             // permission only when it has not already been granted.
-            text = "Start Hotspot",
+            text = stringResource(R.string.hotspot_start),
             onClick = {
                 // Check permission before starting hotspot
                 if (permissionState.allPermissionsGranted) {
@@ -377,7 +377,7 @@ fun LoadingScreen() {
                 strokeWidth = 3.dp
             )
             Text(
-                text = "Starting hotspot...",
+                text = stringResource(R.string.hotspot_starting),
                 style = MaterialTheme.typography.bodyLarge,
                 color = palette.inkMuted
             )
@@ -389,7 +389,7 @@ fun LoadingScreen() {
 fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
     val palette = LocalPaperPalette.current
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Wi-Fi", "Website")
+    val tabs = listOf(stringResource(R.string.hotspot_tab_wifi), stringResource(R.string.hotspot_tab_website))
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -411,7 +411,7 @@ fun ActiveHotspotScreen(state: HotspotViewModel.HotspotState.Active) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Hotspot Active",
+                        text = stringResource(R.string.hotspot_active),
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.ink
                     )
@@ -505,8 +505,8 @@ fun WifiTabContent(ssid: String, password: String) {
         verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
     ) {
         StepHeading(
-            title = "Step 1: Connect to Wi-Fi",
-            body = "Have others scan this QR code to connect:"
+            title = stringResource(R.string.hotspot_step_1_title),
+            body = stringResource(R.string.hotspot_step_1_body)
         )
 
         // QR Code
@@ -516,12 +516,12 @@ fun WifiTabContent(ssid: String, password: String) {
         }
 
         if (wifiQr != null) {
-            QrFigure(bitmap = wifiQr, contentDescription = "Wi-Fi QR Code")
+            QrFigure(bitmap = wifiQr, contentDescription = stringResource(R.string.cd_hotspot_wifi_qr))
         }
 
-        PaperGroup(title = "Or enter manually") {
+        PaperGroup(title = stringResource(R.string.hotspot_enter_manually)) {
             CredentialRow(
-                label = "Network Name (SSID)",
+                label = stringResource(R.string.hotspot_ssid),
                 value = ssid,
                 onCopy = {
                     clipboardManager.setText(AnnotatedString(ssid))
@@ -529,7 +529,7 @@ fun WifiTabContent(ssid: String, password: String) {
             )
             PaperDivider(startInset = PaperSpacing.Card)
             CredentialRow(
-                label = "Password",
+                label = stringResource(R.string.channel_password_hint),
                 value = password,
                 onCopy = {
                     clipboardManager.setText(AnnotatedString(password))
@@ -553,8 +553,8 @@ fun WebsiteTabContent(ipAddress: String, port: Int) {
         verticalArrangement = Arrangement.spacedBy(PaperSpacing.Group)
     ) {
         StepHeading(
-            title = "Step 2: Download BitChat",
-            body = "After connecting to the Wi-Fi, scan this QR code:"
+            title = stringResource(R.string.hotspot_step_2_title),
+            body = stringResource(R.string.hotspot_step_2_body)
         )
 
         // QR Code
@@ -564,13 +564,13 @@ fun WebsiteTabContent(ipAddress: String, port: Int) {
         }
 
         if (urlQr != null) {
-            QrFigure(bitmap = urlQr, contentDescription = "Website URL QR Code")
+            QrFigure(bitmap = urlQr, contentDescription = stringResource(R.string.cd_hotspot_url_qr))
         }
 
         // URL
-        PaperGroup(title = "Or open in browser") {
+        PaperGroup(title = stringResource(R.string.hotspot_open_in_browser)) {
             CredentialRow(
-                label = "Website URL",
+                label = stringResource(R.string.hotspot_url),
                 value = url,
                 onCopy = {
                     clipboardManager.setText(AnnotatedString(url))
@@ -579,13 +579,13 @@ fun WebsiteTabContent(ipAddress: String, port: Int) {
         }
 
         StepsGroup(
-            title = "Instructions",
+            title = stringResource(R.string.hotspot_instructions_title),
             steps = listOf(
-                "Make sure you're connected to the Wi-Fi network above",
-                "Open a web browser on your device",
-                "Visit the URL above or scan the QR code",
-                "Tap 'Download BitChat'",
-                "Install the downloaded APK",
+                stringResource(R.string.hotspot_instructions_1),
+                stringResource(R.string.hotspot_instructions_2),
+                stringResource(R.string.hotspot_instructions_3),
+                stringResource(R.string.hotspot_instructions_4),
+                stringResource(R.string.hotspot_instructions_5),
             )
         )
     }
@@ -620,7 +620,7 @@ private fun CredentialRow(
         }
         PaperIconButton(
             icon = PaperIcons.Copy,
-            contentDescription = "Copy",
+            contentDescription = stringResource(R.string.fingerprint_copy),
             onClick = onCopy,
             flat = true,
             iconSize = 21.dp
@@ -647,7 +647,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Error",
+            text = stringResource(R.string.hotspot_error_title),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.ink
         )
@@ -664,7 +664,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         PaperButton(
-            text = "Try Again",
+            text = stringResource(R.string.try_again),
             onClick = onRetry,
             modifier = Modifier.fillMaxWidth()
         )
@@ -672,7 +672,7 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         PaperButton(
-            text = "Close",
+            text = stringResource(R.string.close_plain),
             onClick = onClose,
             style = PaperButtonStyle.Text,
             modifier = Modifier.fillMaxWidth()

@@ -1,6 +1,7 @@
 package com.bitchat.android.ui.reactions
 
-import androidx.compose.animation.animateColorAsState
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
@@ -72,7 +73,7 @@ fun ReactionChips(
                 // Keyed, so when an earlier chip goes away its colour animation does not pass to
                 // the chip that slides into its place.
                 key(reaction.emoji) {
-                    val bg by animateColorAsState(
+                    val bg by animatePaperColorAsState(
                         if (reaction.isMine) palette.selfBubble else palette.card,
                         tween(BitchatMotion.QUICK_MS),
                         label = "reactionBg",
@@ -103,9 +104,10 @@ fun ReactionChips(
                                     onToggle(reaction.emoji)
                                 },
                             )
-                            .height(26.dp)
+                            // Grows with the font size, which would otherwise clip the emoji.
+                            .heightIn(min = 26.dp)
                             .widthIn(min = 36.dp, max = 120.dp)
-                            .padding(horizontal = 9.dp),
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                     ) {
                         Text(
                             text = reaction.emoji,

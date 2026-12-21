@@ -1,5 +1,8 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.style.TextDirection
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import com.bitchat.android.core.ui.component.paper.PaperDot
 import com.bitchat.android.core.ui.component.paper.PaperElevation
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -15,7 +18,6 @@ import com.bitchat.android.ui.theme.BitchatFontFamily
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -259,7 +261,7 @@ internal fun ComposerActionSurface(
     val palette = LocalPaperPalette.current
     val accent = if (activeColor == Color.Unspecified) palette.action else activeColor
 
-    val container by animateColorAsState(
+    val container by animatePaperColorAsState(
         targetValue = if (isActive) accent else accent.copy(alpha = 0f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonContainer"
@@ -269,7 +271,7 @@ internal fun ComposerActionSurface(
         palette.accentOrange -> palette.onAccentOrange
         else -> palette.onAction
     }
-    val tint by animateColorAsState(
+    val tint by animatePaperColorAsState(
         targetValue = if (isActive) activeTint else palette.inkMuted,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "composerButtonTint"
@@ -390,7 +392,7 @@ fun MessageInput(
 
     // Recording is the one state worth shouting about, so it overrides focus. While recording
     // the outline also firms up slightly in the same fast sweep — present, but muted.
-    val borderColor by animateColorAsState(
+    val borderColor by animatePaperColorAsState(
         targetValue = when {
             isRecording -> palette.accentRed.copy(alpha = 0.55f)
             isFocused.value -> palette.action.copy(alpha = if (palette.isDark) 0.50f else 0.35f)
@@ -486,6 +488,7 @@ fun MessageInput(
                     // type into.
                     textStyle = MessageBodyTextStyle.copy(
                         color = if (cashuToken == null) palette.ink else Color.Transparent,
+                        textDirection = TextDirection.Content,
                     ),
                     cursorBrush = SolidColor(
                         if (isRecording || cashuToken != null) Color.Transparent else palette.action
@@ -816,7 +819,7 @@ private fun RecordingCancelButton(
         ) {
             Icon(
                 imageVector = PaperIcons.Close,
-                contentDescription = "Cancel recording",
+                contentDescription = stringResource(R.string.cd_cancel_recording),
                 tint = tint,
                 modifier = Modifier.size(ComposerIconSize)
             )
@@ -914,7 +917,7 @@ fun CommandSuggestionItem(
         }
 
         Text(
-            text = allCommands.joinToString(", "),
+            text = RtlBidiHelper.isolateLtr(allCommands.joinToString(", ")),
             style = PaperType.monoValue.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp),
             color = palette.ink,
         )
@@ -922,7 +925,7 @@ fun CommandSuggestionItem(
         // Show syntax if any
         suggestion.syntax?.let { syntax ->
             Text(
-                text = syntax,
+                text = RtlBidiHelper.isolateLtr(syntax),
                 style = PaperType.monoValue,
                 color = palette.inkMuted,
             )
@@ -1002,7 +1005,7 @@ fun MentionSuggestionItem(
     val palette = LocalPaperPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressedBackground by animateColorAsState(
+    val pressedBackground by animatePaperColorAsState(
         targetValue = if (isPressed) {
             userColor.copy(alpha = 0.10f)
         } else {

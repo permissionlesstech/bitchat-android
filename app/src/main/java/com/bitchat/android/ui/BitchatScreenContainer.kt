@@ -24,6 +24,11 @@ import com.bitchat.android.core.ui.component.sheet.Presentation
 fun BitchatScreenContainer(
     modifier: Modifier = Modifier,
     applySystemBarInsets: Boolean = true,
+    /**
+     * Lets a list run on behind the navigation bar instead of being cut off above it. The content
+     * adds the bar's height to its own bottom padding.
+     */
+    extendsBehindNavigationBar: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     Surface(
@@ -37,7 +42,10 @@ fun BitchatScreenContainer(
                     if (applySystemBarInsets) {
                         Modifier
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .then(
+                                if (extendsBehindNavigationBar) Modifier
+                                else Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                            )
                     } else {
                         Modifier
                     }

@@ -40,7 +40,9 @@ internal fun buildConversationSummaries(
     currentUserIdentifiers: Set<String>,
     canonicalize: (String) -> String,
     isMessageRead: (BitchatMessage) -> Boolean,
-    persistedUnreadCounts: Map<String, Int> = emptyMap()
+    persistedUnreadCounts: Map<String, Int> = emptyMap(),
+    /** Shown when no message or contact names the other side; never an internal ID. */
+    unnamedLabel: String = "Unknown"
 ): List<ConversationSummary> {
     if (privateChats.isEmpty()) return emptyList()
 
@@ -123,7 +125,7 @@ internal fun buildConversationSummaries(
             ?: latest.sender.takeIf {
                 it.isNotBlank() && it !in currentUsers && it != "system"
             }
-            ?: conversationID.take(12)
+            ?: unnamedLabel
 
         ConversationSummary(
             conversationID = conversationID,
@@ -264,7 +266,8 @@ private fun isNostrConversationKey(value: String): Boolean =
 private fun BitchatMessage.conversationPreview(): String {
     val preview = when (type) {
         // A reply previews what its author wrote, not the quote, as on iOS.
-        BitchatMessageType.Message -> com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
+        BitchatMessageType.Message -> actionLineOf(this)
+            ?: com.bitchat.android.model.MessageReplyCodec.bodyOf(content)
         else -> mediaFileName
     }
     return preview

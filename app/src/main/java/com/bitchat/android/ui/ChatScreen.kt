@@ -522,82 +522,86 @@ fun ChatInputSection(
             )
     ) {
 
-        // Command suggestions box. Opens and closes like the mention picker below, rather than
-        // popping in at full height and moving the whole conversation in one frame.
-        var retainedCommandSuggestions by remember { mutableStateOf(emptyList<CommandSuggestion>()) }
-        LaunchedEffect(commandSuggestions) {
-            if (commandSuggestions.isNotEmpty()) {
-                retainedCommandSuggestions = commandSuggestions
+        // Weighted, so the field below is measured first: with little room above the keyboard the
+        // lists give way (they scroll) and the composer keeps its full height.
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            // Command suggestions box. Opens and closes like the mention picker below, rather than
+            // popping in at full height and moving the whole conversation in one frame.
+            var retainedCommandSuggestions by remember { mutableStateOf(emptyList<CommandSuggestion>()) }
+            LaunchedEffect(commandSuggestions) {
+                if (commandSuggestions.isNotEmpty()) {
+                    retainedCommandSuggestions = commandSuggestions
+                }
             }
-        }
-        val commandPanelVisible = showCommandSuggestions && commandSuggestions.isNotEmpty()
-        AnimatedVisibility(
-            visible = commandPanelVisible,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                expandVertically(
-                    animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Bottom
-                ),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                shrinkVertically(
-                    animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Bottom
-                )
-        ) {
-            CommandSuggestionsBox(
-                suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
-                onSuggestionClick = { suggestion ->
-                    if (commandPanelVisible) onCommandSuggestionClick(suggestion)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-            )
-        }
-        // Retain the final populated list while the picker exits. The state layer clears
-        // suggestions together with visibility; without this snapshot the panel would empty and
-        // snap shut before its shrink/fade animation had a frame to run.
-        var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
-        LaunchedEffect(mentionSuggestions) {
-            if (mentionSuggestions.isNotEmpty()) {
-                retainedMentionSuggestions = mentionSuggestions
-            }
-        }
-        val mentionPickerVisible = showMentionSuggestions && mentionSuggestions.isNotEmpty()
-        val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
-            retainedMentionSuggestions
-        }
-
-        AnimatedVisibility(
-            visible = mentionPickerVisible,
-            enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
-                expandVertically(
-                    animationSpec = tween(
-                        BitchatMotion.STANDARD_MS,
-                        easing = FastOutSlowInEasing
+            val commandPanelVisible = showCommandSuggestions && commandSuggestions.isNotEmpty()
+            AnimatedVisibility(
+                visible = commandPanelVisible,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    expandVertically(
+                        animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Bottom
                     ),
-                    expandFrom = Alignment.Bottom
-                ),
-            exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
-                shrinkVertically(
-                    animationSpec = tween(
-                        BitchatMotion.QUICK_MS,
-                        easing = FastOutSlowInEasing
-                    ),
-                    shrinkTowards = Alignment.Bottom
-                )
-        ) {
-            Column {
-                MentionSuggestionsBox(
-                    suggestions = displayedMentionSuggestions,
-                    mentionPeerIdentities = mentionPeerIdentities,
-                    onSuggestionClick = { nickname ->
-                        if (mentionPickerVisible) onMentionSuggestionClick(nickname)
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                    shrinkVertically(
+                        animationSpec = tween(BitchatMotion.QUICK_MS, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                CommandSuggestionsBox(
+                    suggestions = commandSuggestions.ifEmpty { retainedCommandSuggestions },
+                    onSuggestionClick = { suggestion ->
+                        if (commandPanelVisible) onCommandSuggestionClick(suggestion)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 )
+            }
+            // Retain the final populated list while the picker exits. The state layer clears
+            // suggestions together with visibility; without this snapshot the panel would empty and
+            // snap shut before its shrink/fade animation had a frame to run.
+            var retainedMentionSuggestions by remember { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(mentionSuggestions) {
+                if (mentionSuggestions.isNotEmpty()) {
+                    retainedMentionSuggestions = mentionSuggestions
+                }
+            }
+            val mentionPickerVisible = showMentionSuggestions && mentionSuggestions.isNotEmpty()
+            val displayedMentionSuggestions = mentionSuggestions.ifEmpty {
+                retainedMentionSuggestions
+            }
+
+            AnimatedVisibility(
+                visible = mentionPickerVisible,
+                enter = fadeIn(tween(BitchatMotion.STANDARD_MS)) +
+                    expandVertically(
+                        animationSpec = tween(
+                            BitchatMotion.STANDARD_MS,
+                            easing = FastOutSlowInEasing
+                        ),
+                        expandFrom = Alignment.Bottom
+                    ),
+                exit = fadeOut(tween(BitchatMotion.QUICK_MS)) +
+                    shrinkVertically(
+                        animationSpec = tween(
+                            BitchatMotion.QUICK_MS,
+                            easing = FastOutSlowInEasing
+                        ),
+                        shrinkTowards = Alignment.Bottom
+                    )
+            ) {
+                Column {
+                    MentionSuggestionsBox(
+                        suggestions = displayedMentionSuggestions,
+                        mentionPeerIdentities = mentionPeerIdentities,
+                        onSuggestionClick = { nickname ->
+                            if (mentionPickerVisible) onMentionSuggestionClick(nickname)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                    )
+                }
             }
         }
         // Kept through the exit animation, which would otherwise have nothing left to show.

@@ -1,5 +1,9 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -7,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -162,7 +165,7 @@ fun LocationChannelsSheet(
         }
     }
     val topBarAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 0.98f else 0f,
+        targetValue = if (isScrolled) 1f else 0f,
         animationSpec = tween(BitchatMotion.EMPHASIZED_MS, easing = FastOutSlowInEasing),
         label = "topBarAlpha"
     )
@@ -186,13 +189,25 @@ fun LocationChannelsSheet(
     val selectedChannelOutsideNearby = remember(selectedChannel, nearbyChannels) {
         selectedLocationChannelOutsideNearby(selectedChannel, nearbyChannels)
     }
+    // A channel is listed once: a bookmarked one that is already on screen, nearby or as the
+    // teleported channel, shows its filled bookmark there. So saving one never moves the list.
+    val otherBookmarks = remember(
+        bookmarks, nearbyChannels, selectedChannelOutsideNearby, locationServicesEnabled
+    ) {
+        bookmarksShownSeparately(
+            bookmarks = bookmarks,
+            nearby = if (locationServicesEnabled) nearbyChannels else emptyList(),
+            teleported = selectedChannelOutsideNearby
+        )
+    }
     val showNearbyLoading = nearbyChannels.isEmpty() &&
         permissionState == LocationChannelManager.PermissionState.AUTHORIZED &&
         locationServicesEnabled
 
     if (isPresented) {
         BitchatScreenContainer(
-            modifier = modifier
+            modifier = modifier,
+            extendsBehindNavigationBar = true
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
@@ -203,7 +218,10 @@ fun LocationChannelsSheet(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding(),
-                    contentPadding = PaddingValues(top = 72.dp, bottom = 32.dp),
+                    contentPadding = PaddingValues(
+                        top = 72.dp,
+                        bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     // Mesh chapter: title + offline subtitle, then the one mesh option.
@@ -218,13 +236,15 @@ fun LocationChannelsSheet(
                             PaperCard(modifier = Modifier.fillMaxWidth()) {
                                 ChannelOptionRow(
                                     title = meshTitleWithCount(activeMeshCount),
-                                    subtitle = stringResource(
-                                        if (wifiAwareEnabled) {
-                                            R.string.location_bluetooth_wifi_subtitle
-                                        } else {
-                                            R.string.location_bluetooth_subtitle
-                                        },
-                                        meshRangeString()
+                                    subtitle = RtlBidiHelper.isolate(
+                                        stringResource(
+                                            if (wifiAwareEnabled) {
+                                                R.string.location_bluetooth_wifi_subtitle
+                                            } else {
+                                                R.string.location_bluetooth_subtitle
+                                            },
+                                            meshRangeString()
+                                        )
                                     ),
                                     subtitleIsMachineValue = false,
                                     isSelected = selectedChannel is ChannelID.Mesh,
@@ -256,7 +276,7 @@ fun LocationChannelsSheet(
                         item(key = "teleported_card") {
                             val coverage = formatGeohashCoverage(channel.geohash.length)
                             val name = bookmarkNames[channel.geohash]
-                            val subtitle = "#${channel.geohash} · $coverage" +
+                            val subtitle = coverage +
                                 (name?.let { " · ${formattedNamePrefix(channel.level)}$it" } ?: "")
                             val participantCount = geohashParticipantCounts[channel.geohash] ?: 0
                             val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
@@ -295,7 +315,7 @@ fun LocationChannelsSheet(
                         }
                     }
 
-                    if (bookmarks.isNotEmpty()) {
+                    if (otherBookmarks.isNotEmpty()) {
                         item(key = "bookmarks_card") {
                             PaperGroup(
                                 modifier = Modifier.padding(
@@ -305,13 +325,13 @@ fun LocationChannelsSheet(
                                 ),
                                 title = stringResource(R.string.bookmarked)
                             ) {
-                                bookmarks.forEachIndexed { index, gh ->
+                                otherBookmarks.forEachIndexed { index, gh ->
                                     if (index > 0) ChannelDivider()
                                     val level = geohashLevelForLength(gh.length)
                                     val channel = GeohashChannel(level = level, geohash = gh)
                                     val coverage = formatGeohashCoverage(gh.length)
                                     val name = bookmarkNames[gh]
-                                    val subtitle = "#$gh · $coverage" +
+                                    val subtitle = coverage +
                                         (name?.let { " · ${formattedNamePrefix(level)}$it" } ?: "")
                                     val participantCount = geohashParticipantCounts[gh] ?: 0
 
@@ -424,7 +444,7 @@ fun LocationChannelsSheet(
                                             val coverage = formatGeohashCoverage(channel.geohash.length)
                                             val nameBase = locationNames[channel.level]
                                             val namePart = nameBase?.let { formattedNamePrefix(channel.level) + it }
-                                            val subtitlePrefix = "#${channel.geohash} · $coverage"
+                                            val subtitlePrefix = "${RtlBidiHelper.isolateLtr("#${channel.geohash}")} · $coverage"
                                             val participantCount = geohashParticipantCounts[channel.geohash] ?: 0
                                             val isBookmarked = bookmarksStore.isBookmarked(channel.geohash)
 
@@ -743,12 +763,12 @@ private fun ChannelOptionRow(
 @Composable
 private fun ChannelRadio(selected: Boolean) {
     val palette = LocalPaperPalette.current
-    val fill by animateColorAsState(
+    val fill by animatePaperColorAsState(
         targetValue = if (selected) palette.action else Color.Transparent,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "channelRadioFill"
     )
-    val ring by animateColorAsState(
+    val ring by animatePaperColorAsState(
         targetValue = if (selected) palette.action else palette.inkFaint.copy(alpha = 0.6f),
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "channelRadioRing"
@@ -989,7 +1009,7 @@ private fun geohashHashTitleWithCount(geohash: String, participantCount: Int): S
     } else {
         ctx.resources.getQuantityString(R.plurals.people_count, participantCount, participantCount)
     }
-    return "#$geohash$TITLE_COUNT_SEP$peopleText"
+    return "${RtlBidiHelper.isolateLtr("#$geohash")}$TITLE_COUNT_SEP$peopleText"
 }
 
 private fun isChannelSelected(channel: GeohashChannel, selectedChannel: ChannelID?): Boolean {
@@ -1015,6 +1035,16 @@ internal fun selectedLocationChannelOutsideNearby(
             nearby.geohash.equals(active.geohash, ignoreCase = true)
         }
     }
+}
+
+/** The bookmarks that no other section of the channel list already shows. */
+internal fun bookmarksShownSeparately(
+    bookmarks: List<String>,
+    nearby: List<GeohashChannel>,
+    teleported: GeohashChannel?
+): List<String> {
+    val shown = (nearby + listOfNotNull(teleported)).mapTo(mutableSetOf()) { it.geohash.lowercase() }
+    return bookmarks.filterNot { it.lowercase() in shown }
 }
 
 private fun validateGeohash(geohash: String): Boolean =

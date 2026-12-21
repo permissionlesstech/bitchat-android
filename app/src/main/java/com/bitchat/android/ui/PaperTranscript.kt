@@ -1,5 +1,10 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.core.ui.component.paper.PaperShapes
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -108,6 +113,8 @@ data class PaperRowContext(
     val endsRun: Boolean = true,
     val reactions: List<MessageReaction> = emptyList(),
     val onToggleReaction: ((String) -> Unit)? = null,
+    /** Sends this message again; offered under the card once it has failed. */
+    val onRetryFailed: (() -> Unit)? = null,
 )
 
 val LocalPaperRowContext = compositionLocalOf { PaperRowContext() }
@@ -221,7 +228,8 @@ fun PaperSenderLine(
 }
 
 /**
- * Time and delivery state under a run: `09:16 ✓✓`. Failures turn warm red and say so.
+ * Time and delivery state under a run: `09:16 ✓✓`. Failures turn warm red and say so; with
+ * [onRetry] the whole label is the button that sends the message again.
  */
 @Composable
 fun PaperMessageMeta(
@@ -229,13 +237,24 @@ fun PaperMessageMeta(
     isSelf: Boolean,
     timeFormatter: SimpleDateFormat,
     modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
 ) {
     val palette = LocalPaperPalette.current
     val status = if (isSelf && message.isPrivate) message.deliveryStatus else null
     val failed = status is DeliveryStatus.Failed
     val color = if (failed) palette.accentRed else palette.inkFaint
+    val canRetry = failed && onRetry != null
     Row(
-        modifier = modifier.padding(start = 6.dp, end = 6.dp, top = 5.dp),
+        modifier = if (canRetry) {
+            modifier
+                .clip(PaperShapes.Chip)
+                .clickable(role = Role.Button, onClick = { onRetry?.invoke() })
+                .heightIn(min = 40.dp)
+                .padding(horizontal = 8.dp)
+        } else {
+            // A failure keeps some air below it, so it reads as belonging to the card above.
+            modifier.padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = if (failed) 10.dp else 0.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -252,13 +271,19 @@ fun PaperMessageMeta(
                 append(" · ").append(NumberFormat.getPercentInstance(locale).format(progress))
             }
         }
-        Text(text = text.uppercase(locale), style = PaperType.monoLabel, color = color, maxLines = 1)
+        // The retry line says what to do; when it was written matters only once it is sent.
+        if (!canRetry) {
+            Text(text = text.uppercase(locale), style = PaperType.monoLabel, color = color, maxLines = 1)
+        }
         if (failed) {
             Text(
-                text = stringResource(R.string.group_message_not_delivered).uppercase(locale),
+                text = stringResource(
+                    if (canRetry) R.string.message_not_delivered_retry else R.string.group_message_not_delivered
+                ).uppercase(locale),
                 style = PaperType.monoLabel,
                 color = color,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         } else if (status != null) {
             DeliveryStatusIcon(status = status)
@@ -372,7 +397,14 @@ fun PaperMessageFrame(
         )
         AnimatedRowSlot(
             if (endsRun || failed) {
-                { PaperMessageMeta(message = message, isSelf = isSelf, timeFormatter = timeFormatter) }
+                {
+                    PaperMessageMeta(
+                        message = message,
+                        isSelf = isSelf,
+                        timeFormatter = timeFormatter,
+                        onRetry = row.onRetryFailed,
+                    )
+                }
             } else {
                 null
             }
@@ -433,7 +465,7 @@ internal fun Modifier.maxWidthFraction(fraction: Float): Modifier = layout { mea
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/** Background narration ("Tor started"), centred and quiet. */
+/** Narration, centred and quiet: "Tor started", or a person's `/hug`. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PaperSystemLine(
@@ -441,6 +473,7 @@ fun PaperSystemLine(
     timeFormatter: SimpleDateFormat,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    text: String = message.content,
 ) {
     val palette = LocalPaperPalette.current
     val haptic = LocalHapticFeedback.current
@@ -464,7 +497,7 @@ fun PaperSystemLine(
             Spacer(Modifier.width(7.dp))
             Text(
                 text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = palette.inkMuted)) { append(message.content) }
+                    withStyle(SpanStyle(color = palette.inkMuted)) { append(text) }
                     withStyle(
                         SpanStyle(
                             color = palette.inkFaint,
@@ -476,6 +509,13 @@ fun PaperSystemLine(
                 },
                 style = ChatVisualTokens.SystemActionStyle.copy(fontFamily = PaperType.title.fontFamily),
                 textAlign = TextAlign.Center,
+            )
+        }
+        val row = LocalPaperRowContext.current
+        if (row.reactions.isNotEmpty()) {
+            ReactionChips(
+                reactions = row.reactions,
+                onToggle = { emoji -> row.onToggleReaction?.invoke(emoji) },
             )
         }
     }

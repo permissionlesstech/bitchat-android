@@ -78,7 +78,9 @@ class MediaSendingManagerMigrationTest {
             internetMedia = internetMedia,
             mediaWorkDispatcher = Dispatchers.Unconfined,
             // Unit tests run without the app's resources.
-            getString = { "text $it" },
+            getString = { id ->
+                if (id == com.bitchat.android.R.string.file_too_large_to_send) "%s is too large: %s of %s" else "text $id"
+            },
             getMeshService = { mesh }
         )
         file = kotlin.io.path.createTempFile("private-media", ".jpg").toFile().apply {

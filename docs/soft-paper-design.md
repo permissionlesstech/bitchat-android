@@ -168,11 +168,28 @@ read as a second family.
 - Files show a `File` outline in their type's colour beside the name and a `PDF · 180 KB` line.
 - Labels under the last card of a run: `09:16 ✓✓`. While a file is going out the label shows how
   far along it is, `09:16 · 42% ✓✓`, and the checks stay grey. A failed send drops out of
-  `selfBubble` onto a plain `card` with a red hairline, and its label turns red:
-  `⚠ 09:16 NOT DELIVERED`.
+  `selfBubble` onto a plain `card` with a red hairline, and its label turns red and sends it again
+  on tap: `⚠ NOT DELIVERED · TAP TO RETRY`.
+- Times follow the phone's clock setting: `21:05` or `9:05 PM`.
+- A private chat opens complete and at its newest message. Its history loads before the screen is
+  pushed.
+- Holding a message near the composer lifts the conversation, so the menu always fits below it.
 - Images are framed figures with a caption line (`IMG · 1600×1200 · 184 KB`) and a thin progress
   bar while sending.
 - Voice notes: a round play button, a bar waveform, and a mono duration.
 - Ecash is a perforated ticket. Internet media is a dashed placeholder that never loads on its own.
 - Chrome floats: the header is solid `paper` with a short fade under it, and the composer is its
   own `composerSurface` pill with the transcript fading out above it. Neither bar draws a rule.
+- Lists run behind the navigation bar and end with room for it. Only the top bar covers content,
+  with the same short fade.
+- Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
+  glow.
+
+## Text and languages
+
+- Each message reads in the direction of its own language, whatever the app's language is.
+  Commands, codes, amounts and `/@name` are always left to right (`RtlBidiHelper`).
+- Scripts that join their letters, such as Arabic and Devanagari, get no letter spacing. Use
+  `PaperType` and the theme typography, which handle this.
+- Colours that animate use `animatePaperColorAsState`, so switching theme repaints at once instead
+  of fading through mixed colours.

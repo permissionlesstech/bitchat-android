@@ -1,5 +1,8 @@
 package com.bitchat.android.ui.theme
 
+import androidx.compose.runtime.remember
+import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -147,13 +150,15 @@ fun BitchatTheme(
         }
     }
 
+    val language = (LocalConfiguration.current.locales[0] ?: Locale.getDefault()).language
+
     CompositionLocalProvider(
         LocalPaperPalette provides paperPalette,
         LocalBitchatPalette provides paperPalette.toLegacyPalette(),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = remember(language) { paperTypography(language) },
             content = content
         )
     }

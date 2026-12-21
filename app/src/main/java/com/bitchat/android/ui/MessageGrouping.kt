@@ -41,7 +41,7 @@ object MessageGrouping {
 
         // System/action lines never participate in grouping in either direction: they are
         // narration, and folding a real message into them would attribute it to "system".
-        if (previous.sender == SYSTEM_SENDER || current.sender == SYSTEM_SENDER) return false
+        if (isNarration(previous) || isNarration(current)) return false
 
         // Never group across the public/private boundary or between different channels.
         if (previous.isPrivate != current.isPrivate) return false
@@ -67,6 +67,9 @@ object MessageGrouping {
             previous.sender == current.sender
         }
     }
+
+    private fun isNarration(message: BitchatMessage): Boolean =
+        message.sender == SYSTEM_SENDER || actionLineOf(message) != null
 
     /** Top padding for a message given whether it continues the previous author's run. */
     fun topSpacingFor(isGrouped: Boolean, isFirstInList: Boolean): Dp = when {

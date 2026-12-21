@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.util.RtlBidiHelper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -198,7 +199,7 @@ internal fun PlaceFeedAuthorLine(
                         .weight(1f, fill = false)
                 )
                 Text(
-                    text = "#${post.authorSuffix}",
+                    text = RtlBidiHelper.isolateLtr("#${post.authorSuffix}"),
                     style = PaperType.monoValue,
                     color = palette.inkFaint,
                     maxLines = 1

@@ -1,10 +1,10 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -264,12 +264,12 @@ internal fun PlaceFeedChip(
 ) {
     val palette = LocalPaperPalette.current
     val resting = restingColor ?: palette.card
-    val container by animateColorAsState(
+    val container by animatePaperColorAsState(
         targetValue = if (selected) palette.ink else resting,
         animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
         label = "placeFeedChipFill"
     )
-    val content by animateColorAsState(
+    val content by animatePaperColorAsState(
         targetValue = when {
             !enabled -> palette.inkFaint
             selected -> palette.onInk

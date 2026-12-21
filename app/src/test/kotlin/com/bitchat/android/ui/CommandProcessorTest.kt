@@ -542,7 +542,8 @@ class CommandProcessorTest {
       privateChatSession = mock(),
       contactFavorites = mock(),
       meshAccess = meshAccess,
-      sessionScope = sessionScope
+      sessionScope = sessionScope,
+      mediaSendingManager = mock()
     )
     val nostrTransport: NostrTransport = mock()
     val outboxFile = File(context.cacheDir, "cmd-route-result-${UUID.randomUUID()}.sealed")

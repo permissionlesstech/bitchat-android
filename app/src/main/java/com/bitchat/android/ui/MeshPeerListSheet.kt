@@ -1,5 +1,7 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
 import com.bitchat.android.core.ui.component.paper.PaperIcons
@@ -11,7 +13,6 @@ import com.bitchat.android.R
 import android.text.format.DateUtils
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -184,7 +185,7 @@ fun MeshPeerListSheet(
         }
     }
     val topBarAlpha by animateFloatAsState(
-        targetValue = if (isScrolled) 0.95f else 0f,
+        targetValue = if (isScrolled) 1f else 0f,
         label = "topBarAlpha"
     )
 
@@ -193,13 +194,17 @@ fun MeshPeerListSheet(
 
     if (isPresented) {
         BitchatScreenContainer(
-            modifier = modifier
+            modifier = modifier,
+            extendsBehindNavigationBar = true
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 72.dp, bottom = 32.dp)
+                    contentPadding = PaddingValues(
+                        top = 72.dp,
+                        bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    )
                 ) {
                     val peopleCount = when (selectedLocationChannel) {
                         is ChannelID.Location -> geohashPeopleCount
@@ -329,8 +334,7 @@ fun MeshPeerListSheet(
                                 isFirst = index == 0,
                                 isLast = index == onlineConversations.lastIndex,
                                 onPrivateChatStart = { conversationID ->
-                                    viewModel.showPrivateChatSheet(conversationID)
-                                    onDismiss()
+                                    viewModel.showPrivateChatSheet(conversationID, onOpening = onDismiss)
                                 },
                                 onDeleteRequested = { pendingConversationDelete = it },
                                 onReadStateRequested = { item, isRead ->
@@ -367,8 +371,7 @@ fun MeshPeerListSheet(
                                 isFirst = index == 0,
                                 isLast = index == offlineConversations.lastIndex,
                                 onPrivateChatStart = { conversationID ->
-                                    viewModel.showPrivateChatSheet(conversationID)
-                                    onDismiss()
+                                    viewModel.showPrivateChatSheet(conversationID, onOpening = onDismiss)
                                 },
                                 onDeleteRequested = { pendingConversationDelete = it },
                                 onReadStateRequested = { item, isRead ->
@@ -405,8 +408,7 @@ fun MeshPeerListSheet(
                                                     val peerID =
                                                         peerNicknames.entries.firstOrNull { it.value == peerName }?.key
                                                     if (peerID != null) {
-                                                        viewModel.showPrivateChatSheet(peerID)
-                                                        onDismiss()
+                                                        viewModel.showPrivateChatSheet(peerID, onOpening = onDismiss)
                                                     }
                                                 } else {
                                                     viewModel.switchToChannel(channel)
@@ -453,8 +455,7 @@ fun MeshPeerListSheet(
                                     excludedIdentityAliases = conversationIdentityAliases,
                                     viewModel = viewModel,
                                     onPrivateChatStart = { peerID ->
-                                        viewModel.showPrivateChatSheet(peerID)
-                                        onDismiss()
+                                        viewModel.showPrivateChatSheet(peerID, onOpening = onDismiss)
                                     }
                                 )
                             }
@@ -480,8 +481,7 @@ fun MeshPeerListSheet(
                                 myFingerprint = viewModel.getMyFingerprint(),
                                 unreadConversationIDs = unreadPrivateMessages + unseenGroupIDs,
                                 onGroupClick = { groupPeerID ->
-                                    viewModel.showPrivateChatSheet(groupPeerID)
-                                    onDismiss()
+                                    viewModel.showPrivateChatSheet(groupPeerID, onOpening = onDismiss)
                                 },
                                 onNewGroup = { showNewGroupSheet = true }
                             )
@@ -514,6 +514,7 @@ fun MeshPeerListSheet(
                     hostState = snackbarHostState,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                         .padding(PaperSpacing.Screen)
                 ) { data ->
                     Snackbar(
@@ -829,7 +830,7 @@ fun PeopleSection(
     // Build a map of base name counts across all people shown in the list (connected + offline + nostr)
     // Helper to compute display name used for a given key
     fun computeDisplayNameForPeerId(key: String): String {
-        return if (key == viewModel.myPeerID) "You" else (peerNicknames[key] ?: (privateChats[key]?.lastOrNull()?.sender ?: key.take(12)))
+        return if (key == viewModel.myPeerID) "You" else (peerNicknames[key] ?: viewModel.resolvePeerDisplayNameForFingerprint(key))
     }
 
     val baseNameCounts = mutableMapOf<String, Int>()
@@ -918,7 +919,7 @@ fun PeopleSection(
                             if (noiseHex != null) privateChats[noiseHex]?.count { msg -> msg.sender != nickname && nostrUnread } ?: 0 else 0
                         )
         
-                        val displayName = if (peerID == viewModel.myPeerID) "You" else (peerNicknames[peerID] ?: (privateChats[peerID]?.lastOrNull()?.sender ?: peerID.take(12)))
+                        val displayName = if (peerID == viewModel.myPeerID) "You" else (peerNicknames[peerID] ?: viewModel.resolvePeerDisplayNameForFingerprint(peerID))
                         val bName = canonicalNicknameBase(displayName)
                         val showHash = (baseNameCounts[bName] ?: 0) > 1
         
@@ -1820,7 +1821,7 @@ fun PrivateChatSheet(
     }
     val titleText = remember(peerID, peerNicknames, favoriteRelationship, group) {
         if (isGroupConversation) {
-            group?.let { "#${it.name} (${it.members.size})" } ?: privateGroupLabel
+            group?.let { RtlBidiHelper.isolateLtr("#${it.name} (${it.members.size})") } ?: privateGroupLabel
         } else if (accountNostrPubkey != null) {
             contactResolution.displayName
                 ?: favoriteRelationship?.peerNickname?.takeIf {
@@ -1836,7 +1837,7 @@ fun PrivateChatSheet(
             } else {
                 peerNicknames[peerID] ?: "Unknown"
             }
-            "#$gh/@$name"
+            RtlBidiHelper.isolateLtr("#$gh/@$name")
         } else {
             displayName
         }
@@ -1907,7 +1908,7 @@ fun PrivateChatSheet(
     val palette = LocalPaperPalette.current
     // Three-state star: grey outline (no relation), orange outline (they favorited us),
     // filled orange (we favorited them, mutual or not).
-    val favoriteStarTint by animateColorAsState(
+    val favoriteStarTint by animatePaperColorAsState(
         targetValue = when {
             isFavorite || theyFavoritedUs -> palette.accentOrange
             else -> palette.inkMuted
@@ -1950,6 +1951,7 @@ fun PrivateChatSheet(
             Box(modifier = Modifier.fillMaxSize()) {
                 var forceScrollToBottom by remember { mutableStateOf(false) }
                 var isScrolledUp by remember { mutableStateOf(false) }
+                var viewedImage by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
                 var trackedDraftPeerID by remember { mutableStateOf<String?>(null) }
                 var messageText by remember {
                     val initial = viewModel.conversationDraft(peerID)
@@ -2062,7 +2064,10 @@ fun PrivateChatSheet(
                                 viewModel.toggleReaction(message, emoji, conversationPeerID = peerID)
                             },
                             onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                            onImageClick = { _, _, _ -> /* handle image click */ }
+                            onRetryFailed = { msg -> viewModel.retryFailedMessage(msg, peerID) },
+                            onImageClick = { _, paths, index ->
+                                viewedImage = paths to index
+                            }
                         )
                     },
                     scrollToBottom = {
@@ -2233,6 +2238,14 @@ fun PrivateChatSheet(
                     },
                     reactionsEnabled = !isStandardNostrContact
                 )
+
+                viewedImage?.let { (paths, index) ->
+                    com.bitchat.android.ui.media.FullScreenImageViewer(
+                        imagePaths = paths,
+                        initialIndex = index.coerceAtLeast(0),
+                        onClose = { viewedImage = null }
+                    )
+                }
             }
         }
     }

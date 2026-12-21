@@ -762,4 +762,13 @@ class ChatUIUtilsTest {
         out[1] = if (max == 0f) 0f else delta / max
         out[2] = max
     }
+
+    @Test
+    fun `message times follow the phone's 12 or 24 hour clock`() {
+        assertEquals("HH:mm", messageTimePattern(Locale.US, is24Hour = true))
+        val twelveHour = messageTimePattern(Locale.US, is24Hour = false)
+        // Robolectric does not localise the skeleton, so only its fields are checked.
+        assertTrue(twelveHour, 'h' in twelveHour && 'a' in twelveHour)
+        assertFalse(twelveHour, 'H' in twelveHour)
+    }
 }

@@ -39,6 +39,9 @@ internal fun ConversationHeaderFade(modifier: Modifier = Modifier) {
     )
 }
 
+/** Least height the composer may use, whatever the header takes. */
+private val MinComposerRoom: Dp = 160.dp
+
 private enum class ConversationSlot { Composer, Messages, ScrollToBottom }
 
 /**
@@ -61,7 +64,12 @@ internal fun ConversationScaffold(
         val width = constraints.maxWidth
         val height = constraints.maxHeight
 
-        val composerPlaceables = subcompose(ConversationSlot.Composer, composer).map { it.measure(loose) }
+        // The composer never grows under the header: its suggestion lists shrink instead. On a very
+        // short window it still gets enough room for the field itself.
+        val composerMax = (height - topContentPadding.roundToPx())
+            .coerceAtLeast(minOf(height, MinComposerRoom.roundToPx()))
+        val composerPlaceables = subcompose(ConversationSlot.Composer, composer)
+            .map { it.measure(loose.copy(maxHeight = composerMax)) }
         val composerHeight = composerPlaceables.maxOfOrNull { it.height } ?: 0
 
         val contentPadding = PaddingValues(

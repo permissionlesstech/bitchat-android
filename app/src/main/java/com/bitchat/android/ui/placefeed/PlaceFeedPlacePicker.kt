@@ -1,5 +1,6 @@
 package com.bitchat.android.ui.placefeed
 
+import com.bitchat.android.util.RtlBidiHelper
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -162,7 +163,7 @@ internal fun PlaceFeedPlacePicker(
                     ) {
                         PlaceRow(
                             title = activeChannel.locationName ?: stringResource(R.string.place_feed_picker_active_channel),
-                            subtitle = "#${activeChannel.geohash}",
+                            subtitle = RtlBidiHelper.isolateLtr("#${activeChannel.geohash}"),
                             icon = PaperIcons.Globe,
                             selected = current?.geohash == activeChannel.geohash,
                             onClick = { onPick(activeChannel) }
@@ -197,7 +198,7 @@ internal fun PlaceFeedPlacePicker(
                             val name = locationNames[channel.level]
                             PlaceRow(
                                 title = name ?: levelLabel(channel.level),
-                                subtitle = "#${channel.geohash}",
+                                subtitle = RtlBidiHelper.isolateLtr("#${channel.geohash}"),
                                 caption = if (name != null) levelLabel(channel.level) else null,
                                 icon = PaperIcons.MapPin,
                                 selected = current?.geohash == channel.geohash,
@@ -227,8 +228,8 @@ internal fun PlaceFeedPlacePicker(
                             if (index > 0) PlaceFeedRowDivider()
                             val name = bookmarkNames[geohash]
                             PlaceRow(
-                                title = name ?: "#$geohash",
-                                subtitle = if (name != null) "#$geohash" else null,
+                                title = name ?: RtlBidiHelper.isolateLtr("#$geohash"),
+                                subtitle = if (name != null) RtlBidiHelper.isolateLtr("#$geohash") else null,
                                 icon = PaperIcons.Bookmark,
                                 selected = current?.geohash == geohash,
                                 onClick = {

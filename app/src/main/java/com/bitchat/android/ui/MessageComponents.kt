@@ -1,5 +1,13 @@
 package com.bitchat.android.ui
 
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.draw.clipToBounds
+import com.bitchat.android.util.RtlBidiHelper
+import com.bitchat.android.ui.theme.animatePaperColorAsState
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,7 +16,6 @@ import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -306,6 +313,8 @@ fun MessagesList(
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
+    /** Sends one of the user's own failed messages again. */
+    onRetryFailed: ((BitchatMessage) -> Unit)? = null,
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
     /**
      * Opened by a long press on a person's message, in place of [onMessageLongPress]. The caller
@@ -516,13 +525,43 @@ fun MessagesList(
     // Resolved when the list measures, so a change in the caller's padding (the composer above
     // the main chat growing) re-measures the list without recomposing it.
     val transcriptPadding = remember(contentPadding) { transcriptPadding(contentPadding) }
+    val pickerModifier = if (reactionPicker != null) {
+        // The list rises while a message near the composer is held, so its menu fits below it.
+        val lift by animateFloatAsState(
+            targetValue = if (reactionPicker.target != null) reactionPicker.lift else 0f,
+            animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
+            label = "reactionPickerLift"
+        )
+        val density = LocalDensity.current
+        Modifier
+            .onGloballyPositioned { list ->
+                val origin = list.positionInRoot()
+                with(density) {
+                    reactionPicker.viewport = Rect(
+                        left = origin.x,
+                        top = origin.y + contentPadding.calculateTopPadding().toPx(),
+                        right = origin.x + list.size.width,
+                        bottom = origin.y + list.size.height - contentPadding.calculateBottomPadding().toPx()
+                    )
+                }
+            }
+            .trackReactionHold(reactionPicker)
+            // The dimmed area ends where the list does, so lifted messages must not leave it.
+            .clipToBounds()
+            .offset {
+                reactionPicker.appliedLift = lift.roundToInt().toFloat()
+                IntOffset(0, -lift.roundToInt())
+            }
+    } else {
+        Modifier
+    }
     LazyColumn(
         state = listState,
         contentPadding = transcriptPadding,
         // Spacing is owned by each item. The exported transcript uses a consistent 8.dp rhythm;
         // a new speaker gets additional separation from the visible sender row's top inset.
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = if (reactionPicker != null) modifier.trackReactionHold(reactionPicker) else modifier,
+        modifier = modifier.then(pickerModifier),
         reverseLayout = true
     ) {
         val reversed = messages.asReversed()
@@ -644,6 +683,7 @@ fun MessagesList(
                     }
                 },
                 onCancelTransfer = onCancelTransfer,
+                onRetryFailed = onRetryFailed,
                 onImageClick = onImageClick,
                 imageGallery = imageGallery,
                 modifier = Modifier
@@ -682,12 +722,13 @@ fun MessageItem(
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
+    onRetryFailed: ((BitchatMessage) -> Unit)? = null,
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
     imageGallery: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val timeFormatter = remember { SimpleDateFormat(CHAT_TIMESTAMP_PATTERN, Locale.getDefault()) }
+    val timeFormatter = rememberMessageTimeFormatter()
     val spamModifier = if (spamVerdict != null) {
         Modifier
             .background(colorScheme.error.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
@@ -697,11 +738,15 @@ fun MessageItem(
     }
 
     val latestToggleReaction by rememberUpdatedState(onToggleReaction)
-    val rowContext = remember(endsRun, reactions) {
+    val latestRetry by rememberUpdatedState(onRetryFailed)
+    val canRetry = onRetryFailed != null
+    val latestMessage by rememberUpdatedState(message)
+    val rowContext = remember(endsRun, reactions, canRetry) {
         PaperRowContext(
             endsRun = endsRun,
             reactions = reactions,
             onToggleReaction = { emoji -> latestToggleReaction?.invoke(emoji) },
+            onRetryFailed = if (canRetry) ({ latestRetry?.invoke(latestMessage) }) else null,
         )
     }
 
@@ -862,9 +907,14 @@ private fun MessageTextWithClickableNicknames(
         return
     }
 
-    if (message.sender == "system") {
+    // An action that failed stays a bubble, which is where a failure is shown and retried.
+    val actionLine = remember(message) {
+        actionLineOf(message).takeUnless { message.deliveryStatus is DeliveryStatus.Failed }
+    }
+    if (message.sender == "system" || actionLine != null) {
         PaperSystemLine(
             message = message,
+            text = actionLine ?: message.content,
             timeFormatter = timeFormatter,
             onLongPress = { onMessageLongPress?.invoke(message) },
             modifier = modifier,
@@ -1026,7 +1076,11 @@ private fun PaperTextMessage(
                     onLongPress = onLongPress,
                     softWrap = true,
                     overflow = TextOverflow.Visible,
-                    style = MessageBodyTextStyle.copy(color = style.content),
+                    // Each message reads in the direction of its own language, not the app's.
+                    style = MessageBodyTextStyle.copy(
+                        color = style.content,
+                        textDirection = TextDirection.Content,
+                    ),
                 )
             }
         }
@@ -1104,7 +1158,7 @@ internal fun CashuPaymentChip(
 ) {
     val context = LocalContext.current
     val info = remember(token) { CashuTokenDecoder.decode(token) }
-    val primaryLabel = listOfNotNull(info?.displayAmount, info?.mintHost)
+    val primaryLabel = listOfNotNull(info?.displayAmount?.let(RtlBidiHelper::isolateLtr), info?.mintHost)
         .joinToString(" · ")
         .ifEmpty { stringResource(R.string.cashu_pay_via) }
     var showMenu by remember { mutableStateOf(false) }
@@ -1160,7 +1214,7 @@ internal fun CashuPaymentChip(
     Box {
         Row(
             modifier = modifier
-                .widthIn(min = 220.dp, max = 300.dp)
+                .widthIn(min = 220.dp, max = 300.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f))
                 .height(IntrinsicSize.Min)
                 .paperSurface(palette = palette, shape = PaperShapes.CardSmall, elevation = PaperElevation.Raised)
                 .combinedClickable(
@@ -1188,7 +1242,7 @@ internal fun CashuPaymentChip(
                 MonoLabel(text = ticketLabel, color = palette.accentOrange)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = info?.displayAmount ?: "🥜",
+                    text = info?.displayAmount?.let(RtlBidiHelper::isolateLtr) ?: "🥜",
                     style = PaperType.title,
                     color = palette.ink,
                     maxLines = 1,
@@ -1221,7 +1275,9 @@ internal fun CashuPaymentChip(
                     text = stringResource(R.string.cashu_redeem_wallet),
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.link,
-                    maxLines = 1,
+                    // Wraps with large text; the ticket is measured by its content and grows.
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1408,6 +1464,10 @@ private fun messagePreviewForAccessibility(context: Context, message: BitchatMes
     }.ifBlank { "…" }
 }
 
+/** What a person is called when nobody told us their name. */
+internal fun unknownPersonLabel(context: Context): String =
+    getStringOrFallback(context, R.string.unknown, "Unknown")
+
 private fun getStringOrFallback(
     context: Context,
     resId: Int,
@@ -1428,12 +1488,12 @@ fun DeliveryStatusIcon(status: DeliveryStatus) {
     val statusDescription = deliveryStatusDescription(status)
     val colorScheme = MaterialTheme.colorScheme
     val (firstTarget, secondTarget) = deliveryCheckColors(status, colorScheme)
-    val first by animateColorAsState(
+    val first by animatePaperColorAsState(
         targetValue = firstTarget,
         animationSpec = tween(BitchatMotion.QUICK_MS),
         label = "firstCheckColor",
     )
-    val second by animateColorAsState(
+    val second by animatePaperColorAsState(
         targetValue = secondTarget,
         animationSpec = tween(BitchatMotion.QUICK_MS),
         label = "secondCheckColor",

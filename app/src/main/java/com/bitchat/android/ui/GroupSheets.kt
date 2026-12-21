@@ -1,5 +1,6 @@
 package com.bitchat.android.ui
 
+import com.bitchat.android.util.RtlBidiHelper
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -304,7 +305,7 @@ internal fun GroupInfoSheet(
             ) {
                 PaperHeroIcon(icon = PaperIcons.Users)
                 Text(
-                    text = "#${group.name}",
+                    text = RtlBidiHelper.isolateLtr("#${group.name}"),
                     style = PaperType.title,
                     color = palette.ink,
                     textAlign = TextAlign.Center,

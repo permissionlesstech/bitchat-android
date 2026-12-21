@@ -1,6 +1,6 @@
 package com.bitchat.android.core.ui.component.paper
 
-import androidx.compose.animation.animateColorAsState
+import com.bitchat.android.ui.theme.animatePaperColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -54,12 +54,12 @@ fun PaperChip(
     enabled: Boolean = true,
 ) {
     val palette = LocalPaperPalette.current
-    val bg by animateColorAsState(
+    val bg by animatePaperColorAsState(
         if (selected) palette.action else palette.card,
         tween(BitchatMotion.STANDARD_MS),
         label = "chipBg",
     )
-    val fg by animateColorAsState(
+    val fg by animatePaperColorAsState(
         if (selected) palette.onAction else palette.ink,
         tween(BitchatMotion.STANDARD_MS),
         label = "chipFg",
@@ -117,7 +117,7 @@ fun <T> PaperSegmented(
     ) {
         options.forEach { option ->
             val isSelected = option == selected
-            val contentColor by animateColorAsState(
+            val contentColor by animatePaperColorAsState(
                 targetValue = if (isSelected) palette.onSegmentedThumb else palette.inkMuted,
                 animationSpec = tween(BitchatMotion.STANDARD_MS, easing = FastOutSlowInEasing),
                 label = "segmentedLabel",
