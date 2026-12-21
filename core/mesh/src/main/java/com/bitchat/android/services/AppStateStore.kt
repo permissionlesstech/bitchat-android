@@ -246,6 +246,60 @@ object AppStateStore {
         }
     }
 
+    /**
+     * Hydrates the `#mesh` public timeline from the local 6-hour archive in chronological order,
+     * deduplicating against any messages already present and reconciling bridged aliases without
+     * triggering live notifications, haptics, or mention alerts.
+     */
+    fun restorePublicMessages(restored: List<BitchatMessage>) {
+        if (restored.isEmpty()) return
+        synchronized(this) {
+            val newlyAdded = ArrayList<BitchatMessage>(restored.size)
+            val ordered = restored.sortedWith(
+                compareBy<BitchatMessage> { it.timestamp.time }.thenBy { it.id }
+            )
+            for (msg in ordered) {
+                if (msg.isPrivate || msg.channel != null) continue
+                if (!msg.isBridged) {
+                    val radioStableId = msg.senderPeerID?.let { sender ->
+                        if (sender.length == 16) {
+                            com.bitchat.android.model.MeshMessageIdentity.stableID(
+                                sender,
+                                msg.timestamp.time,
+                                msg.content
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                    if (radioStableId != null) {
+                        removeBridgedAliasesLocked(radioStableId)
+                    }
+                }
+                if (seenMessageIds.contains(msg.id) || retainedPublicMessageIds.contains(msg.id)) {
+                    continue
+                }
+                val publicKey = if (msg.isBridged) null else publicMessageKey(msg)
+                if (publicKey != null && seenPublicMessageKeys.contains(publicKey)) {
+                    continue
+                }
+                rememberPublicMessageID(msg.id)
+                if (publicKey != null) {
+                    rememberPublicMessageKey(publicKey)
+                }
+                newlyAdded.add(msg)
+            }
+            if (newlyAdded.isEmpty()) return
+
+            val combined = (newlyAdded + _publicMessages.value)
+                .sortedBy { it.timestamp.time }
+                .takeLast(MAX_PUBLIC_TIMELINE_MESSAGES)
+            retainedPublicMessageIds.clear()
+            combined.forEach { retainedPublicMessageIds.add(it.id) }
+            _publicMessages.value = combined
+        }
+    }
+
     fun hasPublicMessageById(messageID: String): Boolean = synchronized(this) {
         _publicMessages.value.any { it.id == messageID }
     }

@@ -73,7 +73,7 @@ class MeshCore(
             store = authenticatedPeerStateStore,
             localStateProvider = {
                 AuthenticatedPeerState(
-                    localCapabilities,
+                    MeshBridgeTraffic.effectiveCapabilities(localCapabilities),
                     requireNotNull(encryptionService.getSigningPublicKey())
                 )
             },
@@ -156,6 +156,16 @@ class MeshCore(
 
     @Volatile
     private var isActive = false
+    @Volatile
+    private var terminated = false
+    private val panicTeardownLock = Any()
+
+    private fun recordPublicPacketForGossip(packet: BitchatPacket) {
+        synchronized(panicTeardownLock) {
+            if (terminated) return
+            gossipSyncManager.onPublicPacketSeen(packet)
+        }
+    }
 
     init {
         scope.launch {
@@ -191,7 +201,7 @@ class MeshCore(
     }
 
     fun startCore() {
-        if (isActive) return
+        if (terminated || isActive) return
         isActive = true
         if (ownsGossipManager) {
             gossipSyncManager.start()
@@ -204,6 +214,35 @@ class MeshCore(
         directPeers.clear()
         if (ownsGossipManager) {
             gossipSyncManager.stop()
+        }
+    }
+
+    /**
+     * Panic teardown: atomically closes gossip packet recording, shuts down packet processing
+     * and managers synchronously, clears in-memory state, and wipes the gossip archive before
+     * stopping any owned gossip manager.
+     */
+    fun stopForPanic() {
+        synchronized(panicTeardownLock) {
+            terminated = true
+            isActive = false
+            delegate = null
+        }
+        encryptionService.onHandshakeRecoveryRequired = null
+        encryptionService.onSessionEstablished = null
+        directPeers.clear()
+        try { packetProcessor.shutdown() } catch (_: Exception) { }
+        try { peerManager.shutdown() } catch (_: Exception) { }
+        try { fragmentManager.shutdown() } catch (_: Exception) { }
+        try { securityManager.shutdown() } catch (_: Exception) { }
+        try { messageHandler.shutdown() } catch (_: Exception) { }
+        try { fragmentManager.clearAllFragments() } catch (_: Exception) { }
+        try { securityManager.clearAllData() } catch (_: Exception) { }
+        try { peerManager.clearAllPeers() } catch (_: Exception) { }
+        try { peerManager.clearAllFingerprints() } catch (_: Exception) { }
+        try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
+        if (ownsGossipManager) {
+            try { gossipSyncManager.stop() } catch (_: Exception) { }
         }
     }
 
@@ -222,6 +261,7 @@ class MeshCore(
         relayAddress: String?,
         ingressLinkID: String? = null
     ) {
+        if (terminated) return
         packetProcessor.processPacket(
             RoutedPacket(
                 packet = packet,
@@ -308,6 +348,13 @@ class MeshCore(
 
             override fun getPeerInfo(peerID: String): PeerInfo? = peerManager.getPeerInfo(peerID)
 
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? =
+                peerManager.getHistoricalPeerInfo(peerID)
+
+            override fun onHistoricalPeerMessageVerified(peerID: String) {
+                peerManager.promoteHistoricalPeer(peerID)
+            }
+
             override fun getAuthenticatedSigningKey(noisePublicKey: ByteArray): ByteArray? =
                 authenticatedPeerState.persistedSigningKeyFor(noisePublicKey)
         }
@@ -342,6 +389,28 @@ class MeshCore(
                 return peerManager.getPeerInfo(peerID)
             }
 
+            override fun getHistoricalPeerInfo(peerID: String): PeerInfo? {
+                return peerManager.getHistoricalPeerInfo(peerID)
+            }
+
+            override fun recordHistoricalPeerFromVerifiedAnnouncement(
+                peerID: String,
+                nickname: String,
+                noisePublicKey: ByteArray,
+                signingPublicKey: ByteArray,
+                announcedAtMs: Long,
+                forceReplace: Boolean
+            ): Boolean {
+                return peerManager.recordHistoricalPeerFromVerifiedAnnouncement(
+                    peerID = peerID,
+                    nickname = nickname,
+                    noisePublicKey = noisePublicKey,
+                    signingPublicKey = signingPublicKey,
+                    announcedAtMs = announcedAtMs,
+                    forceReplace = forceReplace
+                )
+            }
+
             override fun updatePeerInfoFromVerifiedAnnouncement(
                 peerID: String,
                 nickname: String,
@@ -349,7 +418,8 @@ class MeshCore(
                 signingPublicKey: ByteArray,
                 isVerified: Boolean,
                 capabilities: com.bitchat.android.model.PeerCapabilities?,
-                bridgeGeohash: String?
+                bridgeGeohash: String?,
+                announcementAtMs: Long
             ): Boolean {
                 return peerManager.updatePeerInfoFromVerifiedAnnouncement(
                     peerID,
@@ -358,7 +428,8 @@ class MeshCore(
                     signingPublicKey,
                     isVerified,
                     capabilities,
-                    bridgeGeohash
+                    bridgeGeohash,
+                    announcementAtMs
                 )
             }
 
@@ -521,11 +592,18 @@ class MeshCore(
             }
 
             override suspend fun handleAnnounce(routed: RoutedPacket): Boolean {
-                val result = messageHandler.handleAnnounceWithResult(routed)
-                if (result !is AnnounceHandlingResult.Accepted) return false
-                hooks.onAnnounceProcessed?.invoke(routed, result.isFirst)
-                try { gossipSyncManager.onPublicPacketSeen(routed.packet) } catch (_: Exception) { }
-                return true
+                when (val result = messageHandler.handleAnnounceWithResult(routed)) {
+                    AnnounceHandlingResult.Rejected -> return false
+                    AnnounceHandlingResult.HistoricalAccepted -> {
+                        try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
+                        return false
+                    }
+                    is AnnounceHandlingResult.Accepted -> {
+                        hooks.onAnnounceProcessed?.invoke(routed, result.isFirst)
+                        try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
+                        return true
+                    }
+                }
             }
 
             override suspend fun handleMessage(routed: RoutedPacket) {
@@ -535,14 +613,14 @@ class MeshCore(
                     val pkt = routed.packet
                     val isBroadcast = BroadcastPacketPolicy.isBroadcast(pkt)
                     if (isBroadcast && (pkt.type == MessageType.MESSAGE.value || pkt.type == MessageType.FILE_TRANSFER.value)) {
-                        gossipSyncManager.onPublicPacketSeen(pkt)
+                        recordPublicPacketForGossip(pkt)
                     }
                 } catch (_: Exception) { }
             }
 
             override suspend fun handleGroupMessage(routed: RoutedPacket): Boolean {
                 if (!messageHandler.handleGroupMessage(routed)) return false
-                try { gossipSyncManager.onPublicPacketSeen(routed.packet) } catch (_: Exception) { }
+                try { recordPublicPacketForGossip(routed.packet) } catch (_: Exception) { }
                 return true
             }
 
@@ -550,6 +628,10 @@ class MeshCore(
                 routed: RoutedPacket,
                 directedToUs: Boolean
             ): Boolean = messageHandler.handleNostrCarrier(routed, directedToUs)
+
+            override suspend fun handleNostrCarrierForRelay(
+                routed: RoutedPacket
+            ): Boolean = messageHandler.handleNostrCarrierForRelay(routed)
 
             override fun handleVoiceFrame(routed: RoutedPacket): Boolean =
                 messageHandler.handlePublicVoiceFrame(routed)
@@ -567,7 +649,7 @@ class MeshCore(
                         packet.type == MessageType.FRAGMENT.value &&
                         BroadcastPacketPolicy.isFreshBroadcast(packet)
                     ) {
-                        gossipSyncManager.onPublicPacketSeen(packet)
+                        recordPublicPacketForGossip(packet)
                     }
                 } catch (_: Exception) { }
                 return fragmentManager.handleFragment(packet)
@@ -620,7 +702,7 @@ class MeshCore(
             )
             val signedPacket = signPacketBeforeBroadcast(packet)
             dispatchGlobal(RoutedPacket(signedPacket))
-            try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
+            try { recordPublicPacketForGossip(signedPacket) } catch (_: Exception) { }
             if (channel == null && policyAtSend == BridgeOutboundPolicy.ALLOWED) {
                 val nickname = hooks.announcementNicknameProvider?.invoke()
                     ?: delegate?.getNickname()
@@ -678,7 +760,7 @@ class MeshCore(
                 val signed = signPacketBeforeBroadcast(packet)
                 val transferId = MeshPacketUtils.sha256Hex(payload)
                 dispatchGlobal(RoutedPacket(signed, transferId = transferId))
-                try { gossipSyncManager.onPublicPacketSeen(signed) } catch (_: Exception) { }
+                try { recordPublicPacketForGossip(signed) } catch (_: Exception) { }
             }
         } catch (e: Exception) {
             Log.e("MeshCore", "sendFileBroadcast failed: ${e.message}", e)
@@ -919,7 +1001,7 @@ class MeshCore(
         )
     }
 
-    fun broadcastGroupMessage(payload: ByteArray) {
+    fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
         if (payload.isEmpty()) return
         scope.launch {
             val packet = BitchatPacket(
@@ -933,7 +1015,9 @@ class MeshCore(
                 ttl = maxTtl
             )
             dispatchGlobal(RoutedPacket(packet))
-            try { gossipSyncManager.onPublicPacketSeen(packet) } catch (_: Exception) { }
+            if (recordForGossip) {
+                try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
+            }
         }
     }
 
@@ -1011,7 +1095,7 @@ class MeshCore(
             )
             val signedPacket = signPacketBeforeBroadcast(announcePacket)
             dispatchGlobal(RoutedPacket(signedPacket))
-            try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
+            try { recordPublicPacketForGossip(signedPacket) } catch (_: Exception) { }
         }
     }
 
@@ -1039,7 +1123,7 @@ class MeshCore(
         val signedPacket = signPacketBeforeBroadcast(packet)
         dispatchGlobal(RoutedPacket(signedPacket))
         peerManager.markPeerAsAnnouncedTo(peerID)
-        try { gossipSyncManager.onPublicPacketSeen(signedPacket) } catch (_: Exception) { }
+        try { recordPublicPacketForGossip(signedPacket) } catch (_: Exception) { }
     }
 
     private fun buildAnnouncementPayload(announcement: IdentityAnnouncement, nickname: String): ByteArray? {
@@ -1215,12 +1299,7 @@ class MeshCore(
     }
 
     fun clearAllInternalData() {
-        directPeers.clear()
-        fragmentManager.clearAllFragments()
-        securityManager.clearAllData()
-        peerManager.clearAllPeers()
-        peerManager.clearAllFingerprints()
-        try { gossipSyncManager.clear(wipeArchive = true) } catch (_: Exception) { }
+        stopForPanic()
     }
 
     fun clearAllEncryptionData(): Boolean =

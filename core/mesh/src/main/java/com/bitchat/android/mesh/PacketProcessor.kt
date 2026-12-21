@@ -186,7 +186,8 @@ class PacketProcessor(
                         delegate?.handleNostrCarrier(routed, directedToUs = true) ?: false
                     isBroadcast ->
                         delegate?.handleNostrCarrier(routed, directedToUs = false) ?: false
-                    else -> true // Directed to another peer: let PacketRelayManager forward it.
+                    else ->
+                        delegate?.handleNostrCarrierForRelay(routed) ?: false
                 }
             }
             MessageType.VOICE_FRAME -> validPacket = delegate?.handleVoiceFrame(routed) ?: false
@@ -221,7 +222,11 @@ class PacketProcessor(
         
         // Update last seen timestamp
         if (validPacket) {
-            delegate?.updatePeerLastSeen(peerID)
+            // NOSTR_CARRIER outer senderID is unsigned and unbound to the inner Nostr signature,
+            // so it must never prove mesh peer liveness.
+            if (messageType != MessageType.NOSTR_CARRIER) {
+                delegate?.updatePeerLastSeen(peerID)
+            }
             
             // CENTRALIZED RELAY LOGIC: Handle relay decisions for all packets not addressed to us
             packetRelayManager.handlePacketRelay(routed)
@@ -352,6 +357,7 @@ interface PacketProcessorDelegate {
     suspend fun handleMessage(routed: RoutedPacket)
     suspend fun handleGroupMessage(routed: RoutedPacket): Boolean = false
     suspend fun handleNostrCarrier(routed: RoutedPacket, directedToUs: Boolean): Boolean = false
+    suspend fun handleNostrCarrierForRelay(routed: RoutedPacket): Boolean = false
     fun handleVoiceFrame(routed: RoutedPacket): Boolean = false
     fun handleVideoFrame(routed: RoutedPacket): Boolean = false
     suspend fun handleLeave(routed: RoutedPacket)

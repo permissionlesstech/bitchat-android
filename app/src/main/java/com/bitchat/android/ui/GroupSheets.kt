@@ -51,6 +51,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -549,7 +550,7 @@ private fun AddRow(@StringRes label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ConfirmationDialog(
+internal fun ConfirmationDialog(
     title: String,
     text: String,
     @StringRes confirm: Int,
@@ -580,7 +581,7 @@ private fun ConfirmationDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupSheet(
+internal fun GroupSheet(
     @StringRes title: Int,
     onDismiss: () -> Unit,
     content: LazyListScope.() -> Unit
@@ -602,7 +603,7 @@ private fun GroupSheet(
 }
 
 @Composable
-private fun GroupHeading(@StringRes title: Int) {
+internal fun GroupHeading(@StringRes title: Int) {
     Text(
         text = stringResource(title),
         fontFamily = BitchatFontFamily,
@@ -612,11 +613,12 @@ private fun GroupHeading(@StringRes title: Int) {
         modifier = Modifier
             .padding(horizontal = AboutHorizontalPadding)
             .padding(bottom = 10.dp)
+            .semantics { heading() }
     )
 }
 
 @Composable
-private fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -629,7 +631,7 @@ private fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 @Composable
-private fun BodyText(
+internal fun BodyText(
     text: String,
     color: Color = Color.Unspecified
 ) {
@@ -637,7 +639,7 @@ private fun BodyText(
 }
 
 @Composable
-private fun SecondaryText(text: String, modifier: Modifier = Modifier) {
+internal fun SecondaryText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,

@@ -44,6 +44,16 @@ class NostrCarrierPacket private constructor(
         }
     }
 
+    /**
+     * Validates that [geohash] matches the wire contract: 1..12 lowercase base32 characters, and
+     * exact precision-6 for bridge directions (`TO_BRIDGE` / `FROM_BRIDGE`).
+     */
+    fun hasValidGeohash(): Boolean {
+        if (geohash.length !in 1..MAX_GEOHASH_LENGTH) return false
+        if (direction.isBridge && geohash.length != BRIDGE_CELL_PRECISION) return false
+        return geohash.all { it in GEOHASH_ALPHABET }
+    }
+
     fun encode(): ByteArray {
         val geohashBytes = geohash.toByteArray(Charsets.UTF_8)
         val out = ByteArrayOutputStream(eventJson.size + geohashBytes.size + 12)
@@ -74,6 +84,8 @@ class NostrCarrierPacket private constructor(
     companion object {
         const val MAX_EVENT_JSON_BYTES = 16 * 1024
         const val MAX_GEOHASH_LENGTH = 12
+        private const val BRIDGE_CELL_PRECISION = 6
+        private const val GEOHASH_ALPHABET = "0123456789bcdefghjkmnpqrstuvwxyz"
 
         private const val TLV_DIRECTION = 0x01
         private const val TLV_GEOHASH = 0x02

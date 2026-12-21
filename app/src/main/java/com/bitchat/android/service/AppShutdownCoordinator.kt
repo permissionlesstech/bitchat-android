@@ -13,12 +13,15 @@ import com.bitchat.android.services.AppStateStore
 import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,7 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Coordinates a full application shutdown:
  * - Broadcasts force-finish to UI
  * - Stops mesh, relays, power manager, and Tor (without changing persisted setting)
- * - Flushes conversation persistence and clears in-memory AppState
+ * - Flushes persistent gossip archive, conversations, and outbox, then clears in-memory AppState
  * - Terminates the process
  *
  * A shutdown that has started always ends the process because its teardown (PowerManager shutdown,
@@ -58,10 +61,12 @@ class AppShutdownCoordinator internal constructor(
         restarter = restarter,
         stopTor = { app -> torManager.get().applyMode(app, TorMode.OFF) },
         awaitConversations = {
-            runCatching { com.bitchat.android.services.MessageRouter.tryGetInstance()?.stopOutboxScheduler() }
-            runCatching { MeshServiceHolder.flushArchive() }
-            runCatching { AppStateStore.awaitConversationPersistence() }
-            runCatching { MeshServiceHolder.awaitArchiveIdle() }
+            flushPersistentStateBeforeKill()
+            try {
+                AppStateStore.awaitConversationPersistence()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { }
         },
         clearAppState = { AppStateStore.clear() },
         scope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
@@ -90,6 +95,30 @@ class AppShutdownCoordinator internal constructor(
         true
     }
 
+    internal companion object {
+        internal suspend fun flushPersistentStateBeforeKill() {
+            try {
+                MeshServiceHolder.sharedGossipSyncManager?.persistNow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { }
+            try {
+                MeshServiceHolder.awaitArchiveIdle()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { }
+            currentCoroutineContext().ensureActive()
+            try {
+                com.bitchat.android.services.MessageRouter.tryGetInstance()?.let { router ->
+                    router.stopOutboxScheduler()
+                    router.awaitPersistenceIdle()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { }
+        }
+    }
+
     fun requestFullShutdownAndKill(
         app: Application,
         mesh: MeshService?,
@@ -108,25 +137,42 @@ class AppShutdownCoordinator internal constructor(
                 app.sendBroadcast(intent, com.bitchat.android.util.AppConstants.UI.PERMISSION_FORCE_FINISH)
             } catch (_: Exception) { }
 
+            // Schedule an immediate archive flush before tearing down transports so recent <60s
+            // public #mesh messages are never lost on clean quit.
+            try { MeshServiceHolder.sharedGossipSyncManager?.persistNow() } catch (_: Exception) { }
+
             try { mesh?.stopServices() } catch (_: Exception) { }
             try { relayManager.get().disconnect() } catch (_: Exception) { }
             try { powerManager.get().shutdown() } catch (_: Exception) { }
 
             val torStop = async {
-                try { stopTor(app) } catch (_: Exception) { }
+                try {
+                    stopTor(app)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
             }
             val conversationFlush = async {
-                try { awaitConversations() } catch (_: Exception) { }
+                try {
+                    awaitConversations()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
             }
 
             try { clearAppState() } catch (_: Exception) { }
             try { stopForeground() } catch (_: Exception) { }
             try { notificationManager.cancel(10001) } catch (_: Exception) { }
 
-            // Always wait for pending conversation writes. If the user already reopened the app,
-            // do not stall up to 5s waiting for Tor's shutdown — process exit stops Arti cleanly.
+            // Always wait for pending conversation, gossip archive, and outbox writes. If the user
+            // already reopened the app, do not stall up to 5s waiting for Tor's shutdown — process
+            // exit stops Arti cleanly.
             withTimeoutOrNull(5_000) {
-                try { conversationFlush.await() } catch (_: Exception) { }
+                try {
+                    conversationFlush.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
                 select {
                     torStop.onJoin { }
                     reopened.onJoin { }

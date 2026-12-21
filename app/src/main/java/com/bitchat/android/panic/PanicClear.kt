@@ -111,7 +111,7 @@ class PanicClear internal constructor(
         disableLocationAndConsent = {
             runCatching { locationChannelManager.get().disableLocationServices() }
             runCatching { groupRuntime.suspendForPanic() }
-            runCatching { bridgeRuntime.wipe() }
+            runCatching { bridgeRuntime.suspendForPanic() }
             runCatching { mediaSendingManager.clearPendingPrivateMediaConsent() }
             runCatching { remoteMediaService.cancelAll() }
             runCatching { liveVoiceManager.reset() }
@@ -123,7 +123,11 @@ class PanicClear internal constructor(
         stopAdmissionAndClearMemory = {
             chatSessionStartup.resetIdentityCache()
             runCatching { meshAccess.unified.clearAllInternalData() }
-            // Bounded wait: a wedged SQLite worker cannot stall panic; SandboxWipe deletes the DB file.
+            runCatching { MeshServiceHolder.clearForPanic() }
+            // Bounded wait: a wedged archive or SQLite worker cannot stall panic; SandboxWipe deletes the files.
+            withTimeoutOrNull(CONVERSATION_CLEAR_TIMEOUT_MS) {
+                runCatching { MeshServiceHolder.awaitArchiveIdle() }
+            }
             withTimeoutOrNull(CONVERSATION_CLEAR_TIMEOUT_MS) {
                 runCatching { AppStateStore.panicClearPrivateConversations() }
             }
@@ -151,14 +155,15 @@ class PanicClear internal constructor(
             runCatching {
                 application.stopService(Intent(application, MeshForegroundService::class.java))
             }
-            runCatching { meshAccess.unified.stopServices() }
-            runCatching { MeshServiceHolder.clear() }
+            runCatching { meshAccess.unified.clearAllInternalData() }
+            runCatching { MeshServiceHolder.clearForPanic() }
             runCatching { MeshServiceHolder.awaitArchiveIdle() }
             runCatching { GossipMessageArchive.wipeDefault(application) }
-            runCatching { WifiAwareController.stop() }
+            runCatching { WifiAwareController.stopForPanic() }
             runCatching { SpamFilter.shared.reset() }
             runCatching { MessageRouter.panicClear(application) }
             runCatching { groupRuntime.wipe() }
+            runCatching { bridgeRuntime.wipe() }
         },
         runSandboxWipe = {
             SecureIdentityStateManager.excludingOtherThreads {

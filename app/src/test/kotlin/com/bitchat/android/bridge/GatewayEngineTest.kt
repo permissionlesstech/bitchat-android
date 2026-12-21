@@ -305,21 +305,30 @@ class GatewayEngineTest {
         val dmCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", dmKind)
         )
-        h.engine.handleMeshCarrier(dmCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(dmCarrier, "peer-a", directedToUs = true))
 
         // Stale event (> 15 min) is rejected.
         val stale = h.makeEvent("evt-stale", createdAtSec = ((h.nowMs - 20 * 60_000L) / 1000L).toInt())
         val staleCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", stale)
         )
-        h.engine.handleMeshCarrier(staleCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(staleCarrier, "peer-a", directedToUs = true))
 
         // Mismatched #g tag is rejected.
         val wrongTag = h.makeEvent("evt-wrong-tag", geohash = "ezs42e")
         val wrongTagCarrier = requireNotNull(
             NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", wrongTag)
         )
-        h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true)
+        assertFalse(h.engine.handleMeshCarrier(wrongTagCarrier, "peer-a", directedToUs = true))
+
+        // Invalid Schnorr signature on TO_GATEWAY must return false.
+        val badSigHarness = Harness(relaysConnected = true, signatureValid = { false })
+        badSigHarness.engine.setEnabled(true)
+        assertFalse(badSigHarness.engine.handleMeshCarrier(toGw, "peer-a", directedToUs = true))
+
+        // Disabled gateway returns false for TO_GATEWAY.
+        h.engine.setEnabled(false)
+        assertFalse(h.engine.handleMeshCarrier(toGw, "peer-a", directedToUs = true))
 
         assertTrue(h.published.isEmpty())
     }
@@ -430,7 +439,11 @@ class GatewayEngineTest {
                 override fun isRadioMessagePresent(stableMessageId: String) = false
                 override fun deriveBridgeIdentity(cell: String): NostrIdentity? = null
                 override fun onStateChanged(state: BridgeUiState) {}
-                override fun onActiveCellChanged(cell: String?) {}
+                override fun onActiveCellChanged(
+                    cell: String?,
+                    liveLocationToken: Long?,
+                    announce: Boolean
+                ) {}
             },
             nowMs = { h.nowMs },
             verifySignature = { true }
@@ -475,6 +488,148 @@ class GatewayEngineTest {
         )
         assertNotNull(validPacket.toNostrEvent())
         assertTrue(h.injected.isEmpty())
+    }
+
+    @Test
+    fun forgedUplinksWithVictimSenderIdDoNotExhaustVictimRateBudget() {
+        var sigValid = false
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+
+        // Attacker floods 20 forged TO_GATEWAY packets claiming victim's unsigned senderID.
+        repeat(20) { i ->
+            val forged = h.makeEvent("evt-forged-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", forged)
+            )
+            assertFalse(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertTrue(h.published.isEmpty())
+
+        // Legitimate victim still has their full 10/min uplink quota intact.
+        sigValid = true
+        repeat(10) { i ->
+            val legit = h.makeEvent("evt-legit-$i")
+            val carrier = requireNotNull(
+                NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", legit)
+            )
+            assertTrue(h.engine.handleMeshCarrier(carrier, "victim-peer", directedToUs = true))
+        }
+        assertEquals(10, h.published.size)
+
+        // Valid signed burst beyond 10/min is still rate-limited.
+        val eleventh = h.makeEvent("evt-legit-10")
+        val eleventhCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", eleventh)
+        )
+        assertFalse(h.engine.handleMeshCarrier(eleventhCarrier, "victim-peer", directedToUs = true))
+        assertEquals(10, h.published.size)
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayVerifiesWithoutDepositingEvenWhenDisabled() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        assertFalse(h.engine.isEnabled)
+
+        val validEvent = h.makeEvent("evt-relay-ok")
+        val toGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", validEvent)
+        )
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(toGw))
+        // Must NOT deposit, publish, broadcast, or inject locally.
+        assertTrue(h.published.isEmpty())
+        assertTrue(h.broadcasts.isEmpty())
+        assertTrue(h.injected.isEmpty())
+        assertEquals(0L, h.engine.uplinksAccepted)
+        assertEquals(0, h.engine.queuedUplinkCount)
+
+        // Invalid signature on a fresh event fails closed without poisoning dedup state.
+        val badSigEvent = h.makeEvent("evt-relay-bad-sig")
+        val badSigCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", badSigEvent)
+        )
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
+        sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(badSigCarrier))
+
+        // Broadcast direction (FROM_GATEWAY) fails closed.
+        val fromGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", validEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(fromGw))
+
+        // Unsupported kind, mismatched #g tag, and stale event fail closed.
+        val badKind = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-dm", kind = NostrKind.GIFT_WRAP)
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(badKind))
+
+        val wrongTag = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-wrong-tag", geohash = "ezs42e")
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(wrongTag))
+
+        val stale = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(
+                NostrCarrierPacket.Direction.TO_GATEWAY,
+                "u4pruy",
+                h.makeEvent("evt-relay-stale", createdAtSec = ((h.nowMs - 20 * 60_000L) / 1000L).toInt())
+            )
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(stale))
+    }
+
+    @Test
+    fun verifyDirectedCarrierForRelayDeduplicatesReplaysAndRejectsSeenMeshOrPublishedEvents() {
+        var sigValid = true
+        val h = Harness(relaysConnected = true, signatureValid = { sigValid })
+        h.engine.setEnabled(true)
+
+        // 1. Forged carrier fails signature and does NOT poison relayedDirectedEventIds.
+        val replayEvent = h.makeEvent("evt-gw-replay")
+        val replayCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", replayEvent)
+        )
+        sigValid = false
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 2. Genuine carrier relays ONCE; subsequent replay is rejected.
+        sigValid = true
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
+
+        // 3. Event already received via FROM_GATEWAY (meshBroadcastEventIds) is rejected.
+        val broadcastEvent = h.makeEvent("evt-gw-already-broadcast")
+        val fromGw = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.FROM_GATEWAY, "u4pruy", broadcastEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(fromGw, "gw-peer", directedToUs = false))
+        val toGwDupOfBroadcast = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", broadcastEvent)
+        )
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(toGwDupOfBroadcast))
+
+        // 4. Event already published via TO_GATEWAY deposit (publishedEventIds) is rejected.
+        val depositEvent = h.makeEvent("evt-gw-already-published")
+        val depositCarrier = requireNotNull(
+            NostrCarrierPacket.fromNostrEvent(NostrCarrierPacket.Direction.TO_GATEWAY, "u4pruy", depositEvent)
+        )
+        assertTrue(h.engine.handleMeshCarrier(depositCarrier, "mesh-peer", directedToUs = true))
+        assertFalse(h.engine.verifyDirectedCarrierForRelay(depositCarrier))
+
+        // 5. wipe() resets relayedDirectedEventIds.
+        h.engine.wipe()
+        assertTrue(h.engine.verifyDirectedCarrierForRelay(replayCarrier))
     }
 
     @Test

@@ -167,6 +167,8 @@ class LiveVoiceManager private constructor(private val context: Context) {
     @Volatile private var visibleScope: LiveVoiceScope? = null
     @Volatile private var visiblePeerID: String? = null
     @Volatile private var activePlayer: PttAudioPlayer? = null
+    @Volatile private var tunedScope: LiveVoiceScope? = null
+    @Volatile private var tunedPeerID: String? = null
 
     init {
         liveDirectory().listFiles()
@@ -194,6 +196,22 @@ class LiveVoiceManager private constructor(private val context: Context) {
     fun showDirectMessage(peerID: String) {
         visibleScope = LiveVoiceScope.DIRECT_MESSAGE
         visiblePeerID = peerID
+    }
+
+    /**
+     * While the phone's walkie-talkie is open it is tuned to one channel, and that channel, not
+     * the conversation behind it, decides which new live bursts play aloud. [peerID] is the mesh
+     * peer for a DM and ignored for `#mesh`.
+     */
+    fun tuneWalkie(scope: LiveVoiceScope, peerID: String?) {
+        tunedPeerID = peerID
+        tunedScope = scope
+    }
+
+    /** The walkie-talkie closed: autoplay follows the visible conversation again. */
+    fun clearWalkieTuning() {
+        tunedScope = null
+        tunedPeerID = null
     }
 
     fun clearVisibleConversation() {
@@ -509,7 +527,13 @@ class LiveVoiceManager private constructor(private val context: Context) {
     }
 
     private fun canAutoplay(key: AssemblyKey): Boolean =
-        LiveVoicePreferences.isEnabled(context) && appForeground && isVisible(key.scope, key.peerID)
+        LiveVoicePreferences.isEnabled(context) && appForeground && isAudible(key.scope, key.peerID)
+
+    private fun isAudible(scope: LiveVoiceScope, peerID: String): Boolean {
+        val tuned = tunedScope ?: return isVisible(scope, peerID)
+        return tuned == scope &&
+            (scope == LiveVoiceScope.PUBLIC_MESH || tunedPeerID.equals(peerID, ignoreCase = true))
+    }
 
     private fun isVisible(scope: LiveVoiceScope, peerID: String): Boolean =
         visibleScope == scope && (scope == LiveVoiceScope.PUBLIC_MESH || visiblePeerID == peerID)

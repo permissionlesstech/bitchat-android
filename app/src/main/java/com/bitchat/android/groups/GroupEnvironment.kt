@@ -71,7 +71,7 @@ internal interface GroupEnvironment {
 
     /** Requires a peer ID from [connectedPeerID]. */
     fun sendState(payload: ByteArray, kind: PendingState, peerID: String)
-    fun broadcastMessage(payload: ByteArray)
+    fun broadcastMessage(payload: ByteArray, recordForGossip: Boolean = true)
 
     val isNostrConnected: Boolean
     /** [onResult] gets true once a relay has accepted the event. */

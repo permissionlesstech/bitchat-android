@@ -174,6 +174,18 @@ object AppConstants {
             600_000L,
             1_800_000L
         )
+        // Store-and-forward Nostr relays retain gift-wraps for offline recipients, so Nostr
+        // retries use a much slower cadence spanning the 24-hour outbox TTL instead of burning
+        // all attempts in ~48 minutes.
+        val NOSTR_OUTBOX_RETRY_BACKOFF_MS: LongArray = longArrayOf(
+            120_000L,
+            600_000L,
+            1_800_000L,
+            3_600_000L,
+            10_800_000L,
+            21_600_000L,
+            21_600_000L
+        )
         val HANDSHAKE_RETRY_BACKOFF_MS: LongArray = longArrayOf(5_000L, 15_000L, 30_000L, 60_000L)
     }
 

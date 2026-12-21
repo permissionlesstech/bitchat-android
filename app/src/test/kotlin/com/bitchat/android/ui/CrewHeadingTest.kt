@@ -1,0 +1,36 @@
+package com.bitchat.android.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CrewHeadingTest {
+    @Test
+    fun `angles wrap into a full turn`() {
+        assertEquals(350f, CrewHeading.normalize(-10f), 0.001f)
+        assertEquals(10f, CrewHeading.normalize(370f), 0.001f)
+        assertEquals(0f, CrewHeading.normalize(360f), 0.001f)
+    }
+
+    @Test
+    fun `the shortest turn crosses north when that is shorter`() {
+        assertEquals(20f, CrewHeading.shortestTurn(350f, 10f), 0.001f)
+        assertEquals(-20f, CrewHeading.shortestTurn(10f, 350f), 0.001f)
+        assertEquals(90f, CrewHeading.shortestTurn(0f, 90f), 0.001f)
+    }
+
+    @Test
+    fun `smoothing eases toward a reading across north instead of spinning round`() {
+        assertEquals(10f, CrewHeading.smooth(null, 10f), 0.001f)
+        val eased = CrewHeading.smooth(350f, 10f)
+        assertEquals(354f, eased, 0.001f)
+    }
+
+    @Test
+    fun `a member ahead of the phone is drawn at the top`() {
+        // Facing east, someone to the east is straight ahead and someone to the north is on the left.
+        assertEquals(0f, CrewHeading.onScreen(90.0, 90f), 0.001f)
+        assertEquals(270f, CrewHeading.onScreen(0.0, 90f), 0.001f)
+        // Without a compass the radar stays north up.
+        assertEquals(135f, CrewHeading.onScreen(135.0, null), 0.001f)
+    }
+}

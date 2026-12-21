@@ -843,6 +843,113 @@ class SecurityManagerTest {
         assertFalse("duplicate genuine VIDEO_FRAME must be dropped", securityManager.validatePacket(genuine, otherPeerID))
     }
 
+    @Test
+    fun `validatePacket accepts 2h historical TTL-0 announce and verifies departed sender broadcast message`() {
+        val nowMs = 1_700_000_000_000L
+        securityManager.clockMs = { nowMs }
+        val twoHoursMs = 2 * 60 * 60 * 1_000L
+        val announcement = IdentityAnnouncement("Departed", otherNoiseKey, otherSigningKey)
+        val syncAnnounce = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = unknownPeerID.hexToByteArrayForTest(),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - twoHoursMs).toULong(),
+            payload = announcement.encode()!!,
+            signature = validSignature,
+            ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
+        )
+        whenever(mockDelegate.getPeerInfo(unknownPeerID)).thenReturn(null)
+
+        assertTrue(
+            "TTL-0 historical sync announce within 6h must validate",
+            securityManager.validatePacket(syncAnnounce, unknownPeerID)
+        )
+        // Non-zero TTL stale announce must still fail closed.
+        assertFalse(
+            "Relayed stale announce (>10m) must be rejected",
+            securityManager.validatePacket(syncAnnounce.copy(ttl = 2u), unknownPeerID)
+        )
+
+        // Once historical key is stored offline, broadcast MESSAGE verifies while VOICE_FRAME stays rejected.
+        val historicalInfo = PeerInfo(
+            id = unknownPeerID,
+            nickname = "Departed",
+            isConnected = false,
+            isDirectConnection = false,
+            noisePublicKey = otherNoiseKey,
+            signingPublicKey = otherSigningKey,
+            isVerifiedNickname = true,
+            lastSeen = nowMs - twoHoursMs
+        )
+        whenever(mockDelegate.getHistoricalPeerInfo(unknownPeerID)).thenReturn(historicalInfo)
+
+        val broadcastMsg = BitchatPacket(
+            version = 1u,
+            type = MessageType.MESSAGE.value,
+            senderID = unknownPeerID.hexToByteArrayForTest(),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = (nowMs - twoHoursMs).toULong(),
+            payload = "old-public-msg".toByteArray(),
+            signature = validSignature,
+            ttl = com.bitchat.android.util.AppConstants.SYNC_TTL_HOPS
+        )
+        assertTrue(securityManager.validatePacket(broadcastMsg, unknownPeerID))
+        verify(mockDelegate).onHistoricalPeerMessageVerified(unknownPeerID)
+
+        val voiceFrame = BitchatPacket(
+            version = 1u,
+            type = MessageType.VOICE_FRAME.value,
+            senderID = unknownPeerID.hexToByteArrayForTest(),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = nowMs.toULong(),
+            payload = byteArrayOf(1, 2, 3),
+            signature = validSignature,
+            ttl = 1u
+        )
+        assertFalse(
+            "Historical offline key must not validate live VOICE_FRAME packets",
+            securityManager.validatePacket(voiceFrame, unknownPeerID)
+        )
+    }
+
+    @Test
+    fun `validatePacket allows authenticated persisted signing key to override conflicting stale historical peer`() {
+        val nowMs = 1_700_000_000_000L
+        securityManager.clockMs = { nowMs }
+        val staleAttackerKey = ByteArray(32) { 0x7A }
+        val staleHistorical = PeerInfo(
+            id = unknownPeerID,
+            nickname = "Spoofed",
+            isConnected = false,
+            isDirectConnection = false,
+            noisePublicKey = otherNoiseKey,
+            signingPublicKey = staleAttackerKey,
+            isVerifiedNickname = true,
+            lastSeen = nowMs - 60_000L
+        )
+        whenever(mockDelegate.getPeerInfo(unknownPeerID)).thenReturn(null)
+        whenever(mockDelegate.getHistoricalPeerInfo(unknownPeerID)).thenReturn(staleHistorical)
+        whenever(mockDelegate.getAuthenticatedSigningKey(otherNoiseKey)).thenReturn(otherSigningKey)
+
+        val realAnnouncement = IdentityAnnouncement("RealPeer", otherNoiseKey, otherSigningKey)
+        val realAnnouncePacket = BitchatPacket(
+            version = 1u,
+            type = MessageType.ANNOUNCE.value,
+            senderID = unknownPeerID.hexToByteArrayForTest(),
+            recipientID = com.bitchat.android.protocol.SpecialRecipients.BROADCAST,
+            timestamp = nowMs.toULong(),
+            payload = realAnnouncement.encode()!!,
+            signature = validSignature,
+            ttl = 7u
+        )
+
+        assertTrue(
+            "Authenticated Noise PEER_STATE signing key must supersede stale historicalPeers entry",
+            securityManager.validatePacket(realAnnouncePacket, unknownPeerID)
+        )
+    }
+
     private fun String.hexToByteArrayForTest(): ByteArray =
         chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }
