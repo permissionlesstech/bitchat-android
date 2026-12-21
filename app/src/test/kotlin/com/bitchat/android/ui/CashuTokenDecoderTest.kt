@@ -145,6 +145,29 @@ class CashuTokenDecoderTest {
     }
 
     @Test
+    fun `literal cashu mint identity contract vectors match strict and display decoding`() {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/contracts/cashu-mint-identity-v1.csv"))
+        stream.bufferedReader().useLines { lines ->
+            lines.drop(1).filter { it.isNotBlank() }.forEach { line ->
+                val fields = line.split(',')
+                val caseName = fields[0]
+                val token = fields[1]
+                val expectedAmount = fields[2].ifEmpty { null }?.toLong()
+                val expectedHost = fields[3].ifEmpty { null }
+                for (strict in listOf(true, false)) {
+                    val info = CashuTokenDecoder.decode(token, strict = strict)
+                    if (expectedAmount == null) {
+                        assertNull("$caseName (strict=$strict)", info)
+                    } else {
+                        assertEquals("$caseName amount (strict=$strict)", expectedAmount, info?.amount)
+                        assertEquals("$caseName host (strict=$strict)", expectedHost, info?.mintHost)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `strict v3 rejects malformed or proof-less token entries`() {
         val payloads = listOf(
             """{"token":[{"proofs":[{"amount":1}]},123]}""",

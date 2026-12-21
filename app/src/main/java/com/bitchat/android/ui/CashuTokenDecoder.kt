@@ -312,7 +312,7 @@ object CashuTokenDecoder {
         if (uri.port != -1 && uri.port !in 1..65535) return null
         val defaultPort = if (scheme == "https") 443 else 80
         val port = uri.port.takeIf { it != -1 && it != defaultPort }
-        val path = uri.rawPath.orEmpty().trimEnd('/')
+        val path = uri.rawPath.orEmpty().takeUnless { it == "/" }.orEmpty()
         val query = uri.rawQuery?.let { "?$it" }.orEmpty()
         val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
         val canonical = buildString {
