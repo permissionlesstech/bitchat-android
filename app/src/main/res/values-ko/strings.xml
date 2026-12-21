@@ -21,7 +21,7 @@
     <string name="online_users">온라인 사용자</string>
     <string name="no_one_connected">연결된 사람이 없음</string>
     <string name="emergency_clear_hint">모든 데이터를 지우려면 세 번 탭하세요</string>
-    <string name="your_network">네트워크</string>
+    <string name="messages_title">메시지</string>
 
     <!-- 배터리 최적화 -->
     <string name="battery_optimization_detected">배터리 최적화 감지됨</string>

@@ -58,7 +58,7 @@
   <string name="online_users">ஆன்லைன் பயனர்கள்</string>
   <string name="no_one_connected">யாரும் இணைக்கப்படவில்லை</string>
   <string name="emergency_clear_hint">அனைத்து தரவையும் அழிக்க மூன்று முறை தட்டவும்</string>
-  <string name="your_network">நெட்வொர்க்</string>
+  <string name="messages_title">செய்திகள்</string>
   <string name="battery_optimization_detected">பேட்டரி ஆப்டிமைசேஷன் கண்டறியப்பட்டது</string>
   <string name="battery_optimization_disabled">பேட்டரி ஆப்டிமைசேஷன் முடக்கப்பட்டது</string>
   <string name="battery_optimization_checking">பேட்டரி ஆப்டிமைசேஷனைச் சரிபார்க்கிறது</string>

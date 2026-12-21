@@ -352,7 +352,6 @@ class MainActivity : OrientationAwareActivity() {
                                 onOpenPeerList = { navigator.goTo(MeshPeerListRoute) },
                                 onOpenAbout = { navigator.goTo(AboutRoute) },
                                 onOpenLocationChannels = { navigator.goTo(LocationChannelsRoute) },
-                                onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
                                 onOpenWalkieTalkie = { navigator.goTo(WalkieTalkieRoute()) },
                                 onOpenChatUser = { nick, msgId ->
                                     navigator.goTo(ChatUserRoute(nickname = nick, messageID = msgId))
@@ -409,6 +408,7 @@ class MainActivity : OrientationAwareActivity() {
                             LocationChannelsSheet(
                                 isPresented = true,
                                 onDismiss = { navigator.remove(LocationChannelsRoute) },
+                                onOpenPlaceFeed = { navigator.goTo(PlaceFeedRoute) },
                                 viewModel = chatViewModel
                             )
                         }

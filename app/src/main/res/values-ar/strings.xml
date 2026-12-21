@@ -21,7 +21,7 @@
     <string name="online_users">مستخدمون متصلون</string>
     <string name="no_one_connected">لا أحد متصل</string>
     <string name="emergency_clear_hint">انقر ثلاث مرات لمسح جميع البيانات</string>
-    <string name="your_network">شبكتك</string>
+    <string name="messages_title">الرسائل</string>
 
     <!-- تحسين البطارية -->
     <string name="battery_optimization_detected">تم اكتشاف تحسين البطارية</string>

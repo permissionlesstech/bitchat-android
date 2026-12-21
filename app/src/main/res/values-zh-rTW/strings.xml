@@ -60,7 +60,7 @@
   <string name="online_users">線上使用者</string>
   <string name="no_one_connected">目前沒有人連線</string>
   <string name="emergency_clear_hint">連續點三下以清除所有資料</string>
-  <string name="your_network">網路</string>
+  <string name="messages_title">訊息</string>
   <string name="battery_optimization_detected">偵測到電池最佳化</string>
   <string name="battery_optimization_disabled">已停用電池最佳化</string>
   <string name="battery_optimization_checking">正在檢查電池最佳化</string>

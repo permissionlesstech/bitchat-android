@@ -21,7 +21,7 @@
     <string name="online_users">ऑनलाइन उपयोगकर्ता</string>
     <string name="no_one_connected">कोई कनेक्टेड नहीं</string>
     <string name="emergency_clear_hint">सभी डेटा मिटाने के लिए तीन बार टैप करें</string>
-    <string name="your_network">आपका नेटवर्क</string>
+    <string name="messages_title">संदेश</string>
 
     <!-- बैटरी अनुकूलन -->
     <string name="battery_optimization_detected">बैटरी अनुकूलन मिला</string>

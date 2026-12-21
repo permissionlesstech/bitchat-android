@@ -68,7 +68,6 @@ fun ChatScreen(
     onOpenPeerList: () -> Unit = { viewModel.showMeshPeerList() },
     onOpenAbout: () -> Unit = { viewModel.showAppInfo() },
     onOpenLocationChannels: () -> Unit = {},
-    onOpenPlaceFeed: () -> Unit = {},
     onOpenWalkieTalkie: () -> Unit = {},
     onOpenChatUser: (nickname: String, messageID: String?) -> Unit = { _, _ -> },
     onRequestPanicConfirmation: () -> Unit = {},
@@ -437,10 +436,6 @@ fun ChatScreen(
             onLocationChannelsClick = {
                 focusManager.clearFocus()
                 onOpenLocationChannels()
-            },
-            onPlaceFeedClick = {
-                focusManager.clearFocus()
-                onOpenPlaceFeed()
             }
         )
 
@@ -682,8 +677,7 @@ private fun ChatFloatingHeader(
     onSidebarToggle: () -> Unit,
     onShowAppInfo: () -> Unit,
     onPanicClear: () -> Unit,
-    onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit
+    onLocationChannelsClick: () -> Unit
 ) {
 
     Column(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
@@ -713,8 +707,7 @@ private fun ChatFloatingHeader(
                 onSidebarClick = onSidebarToggle,
                 onTripleClick = onPanicClear,
                 onShowAppInfo = onShowAppInfo,
-                onLocationChannelsClick = onLocationChannelsClick,
-                onPlaceFeedClick = onPlaceFeedClick
+                onLocationChannelsClick = onLocationChannelsClick
             )
         }
         ConversationHeaderFade()

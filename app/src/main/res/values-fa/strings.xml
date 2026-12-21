@@ -21,7 +21,7 @@
     <string name="online_users">کاربران آنلاین</string>
     <string name="no_one_connected">هیچ‌کس متصل نیست</string>
     <string name="emergency_clear_hint">برای پاک کردن همهٔ داده‌ها سه بار ضربه بزنید</string>
-    <string name="your_network">شبکه</string>
+    <string name="messages_title">پیام‌ها</string>
 
     <!-- بهینه‌سازی باتری -->
     <string name="battery_optimization_detected">بهینه‌سازی باتری شناسایی شد</string>

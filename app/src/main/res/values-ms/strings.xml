@@ -18,7 +18,7 @@
     <string name="online_users">Pengguna Dalam Talian</string>
     <string name="no_one_connected">Tiada sesiapa yang disambungkan</string>
     <string name="emergency_clear_hint">Ketik tiga kali untuk memadam semua data</string>
-    <string name="your_network">Rangkaian</string>
+    <string name="messages_title">Mesej</string>
 
     <!-- Battery Optimization Strings -->
     <string name="battery_optimization_detected">Pengoptimuman Bateri Dikesan</string>

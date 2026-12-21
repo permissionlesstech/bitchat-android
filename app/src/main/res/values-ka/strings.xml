@@ -21,7 +21,7 @@
     <string name="online_users">ონლაინ მომხმარებლები</string>
     <string name="no_one_connected">არავინ არის დაკავშირებული</string>
     <string name="emergency_clear_hint">სამჯერ დააჭირეთ ყველა მონაცემის წასაშლელად</string>
-    <string name="your_network">თქვენი ქსელი</string>
+    <string name="messages_title">შეტყობინებები</string>
 
     <!-- ბატარეის ოპტიმიზაცია -->
     <string name="battery_optimization_detected">ბატარეის ოპტიმიზაცია აღმოჩნდა</string>

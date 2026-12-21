@@ -21,7 +21,7 @@
     <string name="online_users">Online‑Benutzer</string>
     <string name="no_one_connected">Niemand verbunden</string>
     <string name="emergency_clear_hint">Dreifach tippen, um alle Daten zu löschen</string>
-    <string name="your_network">Netzwerk</string>
+    <string name="messages_title">Nachrichten</string>
 
     <!-- Akku‑Optimierung -->
     <string name="battery_optimization_detected">Akku‑Optimierung erkannt</string>

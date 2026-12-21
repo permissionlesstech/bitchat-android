@@ -60,7 +60,7 @@
   <string name="online_users">משתמשים מחוברים</string>
   <string name="no_one_connected">אף אחד לא מחובר</string>
   <string name="emergency_clear_hint">הקש שלוש פעמים כדי למחוק את כל הנתונים</string>
-  <string name="your_network">רשת</string>
+  <string name="messages_title">הודעות</string>
   <string name="battery_optimization_detected">זוהה ייעול צריכת סוללה</string>
   <string name="battery_optimization_disabled">ייעול צריכת סוללה מבוטל</string>
   <string name="battery_optimization_checking">בודק ייעול צריכת סוללה</string>

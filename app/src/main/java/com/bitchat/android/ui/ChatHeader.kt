@@ -699,8 +699,7 @@ fun ChatHeaderContent(
     onSidebarClick: () -> Unit,
     onTripleClick: () -> Unit,
     onShowAppInfo: () -> Unit,
-    onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit
+    onLocationChannelsClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -723,7 +722,6 @@ fun ChatHeaderContent(
                 onTripleTitleClick = onTripleClick,
                 onSidebarClick = onSidebarClick,
                 onLocationChannelsClick = onLocationChannelsClick,
-                onPlaceFeedClick = onPlaceFeedClick,
                 viewModel = viewModel
             )
         }
@@ -760,7 +758,6 @@ private fun MainHeader(
     onTripleTitleClick: () -> Unit,
     onSidebarClick: () -> Unit,
     onLocationChannelsClick: () -> Unit,
-    onPlaceFeedClick: () -> Unit,
     viewModel: ChatViewModel
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -800,7 +797,7 @@ private fun MainHeader(
                 nicknameWidth = textWidth(nickname, HeaderTitleStyle),
                 // Pill padding, the icon buttons, then the people cluster (padding, glyph, count).
                 actionsWidth = 4.dp +
-                    HeaderTapTarget * (if (hasUnreadPrivateMessages.isNotEmpty()) 3 else 2) +
+                    HeaderTapTarget * (if (hasUnreadPrivateMessages.isNotEmpty()) 2 else 1) +
                     18.dp + HeaderIconSize + textWidth(peopleCount.toString(), HeaderCountStyle) +
                     (bridgedCount?.let { 27.dp + textWidth(it.toString(), HeaderCountStyle) } ?: 0.dp),
                 channelLabelWidth = minOf(textWidth(channelLabel, HeaderChannelStyle), HeaderChannelLabelMaxWidth),
@@ -859,7 +856,7 @@ private fun MainHeader(
                 }
             }
 
-            // Order, left to right: unread DMs, place feed, channel, people. This cluster is measured
+            // Order, left to right: unread DMs, channel, people. This cluster is measured
             // before the weighted nickname, so actions cannot be pushed off-screen by identity.
             // On Soft Paper the cluster is one floating pill: the tools sit together on a card.
             Row(
@@ -887,18 +884,11 @@ private fun MainHeader(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
-                    PlaceFeedButton(onClick = onPlaceFeedClick)
-
-                    LocationChannelsButton(
-                        viewModel = viewModel,
-                        onClick = onLocationChannelsClick,
-                        showLabel = crowdingMode != HeaderCrowdingMode.IconOnlyLocationChannel
-                    )
-                }
+                LocationChannelsButton(
+                    viewModel = viewModel,
+                    onClick = onLocationChannelsClick,
+                    showLabel = crowdingMode != HeaderCrowdingMode.IconOnlyLocationChannel
+                )
 
                 PeerCounter(
                     connectedPeers = connectedPeers.filter { it != viewModel.myPeerID },
@@ -913,34 +903,6 @@ private fun MainHeader(
                 )
             }
         }
-    }
-}
-
-/**
- * Entry point to the Place Feed. Always visible in the main header (mesh and location channels
- * alike) because the feed is reachable only from here: nothing about it is shown anywhere else
- * in the app. The glyph is Tor-tinted like the globe, since everything the feed fetches goes
- * over Tor.
- */
-@Composable
-private fun PlaceFeedButton(onClick: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val contentDescription = stringResource(R.string.cd_open_place_feed)
-    val torVisual = rememberTorConnectionVisual(normal = colorScheme.primary)
-
-    Box(
-        modifier = Modifier
-            .size(HeaderTapTarget)
-            .clip(CircleShape)
-            .pressScaleClickable(onClick = onClick, onClickLabel = contentDescription),
-        contentAlignment = Alignment.Center
-    ) {
-        TorAwareHeaderIcon(
-            painter = painterResource(R.drawable.ic_spec_place_feed),
-            tint = torVisual.tint,
-            isProgress = torVisual.isProgress,
-            contentDescription = contentDescription
-        )
     }
 }
 

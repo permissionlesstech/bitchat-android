@@ -21,7 +21,7 @@
     <string name="online_users">在线用户</string>
     <string name="no_one_connected">无人连接</string>
     <string name="emergency_clear_hint">三击以清除所有数据</string>
-    <string name="your_network">网络</string>
+    <string name="messages_title">消息</string>
 
     <!-- 电池优化 -->
     <string name="battery_optimization_detected">检测到电池优化</string>

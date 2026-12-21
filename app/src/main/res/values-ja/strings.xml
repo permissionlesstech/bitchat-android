@@ -21,7 +21,7 @@
     <string name="online_users">オンラインユーザー</string>
     <string name="no_one_connected">接続中のユーザーはいません</string>
     <string name="emergency_clear_hint">3 回タップで全データを消去</string>
-    <string name="your_network">あなたのネットワーク</string>
+    <string name="messages_title">メッセージ</string>
 
     <!-- バッテリー最適化 -->
     <string name="battery_optimization_detected">バッテリー最適化を検出</string>

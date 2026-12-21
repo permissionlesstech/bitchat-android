@@ -325,7 +325,7 @@ fun MeshPeerListSheet(
         }
 
         BitchatSheetTopBar(
-            title = { BitchatSheetTitle(text = stringResource(id = R.string.your_network)) },
+            title = { BitchatSheetTitle(text = stringResource(id = R.string.messages_title)) },
             backgroundAlpha = topBarAlpha,
             actions = {
                 if (!isLocationChannel) {

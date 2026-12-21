@@ -17,7 +17,7 @@
     <string name="online_users">Пользователи онлайн</string>
     <string name="no_one_connected">Нет подключённых</string>
     <string name="emergency_clear_hint">Тройной тап для удаления всех данных</string>
-    <string name="your_network">Сеть</string>
+    <string name="messages_title">Сообщения</string>
 
     <string name="battery_optimization_detected">Обнаружена оптимизация батареи</string>
     <string name="battery_optimization_disabled">Оптимизация батареи отключена</string>

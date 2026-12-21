@@ -21,7 +21,7 @@
     <string name="online_users">Mga Online na User</string>
     <string name="no_one_connected">Walang nakakonekta</string>
     <string name="emergency_clear_hint">I‑tap nang tatlong beses para burahin ang lahat ng data</string>
-    <string name="your_network">Network</string>
+    <string name="messages_title">Mga mensahe</string>
 
     <!-- Pag‑optimize ng baterya -->
     <string name="battery_optimization_detected">Natukoy ang pag‑optimize ng baterya</string>

@@ -21,7 +21,7 @@
     <string name="online_users">Online gebruikers</string>
     <string name="no_one_connected">Niemand verbonden</string>
     <string name="emergency_clear_hint">Tik drie keer om alle gegevens te wissen</string>
-    <string name="your_network">Netwerk</string>
+    <string name="messages_title">Berichten</string>
 
     <!-- Batterijoptimalisatie -->
     <string name="battery_optimization_detected">Batterijoptimalisatie gedetecteerd</string>

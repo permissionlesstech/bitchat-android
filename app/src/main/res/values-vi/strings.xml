@@ -21,7 +21,7 @@
     <string name="online_users">Người dùng trực tuyến</string>
     <string name="no_one_connected">Không có ai kết nối</string>
     <string name="emergency_clear_hint">Nhấn ba lần để xóa tất cả dữ liệu</string>
-    <string name="your_network">Mạng lưới</string>
+    <string name="messages_title">Tin nhắn</string>
 
     <!-- Tối ưu hóa pin -->
     <string name="battery_optimization_detected">Đã phát hiện tối ưu hóa pin</string>

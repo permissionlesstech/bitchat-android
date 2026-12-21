@@ -21,7 +21,7 @@
     <string name="online_users">آن لائن یوزر</string>
     <string name="no_one_connected">کوئی وی منسلک نہیں</string>
     <string name="emergency_clear_hint">ساری ڈیٹا مٹاون لئی تین وار ٹیپ کرو</string>
-    <string name="your_network">نیٹ ورک</string>
+    <string name="messages_title">سنیہے</string>
 
     <!-- بیٹری آپٹمائزیشن -->
     <string name="battery_optimization_detected">بیٹری آپٹمائزیشن لبھیا گیا</string>

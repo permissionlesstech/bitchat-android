@@ -21,7 +21,7 @@
     <string name="online_users">অনলাইন ব্যবহারকারী</string>
     <string name="no_one_connected">কেউ সংযুক্ত নেই</string>
     <string name="emergency_clear_hint">সমস্ত ডেটা সাফ করতে তিনবার ট্যাপ করুন</string>
-    <string name="your_network">নেটওয়ার্ক</string>
+    <string name="messages_title">বার্তা</string>
 
     <!-- ব্যাটারি অপ্টিমাইজেশন -->
     <string name="battery_optimization_detected">ব্যাটারি অপ্টিমাইজেশন সনাক্ত</string>

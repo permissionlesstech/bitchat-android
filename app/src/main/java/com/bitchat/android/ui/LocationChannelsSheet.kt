@@ -119,6 +119,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun LocationChannelsSheet(
     isPresented: Boolean,
     onDismiss: () -> Unit,
+    onOpenPlaceFeed: () -> Unit,
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier
 ) {
@@ -270,6 +271,35 @@ fun LocationChannelsSheet(
                                 top = ChapterGap
                             )
                         )
+                    }
+
+                    item(key = "place_feed") {
+                        PaperCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = PaperSpacing.Screen,
+                                    end = PaperSpacing.Screen,
+                                    bottom = PaperSpacing.Group
+                                )
+                        ) {
+                            PaperRow(
+                                title = stringResource(R.string.place_feed_title),
+                                subtitle = stringResource(R.string.place_feed_channels_subtitle),
+                                leading = {
+                                    PaperRowIcon(iconRes = R.drawable.ic_spec_place_feed)
+                                },
+                                trailing = {
+                                    Icon(
+                                        imageVector = PaperIcons.ChevronRight,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = palette.inkFaint
+                                    )
+                                },
+                                onClick = onOpenPlaceFeed
+                            )
+                        }
                     }
 
                     selectedChannelOutsideNearby?.let { channel ->

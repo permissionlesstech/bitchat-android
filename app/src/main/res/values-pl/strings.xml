@@ -62,7 +62,7 @@
     <string name="online_users">Użytkownicy online</string>
     <string name="no_one_connected">Nikt nie jest połączony</string>
     <string name="emergency_clear_hint">Stuknij trzykrotnie, aby wyczyścić wszystkie dane</string>
-    <string name="your_network">Sieć</string>
+    <string name="messages_title">Wiadomości</string>
     <string name="battery_optimization_detected">Wykryto optymalizację baterii</string>
     <string name="battery_optimization_disabled">Optymalizacja baterii wyłączona</string>
     <string name="battery_optimization_checking">Sprawdzanie optymalizacji baterii</string>

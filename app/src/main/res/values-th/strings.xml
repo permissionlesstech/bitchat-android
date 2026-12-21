@@ -21,7 +21,7 @@
     <string name="online_users">ผู้ใช้ที่ออนไลน์</string>
     <string name="no_one_connected">ไม่มีการเชื่อมต่อ</string>
     <string name="emergency_clear_hint">แตะสามครั้งเพื่อลบข้อมูลทั้งหมด</string>
-    <string name="your_network">เครือข่ายของคุณ</string>
+    <string name="messages_title">ข้อความ</string>
 
     <!-- การเพิ่มประสิทธิภาพแบตเตอรี่ -->
     <string name="battery_optimization_detected">ตรวจพบการเพิ่มประสิทธิภาพแบตเตอรี่</string>

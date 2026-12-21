@@ -208,7 +208,7 @@
     <string name="online_users">Online Users</string>
     <string name="no_one_connected">No one connected</string>
     <string name="emergency_clear_hint">Triple tap to clear all data</string>
-    <string name="your_network">Network</string>
+    <string name="messages_title">Messages</string>
     
     <!-- Battery Optimization Strings -->
     <string name="battery_optimization_detected">Battery Optimization Detected</string>
@@ -681,8 +681,8 @@
   <string name="location_level_building">Building</string>
 
   <!-- Place Feed (all of it lives in the sheet opened from the top-bar Place Feed button) -->
-  <string name="cd_open_place_feed">Open Place Feed</string>
   <string name="place_feed_title">Place Feed</string>
+  <string name="place_feed_channels_subtitle" tools:ignore="MissingTranslation">Posts from people around a place</string>
   <string name="place_feed_switch_place">Switch place</string>
   <string name="place_feed_choose_place">Choose a place</string>
   <string name="place_feed_search">Search posts</string>

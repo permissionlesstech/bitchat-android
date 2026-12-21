@@ -17,7 +17,7 @@
     <string name="online_users">Användare online</string>
     <string name="no_one_connected">Ingen ansluten</string>
     <string name="emergency_clear_hint">Tryck tre gånger för att rensa all data</string>
-    <string name="your_network">Nätverk</string>
+    <string name="messages_title">Meddelanden</string>
 
     <string name="battery_optimization_detected">Batterioptimering upptäckt</string>
     <string name="battery_optimization_disabled">Batterioptimering inaktiverad</string>

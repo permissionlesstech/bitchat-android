@@ -21,7 +21,7 @@
     <string name="online_users">Konektatutako erabiltzaileak</string>
     <string name="no_one_connected">Ez dago inor konektatuta</string>
     <string name="emergency_clear_hint">Sakatu hiru aldiz datu guztiak ezabatzeko</string>
-    <string name="your_network">Sarea</string>
+    <string name="messages_title">Mezuak</string>
 
     <!-- Battery Optimization Strings -->
     <string name="battery_optimization_detected">Bateria-optimizazioa detektatu da</string>

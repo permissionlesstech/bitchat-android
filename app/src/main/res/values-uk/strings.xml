@@ -59,7 +59,7 @@
     <string name="online_users">Користувачі онлайн</string>
     <string name="no_one_connected">Немає підключених</string>
     <string name="emergency_clear_hint">Потрійний дотик, щоб очистити всі дані</string>
-    <string name="your_network">Мережа</string>
+    <string name="messages_title">Повідомлення</string>
     <string name="battery_optimization_detected">Виявлено оптимізацію батареї</string>
     <string name="battery_optimization_disabled">Оптимізацію батареї вимкнено</string>
     <string name="battery_optimization_checking">Перевірка оптимізації батареї</string>

@@ -21,7 +21,7 @@
     <string name="online_users">Usuarios en línea</string>
     <string name="no_one_connected">Nadie conectado</string>
     <string name="emergency_clear_hint">Toca tres veces para borrar todos los datos</string>
-    <string name="your_network">Tu red</string>
+    <string name="messages_title">Mensajes</string>
 
     <!-- Optimización de batería -->
     <string name="battery_optimization_detected">Optimización de batería detectada</string>

@@ -17,7 +17,7 @@
     <string name="online_users">Çevrimiçi kullanıcılar</string>
     <string name="no_one_connected">Bağlı kimse yok</string>
     <string name="emergency_clear_hint">Tüm verileri silmek için üç kez dokun</string>
-    <string name="your_network">Ağ</string>
+    <string name="messages_title">Mesajlar</string>
 
     <string name="battery_optimization_detected">Pil optimizasyonu algılandı</string>
     <string name="battery_optimization_disabled">Pil optimizasyonu devre dışı</string>

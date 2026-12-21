@@ -21,7 +21,7 @@
     <string name="online_users">Mpampiasa an-tserasera</string>
     <string name="no_one_connected">Tsy misy olona mifandray</string>
     <string name="emergency_clear_hint">Tsindrio in-telo mba hamafana ny angona rehetra</string>
-    <string name="your_network">Tambazotry</string>
+    <string name="messages_title">Hafatra</string>
 
     <!-- Fanamafisana bateria -->
     <string name="battery_optimization_detected">Hita ny Fanamafisana Bateria</string>

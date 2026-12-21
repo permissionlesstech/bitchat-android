@@ -93,7 +93,7 @@ components:
   `PaperDot`, `PaperDropdownMenu`, `PaperAlertDialog`.
 - Sheets: `BitchatBottomSheet` (paper, grip, warm scrim), `BitchatSheetTopBar`,
   `BitchatSheetTitle(text, subtitle)`, `CloseButton`.
-- Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: network, private
+- Pages vs sheets: destinations pushed full screen (`BitchatScreenContainer`: messages, private
   chat, about, channels, Place Feed, verification, debug) slide in from the side, so their header
   offers a `BackButton` at the start. Sheets (user actions, security check, walkie-talkie, group
   sheets, crew radar) keep the `CloseButton` at the end. `LocalPresentation` tells shared headers
@@ -185,7 +185,7 @@ read as a second family.
 - Work in progress (a handshake, Tor connecting) is a thin turning arc around its icon, never a
   glow.
 
-## Conversation list
+## Messages
 
 - People and groups share one card, pinned first and then newest first. Favorites we have not
   written with follow in the same card; channels, people nearby and bridged people get a card each.

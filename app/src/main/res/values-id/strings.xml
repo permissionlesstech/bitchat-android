@@ -21,7 +21,7 @@
     <string name="online_users">Pengguna online</string>
     <string name="no_one_connected">Tidak ada yang terhubung</string>
     <string name="emergency_clear_hint">Ketuk tiga kali untuk menghapus semua data</string>
-    <string name="your_network">Jaringan</string>
+    <string name="messages_title">Pesan</string>
 
     <!-- Optimalisasi baterai -->
     <string name="battery_optimization_detected">Optimalisasi baterai terdeteksi</string>

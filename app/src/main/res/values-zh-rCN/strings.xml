@@ -60,7 +60,7 @@
   <string name="online_users">在线用户</string>
   <string name="no_one_connected">暂无人连接</string>
   <string name="emergency_clear_hint">连续三次轻触可清除所有数据</string>
-  <string name="your_network">网络</string>
+  <string name="messages_title">消息</string>
   <string name="battery_optimization_detected">检测到电池优化</string>
   <string name="battery_optimization_disabled">电池优化已关闭</string>
   <string name="battery_optimization_checking">正在检查电池优化设置</string>
