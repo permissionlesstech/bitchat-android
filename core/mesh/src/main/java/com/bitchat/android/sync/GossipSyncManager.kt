@@ -472,6 +472,7 @@ class GossipSyncManager(
         when {
             isGroupMessage -> {
                 if (!GroupMessagePacketPolicy.isFresh(packet, now)) return
+                if (GroupMessagePacketPolicy.isSilentTelemetry(packet.payload)) return
                 val id = PacketIdUtil.computeIdBytes(packet).toHexString()
                 synchronized(groupMessages) {
                     groupMessages[id] = packet

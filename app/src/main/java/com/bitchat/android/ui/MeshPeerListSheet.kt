@@ -1761,6 +1761,14 @@ fun PrivateChatSheet(
     if (isPresented && showGroupInfo && group != null) {
         GroupInfoSheet(group, viewModel, onDismiss = { showGroupInfo = false })
     }
+    var showCrewRadar by remember(peerID) { mutableStateOf(false) }
+    if (isPresented && showCrewRadar && group != null) {
+        CrewRadarSheet(
+            group = group,
+            myFingerprint = remember(group) { viewModel.getMyFingerprint().lowercase() },
+            onDismiss = { showCrewRadar = false }
+        )
+    }
 
     val verifiedFingerprints by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     val wifiAwareConnected by com.bitchat.android.wifiaware.WifiAwareController.connectedPeers.collectAsStateWithLifecycle()
@@ -2082,6 +2090,17 @@ fun PrivateChatSheet(
                         }
                     ) {
                         if (group != null) {
+                            ConversationHeaderAction(
+                                onClick = { showCrewRadar = true },
+                                contentDescription = stringResource(R.string.cd_crew_radar)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(HeaderIconSize),
+                                    tint = colorScheme.onSurfaceVariant
+                                )
+                            }
                             ConversationHeaderAction(
                                 onClick = { showGroupInfo = true },
                                 contentDescription = stringResource(R.string.group_info)

@@ -1,0 +1,225 @@
+package com.bitchat.android.groups
+
+import android.location.Location
+import androidx.test.core.app.ApplicationProvider
+import com.bitchat.android.geohash.LocationProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Synthetic coordinates near 0°/0° only. No real location is read. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class CrewLocationConsentTest {
+    private val provider = FakeLocationProvider()
+    private var appLocationOn = false
+    private var isSharing = false
+    private var isSuspended = false
+    private var canUseDeviceLocation = true
+    private var locator: CrewPinLocator? = null
+
+    private fun TestScope.consent(): CrewLocationConsent {
+        val created = CrewPinLocator(
+            ApplicationProvider.getApplicationContext(),
+            providerFactory = { isAllowed -> provider.also { it.isAllowed = isAllowed } },
+            elapsedRealtimeMs = { testScheduler.currentTime },
+            hasPermission = { canUseDeviceLocation },
+            isSystemLocationOn = { canUseDeviceLocation }
+        )
+        locator = created
+        return CrewLocationConsent(
+            locator = { locator },
+            isSharing = { isSharing },
+            appLocationOn = { appLocationOn },
+            isSuspended = { isSuspended },
+            canUseDeviceLocation = { canUseDeviceLocation }
+        )
+    }
+
+    private fun TestScope.fix() = Location("synthetic").apply {
+        latitude = 0.0001
+        longitude = -0.0002
+        accuracy = 6f
+        elapsedRealtimeNanos = testScheduler.currentTime * 1_000_000
+    }
+
+    @Test
+    fun `with the app's location setting off, viewing the radar reads nothing`() = runTest {
+        advanceTimeBy(1_000_000)
+        val consent = consent()
+        val seen = mutableListOf<CrewFix?>()
+        val viewing = launch { consent.ownPosition { locator!! }.toList(seen) }
+        advanceTimeBy(10_000)
+
+        assertFalse(consent.allowsReading)
+        assertFalse(locator!!.isAllowed)
+        assertEquals(0, provider.updateRequests)
+        assertEquals(listOf<CrewFix?>(null), seen)
+        viewing.cancel()
+    }
+
+    @Test
+    fun `with it on, the radar gets our position and forgets it once closed`() = runTest {
+        advanceTimeBy(1_000_000)
+        appLocationOn = true
+        val consent = consent()
+        val seen = mutableListOf<CrewFix?>()
+        val viewing = launch { consent.ownPosition { locator!! }.toList(seen) }
+        runCurrent()
+        assertTrue(locator!!.isAllowed)
+        assertEquals(1, provider.updateRequests)
+
+        provider.update(fix())
+        advanceTimeBy(2_001)
+        assertEquals(0.0001, seen.last()!!.latitude, 0.0)
+
+        viewing.cancel()
+        runCurrent()
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
+        assertTrue(provider.cancels > 0)
+    }
+
+    @Test
+    fun `turning the app's location setting off forgets the position at once`() = runTest {
+        advanceTimeBy(1_000_000)
+        appLocationOn = true
+        val consent = consent()
+        val viewing = launch { consent.ownPosition { locator!! }.collect { } }
+        runCurrent()
+        provider.update(fix())
+        assertTrue(locator!!.recentFix() != null)
+
+        appLocationOn = false
+        consent.onAppLocationChanged()
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
+        // A late update is refused.
+        provider.update(fix(), force = true)
+        assertNull(locator!!.recentFix())
+        viewing.cancel()
+    }
+
+    @Test
+    fun `losing the permission or device location revokes reading even while app setting stays on`() = runTest {
+        advanceTimeBy(1_000_000)
+        appLocationOn = true
+        val consent = consent()
+        val viewing = launch { consent.ownPosition { locator!! }.collect { } }
+        runCurrent()
+        provider.update(fix())
+        assertTrue(locator!!.recentFix() != null)
+        val requestsBefore = provider.updateRequests
+
+        // The app setting stays on, but permission or system location was turned off.
+        canUseDeviceLocation = false
+        consent.onAppLocationChanged()
+        assertFalse(consent.allowsReading)
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
+
+        // The viewer poll does not restart updates while hardware access is missing.
+        advanceTimeBy(6_000)
+        assertEquals(requestsBefore, provider.updateRequests)
+        assertFalse(locator!!.isAllowed)
+
+        // Turning device location back on resumes reading automatically.
+        canUseDeviceLocation = true
+        advanceTimeBy(2_001)
+        assertTrue(locator!!.isAllowed)
+        assertEquals(requestsBefore + 1, provider.updateRequests)
+        viewing.cancel()
+    }
+
+    @Test
+    fun `losing device location while sharing revokes and forgets the cached fix`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        val consent = consent()
+        consent.sync()
+        locator!!.startUpdates(10_000)
+        provider.update(fix())
+        assertTrue(locator!!.recentFix() != null)
+
+        canUseDeviceLocation = false
+        consent.onAppLocationChanged()
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
+    }
+
+    @Test
+    fun `a share keeps reading under its own consent`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        val consent = consent()
+        consent.sync()
+        assertTrue(locator!!.isAllowed)
+        locator!!.startUpdates(10_000)
+        provider.update(fix())
+
+        consent.onAppLocationChanged()
+        assertTrue(locator!!.isAllowed)
+        assertTrue(locator!!.recentFix() != null)
+    }
+
+    @Test
+    fun `nothing is read after a panic wipe`() = runTest {
+        advanceTimeBy(1_000_000)
+        isSharing = true
+        appLocationOn = true
+        val consent = consent()
+        consent.sync()
+        provider.update(fix())
+
+        isSuspended = true
+        consent.sync()
+        assertFalse(consent.allowsReading)
+        assertFalse(locator!!.isAllowed)
+        assertNull(locator!!.recentFix())
+    }
+
+    private class FakeLocationProvider : LocationProvider {
+        var updateRequests = 0
+        var cancels = 0
+        var isAllowed: () -> Boolean = { false }
+        private var updates: ((Location) -> Unit)? = null
+
+        /** Delivers an update; [force] ignores consent, like a callback already in flight. */
+        fun update(location: Location, force: Boolean = false) {
+            if (force || isAllowed()) updates?.invoke(location)
+        }
+
+        override fun getLastKnownLocation(callback: (Location?) -> Unit) = callback(null)
+
+        override fun requestFreshLocation(callback: (Location?) -> Unit) = Unit
+
+        override fun requestLocationUpdates(
+            intervalMs: Long,
+            minDistanceMeters: Float,
+            callback: (Location) -> Unit
+        ) {
+            updateRequests += 1
+            updates = callback
+        }
+
+        override fun removeLocationUpdates(callback: (Location) -> Unit) {
+            if (updates === callback) updates = null
+        }
+
+        override fun cancel() {
+            cancels += 1
+            updates = null
+        }
+    }
+}

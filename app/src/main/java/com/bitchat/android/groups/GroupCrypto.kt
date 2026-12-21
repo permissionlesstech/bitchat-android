@@ -17,15 +17,21 @@ class GroupMessageEnvelope(
     val epoch: Long,
     val nonce: ByteArray,
     /** ChaCha20-Poly1305 ciphertext followed by its 16-byte tag. */
-    val ciphertext: ByteArray
+    val ciphertext: ByteArray,
+    /**
+     * Set on Crew Mode pins without text (field `0x05`), so that a receiver can skip alerting
+     * before it decrypts anything. It is a hint only: the decrypted message decides what is shown.
+     */
+    val isSilentTelemetry: Boolean = false
 ) {
     fun encode(): ByteArray = GroupTlv.encode(
-        listOf(
-            FIELD_GROUP_ID to groupID,
-            FIELD_EPOCH to GroupTlv.epochData(epoch),
-            FIELD_NONCE to nonce,
-            FIELD_CIPHERTEXT to ciphertext
-        )
+        buildList {
+            add(FIELD_GROUP_ID to groupID)
+            add(FIELD_EPOCH to GroupTlv.epochData(epoch))
+            add(FIELD_NONCE to nonce)
+            add(FIELD_CIPHERTEXT to ciphertext)
+            if (isSilentTelemetry) add(FIELD_SILENT_TELEMETRY to byteArrayOf(SILENT_TELEMETRY))
+        }
     )
 
     companion object {
@@ -33,6 +39,8 @@ class GroupMessageEnvelope(
         private const val FIELD_EPOCH = 0x02
         private const val FIELD_NONCE = 0x03
         private const val FIELD_CIPHERTEXT = 0x04
+        private const val FIELD_SILENT_TELEMETRY = 0x05
+        private const val SILENT_TELEMETRY: Byte = 0x01
 
         fun decode(data: ByteArray): GroupMessageEnvelope? {
             val values = GroupTlv.parse(data)?.associate { it.type to it.value } ?: return null
@@ -41,7 +49,9 @@ class GroupMessageEnvelope(
                     ?: return null,
                 values[FIELD_EPOCH]?.let(GroupTlv::epoch) ?: return null,
                 values[FIELD_NONCE]?.takeIf { it.size == 12 } ?: return null,
-                values[FIELD_CIPHERTEXT]?.takeIf { it.size > 16 } ?: return null
+                values[FIELD_CIPHERTEXT]?.takeIf { it.size > 16 } ?: return null,
+                isSilentTelemetry = values[FIELD_SILENT_TELEMETRY]
+                    ?.contentEquals(byteArrayOf(SILENT_TELEMETRY)) == true
             )
         }
     }
@@ -65,16 +75,23 @@ object GroupCrypto {
     private const val FIELD_NOSTR_PUBKEY = 0x07
     private const val FIELD_NOSTR_ED25519_SIGNATURE = 0x08
     private const val FIELD_NOSTR_SCHNORR_SIGNATURE = 0x09
+    private const val FIELD_CREW_LOCATION = 0x0a
+    private const val FIELD_CREW_CHECK_IN = 0x0b
+    private const val FIELD_CREW_TELEMETRY_SIGNATURE = 0x0c
     private const val FIELD_SIGNATURE_V2 = 0x0d
 
     private const val MAX_MESSAGE_ID_BYTES = 128
     private val MESSAGE_SIGNING_DOMAIN = "bitchat-group-msg-v2".toByteArray()
     private val NOSTR_BINDING_DOMAIN = "bitchat-group-nostr-bind-v1".toByteArray()
+    private val CREW_TELEMETRY_DOMAIN = "bitchat-crew-v1".toByteArray()
     private val random = SecureRandom()
 
     /**
      * Encrypts a message for everyone holding [key] and signs it as its author. Returns the
      * payload of a [com.bitchat.android.protocol.MessageType.GROUP_MESSAGE] packet.
+     *
+     * A Crew Mode pin or check-in gets a signature of its own, so that it cannot be moved to
+     * another message. A pin without text is marked as silent in the cleartext envelope.
      */
     @Throws(GroupCryptoException::class)
     fun sealMessage(
@@ -87,10 +104,22 @@ object GroupCrypto {
         groupID: ByteArray,
         epoch: Long,
         key: ByteArray,
+        crew: CrewTelemetry? = null,
         nonce: ByteArray = ByteArray(12).also(random::nextBytes),
         sign: (ByteArray) -> ByteArray?
     ): ByteArray {
         if (!isValidMessageID(messageID)) throw GroupCryptoException.MalformedPayload()
+        val locationBytes = crew?.location?.encode()
+        val checkInBytes = crew?.checkIn?.encode()
+        val telemetrySignature = if (crew != null) {
+            sign(
+                crewTelemetrySigningContent(
+                    groupID, epoch, messageID, timestampMs, locationBytes, checkInBytes
+                )
+            )?.takeIf { it.size == 64 } ?: throw GroupCryptoException.SigningFailed()
+        } else {
+            null
+        }
         val signature = sign(
             signingContent(groupID, epoch, messageID, senderNickname, timestampMs, content)
         )
@@ -115,10 +144,19 @@ object GroupCrypto {
                 fields += FIELD_NOSTR_ED25519_SIGNATURE to it.ed25519Signature
                 fields += FIELD_NOSTR_SCHNORR_SIGNATURE to it.schnorrSignature
             }
+            locationBytes?.let { fields += FIELD_CREW_LOCATION to it }
+            checkInBytes?.let { fields += FIELD_CREW_CHECK_IN to it }
+            telemetrySignature?.let { fields += FIELD_CREW_TELEMETRY_SIGNATURE to it }
             val ciphertext = crypt(
                 encrypt = true, key, nonce, additionalData(groupID, epoch), GroupTlv.encode(fields)
             )
-            GroupMessageEnvelope(groupID, epoch, nonce, ciphertext).encode()
+            GroupMessageEnvelope(
+                groupID,
+                epoch,
+                nonce,
+                ciphertext,
+                isSilentTelemetry = content.isBlank() && crew?.location != null && crew.checkIn == null
+            ).encode()
         } catch (_: Exception) {
             throw GroupCryptoException.SealFailed()
         }
@@ -141,8 +179,8 @@ object GroupCrypto {
         } catch (_: Exception) {
             throw GroupCryptoException.DecryptionFailed()
         }
-        val values = GroupTlv.parse(inner)?.associate { it.type to it.value }
-            ?: throw GroupCryptoException.MalformedPayload()
+        val parsed = GroupTlv.parse(inner) ?: throw GroupCryptoException.MalformedPayload()
+        val values = parsed.associate { it.type to it.value }
         fun text(field: Int) = values[field]?.let(GroupTlv::strictUtf8)
             ?: throw GroupCryptoException.MalformedPayload()
         fun bytes(field: Int, size: Int) = values[field]?.takeIf { it.size == size }
@@ -172,8 +210,43 @@ object GroupCrypto {
             )
         }?.takeIf { verifyNostrBinding(it, signingKey) }?.nostrPubkeyHex
 
+        // As on iOS, the last Crew Mode field of the right size counts and others are skipped.
+        fun crewField(field: Int, size: Int) =
+            parsed.lastOrNull { it.type == field && it.value.size == size }?.value
+        // Telemetry without a valid signature of its author is dropped. The text still counts.
+        val locationBytes = crewField(FIELD_CREW_LOCATION, CrewLocationBeacon.WIRE_SIZE)
+        val checkInBytes = crewField(FIELD_CREW_CHECK_IN, CrewCheckInPayload.WIRE_SIZE)
+        val telemetryIsSigned = (locationBytes != null || checkInBytes != null) &&
+            crewField(FIELD_CREW_TELEMETRY_SIGNATURE, 64)?.let { telemetrySignature ->
+                verify(
+                    telemetrySignature,
+                    crewTelemetrySigningContent(
+                        envelope.groupID,
+                        envelope.epoch,
+                        messageID,
+                        timestampMs,
+                        locationBytes,
+                        checkInBytes
+                    ),
+                    signingKey
+                )
+            } == true
+
         return GroupMessagePlaintext(
-            messageID, signingKey, nickname, timestampMs, content, nostrPubkeyHex
+            messageID,
+            signingKey,
+            nickname,
+            timestampMs,
+            content,
+            nostrPubkeyHex,
+            crew = if (telemetryIsSigned) {
+                CrewTelemetry.of(
+                    locationBytes?.let(CrewLocationBeacon::decode),
+                    checkInBytes?.let(CrewCheckInPayload::decode)
+                )
+            } else {
+                null
+            }
         )
     }
 
@@ -235,6 +308,34 @@ object GroupCrypto {
             prefixed(senderNickname),
             GroupTlv.timestampData(timestampMs),
             prefixed(content)
+        )
+    }
+
+    /**
+     * Bytes covered by a Crew Mode telemetry signature. Matches iOS: the message ID has no length
+     * prefix, and each telemetry field one length byte, zero when the field is absent.
+     */
+    internal fun crewTelemetrySigningContent(
+        groupID: ByteArray,
+        epoch: Long,
+        messageID: String,
+        timestampMs: Long,
+        locationBytes: ByteArray?,
+        checkInBytes: ByteArray?
+    ): ByteArray {
+        val location = locationBytes ?: ByteArray(0)
+        val checkIn = checkInBytes ?: ByteArray(0)
+        require(location.size <= 0xFF && checkIn.size <= 0xFF)
+        return concat(
+            CREW_TELEMETRY_DOMAIN,
+            groupID,
+            GroupTlv.epochData(epoch),
+            messageID.toByteArray(),
+            GroupTlv.timestampData(timestampMs),
+            byteArrayOf(location.size.toByte()),
+            location,
+            byteArrayOf(checkIn.size.toByte()),
+            checkIn
         )
     }
 

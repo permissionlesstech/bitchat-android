@@ -695,6 +695,50 @@ class GossipSyncManagerTest {
     }
 
     @Test
+    fun `silent crew telemetry group packets are not cached in gossip and do not evict group messages`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val nowMs = AtomicLong(baseNowMs)
+        val sent = mutableListOf<BitchatPacket>()
+        val manager = createManager(scope, dispatcher, nowMs = nowMs, sent = sent)
+
+        val chatPacket = broadcastPacket(MessageType.GROUP_MESSAGE, peerA, baseNowMs - 5_000L, "real-group-chat")
+        manager.onPublicPacketSeen(chatPacket)
+
+        // Flooding more than GROUP_MESSAGE_CAPACITY silent telemetry beacons must neither be cached nor evict chat.
+        fun silentEnvelope(seq: Int): ByteArray {
+            val fields = listOf(
+                1 to ByteArray(16) { 0x11 },
+                2 to byteArrayOf(0, 0, 0, 1),
+                3 to ByteArray(12) { (it + seq).toByte() },
+                4 to ByteArray(20) { seq.toByte() },
+                5 to byteArrayOf(0x01)
+            )
+            return fields.flatMap { (type, value) ->
+                listOf(type.toByte(), (value.size ushr 8).toByte(), value.size.toByte()) + value.toList()
+            }.toByteArray()
+        }
+        repeat(GossipSyncManager.GROUP_MESSAGE_CAPACITY + 25) { i ->
+            manager.onPublicPacketSeen(
+                BitchatPacket(
+                    version = 1u,
+                    type = MessageType.GROUP_MESSAGE.value,
+                    senderID = hex(peerA),
+                    recipientID = SpecialRecipients.BROADCAST,
+                    timestamp = (baseNowMs - 1_000L + i).toULong(),
+                    payload = silentEnvelope(i),
+                    ttl = 7u
+                )
+            )
+        }
+
+        manager.handleRequestSync(requesterA, RequestSyncPacket(8, 1, ByteArray(0), GossipSyncManager.PRIMARY_SYNC_TYPES))
+        scope.advanceUntilIdle()
+        assertEquals(1, sent.size)
+        assertEquals("real-group-chat", String(sent.single().payload))
+    }
+
+    @Test
     fun `departed sender 6-hour sync delivers historical announce before message and converges without retransmit storm`() {
         val dispatcher = StandardTestDispatcher()
         val scope = TestScope(dispatcher)

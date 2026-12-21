@@ -26,11 +26,12 @@ internal data class GroupStateSender(
 internal class GroupCoordinator(
     private val store: GroupStore,
     private val outbox: GroupOutbox,
-    private val environment: GroupEnvironment
+    private val environment: GroupEnvironment,
+    private val crewRadar: CrewRadarStore
 ) {
     private val keys = GroupKeyDelivery(store, environment)
-    private val messages = GroupMessageDelivery(store, outbox, environment)
-    private val inbox = GroupInbox(store, environment, onRouteLearned = messages::flush)
+    private val messages = GroupMessageDelivery(store, outbox, environment, crewRadar)
+    private val inbox = GroupInbox(store, environment, crewRadar, onRouteLearned = messages::flush)
 
     /** Events that arrived while the key store was unavailable. */
     private val deferred = ArrayDeque<() -> Unit>()
@@ -219,6 +220,32 @@ internal class GroupCoordinator(
         return messages.send(content, conversationID)
     }
 
+    /** Sends our Crew Mode pin. It is never queued, so that it cannot go out late. */
+    fun sendCrewLocation(
+        conversationID: String,
+        location: CrewLocationBeacon,
+        viaRelays: Boolean = true
+    ): Boolean = load() && messages.sendCrewLocation(conversationID, location, viaRelays)
+
+    /**
+     * Sends a Crew Mode check-in, with our pin if [location] is set. Without a pin it is queued
+     * like any message. With one it is sent once, like a pin on its own.
+     */
+    fun sendCrewCheckIn(
+        conversationID: String,
+        status: CrewCheckInStatus,
+        location: CrewLocationBeacon?,
+        viaRelays: Boolean = true
+    ): Boolean {
+        if (!load()) {
+            environment.addGroupSystemMessage(
+                conversationID, environment.text(R.string.group_still_loading)
+            )
+            return false
+        }
+        return messages.sendCrewCheckIn(conversationID, status, location, viaRelays)
+    }
+
     fun markSeen(conversationID: String) {
         if (store.isReady) store.update(conversationID) { it.copy(isUnseen = false) }
     }
@@ -277,6 +304,7 @@ internal class GroupCoordinator(
 
     fun wipe(): Boolean {
         deferred.clear()
+        crewRadar.wipe()
         inbox.clear()
         store.groups.value.forEach { keys.removeGroup(it.peerID) }
         keys.onRelaysDisconnected()
@@ -343,6 +371,9 @@ internal class GroupCoordinator(
             )
         }
         if (existing == null) announceMembership(accepted.group, senderFingerprint)
+        crewRadar.retainMembers(
+            conversationID, accepted.group.members.mapTo(HashSet()) { it.fingerprint }
+        )
         inbox.onStateAccepted(conversationID)
         keys.flush(conversationID)
         messages.flush()
@@ -382,6 +413,9 @@ internal class GroupCoordinator(
             ownFingerprint,
             invited
         ) ?: return null
+        crewRadar.retainMembers(
+            rotated.group.peerID, rotated.group.members.mapTo(HashSet()) { it.fingerprint }
+        )
         keys.flush(rotated.group.peerID)
         messages.flush()
         return rotated
@@ -393,6 +427,7 @@ internal class GroupCoordinator(
         messages.removeGroup(conversationID)
         keys.removeGroup(conversationID)
         inbox.removeGroup(conversationID)
+        crewRadar.removeGroup(conversationID)
         environment.deleteConversation(conversationID)
         return true
     }

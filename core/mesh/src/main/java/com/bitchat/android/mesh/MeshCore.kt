@@ -967,7 +967,7 @@ class MeshCore(
         )
     }
 
-    fun broadcastGroupMessage(payload: ByteArray) {
+    fun broadcastGroupMessage(payload: ByteArray, recordForGossip: Boolean = true) {
         if (payload.isEmpty()) return
         scope.launch {
             val packet = BitchatPacket(
@@ -981,7 +981,9 @@ class MeshCore(
                 ttl = maxTtl
             )
             dispatchGlobal(RoutedPacket(packet))
-            try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
+            if (recordForGossip) {
+                try { recordPublicPacketForGossip(packet) } catch (_: Exception) { }
+            }
         }
     }
 
