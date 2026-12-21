@@ -325,6 +325,10 @@ fun MessageInput(
     showBridgeScopeToggle: Boolean = false,
     bridgeNearbyOnly: Boolean = false,
     onToggleBridgeNearbyOnly: () -> Unit = {},
+    /** Opens the walkie-talkie when the microphone is tapped; null where there is none. */
+    onOpenWalkieTalkie: (() -> Unit)? = null,
+    /** The person in this private chat is talking live, which lights up the microphone. */
+    isPrivatePeerTalking: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalBitchatPalette.current
@@ -680,8 +684,12 @@ fun MessageInput(
                                 recorderFactory = recorderFactory?.let { factory ->
                                     { factory(latestSelectedPeer.value, latestChannel.value) }
                                 },
-                                courtesyActive = selectedPrivatePeer == null && currentChannel == null &&
-                                    activePublicTalker != null,
+                                courtesyActive = if (selectedPrivatePeer != null) {
+                                    isPrivatePeerTalking
+                                } else {
+                                    currentChannel == null && activePublicTalker != null
+                                },
+                                onOpenWalkieTalkie = onOpenWalkieTalkie,
                                 shouldCancel = { pos ->
                                     cancelBounds?.inflate(cancelSlackPx)?.contains(pos) == true
                                 },

@@ -5,18 +5,21 @@ transmission uses [Live voice v1](LIVE_VOICE_V1.md) while the finger is down and
 the ordinary voice note on release, exactly like the composer's microphone. iOS
 peers hear it live and receive the same note.
 
-The composer's microphone is unchanged.
+The composer's microphone is also the way in: a tap opens the walkie-talkie, and a
+long-press still records inline in the composer, sending on release.
 
 ## Where it opens
 
 | Conversation | Entry point | Target |
 | --- | --- | --- |
-| Public `#mesh` timeline | Walkie-talkie icon in the main header (Bluetooth mesh only, hidden in geohash channels) | `#mesh` broadcast |
-| 1:1 private chat with a mesh peer | Walkie-talkie icon right after the peer's name in the conversation header | Noise-encrypted DM |
+| Public `#mesh` timeline | Tap the composer's microphone (Bluetooth mesh only) | `#mesh` broadcast |
+| 1:1 private chat with a mesh peer | Tap the composer's microphone | Noise-encrypted DM |
 
-Groups, geohash identities and Nostr-only contacts have no live voice route and
-show no entry point. The header icon lights up and pulses while someone is talking
-live in that conversation.
+Groups, geohash identities and Nostr-only contacts have no live voice route, so
+tapping opens nothing there; where the microphone is shown, a long-press still
+records a voice note. The microphone gives a click as the finger lands and turns
+amber while someone is talking live in that conversation. A press becomes a
+recording at the system's touch-and-hold delay.
 
 ## Phone screen (the "deck")
 
